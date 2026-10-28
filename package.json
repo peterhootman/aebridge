@@ -1,0 +1,60 @@
+{
+  "name": "aebridge",
+  "version": "0.1.0",
+  "description": "Plugin-free bridge between Figma and Adobe After Effects, orchestrated by Claude Code. Imports Figma frames as layered, editable After Effects projects, lets Claude animate in code with a visual preview loop, and round-trips human edits.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "aeb": "bin/aeb.js"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck:extract": "tsc -p tsconfig.extract.json --noEmit",
+    "lint": "eslint .",
+    "es3-gate": "node scripts/es3-gate.mjs",
+    "test": "node --experimental-strip-types --test --test-reporter=spec \"test/**/*.test.ts\" \"src/**/*.test.ts\"",
+    "build:runtime": "node scripts/build-runtime.mjs",
+    "build:extract": "node scripts/build-extract.mjs",
+    "build:dist": "node scripts/build-dist.mjs",
+    "build": "npm run build:runtime && npm run build:extract && npm run build:dist",
+    "check": "npm run typecheck && npm run lint && npm run es3-gate && npm test",
+    "docs:commands": "node --experimental-strip-types scripts/check-docs.ts"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "0.9.12",
+    "acorn": "8.19.0",
+    "ajv": "8.20.0",
+    "fontkit": "2.0.4",
+    "gifenc": "1.0.3",
+    "pixelmatch": "8.0.0",
+    "pngjs": "7.0.0",
+    "svg-pathdata": "9.0.0",
+    "transformation-matrix": "3.1.0",
+    "ulid": "3.0.2",
+    "undici": "8.12.3"
+  },
+  "optionalDependencies": {
+    "@napi-rs/canvas": "1.0.13",
+    "@puppeteer/browsers": "3.2.6",
+    "@resvg/resvg-js": "2.6.2",
+    "h264-mp4-encoder": "1.0.12",
+    "odiff-bin": "4.5.0",
+    "puppeteer-core": "25.16.0",
+    "sharp": "0.35.5"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "1.142.0",
+    "@figma/rest-api-spec": "0.46.0",
+    "@types/node": "26.6.5",
+    "esbuild": "0.28.2",
+    "eslint": "10.13.0",
+    "eslint-plugin-es-x": "10.1.0",
+    "ts-json-schema-generator": "2.9.0",
+    "types-for-adobe": "7.2.6",
+    "typescript": "7.0.2"
+  }
+}

@@ -1,0 +1,15 @@
+{
+ "probe": "p08_eval_5mb",
+ "app_version": "26.5x89",
+ "evalRead": {
+  "variant": "5mb",
+  "size": 5242935,
+  "read_ms": 20,
+  "srcLen": 5242935,
+  "eval_ms": 114398,
+  "count": 291580,
+  "vertsLen": 291580
+ },
+ "elapsed_ms": 114664,
+ "png_files_at_end": {}
+}

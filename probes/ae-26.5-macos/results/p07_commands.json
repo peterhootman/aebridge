@@ -1,0 +1,328 @@
+{
+ "probe": "p07_commands",
+ "app_version": "26.5x89",
+ "findMenuCommandId": {
+  "Deselect All": 2004,
+  "Convert Expression to Keyframes": 2639,
+  "Rove Across Time": 3153,
+  "Hide Shy Layers": -16580618,
+  "Create Shapes from Vector Layer": 3973,
+  "Preferences...": 0,
+  "Drop Shadow": 9000,
+  "Inner Shadow": 9001,
+  "Outer Glow": 9002,
+  "Inner Glow": 9003,
+  "Bevel and Emboss": 9004,
+  "Satin": 9005,
+  "Color Overlay": 9006,
+  "Gradient Overlay": 9007,
+  "Stroke": 9008,
+  "Convert To Bezier Path": 4162,
+  "Easy Ease": 2509,
+  "Select All": 23,
+  "Keyframe Interpolation...": 2227,
+  "Separate Dimensions": 3764,
+  "Create Shapes from Text": 3781,
+  "Precompose...": 0,
+  "Fit to Comp": 2156,
+  "Reveal in Project": 0,
+  "Auto-Orient...": 2165,
+  "Trim Paths": 0
+ },
+ "deselectAll": {
+  "before": 2,
+  "exec2004": "ok",
+  "after": 0,
+  "props_before": 1,
+  "exec2004_again": "ok",
+  "layers_after2": 0,
+  "props_after2": 0,
+  "execByName": 0
+ },
+ "layerStyles_before": [
+  "ADBE Blend Options Group | Blending Options | enabled=false",
+  "dropShadow/enabled | Drop Shadow | enabled=false",
+  "innerShadow/enabled | Inner Shadow | enabled=false",
+  "outerGlow/enabled | Outer Glow | enabled=false",
+  "innerGlow/enabled | Inner Glow | enabled=false",
+  "bevelEmboss/enabled | Bevel and Emboss | enabled=false",
+  "chromeFX/enabled | Satin | enabled=false",
+  "solidFill/enabled | Color Overlay | enabled=false",
+  "gradientFill/enabled | Gradient Overlay | enabled=false",
+  "patternFill/enabled | Pattern Overlay | enabled=false",
+  "frameFX/enabled | Stroke | enabled=false"
+ ],
+ "layerStyles_canAddProperty": {
+  "dropShadow": false,
+  "dropShadow2": false,
+  "stroke": false
+ },
+ "layerStyles_exec": {
+  "cmd_9000": {
+   "exec": "ok",
+   "numBefore": 11,
+   "numAfter": 11,
+   "enabled": "ADBE Blend Options Group:on,dropShadow/enabled:on"
+  },
+  "cmd_9001": {
+   "exec": "ok",
+   "numBefore": 11,
+   "numAfter": 11,
+   "enabled": "ADBE Blend Options Group:on,dropShadow/enabled:on,innerShadow/enabled:on"
+  },
+  "cmd_9002": {
+   "exec": "ok",
+   "numBefore": 11,
+   "numAfter": 11,
+   "enabled": "ADBE Blend Options Group:on,dropShadow/enabled:on,innerShadow/enabled:on,outerGlow/enabled:on"
+  },
+  "cmd_9003": {
+   "exec": "ok",
+   "numBefore": 11,
+   "numAfter": 11,
+   "enabled": "ADBE Blend Options Group:on,dropShadow/enabled:on,innerShadow/enabled:on,outerGlow/enabled:on,innerGlow/enabled:on"
+  },
+  "cmd_9004": {
+   "exec": "ok",
+   "numBefore": 11,
+   "numAfter": 11,
+   "enabled": "ADBE Blend Options Group:on,dropShadow/enabled:on,innerShadow/enabled:on,outerGlow/enabled:on,innerGlow/enabled:on,bevelEmboss/enabled:on"
+  },
+  "cmd_9005": {
+   "exec": "ok",
+   "numBefore": 11,
+   "numAfter": 11,
+   "enabled": "ADBE Blend Options Group:on,dropShadow/enabled:on,innerShadow/enabled:on,outerGlow/enabled:on,innerGlow/enabled:on,bevelEmboss/enabled:on,chromeFX/enabled:on"
+  },
+  "cmd_9006": {
+   "exec": "ok",
+   "numBefore": 11,
+   "numAfter": 11,
+   "enabled": "ADBE Blend Options Group:on,dropShadow/enabled:on,innerShadow/enabled:on,outerGlow/enabled:on,innerGlow/enabled:on,bevelEmboss/enabled:on,chromeFX/enabled:on,solidFill/enabled:on"
+  },
+  "cmd_9007": {
+   "exec": "ok",
+   "numBefore": 11,
+   "numAfter": 11,
+   "enabled": "ADBE Blend Options Group:on,dropShadow/enabled:on,innerShadow/enabled:on,outerGlow/enabled:on,innerGlow/enabled:on,bevelEmboss/enabled:on,chromeFX/enabled:on,solidFill/enabled:on,gradientFill/enabled:on"
+  },
+  "cmd_9008": {
+   "exec": "ok",
+   "numBefore": 11,
+   "numAfter": 11,
+   "enabled": "ADBE Blend Options Group:on,dropShadow/enabled:on,innerShadow/enabled:on,outerGlow/enabled:on,innerGlow/enabled:on,bevelEmboss/enabled:on,chromeFX/enabled:on,solidFill/enabled:on,gradientFill/enabled:on,frameFX/enabled:on"
+  },
+  "cmd_9009": {
+   "exec": "ok",
+   "numBefore": 11,
+   "numAfter": 11,
+   "enabled": "ADBE Blend Options Group:on,dropShadow/enabled:on,innerShadow/enabled:on,outerGlow/enabled:on,innerGlow/enabled:on,bevelEmboss/enabled:on,chromeFX/enabled:on,solidFill/enabled:on,gradientFill/enabled:on,frameFX/enabled:on"
+  },
+  "cmd_9010": {
+   "exec": "ok",
+   "numBefore": 11,
+   "numAfter": 11,
+   "enabled": "ADBE Blend Options Group:on,dropShadow/enabled:on,innerShadow/enabled:on,outerGlow/enabled:on,innerGlow/enabled:on,bevelEmboss/enabled:on,chromeFX/enabled:on,solidFill/enabled:on,gradientFill/enabled:on,frameFX/enabled:on"
+  },
+  "cmd_9011": {
+   "exec": "ok",
+   "numBefore": 11,
+   "numAfter": 11,
+   "enabled": "ADBE Blend Options Group:on,dropShadow/enabled:on,innerShadow/enabled:on,outerGlow/enabled:on,innerGlow/enabled:on,bevelEmboss/enabled:on,chromeFX/enabled:on,solidFill/enabled:on,gradientFill/enabled:on,frameFX/enabled:on"
+  },
+  "cmd_9012": {
+   "exec": "ok",
+   "numBefore": 11,
+   "numAfter": 11,
+   "enabled": "ADBE Blend Options Group:on,dropShadow/enabled:on,innerShadow/enabled:on,outerGlow/enabled:on,innerGlow/enabled:on,bevelEmboss/enabled:on,chromeFX/enabled:on,solidFill/enabled:on,gradientFill/enabled:on,frameFX/enabled:on"
+  }
+ },
+ "layerStyles_after": [
+  "ADBE Blend Options Group | Blending Options | enabled=true",
+  "dropShadow/enabled | Drop Shadow | enabled=true",
+  "innerShadow/enabled | Inner Shadow | enabled=true",
+  "outerGlow/enabled | Outer Glow | enabled=true",
+  "innerGlow/enabled | Inner Glow | enabled=true",
+  "bevelEmboss/enabled | Bevel and Emboss | enabled=true",
+  "chromeFX/enabled | Satin | enabled=true",
+  "solidFill/enabled | Color Overlay | enabled=true",
+  "gradientFill/enabled | Gradient Overlay | enabled=true",
+  "patternFill/enabled | Pattern Overlay | enabled=false",
+  "frameFX/enabled | Stroke | enabled=true"
+ ],
+ "layerStyles_tree": [
+  {
+   "mn": "ADBE Blend Options Group",
+   "name": "Blending Options",
+   "kids": [
+    "ADBE Global Angle2|Global Light Angle|OneD",
+    "ADBE Global Altitude2|Global Light Altitude|OneD",
+    "ADBE Adv Blend Group|Advanced Blending|?undefined"
+   ]
+  },
+  {
+   "mn": "dropShadow/enabled",
+   "name": "Drop Shadow",
+   "kids": [
+    "dropShadow/mode2|Blend Mode|OneD",
+    "dropShadow/color|Color|COLOR",
+    "dropShadow/opacity|Opacity|OneD",
+    "dropShadow/useGlobalAngle|Use Global Light|OneD",
+    "dropShadow/localLightingAngle|Angle|OneD",
+    "dropShadow/distance|Distance|OneD",
+    "dropShadow/chokeMatte|Spread|OneD",
+    "dropShadow/blur|Size|OneD",
+    "dropShadow/noise|Noise|OneD",
+    "dropShadow/layerConceals|Layer Knocks Out Drop Shadow|OneD"
+   ]
+  },
+  {
+   "mn": "innerShadow/enabled",
+   "name": "Inner Shadow",
+   "kids": [
+    "innerShadow/mode2|Blend Mode|OneD",
+    "innerShadow/color|Color|COLOR",
+    "innerShadow/opacity|Opacity|OneD",
+    "innerShadow/useGlobalAngle|Use Global Light|OneD",
+    "innerShadow/localLightingAngle|Angle|OneD",
+    "innerShadow/distance|Distance|OneD",
+    "innerShadow/chokeMatte|Choke|OneD",
+    "innerShadow/blur|Size|OneD",
+    "innerShadow/noise|Noise|OneD"
+   ]
+  },
+  {
+   "mn": "outerGlow/enabled",
+   "name": "Outer Glow",
+   "kids": [
+    "outerGlow/mode2|Blend Mode|OneD",
+    "outerGlow/opacity|Opacity|OneD",
+    "outerGlow/noise|Noise|OneD",
+    "outerGlow/AEColorChoice|Color Type|OneD",
+    "outerGlow/color|Color|COLOR",
+    "outerGlow/gradient|Colors|NO_VALUE",
+    "outerGlow/gradientSmoothness|Gradient Smoothness|OneD",
+    "outerGlow/glowTechnique|Technique|OneD",
+    "outerGlow/chokeMatte|Spread|OneD",
+    "outerGlow/blur|Size|OneD",
+    "outerGlow/inputRange|Range|OneD",
+    "outerGlow/shadingNoise|Jitter|OneD"
+   ]
+  },
+  {
+   "mn": "innerGlow/enabled",
+   "name": "Inner Glow",
+   "kids": [
+    "innerGlow/mode2|Blend Mode|OneD",
+    "innerGlow/opacity|Opacity|OneD",
+    "innerGlow/noise|Noise|OneD",
+    "innerGlow/AEColorChoice|Color Type|OneD",
+    "innerGlow/color|Color|COLOR",
+    "innerGlow/gradient|Colors|NO_VALUE",
+    "innerGlow/gradientSmoothness|Gradient Smoothness|OneD",
+    "innerGlow/glowTechnique|Technique|OneD",
+    "innerGlow/innerGlowSource|Source|OneD",
+    "innerGlow/chokeMatte|Choke|OneD",
+    "innerGlow/blur|Size|OneD",
+    "innerGlow/inputRange|Range|OneD",
+    "innerGlow/shadingNoise|Jitter|OneD"
+   ]
+  },
+  {
+   "mn": "bevelEmboss/enabled",
+   "name": "Bevel and Emboss",
+   "kids": [
+    "bevelEmboss/bevelStyle|Style|OneD",
+    "bevelEmboss/bevelTechnique|Technique|OneD",
+    "bevelEmboss/strengthRatio|Depth|OneD",
+    "bevelEmboss/bevelDirection|Direction|OneD",
+    "bevelEmboss/blur|Size|OneD",
+    "bevelEmboss/softness|Soften|OneD",
+    "bevelEmboss/useGlobalAngle|Use Global Light|OneD",
+    "bevelEmboss/localLightingAngle|Angle|OneD",
+    "bevelEmboss/localLightingAltitude|Altitude|OneD",
+    "bevelEmboss/highlightMode|Highlight Mode|OneD",
+    "bevelEmboss/highlightColor|Highlight Color|COLOR",
+    "bevelEmboss/highlightOpacity|Highlight Opacity|OneD",
+    "bevelEmboss/shadowMode|Shadow Mode|OneD",
+    "bevelEmboss/shadowColor|Shadow Color|COLOR",
+    "bevelEmboss/shadowOpacity|Shadow Opacity|OneD"
+   ]
+  },
+  {
+   "mn": "chromeFX/enabled",
+   "name": "Satin",
+   "kids": [
+    "chromeFX/mode2|Blend Mode|OneD",
+    "chromeFX/color|Color|COLOR",
+    "chromeFX/opacity|Opacity|OneD",
+    "chromeFX/localLightingAngle|Angle|OneD",
+    "chromeFX/distance|Distance|OneD",
+    "chromeFX/blur|Size|OneD",
+    "chromeFX/invert|Invert|OneD"
+   ]
+  },
+  {
+   "mn": "solidFill/enabled",
+   "name": "Color Overlay",
+   "kids": [
+    "solidFill/mode2|Blend Mode|OneD",
+    "solidFill/color|Color|COLOR",
+    "solidFill/opacity|Opacity|OneD"
+   ]
+  },
+  {
+   "mn": "gradientFill/enabled",
+   "name": "Gradient Overlay",
+   "kids": [
+    "gradientFill/mode2|Blend Mode|OneD",
+    "gradientFill/opacity|Opacity|OneD",
+    "gradientFill/gradient|Colors|NO_VALUE",
+    "gradientFill/gradientSmoothness|Gradient Smoothness|OneD",
+    "gradientFill/angle|Angle|OneD",
+    "gradientFill/type|Style|OneD",
+    "gradientFill/reverse|Reverse|OneD",
+    "gradientFill/align|Align with Layer|OneD",
+    "gradientFill/scale|Scale|OneD",
+    "gradientFill/offset|Offset|TwoD_SPATIAL"
+   ]
+  },
+  {
+   "mn": "patternFill/enabled",
+   "name": "Pattern Overlay",
+   "kids": [
+    "patternFill/mode2|Blend Mode|OneD",
+    "patternFill/opacity|Opacity|OneD",
+    "patternFill/align|Link with Layer|OneD",
+    "patternFill/scale|Scale|OneD",
+    "patternFill/phase|Offset|TwoD_SPATIAL"
+   ]
+  },
+  {
+   "mn": "frameFX/enabled",
+   "name": "Stroke",
+   "kids": [
+    "frameFX/mode2|Blend Mode|OneD",
+    "frameFX/color|Color|COLOR",
+    "frameFX/size|Size|OneD",
+    "frameFX/opacity|Opacity|OneD",
+    "frameFX/style|Position|OneD"
+   ]
+  }
+ ],
+ "hideShy": {
+  "before": false,
+  "exec": "ok",
+  "after": false
+ },
+ "convertExpression": {
+  "numKeysBefore": 0,
+  "exprBefore": "time*10",
+  "exec": "ok",
+  "numKeysAfter": 30,
+  "exprAfter": "time*10",
+  "exprEnabled": false
+ },
+ "elapsed_ms": 303,
+ "png_files_at_end": {}
+}

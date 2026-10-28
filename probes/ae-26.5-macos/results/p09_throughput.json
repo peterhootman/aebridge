@@ -1,0 +1,38 @@
+{
+ "probe": "p09_throughput",
+ "app_version": "26.5x89",
+ "shapeLayers_withUndoGroup": {
+  "first50_ms": 757,
+  "first50_per_layer_ms": 15.14,
+  "extra_layers": 250,
+  "extra_ms": 6471,
+  "total_layers": 300,
+  "total_ms": 7228,
+  "per_layer_ms": 24.09,
+  "budget_note": "50 timed first, then filled to a 45 s budget, max 300"
+ },
+ "shape50_undoGroup_compare": {
+  "noUndo_ms": 758,
+  "withUndo_ms": 831,
+  "noUndo_again_ms": 773
+ },
+ "shape50_compNotInViewer_ms": 294,
+ "text50": {
+  "total_ms": 4727,
+  "per_layer_ms": 94.54
+ },
+ "gradient20": {
+  "total_ms": 5290,
+  "per_layer_ms": 264.5,
+  "applied_ok": 20
+ },
+ "deselectAll_allLayers_ms": {
+  "ms": 212,
+  "layers": 370
+ },
+ "final_numLayers": 370,
+ "elapsed_ms": 20225,
+ "png_files_at_end": {
+  "p09_throughput.png": "missing"
+ }
+}

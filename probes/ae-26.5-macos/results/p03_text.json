@@ -1,0 +1,961 @@
+{
+ "probe": "p03_text",
+ "app_version": "26.5x89",
+ "fonts_families": 213,
+ "fonts_total": 589,
+ "fonts_chosen": [
+  "Helvetica",
+  "Georgia",
+  "Zapfino"
+ ],
+ "fontObject_Helvetica": {
+  "family": "Helvetica",
+  "style": "Regular",
+  "tech": "12413",
+  "type": "12613",
+  "isSubstitute": false,
+  "location": "/System/Library/Fonts/Helvetica.ttc",
+  "hasAxes": false
+ },
+ "fontObject_Georgia": {
+  "family": "Georgia",
+  "style": "Regular",
+  "tech": "12413",
+  "type": "12619",
+  "isSubstitute": false,
+  "location": "/System/Library/Fonts/Supplemental/Georgia.ttf",
+  "hasAxes": false
+ },
+ "fontObject_Zapfino": {
+  "family": "Zapfino",
+  "style": "Regular",
+  "tech": "12413",
+  "type": "12613",
+  "isSubstitute": false,
+  "location": "/System/Library/Fonts/Supplemental/Zapfino.ttf",
+  "hasAxes": false
+ },
+ "m_Helvetica_24": {
+  "point": {
+   "anchor": [
+    0,
+    0,
+    0
+   ],
+   "position": [
+    450,
+    350,
+    0
+   ],
+   "sourceRect": {
+    "top": -17.21,
+    "left": 1.61,
+    "width": 78.73,
+    "height": 46.46
+   },
+   "baselineLocs": [
+    0,
+    0,
+    42.68,
+    0,
+    0,
+    28.8,
+    81.38,
+    28.8
+   ],
+   "leading": 28.8000011444092,
+   "autoLeading": true,
+   "fontSize": 24,
+   "font": "Helvetica",
+   "composedLineCount": 2,
+   "textCodes": "72,120,103,13,108,105,110,101,32,116,119,111",
+   "boxText": false
+  },
+  "point_afterAnchor40m30": {
+   "sourceRect": {
+    "top": -17.21,
+    "left": 1.61,
+    "width": 78.73,
+    "height": 46.46
+   },
+   "baseline0": [
+    0,
+    0
+   ]
+  },
+  "addBoxText_2arg": "accepted text=72,120,103,13,108,105,110,101,32,116,119,111",
+  "box": {
+   "anchor": [
+    0,
+    0,
+    0
+   ],
+   "position": [
+    450,
+    350,
+    0
+   ],
+   "sourceRect": {
+    "top": -74.96,
+    "left": -148.39,
+    "width": 78.73,
+    "height": 46.46
+   },
+   "baselineLocs": [
+    -150,
+    -57.74,
+    -107.32,
+    -57.74,
+    -150,
+    -28.94,
+    -68.62,
+    -28.94
+   ],
+   "leading": 28.8000011444092,
+   "autoLeading": true,
+   "fontSize": 24,
+   "font": "Helvetica",
+   "composedLineCount": 2,
+   "textCodes": "72,120,103,13,108,105,110,101,32,116,119,111",
+   "boxText": true,
+   "boxTextPos": [
+    -150,
+    -75
+   ],
+   "boxTextSize": [
+    300,
+    150
+   ],
+   "boxTopToFirstBaseline": 17.26,
+   "boxFirstBaselineAlignment": "ASCENT",
+   "boxFirstBaselineAlignmentMinimum": 0,
+   "boxInsetSpacing": 0,
+   "boxVerticalAlignment": "12812",
+   "boxAutoFitPolicy": "13412"
+  },
+  "box_afterLeading": {
+   "leadingSet": 36,
+   "leadingRead": 36,
+   "autoLeading": false,
+   "pitch": 36,
+   "boxTopToFirstBaseline": 17.26
+  },
+  "box_autoLeadingRestored": {
+   "leadingRead": 28.8000011444092,
+   "autoLeading": true,
+   "pitch": 28.8
+  },
+  "box_firstBaselineMinimum": {
+   "min_40": {
+    "offset": 40,
+    "readBack": 40,
+    "alignment": "ASCENT"
+   },
+   "min_10": {
+    "offset": 10,
+    "readBack": 10,
+    "alignment": "ASCENT"
+   },
+   "min_0": {
+    "offset": 17.26,
+    "readBack": 0,
+    "alignment": "ASCENT"
+   }
+  }
+ },
+ "m_Helvetica_64": {
+  "point": {
+   "anchor": [
+    0,
+    0,
+    0
+   ],
+   "position": [
+    450,
+    350,
+    0
+   ],
+   "sourceRect": {
+    "top": -45.91,
+    "left": 4.28,
+    "width": 209.94,
+    "height": 123.89
+   },
+   "baselineLocs": [
+    0,
+    0,
+    113.81,
+    0,
+    0,
+    76.8,
+    217,
+    76.8
+   ],
+   "leading": 76.8000030517578,
+   "autoLeading": true,
+   "fontSize": 64,
+   "font": "Helvetica",
+   "composedLineCount": 2,
+   "textCodes": "72,120,103,13,108,105,110,101,32,116,119,111",
+   "boxText": false
+  },
+  "point_afterAnchor40m30": {
+   "sourceRect": {
+    "top": -45.91,
+    "left": 4.28,
+    "width": 209.94,
+    "height": 123.89
+   },
+   "baseline0": [
+    0,
+    0
+   ]
+  },
+  "addBoxText_2arg": "accepted text=72,120,103,13,108,105,110,101,32,116,119,111",
+  "box": {
+   "anchor": [
+    0,
+    0,
+    0
+   ],
+   "position": [
+    450,
+    350,
+    0
+   ],
+   "sourceRect": {
+    "top": -74.89,
+    "left": -145.72,
+    "width": 209.94,
+    "height": 123.89
+   },
+   "baselineLocs": [
+    -150,
+    -28.98,
+    -36.19,
+    -28.98,
+    -150,
+    47.82,
+    67,
+    47.82
+   ],
+   "leading": 76.8000030517578,
+   "autoLeading": true,
+   "fontSize": 64,
+   "font": "Helvetica",
+   "composedLineCount": 2,
+   "textCodes": "72,120,103,13,108,105,110,101,32,116,119,111",
+   "boxText": true,
+   "boxTextPos": [
+    -150,
+    -75
+   ],
+   "boxTextSize": [
+    300,
+    150
+   ],
+   "boxTopToFirstBaseline": 46.02,
+   "boxFirstBaselineAlignment": "ASCENT",
+   "boxFirstBaselineAlignmentMinimum": 0,
+   "boxInsetSpacing": 0,
+   "boxVerticalAlignment": "12812",
+   "boxAutoFitPolicy": "13412"
+  },
+  "box_afterLeading": {
+   "leadingSet": 96,
+   "leadingRead": 96,
+   "autoLeading": false,
+   "pitch": 96,
+   "boxTopToFirstBaseline": 46.02
+  },
+  "box_autoLeadingRestored": {
+   "leadingRead": 76.8000030517578,
+   "autoLeading": true,
+   "pitch": 76.8
+  },
+  "box_firstBaselineMinimum": {
+   "min_40": {
+    "offset": 40,
+    "readBack": 40,
+    "alignment": "ASCENT"
+   },
+   "min_10": {
+    "offset": 10,
+    "readBack": 10,
+    "alignment": "ASCENT"
+   },
+   "min_0": {
+    "offset": 46.02,
+    "readBack": 0,
+    "alignment": "ASCENT"
+   }
+  },
+  "box_firstBaselineAlignment_offsets": {
+   "ASCENT": 46.02,
+   "CAP_HEIGHT": 45.95,
+   "EM_BOX": 54.95,
+   "LEADING": 76.8,
+   "LEGACY_METRIC": 71.78,
+   "MINIMUM_VALUE_ASIAN": -8.94,
+   "MINIMUM_VALUE_ROMAN": 0,
+   "TYPO_ASCENT": 48,
+   "X_HEIGHT": 33.47
+  }
+ },
+ "m_Georgia_24": {
+  "point": {
+   "anchor": [
+    0,
+    0,
+    0
+   ],
+   "position": [
+    450,
+    350,
+    0
+   ],
+   "sourceRect": {
+    "top": -16.63,
+    "left": 0.02,
+    "width": 83.54,
+    "height": 45.78
+   },
+   "baselineLocs": [
+    0,
+    0,
+    43.9,
+    0,
+    0,
+    28.8,
+    84.39,
+    28.8
+   ],
+   "leading": 28.8000011444092,
+   "autoLeading": true,
+   "fontSize": 24,
+   "font": "Georgia",
+   "composedLineCount": 2,
+   "textCodes": "72,120,103,13,108,105,110,101,32,116,119,111",
+   "boxText": false
+  },
+  "point_afterAnchor40m30": {
+   "sourceRect": {
+    "top": -16.63,
+    "left": 0.02,
+    "width": 83.54,
+    "height": 45.78
+   },
+   "baseline0": [
+    0,
+    0
+   ]
+  },
+  "addBoxText_2arg": "accepted text=72,120,103,13,108,105,110,101,32,116,119,111",
+  "box": {
+   "anchor": [
+    0,
+    0,
+    0
+   ],
+   "position": [
+    450,
+    350,
+    0
+   ],
+   "sourceRect": {
+    "top": -73.48,
+    "left": -149.98,
+    "width": 83.54,
+    "height": 45.78
+   },
+   "baselineLocs": [
+    -150,
+    -56.86,
+    -106.1,
+    -56.86,
+    -150,
+    -28.06,
+    -65.61,
+    -28.06
+   ],
+   "leading": 28.8000011444092,
+   "autoLeading": true,
+   "fontSize": 24,
+   "font": "Georgia",
+   "composedLineCount": 2,
+   "textCodes": "72,120,103,13,108,105,110,101,32,116,119,111",
+   "boxText": true,
+   "boxTextPos": [
+    -150,
+    -75
+   ],
+   "boxTextSize": [
+    300,
+    150
+   ],
+   "boxTopToFirstBaseline": 18.14,
+   "boxFirstBaselineAlignment": "ASCENT",
+   "boxFirstBaselineAlignmentMinimum": 0,
+   "boxInsetSpacing": 0,
+   "boxVerticalAlignment": "12812",
+   "boxAutoFitPolicy": "13412"
+  },
+  "box_afterLeading": {
+   "leadingSet": 36,
+   "leadingRead": 36,
+   "autoLeading": false,
+   "pitch": 36,
+   "boxTopToFirstBaseline": 18.14
+  },
+  "box_autoLeadingRestored": {
+   "leadingRead": 28.8000011444092,
+   "autoLeading": true,
+   "pitch": 28.8
+  },
+  "box_firstBaselineMinimum": {
+   "min_40": {
+    "offset": 40,
+    "readBack": 40,
+    "alignment": "ASCENT"
+   },
+   "min_10": {
+    "offset": 10,
+    "readBack": 10,
+    "alignment": "ASCENT"
+   },
+   "min_0": {
+    "offset": 18.14,
+    "readBack": 0,
+    "alignment": "ASCENT"
+   }
+  }
+ },
+ "m_Georgia_64": {
+  "point": {
+   "anchor": [
+    0,
+    0,
+    0
+   ],
+   "position": [
+    450,
+    350,
+    0
+   ],
+   "sourceRect": {
+    "top": -44.34,
+    "left": 0.06,
+    "width": 222.78,
+    "height": 122.08
+   },
+   "baselineLocs": [
+    0,
+    0,
+    117.06,
+    0,
+    0,
+    76.8,
+    225.03,
+    76.8
+   ],
+   "leading": 76.8000030517578,
+   "autoLeading": true,
+   "fontSize": 64,
+   "font": "Georgia",
+   "composedLineCount": 2,
+   "textCodes": "72,120,103,13,108,105,110,101,32,116,119,111",
+   "boxText": false
+  },
+  "point_afterAnchor40m30": {
+   "sourceRect": {
+    "top": -44.34,
+    "left": 0.06,
+    "width": 222.78,
+    "height": 122.08
+   },
+   "baseline0": [
+    0,
+    0
+   ]
+  },
+  "addBoxText_2arg": "accepted text=72,120,103,13,108,105,110,101,32,116,119,111",
+  "box": {
+   "anchor": [
+    0,
+    0,
+    0
+   ],
+   "position": [
+    450,
+    350,
+    0
+   ],
+   "sourceRect": {
+    "top": -70.96,
+    "left": -149.94,
+    "width": 222.78,
+    "height": 122.08
+   },
+   "baselineLocs": [
+    -150,
+    -26.62,
+    -32.94,
+    -26.62,
+    -150,
+    50.18,
+    75.03,
+    50.18
+   ],
+   "leading": 76.8000030517578,
+   "autoLeading": true,
+   "fontSize": 64,
+   "font": "Georgia",
+   "composedLineCount": 2,
+   "textCodes": "72,120,103,13,108,105,110,101,32,116,119,111",
+   "boxText": true,
+   "boxTextPos": [
+    -150,
+    -75
+   ],
+   "boxTextSize": [
+    300,
+    150
+   ],
+   "boxTopToFirstBaseline": 48.38,
+   "boxFirstBaselineAlignment": "ASCENT",
+   "boxFirstBaselineAlignmentMinimum": 0,
+   "boxInsetSpacing": 0,
+   "boxVerticalAlignment": "12812",
+   "boxAutoFitPolicy": "13412"
+  },
+  "box_afterLeading": {
+   "leadingSet": 96,
+   "leadingRead": 96,
+   "autoLeading": false,
+   "pitch": 96,
+   "boxTopToFirstBaseline": 48.38
+  },
+  "box_autoLeadingRestored": {
+   "leadingRead": 76.8000030517578,
+   "autoLeading": true,
+   "pitch": 76.8
+  },
+  "box_firstBaselineMinimum": {
+   "min_40": {
+    "offset": 40,
+    "readBack": 40,
+    "alignment": "ASCENT"
+   },
+   "min_10": {
+    "offset": 10,
+    "readBack": 10,
+    "alignment": "ASCENT"
+   },
+   "min_0": {
+    "offset": 48.38,
+    "readBack": 0,
+    "alignment": "ASCENT"
+   }
+  },
+  "box_firstBaselineAlignment_offsets": {
+   "ASCENT": 48.38,
+   "CAP_HEIGHT": 44.35,
+   "EM_BOX": 54.17,
+   "LEADING": 76.8,
+   "LEGACY_METRIC": 68.78,
+   "MINIMUM_VALUE_ASIAN": -5.79,
+   "MINIMUM_VALUE_ROMAN": 0,
+   "TYPO_ASCENT": 48.41,
+   "X_HEIGHT": 30.78
+  }
+ },
+ "m_Zapfino_24": {
+  "point": {
+   "anchor": [
+    0,
+    0,
+    0
+   ],
+   "position": [
+    450,
+    350,
+    0
+   ],
+   "sourceRect": {
+    "top": -30.66,
+    "left": 2.94,
+    "width": 117.58,
+    "height": 62.28
+   },
+   "baselineLocs": [
+    0,
+    0,
+    63.3,
+    0,
+    0,
+    28.8,
+    112.5,
+    28.8
+   ],
+   "leading": 28.8000011444092,
+   "autoLeading": true,
+   "fontSize": 24,
+   "font": "Zapfino",
+   "composedLineCount": 2,
+   "textCodes": "72,120,103,13,108,105,110,101,32,116,119,111",
+   "boxText": false
+  },
+  "point_afterAnchor40m30": {
+   "sourceRect": {
+    "top": -30.66,
+    "left": 2.94,
+    "width": 117.58,
+    "height": 62.28
+   },
+   "baseline0": [
+    0,
+    0
+   ]
+  },
+  "addBoxText_2arg": "accepted text=72,120,103,13,108,105,110,101,32,116,119,111",
+  "box": {
+   "anchor": [
+    0,
+    0,
+    0
+   ],
+   "position": [
+    450,
+    350,
+    0
+   ],
+   "sourceRect": {
+    "top": -65.1,
+    "left": -147.06,
+    "width": 117.58,
+    "height": 62.28
+   },
+   "baselineLocs": [
+    -150,
+    -34.44,
+    -86.7,
+    -34.44,
+    -150,
+    -5.64,
+    -37.5,
+    -5.64
+   ],
+   "leading": 28.8000011444092,
+   "autoLeading": true,
+   "fontSize": 24,
+   "font": "Zapfino",
+   "composedLineCount": 2,
+   "textCodes": "72,120,103,13,108,105,110,101,32,116,119,111",
+   "boxText": true,
+   "boxTextPos": [
+    -150,
+    -75
+   ],
+   "boxTextSize": [
+    300,
+    150
+   ],
+   "boxTopToFirstBaseline": 40.56,
+   "boxFirstBaselineAlignment": "ASCENT",
+   "boxFirstBaselineAlignmentMinimum": 0,
+   "boxInsetSpacing": 0,
+   "boxVerticalAlignment": "12812",
+   "boxAutoFitPolicy": "13412"
+  },
+  "box_afterLeading": {
+   "leadingSet": 36,
+   "leadingRead": 36,
+   "autoLeading": false,
+   "pitch": 36,
+   "boxTopToFirstBaseline": 40.56
+  },
+  "box_autoLeadingRestored": {
+   "leadingRead": 28.8000011444092,
+   "autoLeading": true,
+   "pitch": 28.8
+  },
+  "box_firstBaselineMinimum": {
+   "min_40": {
+    "offset": 40,
+    "readBack": 40,
+    "alignment": "ASCENT"
+   },
+   "min_10": {
+    "offset": 10,
+    "readBack": 10,
+    "alignment": "ASCENT"
+   },
+   "min_0": {
+    "offset": 40.56,
+    "readBack": 0,
+    "alignment": "ASCENT"
+   }
+  }
+ },
+ "m_Zapfino_64": {
+  "point": {
+   "anchor": [
+    0,
+    0,
+    0
+   ],
+   "position": [
+    450,
+    350,
+    0
+   ],
+   "sourceRect": {
+    "top": -81.76,
+    "left": 7.84,
+    "width": 313.54,
+    "height": 166.08
+   },
+   "baselineLocs": [
+    0,
+    0,
+    168.8,
+    0,
+    0,
+    76.8,
+    300,
+    76.8
+   ],
+   "leading": 76.8000030517578,
+   "autoLeading": true,
+   "fontSize": 64,
+   "font": "Zapfino",
+   "composedLineCount": 2,
+   "textCodes": "72,120,103,13,108,105,110,101,32,116,119,111",
+   "boxText": false
+  },
+  "point_afterAnchor40m30": {
+   "sourceRect": {
+    "top": -81.76,
+    "left": 7.84,
+    "width": 313.54,
+    "height": 166.08
+   },
+   "baseline0": [
+    0,
+    0
+   ]
+  },
+  "addBoxText_2arg": "accepted text=72,120,103,13,108,105,110,101,32,116,119,111",
+  "box": {
+   "anchor": [
+    0,
+    0,
+    0
+   ],
+   "position": [
+    450,
+    350,
+    0
+   ],
+   "sourceRect": {
+    "top": -48.6,
+    "left": -140.56,
+    "width": 167.36,
+    "height": 166.08
+   },
+   "baselineLocs": [
+    -150,
+    33.16,
+    18.8,
+    33.16
+   ],
+   "leading": 76.8000030517578,
+   "autoLeading": true,
+   "fontSize": 64,
+   "font": "Zapfino",
+   "composedLineCount": 1,
+   "textCodes": "72,120,103,13,108,105,110,101,32,116,119,111",
+   "boxText": true,
+   "boxTextPos": [
+    -150,
+    -75
+   ],
+   "boxTextSize": [
+    300,
+    150
+   ],
+   "boxTopToFirstBaseline": 108.16,
+   "boxFirstBaselineAlignment": "ASCENT",
+   "boxFirstBaselineAlignmentMinimum": 0,
+   "boxInsetSpacing": 0,
+   "boxVerticalAlignment": "12812",
+   "boxAutoFitPolicy": "13412"
+  },
+  "box_afterLeading": {
+   "leadingSet": 96,
+   "leadingRead": 96,
+   "autoLeading": false,
+   "pitch": null,
+   "boxTopToFirstBaseline": 108.16
+  },
+  "box_autoLeadingRestored": {
+   "leadingRead": 76.8000030517578,
+   "autoLeading": true,
+   "pitch": null
+  },
+  "box_firstBaselineMinimum": {
+   "min_40": {
+    "offset": 40,
+    "readBack": 40,
+    "alignment": "ASCENT"
+   },
+   "min_10": {
+    "offset": 10,
+    "readBack": 10,
+    "alignment": "ASCENT"
+   },
+   "min_0": {
+    "offset": 108.16,
+    "readBack": 0,
+    "alignment": "ASCENT"
+   }
+  },
+  "box_firstBaselineAlignment_offsets": {
+   "ASCENT": 108.16,
+   "CAP_HEIGHT": 74.78,
+   "EM_BOX": 67.52,
+   "LEADING": 76.8,
+   "LEGACY_METRIC": null,
+   "MINIMUM_VALUE_ASIAN": 40.64,
+   "MINIMUM_VALUE_ROMAN": 0,
+   "TYPO_ASCENT": 108.32,
+   "X_HEIGHT": 35.2
+  }
+ },
+ "newline": {
+  "n": {
+   "readBack": "97,13,98",
+   "lines": 2,
+   "baselines": 2,
+   "rectH": 70.09
+  },
+  "r": {
+   "readBack": "97,13,98",
+   "lines": 2,
+   "baselines": 2,
+   "rectH": 70.09
+  },
+  "rn": {
+   "readBack": "97,13,98",
+   "lines": 2,
+   "baselines": 2,
+   "rectH": 70.09
+  },
+  "u0003": {
+   "readBack": "97,3,98",
+   "lines": 2,
+   "baselines": 2,
+   "rectH": 70.09
+  },
+  "u2028": {
+   "readBack": "97,8232,98",
+   "lines": 1,
+   "baselines": 1,
+   "rectH": 29.49
+  }
+ },
+ "addText_newline_readBack": "120,13,121",
+ "bogusFont": {
+  "fontRead": "NoSuchFont-BogusPS",
+  "isSubstitute": true,
+  "psName": "NoSuchFont-BogusPS",
+  "family": "NoSuchFont",
+  "byPS_count": 1,
+  "substFamily": "NoSuchFont"
+ },
+ "defaultPlacement": {
+  "comp": [
+   900,
+   700
+  ],
+  "addText": {
+   "pos": [
+    450,
+    350,
+    0
+   ],
+   "anchor": [
+    0,
+    0,
+    0
+   ]
+  },
+  "addBoxText": {
+   "pos": [
+    450,
+    350,
+    0
+   ],
+   "anchor": [
+    0,
+    0,
+    0
+   ],
+   "boxTextPos": [
+    -150,
+    -50
+   ],
+   "boxTextSize": [
+    300,
+    100
+   ],
+   "text": ""
+  }
+ },
+ "visual": {
+  "pointPos": [
+   80,
+   200
+  ],
+  "pointBaseline0": [
+   0,
+   0,
+   113.81,
+   0
+  ],
+  "pointRect": {
+   "top": -45.91,
+   "left": 4.28,
+   "width": 209.94,
+   "height": 123.89
+  },
+  "boxPos": [
+   450,
+   80
+  ],
+  "boxTextPos": [
+   -150,
+   -75
+  ],
+  "boxTextSize": [
+   300,
+   150
+  ],
+  "boxBaseline0": [
+   -150,
+   -28.98,
+   -36.19,
+   -28.98
+  ],
+  "boxRect": {
+   "top": -74.89,
+   "left": -145.72,
+   "width": 209.94,
+   "height": 123.89
+  }
+ },
+ "elapsed_ms": 447,
+ "png_files_at_end": {
+  "p03_text.png": "missing"
+ }
+}

@@ -1,0 +1,348 @@
+{
+ "probe": "p10_trackmatte",
+ "app_version": "26.5x89",
+ "case_ALPHA": {
+  "order_top_to_bottom": [
+   "A_matte",
+   "X_dummy",
+   "B",
+   "Y_dummy",
+   "C",
+   "bg"
+  ],
+  "before": {
+   "A": {
+    "name": "A_matte",
+    "index": 1,
+    "enabled": true,
+    "hasTrackMatte": false,
+    "isTrackMatte": false,
+    "trackMatteType": "NO_TRACK_MATTE",
+    "trackMatteLayer": null
+   },
+   "B": {
+    "name": "B",
+    "index": 3,
+    "enabled": true,
+    "hasTrackMatte": false,
+    "isTrackMatte": false,
+    "trackMatteType": "NO_TRACK_MATTE",
+    "trackMatteLayer": null
+   },
+   "C": {
+    "name": "C",
+    "index": 5,
+    "enabled": true,
+    "hasTrackMatte": false,
+    "isTrackMatte": false,
+    "trackMatteType": "NO_TRACK_MATTE",
+    "trackMatteLayer": null
+   }
+  },
+  "setB": "ok",
+  "setC": "ok",
+  "after": {
+   "A": {
+    "name": "A_matte",
+    "index": 1,
+    "enabled": false,
+    "hasTrackMatte": false,
+    "isTrackMatte": true,
+    "trackMatteType": "NO_TRACK_MATTE",
+    "trackMatteLayer": null
+   },
+   "B": {
+    "name": "B",
+    "index": 3,
+    "enabled": true,
+    "hasTrackMatte": true,
+    "isTrackMatte": false,
+    "trackMatteType": "ALPHA",
+    "trackMatteLayer": "A_matte#1"
+   },
+   "C": {
+    "name": "C",
+    "index": 5,
+    "enabled": true,
+    "hasTrackMatte": true,
+    "isTrackMatte": false,
+    "trackMatteType": "ALPHA",
+    "trackMatteLayer": "A_matte#1"
+   }
+  }
+ },
+ "case_LUMA": {
+  "order_top_to_bottom": [
+   "A_matte",
+   "X_dummy",
+   "B",
+   "Y_dummy",
+   "C",
+   "bg"
+  ],
+  "before": {
+   "A": {
+    "name": "A_matte",
+    "index": 1,
+    "enabled": true,
+    "hasTrackMatte": false,
+    "isTrackMatte": false,
+    "trackMatteType": "NO_TRACK_MATTE",
+    "trackMatteLayer": null
+   },
+   "B": {
+    "name": "B",
+    "index": 3,
+    "enabled": true,
+    "hasTrackMatte": false,
+    "isTrackMatte": false,
+    "trackMatteType": "NO_TRACK_MATTE",
+    "trackMatteLayer": null
+   },
+   "C": {
+    "name": "C",
+    "index": 5,
+    "enabled": true,
+    "hasTrackMatte": false,
+    "isTrackMatte": false,
+    "trackMatteType": "NO_TRACK_MATTE",
+    "trackMatteLayer": null
+   }
+  },
+  "setB": "ok",
+  "setC": "ok",
+  "after": {
+   "A": {
+    "name": "A_matte",
+    "index": 1,
+    "enabled": false,
+    "hasTrackMatte": false,
+    "isTrackMatte": true,
+    "trackMatteType": "NO_TRACK_MATTE",
+    "trackMatteLayer": null
+   },
+   "B": {
+    "name": "B",
+    "index": 3,
+    "enabled": true,
+    "hasTrackMatte": true,
+    "isTrackMatte": false,
+    "trackMatteType": "LUMA",
+    "trackMatteLayer": "A_matte#1"
+   },
+   "C": {
+    "name": "C",
+    "index": 5,
+    "enabled": true,
+    "hasTrackMatte": true,
+    "isTrackMatte": false,
+    "trackMatteType": "LUMA",
+    "trackMatteLayer": "A_matte#1"
+   }
+  }
+ },
+ "case_ALPHA_INVERTED": {
+  "order_top_to_bottom": [
+   "A_matte",
+   "X_dummy",
+   "B",
+   "Y_dummy",
+   "C",
+   "bg"
+  ],
+  "before": {
+   "A": {
+    "name": "A_matte",
+    "index": 1,
+    "enabled": true,
+    "hasTrackMatte": false,
+    "isTrackMatte": false,
+    "trackMatteType": "NO_TRACK_MATTE",
+    "trackMatteLayer": null
+   },
+   "B": {
+    "name": "B",
+    "index": 3,
+    "enabled": true,
+    "hasTrackMatte": false,
+    "isTrackMatte": false,
+    "trackMatteType": "NO_TRACK_MATTE",
+    "trackMatteLayer": null
+   },
+   "C": {
+    "name": "C",
+    "index": 5,
+    "enabled": true,
+    "hasTrackMatte": false,
+    "isTrackMatte": false,
+    "trackMatteType": "NO_TRACK_MATTE",
+    "trackMatteLayer": null
+   }
+  },
+  "setB": "ok",
+  "setC": "ok",
+  "after": {
+   "A": {
+    "name": "A_matte",
+    "index": 1,
+    "enabled": false,
+    "hasTrackMatte": false,
+    "isTrackMatte": true,
+    "trackMatteType": "NO_TRACK_MATTE",
+    "trackMatteLayer": null
+   },
+   "B": {
+    "name": "B",
+    "index": 3,
+    "enabled": true,
+    "hasTrackMatte": true,
+    "isTrackMatte": false,
+    "trackMatteType": "ALPHA_INVERTED",
+    "trackMatteLayer": "A_matte#1"
+   },
+   "C": {
+    "name": "C",
+    "index": 5,
+    "enabled": true,
+    "hasTrackMatte": true,
+    "isTrackMatte": false,
+    "trackMatteType": "ALPHA_INVERTED",
+    "trackMatteLayer": "A_matte#1"
+   }
+  }
+ },
+ "case_LUMA_INVERTED": {
+  "order_top_to_bottom": [
+   "A_matte",
+   "X_dummy",
+   "B",
+   "Y_dummy",
+   "C",
+   "bg"
+  ],
+  "before": {
+   "A": {
+    "name": "A_matte",
+    "index": 1,
+    "enabled": true,
+    "hasTrackMatte": false,
+    "isTrackMatte": false,
+    "trackMatteType": "NO_TRACK_MATTE",
+    "trackMatteLayer": null
+   },
+   "B": {
+    "name": "B",
+    "index": 3,
+    "enabled": true,
+    "hasTrackMatte": false,
+    "isTrackMatte": false,
+    "trackMatteType": "NO_TRACK_MATTE",
+    "trackMatteLayer": null
+   },
+   "C": {
+    "name": "C",
+    "index": 5,
+    "enabled": true,
+    "hasTrackMatte": false,
+    "isTrackMatte": false,
+    "trackMatteType": "NO_TRACK_MATTE",
+    "trackMatteLayer": null
+   }
+  },
+  "setB": "ok",
+  "setC": "ok",
+  "after": {
+   "A": {
+    "name": "A_matte",
+    "index": 1,
+    "enabled": false,
+    "hasTrackMatte": false,
+    "isTrackMatte": true,
+    "trackMatteType": "NO_TRACK_MATTE",
+    "trackMatteLayer": null
+   },
+   "B": {
+    "name": "B",
+    "index": 3,
+    "enabled": true,
+    "hasTrackMatte": true,
+    "isTrackMatte": false,
+    "trackMatteType": "LUMA_INVERTED",
+    "trackMatteLayer": "A_matte#1"
+   },
+   "C": {
+    "name": "C",
+    "index": 5,
+    "enabled": true,
+    "hasTrackMatte": true,
+    "isTrackMatte": false,
+    "trackMatteType": "LUMA_INVERTED",
+    "trackMatteLayer": "A_matte#1"
+   }
+  }
+ },
+ "legacy_and_edge": {
+  "legacy_set_nonAdjacent": {
+   "name": "C",
+   "index": 5,
+   "enabled": true,
+   "hasTrackMatte": true,
+   "isTrackMatte": false,
+   "trackMatteType": "ALPHA",
+   "trackMatteLayer": "Y_dummy#4"
+  },
+  "remove": {
+   "name": "C",
+   "index": 5,
+   "enabled": true,
+   "hasTrackMatte": false,
+   "isTrackMatte": false,
+   "trackMatteType": "ALPHA",
+   "trackMatteLayer": null
+  },
+  "setNull": {
+   "name": "B",
+   "index": 3,
+   "enabled": true,
+   "hasTrackMatte": false,
+   "isTrackMatte": false,
+   "trackMatteType": "NO_TRACK_MATTE",
+   "trackMatteLayer": null
+  },
+  "matteBelow": {
+   "name": "C",
+   "index": 5,
+   "enabled": true,
+   "hasTrackMatte": true,
+   "isTrackMatte": false,
+   "trackMatteType": "ALPHA",
+   "trackMatteLayer": "B#3"
+  },
+  "self": "ERR Error: After Effects error: Invalid parameters passed to setTrackMatte()"
+ },
+ "samplePoints": {
+  "B_via_A": [
+   100,
+   100
+  ],
+  "C_via_A": [
+   200,
+   100
+  ],
+  "outsideA": [
+   300,
+   100
+  ],
+  "outsideA_top": [
+   100,
+   20
+  ]
+ },
+ "elapsed_ms": 448,
+ "png_files_at_end": {
+  "p10_ALPHA.png": 852,
+  "p10_LUMA.png": 853,
+  "p10_ALPHA_INVERTED.png": 873,
+  "p10_LUMA_INVERTED.png": 892
+ }
+}

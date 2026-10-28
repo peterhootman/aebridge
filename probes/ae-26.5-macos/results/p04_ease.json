@@ -1,0 +1,1703 @@
+{
+ "probe": "p04_ease",
+ "app_version": "26.5x89",
+ "opacity": {
+  "pvt": "OneD",
+  "linear_default": [
+   {
+    "t": 0,
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     [
+      0,
+      16.667
+     ]
+    ],
+    "outE": [
+     [
+      100,
+      16.667
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+   },
+   {
+    "t": 1,
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     [
+      100,
+      16.667
+     ]
+    ],
+    "outE": [
+     [
+      -25,
+      16.667
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+   },
+   {
+    "t": 3,
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     [
+      -25,
+      16.667
+     ]
+    ],
+    "outE": [
+     [
+      0,
+      16.667
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+   }
+  ],
+  "after_setEase_on_linear_key2": {
+   "t": 1,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     0,
+     33
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     33
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  },
+  "after_setLinear_again_key2": {
+   "t": 1,
+   "inT": "LINEAR",
+   "outT": "LINEAR",
+   "inE": [
+    [
+     100,
+     16.667
+    ]
+   ],
+   "outE": [
+    [
+     -25,
+     16.667
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  },
+  "easyEase75": [
+   {
+    "t": 0,
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     [
+      0,
+      75
+     ]
+    ],
+    "outE": [
+     [
+      0,
+      75
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+   },
+   {
+    "t": 1,
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     [
+      0,
+      75
+     ]
+    ],
+    "outE": [
+     [
+      0,
+      75
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+   }
+  ],
+  "influence_0": "ERR Error: After Effects error: Unable to call “Constructor” because of parameter 2. Value 0 out of range 0.1 to 100.",
+  "influence_0_01": "ERR Error: After Effects error: Unable to call “Constructor” because of parameter 2. Value 0.01 out of range 0.1 to 100.",
+  "influence_100": [
+   [
+    0,
+    100
+   ]
+  ],
+  "influence_101": "ERR Error: After Effects error: Unable to call “Constructor” because of parameter 2. Value 101 out of range 0.1 to 100.",
+  "speed_neg200": [
+   [
+    -200,
+    50
+   ]
+  ],
+  "speed_5000": [
+   [
+    5000,
+    50
+   ]
+  ],
+  "hold_key3": {
+   "t": 3,
+   "inT": "HOLD",
+   "outT": "HOLD",
+   "inE": [
+    [
+     0,
+     16.667
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     16.667
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  },
+  "hold_setEase": {
+   "t": 3,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  },
+  "flags_set_true": {
+   "t": 1,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     16.667,
+     16.667
+    ]
+   ],
+   "outE": [
+    [
+     16.667,
+     16.667
+    ]
+   ],
+   "tAuto": true,
+   "tCont": true,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  },
+  "flags_after_setEase_asym": {
+   "t": 1,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     0,
+     40
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     60
+    ]
+   ],
+   "tAuto": false,
+   "tCont": true,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  }
+ },
+ "position": {
+  "pvt": "ThreeD_SPATIAL",
+  "layer_threeD": false,
+  "valueLen": 3,
+  "value": [
+   0,
+   0,
+   0
+  ],
+  "default": [
+   {
+    "t": 0,
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     [
+      0,
+      16.667
+     ]
+    ],
+    "outE": [
+     [
+      50,
+      16.667
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   },
+   {
+    "t": 2,
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     [
+      50,
+      16.667
+     ]
+    ],
+    "outE": [
+     [
+      50,
+      16.667
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   },
+   {
+    "t": 4,
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     [
+      50,
+      16.667
+     ]
+    ],
+    "outE": [
+     [
+      0,
+      16.667
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   }
+  ],
+  "bezier_default": [
+   {
+    "t": 0,
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     [
+      0,
+      0
+     ]
+    ],
+    "outE": [
+     [
+      0,
+      0
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   },
+   {
+    "t": 2,
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     [
+      0,
+      0
+     ]
+    ],
+    "outE": [
+     [
+      0,
+      0
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   }
+  ],
+  "setEase_1elem": {
+   "t": 0,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": false,
+   "sCont": true,
+   "inTan": [
+    0,
+    0,
+    0
+   ],
+   "outTan": [
+    0,
+    0,
+    0
+   ],
+   "roving": false
+  },
+  "setEase_2elem": "ERR Error: After Effects error: Unable to call “setTemporalEaseAtKey” because of parameter 2. Value array does not have 1 elements.",
+  "overflow_s300_i100": [
+   {
+    "t": 0,
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     [
+      0,
+      50
+     ]
+    ],
+    "outE": [
+     [
+      300,
+      100
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   },
+   {
+    "t": 2,
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     [
+      300,
+      100
+     ]
+    ],
+    "outE": [
+     [
+      0,
+      50
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   }
+  ],
+  "overflow_s100_i90": [
+   {
+    "t": 0,
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     [
+      0,
+      50
+     ]
+    ],
+    "outE": [
+     [
+      100,
+      90
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   },
+   {
+    "t": 2,
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     [
+      100,
+      90
+     ]
+    ],
+    "outE": [
+     [
+      0,
+      50
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   }
+  ],
+  "negative_speed": {
+   "t": 0,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": false,
+   "sCont": true,
+   "inTan": [
+    0,
+    0,
+    0
+   ],
+   "outTan": [
+    0,
+    0,
+    0
+   ],
+   "roving": false
+  },
+  "valueAt1s_after": [
+   [
+    46.4480692110225,
+    0,
+    0
+   ],
+   [
+    50.0007773538156,
+    0,
+    0
+   ],
+   [
+    53.5533745435247,
+    0,
+    0
+   ]
+  ],
+  "spatial_flags_before": {
+   "t": 2,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     300,
+     100
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": false,
+   "sCont": true,
+   "inTan": [
+    0,
+    0,
+    0
+   ],
+   "outTan": [
+    0,
+    0,
+    0
+   ],
+   "roving": false
+  },
+  "setSpatialTangents": {
+   "t": 2,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     300,
+     100
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": false,
+   "sCont": true,
+   "inTan": [
+    10,
+    20,
+    0
+   ],
+   "outTan": [
+    30,
+    40,
+    0
+   ],
+   "roving": false
+  },
+  "setSpatialTangents_2elem": "ERR Error: After Effects error: Unable to call “setSpatialTangentsAtKey” because of parameter 2. Value array does not have 3 elements.",
+  "setSpatialTangents_afterAutoOff": {
+   "t": 2,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     300,
+     100
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": false,
+   "sCont": false,
+   "inTan": [
+    10,
+    20,
+    0
+   ],
+   "outTan": [
+    30,
+    40,
+    0
+   ],
+   "roving": false
+  },
+  "setSpatialTangents_zero": {
+   "t": 2,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     300,
+     100
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": false,
+   "sCont": false,
+   "inTan": [
+    0,
+    0,
+    0
+   ],
+   "outTan": [
+    0,
+    0,
+    0
+   ],
+   "roving": false
+  },
+  "roving": {
+   "t": 0.7,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     300,
+     100
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": false,
+   "sCont": false,
+   "inTan": [
+    0,
+    0,
+    0
+   ],
+   "outTan": [
+    0,
+    0,
+    0
+   ],
+   "roving": true
+  },
+  "roving_off": {
+   "t": 0.7,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     83.352,
+     44.523
+    ]
+   ],
+   "outE": [
+    [
+     83.352,
+     36.36
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": false,
+   "sCont": false,
+   "inTan": [
+    0,
+    0,
+    0
+   ],
+   "outTan": [
+    0,
+    0,
+    0
+   ],
+   "roving": false
+  },
+  "roving_firstKey": {
+   "t": 0,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "outE": [
+    [
+     300,
+     19.637
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": false,
+   "sCont": true,
+   "inTan": [
+    0,
+    0,
+    0
+   ],
+   "outTan": [
+    0,
+    0,
+    0
+   ],
+   "roving": false
+  }
+ },
+ "separated": {
+  "sep": true,
+  "px_pvt": "OneD",
+  "px_numKeys_after_separate": 3,
+  "px_keys": [
+   {
+    "t": 0,
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     [
+      0,
+      16.667
+     ]
+    ],
+    "outE": [
+     [
+      142.777,
+      16.667
+     ]
+    ],
+    "tAuto": false,
+    "tCont": true,
+    "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+   },
+   {
+    "t": 0.7,
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     [
+      142.777,
+      16.667
+     ]
+    ],
+    "outE": [
+     [
+      0,
+      16.667
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+   },
+   {
+    "t": 4,
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     [
+      0,
+      16.667
+     ]
+    ],
+    "outE": [
+     [
+      0,
+      16.667
+     ]
+    ],
+    "tAuto": false,
+    "tCont": true,
+    "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+   }
+  ],
+  "px_setEase": {
+   "t": 0,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     0,
+     80
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     80
+    ]
+   ],
+   "tAuto": false,
+   "tCont": true,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  },
+  "pos_after_separate_numKeys": 0,
+  "pos_after_separate_keyInfo": {
+   "t": "ERR Error: After Effects error: Can not operations on keys for this property because it has no keyframes.",
+   "inT": "ERR Error: After Effects error: Unable to call “keyInInterpolationType” because of parameter 1. The range has no values.",
+   "outT": "ERR Error: After Effects error: Unable to call “keyOutInterpolationType” because of parameter 1. The range has no values.",
+   "inE": "ERR Error: After Effects error: Unable to call “keyInTemporalEase” because of parameter 1. The range has no values.",
+   "outE": "ERR Error: After Effects error: Unable to call “keyOutTemporalEase” because of parameter 1. The range has no values.",
+   "tAuto": "ERR Error: After Effects error: Unable to call “keyTemporalAutoBezier” because of parameter 1. The range has no values.",
+   "tCont": "ERR Error: After Effects error: Unable to call “keyTemporalContinuous” because of parameter 1. The range has no values.",
+   "sAuto": "ERR Error: After Effects error: Unable to call “keySpatialAutoBezier” because of parameter 1. The range has no values.",
+   "sCont": "ERR Error: After Effects error: Unable to call “keySpatialContinuous” because of parameter 1. The range has no values.",
+   "inTan": "ERR Error: After Effects error: Unable to call “keyInSpatialTangent” because of parameter 1. The range has no values.",
+   "outTan": "ERR Error: After Effects error: Unable to call “keyOutSpatialTangent” because of parameter 1. The range has no values.",
+   "roving": "ERR Error: After Effects error: Unable to call “keyRoving” because of parameter 1. The range has no values."
+  },
+  "unsep": {
+   "sep": false,
+   "numKeys": 3,
+   "k1": {
+    "t": 0,
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     [
+      0,
+      16.667
+     ]
+    ],
+    "outE": [
+     [
+      142.777,
+      16.667
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": false,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   }
+  }
+ },
+ "scale": {
+  "pvt": "ThreeD",
+  "def": {
+   "t": 0,
+   "inT": "LINEAR",
+   "outT": "LINEAR",
+   "inE": [
+    [
+     0,
+     16.667
+    ],
+    [
+     0,
+     16.667
+    ],
+    [
+     0,
+     16.667
+    ]
+   ],
+   "outE": [
+    [
+     100,
+     16.667
+    ],
+    [
+     100,
+     16.667
+    ],
+    [
+     0,
+     16.667
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  },
+  "ease_1elem": "ERR Error: After Effects error: Unable to call “setTemporalEaseAtKey” because of parameter 2. Value array does not have 3 elements.",
+  "ease_2elem": "ERR Error: After Effects error: Unable to call “setTemporalEaseAtKey” because of parameter 2. Value array does not have 3 elements.",
+  "ease_3elem": {
+   "t": 0,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     0,
+     30
+    ],
+    [
+     0,
+     40
+    ],
+    [
+     0,
+     50
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     60
+    ],
+    [
+     0,
+     70
+    ],
+    [
+     0,
+     80
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  }
+ },
+ "color": {
+  "pvt": "COLOR",
+  "def": [
+   {
+    "t": 0,
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     [
+      0,
+      16.667
+     ]
+    ],
+    "outE": [
+     [
+      285.099,
+      16.667
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+   },
+   {
+    "t": 1,
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     [
+      285.099,
+      16.667
+     ]
+    ],
+    "outE": [
+     [
+      142.549,
+      16.667
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+   },
+   {
+    "t": 3,
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     [
+      142.549,
+      16.667
+     ]
+    ],
+    "outE": [
+     [
+      0,
+      16.667
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+   }
+  ],
+  "ease_1elem": {
+   "t": 0,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  },
+  "ease_4elem": "ERR Error: After Effects error: Unable to call “setTemporalEaseAtKey” because of parameter 2. Value array does not have 1 elements.",
+  "ease_3elem": "ERR Error: After Effects error: Unable to call “setTemporalEaseAtKey” because of parameter 2. Value array does not have 1 elements.",
+  "alphaOnly_speed": [
+   [
+    255,
+    16.667
+   ]
+  ],
+  "speed_set_255": "ERR ReferenceError: Object is invalid",
+  "speed_set_1": "ERR ReferenceError: Object is invalid"
+ },
+ "shape": {
+  "pvt": "SHAPE",
+  "def": [
+   {
+    "t": 0,
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     [
+      0,
+      16.667
+     ]
+    ],
+    "outE": [
+     [
+      1,
+      16.667
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+   },
+   {
+    "t": 1,
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     [
+      1,
+      16.667
+     ]
+    ],
+    "outE": [
+     [
+      1,
+      16.667
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+   },
+   {
+    "t": 3,
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     [
+      1,
+      16.667
+     ]
+    ],
+    "outE": [
+     [
+      0,
+      16.667
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+   }
+  ],
+  "setBez": [
+   {
+    "t": 0,
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     [
+      0,
+      0
+     ]
+    ],
+    "outE": [
+     [
+      0,
+      0
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+   },
+   {
+    "t": 1,
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     [
+      0,
+      0
+     ]
+    ],
+    "outE": [
+     [
+      0,
+      0
+     ]
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+    "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+   }
+  ],
+  "ease_1elem": {
+   "t": 0,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  },
+  "ease_speed1": {
+   "t": 1,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     1,
+     50
+    ]
+   ],
+   "outE": [
+    [
+     1,
+     50
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  },
+  "ease_speed2": {
+   "t": 1,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     2,
+     50
+    ]
+   ],
+   "outE": [
+    [
+     2,
+     50
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  },
+  "ease_speed100": {
+   "t": 1,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     100,
+     50
+    ]
+   ],
+   "outE": [
+    [
+     100,
+     50
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  },
+  "vectorShape": {
+   "pvt": "SHAPE",
+   "def": [
+    {
+     "t": 0,
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      [
+       0,
+       16.667
+      ]
+     ],
+     "outE": [
+      [
+       1,
+       16.667
+      ]
+     ],
+     "tAuto": false,
+     "tCont": false,
+     "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+     "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+     "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+     "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+     "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+    },
+    {
+     "t": 2,
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      [
+       1,
+       16.667
+      ]
+     ],
+     "outE": [
+      [
+       0,
+       16.667
+      ]
+     ],
+     "tAuto": false,
+     "tCont": false,
+     "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+     "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+     "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+     "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+     "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+    }
+   ]
+  },
+  "vectorShape_setEase": {
+   "t": 0,
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     50
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  }
+ },
+ "sourceText": {
+  "pvt": "TEXT_DOCUMENT",
+  "numKeys": 2,
+  "k1": {
+   "t": 0,
+   "inT": "HOLD",
+   "outT": "HOLD",
+   "inE": [
+    [
+     0,
+     0
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     0
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  },
+  "k2": {
+   "t": 1,
+   "inT": "HOLD",
+   "outT": "HOLD",
+   "inE": [
+    [
+     0,
+     0
+    ]
+   ],
+   "outE": [
+    [
+     0,
+     0
+    ]
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "sCont": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "inTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "outTan": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "roving": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL)."
+  },
+  "setBez": "ERR Error: After Effects error: Invalid interpolation type for this property.",
+  "setLin": "ERR Error: After Effects error: Invalid interpolation type for this property.",
+  "setEase": "ERR Error: After Effects error: Can not set temporal ease. BEZIER interpolation required for ease, but not permitted for this property."
+ },
+ "drift": {
+  "fps_29.97": {
+   "frameRate_read": 29.9700012207031,
+   "frameDuration_read": 0.03336670003337,
+   "numKeys": 20001,
+   "setValuesAtTimes_ms": 496,
+   "maxDevFrames": 0,
+   "worstFrame": -1,
+   "mismatches": 0,
+   "maxAbsSec": 0.00004170837508,
+   "lastKeyTime": 667.334000667334,
+   "expectedLast": 667.334000667334,
+   "nearestKeyIndex_last": 20001,
+   "frameDuration_variant": {
+    "maxDevFrames": 0,
+    "mismatches": 0
+   }
+  },
+  "fps_23.976": {
+   "frameRate_read": 23.9759979248047,
+   "frameDuration_read": 0.04170837504171,
+   "numKeys": 20001,
+   "setValuesAtTimes_ms": 534,
+   "maxDevFrames": 0,
+   "worstFrame": -1,
+   "mismatches": 0,
+   "maxAbsSec": 0.00004170837508,
+   "lastKeyTime": 834.167500834168,
+   "expectedLast": 834.167500834168,
+   "nearestKeyIndex_last": 20001,
+   "frameDuration_variant": {
+    "maxDevFrames": 0,
+    "mismatches": 0
+   }
+  },
+  "fps_30": {
+   "frameRate_read": 30,
+   "frameDuration_read": 0.03333333333333,
+   "numKeys": 20001,
+   "setValuesAtTimes_ms": 557,
+   "maxDevFrames": 0,
+   "worstFrame": -1,
+   "mismatches": 0,
+   "maxAbsSec": 0.00003255208344,
+   "lastKeyTime": 666.66669921875,
+   "expectedLast": 666.666666666667,
+   "nearestKeyIndex_last": 20001,
+   "frameDuration_variant": {
+    "maxDevFrames": 0,
+    "mismatches": 0
+   }
+  },
+  "fps_24": {
+   "frameRate_read": 24,
+   "frameDuration_read": 0.04166666666667,
+   "numKeys": 20001,
+   "setValuesAtTimes_ms": 492,
+   "maxDevFrames": 0,
+   "worstFrame": -1,
+   "mismatches": 0,
+   "maxAbsSec": 0.00004069010424,
+   "lastKeyTime": 833.333333333333,
+   "expectedLast": 833.333333333333,
+   "nearestKeyIndex_last": 20001,
+   "frameDuration_variant": {
+    "maxDevFrames": 0,
+    "mismatches": 0
+   }
+  },
+  "fps_60": {
+   "frameRate_read": 60,
+   "frameDuration_read": 0.01666666666667,
+   "numKeys": 20001,
+   "setValuesAtTimes_ms": 537,
+   "maxDevFrames": 0,
+   "worstFrame": -1,
+   "mismatches": 0,
+   "maxAbsSec": 0,
+   "lastKeyTime": 333.333333333333,
+   "expectedLast": 333.333333333333,
+   "nearestKeyIndex_last": 20001,
+   "frameDuration_variant": {
+    "maxDevFrames": 0,
+    "mismatches": 0
+   }
+  }
+ },
+ "elapsed_ms": 5167,
+ "png_files_at_end": {}
+}

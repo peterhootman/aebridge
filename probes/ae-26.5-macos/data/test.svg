@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120">
+  <g id="groupA">
+    <path id="pathRed" d="M10 10 H90 V60 H10 Z" fill="#ff0000"/>
+    <path id="pathBlue" d="M110 10 C150 10 190 50 190 60 L110 60 Z" fill="#0000ff" stroke="#000000" stroke-width="4"/>
+  </g>
+  <rect id="rectGreen" x="40" y="70" width="120" height="40" fill="#00aa00"/>
+</svg>

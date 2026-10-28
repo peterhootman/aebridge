@@ -1,0 +1,25 @@
+{
+ "probe": "p08_misc",
+ "app_version": "26.5x89",
+ "recursion_plain": {
+  "depth": 479,
+  "error": "InternalError: Stack overrun"
+ },
+ "recursion_withLocals": {
+  "depth": 479,
+  "error": "InternalError: Stack overrun"
+ },
+ "after_overflow_ok": 499500,
+ "eval_oneline_string_70k": 70000,
+ "eval_oneline_string_300k": 300000,
+ "eval_oneline_array_100k": {
+  "len": 100001,
+  "chars": 588904
+ },
+ "trailing_comma_object": 1,
+ "trailing_comma_array": 2,
+ "hiresTimer_type": "number",
+ "memCache": 102400,
+ "elapsed_ms": 9797,
+ "png_files_at_end": {}
+}

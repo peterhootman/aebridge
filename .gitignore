@@ -1,0 +1,15 @@
+node_modules/
+.aeb/
+*.log
+.DS_Store
+coverage/
+tmp/
+# Generated per run, never committed
+handoff/
+preview/
+work/
+# Large probe artifacts stay out; results JSON, PNG, MD and small .aep files are committed
+probes/**/data/payload_*.jsx
+probes/**/results/*.aep
+!probes/**/results/p01_channel.aep
+!probes/**/results/p12_meta_roundtrip.aep

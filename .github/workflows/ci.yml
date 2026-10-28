@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ['22.12', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run typecheck:extract
+      - run: npm run lint
+      - run: npm run es3-gate
+      - run: npm test
+      - run: npm run build
+      - name: dist and generated files are committed byte for byte
+        shell: bash
+        run: |
+          git status --porcelain -- dist runtime src/figma/extract.plugin.js
+          test -z "$(git status --porcelain -- dist runtime src/figma/extract.plugin.js)"

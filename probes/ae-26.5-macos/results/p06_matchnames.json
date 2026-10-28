@@ -1,0 +1,2783 @@
+{
+ "probe": "p06_matchnames",
+ "app_version": "26.5x89",
+ "effects_canAddProperty": {
+  "ADBE Drop Shadow": true,
+  "ADBE Gaussian Blur 2": true,
+  "ADBE Fill": true,
+  "ADBE Set Matte": false,
+  "ADBE Set Matte3": true,
+  "ADBE Set Matte2": true,
+  "ADBE Tint": true,
+  "ADBE Ramp": true,
+  "ADBE 4ColorGradient": true,
+  "ADBE Tile": true,
+  "ADBE Motion Tile": false
+ },
+ "T_ADBE Drop Shadow": {
+  "name": "Drop Shadow",
+  "children": [
+   {
+    "mn": "ADBE Drop Shadow-0001",
+    "nm": "Shadow Color",
+    "t": "COLOR",
+    "v": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "cs": "undef",
+    "min": -3921568.627,
+    "max": 3921568.627
+   },
+   {
+    "mn": "ADBE Drop Shadow-0002",
+    "nm": "Opacity",
+    "t": "OneD",
+    "v": 127.5,
+    "cs": "undef",
+    "min": 0,
+    "max": 255
+   },
+   {
+    "mn": "ADBE Drop Shadow-0003",
+    "nm": "Direction",
+    "t": "OneD",
+    "v": 135,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Drop Shadow-0004",
+    "nm": "Distance",
+    "t": "OneD",
+    "v": 5,
+    "cs": "undef",
+    "min": 0,
+    "max": 4000
+   },
+   {
+    "mn": "ADBE Drop Shadow-0005",
+    "nm": "Softness",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": 0,
+    "max": 30000
+   },
+   {
+    "mn": "ADBE Drop Shadow-0006",
+    "nm": "Shadow Only",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": 0,
+    "max": 1
+   },
+   {
+    "mn": "ADBE Effect Built In Params",
+    "nm": "Compositing Options",
+    "grp": "named",
+    "kids": [
+     {
+      "mn": "ADBE Effect Mask Parade",
+      "nm": "Masks",
+      "grp": "indexed",
+      "kids": []
+     },
+     {
+      "mn": "ADBE Effect Mask Opacity",
+      "nm": "Effect Opacity",
+      "t": "OneD",
+      "v": 100,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Force CPU GPU",
+      "nm": "GPU Rendering",
+      "t": "OneD",
+      "v": 1,
+      "cs": "undef",
+      "min": 1,
+      "max": 3
+     }
+    ]
+   }
+  ]
+ },
+ "dropShadow_opacity_scale": {
+  "name": "Opacity",
+  "pvt": "OneD",
+  "def": 127.5,
+  "hasMin": true,
+  "hasMax": true,
+  "min": 0,
+  "max": 255,
+  "set50_read": 50,
+  "set255_read": 255,
+  "set1_read": 1,
+  "set128_read": 128,
+  "expr_value": 128
+ },
+ "T_ADBE Gaussian Blur 2": {
+  "name": "Gaussian Blur",
+  "children": [
+   {
+    "mn": "ADBE Gaussian Blur 2-0001",
+    "nm": "Blurriness",
+    "t": "OneD",
+    "v": 25,
+    "cs": "undef",
+    "min": 0,
+    "max": 30000
+   },
+   {
+    "mn": "ADBE Gaussian Blur 2-0002",
+    "nm": "Blur Dimensions",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 3
+   },
+   {
+    "mn": "ADBE Gaussian Blur 2-0003",
+    "nm": "Repeat Edge Pixels",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 0,
+    "max": 1
+   },
+   {
+    "mn": "ADBE Effect Built In Params",
+    "nm": "Compositing Options",
+    "grp": "named",
+    "kids": [
+     {
+      "mn": "ADBE Effect Mask Parade",
+      "nm": "Masks",
+      "grp": "indexed",
+      "kids": []
+     },
+     {
+      "mn": "ADBE Effect Mask Opacity",
+      "nm": "Effect Opacity",
+      "t": "OneD",
+      "v": 100,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Force CPU GPU",
+      "nm": "GPU Rendering",
+      "t": "OneD",
+      "v": 1,
+      "cs": "undef",
+      "min": 1,
+      "max": 3
+     }
+    ]
+   }
+  ]
+ },
+ "T_ADBE Fill": {
+  "name": "Fill",
+  "children": [
+   {
+    "mn": "ADBE Fill-0001",
+    "nm": "Fill Mask",
+    "t": "MASK_INDEX",
+    "v": 0,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Fill-0007",
+    "nm": "All Masks",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": 0,
+    "max": 1
+   },
+   {
+    "mn": "ADBE Fill-0002",
+    "nm": "Color",
+    "t": "COLOR",
+    "v": [
+     1,
+     0,
+     0,
+     1
+    ],
+    "cs": "undef",
+    "min": -3921568.627,
+    "max": 3921568.627
+   },
+   {
+    "mn": "ADBE Fill-0006",
+    "nm": "Invert",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": 0,
+    "max": 1
+   },
+   {
+    "mn": "ADBE Fill-0003",
+    "nm": "Horizontal Feather",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": 0,
+    "max": 999
+   },
+   {
+    "mn": "ADBE Fill-0004",
+    "nm": "Vertical Feather",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": 0,
+    "max": 999
+   },
+   {
+    "mn": "ADBE Fill-0005",
+    "nm": "Opacity",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 0,
+    "max": 1
+   },
+   {
+    "mn": "ADBE Effect Built In Params",
+    "nm": "Compositing Options",
+    "grp": "named",
+    "kids": [
+     {
+      "mn": "ADBE Effect Mask Parade",
+      "nm": "Masks",
+      "grp": "indexed",
+      "kids": []
+     },
+     {
+      "mn": "ADBE Effect Mask Opacity",
+      "nm": "Effect Opacity",
+      "t": "OneD",
+      "v": 100,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Force CPU GPU",
+      "nm": "GPU Rendering",
+      "t": "OneD",
+      "v": 1,
+      "cs": "undef",
+      "min": 1,
+      "max": 3
+     }
+    ]
+   }
+  ]
+ },
+ "T_ADBE Set Matte3": {
+  "name": "Set Matte",
+  "children": [
+   {
+    "mn": "ADBE Set Matte3-0001",
+    "nm": "Take Matte From Layer",
+    "t": "LAYER_INDEX",
+    "v": 1,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Set Matte3-0002",
+    "nm": "Use For Matte",
+    "t": "OneD",
+    "v": 4,
+    "cs": "undef",
+    "min": 1,
+    "max": 10
+   },
+   {
+    "mn": "ADBE Set Matte3-0003",
+    "nm": "Invert Matte",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": 0,
+    "max": 1
+   },
+   {
+    "mn": "ADBE Set Matte3-0004",
+    "nm": "If Layer Sizes Differ",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 0,
+    "max": 1
+   },
+   {
+    "mn": "ADBE Set Matte3-0005",
+    "nm": "Composite Matte with Original",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 0,
+    "max": 1
+   },
+   {
+    "mn": "ADBE Set Matte3-0006",
+    "nm": "Premultiply Matte Layer",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 0,
+    "max": 1
+   },
+   {
+    "mn": "ADBE Effect Built In Params",
+    "nm": "Compositing Options",
+    "grp": "named",
+    "kids": [
+     {
+      "mn": "ADBE Effect Mask Parade",
+      "nm": "Masks",
+      "grp": "indexed",
+      "kids": []
+     },
+     {
+      "mn": "ADBE Effect Mask Opacity",
+      "nm": "Effect Opacity",
+      "t": "OneD",
+      "v": 100,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Force CPU GPU",
+      "nm": "GPU Rendering",
+      "t": "OneD",
+      "v": 1,
+      "cs": "undef",
+      "min": 1,
+      "max": 3
+     }
+    ]
+   }
+  ]
+ },
+ "T_ADBE Tint": {
+  "name": "Tint",
+  "children": [
+   {
+    "mn": "ADBE Tint-0001",
+    "nm": "Map Black To",
+    "t": "COLOR",
+    "v": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "cs": "undef",
+    "min": -3921568.627,
+    "max": 3921568.627
+   },
+   {
+    "mn": "ADBE Tint-0002",
+    "nm": "Map White To",
+    "t": "COLOR",
+    "v": [
+     1,
+     1,
+     1,
+     0
+    ],
+    "cs": "undef",
+    "min": -3921568.627,
+    "max": 3921568.627
+   },
+   {
+    "mn": "ADBE Tint-0003",
+    "nm": "Amount to Tint",
+    "t": "OneD",
+    "v": 100,
+    "cs": "undef",
+    "min": 0,
+    "max": 100
+   },
+   {
+    "mn": "ADBE Tint-0004",
+    "nm": "",
+    "t": "NO_VALUE",
+    "v": "n/a",
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Effect Built In Params",
+    "nm": "Compositing Options",
+    "grp": "named",
+    "kids": [
+     {
+      "mn": "ADBE Effect Mask Parade",
+      "nm": "Masks",
+      "grp": "indexed",
+      "kids": []
+     },
+     {
+      "mn": "ADBE Effect Mask Opacity",
+      "nm": "Effect Opacity",
+      "t": "OneD",
+      "v": 100,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Force CPU GPU",
+      "nm": "GPU Rendering",
+      "t": "OneD",
+      "v": 1,
+      "cs": "undef",
+      "min": 1,
+      "max": 3
+     }
+    ]
+   }
+  ]
+ },
+ "T_ADBE Ramp": {
+  "name": "Gradient Ramp",
+  "children": [
+   {
+    "mn": "ADBE Ramp-0001",
+    "nm": "Start of Ramp",
+    "t": "TwoD_SPATIAL",
+    "v": [
+     200,
+     0
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Ramp-0002",
+    "nm": "Start Color",
+    "t": "COLOR",
+    "v": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "cs": "undef",
+    "min": -3921568.627,
+    "max": 3921568.627
+   },
+   {
+    "mn": "ADBE Ramp-0003",
+    "nm": "End of Ramp",
+    "t": "TwoD_SPATIAL",
+    "v": [
+     200,
+     300
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Ramp-0004",
+    "nm": "End Color",
+    "t": "COLOR",
+    "v": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "cs": "undef",
+    "min": -3921568.627,
+    "max": 3921568.627
+   },
+   {
+    "mn": "ADBE Ramp-0005",
+    "nm": "Ramp Shape",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 2
+   },
+   {
+    "mn": "ADBE Ramp-0006",
+    "nm": "Ramp Scatter",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": 0,
+    "max": 512
+   },
+   {
+    "mn": "ADBE Ramp-0007",
+    "nm": "Blend With Original",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": 0,
+    "max": 1
+   },
+   {
+    "mn": "ADBE Ramp-0008",
+    "nm": "",
+    "t": "NO_VALUE",
+    "v": "n/a",
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Effect Built In Params",
+    "nm": "Compositing Options",
+    "grp": "named",
+    "kids": [
+     {
+      "mn": "ADBE Effect Mask Parade",
+      "nm": "Masks",
+      "grp": "indexed",
+      "kids": []
+     },
+     {
+      "mn": "ADBE Effect Mask Opacity",
+      "nm": "Effect Opacity",
+      "t": "OneD",
+      "v": 100,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Force CPU GPU",
+      "nm": "GPU Rendering",
+      "t": "OneD",
+      "v": 1,
+      "cs": "undef",
+      "min": 1,
+      "max": 3
+     }
+    ]
+   }
+  ]
+ },
+ "T_ADBE 4ColorGradient": {
+  "name": "4-Color Gradient",
+  "children": [
+   {
+    "mn": "ADBE 4ColorGradient-0011",
+    "nm": "Positions & Colors",
+    "t": "NO_VALUE",
+    "v": "n/a",
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE 4ColorGradient-0001",
+    "nm": "Point 1",
+    "t": "TwoD_SPATIAL",
+    "v": [
+     40,
+     30
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE 4ColorGradient-0002",
+    "nm": "Color 1",
+    "t": "COLOR",
+    "v": [
+     1,
+     1,
+     0,
+     1
+    ],
+    "cs": "undef",
+    "min": -3921568.627,
+    "max": 3921568.627
+   },
+   {
+    "mn": "ADBE 4ColorGradient-0003",
+    "nm": "Point 2",
+    "t": "TwoD_SPATIAL",
+    "v": [
+     360,
+     30
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE 4ColorGradient-0004",
+    "nm": "Color 2",
+    "t": "COLOR",
+    "v": [
+     0,
+     1,
+     0,
+     1
+    ],
+    "cs": "undef",
+    "min": -3921568.627,
+    "max": 3921568.627
+   },
+   {
+    "mn": "ADBE 4ColorGradient-0005",
+    "nm": "Point 3",
+    "t": "TwoD_SPATIAL",
+    "v": [
+     40,
+     270
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE 4ColorGradient-0006",
+    "nm": "Color 3",
+    "t": "COLOR",
+    "v": [
+     1,
+     0,
+     1,
+     1
+    ],
+    "cs": "undef",
+    "min": -3921568.627,
+    "max": 3921568.627
+   },
+   {
+    "mn": "ADBE 4ColorGradient-0007",
+    "nm": "Point 4",
+    "t": "TwoD_SPATIAL",
+    "v": [
+     360,
+     270
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE 4ColorGradient-0008",
+    "nm": "Color 4",
+    "t": "COLOR",
+    "v": [
+     0,
+     0,
+     1,
+     1
+    ],
+    "cs": "undef",
+    "min": -3921568.627,
+    "max": 3921568.627
+   },
+   {
+    "mn": "ADBE 4ColorGradient-0012",
+    "nm": "Color 4",
+    "t": "NO_VALUE",
+    "v": "n/a",
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE 4ColorGradient-0009",
+    "nm": "Blend",
+    "t": "OneD",
+    "v": 100,
+    "cs": "undef",
+    "min": 5,
+    "max": 10000
+   },
+   {
+    "mn": "ADBE 4ColorGradient-0010",
+    "nm": "Jitter",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": 0,
+    "max": 500
+   },
+   {
+    "mn": "ADBE 4ColorGradient-0013",
+    "nm": "Opacity",
+    "t": "OneD",
+    "v": 100,
+    "cs": "undef",
+    "min": 0,
+    "max": 100
+   },
+   {
+    "mn": "ADBE 4ColorGradient-0014",
+    "nm": "Blending Mode",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 22
+   },
+   {
+    "mn": "ADBE Effect Built In Params",
+    "nm": "Compositing Options",
+    "grp": "named",
+    "kids": [
+     {
+      "mn": "ADBE Effect Mask Parade",
+      "nm": "Masks",
+      "grp": "indexed",
+      "kids": []
+     },
+     {
+      "mn": "ADBE Effect Mask Opacity",
+      "nm": "Effect Opacity",
+      "t": "OneD",
+      "v": 100,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Force CPU GPU",
+      "nm": "GPU Rendering",
+      "t": "OneD",
+      "v": 1,
+      "cs": "undef",
+      "min": 1,
+      "max": 3
+     }
+    ]
+   }
+  ]
+ },
+ "T_ADBE Tile": {
+  "name": "Motion Tile",
+  "children": [
+   {
+    "mn": "ADBE Tile-0001",
+    "nm": "Tile Center",
+    "t": "TwoD_SPATIAL",
+    "v": [
+     200,
+     150
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Tile-0002",
+    "nm": "Tile Width",
+    "t": "OneD",
+    "v": 100,
+    "cs": "undef",
+    "min": 0,
+    "max": 100
+   },
+   {
+    "mn": "ADBE Tile-0003",
+    "nm": "Tile Height",
+    "t": "OneD",
+    "v": 100,
+    "cs": "undef",
+    "min": 0,
+    "max": 100
+   },
+   {
+    "mn": "ADBE Tile-0004",
+    "nm": "Output Width",
+    "t": "OneD",
+    "v": 100,
+    "cs": "undef",
+    "min": 0,
+    "max": 30000
+   },
+   {
+    "mn": "ADBE Tile-0005",
+    "nm": "Output Height",
+    "t": "OneD",
+    "v": 100,
+    "cs": "undef",
+    "min": 0,
+    "max": 30000
+   },
+   {
+    "mn": "ADBE Tile-0006",
+    "nm": "Mirror Edges",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": 0,
+    "max": 1
+   },
+   {
+    "mn": "ADBE Tile-0007",
+    "nm": "Phase",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Tile-0008",
+    "nm": "Horizontal Phase Shift",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": 0,
+    "max": 1
+   },
+   {
+    "mn": "ADBE Effect Built In Params",
+    "nm": "Compositing Options",
+    "grp": "named",
+    "kids": [
+     {
+      "mn": "ADBE Effect Mask Parade",
+      "nm": "Masks",
+      "grp": "indexed",
+      "kids": []
+     },
+     {
+      "mn": "ADBE Effect Mask Opacity",
+      "nm": "Effect Opacity",
+      "t": "OneD",
+      "v": 100,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Force CPU GPU",
+      "nm": "GPU Rendering",
+      "t": "OneD",
+      "v": 1,
+      "cs": "undef",
+      "min": 1,
+      "max": 3
+     }
+    ]
+   }
+  ]
+ },
+ "T_ADBE Vector Shape - Rect": {
+  "name": "Rectangle Path 1",
+  "children": [
+   {
+    "mn": "ADBE Vector Shape Direction",
+    "nm": "Shape Direction",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 3
+   },
+   {
+    "mn": "ADBE Vector Rect Size",
+    "nm": "Size",
+    "t": "TwoD",
+    "v": [
+     100,
+     100
+    ],
+    "cs": "undef",
+    "min": 0
+   },
+   {
+    "mn": "ADBE Vector Rect Position",
+    "nm": "Position",
+    "t": "TwoD_SPATIAL",
+    "v": [
+     0,
+     0
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Rect Roundness",
+    "nm": "Roundness",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": 0
+   }
+  ]
+ },
+ "T_ADBE Vector Shape - Ellipse": {
+  "name": "Ellipse Path 1",
+  "children": [
+   {
+    "mn": "ADBE Vector Shape Direction",
+    "nm": "Shape Direction",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 3
+   },
+   {
+    "mn": "ADBE Vector Ellipse Size",
+    "nm": "Size",
+    "t": "TwoD",
+    "v": [
+     100,
+     100
+    ],
+    "cs": "undef",
+    "min": 0
+   },
+   {
+    "mn": "ADBE Vector Ellipse Position",
+    "nm": "Position",
+    "t": "TwoD_SPATIAL",
+    "v": [
+     0,
+     0
+    ],
+    "cs": "undef"
+   }
+  ]
+ },
+ "T_ADBE Vector Shape - Star": {
+  "name": "Polystar Path 1",
+  "children": [
+   {
+    "mn": "ADBE Vector Shape Direction",
+    "nm": "Shape Direction",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 3
+   },
+   {
+    "mn": "ADBE Vector Star Type",
+    "nm": "Type",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 2
+   },
+   {
+    "mn": "ADBE Vector Star Points",
+    "nm": "Points",
+    "t": "OneD",
+    "v": 5,
+    "cs": "undef",
+    "min": 3
+   },
+   {
+    "mn": "ADBE Vector Star Position",
+    "nm": "Position",
+    "t": "TwoD_SPATIAL",
+    "v": [
+     0,
+     0
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Star Rotation",
+    "nm": "Rotation",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Star Inner Radius",
+    "nm": "Inner Radius",
+    "t": "OneD",
+    "v": 50,
+    "cs": "undef",
+    "min": 0
+   },
+   {
+    "mn": "ADBE Vector Star Outer Radius",
+    "nm": "Outer Radius",
+    "t": "OneD",
+    "v": 100,
+    "cs": "undef",
+    "min": 0
+   },
+   {
+    "mn": "ADBE Vector Star Inner Roundess",
+    "nm": "Inner Roundness",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Star Outer Roundess",
+    "nm": "Outer Roundness",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef"
+   }
+  ]
+ },
+ "T_ADBE Vector Shape - Group": {
+  "name": "Path 1",
+  "children": [
+   {
+    "mn": "ADBE Vector Shape Direction",
+    "nm": "Shape Direction",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 3
+   },
+   {
+    "mn": "ADBE Vector Shape",
+    "nm": "Path",
+    "t": "SHAPE",
+    "v": "custom",
+    "cs": "undef"
+   }
+  ]
+ },
+ "T_ADBE Vector Graphic - Fill": {
+  "name": "Fill 1",
+  "children": [
+   {
+    "mn": "ADBE Vector Blend Mode",
+    "nm": "Blend Mode",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 29
+   },
+   {
+    "mn": "ADBE Vector Composite Order",
+    "nm": "Composite",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 2
+   },
+   {
+    "mn": "ADBE Vector Fill Rule",
+    "nm": "Fill Rule",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 2
+   },
+   {
+    "mn": "ADBE Vector Fill Color",
+    "nm": "Color",
+    "t": "COLOR",
+    "v": [
+     1,
+     0,
+     0,
+     1
+    ],
+    "cs": "undef",
+    "min": -3921568.627,
+    "max": 3921568.627
+   },
+   {
+    "mn": "ADBE Vector Fill Opacity",
+    "nm": "Opacity",
+    "t": "OneD",
+    "v": 100,
+    "cs": "undef",
+    "min": 0,
+    "max": 100
+   }
+  ]
+ },
+ "stroke_dashes_info": {
+  "numBefore": 7,
+  "can": {
+   "ADBE Vector Stroke Dash 1": true,
+   "ADBE Vector Stroke Gap 1": true,
+   "ADBE Vector Stroke Dash 2": true,
+   "ADBE Vector Stroke Gap 2": true,
+   "ADBE Vector Stroke Dash 3": true,
+   "ADBE Vector Stroke Gap 3": true,
+   "ADBE Vector Stroke Offset": true
+  },
+  "numAfter": 7
+ },
+ "T_ADBE Vector Graphic - Stroke": {
+  "name": "Stroke 1",
+  "children": [
+   {
+    "mn": "ADBE Vector Blend Mode",
+    "nm": "Blend Mode",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 29
+   },
+   {
+    "mn": "ADBE Vector Composite Order",
+    "nm": "Composite",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 2
+   },
+   {
+    "mn": "ADBE Vector Stroke Color",
+    "nm": "Color",
+    "t": "COLOR",
+    "v": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "cs": "undef",
+    "min": -3921568.627,
+    "max": 3921568.627
+   },
+   {
+    "mn": "ADBE Vector Stroke Opacity",
+    "nm": "Opacity",
+    "t": "OneD",
+    "v": 100,
+    "cs": "undef",
+    "min": 0,
+    "max": 100
+   },
+   {
+    "mn": "ADBE Vector Stroke Width",
+    "nm": "Stroke Width",
+    "t": "OneD",
+    "v": 2,
+    "cs": "undef",
+    "min": 0
+   },
+   {
+    "mn": "ADBE Vector Stroke Line Cap",
+    "nm": "Line Cap",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 3
+   },
+   {
+    "mn": "ADBE Vector Stroke Line Join",
+    "nm": "Line Join",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 3
+   },
+   {
+    "mn": "ADBE Vector Stroke Miter Limit",
+    "nm": "Miter Limit",
+    "t": "OneD",
+    "v": 4,
+    "cs": "undef",
+    "min": 1
+   },
+   {
+    "mn": "ADBE Vector Stroke Dashes",
+    "nm": "Dashes",
+    "grp": "named",
+    "kids": [
+     {
+      "mn": "ADBE Vector Stroke Dash 1",
+      "nm": "Dash",
+      "t": "OneD",
+      "v": 10,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Stroke Gap 1",
+      "nm": "Gap",
+      "t": "OneD",
+      "v": 10,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Stroke Dash 2",
+      "nm": "Dash 2",
+      "t": "OneD",
+      "v": 10,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Stroke Gap 2",
+      "nm": "Gap 2",
+      "t": "OneD",
+      "v": 10,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Stroke Dash 3",
+      "nm": "Dash 3",
+      "t": "OneD",
+      "v": 10,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Stroke Gap 3",
+      "nm": "Gap 3",
+      "t": "OneD",
+      "v": 10,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Stroke Offset",
+      "nm": "Offset",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef"
+     }
+    ]
+   },
+   {
+    "mn": "ADBE Vector Stroke Taper",
+    "nm": "Taper",
+    "grp": "named",
+    "kids": [
+     {
+      "mn": "ADBE Vector Taper Length Units",
+      "nm": "Length Units",
+      "t": "OneD",
+      "v": 1,
+      "cs": "undef",
+      "min": 1,
+      "max": 2
+     },
+     {
+      "mn": "ADBE Vector Taper Start Length",
+      "nm": "Start Length",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Vector Taper End Length",
+      "nm": "End Length",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Vector Taper StartWidthPx",
+      "nm": "Start Length",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Taper EndWidthPx",
+      "nm": "End Length",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Taper Start Width",
+      "nm": "Start Width",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Vector Taper End Width",
+      "nm": "End Width",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Vector Taper Start Ease",
+      "nm": "Start Ease",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": -100,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Vector Taper End Ease",
+      "nm": "End Ease",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": -100,
+      "max": 100
+     }
+    ]
+   },
+   {
+    "mn": "ADBE Vector Stroke Wave",
+    "nm": "Wave",
+    "grp": "named",
+    "kids": [
+     {
+      "mn": "ADBE Vector Taper Wave Amount",
+      "nm": "Amount",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Vector Taper Wave Units",
+      "nm": "Units",
+      "t": "OneD",
+      "v": 1,
+      "cs": "undef",
+      "min": 1,
+      "max": 2
+     },
+     {
+      "mn": "ADBE Vector Taper Wavelength",
+      "nm": "Wavelength",
+      "t": "OneD",
+      "v": 100,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Taper Wave Cycles",
+      "nm": "Cycles",
+      "t": "OneD",
+      "v": 10,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Taper Wave Phase",
+      "nm": "Phase",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef"
+     }
+    ]
+   }
+  ]
+ },
+ "T_ADBE Vector Graphic - G-Fill": {
+  "name": "Gradient Fill 1",
+  "children": [
+   {
+    "mn": "ADBE Vector Blend Mode",
+    "nm": "Blend Mode",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 29
+   },
+   {
+    "mn": "ADBE Vector Composite Order",
+    "nm": "Composite",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 2
+   },
+   {
+    "mn": "ADBE Vector Fill Rule",
+    "nm": "Fill Rule",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 2
+   },
+   {
+    "mn": "ADBE Vector Grad Type",
+    "nm": "Type",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 2
+   },
+   {
+    "mn": "ADBE Vector Grad Start Pt",
+    "nm": "Start Point",
+    "t": "TwoD_SPATIAL",
+    "v": [
+     0,
+     0
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Grad End Pt",
+    "nm": "End Point",
+    "t": "TwoD_SPATIAL",
+    "v": [
+     100,
+     0
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Grad HiLite Length",
+    "nm": "Highlight Length",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": -100,
+    "max": 100
+   },
+   {
+    "mn": "ADBE Vector Grad HiLite Angle",
+    "nm": "Highlight Angle",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Grad Scale",
+    "nm": "Scale",
+    "t": "TwoD",
+    "v": [
+     100,
+     100
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Grad Rotation",
+    "nm": "Rotation",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Grad Colors",
+    "nm": "Colors",
+    "t": "NO_VALUE",
+    "v": "n/a",
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Fill Opacity",
+    "nm": "Opacity",
+    "t": "OneD",
+    "v": 100,
+    "cs": "undef",
+    "min": 0,
+    "max": 100
+   }
+  ]
+ },
+ "T_ADBE Vector Graphic - G-Stroke": {
+  "name": "Gradient Stroke 1",
+  "children": [
+   {
+    "mn": "ADBE Vector Blend Mode",
+    "nm": "Blend Mode",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 29
+   },
+   {
+    "mn": "ADBE Vector Composite Order",
+    "nm": "Composite",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 2
+   },
+   {
+    "mn": "ADBE Vector Grad Type",
+    "nm": "Type",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 2
+   },
+   {
+    "mn": "ADBE Vector Grad Start Pt",
+    "nm": "Start Point",
+    "t": "TwoD_SPATIAL",
+    "v": [
+     0,
+     0
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Grad End Pt",
+    "nm": "End Point",
+    "t": "TwoD_SPATIAL",
+    "v": [
+     100,
+     0
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Grad HiLite Length",
+    "nm": "Highlight Length",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": -100,
+    "max": 100
+   },
+   {
+    "mn": "ADBE Vector Grad HiLite Angle",
+    "nm": "Highlight Angle",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Grad Scale",
+    "nm": "Scale",
+    "t": "TwoD",
+    "v": [
+     100,
+     100
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Grad Rotation",
+    "nm": "Rotation",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Grad Colors",
+    "nm": "Colors",
+    "t": "NO_VALUE",
+    "v": "n/a",
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Stroke Opacity",
+    "nm": "Opacity",
+    "t": "OneD",
+    "v": 100,
+    "cs": "undef",
+    "min": 0,
+    "max": 100
+   },
+   {
+    "mn": "ADBE Vector Stroke Width",
+    "nm": "Stroke Width",
+    "t": "OneD",
+    "v": 2,
+    "cs": "undef",
+    "min": 0
+   },
+   {
+    "mn": "ADBE Vector Stroke Line Cap",
+    "nm": "Line Cap",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 3
+   },
+   {
+    "mn": "ADBE Vector Stroke Line Join",
+    "nm": "Line Join",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 3
+   },
+   {
+    "mn": "ADBE Vector Stroke Miter Limit",
+    "nm": "Miter Limit",
+    "t": "OneD",
+    "v": 4,
+    "cs": "undef",
+    "min": 1
+   },
+   {
+    "mn": "ADBE Vector Stroke Dashes",
+    "nm": "Dashes",
+    "grp": "named",
+    "kids": [
+     {
+      "mn": "ADBE Vector Stroke Dash 1",
+      "nm": "Dash",
+      "t": "OneD",
+      "v": 10,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Stroke Gap 1",
+      "nm": "Gap",
+      "t": "OneD",
+      "v": 10,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Stroke Dash 2",
+      "nm": "Dash 2",
+      "t": "OneD",
+      "v": 10,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Stroke Gap 2",
+      "nm": "Gap 2",
+      "t": "OneD",
+      "v": 10,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Stroke Dash 3",
+      "nm": "Dash 3",
+      "t": "OneD",
+      "v": 10,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Stroke Gap 3",
+      "nm": "Gap 3",
+      "t": "OneD",
+      "v": 10,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Stroke Offset",
+      "nm": "Offset",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef"
+     }
+    ]
+   },
+   {
+    "mn": "ADBE Vector Stroke Taper",
+    "nm": "Taper",
+    "grp": "named",
+    "kids": [
+     {
+      "mn": "ADBE Vector Taper Length Units",
+      "nm": "Length Units",
+      "t": "OneD",
+      "v": 1,
+      "cs": "undef",
+      "min": 1,
+      "max": 2
+     },
+     {
+      "mn": "ADBE Vector Taper Start Length",
+      "nm": "Start Length",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Vector Taper End Length",
+      "nm": "End Length",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Vector Taper StartWidthPx",
+      "nm": "Start Length",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Taper EndWidthPx",
+      "nm": "End Length",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Taper Start Width",
+      "nm": "Start Width",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Vector Taper End Width",
+      "nm": "End Width",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Vector Taper Start Ease",
+      "nm": "Start Ease",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": -100,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Vector Taper End Ease",
+      "nm": "End Ease",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": -100,
+      "max": 100
+     }
+    ]
+   },
+   {
+    "mn": "ADBE Vector Stroke Wave",
+    "nm": "Wave",
+    "grp": "named",
+    "kids": [
+     {
+      "mn": "ADBE Vector Taper Wave Amount",
+      "nm": "Amount",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Vector Taper Wave Units",
+      "nm": "Units",
+      "t": "OneD",
+      "v": 1,
+      "cs": "undef",
+      "min": 1,
+      "max": 2
+     },
+     {
+      "mn": "ADBE Vector Taper Wavelength",
+      "nm": "Wavelength",
+      "t": "OneD",
+      "v": 100,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Taper Wave Cycles",
+      "nm": "Cycles",
+      "t": "OneD",
+      "v": 10,
+      "cs": "undef",
+      "min": 0
+     },
+     {
+      "mn": "ADBE Vector Taper Wave Phase",
+      "nm": "Phase",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef"
+     }
+    ]
+   }
+  ]
+ },
+ "T_ADBE Vector Filter - Merge": {
+  "name": "Merge Paths 1",
+  "children": [
+   {
+    "mn": "ADBE Vector Merge Type",
+    "nm": "Mode",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 5
+   }
+  ]
+ },
+ "T_ADBE Vector Filter - Offset": {
+  "name": "Offset Paths 1",
+  "children": [
+   {
+    "mn": "ADBE Vector Offset Amount",
+    "nm": "Amount",
+    "t": "OneD",
+    "v": 10,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Offset Line Join",
+    "nm": "Line Join",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 3
+   },
+   {
+    "mn": "ADBE Vector Offset Miter Limit",
+    "nm": "Miter Limit",
+    "t": "OneD",
+    "v": 4,
+    "cs": "undef",
+    "min": 1
+   },
+   {
+    "mn": "ADBE Vector Offset Copies",
+    "nm": "Copies",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 0
+   },
+   {
+    "mn": "ADBE Vector Offset Copy Offset",
+    "nm": "Copy Offset",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef"
+   }
+  ]
+ },
+ "T_ADBE Vector Filter - Trim": {
+  "name": "Trim Paths 1",
+  "children": [
+   {
+    "mn": "ADBE Vector Trim Start",
+    "nm": "Start",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": 0,
+    "max": 100
+   },
+   {
+    "mn": "ADBE Vector Trim End",
+    "nm": "End",
+    "t": "OneD",
+    "v": 100,
+    "cs": "undef",
+    "min": 0,
+    "max": 100
+   },
+   {
+    "mn": "ADBE Vector Trim Offset",
+    "nm": "Offset",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Trim Type",
+    "nm": "Trim Multiple Shapes",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 2
+   }
+  ]
+ },
+ "T_ADBE Vector Filter - RC": {
+  "name": "Round Corners 1",
+  "children": [
+   {
+    "mn": "ADBE Vector RoundCorner Radius",
+    "nm": "Radius",
+    "t": "OneD",
+    "v": 10,
+    "cs": "undef",
+    "min": 0
+   }
+  ]
+ },
+ "T_ADBE Vector Filter - Repeater": {
+  "name": "Repeater 1",
+  "children": [
+   {
+    "mn": "ADBE Vector Repeater Copies",
+    "nm": "Copies",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 0
+   },
+   {
+    "mn": "ADBE Vector Repeater Offset",
+    "nm": "Offset",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Repeater Order",
+    "nm": "Composite",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 2
+   },
+   {
+    "mn": "ADBE Vector Repeater Transform",
+    "nm": "Transform",
+    "grp": "named",
+    "kids": [
+     {
+      "mn": "ADBE Vector Repeater Anchor",
+      "nm": "Anchor Point",
+      "t": "TwoD_SPATIAL",
+      "v": [
+       0,
+       0
+      ],
+      "cs": "undef"
+     },
+     {
+      "mn": "ADBE Vector Repeater Position",
+      "nm": "Position",
+      "t": "TwoD_SPATIAL",
+      "v": [
+       0,
+       0
+      ],
+      "cs": "undef"
+     },
+     {
+      "mn": "ADBE Vector Repeater Scale",
+      "nm": "Scale",
+      "t": "TwoD",
+      "v": [
+       100,
+       100
+      ],
+      "cs": "undef"
+     },
+     {
+      "mn": "ADBE Vector Repeater Rotation",
+      "nm": "Rotation",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef"
+     },
+     {
+      "mn": "ADBE Vector Repeater Opacity 1",
+      "nm": "Start Opacity",
+      "t": "OneD",
+      "v": 100,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Vector Repeater Opacity 2",
+      "nm": "End Opacity",
+      "t": "OneD",
+      "v": 100,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     }
+    ]
+   }
+  ]
+ },
+ "T_ADBE Vector Transform Group": {
+  "name": "Transform",
+  "children": [
+   {
+    "mn": "ADBE Vector Anchor",
+    "nm": "Anchor Point",
+    "t": "TwoD_SPATIAL",
+    "v": [
+     0,
+     0
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Position",
+    "nm": "Position",
+    "t": "TwoD_SPATIAL",
+    "v": [
+     0,
+     0
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Scale",
+    "nm": "Scale",
+    "t": "TwoD",
+    "v": [
+     100,
+     100
+    ],
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Skew",
+    "nm": "Skew",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": -85,
+    "max": 85
+   },
+   {
+    "mn": "ADBE Vector Skew Axis",
+    "nm": "Skew Axis",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Rotation",
+    "nm": "Rotation",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Vector Group Opacity",
+    "nm": "Opacity",
+    "t": "OneD",
+    "v": 100,
+    "cs": "undef",
+    "min": 0,
+    "max": 100
+   }
+  ]
+ },
+ "vectorGroup_children": [
+  "ADBE Vector Blend Mode | Blend Mode",
+  "ADBE Vectors Group | Contents",
+  "ADBE Vector Transform Group | Transform",
+  "ADBE Vector Materials Group | Material Options"
+ ],
+ "rootVectors_children": [
+  "ADBE Vector Group"
+ ],
+ "shapeLayer_topLevel": [
+  "ADBE Marker | Marker",
+  "ADBE Root Vectors Group | Contents",
+  "ADBE Mask Parade | Masks",
+  "ADBE Effect Parade | Effects",
+  "ADBE Transform Group | Transform",
+  "ADBE Layer Styles | Layer Styles",
+  "ADBE Extrsn Options Group | Geometry Options",
+  "ADBE Material Options Group | Material Options",
+  "ADBE Audio Group | Audio",
+  "ADBE Layer Sets | Sets",
+  "ADBE Layer Credential ID | "
+ ],
+ "textProperties_children": [
+  "ADBE Text Document | Source Text",
+  "ADBE Text Path Options | Path Options",
+  "ADBE Text More Options | More Options",
+  "ADBE Text Animators | Animators"
+ ],
+ "textAnimator_children": [
+  "ADBE Text Selectors | Selectors",
+  "ADBE Text Animator Properties | Properties"
+ ],
+ "selectors_canAdd": {
+  "ADBE Text Selector": true,
+  "ADBE Text Wiggly Selector": true,
+  "ADBE Text Expressible Selector": true
+ },
+ "T_ADBE Text Selector": {
+  "name": "Range Selector 1",
+  "children": [
+   {
+    "mn": "ADBE Text Percent Start",
+    "nm": "Start",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": -100,
+    "max": 100
+   },
+   {
+    "mn": "ADBE Text Percent End",
+    "nm": "End",
+    "t": "OneD",
+    "v": 100,
+    "cs": "undef",
+    "min": -100,
+    "max": 100
+   },
+   {
+    "mn": "ADBE Text Percent Offset",
+    "nm": "Offset",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": -100,
+    "max": 100
+   },
+   {
+    "mn": "ADBE Text Index Start",
+    "nm": "Start",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": -99999,
+    "max": 99999
+   },
+   {
+    "mn": "ADBE Text Index End",
+    "nm": "End",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": -99999,
+    "max": 99999
+   },
+   {
+    "mn": "ADBE Text Index Offset",
+    "nm": "Offset",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": -99999,
+    "max": 99999
+   },
+   {
+    "mn": "ADBE Text Range Advanced",
+    "nm": "Advanced",
+    "grp": "named",
+    "kids": [
+     {
+      "mn": "ADBE Text Range Units",
+      "nm": "Units",
+      "t": "OneD",
+      "v": 1,
+      "cs": "undef",
+      "min": 1,
+      "max": 2
+     },
+     {
+      "mn": "ADBE Text Range Type2",
+      "nm": "Based On",
+      "t": "OneD",
+      "v": 1,
+      "cs": "undef",
+      "min": 1,
+      "max": 4
+     },
+     {
+      "mn": "ADBE Text Selector Mode",
+      "nm": "Mode",
+      "t": "OneD",
+      "v": 1,
+      "cs": "undef",
+      "min": 1,
+      "max": 6
+     },
+     {
+      "mn": "ADBE Text Selector Max Amount",
+      "nm": "Amount",
+      "t": "OneD",
+      "v": 100,
+      "cs": "undef",
+      "min": -100,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Text Range Shape",
+      "nm": "Shape",
+      "t": "OneD",
+      "v": 1,
+      "cs": "undef",
+      "min": 1,
+      "max": 6
+     },
+     {
+      "mn": "ADBE Text Selector Smoothness",
+      "nm": "Smoothness",
+      "t": "OneD",
+      "v": 100,
+      "cs": "undef",
+      "min": 0,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Text Levels Max Ease",
+      "nm": "Ease High",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": -100,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Text Levels Min Ease",
+      "nm": "Ease Low",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": -100,
+      "max": 100
+     },
+     {
+      "mn": "ADBE Text Randomize Order",
+      "nm": "Randomize Order",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef"
+     },
+     {
+      "mn": "ADBE Text Random Seed",
+      "nm": "Random Seed",
+      "t": "OneD",
+      "v": 0,
+      "cs": "undef",
+      "min": 0,
+      "max": 10000
+     }
+    ]
+   }
+  ]
+ },
+ "T_ADBE Text Wiggly Selector": {
+  "name": "Wiggly Selector 1",
+  "children": [
+   {
+    "mn": "ADBE Text Selector Mode",
+    "nm": "Mode",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 6
+   },
+   {
+    "mn": "ADBE Text Wiggly Max Amount",
+    "nm": "Max Amount",
+    "t": "OneD",
+    "v": 100,
+    "cs": "undef",
+    "min": -100,
+    "max": 100
+   },
+   {
+    "mn": "ADBE Text Wiggly Min Amount",
+    "nm": "Min Amount",
+    "t": "OneD",
+    "v": -100,
+    "cs": "undef",
+    "min": -100,
+    "max": 100
+   },
+   {
+    "mn": "ADBE Text Range Type2",
+    "nm": "Based On",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 4
+   },
+   {
+    "mn": "ADBE Text Temporal Freq",
+    "nm": "Wiggles/Second",
+    "t": "OneD",
+    "v": 2,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Text Character Correlation",
+    "nm": "Correlation",
+    "t": "OneD",
+    "v": 50,
+    "cs": "undef",
+    "min": 0,
+    "max": 100
+   },
+   {
+    "mn": "ADBE Text Temporal Phase",
+    "nm": "Temporal Phase",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Text Spatial Phase",
+    "nm": "Spatial Phase",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Text Wiggly Lock Dim",
+    "nm": "Lock Dimensions",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef"
+   },
+   {
+    "mn": "ADBE Text Wiggly Random Seed",
+    "nm": "Random Seed",
+    "t": "OneD",
+    "v": 0,
+    "cs": "undef",
+    "min": 0,
+    "max": 10000
+   }
+  ]
+ },
+ "T_ADBE Text Expressible Selector": {
+  "name": "Expression Selector 1",
+  "children": [
+   {
+    "mn": "ADBE Text Range Type2",
+    "nm": "Based On",
+    "t": "OneD",
+    "v": 1,
+    "cs": "undef",
+    "min": 1,
+    "max": 4
+   },
+   {
+    "mn": "ADBE Text Expressible Amount",
+    "nm": "Amount",
+    "t": "ThreeD",
+    "v": [
+     100,
+     100,
+     100
+    ],
+    "cs": "undef",
+    "min": -100,
+    "max": 100
+   }
+  ]
+ },
+ "T_ADBE Text Animator Properties": [
+  {
+   "mn": "ADBE Text Anchor Point 3D",
+   "can": true,
+   "nm": "Anchor Point",
+   "t": "ThreeD_SPATIAL",
+   "v": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "mn": "ADBE Text Position 3D",
+   "can": true,
+   "nm": "Position",
+   "t": "ThreeD_SPATIAL",
+   "v": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "mn": "ADBE Text Scale 3D",
+   "can": true,
+   "nm": "Scale",
+   "t": "ThreeD",
+   "v": [
+    100,
+    100,
+    100
+   ]
+  },
+  {
+   "mn": "ADBE Text Skew",
+   "can": true,
+   "nm": "Skew",
+   "t": "OneD",
+   "v": 0,
+   "min": -70,
+   "max": 70
+  },
+  {
+   "mn": "ADBE Text Skew Axis",
+   "can": true,
+   "nm": "Skew Axis",
+   "t": "OneD",
+   "v": 0
+  },
+  {
+   "mn": "ADBE Text Rotation X",
+   "can": true,
+   "nm": "X Rotation",
+   "t": "OneD",
+   "v": 0
+  },
+  {
+   "mn": "ADBE Text Rotation Y",
+   "can": true,
+   "nm": "Y Rotation",
+   "t": "OneD",
+   "v": 0
+  },
+  {
+   "mn": "ADBE Text Rotation",
+   "can": true,
+   "nm": "Rotation",
+   "t": "OneD",
+   "v": 0
+  },
+  {
+   "mn": "ADBE Text Opacity",
+   "can": true,
+   "nm": "Opacity",
+   "t": "OneD",
+   "v": 100,
+   "min": 0,
+   "max": 100
+  },
+  {
+   "mn": "ADBE Text Fill Color",
+   "can": true,
+   "nm": "Fill Color",
+   "t": "COLOR",
+   "v": [
+    1,
+    0,
+    0,
+    1
+   ],
+   "min": -3921568.627,
+   "max": 3921568.627
+  },
+  {
+   "mn": "ADBE Text Fill Opacity",
+   "can": true,
+   "nm": "Fill Opacity",
+   "t": "OneD",
+   "v": 100,
+   "min": 0,
+   "max": 100
+  },
+  {
+   "mn": "ADBE Text Fill Hue",
+   "can": true,
+   "nm": "Fill Hue",
+   "t": "OneD",
+   "v": 0
+  },
+  {
+   "mn": "ADBE Text Fill Saturation",
+   "can": true,
+   "nm": "Fill Saturation",
+   "t": "OneD",
+   "v": 0,
+   "min": -100,
+   "max": 100
+  },
+  {
+   "mn": "ADBE Text Fill Brightness",
+   "can": true,
+   "nm": "Fill Brightness",
+   "t": "OneD",
+   "v": 0,
+   "min": -100,
+   "max": 100
+  },
+  {
+   "mn": "ADBE Text Stroke Color",
+   "can": true,
+   "nm": "Stroke Color",
+   "t": "COLOR",
+   "v": [
+    1,
+    0,
+    0,
+    1
+   ],
+   "min": -3921568.627,
+   "max": 3921568.627
+  },
+  {
+   "mn": "ADBE Text Stroke Opacity",
+   "can": true,
+   "nm": "Stroke Opacity",
+   "t": "OneD",
+   "v": 100,
+   "min": 0,
+   "max": 100
+  },
+  {
+   "mn": "ADBE Text Stroke Width",
+   "can": true,
+   "nm": "Stroke Width",
+   "t": "OneD",
+   "v": 0,
+   "min": -1000,
+   "max": 1000
+  },
+  {
+   "mn": "ADBE Text Tracking Type",
+   "can": false
+  },
+  {
+   "mn": "ADBE Text Tracking Amount",
+   "can": true,
+   "nm": "Tracking Amount",
+   "t": "OneD",
+   "v": 0
+  },
+  {
+   "mn": "ADBE Text Line Anchor",
+   "can": true,
+   "nm": "Line Anchor",
+   "t": "OneD",
+   "v": 50,
+   "min": 0,
+   "max": 100
+  },
+  {
+   "mn": "ADBE Text Line Spacing",
+   "can": true,
+   "nm": "Line Spacing",
+   "t": "TwoD",
+   "v": [
+    0,
+    0
+   ]
+  },
+  {
+   "mn": "ADBE Text Character Change Type",
+   "can": true,
+   "nm": "Character Alignment",
+   "t": "OneD",
+   "v": 1,
+   "min": 1,
+   "max": 4
+  },
+  {
+   "mn": "ADBE Text Character Range",
+   "can": true,
+   "nm": "Character Range",
+   "t": "OneD",
+   "v": 1,
+   "min": 1,
+   "max": 2
+  },
+  {
+   "mn": "ADBE Text Character Replace",
+   "can": true,
+   "nm": "Character Value",
+   "t": "OneD",
+   "v": 0,
+   "min": 0,
+   "max": 65535
+  },
+  {
+   "mn": "ADBE Text Character Offset",
+   "can": true,
+   "nm": "Character Offset",
+   "t": "OneD",
+   "v": 0,
+   "min": -65535,
+   "max": 65535
+  },
+  {
+   "mn": "ADBE Text Blur",
+   "can": true,
+   "nm": "Blur",
+   "t": "TwoD",
+   "v": [
+    0,
+    0
+   ],
+   "min": 0,
+   "max": 10000
+  }
+ ],
+ "T_ADBE Transform Group": [
+  {
+   "mn": "ADBE Anchor Point",
+   "nm": "Anchor Point",
+   "t": "ThreeD_SPATIAL",
+   "v": [
+    0,
+    0,
+    0
+   ],
+   "cs": "undef"
+  },
+  {
+   "mn": "ADBE Position",
+   "nm": "Position",
+   "t": "ThreeD_SPATIAL",
+   "v": [
+    200,
+    150,
+    0
+   ],
+   "cs": "undef"
+  },
+  {
+   "mn": "ADBE Position_0",
+   "nm": "X Position",
+   "t": "OneD",
+   "v": 0,
+   "cs": "undef"
+  },
+  {
+   "mn": "ADBE Position_1",
+   "nm": "Y Position",
+   "t": "OneD",
+   "v": 0,
+   "cs": "undef"
+  },
+  {
+   "mn": "ADBE Position_2",
+   "nm": "Z Position",
+   "t": "OneD",
+   "v": 0,
+   "cs": "undef"
+  },
+  {
+   "mn": "ADBE Scale",
+   "nm": "Scale",
+   "t": "ThreeD",
+   "v": [
+    100,
+    100,
+    100
+   ],
+   "cs": "undef"
+  },
+  {
+   "mn": "ADBE Orientation",
+   "nm": "Orientation",
+   "t": "ThreeD_SPATIAL",
+   "v": [
+    0,
+    0,
+    0
+   ],
+   "cs": "undef"
+  },
+  {
+   "mn": "ADBE Rotate X",
+   "nm": "X Rotation",
+   "t": "OneD",
+   "v": 0,
+   "cs": "undef"
+  },
+  {
+   "mn": "ADBE Rotate Y",
+   "nm": "Y Rotation",
+   "t": "OneD",
+   "v": 0,
+   "cs": "undef"
+  },
+  {
+   "mn": "ADBE Rotate Z",
+   "nm": "Rotation",
+   "t": "OneD",
+   "v": 0,
+   "cs": "undef"
+  },
+  {
+   "mn": "ADBE Opacity",
+   "nm": "Opacity",
+   "t": "OneD",
+   "v": 100,
+   "cs": "undef",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "mn": "ADBE Envir Appear in Reflect",
+   "nm": "Appears in Reflections",
+   "t": "OneD",
+   "v": 1,
+   "cs": "undef"
+  }
+ ],
+ "T_ADBE Mask Atom": [
+  {
+   "mn": "ADBE Mask Shape",
+   "nm": "Mask Path",
+   "t": "SHAPE",
+   "v": "custom",
+   "cs": "undef"
+  },
+  {
+   "mn": "ADBE Mask Feather",
+   "nm": "Mask Feather",
+   "t": "TwoD",
+   "v": [
+    0,
+    0
+   ],
+   "cs": "undef",
+   "min": 0,
+   "max": 32000
+  },
+  {
+   "mn": "ADBE Mask Opacity",
+   "nm": "Mask Opacity",
+   "t": "OneD",
+   "v": 100,
+   "cs": "undef",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "mn": "ADBE Mask Offset",
+   "nm": "Mask Expansion",
+   "t": "OneD",
+   "v": 0,
+   "cs": "undef",
+   "min": -32000,
+   "max": 32000
+  }
+ ],
+ "elapsed_ms": 376,
+ "png_files_at_end": {}
+}

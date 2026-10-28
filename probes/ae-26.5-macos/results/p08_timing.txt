@@ -1,0 +1,16 @@
+p08_inc_none wall=.914821000s rc=0
+p08_misc wall=10.421300000s rc=0
+p08_eval_1mb wall=2.105784000s rc=0
+p08_evalfile_1mb wall=1.838962000s rc=0
+p08_inc_1mb wall=1.719526000s rc=0
+1mb worst=2s
+p08_eval_5mb wall=115.145469000s rc=0
+p08_evalfile_5mb wall=136.816308000s rc=0
+p08_inc_5mb wall=155.750254000s rc=0
+5mb worst=155s
+p08_eval_5mb_oneline wall=148.228542000s rc=0
+p08_evalfile_5mb_oneline wall=146.735742000s rc=0
+p08_inc_5mb_oneline wall=116.203394000s rc=0
+5mb_oneline worst=148s
+20mb SKIPPED: 5mb took 155s (>=20s), extrapolated ~620s
+50mb SKIPPED: 20mb took 999s (>=60s), extrapolated ~2497s

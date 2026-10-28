@@ -1,0 +1,41 @@
+{
+ "probe": "p05_groupopacity",
+ "app_version": "26.5x89",
+ "A_groupOpacity_prop": {
+  "mn": "ADBE Vector Group Opacity",
+  "name": "Opacity",
+  "pvt": "OneD",
+  "before": 100
+ },
+ "A_contents_order_top_to_bottom": [
+  "Red",
+  "Blue"
+ ],
+ "samplePoints": {
+  "redOnly": [
+   90,
+   100
+  ],
+  "overlap": [
+   150,
+   100
+  ],
+  "blueOnly": [
+   210,
+   100
+  ],
+  "bg": [
+   20,
+   20
+  ]
+ },
+ "elapsed_ms": 388,
+ "png_files_at_end": {
+  "p05_A_group50.png": 761,
+  "p05_B_layer50.png": 761,
+  "p05_C_twoGroups50.png": 766,
+  "p05_D_flat50.png": 761,
+  "p05_E_flat100.png": 764,
+  "p05_F_fillOpacity50.png": "missing"
+ }
+}

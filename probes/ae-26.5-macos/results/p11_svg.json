@@ -1,0 +1,106 @@
+{
+ "probe": "p11_svg",
+ "app_version": "26.5x89",
+ "svg_exists": true,
+ "canImportAs": {
+  "FOOTAGE": true,
+  "COMP": false,
+  "COMP_CROPPED_LAYERS": true,
+  "PROJECT": false
+ },
+ "io_default": {
+  "importAs": "3813",
+  "sequence": false,
+  "forceAlphabetical": false
+ },
+ "import_FOOTAGE": {
+  "type": "FOOTAGE",
+  "numItems_added": 1,
+  "returned_item": "test.svg [Footage]",
+  "newItems": [
+   {
+    "name": "test.svg",
+    "typeName": "Footage"
+   }
+  ],
+  "item": {
+   "name": "test.svg",
+   "typeName": "Footage",
+   "w": 200,
+   "h": 120,
+   "hasVideo": true,
+   "isStill": true,
+   "duration": 0,
+   "pixelAspect": 1,
+   "mainSourceType": "FileSource",
+   "hasAlpha": "5412"
+  },
+  "projectItems": [
+   "p11 [Composition]",
+   "Solids [Folder]",
+   "bg [Footage]",
+   "test.svg [Footage]"
+  ]
+ },
+ "import_COMP_CROPPED_LAYERS": {
+  "type": "COMP_CROPPED_LAYERS",
+  "numItems_added": 1,
+  "returned_item": null,
+  "newItems": [
+   {
+    "name": "test.svg 2",
+    "typeName": "Composition",
+    "layers": [
+     "test.svg 2 [Shape]"
+    ],
+    "size": [
+     200,
+     120
+    ]
+   }
+  ]
+ },
+ "footageLayer": {
+  "name": "test.svg",
+  "isShape": false,
+  "isAV": true,
+  "w": 200,
+  "h": 120,
+  "canSetCollapse": true,
+  "numProps": 15
+ },
+ "createShapesFromVectorLayer": {
+  "commandId": 3973,
+  "exec": "ok",
+  "numLayers_before": 2,
+  "numLayers_after": 3,
+  "layers": [
+   {
+    "name": "test Outlines",
+    "isShape": true,
+    "enabled": true,
+    "numGroups": 3,
+    "groups": [
+     "Group 1: Shape - Group,Graphic - Fill",
+     "Group 2: Shape - Group,Graphic - Stroke,Graphic - Fill",
+     "Group 3: Shape - Group,Graphic - Fill"
+    ]
+   },
+   {
+    "name": "test.svg",
+    "isShape": false,
+    "enabled": false
+   },
+   {
+    "name": "bg",
+    "isShape": false,
+    "enabled": true
+   }
+  ]
+ },
+ "elapsed_ms": 163,
+ "png_files_at_end": {
+  "p11_footage.png": 1755,
+  "p11_shapes.png": 1808
+ }
+}

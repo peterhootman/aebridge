@@ -1,0 +1,276 @@
+{
+ "probe": "p12_misc",
+ "app_version": "26.5x89",
+ "a_inside": {
+  "maskMode": "6813",
+  "maskVerts_sameAsShape": true,
+  "maskPathValue": [
+   [
+    -60,
+    -40
+   ],
+   [
+    60,
+    -40
+   ],
+   [
+    60,
+    40
+   ],
+   [
+    -60,
+    40
+   ]
+  ],
+  "layer_anchor": [
+   0,
+   0,
+   0
+  ],
+  "layer_pos": [
+   300,
+   100,
+   0
+  ],
+  "sourceRect": [
+   -60,
+   -40,
+   120,
+   80
+  ]
+ },
+ "a_samples": {
+  "note": "ref: stroke band x in [35,45] and [155,165]; inside: expect blue only in [240,250] and [350,360]; sample (237,100) (245,100) (300,100) (355,100) (363,100)"
+ },
+ "b_dash_rows": [
+  {
+   "name": "off0_add",
+   "y": 40,
+   "offset": 0,
+   "useAddProperty": true,
+   "numDashProps_before": 7,
+   "flags_before": {
+    "elided": false,
+    "enabled": true,
+    "isModified": false,
+    "active": true
+   },
+   "set": "ok",
+   "flags_after": {
+    "elided": false,
+    "enabled": true,
+    "isModified": false,
+    "active": true
+   },
+   "numDashProps_after": 7,
+   "readback": {
+    "dash": 10,
+    "gap": 10,
+    "offset": 0
+   }
+  },
+  {
+   "name": "offP5_add",
+   "y": 80,
+   "offset": 5,
+   "useAddProperty": true,
+   "numDashProps_before": 7,
+   "flags_before": {
+    "elided": false,
+    "enabled": true,
+    "isModified": false,
+    "active": true
+   },
+   "set": "ok",
+   "flags_after": {
+    "elided": false,
+    "enabled": true,
+    "isModified": false,
+    "active": true
+   },
+   "numDashProps_after": 7,
+   "readback": {
+    "dash": 10,
+    "gap": 10,
+    "offset": 5
+   }
+  },
+  {
+   "name": "offM5_add",
+   "y": 120,
+   "offset": -5,
+   "useAddProperty": true,
+   "numDashProps_before": 7,
+   "flags_before": {
+    "elided": false,
+    "enabled": true,
+    "isModified": false,
+    "active": true
+   },
+   "set": "ok",
+   "flags_after": {
+    "elided": false,
+    "enabled": true,
+    "isModified": false,
+    "active": true
+   },
+   "numDashProps_after": 7,
+   "readback": {
+    "dash": 10,
+    "gap": 10,
+    "offset": -5
+   }
+  },
+  {
+   "name": "off0_noAdd",
+   "y": 160,
+   "offset": 0,
+   "useAddProperty": false,
+   "numDashProps_before": 7,
+   "flags_before": {
+    "elided": false,
+    "enabled": true,
+    "isModified": false,
+    "active": true
+   },
+   "set": "ERR Error: After Effects error: Can not “set value” with this property, because the property or a parent property is hidden.",
+   "numDashProps_after": 7,
+   "readback": {
+    "dash": 10,
+    "gap": 10,
+    "offset": 0
+   }
+  },
+  {
+   "name": "solid_ref",
+   "y": 200,
+   "offset": 0,
+   "useAddProperty": null,
+   "numDashProps_before": 7,
+   "flags_before": {
+    "elided": false,
+    "enabled": true,
+    "isModified": false,
+    "active": true
+   },
+   "numDashProps_after": 7,
+   "readback": {
+    "dash": 10,
+    "gap": 10,
+    "offset": 0
+   }
+  }
+ ],
+ "c_direction": {
+  "rect_children": [
+   "ADBE Vector Shape Direction|Shape Direction|1",
+   "ADBE Vector Rect Size|Size|100,100",
+   "ADBE Vector Rect Position|Position|0,0",
+   "ADBE Vector Rect Roundness|Roundness|0"
+  ],
+  "rect_dir_default": 1,
+  "rect_dir_set2": 2,
+  "rect_dir_set3": 3,
+  "rect_dir_minmax": [
+   1,
+   3
+  ],
+  "path_children": [
+   "ADBE Vector Shape Direction|Shape Direction",
+   "ADBE Vector Shape|Path"
+  ],
+  "path_dir_after_cw": 1,
+  "path_dir_after_ccw": 1,
+  "path_vertices_readback_ccw": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    50
+   ],
+   [
+    50,
+    50
+   ],
+   [
+    50,
+    0
+   ]
+  ],
+  "path_dir_set2": 2,
+  "path_vertices_after_dir2": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    50
+   ],
+   [
+    50,
+    50
+   ],
+   [
+    50,
+    0
+   ]
+  ],
+  "ellipse_dir": 1
+ },
+ "d_bpc": {
+  "png8": "ok",
+  "bpc_read16": 16,
+  "png16": "ok",
+  "bpc_read32": 32,
+  "png32": "ok",
+  "linearizeWorkingSpace": false,
+  "workingSpace": "None",
+  "colorEngine": "undefined"
+ },
+ "e_meta": {
+  "before": {
+   "itemComment": "item comment é <xml> & \"quotes\"",
+   "layerComment": "layer comment line1\rline2",
+   "params": {
+    "kind": "frame",
+    "n": "42",
+    "figmaId": "12:34"
+   },
+   "compMarkerParams": {
+    "a": "1"
+   }
+  },
+  "save": "ok",
+  "closeOpen": "p12_meta_roundtrip.aep",
+  "after": {
+   "itemComment": "item comment é <xml> & \"quotes\"",
+   "layerComment": "layer comment line1\rline2",
+   "numMarkers": 1,
+   "markerTime": 1,
+   "params": {
+    "kind": "frame",
+    "n": "42",
+    "figmaId": "12:34"
+   },
+   "comment": "marker comment",
+   "duration": 0.5,
+   "label": 3,
+   "compMarkerParams": {
+    "a": "1"
+   },
+   "compMarkerComment": "comp marker"
+  }
+ },
+ "elapsed_ms": 417,
+ "png_files_at_end": {
+  "p12_a_inside.png": 1082,
+  "p12_a_inside_alt.png": 787,
+  "p12_b_dash.png": 1214,
+  "p12_d_8bpc.png": 156,
+  "p12_d_16bpc.png": 198,
+  "p12_d_32bpc.png": 199
+ }
+}

@@ -1,0 +1,39 @@
+{
+ "probe": "p01_channel",
+ "app_version": "26.5x89",
+ "es_version": "4.5.6",
+ "os": "Macintosh OS 26.5.1/64",
+ "typeof_JSON": "undefined",
+ "typeof_Array_map": "undefined",
+ "typeof_Object_keys": "undefined",
+ "pref_scripting_file_network": 0,
+ "activeItem_after_newProject": null,
+ "numItems_after_newProject": 0,
+ "has_buildNumber": true,
+ "buildNumber": 89,
+ "include_fileName": "/private/tmp/claude-501/-Users-peterhootman-Apps-Claude/bb083605-d31a-4837-97f6-ba48c5dc828a/scratchpad/aeprobe/scripts/p01_channel.jsx",
+ "includePath": "",
+ "isWatchFolder": false,
+ "app_activeViewer": "7612",
+ "ascii_roundtrip": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+ "unicode_roundtrip": "café — 日本 😀",
+ "nested": {
+  "a": [
+   1,
+   2.5,
+   -3e-7,
+   "x"
+  ],
+  "b": {
+   "c": true,
+   "d": null
+  },
+  "e": []
+ },
+ "folder_name_len_set_300_readback": 300,
+ "ERROR_file_write_test": "ReferenceError: Permission denied (is Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network enabled?) line 33",
+ "activeItem_after_addComp": null,
+ "activeItem_after_openInViewer": "p01",
+ "frontmost_hint": "see osascript 'frontmost' check on the shell side",
+ "elapsed_ms": 2255
+}

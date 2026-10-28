@@ -1,0 +1,10 @@
+{
+ "probe": "p08_inc_1mb",
+ "app_version": "26.5x89",
+ "include": {
+  "variant": "1mb",
+  "count": 58310
+ },
+ "elapsed_ms": 47,
+ "png_files_at_end": {}
+}
