@@ -1,13 +1,11 @@
 # Report codes
 
-Every `ReportItem.code` the CLI can emit, with its level, the stage that emits it and what to do about it. CI fails when the source emits a code that is not listed here, and module owners add their rows in the same change that adds the code. Seeded from `docs/ARCHITECTURE.md` (section 3.4 and wherever a code is introduced); levels and remedies are filled in as modules land.
+Every `ReportItem.code` the CLI can emit, with its level, the stage that emits it and what to do about it. CI fails when the source emits a code that is not listed here, and module owners add their rows in the same change that adds the code. Seeded from docs/ARCHITECTURE.md (section 3.4 and wherever a code is introduced); levels and remedies are filled in as modules land.
 
 | Code | Level | Stage | Meaning | What to do |
 |---|---|---|---|---|
 | `AABB_MISMATCH` | | | | |
 | `AABB_UNCHECKED` | | | | |
-| `AEB_EXPORT` | | | | |
-| `AEB_MANIFEST` | | | | |
 | `ARC_BAKED` | | | | |
 | `BACKEND_CANNOT_SHOW` | | | | |
 | `BAKED_TRACK` | | | | |
@@ -22,21 +20,26 @@ Every `ReportItem.code` the CLI can emit, with its level, the stage that emits i
 | `COLOR_PROFILE_ASSUMED` | | | | |
 | `COLOR_PROFILE_P3` | | | | |
 | `COMMAND_UNVERIFIED` | | | | |
+| `COMPARE_LAYER_DIFF` | | | | |
+| `COMPARE_SIZE_MISMATCH` | | | | |
 | `COMPONENT_NOT_SHARED` | | | | |
 | `COMP_CROPPED_LAYERS` | | | | |
 | `CROP_MOVES_WITH_LAYER` | | | | |
 | `CT_FORCED_OFF` | | | | |
 | `EASE_ARITY_ADJUSTED` | | | | |
+| `EMPTY_NODE_SKIPPED` | | | | |
 | `EVIDENCE_CHANNEL` | | | | |
 | `EVIDENCE_FRAMES_MANUAL` | | | | |
 | `EVIDENCE_SPLIT` | | | | |
 | `EXPRESSION_DROPPED` | | | | |
 | `EXPRESSION_KEPT` | | | | |
 | `EXPRESSION_OVERRIDES_KEYS` | | | | |
+| `FIGMA_PLATFORM_ERROR` | | | | |
 | `FIGMA_TOKEN` | | | | |
 | `FLIP_SIGN_CHANGED` | | | | |
 | `FONT_SUBSTITUTED` | | | | |
 | `FONT_SYNC_FROZEN` | | | | |
+| `FRAME_BG_OMITTED` | | | | |
 | `FRAME_EFFECT_APPROX` | | | | |
 | `FRAME_PAINTS_SPLIT` | | | | |
 | `FRAME_STROKE_ORDER` | | | | |
@@ -51,7 +54,6 @@ Every `ReportItem.code` the CLI can emit, with its level, the stage that emits i
 | `HUMAN_KEYS_OVERRIDDEN` | | | | |
 | `HUMAN_TRACK` | | | | |
 | `IDENTITY_LOW_CONFIDENCE` | | | | |
-| `IMAGE_MAX_BYTES` | | | | |
 | `IMAGE_RASTERIZED` | | | | |
 | `ISOLATE_AUTO` | | | | |
 | `JSON_REST_V1` | | | | |
@@ -64,9 +66,12 @@ Every `ReportItem.code` the CLI can emit, with its level, the stage that emits i
 | `MATTE_PRECOMP` | | | | |
 | `MCP_CALL_BUDGET` | | | | |
 | `MCP_DUMP_INCOMPLETE` | | | | |
+| `MCP_DUMP_SPLIT` | | | | |
+| `MCP_DUMP_STALE` | | | | |
 | `MCP_DUMP_UNKNOWN` | | | | |
 | `MCP_IMAGE_OMITTED` | | | | |
 | `MORPH_SUBPATH_MISMATCH` | | | | |
+| `MOTION_API_UNAVAILABLE` | | | | |
 | `MOTION_IMPORT_REJECTED` | | | | |
 | `MOTION_SCRIPT_INVALID` | | | | |
 | `MOTION_TS_UNSUPPORTED` | | | | |
@@ -79,16 +84,19 @@ Every `ReportItem.code` the CLI can emit, with its level, the stage that emits i
 | `POLYSTAR_BAKED` | | | | |
 | `PREF_UNKNOWN` | | | | |
 | `PROXY_AUTH_UNSUPPORTED` | | | | |
-| `RASTER_IDS` | | | | |
 | `ROLLBACK_BY_DELETE` | | | | |
-| `ROOT_IDS` | | | | |
 | `SCRIPT_PARSE_ERROR` | | | | |
 | `SINGLE_FILE_TOO_LARGE` | | | | |
 | `SKEW_BAKED` | | | | |
 | `SNAPSHOT_MISSING` | | | | |
+| `SPLIT_CHARS` | | | | |
 | `SPRING_CLIPPED` | | | | |
 | `SPRING_PRESET_UNVERIFIED` | | | | |
 | `SPRING_SETTLED` | | | | |
+| `SQUIRCLE_BAKED` | | | | |
+| `SQUIRCLE_MISMATCH` | | | | |
+| `SQUIRCLE_REGEN` | | | | |
+| `SQUIRCLE_RULE_UNVERIFIED` | | | | |
 | `STROKE_ALIGN_CENTERED` | | | | |
 | `STROKE_BAKED` | | | | |
 | `STROKE_COVER_TRICK` | | | | |

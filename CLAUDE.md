@@ -16,6 +16,9 @@ every warning the tools emit.
   ASCII with `\uXXXX` escapes, no U+2028/U+2029 even escaped, no `console`. `npm run es3-gate` enforces it.
 - Root files (`package.json`, lockfile, `tsconfig*.json`, `eslint.config.js`, CI, `scripts/`, `bin/`) belong
   to the scaffold; module owners work inside their own directory from `docs/ARCHITECTURE.md` section 4.
+  The build scripts the spec names as `scripts/build-dist.ts`, `scripts/build-runtime.ts` and
+  `scripts/build-extract.ts` are implemented as `scripts/*.mjs` (plain ESM, so they run on Node 22 without
+  flags); `npm run build` runs all three.
 - Every CLI command writes `report.json` and `report.md` beside its output and accepts `--json`; a new report
   code goes into `docs/report-codes.md` in the same change.
 - Never launch two After Effects scripts at once, never kill `osascript` to bound a run, never use
@@ -27,9 +30,10 @@ every warning the tools emit.
 
 ## The three workflows (commands in docs/commands.md)
 
-1. **Figma to After Effects.** Prefer the token-free path: `aeb figma mcp-script` prints the Plugin-API
-   script; paste it into the Figma MCP `use_figma` tool (op `plan`, then `nodes` per chunk, then `image` per
-   hash), save each JSON reply where the printed instructions say, then `aeb import figma <dir> --source mcp
+1. **Figma to After Effects.** Prefer the token-free path: `aeb figma mcp` prints the Plugin-API script
+   with its `var AEB_ARGS={...};` banner; paste it into the Figma MCP `use_figma` tool (op `plan`, then
+   `nodes` per chunk, then `image` per hash), save each JSON reply where the printed instructions say, and
+   call `aeb figma mcp --next` until it reports the dump complete; then `aeb import figma <dir> --source mcp
    -o work/<name>.aeir.json`, `aeb fonts doctor`, `aeb validate`, `aeb render --frames 0 --compare <png>`
    (the Figma screenshot from `get_screenshot`), `aeb build ae -o handoff/<name>-01`, then the human runs
    `handoff/<name>-01/<name>.jsx` (or `aeb ae run` on a Mac with AE) and `aeb evidence ingest handoff/<name>-01`.
