@@ -1,0 +1,770 @@
+// Lint: what the schema cannot check (ARCHITECTURE.md section 3.5). Every rule emits a ReportItem; nothing throws on a bad
+// document. Codes (documented in docs/report-codes.md):
+//
+//   IR_DUPLICATE_ID       an id used twice in its scope (layers within a comp; items and masks within a layer; folders, footage,
+//                         comps, fonts and assets within their lists)
+//   IR_DANGLING_REF       parent, helperOf, matte.source, crop.matteLayer or a Set Matte source that names no layer in the same
+//                         comp; a footage, comp, folder, font or asset reference that resolves to nothing
+//   IR_REF_CYCLE          a parent chain, folder chain or precomp graph that loops
+//   IR_MATTE_ORDER        a track matte that is not above its consumer (layers[0] is the top)
+//   IR_KEY_ORDER          keyframe times not strictly ascending
+//   IR_HANDLE_RANGE       a cubic handle whose x is outside [0, 1]
+//   IR_PATH_LENGTHS       a BezierPath whose v, i and o lengths differ
+//   IR_PATH_TOO_SHORT     a BezierPath with fewer than two vertices
+//   IR_PATH_VERTEX_COUNT  animated path keys whose vertex counts differ (the morph helper of 7.4 equalizes them)
+//   IR_NAN                a number that is NaN or infinite anywhere in the document
+//   IR_TEXT_RUN_RANGE     a run outside the string or spanning the final '\r'
+//   IR_GROUP_ORDER        indexed matchName siblings (Dash 1, Dash 2, ...) in an `extra` tree out of insertion order
+//   IR_MASK_MODES         a mask list derived from fill geometry without the ADD and SUBTRACT modes of section 10.11
+//   IR_INFLUENCE_RANGE    an ae ease influence outside [0.1, 100] (AE rejects 0, 0.01 and 101, measured p04)
+//   IR_EASE_ARITY         an ae ease list whose length is not the property's arity (section 6.5)
+//   IR_LOTTIE_UNSUPPORTED (profile lottie-safe) a feature the Lottie projection cannot carry
+//   TEXT_ANCHOR_LOCKED    keys on a text layer's anchor (importer-owned pivot, section 3.1)
+//   TEXT_HOLD_ONLY        a text document key that is not a hold key (AE allows HOLD only on TEXT_DOCUMENT, measured p04)
+//   KEY_NO_EASE           a key with neither handles nor an ae block (compileAe fills them before a build)
+//   FLIP_SIGN_CHANGED     a scale key that changes the sign of an axis (warn)
+//   AABB_UNCHECKED        a Figma-sourced layer whose box or whose Figma box could not be compared (info)
+//   AABB_MISMATCH         the comp-space box differs from origin.figma.absoluteBoundingBox: warn above 0.05 px, error above 0.5 px
+
+import type {
+  AeirProject,
+  Animated,
+  BezierPath,
+  Comp,
+  Keyframe,
+  Layer,
+  Mask,
+  PropertyGroup,
+  RawProperty,
+  ReportItem,
+  ShapeGroup,
+  ShapeItem,
+  TextDocument,
+  Vec2,
+} from './types.ts';
+import { defaultArity, type ArityResolver } from './arity.ts';
+import { escapePointer } from './walk.ts';
+import enums from './enums.json' with { type: 'json' };
+
+export type LintProfile = 'ae' | 'lottie-safe';
+export interface LintOptions {
+  /** Ease arity per layer-relative property pointer; defaults to the measured matchnames table with the built-in fallback (arity.ts). */
+  arity?: ArityResolver;
+  /** ReportItem.stage; defaults to 'validate'. */
+  stage?: string;
+}
+
+type Level = ReportItem['level'];
+
+// Properties under which no animated property of the typed model lives.
+const SCAN_STOP = new Set(['origin', 'extra', 'ae', 'authored', 'baked', 'place', 'crop', 'createdBy', 'matte', 'squircle', 'stops', 'markers', 'styles', 'keys', 'k']);
+
+const AABB_WARN_PX = 0.05;
+const AABB_ERROR_PX = 0.5;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isBezierPath(value: unknown): value is BezierPath {
+  return isRecord(value) && Array.isArray(value.v) && Array.isArray(value.i) && Array.isArray(value.o) && typeof value.closed === 'boolean';
+}
+
+function isTextDocument(value: unknown): value is TextDocument {
+  return isRecord(value) && typeof value.text === 'string' && Array.isArray(value.runs);
+}
+
+function isKeyed<T>(value: Animated<T>): value is Extract<Animated<T>, { keys: Keyframe<T>[] }> {
+  return Array.isArray((value as { keys?: unknown }).keys);
+}
+
+function isAnimated(value: unknown): value is Animated<unknown> {
+  return isRecord(value) && (Array.isArray(value.keys) || 'k' in value);
+}
+
+/**
+ * The static value of an animated property, or undefined when it carries keys. The AABB cross-check compares the imported rest
+ * geometry with Figma; a keyed transform or shape parameter means a motion pass moved it and the layer is reported unchecked.
+ */
+function staticValue<T>(value: Animated<T>): T | undefined {
+  if (isKeyed(value)) return undefined;
+  return (value as { k: T }).k;
+}
+
+class Linter {
+  readonly items: ReportItem[] = [];
+  readonly stage: string;
+  readonly arity: ArityResolver;
+  readonly profile: LintProfile;
+
+  constructor(profile: LintProfile, opts: LintOptions) {
+    this.profile = profile;
+    this.stage = opts.stage ?? 'validate';
+    this.arity = opts.arity ?? defaultArity;
+  }
+
+  report(level: Level, code: string, at: string, message: string, data?: unknown): void {
+    const item: ReportItem = { level, code, stage: this.stage, at, message };
+    if (data !== undefined) item.data = data;
+    this.items.push(item);
+  }
+
+  // ----------------------------------------------------------------------------------------------- whole-document scans
+
+  checkNumbers(doc: AeirProject): void {
+    const stack: { node: unknown; pointer: string }[] = [{ node: doc, pointer: '' }];
+    while (stack.length > 0) {
+      const { node, pointer } = stack.pop() as { node: unknown; pointer: string };
+      if (typeof node === 'number') {
+        if (!Number.isFinite(node)) this.report('error', 'IR_NAN', pointer, `${pointer}: ${String(node)} is not a finite number`);
+      } else if (Array.isArray(node)) {
+        for (let i = node.length - 1; i >= 0; i--) stack.push({ node: node[i], pointer: `${pointer}/${i}` });
+      } else if (isRecord(node)) {
+        for (const key of Object.keys(node)) stack.push({ node: node[key], pointer: `${pointer}/${escapePointer(key)}` });
+      }
+    }
+  }
+
+  uniqueIds(list: { id: string }[], pointer: string, scope: string): Set<string> {
+    const seen = new Set<string>();
+    list.forEach((entry, i) => {
+      if (seen.has(entry.id)) this.report('error', 'IR_DUPLICATE_ID', `${pointer}/${i}`, `${scope}: id "${entry.id}" is used twice`);
+      seen.add(entry.id);
+    });
+    return seen;
+  }
+
+  checkProject(doc: AeirProject): void {
+    const folderIds = this.uniqueIds(doc.folders, '/folders', 'folders');
+    const footageIds = this.uniqueIds(doc.footage, '/footage', 'footage');
+    const compIds = this.uniqueIds(doc.comps, '/comps', 'comps');
+    this.uniqueIds(doc.fonts, '/fonts', 'fonts');
+    const assetIds = this.uniqueIds(doc.assets, '/assets', 'assets');
+
+    const folderById = new Map(doc.folders.map((f) => [f.id, f]));
+    doc.folders.forEach((folder, i) => {
+      if (folder.parent !== undefined && !folderIds.has(folder.parent)) {
+        this.report('error', 'IR_DANGLING_REF', `/folders/${i}/parent`, `folder "${folder.name}" names a missing parent folder "${folder.parent}"`);
+      }
+      const seen = new Set<string>([folder.id]);
+      let cursor = folder.parent !== undefined ? folderById.get(folder.parent) : undefined;
+      while (cursor !== undefined) {
+        if (seen.has(cursor.id)) {
+          this.report('error', 'IR_REF_CYCLE', `/folders/${i}/parent`, `folder "${folder.name}" is inside itself`);
+          break;
+        }
+        seen.add(cursor.id);
+        cursor = cursor.parent !== undefined ? folderById.get(cursor.parent) : undefined;
+      }
+    });
+    doc.footage.forEach((footage, i) => {
+      if (footage.folder !== undefined && !folderIds.has(footage.folder)) {
+        this.report('error', 'IR_DANGLING_REF', `/footage/${i}/folder`, `footage "${footage.name}" names a missing folder "${footage.folder}"`);
+      }
+      if (footage.source.kind === 'file' && !assetIds.has(footage.source.asset)) {
+        this.report('error', 'IR_DANGLING_REF', `/footage/${i}/source/asset`, `footage "${footage.name}" names a missing asset "${footage.source.asset}"`);
+      }
+    });
+    doc.comps.forEach((comp, i) => {
+      if (comp.folder !== undefined && !folderIds.has(comp.folder)) {
+        this.report('error', 'IR_DANGLING_REF', `/comps/${i}/folder`, `comp "${comp.name}" names a missing folder "${comp.folder}"`);
+      }
+    });
+
+    // Precomp graph: every precomp layer's comp must exist and the graph must be acyclic.
+    const edges = new Map<string, string[]>();
+    doc.comps.forEach((comp, i) => {
+      const targets: string[] = [];
+      comp.layers.forEach((layer, j) => {
+        if (layer.kind !== 'precomp') return;
+        if (!compIds.has(layer.comp)) {
+          this.report('error', 'IR_DANGLING_REF', `/comps/${i}/layers/${j}/comp`, `precomp layer "${layer.name}" names a missing comp "${layer.comp}"`);
+        } else {
+          targets.push(layer.comp);
+        }
+      });
+      edges.set(comp.id, targets);
+    });
+    const state = new Map<string, 'visiting' | 'done'>();
+    const visit = (id: string, path: string[]): void => {
+      const s = state.get(id);
+      if (s === 'done') return;
+      if (s === 'visiting') {
+        const index = doc.comps.findIndex((c) => c.id === id);
+        this.report('error', 'IR_REF_CYCLE', `/comps/${index}`, `precomp cycle: ${[...path, id].join(' -> ')}`);
+        return;
+      }
+      state.set(id, 'visiting');
+      for (const next of edges.get(id) ?? []) visit(next, [...path, id]);
+      state.set(id, 'done');
+    };
+    for (const comp of doc.comps) visit(comp.id, []);
+
+    const footageById = new Map(doc.footage.map((f) => [f.id, f]));
+    const compById = new Map(doc.comps.map((c) => [c.id, c]));
+    const fontIds = new Set(doc.fonts.map((f) => f.id));
+    doc.comps.forEach((comp, i) => this.checkComp(doc, comp, `/comps/${i}`, { footageIds, footageById, compById, fontIds }));
+  }
+
+  // ----------------------------------------------------------------------------------------------- per comp
+
+  checkComp(
+    doc: AeirProject,
+    comp: Comp,
+    pointer: string,
+    refs: { footageIds: Set<string>; footageById: Map<string, AeirProject['footage'][number]>; compById: Map<string, Comp>; fontIds: Set<string> },
+  ): void {
+    const layerIds = this.uniqueIds(comp.layers, `${pointer}/layers`, `comp "${comp.name}"`);
+    const indexById = new Map<string, number>();
+    comp.layers.forEach((layer, j) => {
+      if (!indexById.has(layer.id)) indexById.set(layer.id, j);
+    });
+
+    comp.layers.forEach((layer, j) => {
+      const lp = `${pointer}/layers/${j}`;
+      const name = `layer "${layer.name}"`;
+      const needLayer = (field: string, id: string | undefined, label: string): void => {
+        if (id === undefined) return;
+        if (!layerIds.has(id)) this.report('error', 'IR_DANGLING_REF', `${lp}/${field}`, `${name}: ${label} "${id}" is not a layer of comp "${comp.name}"`);
+        else if (id === layer.id) this.report('error', 'IR_DANGLING_REF', `${lp}/${field}`, `${name}: ${label} points at the layer itself`);
+      };
+      needLayer('parent', layer.parent, 'parent');
+      needLayer('helperOf', layer.helperOf, 'helperOf');
+      if (layer.matte !== undefined) {
+        needLayer('matte/source', layer.matte.source, 'matte source');
+        const matteIndex = indexById.get(layer.matte.source);
+        if (matteIndex !== undefined && layer.matte.source !== layer.id && matteIndex >= j) {
+          this.report('error', 'IR_MATTE_ORDER', `${lp}/matte/source`, `${name}: its matte "${layer.matte.source}" must sit above it in the stack`);
+        }
+      }
+      if (layer.kind === 'footage' && layer.crop?.matteLayer !== undefined) needLayer('crop/matteLayer', layer.crop.matteLayer, 'crop matte');
+      layer.effects.forEach((effect, k) => {
+        if (effect.kind === 'setMatte') needLayer(`effects/${k}/source`, effect.source, 'Set Matte source');
+      });
+      if ((layer.kind === 'footage' || layer.kind === 'solid' || layer.kind === 'adjustment') && !refs.footageIds.has(layer.footage)) {
+        this.report('error', 'IR_DANGLING_REF', `${lp}/footage`, `${name} names a missing footage "${layer.footage}"`);
+      }
+
+      // Parent chain cycles.
+      const seen = new Set<string>([layer.id]);
+      let cursor = layer.parent;
+      while (cursor !== undefined) {
+        if (seen.has(cursor)) {
+          if (cursor !== layer.id || layer.parent !== layer.id) this.report('error', 'IR_REF_CYCLE', `${lp}/parent`, `${name}: parent chain loops through "${cursor}"`);
+          break;
+        }
+        seen.add(cursor);
+        const idx = indexById.get(cursor);
+        cursor = idx === undefined ? undefined : comp.layers[idx]?.parent;
+      }
+
+      this.checkLayer(layer, lp, refs.fontIds);
+      if (layer.origin?.figma !== undefined) this.checkAabb(doc, comp, layer, lp, indexById, refs);
+    });
+  }
+
+  // ----------------------------------------------------------------------------------------------- per layer
+
+  checkLayer(layer: Layer, lp: string, fontIds: Set<string>): void {
+    const name = `layer "${layer.name}"`;
+
+    if (layer.kind === 'text') {
+      if (isKeyed(layer.transform.anchor)) {
+        this.report('error', 'TEXT_ANCHOR_LOCKED', `${lp}/transform/anchor`, `${name}: a text layer's anchor is importer-owned and takes no keys`);
+      }
+      if (layer.kind === 'text' && isKeyed(layer.doc)) {
+        layer.doc.keys.forEach((key, i) => {
+          const held = key.hold === true || (key.ae !== undefined && key.ae.interpIn === 'HOLD' && key.ae.interpOut === 'HOLD');
+          if (!held) this.report('error', 'TEXT_HOLD_ONLY', `${lp}/doc/keys/${i}`, `${name}: text document keys must be hold keys`);
+        });
+      }
+    }
+
+    this.checkMaskModes(layer, lp);
+    if (layer.extra !== undefined) layer.extra.forEach((group, i) => this.checkGroupOrder(group, `${lp}/extra/${i}`));
+
+    // Every animated property of the typed model, by layer-relative pointer.
+    this.scanAnimated(layer, '', (value, rel) => this.checkProperty(layer, lp, rel, value, fontIds));
+
+    // Static paths outside animated properties.
+    if (layer.kind === 'footage' && layer.crop?.maskPath !== undefined) this.checkPath(layer.crop.maskPath, `${lp}/crop/maskPath`);
+    if (layer.kind === 'shape') this.scanSquircles(layer.contents, `${lp}/contents`);
+
+    if (this.profile === 'lottie-safe') this.checkLottieSafe(layer, lp);
+  }
+
+  scanSquircles(items: ShapeItem[], pointer: string): void {
+    items.forEach((item, i) => {
+      if (item.kind === 'group') this.scanSquircles(item.items, `${pointer}/${i}/items`);
+    });
+  }
+
+  scanAnimated(node: unknown, rel: string, cb: (value: Animated<unknown>, rel: string) => void, depth = 0): void {
+    if (depth > 16) return;
+    if (Array.isArray(node)) {
+      node.forEach((child, i) => this.scanAnimated(child, `${rel}/${i}`, cb, depth + 1));
+      return;
+    }
+    if (!isRecord(node)) return;
+    for (const [key, value] of Object.entries(node)) {
+      if (SCAN_STOP.has(key)) continue;
+      const childRel = `${rel}/${escapePointer(key)}`;
+      if (isAnimated(value)) cb(value, childRel);
+      else if (typeof value === 'object' && value !== null) this.scanAnimated(value, childRel, cb, depth + 1);
+    }
+  }
+
+  checkProperty(layer: Layer, lp: string, rel: string, value: Animated<unknown>, fontIds: Set<string>): void {
+    const pointer = `${lp}${rel}`;
+    const name = `layer "${layer.name}"`;
+    if (!isKeyed(value)) {
+      const k = (value as { k: unknown }).k;
+      if (isBezierPath(k)) this.checkPath(k, `${pointer}/k`);
+      if (isTextDocument(k)) this.checkTextDocument(k, `${pointer}/k`, name, fontIds);
+      return;
+    }
+    const keys = value.keys;
+    const isText = rel === '/doc';
+    const arity = isText ? 0 : this.arity(rel, layer);
+    let vertexCount: number | undefined;
+    keys.forEach((key, i) => {
+      const kp = `${pointer}/keys/${i}`;
+      const previous = i > 0 ? keys[i - 1] : undefined;
+      if (previous !== undefined && !(key.t > previous.t)) {
+        this.report('error', 'IR_KEY_ORDER', kp, `${name}: key ${i} at frame ${key.t} does not follow key ${i - 1} at frame ${previous.t}`);
+      }
+      for (const side of ['easeOut', 'easeIn'] as const) {
+        const handle = key[side];
+        if (handle === undefined) continue;
+        const xs = Array.isArray(handle.x) ? handle.x : [handle.x];
+        if (xs.some((x) => !(x >= 0 && x <= 1))) {
+          this.report('error', 'IR_HANDLE_RANGE', `${kp}/${side}/x`, `${name}: handle x must be within [0, 1], got ${JSON.stringify(handle.x)}`);
+        }
+      }
+      if (!isText && keys.length > 1 && key.ae === undefined && key.hold !== true && key.easeIn === undefined && key.easeOut === undefined) {
+        this.report('error', 'KEY_NO_EASE', kp, `${name}: key ${i} has neither handles nor an ae block (compileAe writes one)`);
+      }
+      if (key.ae !== undefined) {
+        for (const side of ['easeIn', 'easeOut'] as const) {
+          const list = key.ae[side];
+          list.forEach((ease, e) => {
+            if (!(ease.influence >= 0.1 && ease.influence <= 100)) {
+              this.report('error', 'IR_INFLUENCE_RANGE', `${kp}/ae/${side}/${e}/influence`, `${name}: influence ${ease.influence} is outside [0.1, 100]`);
+            }
+          });
+          if (arity !== undefined && arity > 0 && list.length !== arity) {
+            this.report('error', 'IR_EASE_ARITY', `${kp}/ae/${side}`, `${name}: ${rel} takes ${arity} ease value(s) per side, got ${list.length}`, { arity, got: list.length });
+          }
+        }
+      }
+      if (isBezierPath(key.v)) {
+        this.checkPath(key.v, `${kp}/v`);
+        const n = key.v.v.length;
+        if (vertexCount === undefined) vertexCount = n;
+        else if (n !== vertexCount) {
+          this.report('error', 'IR_PATH_VERTEX_COUNT', `${kp}/v`, `${name}: path key ${i} has ${n} vertices, key 0 has ${vertexCount} (equalize with the morph helper)`);
+        }
+      }
+      if (isTextDocument(key.v)) this.checkTextDocument(key.v, `${kp}/v`, name, fontIds);
+    });
+    if (rel === '/transform/scale' || rel.endsWith('/transform/scale')) this.checkScaleFlip(keys as Keyframe<Vec2>[], pointer, name);
+  }
+
+  checkScaleFlip(keys: Keyframe<Vec2>[], pointer: string, name: string): void {
+    for (let i = 1; i < keys.length; i++) {
+      const a = keys[i - 1]?.v;
+      const b = keys[i]?.v;
+      if (!Array.isArray(a) || !Array.isArray(b)) continue;
+      for (let axis = 0; axis < Math.min(a.length, b.length); axis++) {
+        const x = a[axis] ?? 0;
+        const y = b[axis] ?? 0;
+        if (x !== 0 && y !== 0 && Math.sign(x) !== Math.sign(y)) {
+          this.report('warn', 'FLIP_SIGN_CHANGED', `${pointer}/keys/${i}`, `${name}: scale key ${i} flips the ${axis === 0 ? 'x' : 'y'} axis (${x} to ${y})`);
+        }
+      }
+    }
+  }
+
+  checkPath(path: BezierPath, pointer: string): void {
+    if (path.v.length !== path.i.length || path.v.length !== path.o.length) {
+      this.report('error', 'IR_PATH_LENGTHS', pointer, `path has ${path.v.length} vertices, ${path.i.length} in-tangents and ${path.o.length} out-tangents`);
+    }
+    if (path.v.length < 2) this.report('error', 'IR_PATH_TOO_SHORT', pointer, `path has ${path.v.length} vertex(es); two is the minimum`);
+  }
+
+  checkTextDocument(doc: TextDocument, pointer: string, name: string, fontIds: Set<string>): void {
+    if (!fontIds.has(doc.font)) this.report('error', 'IR_DANGLING_REF', `${pointer}/font`, `${name} names a missing font "${doc.font}"`);
+    const length = doc.text.length;
+    const lastAllowed = doc.text.endsWith('\r') ? length - 1 : length;
+    doc.runs.forEach((run, i) => {
+      if (run.font !== undefined && !fontIds.has(run.font)) this.report('error', 'IR_DANGLING_REF', `${pointer}/runs/${i}/font`, `${name} run ${i} names a missing font "${run.font}"`);
+      if (!(run.start >= 0 && run.start < run.end && run.end <= length)) {
+        this.report('error', 'IR_TEXT_RUN_RANGE', `${pointer}/runs/${i}`, `${name}: run ${i} [${run.start}, ${run.end}) is outside the ${length}-character string`);
+      } else if (run.end > lastAllowed) {
+        this.report('error', 'IR_TEXT_RUN_RANGE', `${pointer}/runs/${i}`, `${name}: run ${i} spans the final paragraph break`);
+      }
+    });
+  }
+
+  checkMaskModes(layer: Layer, lp: string): void {
+    const derived = layer.masks.map((mask, i) => ({ mask, i })).filter(({ mask }) => mask.derivedFrom === 'fillGeometry');
+    if (derived.length === 0) return;
+    const helper = layer.origin?.figma?.strokeTrick === 'helper';
+    const bad = (mask: Mask, i: number, why: string): void =>
+      this.report('error', 'IR_MASK_MODES', `${lp}/masks/${i}`, `layer "${layer.name}": mask "${mask.name}" ${why}`);
+    if (helper) {
+      // OUTSIDE stroke helper (10.11): every subpath ADD, outermost ones inverted, holes not inverted.
+      derived.forEach(({ mask, i }) => {
+        if (mask.mode !== 'ADD') bad(mask, i, `on an outside-stroke helper must be ADD, got ${mask.mode}`);
+      });
+      if (!derived.some(({ mask }) => mask.inverted)) {
+        const first = derived[0] as { mask: Mask; i: number };
+        bad(first.mask, first.i, 'list on an outside-stroke helper has no inverted outer subpath');
+      }
+      return;
+    }
+    // INSIDE stroke clip (10.11): outer subpaths ADD, holes SUBTRACT, the first mask the outer ADD.
+    derived.forEach(({ mask, i }) => {
+      if (mask.mode !== 'ADD' && mask.mode !== 'SUBTRACT') bad(mask, i, `derived from fill geometry must be ADD or SUBTRACT, got ${mask.mode}`);
+    });
+    const first = derived[0] as { mask: Mask; i: number };
+    if (first.mask.mode !== 'ADD' || first.mask.inverted) bad(first.mask, first.i, 'is the first subpath and must be a non-inverted ADD');
+  }
+
+  checkGroupOrder(group: PropertyGroup | RawProperty, pointer: string): void {
+    if (!('children' in group)) return;
+    const lastIndexByBase = new Map<string, number>();
+    group.children.forEach((child, i) => {
+      const match = /^(.*?)[ _-]?(\d+)$/.exec(child.mn);
+      if (match !== null) {
+        const base = match[1] as string;
+        const n = Number(match[2]);
+        const last = lastIndexByBase.get(base);
+        if (last !== undefined && n <= last) {
+          this.report('error', 'IR_GROUP_ORDER', `${pointer}/children/${i}`, `"${child.mn}" follows "${base} ${last}"; indexed groups must be in insertion order`);
+        }
+        lastIndexByBase.set(base, n);
+      }
+      if ('children' in child) this.checkGroupOrder(child, `${pointer}/children/${i}`);
+    });
+  }
+
+  checkLottieSafe(layer: Layer, lp: string): void {
+    const loss = (at: string, what: string): void => this.report('loss', 'IR_LOTTIE_UNSUPPORTED', at, `layer "${layer.name}": ${what}`);
+    const lottieBlend = new Map(enums.blendingMode.map((row) => [row.ae, row.lottie]));
+    if (lottieBlend.get(layer.blend) === null) loss(`${lp}/blend`, `blend mode ${layer.blend} has no Lottie bm`);
+    if (lottieBlend.get(layer.blend) === undefined) loss(`${lp}/blend`, `blend mode ${layer.blend} is not an AE BlendingMode name`);
+    if (layer.styles.length > 0) loss(`${lp}/styles`, 'layer styles are not projected');
+    if (layer.extra !== undefined && layer.extra.length > 0) loss(`${lp}/extra`, 'raw matchName trees are not projected');
+    layer.effects.forEach((effect, i) => {
+      if (effect.kind === 'raw' || effect.kind === 'setMatte' || effect.kind === 'motionTile') loss(`${lp}/effects/${i}`, `effect ${effect.kind} is not projected`);
+    });
+    if (layer.kind === 'shape') {
+      const scanItems = (items: ShapeItem[], pointer: string): void => {
+        items.forEach((item, i) => {
+          if (item.blend !== undefined && lottieBlend.get(item.blend) === null) loss(`${pointer}/${i}/blend`, `item blend mode ${item.blend} has no Lottie bm`);
+          if (item.kind === 'group') scanItems(item.items, `${pointer}/${i}/items`);
+        });
+      };
+      scanItems(layer.contents, `${lp}/contents`);
+    }
+    this.scanAnimated(layer, '', (value, rel) => {
+      if (typeof (value as { expression?: unknown }).expression === 'string') loss(`${lp}${rel}/expression`, 'expressions are not projected');
+    });
+  }
+
+  // ----------------------------------------------------------------------------------------------- AABB cross-check
+
+  checkAabb(
+    doc: AeirProject,
+    comp: Comp,
+    layer: Layer,
+    lp: string,
+    indexById: Map<string, number>,
+    refs: { footageById: Map<string, AeirProject['footage'][number]>; compById: Map<string, Comp> },
+  ): void {
+    const figma = layer.origin?.figma;
+    if (figma === undefined) return;
+    if (layer.role !== 'content' && layer.role !== 'group' && layer.role !== 'bg') return;
+    const unchecked = (why: string): void => this.report('info', 'AABB_UNCHECKED', lp, `layer "${layer.name}": AABB not compared (${why})`);
+    const expected = figma.absoluteBoundingBox;
+    if (expected === undefined || expected === null) return unchecked('the Figma box is null');
+    const root = comp.origin?.figma?.absoluteBoundingBox;
+    if (root === undefined || root === null) return unchecked('the comp carries no Figma box to anchor comp space');
+    const local = localRect(layer, refs);
+    if (local === null) return unchecked('the layer geometry is keyed or not modeled by the static check');
+    const matrix = compMatrix(comp, layer, indexById);
+    if (matrix === null) return unchecked('the transform chain is keyed or skewed');
+    const actual = transformRect(local, matrix);
+    const scale = doc.meta.pixelScale;
+    const want: Rect = {
+      x0: (expected.x - root.x) * scale,
+      y0: (expected.y - root.y) * scale,
+      x1: (expected.x - root.x + expected.width) * scale,
+      y1: (expected.y - root.y + expected.height) * scale,
+    };
+    const delta = Math.max(Math.abs(actual.x0 - want.x0), Math.abs(actual.y0 - want.y0), Math.abs(actual.x1 - want.x1), Math.abs(actual.y1 - want.y1));
+    if (delta > AABB_WARN_PX) {
+      const level: Level = delta > AABB_ERROR_PX ? 'error' : 'warn';
+      this.report(level, 'AABB_MISMATCH', lp, `layer "${layer.name}": comp-space box differs from Figma by ${delta.toFixed(3)} px`, {
+        expected: [want.x0, want.y0, want.x1 - want.x0, want.y1 - want.y0],
+        actual: [actual.x0, actual.y0, actual.x1 - actual.x0, actual.y1 - actual.y0],
+        delta,
+      });
+    }
+  }
+}
+
+// ------------------------------------------------------------------------------------------------- geometry helpers
+
+interface Rect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** 2x3 affine matrix [a, b, c, d, e, f]: x' = a x + c y + e, y' = b x + d y + f. */
+type Mat = [number, number, number, number, number, number];
+
+function mul(m: Mat, n: Mat): Mat {
+  return [
+    m[0] * n[0] + m[2] * n[1],
+    m[1] * n[0] + m[3] * n[1],
+    m[0] * n[2] + m[2] * n[3],
+    m[1] * n[2] + m[3] * n[3],
+    m[0] * n[4] + m[2] * n[5] + m[4],
+    m[1] * n[4] + m[3] * n[5] + m[5],
+  ];
+}
+
+function apply(m: Mat, p: Vec2): Vec2 {
+  return [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]];
+}
+
+/** The local-to-parent matrix of a static layer or group transform: T(position) R(rotation) S(scale / 100) T(-anchor); null when keyed. */
+function transformMatrix(t: {
+  anchor: Animated<Vec2>;
+  position: Animated<Vec2> | { separated: true; x: Animated<number>; y: Animated<number> };
+  scale: Animated<Vec2>;
+  rotation: Animated<number>;
+  skew?: Animated<number>;
+}): Mat | null {
+  const anchor = staticValue(t.anchor);
+  const scale = staticValue(t.scale);
+  const rotation = staticValue(t.rotation);
+  let position: Vec2 | undefined;
+  if ('separated' in t.position) {
+    const x = staticValue(t.position.x);
+    const y = staticValue(t.position.y);
+    position = x === undefined || y === undefined ? undefined : [x, y];
+  } else {
+    position = staticValue(t.position);
+  }
+  if (anchor === undefined || scale === undefined || rotation === undefined || position === undefined) return null;
+  if (t.skew !== undefined && (staticValue(t.skew) ?? 0) !== 0) return null;
+  const rad = (rotation * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const sx = scale[0] / 100;
+  const sy = scale[1] / 100;
+  // R S
+  const a = cos * sx;
+  const b = sin * sx;
+  const c = -sin * sy;
+  const d = cos * sy;
+  // T(position) (R S) T(-anchor)
+  return [a, b, c, d, position[0] - (a * anchor[0] + c * anchor[1]), position[1] - (b * anchor[0] + d * anchor[1])];
+}
+
+function compMatrix(comp: Comp, layer: Layer, indexById: Map<string, number>): Mat | null {
+  let m = layerMatrix(layer);
+  if (m === null) return null;
+  const seen = new Set<string>([layer.id]);
+  let parentId = layer.parent;
+  while (parentId !== undefined) {
+    if (seen.has(parentId)) return null;
+    seen.add(parentId);
+    const idx = indexById.get(parentId);
+    const parent = idx === undefined ? undefined : comp.layers[idx];
+    if (parent === undefined) return null;
+    const pm = transformMatrix(parent.transform);
+    if (pm === null) return null;
+    m = mul(pm, m);
+    parentId = parent.parent;
+  }
+  return m;
+}
+
+function layerMatrix(layer: Layer): Mat | null {
+  if (layer.kind === 'text') {
+    // The pivot (first baseline at the justification point) is the local origin; the IR anchor is importer-owned.
+    const pivotFree = { ...layer.transform, anchor: { k: [0, 0] as Vec2 } };
+    return transformMatrix(pivotFree);
+  }
+  return transformMatrix(layer.transform);
+}
+
+function transformRect(r: Rect, m: Mat): Rect {
+  const corners: Vec2[] = [
+    [r.x0, r.y0],
+    [r.x1, r.y0],
+    [r.x1, r.y1],
+    [r.x0, r.y1],
+  ].map((p) => apply(m, p as Vec2));
+  return unionPoints(corners) as Rect;
+}
+
+function unionPoints(points: Vec2[]): Rect | null {
+  if (points.length === 0) return null;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const [x, y] of points) {
+    if (x < x0) x0 = x;
+    if (y < y0) y0 = y;
+    if (x > x1) x1 = x;
+    if (y > y1) y1 = y;
+  }
+  return { x0, y0, x1, y1 };
+}
+
+function unionRects(rects: (Rect | null)[]): Rect | null {
+  const present = rects.filter((r): r is Rect => r !== null);
+  if (present.length === 0) return null;
+  return {
+    x0: Math.min(...present.map((r) => r.x0)),
+    y0: Math.min(...present.map((r) => r.y0)),
+    x1: Math.max(...present.map((r) => r.x1)),
+    y1: Math.max(...present.map((r) => r.y1)),
+  };
+}
+
+/** Exact extents of a cubic Bezier path (tangents relative to their vertices). */
+function pathRect(path: BezierPath): Rect | null {
+  const n = path.v.length;
+  if (n === 0) return null;
+  const points: Vec2[] = [];
+  const segments = path.closed ? n : n - 1;
+  for (let k = 0; k < n; k++) points.push(path.v[k] as Vec2);
+  for (let k = 0; k < segments; k++) {
+    const p0 = path.v[k] as Vec2;
+    const p3 = path.v[(k + 1) % n] as Vec2;
+    const o = path.o[k] ?? [0, 0];
+    const i = path.i[(k + 1) % n] ?? [0, 0];
+    const p1: Vec2 = [p0[0] + o[0], p0[1] + o[1]];
+    const p2: Vec2 = [p3[0] + i[0], p3[1] + i[1]];
+    for (const axis of [0, 1] as const) {
+      // derivative of the cubic: a t^2 + b t + c = 0
+      const a = -p0[axis] + 3 * p1[axis] - 3 * p2[axis] + p3[axis];
+      const b = 2 * (p0[axis] - 2 * p1[axis] + p2[axis]);
+      const c = p1[axis] - p0[axis];
+      const roots: number[] = [];
+      if (Math.abs(a) < 1e-12) {
+        if (Math.abs(b) > 1e-12) roots.push(-c / b);
+      } else {
+        const disc = b * b - 4 * a * c;
+        if (disc >= 0) {
+          const s = Math.sqrt(disc);
+          roots.push((-b + s) / (2 * a), (-b - s) / (2 * a));
+        }
+      }
+      for (const t of roots) {
+        if (!(t > 0 && t < 1)) continue;
+        const u = 1 - t;
+        const x = u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0];
+        const y = u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1];
+        points.push([x, y]);
+      }
+    }
+  }
+  return unionPoints(points);
+}
+
+function itemsRect(items: ShapeItem[]): Rect | null {
+  const rects: (Rect | null)[] = [];
+  for (const item of items) {
+    if (!item.enabled) continue;
+    switch (item.kind) {
+      case 'group': {
+        const inner = itemsRect(item.items);
+        if (inner === null) continue;
+        const m = transformMatrix(item.transform as ShapeGroup['transform']);
+        if (m === null) return null;
+        rects.push(transformRect(inner, m));
+        break;
+      }
+      case 'path': {
+        const p = staticValue(item.path);
+        if (p === undefined) return null;
+        rects.push(pathRect(p));
+        break;
+      }
+      case 'rect':
+      case 'ellipse': {
+        const size = staticValue(item.size);
+        const position = staticValue(item.position);
+        if (size === undefined || position === undefined) return null;
+        rects.push({ x0: position[0] - size[0] / 2, y0: position[1] - size[1] / 2, x1: position[0] + size[0] / 2, y1: position[1] + size[1] / 2 });
+        break;
+      }
+      case 'polystar':
+      case 'trim':
+      case 'offset':
+      case 'roundCorners':
+      case 'repeater':
+        return null; // geometry the static check does not model
+      default:
+        break; // paints and merge carry no geometry of their own
+    }
+  }
+  return unionRects(rects);
+}
+
+/** The layer's static geometry in its own local space, or null when the check cannot model it. */
+function localRect(layer: Layer, refs: { footageById: Map<string, AeirProject['footage'][number]>; compById: Map<string, Comp> }): Rect | null {
+  switch (layer.kind) {
+    case 'shape':
+      return itemsRect(layer.contents);
+    case 'text': {
+      const doc = staticValue(layer.doc);
+      if (doc === undefined || doc.box === undefined) return null;
+      const top = layer.place?.predicted.firstBaselineFromTop ?? doc.box.firstBaselineFromTop;
+      if (top === undefined) return null;
+      const [w, h] = doc.box.size;
+      const jx = doc.justification === 1 || doc.justification === 4 ? w : doc.justification === 2 || doc.justification === 5 ? w / 2 : 0;
+      return { x0: -jx, y0: -top, x1: w - jx, y1: h - top };
+    }
+    case 'footage': {
+      if (layer.crop !== undefined) return null;
+      const footage = refs.footageById.get(layer.footage);
+      if (footage === undefined) return null;
+      return { x0: 0, y0: 0, x1: footage.source.width, y1: footage.source.height };
+    }
+    case 'solid':
+    case 'adjustment': {
+      const footage = refs.footageById.get(layer.footage);
+      if (footage === undefined) return null;
+      return { x0: 0, y0: 0, x1: footage.source.width, y1: footage.source.height };
+    }
+    case 'precomp': {
+      const comp = refs.compById.get(layer.comp);
+      if (comp === undefined) return null;
+      return { x0: 0, y0: 0, x1: comp.width, y1: comp.height };
+    }
+    case 'null':
+      return null;
+  }
+}
+
+/**
+ * Lints a document that already passed validate(). `profile` 'lottie-safe' adds the losses the Lottie projection cannot carry;
+ * the projection's own scan (lottie.fidelity) adds the backend-specific ones.
+ */
+export function lint(doc: AeirProject, profile: LintProfile = 'ae', opts: LintOptions = {}): ReportItem[] {
+  const linter = new Linter(profile, opts);
+  linter.checkNumbers(doc);
+  linter.checkProject(doc);
+  return linter.items;
+}

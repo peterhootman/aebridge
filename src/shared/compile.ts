@@ -1,0 +1,192 @@
+// compileAe: write an exact `ae` block on every keyframe that lacks one, from its cubic handles.
+// Keys that already carry an `ae` block are authoritative and left alone (zero-delta segments among
+// them: their speed cannot be recovered from handles). The joint-spatial versus separated-dimensions
+// rule is applied to layer Position first: the joint ThreeD_SPATIAL property carries one scalar ease
+// per side and only 0 <= y <= 1, so per-dimension or overshooting handles move the track to
+// `{ separated: true, x, y }` with `ae.dimensionsSeparated = true` and two OneD tracks.
+import type { AeEase, AeKeyData, AeirProject, Animated, Handle, Keyframe, Layer } from '../ir/types.ts';
+import { defaultEase, handleAt, handlesToAe, isDiagonal } from './ease.ts';
+import { rawTypeInfo, trackKind, type TrackInfo } from './kinds.ts';
+import type { HandleSegment } from './types.ts';
+
+export interface CompileOptions {
+  // Override the track table (matchnames.ts can supply the live arity); return undefined to fall back.
+  kindOf?: ((pointer: string, layer: Layer, sample: unknown) => TrackInfo | undefined) | undefined;
+}
+
+type KeyedTrack = { keys: Keyframe<unknown>[]; type?: string; mn?: string };
+
+const SKIP_SUBTREES = new Set(['origin', 'createdBy', 'authored', 'baked', 'ae']);
+
+function isTrack(o: unknown): o is KeyedTrack {
+  return !!o && typeof o === 'object' && !Array.isArray(o) && Array.isArray((o as { keys?: unknown }).keys);
+}
+
+// Visit every keyed track under a layer with its layer-relative JSON pointer.
+export function walkTracks(layer: Layer, visit: (track: KeyedTrack, pointer: string) => void): void {
+  const stack: { node: unknown; pointer: string }[] = [{ node: layer, pointer: '' }];
+  while (stack.length) {
+    const { node, pointer } = stack.pop() as { node: unknown; pointer: string };
+    if (!node || typeof node !== 'object') continue;
+    if (isTrack(node)) { visit(node, pointer); continue; }
+    if (Array.isArray(node)) {
+      for (let i = node.length - 1; i >= 0; i -= 1) stack.push({ node: node[i], pointer: pointer + '/' + i });
+      continue;
+    }
+    for (const key of Object.keys(node).reverse()) {
+      if (pointer === '' && SKIP_SUBTREES.has(key)) continue;
+      if (key === 'origin' || key === 'authored' || key === 'baked' || key === 'createdBy') continue;
+      stack.push({ node: (node as Record<string, unknown>)[key], pointer: pointer + '/' + key });
+    }
+  }
+}
+
+function hasYOutside01(h: Handle | undefined): boolean {
+  if (!h) return false;
+  const ys = Array.isArray(h.y) ? h.y : [h.y];
+  return ys.some((y) => y < 0 || y > 1);
+}
+
+function sharesOneEase(h: Handle | undefined): boolean {
+  if (!h) return true;
+  const xs = Array.isArray(h.x) ? h.x : [h.x];
+  const ys = Array.isArray(h.y) ? h.y : [h.y];
+  return xs.every((x) => Math.abs(x - (xs[0] ?? 0)) < 1e-9) && ys.every((y) => Math.abs(y - (ys[0] ?? 0)) < 1e-9);
+}
+
+function axisHandle(h: Handle | undefined, k: number): Handle | undefined {
+  if (!h) return undefined;
+  const c = handleAt(h, k);
+  return { x: [c.x], y: [c.y] };
+}
+
+// The joint-spatial versus separated-dimensions rule for a layer's Position.
+export function applySeparatedRule(layer: Layer): void {
+  const pos = layer.transform.position;
+  if ('separated' in pos) return;
+  const flagged = layer.ae.dimensionsSeparated === true;
+  if (!('keys' in pos)) {
+    if (flagged) {
+      const v = pos.k;
+      layer.transform.position = { separated: true, x: { k: v[0] }, y: { k: v[1] } };
+    }
+    return;
+  }
+  const keys = pos.keys;
+  if (keys.some((k) => k.ae !== undefined)) return;   // ae blocks were written for the joint property
+  const needs = flagged || keys.some((k) =>
+    !sharesOneEase(k.easeOut) || !sharesOneEase(k.easeIn) || hasYOutside01(k.easeOut) || hasYOutside01(k.easeIn));
+  if (!needs) return;
+  const axis = (k: number): Animated<number> => {
+    const out: Keyframe<number>[] = keys.map((key) => {
+      const kf: Keyframe<number> = { t: key.t, v: key.v[k] ?? 0 };
+      const eo = axisHandle(key.easeOut, k), ei = axisHandle(key.easeIn, k);
+      if (eo) kf.easeOut = eo;
+      if (ei) kf.easeIn = ei;
+      if (key.hold) kf.hold = true;
+      return kf;
+    });
+    const track: Animated<number> = { keys: out };
+    if (pos.authored) track.authored = pos.authored;
+    if (pos.baked) track.baked = pos.baked;
+    if (pos.owner) track.owner = pos.owner;
+    if (pos.expression !== undefined) track.expression = pos.expression;
+    return track;
+  };
+  layer.transform.position = { separated: true, x: axis(0), y: axis(1) };
+  layer.ae.dimensionsSeparated = true;
+}
+
+function pad(v: number[] | undefined, dims: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < dims; i += 1) out.push(v?.[i] ?? 0);
+  return out;
+}
+
+function segment(keys: Keyframe<unknown>[], j: number, fps: number): HandleSegment {
+  const a = keys[j] as Keyframe<unknown>, b = keys[j + 1] as Keyframe<unknown>;
+  const seg: HandleSegment = { from: a.v, to: b.v, dur: (b.t - a.t) / fps };
+  if (a.easeOut) seg.easeOut = a.easeOut;
+  if (b.easeIn) seg.easeIn = b.easeIn;
+  if (a.to) seg.tanOut = a.to;
+  if (b.ti) seg.tanIn = b.ti;
+  return seg;
+}
+
+function sideType(seg: HandleSegment, holdOut: boolean): 'LINEAR' | 'BEZIER' | 'HOLD' {
+  if (holdOut) return 'HOLD';
+  return isDiagonal(seg.easeOut) && isDiagonal(seg.easeIn) ? 'LINEAR' : 'BEZIER';
+}
+
+// Compile one track in place. Keys are assumed ascending in t (lint enforces it).
+export function compileTrack(track: KeyedTrack, info: TrackInfo, fps: number): void {
+  const keys = track.keys;
+  const n = keys.length;
+  for (let j = 0; j < n; j += 1) {
+    const key = keys[j] as Keyframe<unknown>;
+    if (key.ae) continue;
+    if (info.kind === 'hold') {
+      key.ae = { interpIn: 'HOLD', interpOut: 'HOLD', easeIn: [], easeOut: [] };
+      continue;
+    }
+    const kind = info.kind;
+    const arity = info.arity;
+    const segOut = j < n - 1 ? segment(keys, j, fps) : undefined;
+    const segIn = j > 0 ? segment(keys, j - 1, fps) : undefined;
+    const prevHold = j > 0 && (keys[j - 1] as Keyframe<unknown>).hold === true;
+    let interpOut: AeKeyData['interpOut'];
+    let interpIn: AeKeyData['interpIn'];
+    let easeOut: AeEase[];
+    let easeIn: AeEase[];
+    if (segOut) {
+      interpOut = sideType(segOut, key.hold === true);
+      easeOut = interpOut === 'HOLD' ? defaultEase(arity) : handlesToAe({ ...segOut, side: 'out' }, arity, kind);
+    } else {
+      interpOut = key.hold === true ? 'HOLD' : 'LINEAR';
+      easeOut = defaultEase(arity);
+    }
+    if (segIn) {
+      interpIn = prevHold ? 'HOLD' : sideType(segIn, false);
+      easeIn = interpIn === 'HOLD' ? defaultEase(arity) : handlesToAe({ ...segIn, side: 'in' }, arity, kind);
+    } else {
+      interpIn = interpOut === 'HOLD' ? 'HOLD' : interpOut;
+      easeIn = defaultEase(arity);
+    }
+    if (!segOut && segIn && interpOut !== 'HOLD') interpOut = interpIn === 'HOLD' ? 'LINEAR' : interpIn;
+    const ae: AeKeyData = { interpIn, interpOut, easeIn, easeOut };
+    if (interpIn === 'BEZIER' || interpOut === 'BEZIER') {
+      ae.temporalContinuous = false;
+      ae.temporalAutoBezier = false;
+    }
+    if (kind === 'spatial') {
+      const dims = info.tanDims ?? 2;
+      ae.tanIn = pad(key.ti, dims);
+      ae.tanOut = pad(key.to, dims);
+      ae.spatialContinuous = false;
+      ae.spatialAutoBezier = false;
+    }
+    key.ae = ae;
+  }
+}
+
+function sampleOf(track: KeyedTrack): unknown { return track.keys[0]?.v; }
+
+export function compileAe(doc: AeirProject, opts: CompileOptions = {}): AeirProject {
+  const out = structuredClone(doc);
+  for (const comp of out.comps) {
+    const fps = comp.fps > 0 ? comp.fps : 30;
+    for (const layer of comp.layers) {
+      applySeparatedRule(layer);
+      walkTracks(layer, (track, pointer) => {
+        if (track.keys.length === 0) return;
+        const sample = sampleOf(track);
+        let info = opts.kindOf?.(pointer, layer, sample);
+        if (!info && typeof track.type === 'string' && typeof track.mn === 'string') info = rawTypeInfo(track.type);
+        if (!info) info = trackKind(pointer, sample);
+        compileTrack(track, info, fps);
+      });
+    }
+  }
+  return out;
+}
+

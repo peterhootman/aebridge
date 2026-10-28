@@ -1,0 +1,720 @@
+{
+  "aeir": 1,
+  "id": "cl:01JBG7QZ7V3M2X9K4N5P6R8S2C",
+  "meta": {
+    "name": "Phase0",
+    "generator": "aebridge/0.1.0 hand-written Phase 0 fixture (ARCHITECTURE.md section 13)",
+    "created": "2026-10-28T00:00:00.000Z",
+    "pixelScale": 1,
+    "source": {
+      "kind": "figma",
+      "fileKey": "PHASE0FIXTURE",
+      "version": "0",
+      "nodeIds": [
+        "1:1"
+      ],
+      "access": "mcp",
+      "transformSpace": "parent",
+      "colorProfile": "SRGB"
+    },
+    "aeTarget": "26.5"
+  },
+  "folders": [
+    {
+      "id": "cl:01JBG7QZ7V3M2X9K4N5P6R8S0T",
+      "name": "Phase0",
+      "comment": "aeb:fig:1:1"
+    }
+  ],
+  "footage": [],
+  "comps": [
+    {
+      "id": "fig:1:1",
+      "name": "Phase0",
+      "folder": "cl:01JBG7QZ7V3M2X9K4N5P6R8S0T",
+      "comment": "aeb:fig:1:1",
+      "width": 400,
+      "height": 300,
+      "fps": 30,
+      "durationFrames": 60,
+      "bgColor": [
+        0.941,
+        0.941,
+        0.941
+      ],
+      "workArea": [
+        0,
+        60
+      ],
+      "hideShyLayers": true,
+      "markers": [
+        {
+          "t": 0,
+          "comment": "aeb",
+          "protected": true,
+          "params": {
+            "fileKey": "PHASE0FIXTURE",
+            "version": "0"
+          }
+        }
+      ],
+      "origin": {
+        "figma": {
+          "fileKey": "PHASE0FIXTURE",
+          "nodeId": "1:1",
+          "version": "0",
+          "type": "FRAME",
+          "absoluteBoundingBox": {
+            "x": 0,
+            "y": 0,
+            "width": 400,
+            "height": 300
+          },
+          "clipsContent": true,
+          "blendMode": "PASS_THROUGH",
+          "opacity": 1,
+          "visible": true
+        }
+      },
+      "layers": [
+        {
+          "kind": "text",
+          "id": "fig:1:4",
+          "name": "Hello bridge",
+          "role": "content",
+          "inPoint": 0,
+          "outPoint": 60,
+          "startTime": 0,
+          "ae": {
+            "label": 2,
+            "comment": "aeb:fig:1:4",
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                0,
+                0
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                120,
+                160
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [
+            {
+              "t": 0,
+              "comment": "aeb",
+              "params": {
+                "nodeId": "1:4",
+                "fileKey": "PHASE0FIXTURE"
+              }
+            }
+          ],
+          "pivot": "firstBaseline",
+          "doc": {
+            "k": {
+              "text": "Hello bridge",
+              "font": "font:helvetica",
+              "size": 36,
+              "fill": [
+                1,
+                1,
+                1
+              ],
+              "tracking": 0,
+              "leading": 43.2,
+              "justification": 0,
+              "runs": []
+            }
+          },
+          "animators": [],
+          "place": {
+            "target": {
+              "baseline": [
+                120,
+                160
+              ]
+            },
+            "predicted": {
+              "firstBaselineFromTop": 25.884,
+              "lineCount": 1,
+              "aeFirstBaselineFromTop": 25.884,
+              "lineHeightPx": 43.2,
+              "contentHeight": 43.2,
+              "boxSafetyPx": 0
+            },
+            "hardWrapped": false
+          },
+          "origin": {
+            "figma": {
+              "fileKey": "PHASE0FIXTURE",
+              "nodeId": "1:4",
+              "version": "0",
+              "type": "TEXT",
+              "absoluteBoundingBox": {
+                "x": 120,
+                "y": 134.116,
+                "width": 196,
+                "height": 43.2
+              },
+              "blendMode": "NORMAL",
+              "opacity": 1,
+              "visible": true
+            }
+          }
+        },
+        {
+          "kind": "shape",
+          "id": "fig:1:3",
+          "name": "Card",
+          "role": "content",
+          "inPoint": 0,
+          "outPoint": 60,
+          "startTime": 0,
+          "ae": {
+            "label": 8,
+            "comment": "aeb:fig:1:3",
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                100,
+                60
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "keys": [
+                {
+                  "t": 0,
+                  "v": [
+                    200,
+                    170
+                  ],
+                  "easeOut": {
+                    "x": 0.3333,
+                    "y": 0
+                  },
+                  "to": [
+                    0,
+                    0
+                  ],
+                  "ti": [
+                    0,
+                    0
+                  ],
+                  "ae": {
+                    "interpIn": "BEZIER",
+                    "interpOut": "BEZIER",
+                    "easeIn": [
+                      {
+                        "speed": 0,
+                        "influence": 33.33
+                      }
+                    ],
+                    "easeOut": [
+                      {
+                        "speed": 0,
+                        "influence": 33.33
+                      }
+                    ],
+                    "tanIn": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "tanOut": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "spatialContinuous": false,
+                    "spatialAutoBezier": false
+                  }
+                },
+                {
+                  "t": 15,
+                  "v": [
+                    200,
+                    150
+                  ],
+                  "easeIn": {
+                    "x": 0.6667,
+                    "y": 1
+                  },
+                  "to": [
+                    0,
+                    0
+                  ],
+                  "ti": [
+                    0,
+                    0
+                  ],
+                  "ae": {
+                    "interpIn": "BEZIER",
+                    "interpOut": "BEZIER",
+                    "easeIn": [
+                      {
+                        "speed": 0,
+                        "influence": 33.33
+                      }
+                    ],
+                    "easeOut": [
+                      {
+                        "speed": 0,
+                        "influence": 33.33
+                      }
+                    ],
+                    "tanIn": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "tanOut": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "spatialContinuous": false,
+                    "spatialAutoBezier": false
+                  }
+                }
+              ],
+              "authored": {
+                "kind": "ae",
+                "speedIn": 0,
+                "influenceIn": 33.33,
+                "speedOut": 0,
+                "influenceOut": 33.33
+              },
+              "owner": "motion"
+            }
+          },
+          "opacity": {
+            "keys": [
+              {
+                "t": 0,
+                "v": 0,
+                "easeOut": {
+                  "x": 0.3333,
+                  "y": 0
+                },
+                "ae": {
+                  "interpIn": "BEZIER",
+                  "interpOut": "BEZIER",
+                  "easeIn": [
+                    {
+                      "speed": 0,
+                      "influence": 33.33
+                    }
+                  ],
+                  "easeOut": [
+                    {
+                      "speed": 0,
+                      "influence": 33.33
+                    }
+                  ]
+                }
+              },
+              {
+                "t": 15,
+                "v": 100,
+                "easeIn": {
+                  "x": 0.6667,
+                  "y": 1
+                },
+                "ae": {
+                  "interpIn": "BEZIER",
+                  "interpOut": "BEZIER",
+                  "easeIn": [
+                    {
+                      "speed": 0,
+                      "influence": 33.33
+                    }
+                  ],
+                  "easeOut": [
+                    {
+                      "speed": 0,
+                      "influence": 33.33
+                    }
+                  ]
+                }
+              }
+            ],
+            "authored": {
+              "kind": "ae",
+              "speedIn": 0,
+              "influenceIn": 33.33,
+              "speedOut": 0,
+              "influenceOut": 33.33
+            },
+            "owner": "motion"
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [
+            {
+              "t": 0,
+              "comment": "aeb",
+              "params": {
+                "nodeId": "1:3",
+                "fileKey": "PHASE0FIXTURE"
+              }
+            }
+          ],
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:1:3#group",
+              "name": "Card",
+              "enabled": true,
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              },
+              "items": [
+                {
+                  "kind": "rect",
+                  "id": "fig:1:3#rect",
+                  "name": "Rectangle Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      200,
+                      120
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      100,
+                      60
+                    ]
+                  },
+                  "roundness": {
+                    "k": 0
+                  },
+                  "direction": 1,
+                  "cornerRadii": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                {
+                  "kind": "stroke",
+                  "id": "fig:1:3#stroke",
+                  "name": "Stroke 1",
+                  "enabled": true,
+                  "color": {
+                    "k": [
+                      0,
+                      0,
+                      1
+                    ]
+                  },
+                  "opacity": {
+                    "k": 100
+                  },
+                  "width": {
+                    "k": 2
+                  },
+                  "cap": 1,
+                  "join": 1,
+                  "miterLimit": 4
+                },
+                {
+                  "kind": "fill",
+                  "id": "fig:1:3#fill",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "color": {
+                    "k": [
+                      1,
+                      0,
+                      0
+                    ]
+                  },
+                  "opacity": {
+                    "k": 100
+                  },
+                  "fillRule": 1
+                }
+              ]
+            }
+          ],
+          "origin": {
+            "figma": {
+              "fileKey": "PHASE0FIXTURE",
+              "nodeId": "1:3",
+              "version": "0",
+              "type": "RECTANGLE",
+              "absoluteBoundingBox": {
+                "x": 100,
+                "y": 90,
+                "width": 200,
+                "height": 120
+              },
+              "strokeAlign": "CENTER",
+              "cornerRadii": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "cornerSmoothing": 0,
+              "blendMode": "NORMAL",
+              "opacity": 1,
+              "visible": true
+            }
+          }
+        },
+        {
+          "kind": "shape",
+          "id": "fig:1:1",
+          "name": "■ BG",
+          "role": "bg",
+          "inPoint": 0,
+          "outPoint": 60,
+          "startTime": 0,
+          "ae": {
+            "label": 16,
+            "comment": "aeb:fig:1:1",
+            "shy": false,
+            "guide": false,
+            "locked": true,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                200,
+                150
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                200,
+                150
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [
+            {
+              "t": 0,
+              "comment": "aeb",
+              "params": {
+                "nodeId": "1:1",
+                "fileKey": "PHASE0FIXTURE"
+              }
+            }
+          ],
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:1:1#group",
+              "name": "■ BG",
+              "enabled": true,
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              },
+              "items": [
+                {
+                  "kind": "rect",
+                  "id": "fig:1:1#rect",
+                  "name": "Rectangle Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      400,
+                      300
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      200,
+                      150
+                    ]
+                  },
+                  "roundness": {
+                    "k": 0
+                  },
+                  "direction": 1,
+                  "cornerRadii": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                {
+                  "kind": "fill",
+                  "id": "fig:1:1#fill",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "color": {
+                    "k": [
+                      0.941,
+                      0.941,
+                      0.941
+                    ]
+                  },
+                  "opacity": {
+                    "k": 100
+                  },
+                  "fillRule": 1
+                }
+              ]
+            }
+          ],
+          "origin": {
+            "figma": {
+              "fileKey": "PHASE0FIXTURE",
+              "nodeId": "1:1",
+              "version": "0",
+              "type": "FRAME",
+              "absoluteBoundingBox": {
+                "x": 0,
+                "y": 0,
+                "width": 400,
+                "height": 300
+              },
+              "clipsContent": true,
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "visible": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "fonts": [
+    {
+      "id": "font:helvetica",
+      "family": "Helvetica",
+      "style": "Regular",
+      "weight": 400,
+      "italic": false,
+      "postScriptName": "Helvetica"
+    }
+  ],
+  "assets": [],
+  "calibration": {
+    "file": "calibration.json",
+    "sha256": "622531ef594172dbb9cf4754da4f00952d643515c1338437311dbd0267cbc88b",
+    "assumed": []
+  },
+  "plan": [],
+  "report": []
+}
