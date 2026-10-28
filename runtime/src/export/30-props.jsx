@@ -1,0 +1,252 @@
+// 30-props (exporter): the property tree of one layer, by matchName, with an explicit stack.
+//
+// What is exported (section 11.1): the 2D transform (Anchor Point, Position or the separated Position_0 and
+// Position_1, Scale, Rotation, Opacity), shape contents in full (groups, paths, parametric shapes, paints
+// with gradient Type, Start, End, Highlight and Opacity, operators, dashes), masks, effects (without their
+// compositing-options groups), the enabled layer styles, the text document and text animators, and Time
+// Remapping when it is enabled, and the layer markers as the 'ADBE Marker' leaf (type Custom, value = the
+// marker list in seconds). 3D-only transform members, Material, Geometry and Audio options and the text path
+// and more-options groups are left out: the IR does not model them. The root group carries the layer's
+// `enabled` switch, like src/build/expected.ts.
+// Values are AE-native (RawProperty, section 3.2): arrays as AE reports them, SHAPE as { closed, v, i, o },
+// TEXT_DOCUMENT as an object of TextDocument attributes (50-text), LAYER_INDEX as the referenced layer's
+// token, MASK_INDEX as the mask's name. ADBE Vector Grad Colors is NO_VALUE (measured p02): it is exported
+// with its keys' times only, and its stops are recovered from the saved .aep in Node.
+/* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
+
+AEB.X.TOP = {
+  'ADBE Transform Group': 'transform',
+  'ADBE Root Vectors Group': 'all',
+  'ADBE Mask Parade': 'all',
+  'ADBE Effect Parade': 'effects',
+  'ADBE Layer Styles': 'styles',
+  'ADBE Text Properties': 'text',
+  'ADBE Time Remapping': 'timeRemap'
+};
+
+AEB.X.TRANSFORM_KEEP = {
+  'ADBE Anchor Point': 1,
+  'ADBE Position': 1,
+  'ADBE Position_0': 1,
+  'ADBE Position_1': 1,
+  'ADBE Scale': 1,
+  'ADBE Rotate Z': 1,
+  'ADBE Opacity': 1
+};
+
+AEB.X.TEXT_KEEP = { 'ADBE Text Document': 1, 'ADBE Text Animators': 1 };
+AEB.X.EFFECT_SKIP = { 'ADBE Effect Built In Params': 1, 'ADBE Effect Mask Parade': 1 };
+
+AEB.X.TYPE_NAMES = {
+  NO_VALUE: 'NoValue', ThreeD_SPATIAL: 'ThreeDSpatial', ThreeD: 'ThreeD', TwoD_SPATIAL: 'TwoDSpatial', TwoD: 'TwoD',
+  OneD: 'OneD', COLOR: 'Color', CUSTOM_VALUE: 'Custom', MARKER: 'Custom', LAYER_INDEX: 'LayerIndex',
+  MASK_INDEX: 'MaskIndex', SHAPE: 'Shape', TEXT_DOCUMENT: 'TextDocument'
+};
+
+AEB.X.isLeaf = function (p) {
+  try {
+    return p.propertyType === PropertyType.PROPERTY;
+  } catch (e) {
+    return false;
+  }
+};
+
+// Whether a child is exported, given the top-level group it lives under and its depth below it.
+AEB.X.keep = function (fr, p, separated) {
+  var mn = String(p.matchName);
+  if (fr.mode === 'transform') {
+    if (!AEB.X.has(AEB.X.TRANSFORM_KEEP, mn)) {
+      return false;
+    }
+    if (mn === 'ADBE Position') {
+      return !separated;
+    }
+    if (mn === 'ADBE Position_0' || mn === 'ADBE Position_1') {
+      return separated;
+    }
+    return true;
+  }
+  if (fr.mode === 'text' && fr.depth === 1) {
+    return AEB.X.has(AEB.X.TEXT_KEEP, mn);
+  }
+  if (fr.mode === 'effects' && fr.depth === 2 && AEB.X.has(AEB.X.EFFECT_SKIP, mn)) {
+    return false;
+  }
+  if (fr.mode === 'styles' && fr.depth === 1) {
+    try {
+      return p.enabled === true && !AEB.X.isLeaf(p) && mn !== 'ADBE Blend Options Group';
+    } catch (e) {
+      return false;
+    }
+  }
+  return true;
+};
+
+AEB.X.group = function (p) {
+  var g = { mn: String(p.matchName), name: String(p.name), children: [] };
+  try {
+    g.enabled = p.enabled === true;
+  } catch (e) {
+    // groups without a switch
+  }
+  return g;
+};
+
+AEB.X.readProps = function (ctx, layer) {
+  var root = { mn: String(layer.matchName), name: String(layer.name), enabled: true, children: [] };
+  var stack = [], i, n, p, mode, g, fr, separated = false, max = ctx.maxDepth, markers;
+  try {
+    root.enabled = layer.enabled === true;
+  } catch (e0) {
+    root.enabled = true;
+  }
+  try {
+    markers = AEB.X.readMarkers(layer.property('ADBE Marker'));
+    if (markers.length) {
+      root.children.push({ mn: 'ADBE Marker', type: 'Custom', value: markers });
+    }
+  } catch (e1) {
+    // a layer without markers
+  }
+  try {
+    separated = layer.property('ADBE Transform Group').property('ADBE Position').dimensionsSeparated === true;
+  } catch (e) {
+    separated = false;
+  }
+  n = layer.numProperties;
+  for (i = 1; i <= n; i++) {
+    p = layer.property(i);
+    mode = AEB.X.has(AEB.X.TOP, String(p.matchName)) ? AEB.X.TOP[String(p.matchName)] : null;
+    if (!mode) {
+      continue;
+    }
+    if (mode === 'timeRemap') {
+      try {
+        if (layer.timeRemapEnabled === true) {
+          root.children.push(AEB.X.readProp(ctx, p, layer));
+        }
+      } catch (e2) {
+        // not an AV layer
+      }
+      continue;
+    }
+    if (AEB.X.isLeaf(p)) {
+      root.children.push(AEB.X.readProp(ctx, p, layer));
+      continue;
+    }
+    if (mode === 'styles') {
+      try {
+        if (p.enabled !== true) {
+          continue;
+        }
+      } catch (e3) {
+        continue;
+      }
+    }
+    g = AEB.X.group(p);
+    root.children.push(g);
+    stack.push({ src: p, out: g, i: 1, mode: mode, depth: 1 });
+  }
+  while (stack.length) {
+    fr = stack[stack.length - 1];
+    if (fr.i > fr.src.numProperties) {
+      stack.pop();
+      continue;
+    }
+    p = fr.src.property(fr.i);
+    fr.i++;
+    if (!p || !AEB.X.keep(fr, p, separated)) {
+      continue;
+    }
+    if (AEB.X.isLeaf(p)) {
+      fr.out.children.push(AEB.X.readProp(ctx, p, layer));
+    } else {
+      if (stack.length >= max) {
+        ctx.notes.push('property tree of ' + layer.name + ' deeper than ' + max + '; truncated at ' + p.matchName);
+        continue;
+      }
+      g = AEB.X.group(p);
+      fr.out.children.push(g);
+      stack.push({ src: p, out: g, i: 1, mode: fr.mode, depth: fr.depth + 1 });
+    }
+  }
+  return root;
+};
+
+AEB.X.pvt = function (p) {
+  try {
+    return AEB.X.enumName('PropertyValueType', p.propertyValueType);
+  } catch (e) {
+    return 'CUSTOM_VALUE';
+  }
+};
+
+AEB.X.shapeOut = function (s) {
+  return { closed: s.closed === true, v: AEB.X.copy(s.vertices), i: AEB.X.copy(s.inTangents), o: AEB.X.copy(s.outTangents) };
+};
+
+// One value in AE-native form for the property's value type.
+AEB.X.value = function (ctx, v, pvtName, layer) {
+  var target;
+  if (pvtName === 'SHAPE') {
+    return AEB.X.shapeOut(v);
+  }
+  if (pvtName === 'TEXT_DOCUMENT') {
+    return AEB.X.textOut(ctx, v);
+  }
+  if (pvtName === 'LAYER_INDEX') {
+    if (!v) {
+      return null;
+    }
+    return ctx.currentTokens && ctx.currentTokens[v] ? ctx.currentTokens[v] : v;
+  }
+  if (pvtName === 'MASK_INDEX') {
+    if (!v) {
+      return null;
+    }
+    try {
+      target = layer.property('ADBE Mask Parade').property(v);
+      return target ? String(target.name) : v;
+    } catch (e) {
+      return v;
+    }
+  }
+  return AEB.X.copy(v);
+};
+
+AEB.X.readProp = function (ctx, p, layer) {
+  var pvtName = AEB.X.pvt(p), out = { mn: String(p.matchName), type: AEB.X.has(AEB.X.TYPE_NAMES, pvtName) ? AEB.X.TYPE_NAMES[pvtName] : 'Custom' };
+  var nk = 0, k;
+  try {
+    nk = p.numKeys;
+  } catch (e) {
+    nk = 0;
+  }
+  if (pvtName === 'NO_VALUE' || pvtName === 'CUSTOM_VALUE' || pvtName === 'MARKER') {
+    if (nk > 0) {
+      out.keys = [];
+      for (k = 1; k <= nk; k++) {
+        out.keys.push({ t: p.keyTime(k), v: null });
+      }
+    }
+    return out;
+  }
+  if (nk > 0) {
+    out.keys = AEB.X.readKeys(ctx, p, pvtName, layer);
+  } else {
+    try {
+      out.value = AEB.X.value(ctx, p.value, pvtName, layer);
+    } catch (e2) {
+      ctx.notes.push(out.mn + ' on ' + layer.name + ': ' + AEB.X.errText(e2));
+    }
+  }
+  try {
+    if (p.expressionEnabled === true && p.expression) {
+      out.expression = String(p.expression);
+    }
+  } catch (e3) {
+    // properties that cannot carry an expression
+  }
+  ctx.propCount++;
+  return out;
+};

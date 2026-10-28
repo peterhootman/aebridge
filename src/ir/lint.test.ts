@@ -391,3 +391,17 @@ test('every bad fixture above still has a schema-valid shape, so lint and not th
   assert.deepEqual(validate(doc), []);
   assert.ok(codes(lint(doc)).length >= 2);
 });
+
+test('IR_EMITTER_MARK: identity tokens and frame-0 aeb markers are emitter-only (11.2)', () => {
+  const clean = loadPhase0();
+  assert.deepEqual(only(lint(clean), 'IR_EMITTER_MARK'), [], 'the Phase 0 fixture carries neither');
+  const doc = loadPhase0();
+  const card = cardLayer(doc);
+  card.ae.comment = 'aeb:fig:1:3\nhuman note';
+  card.markers = [{ t: 0, comment: 'aeb' }];
+  doc.comps[0]!.markers = [{ t: 0, comment: 'aeb', protected: true }, { t: 0, comment: 'intro' }];
+  (doc.folders[0] as { comment?: string }).comment = 'aeb:cl:01JBG7QZ7V3M2X9K4N5P6R8S0T';
+  const items = only(lint(doc), 'IR_EMITTER_MARK');
+  assert.deepEqual(items.map((i) => i.at).sort(), ['/comps/0/layers/1/ae/comment', '/comps/0/layers/1/markers/0', '/comps/0/markers/0', '/folders/0/comment']);
+  assert.ok(items.every((i) => i.level === 'error'));
+});

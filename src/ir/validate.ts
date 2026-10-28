@@ -3,6 +3,8 @@
 
 import { Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
 import schema from './schema.json' with { type: 'json' };
+import exportSchema from './export.schema.json' with { type: 'json' };
+import runSchema from './run.schema.json' with { type: 'json' };
 import type { AeirProject, ReportItem } from './types.ts';
 
 export const SCHEMA_INVALID = 'SCHEMA_INVALID';
@@ -70,4 +72,24 @@ export function validate(doc: unknown, stage = 'validate'): ReportItem[] {
 /** Type guard over validate(): true when the document matches the schema. */
 export function isAeirProject(doc: unknown): doc is AeirProject {
   return validate(doc).length === 0;
+}
+
+// The committed contract schemas (src/ir/gen-schema.ts writes them; src/ir/schema.test.ts asserts they are current).
+
+export type ContractName = 'ExportDoc' | 'RunJson';
+const contractCache = new Map<ContractName, ValidateFunction>();
+
+/**
+ * Problems of a value against a committed contract schema (export.schema.json or run.schema.json), one line per ajv
+ * error with its JSON pointer; empty when it conforms. Closed objects: a field the type does not declare is a problem.
+ */
+export function validateContract(name: ContractName, value: unknown): string[] {
+  let fn = contractCache.get(name);
+  if (!fn) {
+    const ajv = new Ajv2020({ allErrors: true, strict: true, allowUnionTypes: true, discriminator: true });
+    fn = ajv.compile(name === 'ExportDoc' ? exportSchema : runSchema);
+    contractCache.set(name, fn);
+  }
+  if (fn(value)) return [];
+  return (fn.errors ?? []).slice(0, MAX_ITEMS).map(describe);
 }

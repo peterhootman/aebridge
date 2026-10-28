@@ -20,5 +20,19 @@ export type { AepContents, ChannelPayload, GradientBlob, RifxChunk } from './rif
 export { decodePng, isPng, PngError, PNG_SIGNATURE } from './png.ts';
 export type { DecodedPng } from './png.ts';
 
-// Launcher, probe runner and evidence ingest (Phase 0, ae owner) add their exports below:
-// run (launch.ts), probe and probe ingest (probe.ts), ingestEvidence (evidence.ts).
+// Launcher, probe runner and evidence ingest (Phase 0, ae owner). The section 4 contract is run, probe, readAep and
+// ingestEvidence; the rest are the pieces the CLI needs (busy check, gate, probe ingest, the evidence detail).
+export {
+  run, checkBusy, resolveEntry, defaultLockFile, appleScriptProgram, osascriptArgs, LaunchError,
+  AE_BUNDLE_ID, DEFAULT_TIMEOUT_S,
+} from './launch.ts';
+export type { RunOptions, RunResult, RunPath, LaunchErrorCode, LaunchDeps, BusyState, LockInfo } from './launch.ts';
+
+export { gateScript, gateText, formatProblems } from './gate.ts';
+export type { GateOptions, GateResult, GateProblem, GateWarning, GateInclude } from './gate.ts';
+
+export { probe, ingest as probeIngest, ingestAll as probeIngestAll, resultTargets, resolveProbe, parseMatchnameTables } from './probe.ts';
+export type { ProbeOptions, ProbeRun, ProbeScriptRun, IngestOptions, IngestReport, IngestStatus } from './probe.ts';
+
+export { ingestEvidence, readEvidence, FRAME_WAIT_MS } from './evidence.ts';
+export type { EvidenceOptions, EvidenceResult, EvidenceFrame, CompareHookContext, LayerRow } from './evidence.ts';

@@ -54,9 +54,16 @@ for (const name of Object.keys(pkg.dependencies ?? {})) {
 writeFileSync(path.join(root, 'dist', 'THIRD_PARTY_LICENSES.txt'), parts.join('\n'));
 
 // Copy the concatenated runtime next to the bundle so a clone has everything.
+// lib/ is copied too, so dist/ is self-contained: the bundled CLI finds a complete runtime beside itself
+// even outside a clone (src/build/build.ts runtimeCandidates prefers a folder holding every lib file).
 const builtRuntime = path.join(root, 'runtime', 'dist');
 if (existsSync(builtRuntime)) {
-  mkdirSync(path.join(root, 'dist', 'runtime'), { recursive: true });
-  for (const f of readdirSync(builtRuntime)) if (f.endsWith('.jsx')) copyFileSync(path.join(builtRuntime, f), path.join(root, 'dist', 'runtime', f));
+  for (const sub of ['', 'lib']) {
+    const from = path.join(builtRuntime, sub);
+    if (!existsSync(from)) continue;
+    const to = path.join(root, 'dist', 'runtime', sub);
+    mkdirSync(to, { recursive: true });
+    for (const f of readdirSync(from)) if (f.endsWith('.jsx')) copyFileSync(path.join(from, f), path.join(to, f));
+  }
 }
 console.log('build-dist: wrote dist/aeb.cjs');

@@ -4,11 +4,17 @@
 //   - ECMAScript 3 syntax only (acorn ecmaVersion 3, reserved words not allowed as identifiers)
 //   - no raw non-ASCII bytes (all strings use \uXXXX escapes), no U+2028/U+2029 even escaped
 //     (ExtendScript treats U+2028 as a line terminator inside a string literal, measured)
-//   - no `JSON.`, `Object.keys`, `.map(`, `.forEach(`, `.filter(`, `.reduce(`, `.indexOf(` outside lib/
+//   - no `JSON.`, `Object.keys`, `.map(`, `.forEach(`, `.filter(`, `.reduce(`, `.some(`, `.every(` outside lib/
+//     (String.prototype.indexOf is ES3, so `.indexOf(` is allowed; Array.prototype.indexOf comes from the shim)
 //   - no `console` reference at load time (google/AEUX's host.jsx failed to load on current AE for this)
+//   - no trailing comma before `]` or `}` (house rule, section 6.9; ExtendScript tolerates both, measured p08,
+//     but the emitter never writes them and a hand-written one is a sign of copied ES5 code)
+//   - data chunks, manifests and the exporter config (`*.data.NN.jsx`, `*.manifest.jsx`,
+//     `aeb-export.config.jsx`) are literal-only: `var` declarations whose initializers hold only objects,
+//     arrays, literals and unary minus on numbers, the same rule as src/build/ast-gate.ts (section 15)
 //   - no line longer than 2,000 characters, no file over 1 MB (chunk budgets, probe p08)
-// `#include` lines are stripped before parsing (acorn does not know the directive).
-import { parse } from 'acorn';
+// `#include` and `// @include` lines are stripped before parsing (acorn does not know the directives).
+import { parse, tokenizer } from 'acorn';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
@@ -62,12 +68,58 @@ for (const file of files) {
       if (m) report(file, `uses ${JSON.stringify(m[0])}, which ExtendScript lacks (shim it in runtime/lib or avoid it)`);
     }
   }
-  const stripped = text.replace(/^[ \t]*#(include|includepath|target|targetengine|script|strict)\b.*$/gm, '');
+  const stripped = text
+    .replace(/^[ \t]*#(include|includepath|target|targetengine|script|strict)\b.*$/gm, '')
+    .replace(/^[ \t]*\/\/[ \t]*@(include|includepath|target|targetengine)\b.*$/gm, '');
+  let ast = null;
   try {
-    parse(stripped, { ecmaVersion: 3, allowReserved: 'never', sourceType: 'script' });
+    ast = parse(stripped, { ecmaVersion: 3, allowReserved: 'never', sourceType: 'script' });
   } catch (e) {
     report(file, `not ES3: ${e.message}`);
   }
+  // Trailing commas: tokenize leniently (ecmaVersion 5 accepts object trailing commas) and look for `,` then `]`/`}`.
+  try {
+    let prev = null;
+    for (const tok of tokenizer(stripped, { ecmaVersion: 5, allowReserved: true })) {
+      const label = tok.type.label;
+      if (prev === ',' && (label === ']' || label === '}')) { report(file, `trailing comma before ${label} at offset ${tok.start}`); break; }
+      prev = label;
+    }
+  } catch { /* the parse error above already reported it */ }
+  if (ast && /(\.data\.\d+\.jsx|\.manifest\.jsx|aeb-export\.config\.jsx)$/.test(file)) {
+    const bad = literalOnlyViolation(ast);
+    if (bad) report(file, `data file holds a non-literal node (${bad}); only var declarations of object, array and literal values are allowed`);
+  }
+}
+
+// Returns a description of the first non-literal node in a data file's program, or null when it is clean.
+function literalOnlyViolation(program) {
+  for (const stmt of program.body) {
+    if (stmt.type !== 'VariableDeclaration') return `${stmt.type} at ${stmt.start}`;
+    for (const d of stmt.declarations) {
+      if (!d.init) continue;
+      const stack = [d.init];
+      while (stack.length) {
+        const n = stack.pop();
+        if (n === null) continue; // array elision
+        switch (n.type) {
+          case 'Literal': break;
+          case 'ArrayExpression': for (const e of n.elements) stack.push(e); break;
+          case 'ObjectExpression':
+            for (const p of n.properties) {
+              if (p.computed || p.kind !== 'init' || p.method || p.shorthand) return `property form at ${p.start}`;
+              stack.push(p.value);
+            }
+            break;
+          case 'UnaryExpression':
+            if (n.operator !== '-' || n.argument.type !== 'Literal' || typeof n.argument.value !== 'number') return `unary ${n.operator} at ${n.start}`;
+            break;
+          default: return `${n.type} at ${n.start}`;
+        }
+      }
+    }
+  }
+  return null;
 }
 
 console.log(`es3-gate: ${files.length} file(s) checked, ${failures} problem(s)`);

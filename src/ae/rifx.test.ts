@@ -9,6 +9,7 @@ import {
   readAep,
   readAepBuffer,
   readChannel,
+  readChannelParts,
   readGradients,
   rifxForm,
   RifxError,
@@ -310,3 +311,24 @@ test('walkRifx: odd-sized chunks are padded, a truncated tail is clipped, depth 
   assert.equal(clipped.length, 6);
   assert.equal(chunkText(clipped[5] as never), 'ta');
 });
+
+test('hostile item and layer names that start with AEB: are skipped, not fatal', () => {
+  const names = [...chunkify('run', 'x'.repeat(450), 200), 'AEB: header card', 'AEB:run:not-an-index', 'PROBE:'];
+  const buf = rifx('Egg!', [chunk('head', Buffer.alloc(20)), list('Fold', names.map(item)), list('Layr', [chunk('Utf8', Buffer.from('AEB:run:000:layer named like a chunk', 'utf8'))])]);
+  const channel = readChannel(walkRifx(buf));
+  assert.equal(channel.run?.text, 'x'.repeat(450), 'the layer name inside LIST(Layr) is not channel text');
+});
+
+test('readChannelParts reads each part as its own channel and joins the texts in part order', () => {
+  const a = rifx('Egg!', [list('Fold', chunkify('run', 'first half,', 200).map(item))]);
+  const b = rifx('Egg!', [list('Fold', chunkify('run', ' second half', 200).map(item))]);
+  const joined = readChannelParts([walkRifx(a), walkRifx(b)]);
+  assert.equal(joined.run?.text, 'first half, second half');
+  assert.equal(joined.run?.count, 2);
+  // concatenating the parts into one list is exactly what used to break: both parts carry chunk 000
+  assert.throws(() => readChannel([...walkRifx(a), ...walkRifx(b)]), (e: unknown) => e instanceof RifxError && e.code === 'EVIDENCE_CHUNK_CONFLICT');
+});
+
+function item(name: string): Buffer {
+  return list('Item', [chunk('Utf8', Buffer.from(name, 'utf8'))]);
+}

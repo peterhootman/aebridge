@@ -1,0 +1,2 @@
+fixtures/** -text
+goldens/** text eol=lf

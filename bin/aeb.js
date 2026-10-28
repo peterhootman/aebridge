@@ -11,14 +11,19 @@ const root = path.resolve(here, '..');
 const dist = path.join(root, 'dist', 'aeb.cjs');
 const argv = process.argv.slice(2);
 
+// Floors (ARCHITECTURE section 14): the committed bundle targets Node 20; the development path runs the
+// TypeScript sources through type stripping and needs 22.12. The browser backend and .ts motion scripts
+// check their own floors when used.
 const [major, minor] = process.versions.node.split('.').map(Number);
-if (major < 22 || (major === 22 && minor < 12)) {
-  process.stderr.write(`aeb needs Node 22.12 or newer; this is ${process.versions.node}\n`);
+const useDist = existsSync(dist) && !process.env.AEB_DEV;
+if (useDist ? major < 20 : (major < 22 || (major === 22 && minor < 12))) {
+  const need = useDist ? '20' : '22.12 (development path; set no AEB_DEV and use dist/aeb.cjs on Node 20)';
+  process.stderr.write(`aeb needs Node ${need} or newer; this is ${process.versions.node}\n`);
   process.exit(2);
 }
 
 async function main() {
-  if (existsSync(dist) && !process.env.AEB_DEV) {
+  if (useDist) {
     const require = createRequire(import.meta.url);
     const mod = require(dist);
     const entry = mod.main ?? mod.default?.main;

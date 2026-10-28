@@ -1,5 +1,6 @@
 // The matchName table (src/ae/matchnames.json) and its lookups. One row per matchName the bridge emits or reads;
-// the measured rows come from probes/ae-26.5-macos/results/matchname-tables.md (p06), the layer-style tree from
+// the measured rows come from probes/results/26.5-mac/matchname-tables.md (p06; the suite's original copy is
+// probes/ae-26.5-macos/results/), the layer-style tree from
 // p07, the rest from the AE scripting guide. The runtime copies the table at build time; everything Node-side
 // (build, roundtrip, fake AE, lint) reads it through this module and src/ae/typed-map.ts.
 import table from './matchnames.json' with { type: 'json' };
@@ -20,7 +21,9 @@ export type ValueType =
 
 export type Arity = 0 | 1 | 2 | 3;
 
-export type Evidence = 'measured' | 'verified' | 'likely' | 'unverified';
+// The one Evidence union of section 3.2 (src/ir/types.ts is the single source of the IR types).
+import type { Evidence } from '../ir/types.ts';
+export type { Evidence };
 
 export type Container =
   | 'layer'

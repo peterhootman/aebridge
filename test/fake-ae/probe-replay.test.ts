@@ -1,0 +1,94 @@
+// The live probe suite replayed against the fake: each committed probe script (probes/ae-26.5-macos/scripts)
+// runs unmodified in the fake, its result comes back through the same folder channel it used in AE, and the
+// result is compared with what AE 26.5 recorded (probes/ae-26.5-macos/results/<probe>.json). The listed
+// exceptions are the parts the fake does not reproduce, each with its reason; everything else must match
+// (numbers within 1e-3 relative, Helvetica text metrics within 0.05 px).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { readAepBuffer } from '../../src/ae/rifx.ts';
+import { FakeAe } from './host.ts';
+import { REPO } from './test-helpers.ts';
+import { normalizeVirtual, realToVirtual } from './vfs.ts';
+
+const PROBES = path.join(REPO, 'probes', 'ae-26.5-macos');
+const evidenceSrc = readFileSync(path.join(PROBES, 'scripts', 'evidence.jsx'), 'utf8');
+const OUT_DIR = /outDir: "([^"]+)"/.exec(evidenceSrc)?.[1] as string;
+const DATA_DIR = /dataDir: "([^"]+)"/.exec(evidenceSrc)?.[1] as string;
+
+// Paths (regexes over the dotted key path) the fake does not reproduce, with the reason.
+const COMMON: [RegExp, string][] = [
+  [/\.elapsed_ms$|_ms$|\.png_files_at_end/, 'wall-clock timings and PNG byte sizes: the fake has a virtual clock and does not render'],
+];
+const KNOWN: Record<string, [RegExp, string][]> = {
+  p01_channel: [
+    [/\.include_fileName$/, 'the probe ran from a scratch folder; the replay runs from the repo'],
+    [/\.app_activeViewer$/, 'app.activeViewer is not modeled (reads null)'],
+  ],
+  p02_gradients: [
+    [/\.siblingRef_after_addGroup2_C\d\.g1_(group_name|contents_num|fill_mn)$/, 'ExtendScript creates the assignment target before the right side throws (null beside the *_err keys); V8 does not'],
+  ],
+  p03_text: [
+    [/\.fonts_(families|total)$/, 'the fake installs nine faces, the probe machine 589'],
+    [/\.m_(Georgia|Zapfino)_\d+\./, 'the fake measures every face with Helvetica advance widths'],
+    [/\.newline\.u2028\.rectH$/, 'the U+2028 glyph is drawn by AE; the fake estimates its ink'],
+  ],
+  p04_ease: [],
+  p06_matchnames: [],
+  p07_commands: [
+    [/\.convertExpression\./, 'Convert Expression to Keyframes (2639) needs expression evaluation, which the fake does not do'],
+  ],
+  p10_trackmatte: [],
+  p12_misc: [],
+};
+
+function replay(probe: string): { got: Record<string, unknown>; want: Record<string, unknown>; fake: FakeAe } {
+  const fake = new FakeAe({ pathMap: { [DATA_DIR]: path.join(PROBES, 'data') } });
+  // the probes hard-code a macOS scratch path; the script sees it as a virtual path on every platform
+  fake._vfs.mkdir(normalizeVirtual(OUT_DIR));
+  const r = fake.run({ file: realToVirtual(path.join(PROBES, 'scripts', `${probe}.jsx`)), label: probe });
+  assert.equal(r.error, null, `${probe} threw: ${r.error}`);
+  assert.deepEqual(fake.log.internalErrors, []);
+  const aep = fake._vfs.files().find((f) => f.path.endsWith(`/${probe}.aep`));
+  assert.ok(aep, `${probe} saved no project`);
+  const got = JSON.parse(readAepBuffer(aep.data).chunks[probe] as string) as Record<string, unknown>;
+  const want = JSON.parse(readFileSync(path.join(PROBES, 'results', `${probe}.json`), 'utf8')) as Record<string, unknown>;
+  return { got, want, fake };
+}
+
+function compare(probe: string, got: unknown, want: unknown): string[] {
+  const skip = [...COMMON, ...(KNOWN[probe] ?? [])];
+  const diffs: string[] = [];
+  const walk = (a: unknown, b: unknown, p: string): void => {
+    if (skip.some(([re]) => re.test(p))) return;
+    if (typeof a === 'number' && typeof b === 'number') {
+      const tol = /m_Helvetica_\d+\..*(sourceRect|baselineLocs|pitch|boxTopToFirstBaseline)/.test(p) ? 0.05 : 1e-3 * Math.max(1, Math.abs(b));
+      if (Math.abs(a - b) > tol) diffs.push(`${p}: fake ${a}, AE ${b}`);
+      return;
+    }
+    if (b !== null && typeof b === 'object' && a !== null && typeof a === 'object') {
+      for (const k of Object.keys(b as object)) walk((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${p}.${k}`);
+      return;
+    }
+    if (JSON.stringify(a) !== JSON.stringify(b)) diffs.push(`${p}: fake ${JSON.stringify(a)?.slice(0, 160)}, AE ${JSON.stringify(b)?.slice(0, 160)}`);
+  };
+  walk(got, want, probe);
+  return diffs;
+}
+
+for (const probe of Object.keys(KNOWN)) {
+  test(`${probe} replayed in the fake reproduces the AE 26.5 measurements`, () => {
+    const { got, want } = replay(probe);
+    assert.deepEqual(compare(probe, got, want), []);
+  });
+}
+
+test('the replays exercise the measured behaviors of 12.2 (stale references, presets, eases, roving, text, mattes, dashes)', () => {
+  const p04 = replay('p04_ease').got as Record<string, Record<string, unknown>>;
+  assert.equal((p04['position']?.['roving'] as { t: number }).t, 0.7);
+  const p02 = replay('p02_gradients').got as Record<string, Record<string, unknown>>;
+  assert.equal(p02['case_H2']?.['numLayers_after'], 3);
+  const p12 = replay('p12_misc').got as Record<string, unknown>;
+  assert.equal(((p12['b_dash_rows'] as Record<string, unknown>[])[3] as { set: string }).set.startsWith('ERR'), true);
+});

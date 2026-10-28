@@ -1,0 +1,3264 @@
+{
+ "traps": {
+  "file-write-pref-off": 1,
+  "file-remove-pref-off": 1,
+  "folder-create-pref-off": 1,
+  "active-item-null": 1,
+  "new-layer-selected": 12,
+  "stale-reference": 1,
+  "dash-hidden": 1,
+  "grad-colors-no-value": 1,
+  "can-set-value-undefined": 1,
+  "command-inactive-comp": 1,
+  "deselect-all-clears": 8,
+  "layer-style-command": 1,
+  "style-enabled-readonly": 1,
+  "ease-linear-to-bezier": 5,
+  "ease-arity": 1,
+  "influence-range": 1,
+  "setvalue-keyed": 1,
+  "value-range": 1,
+  "roving-not-spatial": 1,
+  "position-third-element": 3,
+  "spatial-tangent-arity": 1,
+  "spatial-negative-speed": 1,
+  "roving-first-key": 1,
+  "roving-moves-key": 1,
+  "position-hidden-when-joined": 1,
+  "separate-discards-eases": 1,
+  "addboxtext-two-args": 1,
+  "box-text-centred": 4,
+  "newline-reads-cr": 1,
+  "leading-turns-autoleading-off": 1,
+  "first-baseline-minimum-absolute": 3,
+  "text-document-hold-only": 1,
+  "font-substitute-same-run": 1,
+  "text-setvalue-order": 1,
+  "track-matte-disables-matte": 1,
+  "track-matte-self": 1,
+  "time-remap-two-keys": 1,
+  "preset-nothing-selected": 1,
+  "preset-layer-only": 2,
+  "preset-fill-leaf": 2,
+  "preset-raw-template": 1,
+  "hide-shy-command-noop": 1,
+  "item-name-trim": 1,
+  "shape-tangent-lengths": 1,
+  "save-frame-async": 1,
+  "grad-colors-untouched-absent": 5
+ },
+ "violations": [],
+ "unmodeled": [],
+ "internalErrors": [],
+ "uncaught": [],
+ "dialogs": [],
+ "saves": [
+  {
+   "run": "build",
+   "file": "<bundle>/tiny.aep",
+   "channels": []
+  },
+  {
+   "run": "build",
+   "file": "<bundle>/EVIDENCE/run-01.aep",
+   "channels": [
+    "run",
+    "traps"
+   ]
+  },
+  {
+   "run": "build",
+   "file": "<bundle>/tiny.aep",
+   "channels": []
+  },
+  {
+   "run": "export",
+   "file": "<bundle>/EVIDENCE/export-01.aep",
+   "channels": [
+    "export"
+   ]
+  },
+  {
+   "run": "export",
+   "file": "<bundle>/tiny.aep",
+   "channels": []
+  }
+ ],
+ "maxDepthSeen": 21,
+ "entries": [
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "file:<bundle>/EVIDENCE/aeb-write-probe.txt",
+   "member": "file-write-pref-off",
+   "value": "Permission denied (is Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network enabled?)",
+   "trap": "file-write-pref-off"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "file:<bundle>/EVIDENCE/aeb-write-probe.txt",
+   "member": "open",
+   "error": "ReferenceError: Permission denied (is Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network enabled?)",
+   "args": [
+    "w"
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "file:<bundle>/EVIDENCE/aeb-write-probe.txt",
+   "member": "file-remove-pref-off",
+   "value": "Permission denied (is Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network enabled?)",
+   "trap": "file-remove-pref-off"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "file:<bundle>/EVIDENCE/aeb-write-probe.txt",
+   "member": "remove",
+   "error": "ReferenceError: Permission denied (is Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network enabled?)",
+   "args": []
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "file:<bundle>/EVIDENCE/sub",
+   "member": "folder-create-pref-off",
+   "value": "Permission denied (is Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network enabled?)",
+   "trap": "folder-create-pref-off"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "file:<bundle>/EVIDENCE/sub",
+   "member": "create",
+   "error": "ReferenceError: Permission denied (is Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network enabled?)",
+   "args": []
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "project",
+   "member": "linearizeWorkingSpace",
+   "value": false
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "project",
+   "member": "linearBlending",
+   "value": false
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "project",
+   "member": "bitsPerChannel",
+   "value": 8
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "file:<bundle>/tiny.data.00.jsx",
+   "member": "open",
+   "args": [
+    "r"
+   ],
+   "result": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "file:<bundle>/tiny.data.00.jsx",
+   "member": "close",
+   "args": [],
+   "result": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "project/items",
+   "member": "addFolder",
+   "args": [
+    "Tiny"
+   ],
+   "result": {
+    "ref": "item#2"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "project/items",
+   "member": "addComp",
+   "args": [
+    "Tiny",
+    320,
+    180,
+    1,
+    2,
+    30
+   ],
+   "result": {
+    "ref": "item#3"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "item#3",
+   "member": "parentFolder",
+   "value": {
+    "ref": "item#2"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "item#3",
+   "member": "bgColor",
+   "value": [
+    0.94,
+    0.94,
+    0.94
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "item#3",
+   "member": "comment",
+   "value": "aeb:fig:1:1"
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "project",
+   "member": "active-item-null",
+   "value": "activeItem is null until comp.openInViewer()",
+   "trap": "active-item-null"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "MarkerValue",
+   "member": "setParameters",
+   "args": [
+    {
+     "fileKey": "TINY",
+     "version": "0",
+     "buildId": "01JBTINY00000000000000000A"
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "MarkerValue",
+   "member": "protectedRegion",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#3/ADBE Marker",
+   "member": "setValueAtTime",
+   "args": [
+    0,
+    {
+     "MarkerValue": {
+      "comment": "aeb",
+      "duration": 0,
+      "label": 0,
+      "protectedRegion": true,
+      "params": {
+       "fileKey": "TINY",
+       "version": "0",
+       "buildId": "01JBTINY00000000000000000A"
+      }
+     }
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "app.fonts",
+   "member": "freezeSyncSubstitutedFonts",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#1",
+   "member": "new-layer-selected",
+   "value": "a layer added by script is the only selected layer",
+   "trap": "new-layer-selected"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#3/layers",
+   "member": "addSolid",
+   "args": [
+    [
+     0.07,
+     0.25,
+     0.15
+    ],
+    "BG",
+    320,
+    180,
+    1
+   ],
+   "result": {
+    "ref": "layer#1"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#1",
+   "member": "comment",
+   "value": "aeb:fig:1:2"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "MarkerValue",
+   "member": "setParameters",
+   "args": [
+    {
+     "nodeId": "1:2",
+     "fileKey": "TINY",
+     "url": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "MarkerValue",
+   "member": "protectedRegion",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#1/ADBE Marker",
+   "member": "setValueAtTime",
+   "args": [
+    0,
+    {
+     "MarkerValue": {
+      "comment": "aeb",
+      "duration": 0,
+      "label": 0,
+      "protectedRegion": true,
+      "params": {
+       "nodeId": "1:2",
+       "fileKey": "TINY",
+       "url": ""
+      }
+     }
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#1",
+   "member": "locked",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#2",
+   "member": "new-layer-selected",
+   "value": "a layer added by script is the only selected layer",
+   "trap": "new-layer-selected"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#3/layers",
+   "member": "addShape",
+   "args": [],
+   "result": {
+    "ref": "layer#2"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#2",
+   "member": "name",
+   "value": "Card"
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#2",
+   "member": "comment",
+   "value": "aeb:fig:1:3"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "MarkerValue",
+   "member": "setParameters",
+   "args": [
+    {
+     "nodeId": "1:3",
+     "fileKey": "TINY",
+     "url": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "MarkerValue",
+   "member": "protectedRegion",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Marker",
+   "member": "setValueAtTime",
+   "args": [
+    0,
+    {
+     "MarkerValue": {
+      "comment": "aeb",
+      "duration": 0,
+      "label": 0,
+      "protectedRegion": true,
+      "params": {
+       "nodeId": "1:3",
+       "fileKey": "TINY",
+       "url": ""
+      }
+     }
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Group"
+   ],
+   "result": {
+    "ref": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Shape - Rect"
+   ],
+   "result": {
+    "ref": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Shape - Rect:1"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Shape - Rect:1/ADBE Vector Rect Size",
+   "member": "setValue",
+   "args": [
+    [
+     120,
+     80
+    ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Graphic - Fill"
+   ],
+   "result": {
+    "ref": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Fill:2"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Fill:2/ADBE Vector Fill Color",
+   "member": "setValue",
+   "args": [
+    [
+     0.9,
+     0.2,
+     0.15,
+     1
+    ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Graphic - Stroke"
+   ],
+   "result": {
+    "ref": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Width",
+   "member": "setValue",
+   "args": [
+    2
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Color",
+   "member": "setValue",
+   "args": [
+    [
+     0.1,
+     0.3,
+     0.9,
+     1
+    ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Group"
+   ],
+   "result": {
+    "ref": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:2"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Fill:2",
+   "member": "stale-reference",
+   "value": "Object is invalid",
+   "trap": "stale-reference"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Fill:2",
+   "member": "property",
+   "error": "ReferenceError: Object is invalid"
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes/ADBE Vector Stroke Dash 1",
+   "member": "dash-hidden",
+   "value": "After Effects error: Can not “set value” with this property, because the property or a parent property is hidden.",
+   "trap": "dash-hidden"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes/ADBE Vector Stroke Dash 1",
+   "member": "setValue",
+   "error": "Error: After Effects error: Can not “set value” with this property, because the property or a parent property is hidden.",
+   "args": [
+    8
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Stroke Dash 1"
+   ],
+   "result": {
+    "ref": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes/ADBE Vector Stroke Dash 1"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Stroke Gap 1"
+   ],
+   "result": {
+    "ref": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes/ADBE Vector Stroke Gap 1"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Stroke Dash 2"
+   ],
+   "result": {
+    "ref": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes/ADBE Vector Stroke Dash 2"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Stroke Gap 2"
+   ],
+   "result": {
+    "ref": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes/ADBE Vector Stroke Gap 2"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Stroke Offset"
+   ],
+   "result": {
+    "ref": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes/ADBE Vector Stroke Offset"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes/ADBE Vector Stroke Dash 1",
+   "member": "setValue",
+   "args": [
+    8
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes/ADBE Vector Stroke Gap 1",
+   "member": "setValue",
+   "args": [
+    4
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes/ADBE Vector Stroke Dash 2",
+   "member": "setValue",
+   "args": [
+    2
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes/ADBE Vector Stroke Gap 2",
+   "member": "setValue",
+   "args": [
+    4
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes/ADBE Vector Stroke Offset",
+   "member": "setValue",
+   "args": [
+    1
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:2/ADBE Vectors Group",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Shape - Ellipse"
+   ],
+   "result": {
+    "ref": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:2/ADBE Vectors Group/ADBE Vector Shape - Ellipse:1"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:2/ADBE Vectors Group/ADBE Vector Shape - Ellipse:1/ADBE Vector Ellipse Size",
+   "member": "setValue",
+   "args": [
+    [
+     60,
+     60
+    ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:2/ADBE Vectors Group",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Graphic - G-Fill"
+   ],
+   "result": {
+    "ref": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:2/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:2/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2/ADBE Vector Grad Colors",
+   "member": "grad-colors-no-value",
+   "value": "After Effects error: Can not get or set a value from this property (matchname is “ADBE Vector Grad Colors”). This property’s propertyValueType is PropertyValueType.NO_VALUE.",
+   "trap": "grad-colors-no-value"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:2/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2/ADBE Vector Grad Colors",
+   "member": "value",
+   "error": "Error: After Effects error: Can not get or set a value from this property (matchname is “ADBE Vector Grad Colors”). This property’s propertyValueType is PropertyValueType.NO_VALUE."
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:2/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2/ADBE Vector Grad Type",
+   "member": "can-set-value-undefined",
+   "value": "typeof canSetValue is undefined (measured p06)",
+   "trap": "can-set-value-undefined"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:2/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2/ADBE Vector Grad Type",
+   "member": "setValue",
+   "args": [
+    1
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:2/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2/ADBE Vector Grad Start Pt",
+   "member": "setValue",
+   "args": [
+    [
+     -30,
+     0
+    ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:2/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2/ADBE Vector Grad End Pt",
+   "member": "setValue",
+   "args": [
+    [
+     30,
+     0
+    ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "app",
+   "member": "command-inactive-comp",
+   "value": "executeCommand(2004) with no active comp did nothing",
+   "trap": "command-inactive-comp"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "app",
+   "member": "executeCommand",
+   "args": [
+    2004
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#3",
+   "member": "openInViewer",
+   "args": [],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "item#3",
+   "member": "deselect-all-clears",
+   "value": "layers and properties deselected",
+   "trap": "deselect-all-clears"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "app",
+   "member": "executeCommand",
+   "args": [
+    2004
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:2/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2",
+   "member": "selected",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2",
+   "member": "applyPreset",
+   "args": [
+    {
+     "File": "<bundle>/presets/a2.ffx"
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "item#3",
+   "member": "deselect-all-clears",
+   "value": "layers and properties deselected",
+   "trap": "deselect-all-clears"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "app",
+   "member": "executeCommand",
+   "args": [
+    2004
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#2",
+   "member": "selected",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "item#3",
+   "member": "layer-style-command",
+   "value": "dropShadow/enabled switched on for 1 layer(s)",
+   "trap": "layer-style-command"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "app",
+   "member": "executeCommand",
+   "args": [
+    9000
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Layer Styles/dropShadow/enabled/dropShadow/distance",
+   "member": "setValue",
+   "args": [
+    6
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Layer Styles/dropShadow/enabled/dropShadow/blur",
+   "member": "setValue",
+   "args": [
+    8
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#2/ADBE Layer Styles/innerShadow/enabled",
+   "member": "style-enabled-readonly",
+   "value": "After Effects error: Can not set “enabled” on a layer style; use the layer-style menu commands (9000..9008) with one layer selected.",
+   "trap": "style-enabled-readonly"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "layer#2/ADBE Layer Styles/innerShadow/enabled",
+   "member": "enabled",
+   "error": "Error: After Effects error: Can not set “enabled” on a layer style; use the layer-style menu commands (9000..9008) with one layer selected.",
+   "args": [
+    true
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "item#3",
+   "member": "deselect-all-clears",
+   "value": "layers and properties deselected",
+   "trap": "deselect-all-clears"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "app",
+   "member": "executeCommand",
+   "args": [
+    2004
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Transform Group/ADBE Opacity",
+   "member": "setValuesAtTimes",
+   "args": [
+    [
+     0,
+     0.5
+    ],
+    [
+     0,
+     100
+    ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#2/ADBE Transform Group/ADBE Opacity",
+   "member": "ease-linear-to-bezier",
+   "value": "key 1 LINEAR/LINEAR -> BEZIER/BEZIER",
+   "trap": "ease-linear-to-bezier"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Transform Group/ADBE Opacity",
+   "member": "setTemporalEaseAtKey",
+   "args": [
+    1,
+    [
+     {
+      "KeyframeEase": [
+       0,
+       33.333
+      ]
+     }
+    ],
+    [
+     {
+      "KeyframeEase": [
+       0,
+       33.333
+      ]
+     }
+    ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#2/ADBE Transform Group/ADBE Opacity",
+   "member": "ease-linear-to-bezier",
+   "value": "key 2 LINEAR/LINEAR -> BEZIER/BEZIER",
+   "trap": "ease-linear-to-bezier"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#2/ADBE Transform Group/ADBE Opacity",
+   "member": "setTemporalEaseAtKey",
+   "args": [
+    2,
+    [
+     {
+      "KeyframeEase": [
+       0,
+       33.333
+      ]
+     }
+    ],
+    [
+     {
+      "KeyframeEase": [
+       0,
+       33.333
+      ]
+     }
+    ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#2/ADBE Transform Group/ADBE Opacity",
+   "member": "ease-arity",
+   "value": "After Effects error: Unable to call “setTemporalEaseAtKey” because of parameter 2. Value array does not have 1 elements.",
+   "trap": "ease-arity"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "layer#2/ADBE Transform Group/ADBE Opacity",
+   "member": "setTemporalEaseAtKey",
+   "error": "Error: After Effects error: Unable to call “setTemporalEaseAtKey” because of parameter 2. Value array does not have 1 elements.",
+   "args": [
+    1,
+    [
+     {
+      "KeyframeEase": [
+       0,
+       33.333
+      ]
+     },
+     {
+      "KeyframeEase": [
+       0,
+       33.333
+      ]
+     }
+    ],
+    [
+     {
+      "KeyframeEase": [
+       0,
+       33.333
+      ]
+     },
+     {
+      "KeyframeEase": [
+       0,
+       33.333
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "KeyframeEase",
+   "member": "influence-range",
+   "value": "After Effects error: Unable to call “Constructor” because of parameter 2. Value 0 out of range 0.1 to 100.",
+   "trap": "influence-range"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "KeyframeEase",
+   "member": "constructor",
+   "error": "Error: After Effects error: Unable to call “Constructor” because of parameter 2. Value 0 out of range 0.1 to 100.",
+   "args": [
+    0,
+    0
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#2/ADBE Transform Group/ADBE Opacity",
+   "member": "setvalue-keyed",
+   "value": "After Effects error: Unable to call “setValue” because the property has keyframes. Use setValueAtTime or setValueAtKey.",
+   "trap": "setvalue-keyed"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "layer#2/ADBE Transform Group/ADBE Opacity",
+   "member": "setValue",
+   "error": "Error: After Effects error: Unable to call “setValue” because the property has keyframes. Use setValueAtTime or setValueAtKey.",
+   "args": [
+    50
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#1/ADBE Transform Group/ADBE Opacity",
+   "member": "value-range",
+   "value": "After Effects error: Unable to call “setValue” because of parameter 1. Value 150 out of range 0 to 100.",
+   "trap": "value-range"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "layer#1/ADBE Transform Group/ADBE Opacity",
+   "member": "setValue",
+   "error": "Error: After Effects error: Unable to call “setValue” because of parameter 1. Value 150 out of range 0 to 100.",
+   "args": [
+    150
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#2/ADBE Transform Group/ADBE Opacity",
+   "member": "roving-not-spatial",
+   "value": "After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "trap": "roving-not-spatial"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "layer#2/ADBE Transform Group/ADBE Opacity",
+   "member": "setRovingAtKey",
+   "error": "Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+   "args": [
+    1,
+    true
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#3",
+   "member": "new-layer-selected",
+   "value": "a layer added by script is the only selected layer",
+   "trap": "new-layer-selected"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#3/layers",
+   "member": "addShape",
+   "args": [],
+   "result": {
+    "ref": "layer#3"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#3",
+   "member": "name",
+   "value": "Dot"
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#3",
+   "member": "comment",
+   "value": "aeb:cl:01JBTINYDOT00000000000000"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "MarkerValue",
+   "member": "setParameters",
+   "args": [
+    {
+     "nodeId": "",
+     "fileKey": "TINY",
+     "url": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "MarkerValue",
+   "member": "protectedRegion",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#3/ADBE Marker",
+   "member": "setValueAtTime",
+   "args": [
+    0,
+    {
+     "MarkerValue": {
+      "comment": "aeb",
+      "duration": 0,
+      "label": 0,
+      "protectedRegion": true,
+      "params": {
+       "nodeId": "",
+       "fileKey": "TINY",
+       "url": ""
+      }
+     }
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#3/ADBE Root Vectors Group",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Group"
+   ],
+   "result": {
+    "ref": "layer#3/ADBE Root Vectors Group/ADBE Vector Group:1"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#3/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Shape - Ellipse"
+   ],
+   "result": {
+    "ref": "layer#3/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Shape - Ellipse:1"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#3/ADBE Transform Group/ADBE Position",
+   "member": "position-third-element",
+   "value": "a 2-element Position was padded to 3 (ThreeD_SPATIAL on a 2D layer)",
+   "trap": "position-third-element"
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#3/ADBE Transform Group/ADBE Position",
+   "member": "position-third-element",
+   "value": "a 2-element Position was padded to 3 (ThreeD_SPATIAL on a 2D layer)",
+   "trap": "position-third-element"
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#3/ADBE Transform Group/ADBE Position",
+   "member": "position-third-element",
+   "value": "a 2-element Position was padded to 3 (ThreeD_SPATIAL on a 2D layer)",
+   "trap": "position-third-element"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#3/ADBE Transform Group/ADBE Position",
+   "member": "setValuesAtTimes",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     [
+      60,
+      90
+     ],
+     [
+      160,
+      90
+     ],
+     [
+      260,
+      140
+     ]
+    ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#3/ADBE Transform Group/ADBE Position",
+   "member": "spatial-tangent-arity",
+   "value": "After Effects error: Unable to call “setSpatialTangentsAtKey” because of parameter 2. Value array does not have 3 elements.",
+   "trap": "spatial-tangent-arity"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "layer#3/ADBE Transform Group/ADBE Position",
+   "member": "setSpatialTangentsAtKey",
+   "error": "Error: After Effects error: Unable to call “setSpatialTangentsAtKey” because of parameter 2. Value array does not have 3 elements.",
+   "args": [
+    1,
+    [
+     0,
+     0
+    ],
+    [
+     10,
+     0
+    ]
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#3/ADBE Transform Group/ADBE Position",
+   "member": "ease-linear-to-bezier",
+   "value": "key 1 LINEAR/LINEAR -> BEZIER/BEZIER",
+   "trap": "ease-linear-to-bezier"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#3/ADBE Transform Group/ADBE Position",
+   "member": "setTemporalEaseAtKey",
+   "args": [
+    1,
+    [
+     {
+      "KeyframeEase": [
+       0,
+       33.333
+      ]
+     }
+    ],
+    [
+     {
+      "KeyframeEase": [
+       300,
+       100
+      ]
+     }
+    ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#3/ADBE Transform Group/ADBE Position",
+   "member": "ease-linear-to-bezier",
+   "value": "key 3 LINEAR/LINEAR -> BEZIER/BEZIER",
+   "trap": "ease-linear-to-bezier"
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#3/ADBE Transform Group/ADBE Position",
+   "member": "spatial-negative-speed",
+   "value": "speed -50 stored as 0",
+   "trap": "spatial-negative-speed"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#3/ADBE Transform Group/ADBE Position",
+   "member": "setTemporalEaseAtKey",
+   "args": [
+    3,
+    [
+     {
+      "KeyframeEase": [
+       -50,
+       50
+      ]
+     }
+    ],
+    [
+     {
+      "KeyframeEase": [
+       0,
+       33.333
+      ]
+     }
+    ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#3/ADBE Transform Group/ADBE Position",
+   "member": "roving-first-key",
+   "value": "setRovingAtKey(1, true) ignored on an end key",
+   "trap": "roving-first-key"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#3/ADBE Transform Group/ADBE Position",
+   "member": "setRovingAtKey",
+   "args": [
+    1,
+    true
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#3/ADBE Transform Group/ADBE Position",
+   "member": "roving-moves-key",
+   "value": "key 2 moved 1 -> 0.3686937787828093 s",
+   "trap": "roving-moves-key"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#3/ADBE Transform Group/ADBE Position",
+   "member": "setRovingAtKey",
+   "args": [
+    2,
+    true
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#4",
+   "member": "new-layer-selected",
+   "value": "a layer added by script is the only selected layer",
+   "trap": "new-layer-selected"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#3/layers",
+   "member": "addShape",
+   "args": [],
+   "result": {
+    "ref": "layer#4"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#4",
+   "member": "name",
+   "value": "Slide"
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#4",
+   "member": "comment",
+   "value": "aeb:cl:01JBTINYSLIDE0000000000000"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "MarkerValue",
+   "member": "setParameters",
+   "args": [
+    {
+     "nodeId": "",
+     "fileKey": "TINY",
+     "url": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "MarkerValue",
+   "member": "protectedRegion",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#4/ADBE Marker",
+   "member": "setValueAtTime",
+   "args": [
+    0,
+    {
+     "MarkerValue": {
+      "comment": "aeb",
+      "duration": 0,
+      "label": 0,
+      "protectedRegion": true,
+      "params": {
+       "nodeId": "",
+       "fileKey": "TINY",
+       "url": ""
+      }
+     }
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#4/ADBE Transform Group/ADBE Position_0",
+   "member": "position-hidden-when-joined",
+   "value": "After Effects error: Can not “set value” with this property, because the property or a parent property is hidden.",
+   "trap": "position-hidden-when-joined"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "layer#4/ADBE Transform Group/ADBE Position_0",
+   "member": "setValue",
+   "error": "Error: After Effects error: Can not “set value” with this property, because the property or a parent property is hidden.",
+   "args": [
+    10
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#4/ADBE Transform Group/ADBE Position",
+   "member": "dimensionsSeparated",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#4/ADBE Transform Group/ADBE Position_0",
+   "member": "setValuesAtTimes",
+   "args": [
+    [
+     0,
+     1.5
+    ],
+    [
+     40,
+     280
+    ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#4/ADBE Transform Group/ADBE Position_0",
+   "member": "ease-linear-to-bezier",
+   "value": "key 1 LINEAR/LINEAR -> BEZIER/BEZIER",
+   "trap": "ease-linear-to-bezier"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#4/ADBE Transform Group/ADBE Position_0",
+   "member": "setTemporalEaseAtKey",
+   "args": [
+    1,
+    [
+     {
+      "KeyframeEase": [
+       0,
+       75
+      ]
+     }
+    ],
+    [
+     {
+      "KeyframeEase": [
+       0,
+       75
+      ]
+     }
+    ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#4/ADBE Transform Group/ADBE Position_1",
+   "member": "setValue",
+   "args": [
+    150
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#4",
+   "member": "duplicate",
+   "args": [],
+   "result": {
+    "ref": "layer#5"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#5",
+   "member": "name",
+   "value": "Slide scratch"
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#5/ADBE Transform Group/ADBE Position",
+   "member": "separate-discards-eases",
+   "value": "un-separating brought the keys back LINEAR; the eases are gone",
+   "trap": "separate-discards-eases"
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#5/ADBE Transform Group/ADBE Position",
+   "member": "dimensionsSeparated",
+   "value": false
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#5",
+   "member": "remove",
+   "args": [],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "item#3/layers",
+   "member": "addboxtext-two-args",
+   "value": "addBoxText([w, h], text) accepted",
+   "trap": "addboxtext-two-args"
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#6",
+   "member": "new-layer-selected",
+   "value": "a layer added by script is the only selected layer",
+   "trap": "new-layer-selected"
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#6/ADBE Text Properties/ADBE Text Document",
+   "member": "box-text-centred",
+   "value": "boxTextPos -100, -30",
+   "trap": "box-text-centred"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#3/layers",
+   "member": "addBoxText",
+   "args": [
+    [
+     200,
+     60
+    ],
+    "Hello\nbridge"
+   ],
+   "result": {
+    "ref": "layer#6"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#6",
+   "member": "name",
+   "value": "Title"
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#6",
+   "member": "comment",
+   "value": "aeb:fig:1:4"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "MarkerValue",
+   "member": "setParameters",
+   "args": [
+    {
+     "nodeId": "1:4",
+     "fileKey": "TINY",
+     "url": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "MarkerValue",
+   "member": "protectedRegion",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#6/ADBE Marker",
+   "member": "setValueAtTime",
+   "args": [
+    0,
+    {
+     "MarkerValue": {
+      "comment": "aeb",
+      "duration": 0,
+      "label": 0,
+      "protectedRegion": true,
+      "params": {
+       "nodeId": "1:4",
+       "fileKey": "TINY",
+       "url": ""
+      }
+     }
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "TextDocument",
+   "member": "newline-reads-cr",
+   "value": "line feeds stored as a single carriage return",
+   "trap": "newline-reads-cr"
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "text",
+   "value": "Hello\nbridge"
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "font",
+   "value": "Helvetica"
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "fontSize",
+   "value": 24
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "fillColor",
+   "value": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "applyFill",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "TextDocument",
+   "member": "leading-turns-autoleading-off",
+   "value": "setting leading turned autoLeading off",
+   "trap": "leading-turns-autoleading-off"
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "leading",
+   "value": 30
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "justification",
+   "value": 7415
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "boxFirstBaselineAlignmentMinimum",
+   "value": 20
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#6/ADBE Text Properties/ADBE Text Document",
+   "member": "first-baseline-minimum-absolute",
+   "value": "first baseline 20 px below the box top",
+   "trap": "first-baseline-minimum-absolute"
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#6/ADBE Text Properties/ADBE Text Document",
+   "member": "box-text-centred",
+   "value": "boxTextPos -100, -30",
+   "trap": "box-text-centred"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#6/ADBE Text Properties/ADBE Text Document",
+   "member": "setValue",
+   "args": [
+    {
+     "TextDocument": {
+      "text": "Hello\rbridge",
+      "font": "Helvetica",
+      "fontSize": 24,
+      "box": true,
+      "runs": 0
+     }
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument.characterRange(0,5)",
+   "member": "fillColor",
+   "value": [
+    1,
+    0.8,
+    0.2
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#6/ADBE Text Properties/ADBE Text Document",
+   "member": "first-baseline-minimum-absolute",
+   "value": "first baseline 20 px below the box top",
+   "trap": "first-baseline-minimum-absolute"
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#6/ADBE Text Properties/ADBE Text Document",
+   "member": "box-text-centred",
+   "value": "boxTextPos -100, -30",
+   "trap": "box-text-centred"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#6/ADBE Text Properties/ADBE Text Document",
+   "member": "setValue",
+   "args": [
+    {
+     "TextDocument": {
+      "text": "Hello\rbridge",
+      "font": "Helvetica",
+      "fontSize": 24,
+      "box": true,
+      "runs": 1
+     }
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#6/ADBE Text Properties/ADBE Text Document",
+   "member": "first-baseline-minimum-absolute",
+   "value": "first baseline 20 px below the box top",
+   "trap": "first-baseline-minimum-absolute"
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#6/ADBE Text Properties/ADBE Text Document",
+   "member": "box-text-centred",
+   "value": "boxTextPos -100, -30",
+   "trap": "box-text-centred"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#6/ADBE Text Properties/ADBE Text Document",
+   "member": "setValueAtTime",
+   "args": [
+    0,
+    {
+     "TextDocument": {
+      "text": "Hello\rbridge",
+      "font": "Helvetica",
+      "fontSize": 24,
+      "box": true,
+      "runs": 1
+     }
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#6/ADBE Text Properties/ADBE Text Document",
+   "member": "text-document-hold-only",
+   "value": "After Effects error: Invalid interpolation type for this property.",
+   "trap": "text-document-hold-only"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "layer#6/ADBE Text Properties/ADBE Text Document",
+   "member": "setInterpolationTypeAtKey",
+   "error": "Error: After Effects error: Invalid interpolation type for this property.",
+   "args": [
+    1,
+    6612,
+    6612
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#6/ADBE Text Properties/ADBE Text Document",
+   "member": "removeKey",
+   "args": [
+    1
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#7",
+   "member": "new-layer-selected",
+   "value": "a layer added by script is the only selected layer",
+   "trap": "new-layer-selected"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#3/layers",
+   "member": "addText",
+   "args": [
+    "café → ok"
+   ],
+   "result": {
+    "ref": "layer#7"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#7",
+   "member": "name",
+   "value": "Subtitle"
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#7",
+   "member": "comment",
+   "value": "aeb:fig:1:5"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "MarkerValue",
+   "member": "setParameters",
+   "args": [
+    {
+     "nodeId": "1:5",
+     "fileKey": "TINY",
+     "url": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "MarkerValue",
+   "member": "protectedRegion",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#7/ADBE Marker",
+   "member": "setValueAtTime",
+   "args": [
+    0,
+    {
+     "MarkerValue": {
+      "comment": "aeb",
+      "duration": 0,
+      "label": 0,
+      "protectedRegion": true,
+      "params": {
+       "nodeId": "1:5",
+       "fileKey": "TINY",
+       "url": ""
+      }
+     }
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "font",
+   "value": "NoSuchFont-BogusPS"
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "fontSize",
+   "value": 14
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#7/ADBE Text Properties/ADBE Text Document",
+   "member": "font-substitute-same-run",
+   "value": "NoSuchFont-BogusPS is not installed; isSubstitute reads true in this run",
+   "trap": "font-substitute-same-run"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#7/ADBE Text Properties/ADBE Text Document",
+   "member": "setValue",
+   "args": [
+    {
+     "TextDocument": {
+      "text": "café → ok",
+      "font": "NoSuchFont-BogusPS",
+      "fontSize": 14,
+      "box": false,
+      "runs": 0
+     }
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument.characterRange(0,4)",
+   "member": "fauxBold",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#7/ADBE Text Properties/ADBE Text Document",
+   "member": "setValue",
+   "args": [
+    {
+     "TextDocument": {
+      "text": "café → ok",
+      "font": "NoSuchFont-BogusPS",
+      "fontSize": 14,
+      "box": false,
+      "runs": 1
+     }
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#7/ADBE Text Properties/ADBE Text Document",
+   "member": "text-setvalue-order",
+   "value": "setValue(string) kept the attributes and reset every character run",
+   "trap": "text-setvalue-order"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#7/ADBE Text Properties/ADBE Text Document",
+   "member": "setValue",
+   "args": [
+    "café → ok"
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#8",
+   "member": "new-layer-selected",
+   "value": "a layer added by script is the only selected layer",
+   "trap": "new-layer-selected"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#3/layers",
+   "member": "addShape",
+   "args": [],
+   "result": {
+    "ref": "layer#8"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#8",
+   "member": "name",
+   "value": "Matte"
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#8",
+   "member": "comment",
+   "value": "aeb:fig:1:6"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "MarkerValue",
+   "member": "setParameters",
+   "args": [
+    {
+     "nodeId": "1:6",
+     "fileKey": "TINY",
+     "url": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "MarkerValue",
+   "member": "protectedRegion",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#8/ADBE Marker",
+   "member": "setValueAtTime",
+   "args": [
+    0,
+    {
+     "MarkerValue": {
+      "comment": "aeb",
+      "duration": 0,
+      "label": 0,
+      "protectedRegion": true,
+      "params": {
+       "nodeId": "1:6",
+       "fileKey": "TINY",
+       "url": ""
+      }
+     }
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#8/ADBE Root Vectors Group",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Group"
+   ],
+   "result": {
+    "ref": "layer#8/ADBE Root Vectors Group/ADBE Vector Group:1"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#8/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Shape - Rect"
+   ],
+   "result": {
+    "ref": "layer#8/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Shape - Rect:1"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#8/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Shape - Rect:1/ADBE Vector Rect Size",
+   "member": "setValue",
+   "args": [
+    [
+     100,
+     60
+    ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#9",
+   "member": "new-layer-selected",
+   "value": "a layer added by script is the only selected layer",
+   "trap": "new-layer-selected"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#3/layers",
+   "member": "addSolid",
+   "args": [
+    [
+     0.2,
+     0.6,
+     0.9
+    ],
+    "Photo",
+    320,
+    180,
+    1
+   ],
+   "result": {
+    "ref": "layer#9"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#9",
+   "member": "comment",
+   "value": "aeb:fig:1:7"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "MarkerValue",
+   "member": "setParameters",
+   "args": [
+    {
+     "nodeId": "1:7",
+     "fileKey": "TINY",
+     "url": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "MarkerValue",
+   "member": "protectedRegion",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#9/ADBE Marker",
+   "member": "setValueAtTime",
+   "args": [
+    0,
+    {
+     "MarkerValue": {
+      "comment": "aeb",
+      "duration": 0,
+      "label": 0,
+      "protectedRegion": true,
+      "params": {
+       "nodeId": "1:7",
+       "fileKey": "TINY",
+       "url": ""
+      }
+     }
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#9",
+   "member": "moveAfter",
+   "args": [
+    {
+     "ref": "layer#8"
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#8",
+   "member": "track-matte-disables-matte",
+   "value": "the matte layer was switched off by setTrackMatte",
+   "trap": "track-matte-disables-matte"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#9",
+   "member": "setTrackMatte",
+   "args": [
+    {
+     "ref": "layer#8"
+    },
+    5013
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#9",
+   "member": "track-matte-self",
+   "value": "After Effects error: Invalid parameters passed to setTrackMatte()",
+   "trap": "track-matte-self"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "layer#9",
+   "member": "setTrackMatte",
+   "error": "Error: After Effects error: Invalid parameters passed to setTrackMatte()",
+   "args": [
+    {
+     "ref": "layer#9"
+    },
+    5013
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "project/items",
+   "member": "addComp",
+   "args": [
+    "Inner comp",
+    160,
+    90,
+    1,
+    2,
+    30
+   ],
+   "result": {
+    "ref": "item#7"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "item#7",
+   "member": "parentFolder",
+   "value": {
+    "ref": "item#2"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#10",
+   "member": "new-layer-selected",
+   "value": "a layer added by script is the only selected layer",
+   "trap": "new-layer-selected"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#7/layers",
+   "member": "addSolid",
+   "args": [
+    [
+     1,
+     1,
+     1
+    ],
+    "fill",
+    160,
+    90,
+    1
+   ],
+   "result": {
+    "ref": "layer#10"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#11",
+   "member": "new-layer-selected",
+   "value": "a layer added by script is the only selected layer",
+   "trap": "new-layer-selected"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#3/layers",
+   "member": "add",
+   "args": [
+    {
+     "ref": "item#7"
+    }
+   ],
+   "result": {
+    "ref": "layer#11"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#11",
+   "member": "name",
+   "value": "Inner"
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#11",
+   "member": "comment",
+   "value": "aeb:fig:1:8"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "MarkerValue",
+   "member": "setParameters",
+   "args": [
+    {
+     "nodeId": "1:8",
+     "fileKey": "TINY",
+     "url": ""
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "MarkerValue",
+   "member": "protectedRegion",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#11/ADBE Marker",
+   "member": "setValueAtTime",
+   "args": [
+    0,
+    {
+     "MarkerValue": {
+      "comment": "aeb",
+      "duration": 0,
+      "label": 0,
+      "protectedRegion": true,
+      "params": {
+       "nodeId": "1:8",
+       "fileKey": "TINY",
+       "url": ""
+      }
+     }
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#11/ADBE Time Remapping",
+   "member": "time-remap-two-keys",
+   "value": "keys at 0 and 2 s",
+   "trap": "time-remap-two-keys"
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#11",
+   "member": "timeRemapEnabled",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#11/ADBE Time Remapping",
+   "member": "removeKey",
+   "args": [
+    2
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#11/ADBE Time Remapping",
+   "member": "removeKey",
+   "args": [
+    1
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#11/ADBE Time Remapping",
+   "member": "setValuesAtTimes",
+   "args": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     0.5
+    ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "project/items",
+   "member": "addComp",
+   "args": [
+    "scratch",
+    120,
+    80,
+    1,
+    1,
+    30
+   ],
+   "result": {
+    "ref": "item#9"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "item#9",
+   "member": "parentFolder",
+   "value": {
+    "ref": "item#2"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#12",
+   "member": "new-layer-selected",
+   "value": "a layer added by script is the only selected layer",
+   "trap": "new-layer-selected"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#9/layers",
+   "member": "addShape",
+   "args": [],
+   "result": {
+    "ref": "layer#12"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#12/ADBE Root Vectors Group",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Group"
+   ],
+   "result": {
+    "ref": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Shape - Rect"
+   ],
+   "result": {
+    "ref": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Shape - Rect:1"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Graphic - G-Fill"
+   ],
+   "result": {
+    "ref": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#9",
+   "member": "openInViewer",
+   "args": [],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "item#9",
+   "member": "deselect-all-clears",
+   "value": "layers and properties deselected",
+   "trap": "deselect-all-clears"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "app",
+   "member": "executeCommand",
+   "args": [
+    2004
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#13",
+   "member": "new-layer-selected",
+   "value": "a layer added by script is the only selected layer",
+   "trap": "new-layer-selected"
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "item#9",
+   "member": "preset-nothing-selected",
+   "value": "a new Shape Layer 2 received the gradient",
+   "trap": "preset-nothing-selected"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#12",
+   "member": "applyPreset",
+   "args": [
+    {
+     "File": "<bundle>/presets/a2.ffx"
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "item#9",
+   "member": "deselect-all-clears",
+   "value": "layers and properties deselected",
+   "trap": "deselect-all-clears"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "app",
+   "member": "executeCommand",
+   "args": [
+    2004
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#12",
+   "member": "selected",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#12",
+   "member": "preset-layer-only",
+   "value": "a new Group 2 with a new Gradient Fill 1 was appended to Contents",
+   "trap": "preset-layer-only"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#12",
+   "member": "applyPreset",
+   "args": [
+    {
+     "File": "<bundle>/presets/a2.ffx"
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "item#9",
+   "member": "deselect-all-clears",
+   "value": "layers and properties deselected",
+   "trap": "deselect-all-clears"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "app",
+   "member": "executeCommand",
+   "args": [
+    2004
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#12",
+   "member": "selected",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#12",
+   "member": "preset-layer-only",
+   "value": "a new Group 3 with a new Fill 1 was appended to Contents",
+   "trap": "preset-layer-only"
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#12",
+   "member": "preset-fill-leaf",
+   "value": "path leaf is a plain Fill",
+   "trap": "preset-fill-leaf"
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#12",
+   "member": "preset-fill-leaf",
+   "value": "After Effects error: internal verification failure, sorry! {unexpected match name searched for in group}",
+   "trap": "preset-fill-leaf"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "layer#12",
+   "member": "applyPreset",
+   "error": "Error: After Effects error: internal verification failure, sorry! {unexpected match name searched for in group}",
+   "args": [
+    {
+     "File": "<bundle>/presets/e7_fill_leaf.ffx"
+    }
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "item#9",
+   "member": "deselect-all-clears",
+   "value": "layers and properties deselected",
+   "trap": "deselect-all-clears"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "app",
+   "member": "executeCommand",
+   "args": [
+    2004
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2",
+   "member": "selected",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#12",
+   "member": "preset-raw-template",
+   "value": "the stream holds placeholders or no blob; AE ignores it without an error",
+   "trap": "preset-raw-template"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#12",
+   "member": "applyPreset",
+   "args": [
+    {
+     "File": "<bundle>/presets/f0_raw.ffx"
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "item#9",
+   "member": "deselect-all-clears",
+   "value": "layers and properties deselected",
+   "trap": "deselect-all-clears"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "app",
+   "member": "executeCommand",
+   "args": [
+    2004
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "app",
+   "member": "hide-shy-command-noop",
+   "value": "the Hide Shy Layers menu id does nothing; set comp.hideShyLayers",
+   "trap": "hide-shy-command-noop"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "app",
+   "member": "executeCommand",
+   "args": [
+    -16580618
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "item#9",
+   "member": "hideShyLayers",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "project",
+   "member": "item-name-trim",
+   "value": "\"  padded name  \" trimmed",
+   "trap": "item-name-trim"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "project/items",
+   "member": "addFolder",
+   "args": [
+    "  padded name  "
+   ],
+   "result": {
+    "ref": "item#10"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#10",
+   "member": "remove",
+   "args": [],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "Shape",
+   "member": "vertices",
+   "value": [
+    [
+     0,
+     0
+    ],
+    [
+     10,
+     0
+    ],
+    [
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "Shape",
+   "member": "inTangents",
+   "value": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "Shape",
+   "member": "closed",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group",
+   "member": "addProperty",
+   "args": [
+    "ADBE Vector Shape - Group"
+   ],
+   "result": {
+    "ref": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Shape - Group:3"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Shape - Group:3/ADBE Vector Shape",
+   "member": "shape-tangent-lengths",
+   "value": "After Effects error: Unable to call “setValue” because of parameter 1. The Shape vertices, inTangents and outTangents arrays must have the same length.",
+   "trap": "shape-tangent-lengths"
+  },
+  {
+   "run": "build",
+   "kind": "throw",
+   "target": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Shape - Group:3/ADBE Vector Shape",
+   "member": "setValue",
+   "error": "Error: After Effects error: Unable to call “setValue” because of parameter 1. The Shape vertices, inTangents and outTangents arrays must have the same length.",
+   "args": [
+    {
+     "Shape": {
+      "v": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        0
+       ],
+       [
+        10,
+        10
+       ]
+      ],
+      "i": [
+       [
+        0,
+        0
+       ]
+      ],
+      "o": [],
+      "closed": true
+     }
+    }
+   ]
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "item#3",
+   "member": "hideShyLayers",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "item#3",
+   "member": "workAreaStart",
+   "value": 0
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "item#3",
+   "member": "workAreaDuration",
+   "value": 2
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#3",
+   "member": "openInViewer",
+   "args": [],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "item#3",
+   "member": "save-frame-async",
+   "value": "frame at 0 s scheduled for <bundle>/EVIDENCE/frame-0.png",
+   "trap": "save-frame-async"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#3",
+   "member": "saveFrameToPng",
+   "args": [
+    0,
+    {
+     "File": "<bundle>/EVIDENCE/frame-0.png"
+    }
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "app.fonts",
+   "member": "freezeSyncSubstitutedFonts",
+   "value": false
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2/ADBE Vector Grad Colors",
+   "member": "grad-colors-untouched-absent",
+   "value": "untouched Grad Colors stream not serialized",
+   "trap": "grad-colors-untouched-absent"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "project",
+   "member": "save",
+   "args": [
+    {
+     "File": "<bundle>/tiny.aep"
+    }
+   ],
+   "result": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "project/items",
+   "member": "addFolder",
+   "args": [
+    "AEB evidence (safe to delete)"
+   ],
+   "result": {
+    "ref": "item#11"
+   }
+  },
+  {
+   "run": "build",
+   "kind": "note",
+   "target": "project/items",
+   "member": "channel-folders",
+   "value": {
+    "channel": "run",
+    "folders": 12
+   }
+  },
+  {
+   "run": "build",
+   "kind": "note",
+   "target": "project/items",
+   "member": "channel-folders",
+   "value": {
+    "channel": "traps",
+    "folders": 20
+   }
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2/ADBE Vector Grad Colors",
+   "member": "grad-colors-untouched-absent",
+   "value": "untouched Grad Colors stream not serialized",
+   "trap": "grad-colors-untouched-absent"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "project",
+   "member": "save",
+   "args": [
+    {
+     "File": "<bundle>/EVIDENCE/run-01.aep"
+    }
+   ],
+   "result": true
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "item#11",
+   "member": "remove",
+   "args": [],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2/ADBE Vector Grad Colors",
+   "member": "grad-colors-untouched-absent",
+   "value": "untouched Grad Colors stream not serialized",
+   "trap": "grad-colors-untouched-absent"
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "project",
+   "member": "save",
+   "args": [
+    {
+     "File": "<bundle>/tiny.aep"
+    }
+   ],
+   "result": true
+  },
+  {
+   "run": "export",
+   "kind": "set",
+   "target": "layer#10",
+   "member": "comment",
+   "value": "aeb:ae:01M6163ACK2TD16HP9RJBCBM5C"
+  },
+  {
+   "run": "export",
+   "kind": "call",
+   "target": "project/items",
+   "member": "addFolder",
+   "args": [
+    "AEB evidence (safe to delete)"
+   ],
+   "result": {
+    "ref": "item#44"
+   }
+  },
+  {
+   "run": "export",
+   "kind": "note",
+   "target": "project/items",
+   "member": "channel-folders",
+   "value": {
+    "channel": "export",
+    "folders": 457
+   }
+  },
+  {
+   "run": "export",
+   "kind": "trap",
+   "target": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2/ADBE Vector Grad Colors",
+   "member": "grad-colors-untouched-absent",
+   "value": "untouched Grad Colors stream not serialized",
+   "trap": "grad-colors-untouched-absent"
+  },
+  {
+   "run": "export",
+   "kind": "call",
+   "target": "project",
+   "member": "save",
+   "args": [
+    {
+     "File": "<bundle>/EVIDENCE/export-01.aep"
+    }
+   ],
+   "result": true
+  },
+  {
+   "run": "export",
+   "kind": "call",
+   "target": "item#44",
+   "member": "remove",
+   "args": [],
+   "result": null
+  },
+  {
+   "run": "export",
+   "kind": "trap",
+   "target": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2/ADBE Vector Grad Colors",
+   "member": "grad-colors-untouched-absent",
+   "value": "untouched Grad Colors stream not serialized",
+   "trap": "grad-colors-untouched-absent"
+  },
+  {
+   "run": "export",
+   "kind": "call",
+   "target": "project",
+   "member": "save",
+   "args": [
+    {
+     "File": "<bundle>/tiny.aep"
+    }
+   ],
+   "result": true
+  }
+ ]
+}

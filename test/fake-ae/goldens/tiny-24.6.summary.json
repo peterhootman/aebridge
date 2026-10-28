@@ -1,0 +1,273 @@
+{
+ "traps": {
+  "file-write-pref-off": "ERR ReferenceError: Permission denied (is Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network enabled?)",
+  "file-remove-pref-off": "ERR ReferenceError: Permission denied (is Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network enabled?)",
+  "folder-create-pref-off": "ERR ReferenceError: Permission denied (is Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network enabled?)",
+  "env": {
+   "json": "undefined",
+   "map": "undefined",
+   "keys": "undefined",
+   "version": "24.6x55"
+  },
+  "active-item-null": true,
+  "stale-reference": "ERR ReferenceError: Object is invalid",
+  "dash-hidden": "ERR Error: After Effects error: Can not “set value” with this property, because the property or a parent property is hidden.",
+  "dash-readback": [
+   8,
+   4,
+   2,
+   4,
+   7
+  ],
+  "grad-colors-no-value": "ERR Error: After Effects error: Can not get or set a value from this property (matchname is “ADBE Vector Grad Colors”). This property’s propertyValueType is PropertyValueType.NO_VALUE.",
+  "can-set-value-undefined": "undefined",
+  "new-layer-selected": true,
+  "command-inactive-comp": true,
+  "deselect-all-clears": true,
+  "layer-style-command": true,
+  "style-enabled-readonly": "ERR Error: After Effects error: Can not set “enabled” on a layer style; use the layer-style menu commands (9000..9008) with one layer selected.",
+  "ease-linear-to-bezier": true,
+  "ease-arity": "ERR Error: After Effects error: Unable to call “setTemporalEaseAtKey” because of parameter 2. Value array does not have 1 elements.",
+  "influence-range": "ERR Error: After Effects error: Unable to call “Constructor” because of parameter 2. Value 0 out of range 0.1 to 100.",
+  "setvalue-keyed": "ERR Error: After Effects error: Unable to call “setValue” because the property has keyframes. Use setValueAtTime or setValueAtKey.",
+  "key-readback": [
+   0,
+   15,
+   33.333
+  ],
+  "value-range": "ERR Error: After Effects error: Unable to call “setValue” because of parameter 1. Value 150 out of range 0 to 100.",
+  "roving-not-spatial": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+  "position-third-element": 3,
+  "spatial-tangent-arity": "ERR Error: After Effects error: Unable to call “setSpatialTangentsAtKey” because of parameter 2. Value array does not have 3 elements.",
+  "spatial-negative-speed": 0,
+  "roving-first-key": false,
+  "roving-moves-key": 0.369,
+  "position-hidden-when-joined": "ERR Error: After Effects error: Can not “set value” with this property, because the property or a parent property is hidden.",
+  "separate-discards-eases": true,
+  "addboxtext-two-args": 12,
+  "box-text-centred": [
+   -100,
+   -30
+  ],
+  "newline-reads-cr": 13,
+  "leading-turns-autoleading-off": false,
+  "first-baseline-minimum-absolute": 20,
+  "text-document-hold-only": "ERR Error: After Effects error: Invalid interpolation type for this property.",
+  "font-substitute-same-run": true,
+  "text-setvalue-order": false,
+  "track-matte-disables-matte": false,
+  "track-matte-self": "ERR Error: After Effects error: Invalid parameters passed to setTrackMatte()",
+  "time-remap-two-keys": 2,
+  "preset-nothing-selected": [
+   1,
+   2,
+   "Shape Layer 2"
+  ],
+  "preset-layer-only": [
+   1,
+   2
+  ],
+  "preset-fill-leaf": "ERR Error: After Effects error: internal verification failure, sorry! {unexpected match name searched for in group}",
+  "preset-raw-template": "applied without an error",
+  "hide-shy-command-noop": [
+   true,
+   false
+  ],
+  "item-name-trim": "padded name",
+  "shape-tangent-lengths": "ERR Error: After Effects error: Unable to call “setValue” because of parameter 1. The Shape vertices, inTangents and outTangents arrays must have the same length.",
+  "save-frame-async": false
+ },
+ "run": {
+  "app": {
+   "version": "24.6x55",
+   "buildNumber": 55,
+   "esVersion": "4.5.6",
+   "os": "Macintosh OS 26.5.1/64"
+  },
+  "pref": {
+   "state": "off",
+   "section": "Main Pref Section",
+   "empirical": true,
+   "probeFileLeft": true
+  },
+  "buildId": "01JBTINY00000000000000000A",
+  "calibration": "default",
+  "chunks": [
+   {
+    "file": "tiny.data.00.jsx",
+    "ms": 0.05
+   }
+  ],
+  "layers": {
+   "aeb:fig:1:2": {
+    "layerId": 1,
+    "ms": 0
+   },
+   "aeb:fig:1:3": {
+    "layerId": 2,
+    "ms": 0
+   },
+   "aeb:cl:01JBTINYDOT00000000000000": {
+    "layerId": 3,
+    "ms": 0,
+    "rovingTimes": {
+     "ADBE Transform Group/ADBE Position": [
+      0.3686937787828093
+     ]
+    }
+   },
+   "aeb:cl:01JBTINYSLIDE0000000000000": {
+    "layerId": 4,
+    "ms": 0
+   },
+   "aeb:fig:1:4": {
+    "layerId": 6,
+    "ms": 0,
+    "composedLineCount": 2,
+    "baselineLocs": [
+     -27.34,
+     -10,
+     27.33,
+     -10,
+     -33.35,
+     20,
+     33.35,
+     20
+    ],
+    "font": {
+     "name": "Helvetica",
+     "status": "found",
+     "isSubstitute": false,
+     "candidates": [
+      "Helvetica"
+     ],
+     "chosen": "Helvetica"
+    }
+   },
+   "aeb:fig:1:5": {
+    "layerId": 7,
+    "ms": 0,
+    "font": {
+     "name": "NoSuchFont-BogusPS",
+     "status": "substitute",
+     "isSubstitute": true,
+     "candidates": [
+      "NoSuchFont-BogusPS"
+     ]
+    }
+   },
+   "aeb:fig:1:6": {
+    "layerId": 8,
+    "ms": 0
+   },
+   "aeb:fig:1:7": {
+    "layerId": 9,
+    "ms": 0
+   },
+   "aeb:fig:1:8": {
+    "layerId": 11,
+    "ms": 0
+   }
+  },
+  "warnings": [
+   {
+    "type": "font",
+    "code": "FONT_SYNC_FROZEN",
+    "layerName": "",
+    "token": "",
+    "detail": "freezeSyncSubstitutedFonts set for the build"
+   },
+   {
+    "type": "font",
+    "code": "FONT_SUBSTITUTED",
+    "layerName": "Subtitle",
+    "token": "aeb:fig:1:5",
+    "detail": "NoSuchFont-BogusPS is not installed; AE substituted it"
+   }
+  ],
+  "summary": {
+   "layers": 9,
+   "built": 9,
+   "failed": 0,
+   "skipped": 0,
+   "textLayers": 2,
+   "substitutedFonts": 1,
+   "presets": 1,
+   "presetFailures": 0,
+   "ms": 115.5
+  },
+  "presets": [
+   {
+    "token": "aeb:fig:1:3",
+    "item": "presets/a2.ffx",
+    "n0": 2,
+    "n1": 2,
+    "g0": 2,
+    "g1": 2,
+    "ms": 17.35
+   }
+  ],
+  "easeArityAdjusted": [],
+  "commands": [
+   {
+    "id": 2004,
+    "verified": true,
+    "retriedInViewer": true,
+    "token": "aeb:fig:1:3"
+   },
+   {
+    "id": 2004,
+    "verified": true,
+    "retriedInViewer": false,
+    "token": "aeb:fig:1:3"
+   },
+   {
+    "id": 9000,
+    "token": "aeb:fig:1:3",
+    "verified": true,
+    "retriedInViewer": false
+   },
+   {
+    "id": 2004,
+    "verified": true,
+    "retriedInViewer": false,
+    "token": "aeb:fig:1:3"
+   }
+  ],
+  "color": {
+   "workingSpaceBefore": "None",
+   "linearizeBefore": false,
+   "linearBlendingBefore": false,
+   "bpcBefore": 8
+  },
+  "channel": "folders",
+  "projectPath": "tiny.aep",
+  "frames": [
+   {
+    "n": 0,
+    "file": "EVIDENCE/frame-0.png",
+    "written": true
+   }
+  ],
+  "fontSync": {
+   "frozen": true,
+   "restored": true
+  }
+ },
+ "layers": [
+  [
+   "Inner",
+   "Matte",
+   "Photo",
+   "Subtitle",
+   "Title",
+   "Slide",
+   "Dot",
+   "Card",
+   "BG"
+  ],
+  [
+   "fill"
+  ]
+ ]
+}

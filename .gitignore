@@ -13,3 +13,4 @@ probes/**/data/payload_*.jsx
 probes/**/results/*.aep
 !probes/**/results/p01_channel.aep
 !probes/**/results/p12_meta_roundtrip.aep
+scratch/

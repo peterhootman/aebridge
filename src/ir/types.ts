@@ -1117,7 +1117,18 @@ export interface ExportDoc {
   buildId: string | null;
   scope: 'full' | 'delta';
   channel: 'file' | 'folders' | 'pages';
-  comps: { id: string; name: string; settings: ExportSettings; markers: Marker[]; layers: ExportLayer[] }[];
+  comps: { id: string; name: string; settings: ExportSettings; markers: ExportMarker[]; layers: ExportLayer[] }[];
+}
+
+// a marker as AE reports it: t and duration in seconds (keyTime and MarkerValue.duration), not the IR's frames; comp markers sit in
+// ExportDoc.comps[].markers, layer markers in the props tree as the 'ADBE Marker' RawProperty (type 'Custom', value ExportMarker[])
+export interface ExportMarker {
+  t: number;
+  comment: string;
+  duration?: number;
+  label?: number;
+  params?: Record<string, string>;
+  protected?: boolean;
 }
 
 // seconds
@@ -1155,6 +1166,17 @@ export interface ExportLayer {
     collapse: boolean;
     motionBlur: boolean;
     dimensionsSeparated: boolean;
+  };
+  // what the layer is made from, so readExport can tell layer kinds apart: comp is the precomp's comp id; color, width and height
+  // describe a solid or adjustment source, name, width and height a footage source; error when the source could not be read
+  source?: {
+    kind: 'shape' | 'text' | 'null' | 'solid' | 'adjustment' | 'precomp' | 'footage' | 'camera' | 'light' | 'other';
+    comp?: string;
+    color?: number[];
+    width?: number;
+    height?: number;
+    name?: string;
+    error?: string;
   };
   props: PropertyGroup; // full export: every property; delta export: only the leaves that differ from the build's values (section 11.1), each as a full RawProperty
   removed?: string[]; // delta only: matchName paths (joined by '/') of groups present in the build and absent in AE (a deleted effect, mask or shape item)
@@ -1290,7 +1312,7 @@ export interface RunJson {
   pref: { state: 'on' | 'off' | 'unknown'; section?: string; empirical?: boolean; probeFileLeft?: boolean };
   buildId: string;
   calibration: string; // the AEB_MANIFEST.calibration key used ('26.5-mac' or 'default')
-  chunks: { file: string; ms: number }[];
+  chunks: { file: string; ms: number; sha8?: string }[]; // sha8 from AEB_MANIFEST, printed per chunk (6.1)
   // keyed by identity token; rovingTimes: matchPath -> AE-assigned keyTime per roving key
   layers: Record<
     string,
@@ -1325,9 +1347,13 @@ export interface RunJson {
   commands: { id: number; token?: string; verified: boolean; retriedInViewer: boolean }[]; // every executeCommand with its readback result (6.6)
   fontSync?: { frozen: boolean; restored: boolean };
   color: { workingSpaceBefore: string; linearizeBefore: boolean; linearBlendingBefore: boolean; bpcBefore: number };
-  channel: 'file' | 'folders';
+  // 'none': --no-evidence-aep with the write preference off, so run.json exists only in the report palette
+  channel: 'file' | 'folders' | 'none';
   projectPath: string;
   frames: { n: number; file: string; written: boolean }[];
+  fontsProject?: { missingOrSubstituted: string[]; used: string[] }; // app.project fonts (6.8; usedFonts on 24.5+)
+  fatal?: { step: string; error: string; line: number }; // the run stopped early: the step and error that stopped it
+  evidenceDir?: string; // set when EVIDENCE/ could not be used and the channel was saved at the bundle root instead
 }
 
 // the exact contents of compare.json (section 8, recipe in 12.7)

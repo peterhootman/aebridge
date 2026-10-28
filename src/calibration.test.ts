@@ -29,17 +29,25 @@ test('the measured 26.5-mac entries hold the probe numbers', () => {
     assert.equal(r.entry, '26.5-mac', k);
     return r.value;
   };
-  assert.equal(m('runtime.chunkBytes'), 262144);
-  assert.equal(m('runtime.lineChars'), 2000);
+  // inferred and bound entries keep the target's value but read as unmeasured (3.3, 6.7)
+  const inferred = (k: string) => {
+    const r = get(k, '26.5x89', 'Macintosh OS 26.5.1/64');
+    assert.equal(r.measured, false, k);
+    assert.equal(r.entry, '26.5-mac', k);
+    assert.ok(r.basis === 'inferred' || r.basis === 'bound', k);
+    return r.value;
+  };
+  assert.equal(inferred('runtime.chunkBytes'), 262144);
+  assert.equal(inferred('runtime.lineChars'), 2000);
   assert.equal(m('runtime.recursionCeiling'), 479);
-  assert.equal(m('runtime.maxDepth'), 400);
+  assert.equal(inferred('runtime.maxDepth'), 400);
   assert.equal(m('runtime.folderChunkChars'), 200);
-  assert.equal(m('runtime.evidenceMaxBytes'), 524288);
+  assert.equal(inferred('runtime.evidenceMaxBytes'), 524288);
   assert.equal(m('runtime.msPerShapeLayer'), 25);
   assert.equal(m('runtime.msPerShapeLayerClosed'), 5.9);
   assert.equal(m('runtime.msPerTextLayer'), 95);
   assert.equal(m('runtime.msPerPreset'), 264);
-  assert.equal(m('runtime.msPerPresetCommand'), 60);
+  assert.equal(inferred('runtime.msPerPresetCommand'), 60);
   assert.equal(m('runtime.msPerPayloadMB'), 1500);
   assert.equal(m('commands.deselectAll'), 2004);
   assert.equal(m('commands.convertExpressionToKeyframes'), 2639);

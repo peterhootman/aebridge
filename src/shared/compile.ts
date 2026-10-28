@@ -153,6 +153,12 @@ export function compileTrack(track: KeyedTrack, info: TrackInfo, fps: number): v
       easeIn = defaultEase(arity);
     }
     if (!segOut && segIn && interpOut !== 'HOLD') interpOut = interpIn === 'HOLD' ? 'LINEAR' : interpIn;
+    // A key cannot stay LINEAR on one side and BEZIER on the other once eased: setTemporalEaseAtKey turns both sides
+    // BEZIER, and a LINEAR re-assert discards the ease (section 6.5 steps 5 and 6, measured p04). The linear side's ease
+    // is already the segment's average speed at influence 16.667, which is what AE reports, so naming it BEZIER makes
+    // the IR equal the readback.
+    if (interpIn === 'LINEAR' && interpOut === 'BEZIER') interpIn = 'BEZIER';
+    if (interpOut === 'LINEAR' && interpIn === 'BEZIER') interpOut = 'BEZIER';
     const ae: AeKeyData = { interpIn, interpOut, easeIn, easeOut };
     if (interpIn === 'BEZIER' || interpOut === 'BEZIER') {
       ae.temporalContinuous = false;

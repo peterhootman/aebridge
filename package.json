@@ -21,8 +21,8 @@
     "build:extract": "node scripts/build-extract.mjs",
     "build:dist": "node scripts/build-dist.mjs",
     "build": "npm run build:runtime && npm run build:extract && npm run build:dist",
-    "check": "npm run typecheck && npm run lint && npm run es3-gate && npm test",
-    "docs:commands": "node --experimental-strip-types scripts/check-docs.ts"
+    "check": "npm run typecheck && npm run lint && npm run es3-gate && npm run docs:commands && npm test",
+    "docs:commands": "node --experimental-strip-types --no-warnings src/cli/check-docs.ts"
   },
   "dependencies": {
     "@xmldom/xmldom": "0.9.12",

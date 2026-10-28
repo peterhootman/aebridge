@@ -1,6 +1,6 @@
 # aeb commands
 
-Generated from docs/ARCHITECTURE.md section 5.4 at scaffold time; once src/cli exists, scripts/check-docs.ts regenerates this file from the parseArgs definitions and CI fails when it drifts. Every command writes report.json and report.md beside its primary output and accepts --json.
+Generated from the parseArgs definitions in `src/cli/commands.ts` by `src/cli/check-docs.ts` (`node --experimental-strip-types src/cli/check-docs.ts --write` regenerates it; without `--write` it exits non-zero when this file drifts). The rows follow docs/ARCHITECTURE.md section 5.4. Every command writes report.json and report.md beside its primary output (or beside the input when it writes nothing else; `aeb doctor` and `aeb probe` write into `.aeb/doctor/` and `.aeb/probe/`), merging with an existing report.json by stage (a build bundle keeps its own REPORT.md, so there the CLI writes aeb-report.md), prints a one-line degradation banner on stderr and accepts --json. `-h` or `--help` prints a command's flags. Exit status: 0 when no error-level item was reported, 1 when one was, 2 for a usage error, a command this build does not implement yet, or a failure before the command could report; under --json such a failure prints `{ error: { code, message }, report: ReportItem[] }` instead of the payload.
 
 | Command | Positional | Flags | Writes | `--json` |
 |---|---|---|---|---|
@@ -21,10 +21,10 @@ Generated from docs/ARCHITECTURE.md section 5.4 at scaffold time; once src/cli e
 | `aeb preview` | `<ir>` | `--serve`, `--port n`, `--artifact file.html`, `--embed-fonts` | `preview.html` | `{ url }` |
 | `aeb verify` | `<ir>` | `--against figma <png> \| ae <frames-dir>`, `--threshold`, `--max-window-diff`, `--layer-ratio`, `--ignore`, `--diff-engine`, `--resample`, `-o dir` | `compare.json`, `diff.png`, `crops/<layerId>.png` | `CompareResult` |
 | `aeb build ae` | `<ir>` | `-o handoff/<name>-<nn>`, `--update <build-dir>`, `--single-file`, `--rollback`, `--stop-on-error`, `--assume-defaults`, `--strict-probes`, `--ae-version`, `--channel file\|folders\|pages`, `--export-scope`, `--export-full`, `--export-channel`, `--no-evidence-aep`, `--allow-expressions`, `--allow-raw`, `--keyed add`, `--any-project` | the bundle (6.1), `.aeb/builds/<buildId>/` | `BuildResult` |
-| `aeb ae run` | `<bundle-dir\|entry.jsx>` | `--timeout s`, `--ae-path app` | `EVIDENCE/` via the runtime | `{ exit, ms, path }` |
+| `aeb ae run` | `<bundle-dir\|entry.jsx>` | `--timeout s`, `--ae-path app`, `--clear-lock` | `EVIDENCE/` via the runtime | `{ exit, ms, path }` |
 | `aeb ae ingest` | `<export.aep\|.json\|.txt>` | `-o <ir>`, `--build <dir>` | `<ir>` | `AeirProject` |
 | `aeb evidence ingest` | `<bundle-dir>` | `--preview dir`, `--timeout s` | `EVIDENCE/summary.md`, `EVIDENCE/compare.json` | `ReportItem[]` |
 | `aeb merge` | none | `--ae <ir>`, `--base <build-dir>`, `--next <ir>`, `-o <ir>`, `--prefer ae\|next`, `--keyed add` | `<ir>`, `merge.md` | `AeirProject` |
 | `aeb diff` | `<ir> <ir>` | none | nothing | `Change[]` |
-| `aeb probe run` / `ingest` | `<name>` / none | `--ae-path` | `probes/results/<version>-<os>/` / `calibration.json`, `matchnames.json`, fake-AE fixtures | `ReportItem[]` |
+| `aeb probe run` / `ingest` | `<name>` / none | `--ae-path`, `--dry-run` | `probes/results/<version>-<os>/` / `calibration.json`, `matchnames.json`, `probes/results/<target>/ingest-report.json` | `ReportItem[]` |
 | `aeb doctor` | none | `--figma`, `--ae` | nothing | `ReportItem[]` |

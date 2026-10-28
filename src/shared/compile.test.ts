@@ -76,7 +76,9 @@ test('compileAe: OneD opacity, joint spatial position with 3-element tangents, l
   assert.equal(op[0]!.ae!.easeOut[0]!.speed, 0);
   assert.equal(op[0]!.ae!.temporalContinuous, false);
   assert.equal(op[1]!.ae!.interpIn, 'BEZIER');
-  assert.equal(op[1]!.ae!.interpOut, 'LINEAR');
+  // eased in, linear out: AE holds no such key once eased (6.5), so the linear side is written as BEZIER with the
+  // segment's average speed at the default influence, which is what AE reads back
+  assert.equal(op[1]!.ae!.interpOut, 'BEZIER');
   assert.deepEqual(op[1]!.ae!.easeOut, [{ speed: -50, influence: DEFAULT_INFLUENCE }]);
   assert.equal(op[2]!.ae!.interpIn, 'LINEAR');
   assert.equal(op[2]!.ae!.interpOut, 'LINEAR');
@@ -133,7 +135,7 @@ test('compileAe: SHAPE speed 1 per segment, COLOR 255 x norm, TEXT_DOCUMENT hold
   const pk = (path.path as { keys: Keyframe<unknown>[] }).keys;
   assert.ok(Math.abs(pk[0]!.ae!.easeOut[0]!.speed - 0.4) < 1e-9);
   assert.equal(pk[0]!.ae!.easeOut[0]!.influence, 50);
-  assert.equal(pk[1]!.ae!.interpOut, 'LINEAR');
+  assert.equal(pk[1]!.ae!.interpOut, 'BEZIER', 'the eased-in key is BEZIER on both sides');
   assert.deepEqual(pk[1]!.ae!.easeOut, [{ speed: 1, influence: DEFAULT_INFLUENCE }]);
   assert.equal(pk[0]!.ae!.tanOut, undefined);
   const fillItem = c.contents[1] as Extract<ShapeLayer['contents'][number], { kind: 'fill' }>;
@@ -154,4 +156,22 @@ test('compileAe: SHAPE speed 1 per segment, COLOR 255 x norm, TEXT_DOCUMENT hold
   const o = compileAe(project([comp('m', [raw])]), { kindOf: (pointer) => (pointer.endsWith('/0') ? { kind: 'oneD', arity: 1 } : undefined) });
   const ok = (o.comps[0]!.layers[0]!.extra![0]!.children[0] as { keys: Keyframe<unknown>[] }).keys;
   assert.equal(ok[0]!.ae!.easeOut.length, 1);
+});
+
+test('compileAe: no key is LINEAR on one side and BEZIER on the other (6.5 steps 5 and 6)', () => {
+  const out = compileAe(buildDoc());
+  let checked = 0;
+  for (const layer of out.comps[0]!.layers) {
+    walkTracks(layer, (track) => {
+      for (const key of track.keys) {
+        const ae = key.ae!;
+        const sides = [ae.interpIn, ae.interpOut];
+        if (sides.includes('BEZIER')) {
+          checked += 1;
+          assert.ok(!sides.includes('LINEAR'), `${layer.id}: ${ae.interpIn}/${ae.interpOut}`);
+        }
+      }
+    });
+  }
+  assert.ok(checked > 0);
 });

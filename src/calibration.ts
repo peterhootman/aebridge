@@ -26,7 +26,7 @@ export interface CalibrationTable {
 
 export interface CalibrationResult {
   value: unknown;
-  measured: boolean; // true only when the target's own entry exists and is tagged measured
+  measured: boolean; // true only when the target's own entry exists, is tagged measured and its basis is run or lookup (isMeasured)
   entry: string; // the target key used ('26.5-mac') or 'default'
   key: string; // the full entries key that answered
   basis?: CalibrationBasis;
@@ -75,6 +75,16 @@ export function targetKey(aeVersion: string | number, os: string): string {
 }
 
 /**
+ * Whether an entry counts as measured: tagged measured AND the number is what the probe ran or read ('run',
+ * 'lookup', or no basis recorded). A measured-tag entry whose basis is 'inferred' or 'bound' (3.3: chunkBytes and
+ * lineChars inferred from p08, evidenceMaxBytes and maxDepth bounds, the executeCommand preset rate inferred) keeps
+ * its value for the target but reads as unmeasured, so 6.7's conservative-mode rule is not bypassed by it.
+ */
+export function isMeasured(e: Pick<CalibrationEntry, 'tag' | 'basis'>): boolean {
+  return e.tag === 'measured' && (e.basis === undefined || e.basis === 'run' || e.basis === 'lookup');
+}
+
+/**
  * The calibration value for a key on a target. The target's own entry wins; otherwise the default entry answers
  * with measured false. Throws when the name has no entry at all, so a typo never reads as a default.
  */
@@ -82,7 +92,7 @@ export function get(key: string, aeVersion: string | number, os: string): Calibr
   const target = targetKey(aeVersion, os);
   const own = CALIBRATION.entries[`${key}@${target}`];
   if (own) {
-    const r: CalibrationResult = { value: own.value, measured: own.tag === 'measured', entry: target, key: `${key}@${target}` };
+    const r: CalibrationResult = { value: own.value, measured: isMeasured(own), entry: target, key: `${key}@${target}` };
     if (own.basis !== undefined) r.basis = own.basis;
     if (own.source !== undefined) r.source = own.source;
     if (own.note !== undefined) r.note = own.note;

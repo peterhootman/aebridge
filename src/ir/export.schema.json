@@ -1,0 +1,609 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aebridge.dev/schema/export.json",
+  "title": "ExportDoc",
+  "description": "What aeb-export.jsx writes (docs/ARCHITECTURE.md section 3.2).",
+  "$ref": "#/$defs/ExportDoc",
+  "$defs": {
+    "ExportDoc": {
+      "type": "object",
+      "properties": {
+        "aebExport": {
+          "type": "number",
+          "const": 1
+        },
+        "app": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "os": {
+              "type": "string"
+            },
+            "engine": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "version",
+            "os",
+            "engine"
+          ],
+          "additionalProperties": false
+        },
+        "buildId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "full",
+            "delta"
+          ]
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "file",
+            "folders",
+            "pages"
+          ]
+        },
+        "comps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "settings": {
+                "$ref": "#/$defs/ExportSettings"
+              },
+              "markers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ExportMarker"
+                }
+              },
+              "layers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ExportLayer"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "settings",
+              "markers",
+              "layers"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "aebExport",
+        "app",
+        "buildId",
+        "scope",
+        "channel",
+        "comps"
+      ],
+      "additionalProperties": false
+    },
+    "ExportSettings": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "fps": {
+          "type": "number"
+        },
+        "duration": {
+          "type": "number"
+        },
+        "bgColor": {
+          "$ref": "#/$defs/RGB"
+        },
+        "workArea": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "hideShyLayers": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "fps",
+        "duration",
+        "bgColor",
+        "workArea",
+        "hideShyLayers"
+      ],
+      "additionalProperties": false
+    },
+    "RGB": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "ExportMarker": {
+      "type": "object",
+      "properties": {
+        "t": {
+          "type": "number"
+        },
+        "comment": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "number"
+        },
+        "label": {
+          "type": "number"
+        },
+        "params": {
+          "$ref": "#/$defs/Record%3Cstring%2Cstring%3E"
+        },
+        "protected": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "t",
+        "comment"
+      ],
+      "additionalProperties": false
+    },
+    "Record<string,string>": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "ExportLayer": {
+      "type": "object",
+      "properties": {
+        "identity": {
+          "type": "object",
+          "properties": {
+            "token": {
+              "type": "string"
+            },
+            "layerId": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            },
+            "comment": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "token",
+            "layerId",
+            "name",
+            "comment"
+          ],
+          "additionalProperties": false
+        },
+        "flags": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "shy": {
+              "type": "boolean"
+            },
+            "guide": {
+              "type": "boolean"
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "solo": {
+              "type": "boolean"
+            },
+            "label": {
+              "type": "number"
+            },
+            "blend": {
+              "type": "string"
+            },
+            "parent": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "matte": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "inPoint": {
+              "type": "number"
+            },
+            "outPoint": {
+              "type": "number"
+            },
+            "startTime": {
+              "type": "number"
+            },
+            "stretch": {
+              "type": "number"
+            },
+            "collapse": {
+              "type": "boolean"
+            },
+            "motionBlur": {
+              "type": "boolean"
+            },
+            "dimensionsSeparated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "enabled",
+            "shy",
+            "guide",
+            "locked",
+            "solo",
+            "label",
+            "blend",
+            "parent",
+            "matte",
+            "inPoint",
+            "outPoint",
+            "startTime",
+            "stretch",
+            "collapse",
+            "motionBlur",
+            "dimensionsSeparated"
+          ],
+          "additionalProperties": false
+        },
+        "source": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "shape",
+                "text",
+                "null",
+                "solid",
+                "adjustment",
+                "precomp",
+                "footage",
+                "camera",
+                "light",
+                "other"
+              ]
+            },
+            "comp": {
+              "type": "string"
+            },
+            "color": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "width": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            },
+            "error": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        "props": {
+          "$ref": "#/$defs/PropertyGroup"
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "added": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PropertyGroup"
+          }
+        }
+      },
+      "required": [
+        "identity",
+        "flags",
+        "props"
+      ],
+      "additionalProperties": false
+    },
+    "PropertyGroup": {
+      "type": "object",
+      "properties": {
+        "mn": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PropertyGroup"
+              },
+              {
+                "$ref": "#/$defs/RawProperty"
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "mn",
+        "children"
+      ],
+      "additionalProperties": false
+    },
+    "RawProperty": {
+      "type": "object",
+      "properties": {
+        "mn": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "OneD",
+            "TwoD",
+            "TwoDSpatial",
+            "ThreeD",
+            "ThreeDSpatial",
+            "Color",
+            "Shape",
+            "TextDocument",
+            "LayerIndex",
+            "MaskIndex",
+            "Custom",
+            "NoValue"
+          ]
+        },
+        "value": {},
+        "keys": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Keyframe%3Cunknown%3E"
+          }
+        },
+        "expression": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mn",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "Keyframe<unknown>": {
+      "type": "object",
+      "properties": {
+        "t": {
+          "type": "number"
+        },
+        "v": {},
+        "easeOut": {
+          "$ref": "#/$defs/Handle"
+        },
+        "easeIn": {
+          "$ref": "#/$defs/Handle"
+        },
+        "hold": {
+          "type": "boolean"
+        },
+        "to": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "ti": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "ae": {
+          "$ref": "#/$defs/AeKeyData"
+        }
+      },
+      "required": [
+        "t",
+        "v"
+      ],
+      "additionalProperties": false
+    },
+    "Handle": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ]
+        },
+        "y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "additionalProperties": false
+    },
+    "Vec2": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "AeKeyData": {
+      "type": "object",
+      "properties": {
+        "interpIn": {
+          "type": "string",
+          "enum": [
+            "LINEAR",
+            "BEZIER",
+            "HOLD"
+          ]
+        },
+        "interpOut": {
+          "type": "string",
+          "enum": [
+            "LINEAR",
+            "BEZIER",
+            "HOLD"
+          ]
+        },
+        "easeIn": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AeEase"
+          }
+        },
+        "easeOut": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AeEase"
+          }
+        },
+        "tanIn": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "tanOut": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "roving": {
+          "type": "boolean"
+        },
+        "temporalContinuous": {
+          "type": "boolean"
+        },
+        "temporalAutoBezier": {
+          "type": "boolean"
+        },
+        "spatialContinuous": {
+          "type": "boolean"
+        },
+        "spatialAutoBezier": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "interpIn",
+        "interpOut",
+        "easeIn",
+        "easeOut"
+      ],
+      "additionalProperties": false
+    },
+    "AeEase": {
+      "type": "object",
+      "properties": {
+        "speed": {
+          "type": "number"
+        },
+        "influence": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "speed",
+        "influence"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

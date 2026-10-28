@@ -24,6 +24,7 @@ jobs:
       - run: npm run typecheck:extract
       - run: npm run lint
       - run: npm run es3-gate
+      - run: npm run docs:commands
       - run: npm test
       - run: npm run build
       - name: dist and generated files are committed byte for byte

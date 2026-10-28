@@ -1,0 +1,177 @@
+{
+ "app": {
+  "version": "26.5x89",
+  "buildNumber": 89,
+  "esVersion": "4.5.6",
+  "os": "Macintosh OS 26.5.1/64"
+ },
+ "pref": {
+  "state": "off",
+  "section": "Main Pref Section",
+  "empirical": true,
+  "probeFileLeft": true
+ },
+ "buildId": "01JBTINY00000000000000000A",
+ "calibration": "26.5-mac",
+ "chunks": [
+  {
+   "file": "tiny.data.00.jsx",
+   "ms": 0.05
+  }
+ ],
+ "layers": {
+  "aeb:fig:1:2": {
+   "layerId": 1,
+   "ms": 0
+  },
+  "aeb:fig:1:3": {
+   "layerId": 2,
+   "ms": 0
+  },
+  "aeb:cl:01JBTINYDOT00000000000000": {
+   "layerId": 3,
+   "ms": 0,
+   "rovingTimes": {
+    "ADBE Transform Group/ADBE Position": [
+     0.3686937787828093
+    ]
+   }
+  },
+  "aeb:cl:01JBTINYSLIDE0000000000000": {
+   "layerId": 4,
+   "ms": 0
+  },
+  "aeb:fig:1:4": {
+   "layerId": 6,
+   "ms": 0,
+   "composedLineCount": 2,
+   "baselineLocs": [
+    -27.34,
+    -10,
+    27.33,
+    -10,
+    -33.35,
+    20,
+    33.35,
+    20
+   ],
+   "font": {
+    "name": "Helvetica",
+    "status": "found",
+    "isSubstitute": false,
+    "candidates": [
+     "Helvetica"
+    ],
+    "chosen": "Helvetica"
+   }
+  },
+  "aeb:fig:1:5": {
+   "layerId": 7,
+   "ms": 0,
+   "font": {
+    "name": "NoSuchFont-BogusPS",
+    "status": "substitute",
+    "isSubstitute": true,
+    "candidates": [
+     "NoSuchFont-BogusPS"
+    ]
+   }
+  },
+  "aeb:fig:1:6": {
+   "layerId": 8,
+   "ms": 0
+  },
+  "aeb:fig:1:7": {
+   "layerId": 9,
+   "ms": 0
+  },
+  "aeb:fig:1:8": {
+   "layerId": 11,
+   "ms": 0
+  }
+ },
+ "warnings": [
+  {
+   "type": "font",
+   "code": "FONT_SYNC_FROZEN",
+   "layerName": "",
+   "token": "",
+   "detail": "freezeSyncSubstitutedFonts set for the build"
+  },
+  {
+   "type": "font",
+   "code": "FONT_SUBSTITUTED",
+   "layerName": "Subtitle",
+   "token": "aeb:fig:1:5",
+   "detail": "NoSuchFont-BogusPS is not installed; AE substituted it"
+  }
+ ],
+ "summary": {
+  "layers": 9,
+  "built": 9,
+  "failed": 0,
+  "skipped": 0,
+  "textLayers": 2,
+  "substitutedFonts": 1,
+  "presets": 1,
+  "presetFailures": 0,
+  "ms": 115.5
+ },
+ "presets": [
+  {
+   "token": "aeb:fig:1:3",
+   "item": "presets/a2.ffx",
+   "n0": 2,
+   "n1": 2,
+   "g0": 2,
+   "g1": 2,
+   "ms": 17.35
+  }
+ ],
+ "easeArityAdjusted": [],
+ "commands": [
+  {
+   "id": 2004,
+   "verified": true,
+   "retriedInViewer": true,
+   "token": "aeb:fig:1:3"
+  },
+  {
+   "id": 2004,
+   "verified": true,
+   "retriedInViewer": false,
+   "token": "aeb:fig:1:3"
+  },
+  {
+   "id": 9000,
+   "token": "aeb:fig:1:3",
+   "verified": true,
+   "retriedInViewer": false
+  },
+  {
+   "id": 2004,
+   "verified": true,
+   "retriedInViewer": false,
+   "token": "aeb:fig:1:3"
+  }
+ ],
+ "color": {
+  "workingSpaceBefore": "None",
+  "linearizeBefore": false,
+  "linearBlendingBefore": false,
+  "bpcBefore": 8
+ },
+ "channel": "folders",
+ "projectPath": "tiny.aep",
+ "frames": [
+  {
+   "n": 0,
+   "file": "EVIDENCE/frame-0.png",
+   "written": true
+  }
+ ],
+ "fontSync": {
+  "frozen": true,
+  "restored": true
+ }
+}

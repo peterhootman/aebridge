@@ -1,0 +1,501 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aebridge.dev/schema/run.json",
+  "title": "RunJson",
+  "description": "run.json, written by the runtime (section 6.8).",
+  "$ref": "#/$defs/RunJson",
+  "$defs": {
+    "RunJson": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "buildNumber": {
+              "type": "number"
+            },
+            "esVersion": {
+              "type": "string"
+            },
+            "os": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "version",
+            "buildNumber",
+            "esVersion",
+            "os"
+          ],
+          "additionalProperties": false
+        },
+        "pref": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "on",
+                "off",
+                "unknown"
+              ]
+            },
+            "section": {
+              "type": "string"
+            },
+            "empirical": {
+              "type": "boolean"
+            },
+            "probeFileLeft": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "additionalProperties": false
+        },
+        "buildId": {
+          "type": "string"
+        },
+        "calibration": {
+          "type": "string"
+        },
+        "chunks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "ms": {
+                "type": "number"
+              },
+              "sha8": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "file",
+              "ms"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "layers": {
+          "$ref": "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-54171-54720-src_ir_types.ts-54151-54724-src_ir_types.ts-53999-54725-src_ir_types.ts-53517-56368-src_ir_types.ts-0-58105%3E"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "layer",
+                  "preset",
+                  "command",
+                  "font",
+                  "text",
+                  "evidence"
+                ]
+              },
+              "code": {
+                "type": "string"
+              },
+              "layerName": {
+                "type": "string"
+              },
+              "token": {
+                "type": "string"
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "code",
+              "detail"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "summary": {
+          "type": "object",
+          "properties": {
+            "layers": {
+              "type": "number"
+            },
+            "built": {
+              "type": "number"
+            },
+            "failed": {
+              "type": "number"
+            },
+            "skipped": {
+              "type": "number"
+            },
+            "textLayers": {
+              "type": "number"
+            },
+            "substitutedFonts": {
+              "type": "number"
+            },
+            "presets": {
+              "type": "number"
+            },
+            "presetFailures": {
+              "type": "number"
+            },
+            "ms": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "layers",
+            "built",
+            "failed",
+            "skipped",
+            "textLayers",
+            "substitutedFonts",
+            "presets",
+            "presetFailures",
+            "ms"
+          ],
+          "additionalProperties": false
+        },
+        "presets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "token": {
+                "type": "string"
+              },
+              "item": {
+                "type": "string"
+              },
+              "n0": {
+                "type": "number"
+              },
+              "n1": {
+                "type": "number"
+              },
+              "g0": {
+                "type": "number"
+              },
+              "g1": {
+                "type": "number"
+              },
+              "ms": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "token",
+              "item",
+              "n0",
+              "n1",
+              "g0",
+              "g1",
+              "ms"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "easeArityAdjusted": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "token": {
+                "type": "string"
+              },
+              "matchPath": {
+                "type": "string"
+              },
+              "from": {
+                "type": "number"
+              },
+              "to": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "token",
+              "matchPath",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "number"
+              },
+              "token": {
+                "type": "string"
+              },
+              "verified": {
+                "type": "boolean"
+              },
+              "retriedInViewer": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "verified",
+              "retriedInViewer"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "fontSync": {
+          "type": "object",
+          "properties": {
+            "frozen": {
+              "type": "boolean"
+            },
+            "restored": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "frozen",
+            "restored"
+          ],
+          "additionalProperties": false
+        },
+        "color": {
+          "type": "object",
+          "properties": {
+            "workingSpaceBefore": {
+              "type": "string"
+            },
+            "linearizeBefore": {
+              "type": "boolean"
+            },
+            "linearBlendingBefore": {
+              "type": "boolean"
+            },
+            "bpcBefore": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "workingSpaceBefore",
+            "linearizeBefore",
+            "linearBlendingBefore",
+            "bpcBefore"
+          ],
+          "additionalProperties": false
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "file",
+            "folders",
+            "none"
+          ]
+        },
+        "projectPath": {
+          "type": "string"
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "n": {
+                "type": "number"
+              },
+              "file": {
+                "type": "string"
+              },
+              "written": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "n",
+              "file",
+              "written"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "fontsProject": {
+          "type": "object",
+          "properties": {
+            "missingOrSubstituted": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "used": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "missingOrSubstituted",
+            "used"
+          ],
+          "additionalProperties": false
+        },
+        "fatal": {
+          "type": "object",
+          "properties": {
+            "step": {
+              "type": "string"
+            },
+            "error": {
+              "type": "string"
+            },
+            "line": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "step",
+            "error",
+            "line"
+          ],
+          "additionalProperties": false
+        },
+        "evidenceDir": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "app",
+        "pref",
+        "buildId",
+        "calibration",
+        "chunks",
+        "layers",
+        "warnings",
+        "summary",
+        "presets",
+        "easeArityAdjusted",
+        "commands",
+        "color",
+        "channel",
+        "projectPath",
+        "frames"
+      ],
+      "additionalProperties": false
+    },
+    "Record<string,structure-src_ir_types.ts-54171-54720-src_ir_types.ts-54151-54724-src_ir_types.ts-53999-54725-src_ir_types.ts-53517-56368-src_ir_types.ts-0-58105>": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "layerId": {
+            "type": "number"
+          },
+          "ms": {
+            "type": "number"
+          },
+          "failed": {
+            "type": "object",
+            "properties": {
+              "step": {
+                "type": "string"
+              },
+              "error": {
+                "type": "string"
+              },
+              "line": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "step",
+              "error",
+              "line"
+            ],
+            "additionalProperties": false
+          },
+          "font": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "found",
+                  "missing",
+                  "substitute",
+                  "unknown"
+                ]
+              },
+              "isSubstitute": {
+                "type": "boolean"
+              },
+              "candidates": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "chosen": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "status",
+              "isSubstitute",
+              "candidates"
+            ],
+            "additionalProperties": false
+          },
+          "composedLineCount": {
+            "type": "number"
+          },
+          "baselineLocs": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "rovingTimes": {
+            "$ref": "#/$defs/Record%3Cstring%2Cnumber%5B%5D%3E"
+          }
+        },
+        "required": [
+          "layerId",
+          "ms"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "Record<string,number[]>": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,680 @@
+{
+ "note": "Pinned inputs and canonical strings of src/build/fingerprint.ts (ARCHITECTURE section 3.2, Snapshot comment). test: src/build/fingerprint.test.ts. Regenerating is a format change: aeb diff and REPORT.md compare against stored fingerprints.",
+ "vectors": [
+  {
+   "name": "static OneD",
+   "input": {
+    "matchPath": [
+     "ADBE Transform Group",
+     "ADBE Opacity"
+    ],
+    "type": "OneD",
+    "value": 100
+   },
+   "canonical": "ADBE Transform Group/ADBE Opacity|OneD|100",
+   "sha256": "482a8cfe6d442dcfece53844d50ed606af1673c782d0a019fc2c6c21b51677b7"
+  },
+  {
+   "name": "static OneD rounding up at 0.0005",
+   "input": {
+    "matchPath": [
+     "ADBE Transform Group",
+     "ADBE Opacity"
+    ],
+    "type": "OneD",
+    "value": 50.0005
+   },
+   "canonical": "ADBE Transform Group/ADBE Opacity|OneD|50.001",
+   "sha256": "930c4d1f28727220a76dbd707b8374b5b236adb78fa5582c8561281ac71389bd"
+  },
+  {
+   "name": "static OneD rounding down below 0.0005",
+   "input": {
+    "matchPath": [
+     "ADBE Transform Group",
+     "ADBE Opacity"
+    ],
+    "type": "OneD",
+    "value": 50.0004
+   },
+   "canonical": "ADBE Transform Group/ADBE Opacity|OneD|50",
+   "sha256": "5d7285379cdca03695f5849473a0945f3a29106ba567b6b0f3620af9e1045870"
+  },
+  {
+   "name": "negative zero and a tiny negative round to 0",
+   "input": {
+    "matchPath": [
+     "ADBE Transform Group",
+     "ADBE Rotate Z"
+    ],
+    "type": "OneD",
+    "value": -0.0004
+   },
+   "canonical": "ADBE Transform Group/ADBE Rotate Z|OneD|0",
+   "sha256": "c905fda0b3e313688212acfbac72dd036888579b80190d337e1b76f72ed94b46"
+  },
+  {
+   "name": "static -0",
+   "input": {
+    "matchPath": [
+     "ADBE Transform Group",
+     "ADBE Rotate Z"
+    ],
+    "type": "OneD",
+    "value": 0
+   },
+   "canonical": "ADBE Transform Group/ADBE Rotate Z|OneD|0",
+   "sha256": "c905fda0b3e313688212acfbac72dd036888579b80190d337e1b76f72ed94b46"
+  },
+  {
+   "name": "static TwoD",
+   "input": {
+    "matchPath": [
+     "ADBE Root Vectors Group",
+     "ADBE Vector Group:1",
+     "ADBE Vectors Group",
+     "ADBE Vector Shape - Rect:1",
+     "ADBE Vector Rect Size"
+    ],
+    "type": "TwoD",
+    "value": [
+     200,
+     120
+    ]
+   },
+   "canonical": "ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Shape - Rect:1/ADBE Vector Rect Size|TwoD|200,120",
+   "sha256": "bdc94ac97710dd0caa66379507a0aab9ed66f81cc29580c8d3d76032854710e3"
+  },
+  {
+   "name": "static ThreeDSpatial position",
+   "input": {
+    "matchPath": [
+     "ADBE Transform Group",
+     "ADBE Position"
+    ],
+    "type": "ThreeDSpatial",
+    "value": [
+     200.00049,
+     150,
+     0
+    ]
+   },
+   "canonical": "ADBE Transform Group/ADBE Position|ThreeDSpatial|200,150,0",
+   "sha256": "60c847cef29ab38006ec9c7a7db1998191104029540062e6a13b5b505bceb115"
+  },
+  {
+   "name": "static ThreeD scale",
+   "input": {
+    "matchPath": [
+     "ADBE Transform Group",
+     "ADBE Scale"
+    ],
+    "type": "ThreeD",
+    "value": [
+     100,
+     100,
+     100
+    ]
+   },
+   "canonical": "ADBE Transform Group/ADBE Scale|ThreeD|100,100,100",
+   "sha256": "bf797e645e26a8a44a3e7fd01811b9b8f63b7809492dbb40e8f889185c2f501e"
+  },
+  {
+   "name": "static Color",
+   "input": {
+    "matchPath": [
+     "ADBE Root Vectors Group",
+     "ADBE Vector Group:1",
+     "ADBE Vectors Group",
+     "ADBE Vector Graphic - Fill:2",
+     "ADBE Vector Fill Color"
+    ],
+    "type": "Color",
+    "value": [
+     1,
+     0,
+     0,
+     1
+    ]
+   },
+   "canonical": "ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Fill:2/ADBE Vector Fill Color|Color|1,0,0,1",
+   "sha256": "29087f299d73a29b9fb4e2cf12400cea0e67c5aa25d5cf6a9d2cf2af4ed76867"
+  },
+  {
+   "name": "static Shape path",
+   "input": {
+    "matchPath": [
+     "ADBE Root Vectors Group",
+     "ADBE Vector Shape - Group:1",
+     "ADBE Vector Shape"
+    ],
+    "type": "Shape",
+    "value": {
+     "closed": true,
+     "v": [
+      [
+       0,
+       0
+      ],
+      [
+       10,
+       0
+      ],
+      [
+       10,
+       10
+      ]
+     ],
+     "i": [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     "o": [
+      [
+       0.12345,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ]
+     ]
+    }
+   },
+   "canonical": "ADBE Root Vectors Group/ADBE Vector Shape - Group:1/ADBE Vector Shape|Shape|{closed=true;i=0,0,0,0,0,0;o=0.123,0,0,0,0,0;v=0,0,10,0,10,10}",
+   "sha256": "097b88f664fe2299d8ed9139bccb6d4e92b939444865adba6514fa831271d58a"
+  },
+  {
+   "name": "static TextDocument with non-ASCII text",
+   "input": {
+    "matchPath": [
+     "ADBE Text Properties",
+     "ADBE Text Document"
+    ],
+    "type": "TextDocument",
+    "value": {
+     "text": "Héllo 日本",
+     "font": "Helvetica",
+     "size": 36,
+     "fill": [
+      1,
+      1,
+      1
+     ],
+     "runs": []
+    }
+   },
+   "canonical": "ADBE Text Properties/ADBE Text Document|TextDocument|{fill=1,1,1;font=\"Helvetica\";runs=;size=36;text=\"Héllo 日本\"}",
+   "sha256": "bbfefbbbb96841d2644da515b0faf7fa9d36a18e5b3c4989112085e3808cc52a"
+  },
+  {
+   "name": "static boolean and string fields",
+   "input": {
+    "matchPath": [
+     "ADBE Effect Parade",
+     "ADBE Drop Shadow:1",
+     "ADBE Drop Shadow-0006"
+    ],
+    "type": "OneD",
+    "value": {
+     "flag": false,
+     "name": "a|b"
+    }
+   },
+   "canonical": "ADBE Effect Parade/ADBE Drop Shadow:1/ADBE Drop Shadow-0006|OneD|{flag=false;name=\"a|b\"}",
+   "sha256": "9c4b23b774580537d62694fdc7c61e4a31770dc2bfea546a85f0a75900ceff55"
+  },
+  {
+   "name": "static null",
+   "input": {
+    "matchPath": [
+     "ADBE Marker"
+    ],
+    "type": "Custom",
+    "value": null
+   },
+   "canonical": "ADBE Marker|Custom|",
+   "sha256": "397e77595e9fcf602ed386f9f0b503139c35f4b717bf318b28247855ca411756"
+  },
+  {
+   "name": "keyed OneD BEZIER both sides",
+   "input": {
+    "matchPath": [
+     "ADBE Transform Group",
+     "ADBE Opacity"
+    ],
+    "type": "OneD",
+    "keys": [
+     {
+      "t": 0,
+      "v": 0,
+      "ae": {
+       "interpIn": "BEZIER",
+       "interpOut": "BEZIER",
+       "easeIn": [
+        {
+         "speed": 0,
+         "influence": 33.33
+        }
+       ],
+       "easeOut": [
+        {
+         "speed": 0,
+         "influence": 33.33
+        }
+       ]
+      }
+     },
+     {
+      "t": 0.5,
+      "v": 100,
+      "ae": {
+       "interpIn": "BEZIER",
+       "interpOut": "BEZIER",
+       "easeIn": [
+        {
+         "speed": 0,
+         "influence": 33.33
+        }
+       ],
+       "easeOut": [
+        {
+         "speed": 0,
+         "influence": 33.33
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "canonical": "ADBE Transform Group/ADBE Opacity|OneD|0|0|BEZIER|BEZIER|0,33.33|0,33.33||\n0.5|100|BEZIER|BEZIER|0,33.33|0,33.33||",
+   "sha256": "10365fe6b4483eaaa8b8ef93ea3a07e9d8b5382fed96ab690facdcca10f4b920"
+  },
+  {
+   "name": "keyed time rounding to 4 decimals of seconds",
+   "input": {
+    "matchPath": [
+     "ADBE Transform Group",
+     "ADBE Opacity"
+    ],
+    "type": "OneD",
+    "keys": [
+     {
+      "t": 0.03333333,
+      "v": 0,
+      "ae": {
+       "interpIn": "LINEAR",
+       "interpOut": "LINEAR",
+       "easeIn": [
+        {
+         "speed": 0,
+         "influence": 16.667
+        }
+       ],
+       "easeOut": [
+        {
+         "speed": 3000,
+         "influence": 16.667
+        }
+       ]
+      }
+     },
+     {
+      "t": 1.00005,
+      "v": 100,
+      "ae": {
+       "interpIn": "LINEAR",
+       "interpOut": "LINEAR",
+       "easeIn": [
+        {
+         "speed": 3000,
+         "influence": 16.667
+        }
+       ],
+       "easeOut": [
+        {
+         "speed": 0,
+         "influence": 16.667
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "canonical": "ADBE Transform Group/ADBE Opacity|OneD|0.0333|0|LINEAR|LINEAR|0,16.667|3000,16.667||\n1.0001|100|LINEAR|LINEAR|3000,16.667|0,16.667||",
+   "sha256": "d7747bd930453df796b0b3380b422dc38048ca9e09b698dc03d5b446d714f7b4"
+  },
+  {
+   "name": "keyed HOLD",
+   "input": {
+    "matchPath": [
+     "ADBE Transform Group",
+     "ADBE Opacity"
+    ],
+    "type": "OneD",
+    "keys": [
+     {
+      "t": 0,
+      "v": 0,
+      "ae": {
+       "interpIn": "HOLD",
+       "interpOut": "HOLD",
+       "easeIn": [],
+       "easeOut": []
+      }
+     },
+     {
+      "t": 1,
+      "v": 100,
+      "ae": {
+       "interpIn": "HOLD",
+       "interpOut": "HOLD",
+       "easeIn": [],
+       "easeOut": []
+      }
+     }
+    ]
+   },
+   "canonical": "ADBE Transform Group/ADBE Opacity|OneD|0|0|HOLD|HOLD||||\n1|100|HOLD|HOLD||||",
+   "sha256": "402d53184d9c33ea468cabef4711fa03a18c5558c3a78750ead67314088c471b"
+  },
+  {
+   "name": "keyed spatial with tangents",
+   "input": {
+    "matchPath": [
+     "ADBE Transform Group",
+     "ADBE Position"
+    ],
+    "type": "ThreeDSpatial",
+    "keys": [
+     {
+      "t": 0,
+      "v": [
+       200,
+       170,
+       0
+      ],
+      "ae": {
+       "interpIn": "BEZIER",
+       "interpOut": "BEZIER",
+       "easeIn": [
+        {
+         "speed": 0,
+         "influence": 33.33
+        }
+       ],
+       "easeOut": [
+        {
+         "speed": 0,
+         "influence": 33.33
+        }
+       ],
+       "tanIn": [
+        0,
+        0,
+        0
+       ],
+       "tanOut": [
+        10.0004,
+        -5,
+        0
+       ]
+      }
+     },
+     {
+      "t": 0.5000004,
+      "v": [
+       200,
+       150,
+       0
+      ],
+      "ae": {
+       "interpIn": "LINEAR",
+       "interpOut": "HOLD",
+       "easeIn": [
+        {
+         "speed": 40.0004,
+         "influence": 16.6667
+        }
+       ],
+       "easeOut": []
+      }
+     }
+    ]
+   },
+   "canonical": "ADBE Transform Group/ADBE Position|ThreeDSpatial|0|200,170,0|BEZIER|BEZIER|0,33.33|0,33.33|0,0,0|10,-5,0\n0.5|200,150,0|LINEAR|HOLD|40,16.667|||",
+   "sha256": "a3ae4a01bb4623570f45a0c9cd5cce2967f48cb20cd94a288e032e8dbd774380"
+  },
+  {
+   "name": "keyed roving (advisory times kept as read)",
+   "input": {
+    "matchPath": [
+     "ADBE Transform Group",
+     "ADBE Position"
+    ],
+    "type": "ThreeDSpatial",
+    "keys": [
+     {
+      "t": 0,
+      "v": [
+       0,
+       0,
+       0
+      ],
+      "ae": {
+       "interpIn": "LINEAR",
+       "interpOut": "BEZIER",
+       "easeIn": [
+        {
+         "speed": 0,
+         "influence": 16.667
+        }
+       ],
+       "easeOut": [
+        {
+         "speed": 10,
+         "influence": 50
+        }
+       ]
+      }
+     },
+     {
+      "t": 0.7,
+      "v": [
+       50,
+       0,
+       0
+      ],
+      "ae": {
+       "interpIn": "BEZIER",
+       "interpOut": "BEZIER",
+       "easeIn": [
+        {
+         "speed": 10,
+         "influence": 50
+        }
+       ],
+       "easeOut": [
+        {
+         "speed": 10,
+         "influence": 50
+        }
+       ],
+       "roving": true
+      }
+     },
+     {
+      "t": 2,
+      "v": [
+       100,
+       0,
+       0
+      ],
+      "ae": {
+       "interpIn": "BEZIER",
+       "interpOut": "LINEAR",
+       "easeIn": [
+        {
+         "speed": 0,
+         "influence": 50
+        }
+       ],
+       "easeOut": [
+        {
+         "speed": 0,
+         "influence": 16.667
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "canonical": "ADBE Transform Group/ADBE Position|ThreeDSpatial|0|0,0,0|LINEAR|BEZIER|0,16.667|10,50||\n0.7|50,0,0|BEZIER|BEZIER|10,50|10,50||\n2|100,0,0|BEZIER|LINEAR|0,50|0,16.667||",
+   "sha256": "bd65680829951d6cb307aaf49409621c4511bacda8e464fdd8bdb946817a226b"
+  },
+  {
+   "name": "keyed TwoD scale eases per dimension",
+   "input": {
+    "matchPath": [
+     "ADBE Transform Group",
+     "ADBE Scale"
+    ],
+    "type": "ThreeD",
+    "keys": [
+     {
+      "t": 0,
+      "v": [
+       100,
+       100,
+       100
+      ],
+      "ae": {
+       "interpIn": "BEZIER",
+       "interpOut": "BEZIER",
+       "easeIn": [
+        {
+         "speed": 0,
+         "influence": 33
+        },
+        {
+         "speed": 0,
+         "influence": 33
+        },
+        {
+         "speed": 0,
+         "influence": 33
+        }
+       ],
+       "easeOut": [
+        {
+         "speed": 0,
+         "influence": 33
+        },
+        {
+         "speed": 0,
+         "influence": 33
+        },
+        {
+         "speed": 0,
+         "influence": 33
+        }
+       ]
+      }
+     },
+     {
+      "t": 1,
+      "v": [
+       50,
+       50,
+       100
+      ],
+      "ae": {
+       "interpIn": "BEZIER",
+       "interpOut": "BEZIER",
+       "easeIn": [
+        {
+         "speed": 0,
+         "influence": 33
+        },
+        {
+         "speed": 0,
+         "influence": 33
+        },
+        {
+         "speed": 0,
+         "influence": 33
+        }
+       ],
+       "easeOut": [
+        {
+         "speed": 0,
+         "influence": 33
+        },
+        {
+         "speed": 0,
+         "influence": 33
+        },
+        {
+         "speed": 0,
+         "influence": 33
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "canonical": "ADBE Transform Group/ADBE Scale|ThreeD|0|100,100,100|BEZIER|BEZIER|0,33,0,33,0,33|0,33,0,33,0,33||\n1|50,50,100|BEZIER|BEZIER|0,33,0,33,0,33|0,33,0,33,0,33||",
+   "sha256": "6156fbfb6b0260d0913729be7f56a80519937c1e82ed15f9fff784dab1a6e8a9"
+  },
+  {
+   "name": "keyed TextDocument (hold, no eases)",
+   "input": {
+    "matchPath": [
+     "ADBE Text Properties",
+     "ADBE Text Document"
+    ],
+    "type": "TextDocument",
+    "keys": [
+     {
+      "t": 0,
+      "v": {
+       "text": "A",
+       "size": 36
+      },
+      "ae": {
+       "interpIn": "HOLD",
+       "interpOut": "HOLD"
+      }
+     },
+     {
+      "t": 1,
+      "v": {
+       "text": "B",
+       "size": 36
+      },
+      "ae": {
+       "interpIn": "HOLD",
+       "interpOut": "HOLD"
+      }
+     }
+    ]
+   },
+   "canonical": "ADBE Text Properties/ADBE Text Document|TextDocument|0|{size=36;text=\"A\"}|HOLD|HOLD||||\n1|{size=36;text=\"B\"}|HOLD|HOLD||||",
+   "sha256": "f536b377ae7e58213e0b74d4ed661415c788b0fbae34118786bbc26b9802b6b4"
+  }
+ ]
+}

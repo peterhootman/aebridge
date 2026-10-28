@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { generateSchema, SCHEMA_PATH } from './gen-schema.ts';
-import { validate, isAeirProject } from './validate.ts';
+import { CONTRACT_SCHEMAS, generateContractSchema, generateSchema, SCHEMA_PATH } from './gen-schema.ts';
+import { validate, validateContract, isAeirProject } from './validate.ts';
 import { lint } from './lint.ts';
 import { loadPhase0 } from './test-util.ts';
 
@@ -59,4 +59,17 @@ test('validate rejects a wrong layer kind, an unknown property and a missing req
   assert.ok(at.includes('/comps/0/layers/0'));
   assert.ok(at.includes('/comps/0/layers/2'));
   assert.ok(at.includes('/'));
+});
+
+test('the contract schemas (ExportDoc, RunJson, FigmaScene, AebDump) are committed and current', () => {
+  assert.deepEqual(CONTRACT_SCHEMAS.map((c) => c.type), ['ExportDoc', 'RunJson', 'FigmaScene', 'AebDump']);
+  for (const c of CONTRACT_SCHEMAS) {
+    assert.deepEqual(JSON.parse(readFileSync(c.path, 'utf8')), generateContractSchema(c.type, c.id, c.description), `${c.path} (run: node --experimental-strip-types src/ir/gen-schema.ts)`);
+  }
+});
+
+test('validateContract: closed RunJson and ExportDoc objects', () => {
+  assert.ok(validateContract('RunJson', { nope: 1 }).length > 0);
+  assert.ok(validateContract('ExportDoc', { aebExport: 1 }).length > 0);
+  assert.match(validateContract('ExportDoc', { aebExport: 1, app: { version: '', os: '', engine: '' }, buildId: null, scope: 'full', channel: 'folders', comps: [], extra: 1 }).join('\n'), /unexpected property "extra"/);
 });

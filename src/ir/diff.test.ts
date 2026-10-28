@@ -10,6 +10,7 @@ test('identical documents produce no changes', () => {
 
 test('a changed scalar, an added key and a removed key carry pointers and values', () => {
   const a = loadPhase0();
+  a.comps[0]!.comment = 'designer note';
   const b = loadPhase0();
   b.comps[0]!.width = 800;
   b.comps[0]!.comment = undefined as unknown as string;
@@ -17,9 +18,9 @@ test('a changed scalar, an added key and a removed key carry pointers and values
   cardLayer(b).figmaName = 'Card (Figma)';
   const changes = diff(a, b);
   assert.deepEqual(changes, [
-    { pointer: '/comps/0/comment', kind: 'removed', before: 'aeb:fig:1:1', tolerance: 'exact' },
     { pointer: '/comps/0/width', kind: 'changed', before: 400, after: 800, tolerance: 'exact' },
     { pointer: '/comps/0/layers/1/figmaName', kind: 'added', after: 'Card (Figma)', tolerance: 'exact' },
+    { pointer: '/comps/0/comment', kind: 'removed', before: 'designer note', tolerance: 'exact' },
   ]);
 });
 

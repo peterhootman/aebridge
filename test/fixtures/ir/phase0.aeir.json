@@ -22,8 +22,7 @@
   "folders": [
     {
       "id": "cl:01JBG7QZ7V3M2X9K4N5P6R8S0T",
-      "name": "Phase0",
-      "comment": "aeb:fig:1:1"
+      "name": "Phase0"
     }
   ],
   "footage": [],
@@ -32,7 +31,6 @@
       "id": "fig:1:1",
       "name": "Phase0",
       "folder": "cl:01JBG7QZ7V3M2X9K4N5P6R8S0T",
-      "comment": "aeb:fig:1:1",
       "width": 400,
       "height": 300,
       "fps": 30,
@@ -47,17 +45,7 @@
         60
       ],
       "hideShyLayers": true,
-      "markers": [
-        {
-          "t": 0,
-          "comment": "aeb",
-          "protected": true,
-          "params": {
-            "fileKey": "PHASE0FIXTURE",
-            "version": "0"
-          }
-        }
-      ],
+      "markers": [],
       "origin": {
         "figma": {
           "fileKey": "PHASE0FIXTURE",
@@ -87,7 +75,6 @@
           "startTime": 0,
           "ae": {
             "label": 2,
-            "comment": "aeb:fig:1:4",
             "shy": false,
             "guide": false,
             "locked": false,
@@ -123,16 +110,7 @@
           "masks": [],
           "effects": [],
           "styles": [],
-          "markers": [
-            {
-              "t": 0,
-              "comment": "aeb",
-              "params": {
-                "nodeId": "1:4",
-                "fileKey": "PHASE0FIXTURE"
-              }
-            }
-          ],
+          "markers": [],
           "pivot": "firstBaseline",
           "doc": {
             "k": {
@@ -196,7 +174,6 @@
           "startTime": 0,
           "ae": {
             "label": 8,
-            "comment": "aeb:fig:1:3",
             "shy": false,
             "guide": false,
             "locked": false,
@@ -389,16 +366,7 @@
           "masks": [],
           "effects": [],
           "styles": [],
-          "markers": [
-            {
-              "t": 0,
-              "comment": "aeb",
-              "params": {
-                "nodeId": "1:3",
-                "fileKey": "PHASE0FIXTURE"
-              }
-            }
-          ],
+          "markers": [],
           "contents": [
             {
               "kind": "group",
@@ -536,7 +504,7 @@
         },
         {
           "kind": "shape",
-          "id": "fig:1:1",
+          "id": "cl:01JBG7QZ7V3M2X9K4N5P6R8SBG",
           "name": "■ BG",
           "role": "bg",
           "inPoint": 0,
@@ -544,7 +512,6 @@
           "startTime": 0,
           "ae": {
             "label": 16,
-            "comment": "aeb:fig:1:1",
             "shy": false,
             "guide": false,
             "locked": true,
@@ -580,16 +547,7 @@
           "masks": [],
           "effects": [],
           "styles": [],
-          "markers": [
-            {
-              "t": 0,
-              "comment": "aeb",
-              "params": {
-                "nodeId": "1:1",
-                "fileKey": "PHASE0FIXTURE"
-              }
-            }
-          ],
+          "markers": [],
           "contents": [
             {
               "kind": "group",

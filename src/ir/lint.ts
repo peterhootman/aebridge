@@ -25,6 +25,8 @@
 //   FLIP_SIGN_CHANGED     a scale key that changes the sign of an axis (warn)
 //   AABB_UNCHECKED        a Figma-sourced layer whose box or whose Figma box could not be compared (info)
 //   AABB_MISMATCH         the comp-space box differs from origin.figma.absoluteBoundingBox: warn above 0.05 px, error above 0.5 px
+//   IR_EMITTER_MARK       an identity token line (^aeb:(fig|cl|ae):) at the head of a layer, comp or folder comment, or a frame-0
+//                         marker whose comment is 'aeb': both are emitter-only (section 11.2), toBuildDoc writes them
 
 import type {
   AeirProject,
@@ -762,9 +764,38 @@ function localRect(layer: Layer, refs: { footageById: Map<string, AeirProject['f
  * Lints a document that already passed validate(). `profile` 'lottie-safe' adds the losses the Lottie projection cannot carry;
  * the projection's own scan (lottie.fidelity) adds the backend-specific ones.
  */
+const TOKEN_HEAD = /^aeb:(fig|cl|ae):/;
+
+// Section 11.2: identity tokens and both aeb markers are emitter-only; the IR's comments and markers never contain them.
+function checkEmitterMarks(linter: Linter, doc: AeirProject): void {
+  const comment = (c: unknown, at: string): void => {
+    if (typeof c === 'string' && TOKEN_HEAD.test(c.split(/\r\n|\r|\n/)[0] ?? '')) {
+      linter.report('error', 'IR_EMITTER_MARK', at, `${at}: the first line ${JSON.stringify(c.split(/\r\n|\r|\n/)[0])} is an identity token, which only the emitter writes (11.2)`);
+    }
+  };
+  const markers = (list: unknown, at: string): void => {
+    if (!Array.isArray(list)) return;
+    list.forEach((m, i) => {
+      if (isRecord(m) && m['t'] === 0 && m['comment'] === 'aeb') {
+        linter.report('error', 'IR_EMITTER_MARK', `${at}/${i}`, `${at}/${i}: the frame-0 'aeb' marker is written by the emitter (11.2) and never carried in the IR`);
+      }
+    });
+  };
+  (doc.folders ?? []).forEach((f, i) => comment((f as { comment?: unknown }).comment, `/folders/${i}/comment`));
+  (doc.comps ?? []).forEach((c, ci) => {
+    comment((c as { comment?: unknown }).comment, `/comps/${ci}/comment`);
+    markers(c.markers, `/comps/${ci}/markers`);
+    (c.layers ?? []).forEach((l, li) => {
+      comment(l.ae?.comment, `/comps/${ci}/layers/${li}/ae/comment`);
+      markers(l.markers, `/comps/${ci}/layers/${li}/markers`);
+    });
+  });
+}
+
 export function lint(doc: AeirProject, profile: LintProfile = 'ae', opts: LintOptions = {}): ReportItem[] {
   const linter = new Linter(profile, opts);
   linter.checkNumbers(doc);
   linter.checkProject(doc);
+  checkEmitterMarks(linter, doc);
   return linter.items;
 }

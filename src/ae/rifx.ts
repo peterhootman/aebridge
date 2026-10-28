@@ -8,13 +8,9 @@
 // The walker and the extraction are ports of the probe suite's extract.mjs (probes/ae-26.5-macos), which
 // reassembled every probe result and read 23 gradient blobs back from p02; nothing here is re-derived.
 import { readFileSync } from 'node:fs';
+import type { GradientStops, RGB } from '../ir/types.ts';
 
-/** Mirrors ARCHITECTURE 3.2 (src/ir/types.ts) structurally; switch to an import once the ir module lands. */
-export type RGB = [number, number, number];
-export interface GradientStops {
-  color: { pos: number; mid: number; rgb: RGB }[];
-  alpha: { pos: number; mid: number; a: number }[];
-}
+export type { GradientStops, RGB };
 
 export type RifxErrorCode =
   | 'RIFX_BAD_MAGIC'
@@ -104,7 +100,7 @@ export function chunkMatchName(chunk: RifxChunk): string {
   return chunk.data.toString('latin1').replace(/\0+$/, '');
 }
 
-const CHANNEL_RE = /^(AEB|PROBE):([^:]+):(\d{3,}|END):([\s\S]*)$/;
+const CHANNEL_RE = /^(AEB|PROBE):([A-Za-z0-9_.-]+):(\d{3,}|END):([\s\S]*)$/;
 
 export interface ChannelPayload {
   prefix: 'AEB' | 'PROBE';
@@ -123,15 +119,14 @@ export function readChannel(chunks: RifxChunk[]): Record<string, ChannelPayload>
   const groups = new Map<string, { prefix: 'AEB' | 'PROBE'; parts: Map<number, string>; count: number | null }>();
   for (const c of chunks) {
     if (c.id !== 'Utf8') continue;
+    // Layer names are Utf8 chunks too (inside LIST(Layr)); the channel lives in project item names only.
+    if (c.parent === 'Layr') continue;
     const s = c.data.toString('utf8');
     if (!s.startsWith('AEB:') && !s.startsWith('PROBE:')) continue;
+    // An item a human named 'AEB: header card' is not channel text: anything that does not have the
+    // <prefix>:<name>:<index>:<chunk> shape is skipped, so it cannot make the evidence unreadable.
     const m = CHANNEL_RE.exec(s);
-    if (!m) {
-      throw new RifxError('EVIDENCE_CHUNK_UNPARSABLE', `channel chunk at byte ${c.offset} does not match <prefix>:<name>:<index>:<chunk>`, {
-        offset: c.offset,
-        head: s.slice(0, 60),
-      });
-    }
+    if (!m) continue;
     const prefix = m[1] as 'AEB' | 'PROBE';
     const name = m[2] as string;
     const index = m[3] as string;
@@ -187,6 +182,23 @@ export function readChannel(chunks: RifxChunk[]): Record<string, ChannelPayload>
   return out;
 }
 
+/**
+ * A payload split across part files (`<name>-<nn>.1.aep`, `.2.aep`, ..., section 6.8): every part is a complete channel
+ * of its own (indices from 000 and its own END count, which is how lib/aeb-evidence.jsx writes them), so each part is
+ * read and validated separately and the texts are joined in part order. `parts` is in part order.
+ */
+export function readChannelParts(parts: RifxChunk[][]): Record<string, ChannelPayload> {
+  const out: Record<string, ChannelPayload> = {};
+  for (const chunks of parts) {
+    const one = readChannel(chunks);
+    for (const [name, p] of Object.entries(one)) {
+      const prev = out[name];
+      out[name] = prev ? { prefix: prev.prefix, name, count: prev.count + p.count, text: prev.text + p.text } : p;
+    }
+  }
+  return out;
+}
+
 const GRAD_COLORS = 'ADBE Vector Grad Colors';
 
 export interface GradientBlob {
@@ -194,6 +206,8 @@ export interface GradientBlob {
   layer: string | null;
   /** Index of the Grad Colors property within its layer, document order, 0 for the first paint. */
   indexInLayer: number;
+  /** Ordinal of the enclosing LIST(Layr) in document order (0 for the first layer of the file), -1 outside a layer. */
+  layerOrdinal: number;
   /** Byte offset of the tdmn chunk that owns the stream. */
   offset: number;
   /** True when the stream carries keyframe records (a human animated the gradient in AE). */
@@ -210,12 +224,14 @@ export function readGradients(chunks: RifxChunk[]): GradientBlob[] {
   let lastLayer: string | null = null;
   let inLayer = false;
   let perLayer = 0;
+  let layerOrdinal = -1;
   for (let i = 0; i < chunks.length; i++) {
     const c = chunks[i] as RifxChunk;
     if (c.id === 'LIST' && c.listType === 'Layr') {
       lastLayer = null;
       inLayer = true;
       perLayer = 0;
+      layerOrdinal++;
       continue;
     }
     if (c.id === 'Utf8' && c.parent === 'Layr' && inLayer && lastLayer === null) {
@@ -260,6 +276,7 @@ export function readGradients(chunks: RifxChunk[]): GradientBlob[] {
     out.push({
       layer: lastLayer,
       indexInLayer: perLayer++,
+      layerOrdinal: inLayer ? layerOrdinal : -1,
       offset: c.offset,
       keyed: keyCount > 0,
       keyCount,
@@ -331,8 +348,12 @@ export function parsePropMap(xml: string): GradientStops {
 export interface AepContents {
   /** Reassembled channel text per name (run, export, or a probe name). */
   chunks: Record<string, string>;
-  /** First Grad Colors stream per layer name; a static stream without a blob is the AE default (stops null). */
+  /** First Grad Colors stream per layer name; a static stream without a blob is the AE default (stops null). A convenience
+   * view: two layers with one name, or a layer with a gradient fill and a gradient stroke, need `paints`. */
   gradients: Record<string, { keyed: boolean; stops: GradientStops | null }>;
+  /** Every Grad Colors stream, keyed by `<layerOrdinal>:<indexInLayer>` (layer order in the file, paint order in the
+   * layer), so no stream is lost to a name collision; the 11.1 merge maps the ordinal to the identity token. */
+  paints: Record<string, { layer: string | null; keyed: boolean; stops: GradientStops | null }>;
 }
 
 /** readAep over bytes already in memory. */
@@ -342,11 +363,13 @@ export function readAepBuffer(buf: Buffer): AepContents {
   const chunks: Record<string, string> = {};
   for (const name of Object.keys(channel)) chunks[name] = (channel[name] as ChannelPayload).text;
   const gradients: Record<string, { keyed: boolean; stops: GradientStops | null }> = {};
+  const paints: AepContents['paints'] = {};
   for (const g of readGradients(chunkList)) {
-    if (g.layer === null || g.indexInLayer !== 0) continue;
+    if (g.layerOrdinal >= 0) paints[`${g.layerOrdinal}:${g.indexInLayer}`] = { layer: g.layer, keyed: g.keyed, stops: g.stops };
+    if (g.layer === null || g.indexInLayer !== 0 || gradients[g.layer] !== undefined) continue;
     gradients[g.layer] = { keyed: g.keyed, stops: g.stops };
   }
-  return { chunks, gradients };
+  return { chunks, gradients, paints };
 }
 
 /** The ae module contract (ARCHITECTURE section 4): channel payloads and gradient stops from a saved .aep. */

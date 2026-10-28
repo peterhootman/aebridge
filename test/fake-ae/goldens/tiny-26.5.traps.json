@@ -1,0 +1,78 @@
+{
+ "file-write-pref-off": "ERR ReferenceError: Permission denied (is Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network enabled?)",
+ "file-remove-pref-off": "ERR ReferenceError: Permission denied (is Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network enabled?)",
+ "folder-create-pref-off": "ERR ReferenceError: Permission denied (is Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network enabled?)",
+ "env": {
+  "json": "undefined",
+  "map": "undefined",
+  "keys": "undefined",
+  "version": "26.5x89"
+ },
+ "active-item-null": true,
+ "stale-reference": "ERR ReferenceError: Object is invalid",
+ "dash-hidden": "ERR Error: After Effects error: Can not “set value” with this property, because the property or a parent property is hidden.",
+ "dash-readback": [
+  8,
+  4,
+  2,
+  4,
+  7
+ ],
+ "grad-colors-no-value": "ERR Error: After Effects error: Can not get or set a value from this property (matchname is “ADBE Vector Grad Colors”). This property’s propertyValueType is PropertyValueType.NO_VALUE.",
+ "can-set-value-undefined": "undefined",
+ "new-layer-selected": true,
+ "command-inactive-comp": true,
+ "deselect-all-clears": true,
+ "layer-style-command": true,
+ "style-enabled-readonly": "ERR Error: After Effects error: Can not set “enabled” on a layer style; use the layer-style menu commands (9000..9008) with one layer selected.",
+ "ease-linear-to-bezier": true,
+ "ease-arity": "ERR Error: After Effects error: Unable to call “setTemporalEaseAtKey” because of parameter 2. Value array does not have 1 elements.",
+ "influence-range": "ERR Error: After Effects error: Unable to call “Constructor” because of parameter 2. Value 0 out of range 0.1 to 100.",
+ "setvalue-keyed": "ERR Error: After Effects error: Unable to call “setValue” because the property has keyframes. Use setValueAtTime or setValueAtKey.",
+ "key-readback": [
+  0,
+  15,
+  33.333
+ ],
+ "value-range": "ERR Error: After Effects error: Unable to call “setValue” because of parameter 1. Value 150 out of range 0 to 100.",
+ "roving-not-spatial": "ERR Error: After Effects error: This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).",
+ "position-third-element": 3,
+ "spatial-tangent-arity": "ERR Error: After Effects error: Unable to call “setSpatialTangentsAtKey” because of parameter 2. Value array does not have 3 elements.",
+ "spatial-negative-speed": 0,
+ "roving-first-key": false,
+ "roving-moves-key": 0.369,
+ "position-hidden-when-joined": "ERR Error: After Effects error: Can not “set value” with this property, because the property or a parent property is hidden.",
+ "separate-discards-eases": true,
+ "addboxtext-two-args": 12,
+ "box-text-centred": [
+  -100,
+  -30
+ ],
+ "newline-reads-cr": 13,
+ "leading-turns-autoleading-off": false,
+ "first-baseline-minimum-absolute": 20,
+ "text-document-hold-only": "ERR Error: After Effects error: Invalid interpolation type for this property.",
+ "font-substitute-same-run": true,
+ "text-setvalue-order": false,
+ "track-matte-disables-matte": false,
+ "track-matte-self": "ERR Error: After Effects error: Invalid parameters passed to setTrackMatte()",
+ "time-remap-two-keys": 2,
+ "preset-nothing-selected": [
+  1,
+  2,
+  "Shape Layer 2"
+ ],
+ "preset-layer-only": [
+  1,
+  2
+ ],
+ "preset-fill-leaf": "ERR Error: After Effects error: internal verification failure, sorry! {unexpected match name searched for in group}",
+ "preset-raw-template": "applied without an error",
+ "hide-shy-command-noop": [
+  true,
+  false
+ ],
+ "item-name-trim": "padded name",
+ "shape-tangent-lengths": "ERR Error: After Effects error: Unable to call “setValue” because of parameter 1. The Shape vertices, inTangents and outTangents arrays must have the same length.",
+ "save-frame-async": false
+}
