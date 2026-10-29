@@ -365,6 +365,62 @@ export function textReadbackItems(run: RunJson, build: BuildDoc): ItemList {
   return items;
 }
 
+/** The PostScript names the runtime may set for a FontRef (60-text AEB.fontCandidates, in its order). */
+export function fontRefCandidates(ref: BuildDoc['fonts'][number] | undefined): string[] {
+  const out: string[] = [];
+  const add = (v: unknown): void => {
+    if (typeof v === 'string' && v && !out.includes(v)) out.push(v);
+  };
+  if (!ref) return out;
+  for (const c of ref.resolved?.candidates ?? []) add(c);
+  add(ref.resolved?.psName);
+  add(ref.postScriptName);
+  if (ref.family) add(`${String(ref.family).replace(/\s+/g, '')}-${String(ref.style || 'Regular').replace(/\s+/g, '')}`);
+  return out;
+}
+
+/**
+ * The style readback of 60-text against the IR: for each span AE reported (the document's own characters and each run's
+ * range) the PostScript font must be one of its FontRef's candidates, the size within 0.01 pt, the fill within one level
+ * and the tracking within 0.5 (TEXT_STYLE_MISMATCH, error). Static text documents only (a keyed document is read at time
+ * 0 by the runtime, which need not be its first key); a substituted base font is FONT_SUBSTITUTED instead.
+ */
+export function textStyleItems(run: RunJson, build: BuildDoc): ItemList {
+  const items: ReportItem[] = [];
+  const text = buildTextLayers(build);
+  const fonts = new Map((build.fonts ?? []).map((f) => [f.id, f]));
+  for (const [token, rec] of Object.entries(run.layers)) {
+    const L = text.get(token);
+    if (!L || rec.failed || !Array.isArray(rec.style) || L.kind !== 'text' || !('k' in L.doc)) continue;
+    const d = L.doc.k;
+    const subst = !!rec.font && (rec.font.isSubstitute || rec.font.status === 'substitute' || rec.font.status === 'missing');
+    for (const span of rec.style) {
+      const r = (d.runs ?? []).find((x) => x.start === span.s);
+      const want = { font: r?.font ?? d.font, size: typeof r?.size === 'number' ? r.size : d.size, fill: r?.fill ?? d.fill ?? null, tracking: typeof r?.tracking === 'number' ? r.tracking : typeof d.tracking === 'number' ? d.tracking : 0 };
+      const diffs: string[] = [];
+      const cands = fontRefCandidates(fonts.get(want.font));
+      if (typeof span.font === 'string' && cands.length && !cands.includes(span.font) && !(subst && want.font === d.font)) diffs.push(`font ${span.font} where the IR asks for ${cands[0]}`);
+      if (typeof span.size === 'number' && typeof want.size === 'number' && Math.abs(span.size - want.size) > 0.01) diffs.push(`size ${span.size} where the IR asks for ${want.size}`);
+      if (Array.isArray(want.fill)) {
+        if (span.fill === null) diffs.push('no fill applied');
+        else if (Array.isArray(span.fill) && [0, 1, 2].some((k) => Math.abs(((span.fill as number[])[k] as number) - ((want.fill as number[])[k] as number)) > 1 / 255)) {
+          diffs.push(`fill ${span.fill.map((v) => Math.round(v * 255)).join(',')} where the IR asks for ${want.fill.map((v) => Math.round(v * 255)).join(',')}`);
+        }
+      }
+      if (typeof span.tracking === 'number' && Math.abs(span.tracking - want.tracking) > 0.5) diffs.push(`tracking ${span.tracking} where the IR asks for ${want.tracking}`);
+      if (diffs.length) {
+        items.push(
+          item('error', 'TEXT_STYLE_MISMATCH', `layer ${JSON.stringify(L.name)}, characters ${span.s} to ${span.e}${r ? ' (a run)' : ''}: After Effects resolved ${diffs.join('; ')}`, {
+            at: token,
+            data: { span, want: { ...want, font: cands[0] ?? want.font } },
+          }),
+        );
+      }
+    }
+  }
+  return items;
+}
+
 type ItemList = ReportItem[];
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -611,7 +667,7 @@ export function readEvidence(dir: string, opts: EvidenceOptions = {}): EvidenceR
   } else if (Object.values(run.layers).some((l) => typeof l.composedLineCount === 'number')) {
     items.push(item('warn', 'SNAPSHOT_MISSING', `no snapshot.json for build ${run.buildId || manifest?.buildId || '?'}; composedLineCount and baselineLocs are listed but not compared with the prediction`));
   }
-  if (snapshot?.build) items.push(...textReadbackItems(run, snapshot.build));
+  if (snapshot?.build) items.push(...textReadbackItems(run, snapshot.build), ...textStyleItems(run, snapshot.build));
   res.snapshot = snapshot && snapFile ? { file: snapFile, doc: snapshot } : null;
 
   // 5. a full export in the evidence: names and order per comp

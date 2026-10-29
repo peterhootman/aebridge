@@ -1,9 +1,9 @@
 // The Figma-to-preview half of the Phase 1 exit, on the captured MCP frames (test/fixtures/figma/mcp/) through the CLI:
 // import, validate (0 errors: every Figma-sourced layer's box within 0.5 px or explained by AABB_NODE_BOX), then a render
 // at 2x compared with Figma's own 2x export (test/fixtures/figma/screens/). Every main-comp layer must pass the 12.7
-// per-layer gate, every drawn leaf the geometric check, and the 16 px window gate must pass once the text is masked (text
-// rasterizes differently in Figma: sub-pixel glyph placement, heavier stems, a different Inter build), except where the
-// difference has a reported cause. UI Card "Button Glow" (6:56) passes since probe P10 measured effects.blurMultiplier
+// per-layer gate, every drawn shape leaf the geometric check, and the text the D1 gates (geometry and ink colour; text whose
+// installed face differs from Figma's may fail on its width only, and then keeps the window scored). Without Inter
+// installed (every CI runner) the text is masked as FONT_SUBSTITUTED and only the text assertions are skipped. UI Card "Button Glow" (6:56) passes since probe P10 measured effects.blurMultiplier
 // (1.53 on 26.5-mac; it failed the geometry at the AEUX default 4).
 // The UI Card export covers the card's drop shadow margin (424 x 584 at 1x, the frame at 32, 20): the compare crops it
 // from meta.source.renderBounds (COMPARE_REFERENCE_CROPPED). The card's rounded corners are clipped once by the `▨ UI Card corners` Stencil Alpha layer (FRAME_CORNERS_STENCIL), projected
@@ -50,6 +50,24 @@ function fontsMissing(doc: AeirProject): string | null {
   return missing.length ? `${missing.join(', ')} not installed on this machine (the preview masks the vendored fallback as FONT_SUBSTITUTED; the text gates measured here need the installed face)` : null;
 }
 
+/**
+ * The CLI exit status follows the compare: 0 when every gate passes; otherwise 1 with one COMPARE_FAILED that names no
+ * failing layer ratio and no failing shape leaf (only text whose face differs from Figma's, and the window it keeps scored).
+ */
+function assertExitFollowsGates(r: { code: number; stderr: string }, dir: string, out: string, res: CompareResult): void {
+  if (res.pass) {
+    assert.equal(r.code, 0, r.stderr);
+    return;
+  }
+  assert.equal(r.code, 1, r.stderr);
+  assert.match(r.stderr, /failed/);
+  const report = JSON.parse(readFileSync(path.join(dir, out, 'report.json'), 'utf8')) as { code: string; data?: { layers?: string[]; leaves?: string[]; text?: { id: string }[] } }[];
+  const failed = report.find((i) => i.code === 'COMPARE_FAILED');
+  assert.ok(failed, 'a failed gate is COMPARE_FAILED');
+  assert.deepEqual([failed.data?.layers, failed.data?.leaves], [[], []], `only text (and the window) may fail: ${JSON.stringify(failed.data)}`);
+  assert.ok((failed.data?.text ?? []).length > 0, 'a failing window here comes with the failing text that keeps it scored');
+}
+
 function failing(res: CompareResult): string[] {
   return res.layers.filter((l) => l.pass === false).map((l) => l.id);
 }
@@ -91,11 +109,10 @@ test('UI Card: imports, validates and matches Figma at 2x on every layer and eve
   const doc = await importAndValidate(dir, 'ui-card');
   // the raw export (render bounds, 848 x 1168 at 2x) is cropped to the frame by the compare itself
   const r = await run(['render', 'ui-card.aeir.json', '-o', 'r2', '--frames', '0', '--compare', path.join(SCREENS, 'ui-card@2x.png'), '--json'], dir);
-  // the window gate fails on Figma's text rasterization and the uncalibrated glow (below), so the command exits 1
-  // with COMPARE_FAILED: a failed gate is never an exit-0 'ok'
-  assert.equal(r.code, 1, r.stderr);
-  assert.match(r.stderr, /aeb render: failed/);
   const res = JSON.parse(readFileSync(path.join(dir, 'r2', 'compare.json'), 'utf8')) as CompareResult;
+  // the exit status follows the gates: 0 when the compare passes, else 1 with COMPARE_FAILED naming the cause, which may
+  // only be text (the installed face against Figma's) or the window those failing texts keep scored
+  assertExitFollowsGates(r, dir, 'r2', res);
   assert.equal(res.scale, 2, 'a 2x reference is compared against a 2x re-render, not a resample');
   assert.equal(res.resampled, false);
   assert.ok(r.stdout.includes('COMPARE_REFERENCE_CROPPED') || readFileSync(path.join(dir, 'r2', 'report.json'), 'utf8').includes('COMPARE_REFERENCE_CROPPED'));
@@ -130,31 +147,52 @@ test('UI Card: imports, validates and matches Figma at 2x on every layer and eve
   assert.ok((png.data[(2 * png.width + 2) * 4 + 3] as number) < 16, 'the corner pixel is transparent');
 });
 
+test('UI Card imported at --scale 2: the 2x render-bounds export is cropped to the frame and compared at the comp size (D4)', async () => {
+  const dir = tempDir('aeb-preview-');
+  const imp = await run(['import', 'figma', path.join(MCP, 'ui-card'), '--source', 'mcp', '--scale', '2', '-o', 'uc2.aeir.json'], dir);
+  assert.equal(imp.code, 0, imp.stderr);
+  const doc = JSON.parse(readFileSync(path.join(dir, 'uc2.aeir.json'), 'utf8')) as AeirProject;
+  assert.equal(doc.meta.pixelScale, 2);
+  // the export is 848 x 1168 (render bounds 424 x 584 at 2x); the comp 720 x 1040 holds the frame at 2 comp px per Figma px
+  const fit = referenceFit(new Uint8Array(readFileSync(path.join(SCREENS, 'ui-card@2x.png'))), doc, 720, 1040);
+  assert.deepEqual(fit, { k: 1, crop: { x: 64, y: 40, width: 720, height: 1040 } });
+  // a 1x export against the 2x comp is no fit (the reference is smaller than the comp): COMPARE_SIZE_MISMATCH, not a crop
+  assert.deepEqual(referenceFit(new Uint8Array(readFileSync(path.join(SCREENS, 'ui-card@1x.png'))), doc, 720, 1040), { k: 1 });
+  const r = await run(['render', 'uc2.aeir.json', '-o', 'r', '--frames', '0', '--compare', path.join(SCREENS, 'ui-card@2x.png')], dir);
+  const res = JSON.parse(readFileSync(path.join(dir, 'r', 'compare.json'), 'utf8')) as CompareResult;
+  assert.equal(res.scale, 1, 'the comp is already at the export scale: no re-render');
+  assert.equal(res.maxWindowDiff, 56, '28 x pixelScale');
+  assert.ok(readFileSync(path.join(dir, 'r', 'report.json'), 'utf8').includes('COMPARE_REFERENCE_CROPPED'));
+  assert.deepEqual(failing(res), [], JSON.stringify(res.layers.filter((l) => !l.pass)));
+  assert.deepEqual(geometryFailing(res), [], JSON.stringify((res.geometry ?? []).filter((g) => g.pass === false)));
+  assertExitFollowsGates(r, dir, 'r', res);
+});
+
 test('Feature Grid: imports, validates and matches Figma at 2x on every layer', async (t) => {
   const dir = tempDir('aeb-preview-');
   const imported = await importAndValidate(dir, 'feature-grid');
+  // without Inter installed (every CI runner) the text is masked as FONT_SUBSTITUTED: the layer, shape and window gates
+  // are still measured, only the text assertions are skipped
   const missing = fontsMissing(imported);
-  if (missing) {
-    t.skip(missing);
-    return;
-  }
+  if (missing) t.diagnostic(`text assertions skipped: ${missing}`);
   const r = await run(['render', 'feature-grid.aeir.json', '-o', 'r2', '--frames', '0', '--compare', path.join(SCREENS, 'feature-grid@2x.png')], dir);
-  // only the window gate fails (Figma's text rasterization, docs/dev-notes/phase1-requests-fix-round1.md item 5)
-  assert.equal(r.code, 1, r.stderr);
-  const report = JSON.parse(readFileSync(path.join(dir, 'r2', 'report.json'), 'utf8')) as { code: string; data?: { layers?: string[]; leaves?: string[] } }[];
-  const failed = report.find((i) => i.code === 'COMPARE_FAILED');
-  assert.deepEqual([failed?.data?.layers, failed?.data?.leaves], [[], []], 'no layer ratio and no shape geometry fails');
   const res = JSON.parse(readFileSync(path.join(dir, 'r2', 'compare.json'), 'utf8')) as CompareResult;
+  // the tile body 7:23 is 1.5 px wider in the preview (the installed Inter 4.1 against Figma's build), so it fails D1
+  // and keeps the window scored; no layer ratio and no shape leaf fails
+  assertExitFollowsGates(r, dir, 'r2', res);
   assert.equal(res.scale, 2);
   assert.equal(res.layers.length, 5);
   assert.ok(res.global < 0.01, `global ${res.global}`);
   assert.deepEqual(failing(res), [], JSON.stringify(res.layers.filter((l) => !l.pass)));
   // the tile body 7:23 keeps one line in the preview (the box is widened for Skottie, TEXT_REFLOW_RISK info)
   assert.deepEqual(geometryFailing(res), [], JSON.stringify((res.geometry ?? []).filter((g) => !g.pass)));
-  // D1: the text that fails differs from Figma only in width (Inter 4.1 is wider than Figma's Inter)
-  assert.ok(textFailingOnWidthOnly(res).length <= 1, JSON.stringify(res.text));
-  const fidelityMd = readFileSync(path.join(dir, 'r2', 'fidelity.md'), 'utf8');
-  assert.match(fidelityMd, /TEXT_REFLOW_RISK.*fig:7:23/);
+  if (!missing) {
+    // D1: the text that fails differs from Figma only in width (Inter 4.1 is wider than Figma's Inter)
+    assert.ok(textFailingOnWidthOnly(res).length <= 1, JSON.stringify(res.text));
+    assert.ok((res.text?.layers ?? []).filter((x) => x.pass === true).length >= 7, JSON.stringify(res.text));
+    const fidelityMd = readFileSync(path.join(dir, 'r2', 'fidelity.md'), 'utf8');
+    assert.match(fidelityMd, /TEXT_REFLOW_RISK.*fig:7:23/);
+  } else assert.ok((res.text?.layers ?? []).every((x) => x.pass === null), JSON.stringify(res.text));
   const doc = JSON.parse(readFileSync(path.join(dir, 'feature-grid.aeir.json'), 'utf8')) as AeirProject;
   const win = await windowWithTextMasked(doc, path.join(dir, 'feature-grid.aeir.json'), dir, path.join(SCREENS, 'feature-grid@2x.png'), 2, []);
   assert.ok(win.windowDiff <= win.maxWindowDiff, `window ${win.windowDiff}/${win.maxWindowDiff}`);
@@ -164,10 +202,7 @@ test('Motion: the card fades with its texts, and the resting frame matches Figma
   const dir = tempDir('aeb-preview-');
   const doc = await importAndValidate(dir, 'motion');
   const missing = fontsMissing(doc);
-  if (missing) {
-    t.skip(missing);
-    return;
-  }
+  if (missing) t.diagnostic(`text assertions skipped: ${missing}`);
   const card = doc.comps[0]?.layers.find((l) => l.id === 'fig:9:5');
   assert.ok(card && 'keys' in card.opacity, 'the OPACITY track is on the card precomp, so its texts fade with it');
   const prepared = await prepare(doc, path.join(dir, 'motion.aeir.json'), dir, { glyphs: true, stage: 'render' });
@@ -186,19 +221,26 @@ test('Motion: the card fades with its texts, and the resting frame matches Figma
   const rest = layers;
   const res = render.compare(ref, frames.find((f) => f.frame === last)?.png as Uint8Array, rest, masked, { threshold: 0.1, scale: 2, maxWindowDiff: 56 });
   assert.deepEqual(failing(res), [], JSON.stringify(res.layers.filter((l) => !l.pass)));
-  // the CLI does the same with --compare-frame last. With the rects on the card at rest (they sat on its shadow when
-  // they were taken at frame 0), two real differences are measured: the body text is 3 px wider in the preview (Inter
-  // 4.1 against Figma's Inter build, the font-version difference) and the card bg's shadow centroid sits 0.5 px off
-  // (its blur is the CALIBRATION_DEFAULT multiplier). Nothing else fails.
+  // the CLI does the same with --compare-frame last, with the rects on the card at rest (they sat on its shadow when they
+  // were taken at frame 0). No layer ratio and no shape leaf fails (the card bg's r24 shadow included); the one measured
+  // difference is the body text 9:7, wider in the preview: the installed Inter 4.001 lays this string out 1.6 px wider
+  // than Figma's absoluteRenderBounds (fontkit 189.92 px against 188.36), and AE draws it the same width as the preview
   const cli = await run(['render', 'motion.aeir.json', '-o', 'rl', '--frames', '0', '--compare', path.join(SCREENS, 'motion@2x.png'), '--compare-frame', 'last'], dir);
   const cres = JSON.parse(readFileSync(path.join(dir, 'rl', 'compare.json'), 'utf8')) as CompareResult;
-  const cardBg = doc.comps.find((c) => c.name === 'Motion Card')?.layers.find((l) => l.role === 'bg')?.id;
-  const known = new Set(['fig:9:7', cardBg]);
-  assert.ok(geometryFailing(cres).every((id) => known.has(id)), `${cli.stderr} ${JSON.stringify((cres.geometry ?? []).filter((g) => g.pass === false))}`);
-  // text is judged in CompareResult.text (D1): the body is the font-version case, its left, top and bottom edges on Figma's
-  const body = (cres.text?.layers ?? []).find((g) => g.id === 'fig:9:7');
-  assert.ok(body?.bbox && body.bbox[0] === 0 && body.bbox[1] === 0 && body.bbox[3] === 0, `the body text starts where Figma's does; only its width differs: ${JSON.stringify(body)}`);
-  assert.ok(textFailingOnWidthOnly(cres).every((id) => known.has(id)), JSON.stringify(cres.text));
+  if (missing) {
+    // with the text masked as whole rects (no Inter), the card bg's shadow centroid sits at the 0.5 px gate (-0.52 here):
+    // Skottie's Drop Shadow is softer than AE's (the open fidelity item of docs/dev-notes/phase1-closeout-ae.md), so only
+    // that leaf may fail, and nothing on a layer ratio
+    const cardBg = doc.comps.find((c) => c.name === 'Motion Card')?.layers.find((l) => l.role === 'bg')?.id;
+    assert.ok(geometryFailing(cres).every((id) => id === cardBg), JSON.stringify((cres.geometry ?? []).filter((g) => g.pass === false)));
+  } else {
+    assert.deepEqual(geometryFailing(cres), [], `${cli.stderr} ${JSON.stringify((cres.geometry ?? []).filter((g) => g.pass === false))}`);
+    assertExitFollowsGates(cli, dir, 'rl', cres);
+    // text is judged in CompareResult.text (D1): the body starts where Figma's does; only its width differs
+    const body = (cres.text?.layers ?? []).find((g) => g.id === 'fig:9:7');
+    assert.ok(body?.bbox && body.bbox[0] === 0 && body.bbox[1] === 0 && body.bbox[3] === 0, `the body text starts where Figma's does; only its width differs: ${JSON.stringify(body)}`);
+    assert.ok(textFailingOnWidthOnly(cres).every((id) => id === 'fig:9:7'), JSON.stringify(cres.text));
+  }
   assert.deepEqual(failing(cres), []);
   assert.match(cli.stdout, new RegExp(`compare frame ${last}:`));
   // frame 0 differs (the card and its texts are transparent, the badge is hidden): the compare is not vacuous
@@ -220,6 +262,7 @@ test('compare masks: substituted text nested in precomps is masked at its main-c
   // the name (6:19) lives in the Name Stack clip precomp inside the Header precomp; the badge label (6:10) in a rotated one
   for (const id of ['fig:6:19', 'fig:6:20', 'fig:6:13', 'fig:6:10', 'fig:6:52']) assert.ok(ids.includes(id), `${id} masked: ${ids.join(', ')}`);
   const name = masked.find((m) => m.layer === 'fig:6:19')?.rect;
-  // Figma: the name's box is at x 98, y 171 in the card (absoluteBoundingBox 298, 371 minus the frame's 200, 200)
-  assert.ok(name && Math.abs(name.x - 98) < 1 && Math.abs(name.y - 171) < 2, JSON.stringify(name));
+  // Figma: the name's box is at x 98, y 171 in the card (absoluteBoundingBox 298, 371 minus the frame's 200, 200); the
+  // mask is that box grown by 2 px (a substituted face's glyphs overshoot the line box)
+  assert.ok(name && Math.abs(name.x + 2 - 98) < 1 && Math.abs(name.y + 2 - 171) < 2 && Math.abs(name.width - 4 - 121) < 1, JSON.stringify(name));
 });

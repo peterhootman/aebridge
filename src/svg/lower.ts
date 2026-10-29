@@ -47,7 +47,13 @@ export interface LayerInfo {
   fillRule?: 'nonzero' | 'evenodd';
 }
 
-export interface Calib { blur: number; bgBlur: number; softness: number; keys: { blur: string; bgBlur: string; softness: string } }
+/** Effect multipliers with their calibration keys; `unmeasured` lists the keys that are defaults (calibration.assumed). */
+export interface Calib { blur: number; bgBlur: number; softness: number; keys: { blur: string; bgBlur: string; softness: string }; unmeasured?: string[] }
+
+/** Records a calibration key as assumed only when its value is a default, not a probe measurement (3.3). */
+function assume(ctx: LowerCtx, key: string): void {
+  if (!ctx.calib.unmeasured || ctx.calib.unmeasured.includes(key)) ctx.assumed.add(key);
+}
 
 export interface LowerCtx {
   p: ParsedSvg;
@@ -684,7 +690,7 @@ function applyFilter(ctx: LowerCtx, node: SceneNode, out: Layer[]): Layer[] {
       distance: { k: r3(Math.hypot(sh.dx, sh.dy) * s) },
       softness: { k: r3(2 * sh.sigma * s * ctx.calib.softness) },
     });
-    ctx.assumed.add(ctx.calib.keys.softness);
+    assume(ctx, ctx.calib.keys.softness);
     if (sh.spread) ctx.rep.add('loss', 'SVG_FILTER_UNSUPPORTED', `${node.xpath}: drop shadow spread ${r3(sh.spread * s)} px has no After Effects Drop Shadow equivalent`, node.xpath);
     if (sh.blend !== 'normal') ctx.rep.add('loss', 'SVG_FILTER_UNSUPPORTED', `${node.xpath}: drop shadow blend mode "${sh.blend}" is drawn NORMAL by the Drop Shadow effect`, node.xpath);
   });
@@ -704,7 +710,7 @@ function applyFilter(ctx: LowerCtx, node: SceneNode, out: Layer[]): Layer[] {
   });
   if (fr.layerBlur !== null && fr.layerBlur > 0) {
     effects.push({ kind: 'gaussianBlur', name: 'Gaussian Blur', blurriness: { k: r3(2 * fr.layerBlur * s * ctx.calib.blur) }, dimensions: 1, repeatEdge: false });
-    ctx.assumed.add(ctx.calib.keys.blur);
+    assume(ctx, ctx.calib.keys.blur);
   }
   const rs = out.filter(isRenderable);
   const needsPrecomp = (effects.length > 0 || styles.length > 0) && !(rs.length === 1 && !(rs[0] as Layer).matte);
@@ -759,7 +765,7 @@ function backgroundBlur(ctx: LowerCtx, node: SceneNode, out: Layer[], geometry: 
     return null;
   }
   const radius = 2 * sigma * s;
-  ctx.assumed.add(ctx.calib.keys.bgBlur);
+  assume(ctx, ctx.calib.keys.bgBlur);
   const id = svgId(`${node.xpath}#bgblur`);
   const local = geometry.map((g) => ({ paths: transformPaths(g.paths, localFromComp), rule: g.rule }));
   const e = pathsExtent(local.flatMap((g) => g.paths)) ?? { min: [0, 0] as Vec2, max: [1, 1] as Vec2 };

@@ -48,8 +48,10 @@ every warning the tools emit.
 
 ## Before trusting a build on a new After Effects version
 
-Run the probes `aeb probe run p01 p03 p04 p05 p06 p07 p08` on that machine and commit the results under
-`probes/results/<version>-<os>/` (26.5 on macOS is already measured). Without results, builds run in
+Run every probe marked DONE in `docs/ARCHITECTURE.md` section 16 on that machine (`aeb probe run p01 p02 p03 p04 p05
+p06 p07 p08 p10 p11 p12`, then `p13_blur_shadow p14_bgblur_alpha p15_bgblur_kernel` for the blur and shadow calibration P10,
+whose fitting and `calibration.json` steps section 16 lists) and commit the results under `probes/results/<version>-<os>/`
+(26.5 on macOS is already measured). Without results, builds run in
 conservative mode and mark calibrated features `needs-human`; `--strict-probes` refuses instead.
 
 ## Verification loop for any change

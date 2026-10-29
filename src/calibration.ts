@@ -6,7 +6,10 @@ import { createHash } from 'node:crypto';
 import table from '../calibration.json' with { type: 'json' };
 
 export type CalibrationTag = 'measured' | 'default';
-export type CalibrationBasis = 'run' | 'lookup' | 'inferred' | 'bound';
+// run: the number is what the probe ran or read; lookup: read from a table the probe produced; inferred and bound: derived
+// from a probe, not run as such (read as unmeasured); tuned: chosen within the probe's measurements by live builds against
+// a fixture where no single fitted value holds (read as measured; its note names the tuning and the held-out check)
+export type CalibrationBasis = 'run' | 'lookup' | 'inferred' | 'bound' | 'tuned';
 
 export interface CalibrationEntry {
   value: unknown;
@@ -76,12 +79,12 @@ export function targetKey(aeVersion: string | number, os: string): string {
 
 /**
  * Whether an entry counts as measured: tagged measured AND the number is what the probe ran or read ('run',
- * 'lookup', or no basis recorded). A measured-tag entry whose basis is 'inferred' or 'bound' (3.3: chunkBytes and
+ * 'lookup', or no basis recorded), or was tuned by live builds within what the probe measured ('tuned'). A measured-tag entry whose basis is 'inferred' or 'bound' (3.3: chunkBytes and
  * lineChars inferred from p08, evidenceMaxBytes and maxDepth bounds, the executeCommand preset rate inferred) keeps
  * its value for the target but reads as unmeasured, so 6.7's conservative-mode rule is not bypassed by it.
  */
 export function isMeasured(e: Pick<CalibrationEntry, 'tag' | 'basis'>): boolean {
-  return e.tag === 'measured' && (e.basis === undefined || e.basis === 'run' || e.basis === 'lookup');
+  return e.tag === 'measured' && (e.basis === undefined || e.basis === 'run' || e.basis === 'lookup' || e.basis === 'tuned');
 }
 
 /**

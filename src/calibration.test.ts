@@ -12,7 +12,7 @@ test('every entry is <name>@<target>, tagged, and every target name has a defaul
     assert.match(key, /^[a-zA-Z0-9.]+@(default|\d+\.\d+-(mac|win))$/, key);
     assert.ok(['measured', 'default'].includes(e.tag), key);
     if (e.tag === 'measured') {
-      assert.ok(e.basis && ['run', 'lookup', 'inferred', 'bound'].includes(e.basis), `${key} needs a basis`);
+      assert.ok(e.basis && ['run', 'lookup', 'inferred', 'bound', 'tuned'].includes(e.basis), `${key} needs a basis`);
       assert.ok(e.probe && e.source, `${key} needs probe and source`);
       assert.ok(!key.endsWith('@default'), `${key}: a default entry cannot be measured`);
     } else {
@@ -94,7 +94,8 @@ test('AEUX defaults are tagged default and never measured; P10 measured the 26.5
     const r = get(k, '26.5', 'mac');
     assert.equal(r.value, v, k);
     assert.equal(r.measured, true, k);
-    assert.equal(r.basis, 'run', k);
+    // the softness is tuned by live builds within p13's per-radius range, not a probe reading (its note says how)
+    assert.equal(r.basis, k === 'effects.shadowSoftnessMultiplier' ? 'tuned' : 'run', k);
   }
   for (const preset of ['GENTLE', 'QUICK', 'BOUNCY', 'SLOW']) {
     const r = get(`springs.${preset}`, '26.5', 'mac');
@@ -146,4 +147,28 @@ test('resolveAll covers every name and the digest is stable', () => {
   assert.equal(tableDigest(), tableDigest());
   const ref = calibrationRef(['effects.blurMultiplier', 'effects.blurMultiplier', 'effects.bgBlurMultiplier']);
   assert.deepEqual(ref, { file: 'calibration.json', sha256: tableDigest(), assumed: ['effects.bgBlurMultiplier', 'effects.blurMultiplier'] });
+});
+
+test('the P10 entries agree with the probe evidence they cite (probes/results/26.5-mac/p13_fit.json)', () => {
+  const fit = JSON.parse(readFileSync(new URL('probes/results/26.5-mac/p13_fit.json', ROOT), 'utf8')) as {
+    multipliers: Record<string, { value: number; per?: { multiplier: number }[] }>;
+    curves: Record<string, { sigmaPerValue: number }>;
+  };
+  const val = (k: string): number => get(k, '26.5', 'mac').value as number;
+  // within 1% of the fitter's value (rounded to two or four places in calibration.json)
+  for (const k of ['effects.blurMultiplier', 'effects.aeBlurSigmaFactor', 'styles.dropShadowSizeMultiplier']) {
+    const want = fit.multipliers[k]?.value as number;
+    assert.ok(Math.abs(val(k) - want) <= 0.01 * want, `${k}: calibration ${val(k)}, p13 ${want}`);
+  }
+  assert.ok(Math.abs(val('effects.aeBlurSigmaFactor') - (fit.curves.gaussianBlur?.sigmaPerValue as number)) < 1e-9);
+  // the inner shadow: Figma r8 maps to size 8.02 (1.0023)
+  assert.ok(Math.abs(val('styles.innerShadowSizeMultiplier') - (fit.multipliers['styles.innerShadowSizeMultiplier']?.value as number)) <= 0.01);
+  // the tuned softness lies within the probe's per-radius multipliers, stretched by the 3% the r24 gate needed past the
+  // largest of them (2.10); it is a stated exception, not a probe reading
+  const per = (fit.multipliers['effects.shadowSoftnessMultiplier']?.per ?? []).map((p) => p.multiplier);
+  assert.ok(per.length >= 4);
+  assert.ok(val('effects.shadowSoftnessMultiplier') >= Math.min(...per) && val('effects.shadowSoftnessMultiplier') <= 1.03 * Math.max(...per), `softness ${val('effects.shadowSoftnessMultiplier')} against ${per.join(', ')}`);
+  // the background blur is Gaussian Blur (Legacy), measured by p15 (REPORT.md section 14), not by p13's retired Gaussian
+  // Blur 2 group: its entry must cite p15
+  assert.match(String(CALIBRATION.entries['effects.bgBlurMultiplier@26.5-mac']?.probe ?? ''), /p15/);
 });

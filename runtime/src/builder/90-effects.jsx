@@ -12,8 +12,8 @@
 // (dropShadow/enabled, ...) reads enabled === true. A failed readback opens the comp in the viewer and retries
 // once (47-select); a second failure, or an unmeasured target, skips the style with LAYER_STYLE_SKIPPED and a
 // needs-human marker (the marker is left out with options.assumeDefaults). The values then go to the style's
-// children by matchName: color, opacity (the IR's 0..1 times styleShadowOpacityScale, percent by default until
-// P10), useGlobalAngle off so the local angle holds, localLightingAngle, distance, chokeMatte, blur. The style
+// children by matchName: color, opacity (the IR's 0..1 times styleShadowOpacityScale, percent, measured by P10 on
+// 26.5-mac), useGlobalAngle off so the local angle holds, localLightingAngle, distance, chokeMatte, blur. The style
 // blend name has no measured integer (P10) and is left at AE's default. Deselect All closes the protocol.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 

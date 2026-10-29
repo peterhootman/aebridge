@@ -124,6 +124,11 @@ test('evidence ingest --figma compares the AE frame with the export using the bu
   assert.equal(items.find((i) => i.code === 'LAYER_STYLE_SKIPPED')?.level, 'needs-human');
   assert.equal(r.code, 1, 'the error makes the ingest exit 1');
   assert.match(readFileSync(path.join(ev, 'summary.md'), 'utf8'), /Verdict: \d+ error\(s\), 1 needs-human/);
+  // --preview none: only the AE frame against the Figma export (the Phase 1 gate reads that compare alone)
+  const only = await run(['evidence', 'ingest', 'handoff/min-01', '--timeout', '0', '--preview', 'none', '--figma', 'preview/min/frames/frame-0000.png', '--json'], dir, env(dir));
+  const onlyItems = json<ReportItem[]>(only.stdout);
+  assert.deepEqual(onlyItems.filter((i) => i.code === 'EVIDENCE_FRAME_COMPARED').map((i) => (i.data as { against: string }).against), ['figma']);
+  assert.ok(!onlyItems.some((i) => i.code === 'EVIDENCE_PREVIEW_MISSING'));
 });
 
 test('aeb preview hands out a file URL that survives spaces in the path', async () => {

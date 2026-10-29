@@ -158,9 +158,12 @@ export function compBackground(doc: AeirProject): string {
 }
 
 /**
- * How a reference PNG maps onto the comp: `k` is the integer multiple to render at, `crop` the region of the reference
- * that is the comp (Figma exports cover the frame's render bounds, so a frame whose drop shadow or outside stroke spreads
- * past it exports larger, with the frame at (-renderBounds.x, -renderBounds.y)).
+ * How a reference PNG maps onto the comp: `k` is the integer multiple to render at (the render multiple: frame pixels per
+ * comp pixel), `crop` the region of the reference that is the comp. Figma exports cover the frame's render bounds, so a
+ * frame whose drop shadow or outside stroke spreads past it exports larger, with the frame at (-renderBounds.x,
+ * -renderBounds.y). `renderBounds` is in Figma px; the export's scale is its width over renderBounds.width (Figma px to
+ * export px), and the comp already holds `meta.pixelScale` comp px per Figma px, so the crop is the frame (comp size over
+ * pixelScale) at the export scale and the render multiple is the export scale over pixelScale (an integer, else no fit).
  */
 export function referenceFit(ref: Uint8Array, doc: AeirProject, compW: number, compH: number): { k: number; crop?: { x: number; y: number; width: number; height: number } } {
   const k = referenceMultiple(ref, compW, compH);
@@ -169,13 +172,18 @@ export function referenceFit(ref: Uint8Array, doc: AeirProject, compW: number, c
   const src = doc.meta.source;
   const rb = src.kind === 'figma' ? src.renderBounds : undefined;
   if (!rb || rb.width <= 0) return { k: 1 };
-  const kk = size.w / rb.width;
-  const m = Math.round(kk);
-  if (m < 1 || m > 8 || Math.abs(kk - m) > 1e-3 || Math.abs(size.h - rb.height * m) > 1.5) return { k: 1 };
+  const ps = doc.meta.pixelScale > 0 ? doc.meta.pixelScale : 1;
+  const exportScale = size.w / rb.width;
+  const m = Math.round(exportScale);
+  if (m < 1 || m > 8 || Math.abs(exportScale - m) > 1e-3 || Math.abs(size.h - rb.height * m) > 1.5) return { k: 1 };
+  const multiple = m / ps;
+  if (!Number.isInteger(multiple) || multiple < 1) return { k: 1 };
   const x = Math.round(-rb.x * m);
   const y = Math.round(-rb.y * m);
-  if (x < 0 || y < 0 || x + compW * m > size.w || y + compH * m > size.h) return { k: 1 };
-  return { k: m, crop: { x, y, width: compW * m, height: compH * m } };
+  const width = Math.round((compW / ps) * m);
+  const height = Math.round((compH / ps) * m);
+  if (x < 0 || y < 0 || x + width > size.w || y + height > size.h) return { k: 1 };
+  return { k: multiple, crop: { x, y, width, height } };
 }
 
 /**
@@ -248,6 +256,7 @@ export async function compareReference(
   const result = r.compare(ref, cand, layers, masked, {
     threshold: cmp.threshold,
     scale: fit.k,
+    pixelScale: doc.meta.pixelScale,
     maxWindowDiff: cmp.maxWindowDiff ?? 28 * doc.meta.pixelScale * fit.k,
     ...(cmp.layerRatio !== undefined ? { layerRatio: cmp.layerRatio } : {}),
     engine: cmp.engine,
@@ -300,8 +309,8 @@ export interface CompareRects {
   layers: { id: string; rect: Rect; gate?: boolean }[];
   /** The ignoreMask sources: substituted text, BACKEND_CANNOT_SHOW layers (owned pixels only), --ignore. */
   masked: { rect: Rect; code: string; layer?: string; holes?: Rect[] }[];
-  /** Every drawn leaf layer, nested ones mapped into the main comp, for the geometric check (text scored apart). */
-  leaves: { id: string; rect: Rect; text: boolean; gate?: boolean }[];
+  /** Every drawn leaf layer, nested ones mapped into the main comp, for the geometric check (text scored apart, against its fills). */
+  leaves: { id: string; rect: Rect; text: boolean; gate?: boolean; fills?: [number, number, number][] }[];
 }
 
 /**
@@ -355,7 +364,10 @@ export function compareRectsWith(shared: typeof import('../shared/index.ts'), do
         const flag = cannot.get(layer.id);
         const ungated = flag !== undefined && flag.level !== 'loss';
         if (ok && depth === 0) layers.push({ id: layer.id, rect, ...(ungated ? { gate: false } : {}) });
-        if (ok && prepared && usesSubstituted(layer, prepared.substituted)) masked.push({ rect, code: 'FONT_SUBSTITUTED', layer: layer.id });
+        // a substituted face sets other glyphs than the reference's, past the line box too (overshoot, a wider fallback):
+        // the mask is the text's rect grown by 2 px, the margin D1 measures text in
+        const grownText = { x: rect.x - 2, y: rect.y - 2, width: rect.width + 4, height: rect.height + 4 };
+        if (ok && prepared && usesSubstituted(layer, prepared.substituted)) masked.push({ rect: grownText, code: 'FONT_SUBSTITUTED', layer: layer.id });
         if (ok) rectOf.set(layer.id, rect);
         if (ok && flag && flag.level === 'loss') {
           // a see-through leaf above the blur (a glass panel's translucent fill) shows the blurred backdrop, which the
@@ -373,7 +385,7 @@ export function compareRectsWith(shared: typeof import('../shared/index.ts'), do
           } else masked.push({ rect, code: 'BACKEND_CANNOT_SHOW', layer: layer.id });
         }
         const extra = prepared?.maskLayers?.get(layer.id);
-        if (ok && extra && !masked.some((m) => m.layer === layer.id && m.code === extra)) masked.push({ rect, code: extra, layer: layer.id });
+        if (ok && extra && !masked.some((m) => m.layer === layer.id && m.code === extra)) masked.push({ rect: extra === 'FONT_SUBSTITUTED' && layer.kind === 'text' ? grownText : rect, code: extra, layer: layer.id });
         if (layer.kind === 'precomp') {
           let own: Mat;
           try {
@@ -385,8 +397,10 @@ export function compareRectsWith(shared: typeof import('../shared/index.ts'), do
           continue;
         }
         if (ok && layer.kind !== 'adjustment' && layer.kind !== 'null') {
-          leaves.push({ id: layer.id, rect, text: layer.kind === 'text', ...(ungated ? { gate: false } : {}) });
-          if (seeThrough(layer)) seeThroughIds.add(layer.id);
+          const fills = layer.kind === 'text' ? textFills(layer) : [];
+          leaves.push({ id: layer.id, rect, text: layer.kind === 'text', ...(ungated ? { gate: false } : {}), ...(fills.length ? { fills } : {}) });
+          // a text leaf is see-through between its glyphs (the backdrop shows there; D1 scores only glyph pixels as text)
+          if (layer.kind === 'text' || seeThrough(layer)) seeThroughIds.add(layer.id);
         }
       }
     };
@@ -399,6 +413,25 @@ export function compareRectsWith(shared: typeof import('../shared/index.ts'), do
   }
   if (ignore) masked.push({ rect: ignore, code: 'COMPARE_IGNORED' });
   return { layers, masked, leaves };
+}
+
+/**
+ * The fill colours of a text layer (0..1): its document's fill and every run's, distinct, from the static document or the
+ * first key. The compare reads text coverage against them (D1).
+ */
+export function textFills(layer: AeirProject['comps'][number]['layers'][number]): [number, number, number][] {
+  if (layer.kind !== 'text') return [];
+  const raw = layer.doc as unknown as { k?: unknown; keys?: { v?: unknown }[] };
+  const d = (raw && 'k' in raw ? raw.k : raw?.keys?.[0]?.v) as { fill?: number[] | null; runs?: { fill?: number[] | null }[] } | undefined;
+  const out: [number, number, number][] = [];
+  const add = (c: number[] | null | undefined): void => {
+    if (!Array.isArray(c) || c.length < 3) return;
+    const v: [number, number, number] = [c[0] as number, c[1] as number, c[2] as number];
+    if (!out.some((o) => o.every((x, i) => Math.abs(x - (v[i] as number)) < 1e-6))) out.push(v);
+  };
+  add(d?.fill);
+  for (const r of d?.runs ?? []) add(r.fill);
+  return out;
 }
 
 type Vec2 = [number, number];
@@ -768,10 +801,12 @@ export async function runVerify(ctx: CommandContext): Promise<CommandResult> {
 
 /**
  * The preview folder evidence ingest compares with: --preview, else ./preview when it holds rendered frames, else
- * preview/<bundle name without its -NN build number> (the folder the Figma workflow renders into).
+ * preview/<bundle name without its -NN build number> (the folder the Figma workflow renders into). `--preview none`
+ * skips the preview compare (the Phase 1 gate reads only the AE frame against the Figma export).
  */
 export function previewDirFor(ctx: CommandContext): string | null {
   const explicit = str(ctx, 'preview');
+  if (explicit === 'none') return null;
   if (explicit !== undefined) return resolvePath(ctx, explicit);
   const dflt = path.join(ctx.io.cwd, 'preview');
   if (existsSync(path.join(dflt, 'frames'))) return dflt;
@@ -902,7 +937,7 @@ export async function evidenceCompareHook(
           const res = r.compare(new Uint8Array(readFileSync(f.path)), new Uint8Array(readFileSync(cand)), rects.layers, rects.masked, {
             threshold: 0.1,
             scale: 1,
-            ...(doc ? { maxWindowDiff: 28 * doc.meta.pixelScale, background: compBackground(doc), leaves: rects.leaves, matte: { reference: compBackground(doc) } } : {}),
+            ...(doc ? { pixelScale: doc.meta.pixelScale, maxWindowDiff: 28 * doc.meta.pixelScale, background: compBackground(doc), leaves: rects.leaves, matte: { reference: compBackground(doc) } } : {}),
             ...(opts.textPixels ? { textPixels: true } : {}),
             outDir,
           });
@@ -974,6 +1009,7 @@ export function figmaCompareSync(
   const result = r.compare(ref, args.cand, layers, masked, {
     threshold: cmp.threshold,
     scale: 1,
+    pixelScale: doc.meta.pixelScale,
     maxWindowDiff: cmp.maxWindowDiff ?? 28 * doc.meta.pixelScale,
     ...(cmp.layerRatio !== undefined ? { layerRatio: cmp.layerRatio } : {}),
     engine: cmp.engine,

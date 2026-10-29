@@ -4,7 +4,7 @@
 // rasterizer would draw them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compare, compareReport, inkLines, TEXT_GATES } from './compare.ts';
+import { compare, compareReport, TEXT_GATES } from './compare.ts';
 import { blank, encodePng, type Bitmap } from './pixels.ts';
 
 const W = 160;
@@ -139,7 +139,108 @@ test('a masked or empty text leaf is not measured and never fails', () => {
   assert.match(compareReport(empty).find((i) => i.code === 'COMPARE_UNCHECKED')?.message ?? '', /0 of 1 text layer\(s\)/);
 });
 
-test('inkLines counts bands of strong ink, not the faint rows between tight lines', () => {
-  const b = textScene({ lines: 3 });
-  assert.equal(inkLines(b, new Uint8Array(W * H), [255, 255, 255], 28, 18, 100, 50), 3);
+test('the line bands count strong ink, not the faint rows between tight lines', () => {
+  const r = compare(encodePng(textScene({ lines: 3 })), encodePng(textScene({ lines: 3 })), layers, [], { threshold: 0.1, scale: 1, leaves: [{ id: 'label', rect: { x: 28, y: 18, width: 100, height: 50 }, text: true }] });
+  assert.deepEqual(verdict(r).lines, [3, 3]);
+});
+
+// ---- the backdrop under text (a gradient, stripes), the colour condition and neighbouring text
+
+type RGB = [number, number, number];
+
+/** A backdrop painted per pixel, then glyphs (the textScene shapes) in `ink` (or per glyph from `inkAt`). */
+function scene(o: { back: (x: number, y: number) => RGB; ink?: RGB; inkAt?: (g: number) => RGB; glyphs?: boolean; dx?: number; top?: number }): Bitmap {
+  const b = blank(W, H, [255, 255, 255, 255]);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const c = o.back(x, y);
+      b.data.set([c[0], c[1], c[2], 255], (y * W + x) * 4);
+    }
+  }
+  if (o.glyphs === false) return b;
+  for (let g = 0; g < 12; g++) {
+    const ink = o.inkAt ? o.inkAt(g) : (o.ink ?? [255, 255, 255]);
+    const x = 30 + g * 8 + (o.dx ?? 0);
+    const y = o.top ?? 20;
+    paint(b, x, y, x + 1.4, y + 9, ink);
+    paint(b, x, y + 4, x + 4.5, y + 5.3, ink);
+    paint(b, x + 3.6, y + 3, x + 4.9, y + 9, ink);
+  }
+  return b;
+}
+const gradient = (x: number): RGB => [Math.round(60 + x * 0.6), Math.round(40 + x * 0.3), Math.round(200 - x * 0.4)];
+const WHITE: RGB = [255, 255, 255];
+const textRun = (ref: Bitmap, cand: Bitmap, fills: RGB[] = [WHITE], rect = RECT) =>
+  compare(encodePng(ref), encodePng(cand), layers, [], { threshold: 0.1, scale: 1, leaves: [{ id: 'label', rect, text: true, fills: fills.map((c) => c.map((v) => v / 255) as RGB) }] });
+
+test('white text on a gradient: only the glyphs leave the scores, so a tinted backdrop inside the text box fails', () => {
+  const back = (x: number): RGB => gradient(x);
+  const ok = textRun(scene({ back }), scene({ back, dx: 0.3 }));
+  const t = verdict(ok);
+  assert.equal(t.pass, true, JSON.stringify(t));
+  assert.equal(ok.pass, true, JSON.stringify({ w: ok.windowDiff }));
+  // the glyph pixels only: the 104 x 38 grown box is far from fully excluded
+  assert.ok(t.excluded > 0 && t.excluded < 0.6 * 104 * 38, `excluded ${t.excluded}`);
+  // a backdrop rect inside the text box blended 20 percent toward white (toward the text's own fill, so it reads as faint
+  // ink) or 30 percent toward a green (off the backdrop-to-fill segment, so it stays scored as backdrop)
+  for (const [toward, f] of [[WHITE, 0.2], [[0, 160, 0], 0.3]] as [RGB, number][]) {
+    const tinted = (x: number, y: number): RGB => {
+      const c = gradient(x);
+      return x >= 34 && x < 120 && y >= 18 && y < 32 ? (c.map((v, k) => Math.round(v * (1 - f) + (toward[k] as number) * f)) as RGB) : c;
+    };
+    const bad = textRun(scene({ back }), scene({ back: tinted }));
+    assert.equal(bad.pass, false, `tinted toward ${toward}: ${JSON.stringify({ w: bad.windowDiff, t: verdict(bad), l: bad.layers[0] })}`);
+  }
+});
+
+test('text missing over a striped backdrop fails (the stripes are backdrop, not ink)', () => {
+  const back = (x: number): RGB => (Math.floor(x / 8) % 2 ? [60, 60, 60] : [200, 200, 200]);
+  const r = textRun(scene({ back, ink: [0, 0, 200] }), scene({ back, glyphs: false }), [[0, 0, 200]]);
+  assert.equal(verdict(r).pass, false, JSON.stringify(verdict(r)));
+  assert.equal(r.pass, false);
+  // the same text present in both passes
+  const same = textRun(scene({ back, ink: [0, 0, 200] }), scene({ back, ink: [0, 0, 200], dx: 0.25 }), [[0, 0, 200]]);
+  assert.equal(verdict(same).pass, true, JSON.stringify(verdict(same)));
+});
+
+test('the colour condition: a recoloured text and a lost run colour fail with COMPARE_TEXT_COLOR', () => {
+  const back = (): RGB => [255, 255, 255];
+  const dark: RGB = [22, 19, 31];
+  const red = textRun(scene({ back, ink: dark }), scene({ back, ink: [200, 30, 30] }), [dark]);
+  const t = verdict(red);
+  assert.equal(t.pass, false, JSON.stringify(t));
+  assert.equal(t.colorFail, true);
+  assert.ok(compareReport(red).some((i) => i.code === 'COMPARE_TEXT_COLOR' && i.at === 'label'));
+  // two runs (the first six glyphs purple, the rest gray); the candidate draws the purple run gray
+  const purple: RGB = [109, 74, 255];
+  const gray: RGB = [107, 104, 128];
+  const runs = (g: number): RGB => (g < 6 ? purple : gray);
+  const lost = textRun(scene({ back, inkAt: runs }), scene({ back, ink: gray }), [purple, gray]);
+  assert.equal(verdict(lost).pass, false, JSON.stringify(verdict(lost)));
+  assert.match(verdict(lost).note ?? '', /no ink in fill #6d4aff/);
+  // the right colours pass, with each fill's core measured
+  const right = textRun(scene({ back, inkAt: runs }), scene({ back, inkAt: runs, dx: 0.2 }), [purple, gray]);
+  assert.equal(verdict(right).pass, true, JSON.stringify(verdict(right)));
+  assert.deepEqual(verdict(right).colors?.map((c) => c.diff !== null && c.diff <= TEXT_GATES.color), [true, true]);
+});
+
+test('a neighbouring text whose glyphs reach into this leaf\'s box is not counted as a second line', () => {
+  // glyphs at y 20..29 (this leaf, rect 18..33) and a second text at y 31..40 (rect 30..44): the overlap rows 30..33 hold
+  // the neighbour's glyph tops
+  const back = (): RGB => [255, 255, 255];
+  const both = (dx: number): Bitmap => {
+    const b = scene({ back, ink: [30, 30, 40], dx });
+    const n = scene({ back, ink: [30, 30, 40], dx, top: 31 });
+    for (let y = 30; y < H; y++) b.data.set(n.data.subarray(y * W * 4, (y + 1) * W * 4), y * W * 4);
+    return b;
+  };
+  const r = compare(encodePng(both(0)), encodePng(both(0.3)), layers, [], {
+    threshold: 0.1,
+    scale: 1,
+    leaves: [
+      { id: 'top', rect: { x: 28, y: 18, width: 100, height: 16 }, text: true },
+      { id: 'below', rect: { x: 28, y: 30, width: 100, height: 14 }, text: true },
+    ],
+  });
+  for (const t of r.text?.layers ?? []) assert.deepEqual(t.lines, [1, 1], JSON.stringify(t));
 });

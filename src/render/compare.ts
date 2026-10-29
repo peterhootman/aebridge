@@ -11,10 +11,13 @@
 // each rect times scale (diffPixels, ratio over unmasked pixels, diffBBox, pass at layerRatio 0.02); outputs.
 //
 // Text is gated geometrically before any pixel score (decision D1): Figma, Skia and After Effects rasterize glyphs
-// differently, so pixel-identical 1x text is impossible. Each text leaf is judged on its ink bounding box (TEXT_GATES.bbox
-// comp px per edge), its ink-weighted centroid (TEXT_GATES.centroid) and its line count (ink bands, equal in both
-// images); a text leaf that passes has its ink taken out of the scoring mask, so the per-layer ratio, the global score
-// and the window gate see only what is not glyph rasterization. A text leaf that fails keeps its pixels and fails.
+// differently, so pixel-identical 1x text is impossible. Ink is coverage toward the text's fills over a backdrop estimated
+// per pixel from the reference (the glyphs inpainted), so a gradient or glass backdrop is not ink. Each text leaf is judged
+// on its ink bounding box (TEXT_GATES.bbox comp px per edge), its footprint centroid (TEXT_GATES.centroid), its line count
+// (ink bands, equal in both images) and each fill's ink-core colour (TEXT_GATES.color levels); a text leaf that passes has
+// its glyph pixels (only those) taken out of the scoring mask, so the per-layer ratio, the global score and the window gate
+// see only what is not glyph rasterization, the backdrop inside the text box included. A text leaf that fails keeps its
+// pixels and fails.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -135,6 +138,8 @@ export function compare(
   const maxWindowDiff = opts.maxWindowDiff ?? DEFAULT_MAX_WINDOW_DIFF * scale;
   const layerRatio = opts.layerRatio ?? DEFAULT_LAYER_RATIO;
   const engine = opts.engine ?? 'pixelmatch';
+  // the geometric gates are in source px (comp px over meta.pixelScale): D1's 1 px at 1x is 2 comp px in a --scale 2 comp
+  const unit = opts.pixelScale && opts.pixelScale > 0 ? opts.pixelScale : 1;
   const bg = toRgb(opts.background, [255, 255, 255]);
 
   let refRaw = decode(a, 'reference');
@@ -190,11 +195,25 @@ export function compare(
   const scoring = new Uint8Array(ignore);
   let text: CompareResult['text'];
   const textLeaves = (opts.leaves ?? []).filter((l) => l.text);
+  // the glyph pixels of every text leaf (passing or not): the shape leaves are measured without them
+  const glyphs = new Uint8Array(ignore.length);
   if (textLeaves.length > 0) {
     text = {
-      gates: { bbox: TEXT_GATES.bbox, centroid: TEXT_GATES.centroid, lines: 'equal', ...(opts.textPixels ? { pixelsScored: true } : {}) },
+      gates: { bbox: TEXT_GATES.bbox, centroid: TEXT_GATES.centroid, lines: 'equal', color: TEXT_GATES.color, ...(opts.textPixels ? { pixelsScored: true } : {}) },
       // --text-pixels keeps the passing text in the scores: the verdicts mark a throwaway copy instead
-      layers: textLeaves.map((leaf) => textVerdict(ref, cand, ignore, opts.textPixels ? new Uint8Array(ignore.length) : scoring, leaf, scale)),
+      layers: textLeaves.map((leaf) =>
+        textVerdict(
+          ref,
+          cand,
+          ignore,
+          opts.textPixels ? new Uint8Array(ignore.length) : scoring,
+          leaf,
+          scale,
+          textLeaves.filter((o) => o !== leaf).map((o) => o.rect),
+          glyphs,
+          unit,
+        ),
+      ),
     };
   }
 
@@ -272,15 +291,13 @@ export function compare(
 
   let geometry: CompareResult['geometry'];
   if (opts.leaves) {
-    // text is judged apart (`text` above): shape leaves are measured with every text leaf's rect masked, so a reflow or a
-    // font difference cannot move a shape's ink, and a shape defect is not hidden behind a failing text layer
+    // text is judged apart (`text` above): shape leaves are measured with every text leaf's glyph pixels masked (only
+    // those, so the backdrop inside a text box still counts for the shape under it), so a reflow or a font difference
+    // cannot move a shape's ink, and a shape defect is not hidden behind a failing text layer
     const shapeIgnore = new Uint8Array(ignore);
-    for (const t of textLeaves) {
-      const [x, y, tw, th] = scaleRect(t.rect, scale, w, h);
-      for (let yy = y; yy < y + th; yy++) shapeIgnore.fill(255, yy * w + x, yy * w + x + tw);
-    }
+    for (let i = 0; i < glyphs.length; i++) if (glyphs[i]) shapeIgnore[i] = 255;
     geometry = opts.leaves.filter((l) => !l.text).map((leaf) => {
-      const g = leafGeometry(ref, cand, shapeIgnore, leaf, scale);
+      const g = leafGeometry(ref, cand, shapeIgnore, leaf, scale, unit);
       if (leaf.gate === false && g.pass !== null) return { ...g, pass: null, note: `measured, not gated: the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)${g.pass ? '' : '; it would fail the gate'}` };
       return g;
     });
@@ -311,10 +328,12 @@ export function compare(
 }
 
 /**
- * Text gates (decision D1, comp pixels): every ink-bbox edge within 1 px (2 frame px at 2x), the ink-weighted centroid
- * within 0.75 px on each axis, and the same number of lines in both images.
+ * Text gates (decision D1, comp pixels): every ink-bbox edge within 1 px (2 frame px at 2x), the ink footprint's centroid
+ * within 0.75 px on each axis, and the same number of lines in both images; plus the colour condition: each fill's ink
+ * core within `color` levels (worst channel, 0..255) of the reference's. AE against Figma measures 2 to 12 levels on the
+ * Phase 1 frames (the 12 is UI Card 6:52, stem thickness at 12 px Medium), so 16 passes them and fails a recoloured text.
  */
-export const TEXT_GATES = { bbox: 1, centroid: 0.75 } as const;
+export const TEXT_GATES = { bbox: 1, centroid: 0.75, color: 16 } as const;
 /** Leaf gates (comp pixels): ink-weighted centroid and each ink edge; `text` mirrors TEXT_GATES for older readers. */
 export const GEOMETRY_GATES = { shape: { centroid: 0.5, edge: 1 }, text: { centroid: TEXT_GATES.centroid, edge: TEXT_GATES.bbox } } as const;
 const INK = 0.1;
@@ -437,8 +456,8 @@ function inkOf(img: Bitmap, ignore: Uint8Array, bg: [number, number, number], x:
  * The geometric check of one leaf: the leaf's rect grown by 2 comp pixels (so its edges are inside), the colour around
  * it taken from the reference, and the ink bbox and ink-weighted centroid of both images against that colour.
  */
-export function leafGeometry(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, leaf: { id: string; rect: Rect; text: boolean }, scale: number): NonNullable<CompareResult['geometry']>[number] {
-  const grow = 2;
+export function leafGeometry(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, leaf: { id: string; rect: Rect; text: boolean }, scale: number, unit = 1): NonNullable<CompareResult['geometry']>[number] {
+  const grow = 2 * unit;
   const [x, y, w, h] = scaleRect({ x: leaf.rect.x - grow, y: leaf.rect.y - grow, width: leaf.rect.width + 2 * grow, height: leaf.rect.height + 2 * grow }, scale, ref.width, ref.height);
   const out = { id: leaf.id, text: leaf.text, centroid: null as [number, number] | null, edges: null as [number, number, number, number] | null, pass: true } as NonNullable<CompareResult['geometry']>[number];
   // unmeasured leaves are pass null (COMPARE_UNCHECKED lists them), never a silent pass
@@ -457,108 +476,475 @@ export function leafGeometry(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, leaf
   if (a.bbox && b.bbox) out.edges = [0, 1, 2, 3].map((k) => r3((((b.bbox as number[])[k] as number) - ((a.bbox as number[])[k] as number)) / scale)) as [number, number, number, number];
   if (!a.bbox !== !b.bbox) return { ...out, pass: false, note: a.bbox ? 'the candidate draws no ink where the reference does' : 'the candidate draws ink where the reference has none' };
   // the edge gate allows one frame pixel of quantization on top of the comp-pixel gate
-  const edgeGate = gates.edge + 1 / scale;
-  const cOk = !out.centroid || (Math.abs(out.centroid[0]) <= gates.centroid && Math.abs(out.centroid[1]) <= gates.centroid);
+  const edgeGate = gates.edge * unit + 1 / scale;
+  const cOk = !out.centroid || (Math.abs(out.centroid[0]) <= gates.centroid * unit && Math.abs(out.centroid[1]) <= gates.centroid * unit);
   const eOk = !out.edges || out.edges.every((d) => Math.abs(d) <= edgeGate);
   // a symmetric grow or shrink moves both edges of an axis the same way, so neither edge alone nor the centroid sees
   // it: the sub-pixel ink span (coverage-weighted, so anti-aliasing at both edges does not add up to a whole pixel) is
   // held to the comp-pixel edge gate without the quantization pixel
   const spans = a.span && b.span ? [r3((b.span[0] - a.span[0]) / scale), r3((b.span[1] - a.span[1]) / scale)] : [];
-  const sOk = spans.every((d) => Math.abs(d) <= gates.edge + 1e-9);
+  const sOk = spans.every((d) => Math.abs(d) <= gates.edge * unit + 1e-9);
   out.pass = cOk && eOk && sOk;
   if (!sOk) out.note = `ink span changed by ${spans.map((d) => r3(d)).join(', ')} px (width, height)`;
   return out;
 }
 
-/** The number of lines in a rect: runs of rows whose strongest ink reaches LINE_ROW of the rect's strongest ink. */
-export function inkLines(img: Bitmap, ignore: Uint8Array, bg: [number, number, number], x: number, y: number, w: number, h: number): number {
-  const rowMax = new Float64Array(h);
-  let dMax = 0;
-  for (let yy = y; yy < y + h; yy++) {
-    for (let xx = x; xx < x + w; xx++) {
-      const i = yy * img.width + xx;
-      if (ignore[i]) continue;
-      const o = i * 4;
-      const d = Math.max(Math.abs((img.data[o] as number) - bg[0]), Math.abs((img.data[o + 1] as number) - bg[1]), Math.abs((img.data[o + 2] as number) - bg[2])) / 255;
-      if (d > (rowMax[yy - y] as number)) rowMax[yy - y] = d;
-      if (d > dMax) dMax = d;
-    }
-  }
-  if (dMax <= INK) return 0;
-  const on = Math.max(INK, LINE_ROW * dMax);
-  let lines = 0;
-  let inLine = false;
-  for (let k = 0; k < h; k++) {
-    const inked = (rowMax[k] as number) >= on;
-    if (inked && !inLine) lines++;
-    inLine = inked;
-  }
-  return lines;
-}
-
 type TextRow = NonNullable<CompareResult['text']>['layers'][number];
 
+/** A text leaf as the compare reads it: `fills` are the text's fill colours (the document's and each run's, 0..1). */
+export interface TextLeaf {
+  id: string;
+  rect: Rect;
+  gate?: boolean;
+  fills?: [number, number, number][];
+}
+
+// Text ink is measured as coverage, not as distance from the colour around the rect: every pixel is read as a blend of
+// the backdrop under it and one of the text's fills, c = B + a x (F - B). B is estimated per pixel from the reference
+// (the glyph pixels inpainted from the backdrop around them), so a gradient, a blurred glass panel or an image behind the
+// text is not ink, and a defect in that backdrop stays scored.
+/** Coverage above which a pixel counts for the ink bbox and the line bands. */
+const TEXT_INK = 0.15;
+/** Coverage below which a pixel is noise (not in the centroids). */
+const TEXT_FLOOR = 0.04;
+/** Coverage of a glyph core: these pixels, grown by round(scale), are what a passing text takes out of the pixel scores. */
+const TEXT_CORE = 0.25;
+/** A pixel farther than this (share of 255, worst channel) from the backdrop-to-fill segment is not a blend of the two. */
+const TEXT_RESIDUAL = 0.1;
+/** Below this contrast between a fill and the backdrop (share of 255, worst channel) coverage cannot be read. */
+const TEXT_CONTRAST = 0.12;
+/** The colour core of a fill: its pixels at this share or more of that fill's strongest distance from the backdrop. */
+const TEXT_COLOR_CORE = 0.85;
+
+interface TextField {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** 1 where the pixel is measured: not masked. */
+  mine: Uint8Array;
+  /** The backdrop estimate per pixel (r, g, b, 0..255). */
+  back: Float32Array;
+  fills: [number, number, number][];
+  /** Share of the region's border that reads as glyph ink: the backdrop is inpainted from that border, so it must show. */
+  covered: number;
+  /** Median contrast between the backdrop and the nearest fill over the inpainted pixels (share of 255). */
+  contrast: number;
+}
+
+interface Coverage {
+  a: Float32Array; // coverage 0..1 per region pixel
+  res: Float32Array; // residual off the backdrop-to-fill segment, share of 255
+  k: Int8Array; // the fill it blends toward, -1 when no fill has contrast
+}
+
+const px = (img: Bitmap, i: number): [number, number, number] => [img.data[i * 4] as number, img.data[i * 4 + 1] as number, img.data[i * 4 + 2] as number];
+
+/** Coverage, residual and fill of one colour `c` over backdrop `b` against the fills. */
+function blendOf(c: [number, number, number], b: [number, number, number], fills: [number, number, number][]): { a: number; res: number; k: number } {
+  let best = { a: 0, res: Infinity, k: -1 };
+  for (let k = 0; k < fills.length; k++) {
+    const f = fills[k] as [number, number, number];
+    const v0 = f[0] - b[0];
+    const v1 = f[1] - b[1];
+    const v2 = f[2] - b[2];
+    if (Math.max(Math.abs(v0), Math.abs(v1), Math.abs(v2)) < TEXT_CONTRAST * 255) continue;
+    const l2 = v0 * v0 + v1 * v1 + v2 * v2;
+    const a = Math.max(0, Math.min(1, ((c[0] - b[0]) * v0 + (c[1] - b[1]) * v1 + (c[2] - b[2]) * v2) / l2));
+    const res = Math.max(Math.abs(c[0] - (b[0] + a * v0)), Math.abs(c[1] - (b[1] + a * v1)), Math.abs(c[2] - (b[2] + a * v2))) / 255;
+    if (res < best.res - 1e-9 || (Math.abs(res - best.res) <= 1e-9 && a > best.a)) best = { a, res, k };
+  }
+  return best.k < 0 ? { a: 0, res: 0, k: -1 } : best;
+}
+
 /**
- * The D1 verdict of one text leaf (ink bbox, ink centroid, line count against TEXT_GATES), measured like a shape leaf (the
- * rect grown by 2 comp pixels, the colour around it from the reference, `ignore` holding only the real masks). When the
- * measurement is within the gates (gated or not), the ink of both images inside the rect, grown by round(scale) frame
- * pixels for the anti-aliased fringe, is set in `scoring`, so no pixel score sees glyph rasterization.
+ * Which inked pixels of one image belong to this text leaf: the 8-connected components of its coverage (over TEXT_FLOOR,
+ * so a glyph keeps its fringe), each given to this leaf unless a neighbouring text leaf's rect holds more of it (a glyph
+ * of the label below whose top reaches into this leaf's line box is the label's).
  */
-export function textVerdict(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scoring: Uint8Array, leaf: { id: string; rect: Rect; gate?: boolean }, scale: number): TextRow {
-  const grow = 2;
-  const [x, y, w, h] = scaleRect({ x: leaf.rect.x - grow, y: leaf.rect.y - grow, width: leaf.rect.width + 2 * grow, height: leaf.rect.height + 2 * grow }, scale, ref.width, ref.height);
-  const out: TextRow = { id: leaf.id, lines: null, bbox: null, centroid: null, pass: null, excluded: 0 };
-  if (w < 3 || h < 3) return { ...out, note: 'outside the frame' };
-  if (w * h > 0.5 * ref.width * ref.height) return { ...out, note: 'covers most of the frame' };
-  let open = 0;
-  for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (!ignore[yy * ref.width + xx]) open++;
-  if (open < 0.5 * w * h) return { ...out, note: 'mostly masked' };
-  const bg = ringColor(ref, x, y, w, h);
-  const a = inkOf(ref, ignore, bg, x, y, w, h);
-  const b = inkOf(cand, ignore, bg, x, y, w, h);
-  const r3 = (v: number): number => Math.round(v * 1000) / 1000;
-  out.lines = [inkLines(ref, ignore, bg, x, y, w, h), inkLines(cand, ignore, bg, x, y, w, h)];
-  // the gated centroid is the footprint's (glyph placement), not the ink mass's: renderers draw stems with different
-  // weight, and in a text of several runs (Bold beside Regular) a heavier Regular run pulls the mass centroid toward it
-  // with no glyph moved (UI Card 6:20 in AE: 1.35 px). The mass centroid is kept for reading.
-  if (a.footprint && b.footprint) out.centroid = [r3((b.footprint[0] - a.footprint[0]) / scale), r3((b.footprint[1] - a.footprint[1]) / scale)];
-  if (a.centroid && b.centroid) out.massCentroid = [r3((b.centroid[0] - a.centroid[0]) / scale), r3((b.centroid[1] - a.centroid[1]) / scale)];
-  if (a.bbox && b.bbox) out.bbox = [0, 1, 2, 3].map((k) => r3((((b.bbox as number[])[k] as number) - ((a.bbox as number[])[k] as number)) / scale)) as [number, number, number, number];
-  const why: string[] = [];
-  if (!a.bbox && !b.bbox) return { ...out, note: 'no ink in either image' };
-  if (!a.bbox || !b.bbox) why.push(a.bbox ? 'the candidate draws no ink where the reference does' : 'the candidate draws ink where the reference has none');
-  if (out.bbox && !out.bbox.every((d) => Math.abs(d) <= TEXT_GATES.bbox + 1e-9)) why.push(`ink bbox moved ${out.bbox.join(', ')} px (left, top, right, bottom; gate ${TEXT_GATES.bbox} px)`);
-  if (out.centroid && !out.centroid.every((d) => Math.abs(d) <= TEXT_GATES.centroid + 1e-9)) why.push(`ink centroid moved ${out.centroid.join(', ')} px (gate ${TEXT_GATES.centroid} px)`);
-  if (out.lines[0] !== out.lines[1]) why.push(`${out.lines[1]} line(s) drawn where the reference has ${out.lines[0]}`);
-  const ok = why.length === 0;
-  if (ok) out.excluded = excludeInk(ref, cand, ignore, scoring, bg, x, y, w, h, Math.max(1, Math.round(scale)));
-  if (leaf.gate === false) return { ...out, pass: null, note: `measured, not gated: the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)${ok ? '' : `; it would fail: ${why.join('; ')}`}` };
-  out.pass = ok;
-  if (!ok) out.note = why.join('; ');
+function ownedInk(f: TextField, cov: Coverage, own: IntRect, others: IntRect[]): Uint8Array {
+  const n = f.w * f.h;
+  const out = new Uint8Array(n);
+  const seen = new Uint8Array(n);
+  const stack: number[] = [];
+  const inside = (r: IntRect, i: number): boolean => {
+    const xx = f.x + (i % f.w);
+    const yy = f.y + Math.floor(i / f.w);
+    return xx >= r[0] && yy >= r[1] && xx < r[0] + r[2] && yy < r[1] + r[3];
+  };
+  const near = others.filter((o) => o[0] < f.x + f.w && o[0] + o[2] > f.x && o[1] < f.y + f.h && o[1] + o[3] > f.y);
+  for (let s = 0; s < n; s++) {
+    if (seen[s] || !f.mine[s] || (cov.a[s] as number) <= TEXT_FLOOR) continue;
+    const comp: number[] = [];
+    seen[s] = 1;
+    stack.push(s);
+    while (stack.length) {
+      const i = stack.pop() as number;
+      comp.push(i);
+      const j = Math.floor(i / f.w);
+      const k = i % f.w;
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let dk = -1; dk <= 1; dk++) {
+          const jj = j + dj;
+          const kk = k + dk;
+          if (jj < 0 || jj >= f.h || kk < 0 || kk >= f.w) continue;
+          const q = jj * f.w + kk;
+          if (seen[q] || !f.mine[q] || (cov.a[q] as number) <= TEXT_FLOOR) continue;
+          seen[q] = 1;
+          stack.push(q);
+        }
+      }
+    }
+    let mineN = 0;
+    for (const i of comp) if (inside(own, i)) mineN++;
+    let theirs = 0;
+    for (const o of near) {
+      let c = 0;
+      for (const i of comp) if (inside(o, i)) c++;
+      if (c > theirs) theirs = c;
+    }
+    if (mineN >= theirs) for (const i of comp) out[i] = 1;
+  }
   return out;
 }
 
-/** Sets the ink of both images inside a rect, grown by `r` pixels and kept inside the rect, in `scoring`; returns the count newly set. */
-function excludeInk(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scoring: Uint8Array, bg: [number, number, number], x: number, y: number, w: number, h: number, r: number): number {
-  const ink = new Uint8Array(w * h);
-  const dist = (img: Bitmap, o: number): number => Math.max(Math.abs((img.data[o] as number) - bg[0]), Math.abs((img.data[o + 1] as number) - bg[1]), Math.abs((img.data[o + 2] as number) - bg[2])) / 255;
-  for (let yy = y; yy < y + h; yy++) {
-    for (let xx = x; xx < x + w; xx++) {
-      const i = yy * ref.width + xx;
-      if (ignore[i]) continue;
-      if (dist(ref, i * 4) > INK / 5 || dist(cand, i * 4) > INK / 5) ink[(yy - y) * w + (xx - x)] = 1;
+/**
+ * The measuring field of one text leaf: the region (its rect grown) and the backdrop under it, estimated from
+ * the reference in two rounds: a first guess per pixel (the least fill-like colour within a few pixels: strokes are thin),
+ * then the pixels that read as a blend toward a fill, grown by the fringe, are inpainted from the backdrop around them.
+ */
+function textField(ref: Bitmap, ignore: Uint8Array, region: IntRect, fills: [number, number, number][], scale: number): TextField {
+  const [x, y, w, h] = region;
+  const W = ref.width;
+  const mine = new Uint8Array(w * h);
+  for (let j = 0; j < h; j++) for (let k = 0; k < w; k++) if (!ignore[(y + j) * W + x + k]) mine[j * w + k] = 1;
+  // a text without a known fill: its colour is the reference pixel farthest from the colour around the rect
+  let F = fills;
+  if (F.length === 0) {
+    const ring = ringColor(ref, x, y, w, h);
+    let far = -1;
+    let at: [number, number, number] = [0, 0, 0];
+    for (let i = 0; i < w * h; i++) {
+      if (!mine[i]) continue;
+      const c = px(ref, (y + Math.floor(i / w)) * W + x + (i % w));
+      const d = Math.max(Math.abs(c[0] - ring[0]), Math.abs(c[1] - ring[1]), Math.abs(c[2] - ring[2]));
+      if (d > far) {
+        far = d;
+        at = c;
+      }
+    }
+    F = [at];
+  }
+  const fillDist = (c: [number, number, number]): number => Math.min(...F.map((f) => Math.max(Math.abs(c[0] - f[0]), Math.abs(c[1] - f[1]), Math.abs(c[2] - f[2]))));
+  // round 0: the least fill-like colour within R pixels
+  const R = Math.max(2, Math.round(2 * scale));
+  const back = new Float32Array(w * h * 3);
+  const fd = new Float32Array(w * h).fill(-1);
+  for (let i = 0; i < w * h; i++) if (mine[i]) fd[i] = fillDist(px(ref, (y + Math.floor(i / w)) * W + x + (i % w)));
+  for (let j = 0; j < h; j++) {
+    for (let k = 0; k < w; k++) {
+      let best = -1;
+      let bi = -1;
+      for (let dj = -R; dj <= R; dj++) {
+        const jj = j + dj;
+        if (jj < 0 || jj >= h) continue;
+        for (let dk = -R; dk <= R; dk++) {
+          const kk = k + dk;
+          if (kk < 0 || kk >= w) continue;
+          const v = fd[jj * w + kk] as number;
+          if (v > best) {
+            best = v;
+            bi = jj * w + kk;
+          }
+        }
+      }
+      const c = bi >= 0 ? px(ref, (y + Math.floor(bi / w)) * W + x + (bi % w)) : ringColor(ref, x, y, w, h);
+      back.set(c, (j * w + k) * 3);
     }
   }
+  const unknown = new Uint8Array(w * h);
+  const grow = Math.max(1, Math.round(scale));
+  let covered = 0;
+  const contrasts: number[] = [];
+  for (let round = 0; round < 2; round++) {
+    const glyph = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      if (!mine[i]) continue;
+      const b = [back[i * 3], back[i * 3 + 1], back[i * 3 + 2]] as [number, number, number];
+      const m = blendOf(px(ref, (y + Math.floor(i / w)) * W + x + (i % w)), b, F);
+      if (m.k >= 0 && m.a > TEXT_FLOOR * 2.5 && m.res <= TEXT_RESIDUAL) glyph[i] = 1;
+    }
+    unknown.fill(0);
+    covered = 0;
+    let measured = 0;
+    for (let j = 0; j < h; j++) {
+      for (let k = 0; k < w; k++) {
+        const i = j * w + k;
+        if (!mine[i]) {
+          unknown[i] = 1;
+          continue;
+        }
+        const edge = j === 0 || k === 0 || j === h - 1 || k === w - 1;
+        if (edge) measured++;
+        let hit = false;
+        for (let dj = -grow; dj <= grow && !hit; dj++) {
+          const jj = j + dj;
+          if (jj < 0 || jj >= h) continue;
+          for (let dk = -grow; dk <= grow; dk++) {
+            const kk = k + dk;
+            if (kk >= 0 && kk < w && glyph[jj * w + kk]) {
+              hit = true;
+              break;
+            }
+          }
+        }
+        if (hit) {
+          unknown[i] = 1;
+          if (edge) covered++;
+        } else back.set(px(ref, (y + j) * W + x + k), i * 3);
+      }
+    }
+    covered = measured > 0 ? covered / measured : 1;
+    // inpaint: Gauss-Seidel sweeps of the 4-neighbour mean over the unknown pixels, alternating direction
+    for (let it = 0; it < 60; it++) {
+      const fwd = it % 2 === 0;
+      for (let s = 0; s < w * h; s++) {
+        const i = fwd ? s : w * h - 1 - s;
+        if (!unknown[i]) continue;
+        const j = Math.floor(i / w);
+        const k = i % w;
+        let n = 0;
+        let r0 = 0;
+        let r1 = 0;
+        let r2 = 0;
+        for (const [dj, dk] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
+          const jj = j + dj;
+          const kk = k + dk;
+          if (jj < 0 || jj >= h || kk < 0 || kk >= w) continue;
+          const q = (jj * w + kk) * 3;
+          r0 += back[q] as number;
+          r1 += back[q + 1] as number;
+          r2 += back[q + 2] as number;
+          n++;
+        }
+        if (n > 0) back.set([r0 / n, r1 / n, r2 / n], i * 3);
+      }
+    }
+  }
+  for (let i = 0; i < w * h; i++) {
+    if (!mine[i] || !unknown[i]) continue;
+    const b = [back[i * 3], back[i * 3 + 1], back[i * 3 + 2]] as number[];
+    contrasts.push(Math.max(...F.map((f) => Math.max(Math.abs(f[0] - (b[0] as number)), Math.abs(f[1] - (b[1] as number)), Math.abs(f[2] - (b[2] as number))))) / 255);
+  }
+  contrasts.sort((p, q) => p - q);
+  const contrast = contrasts.length ? (contrasts[Math.floor(contrasts.length / 2)] as number) : 1;
+  return { x, y, w, h, mine, back, fills: F, covered, contrast };
+}
+
+function coverageOf(img: Bitmap, f: TextField): Coverage {
+  const n = f.w * f.h;
+  const out: Coverage = { a: new Float32Array(n), res: new Float32Array(n), k: new Int8Array(n).fill(-1) };
+  for (let i = 0; i < n; i++) {
+    if (!f.mine[i]) continue;
+    const b = [f.back[i * 3], f.back[i * 3 + 1], f.back[i * 3 + 2]] as [number, number, number];
+    const m = blendOf(px(img, (f.y + Math.floor(i / f.w)) * img.width + f.x + (i % f.w)), b, f.fills);
+    out.a[i] = m.a;
+    out.res[i] = m.res;
+    out.k[i] = m.k;
+  }
+  return out;
+}
+
+interface TextInk {
+  bbox: [number, number, number, number] | null; // x0, y0, x1, y1 (exclusive), frame pixels
+  mass: [number, number] | null; // coverage-weighted centroid, frame pixels
+  footprint: [number, number] | null; // each column and row weighted by its strongest coverage, frame pixels
+  lines: number; // bands of rows inside the leaf's own rect whose strongest coverage reaches LINE_ROW of the strongest
+}
+
+function textInkOf(f: TextField, cov: Coverage, owned: Uint8Array, own: IntRect): TextInk {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  let m = 0;
+  let mx = 0;
+  let my = 0;
+  const colMax = new Float64Array(f.w);
+  const rowMax = new Float64Array(f.h);
+  const lineRow = new Float64Array(f.h);
+  let top = 0;
+  for (let j = 0; j < f.h; j++) {
+    for (let k = 0; k < f.w; k++) {
+      const i = j * f.w + k;
+      const a = cov.a[i] as number;
+      if (!owned[i] || a <= TEXT_FLOOR) continue;
+      const xx = f.x + k;
+      const yy = f.y + j;
+      if (a > (colMax[k] as number)) colMax[k] = a;
+      if (a > (rowMax[j] as number)) rowMax[j] = a;
+      if (xx >= own[0] && xx < own[0] + own[2] && yy >= own[1] && yy < own[1] + own[3]) {
+        if (a > (lineRow[j] as number)) lineRow[j] = a;
+        if (a > top) top = a;
+      }
+      m += a;
+      mx += a * (xx + 0.5);
+      my += a * (yy + 0.5);
+      if (a > TEXT_INK) {
+        if (xx < x0) x0 = xx;
+        if (yy < y0) y0 = yy;
+        if (xx + 1 > x1) x1 = xx + 1;
+        if (yy + 1 > y1) y1 = yy + 1;
+      }
+    }
+  }
+  const centre = (p: Float64Array, origin: number): number => {
+    let s = 0;
+    let sx = 0;
+    for (let i = 0; i < p.length; i++) {
+      s += p[i] as number;
+      sx += (p[i] as number) * (origin + i + 0.5);
+    }
+    return sx / s;
+  };
+  let lines = 0;
+  if (top > TEXT_INK) {
+    const on = Math.max(TEXT_INK, LINE_ROW * top);
+    let inLine = false;
+    for (let j = 0; j < f.h; j++) {
+      const inked = (lineRow[j] as number) >= on;
+      if (inked && !inLine) lines++;
+      inLine = inked;
+    }
+  }
+  return {
+    bbox: x1 > x0 ? [x0, y0, x1, y1] : null,
+    mass: m > 0 ? [mx / m, my / m] : null,
+    footprint: m > 0 ? [centre(colMax, f.x), centre(rowMax, f.y)] : null,
+    lines,
+  };
+}
+
+const hex = (c: readonly number[]): string => `#${c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`;
+
+/**
+ * The colour of each fill's ink core in one image: the pixels that blend toward that fill (coverage over TEXT_CORE and on
+ * its segment within twice the residual), and of those the ones at TEXT_COLOR_CORE or more of the fill's strongest
+ * distance from the backdrop, averaged. Index = fill; null when the image draws no core for that fill.
+ */
+function coreColors(img: Bitmap, f: TextField, cov: Coverage, owned: Uint8Array): ([number, number, number] | null)[] {
+  const groups = f.fills.map(() => [] as { d: number; c: [number, number, number] }[]);
+  for (let i = 0; i < f.w * f.h; i++) {
+    const k = cov.k[i] as number;
+    if (!owned[i] || k < 0 || (cov.a[i] as number) <= TEXT_CORE) continue;
+    const c = px(img, (f.y + Math.floor(i / f.w)) * img.width + f.x + (i % f.w));
+    const d = Math.max(Math.abs(c[0] - (f.back[i * 3] as number)), Math.abs(c[1] - (f.back[i * 3 + 1] as number)), Math.abs(c[2] - (f.back[i * 3 + 2] as number)));
+    (groups[k] as { d: number; c: [number, number, number] }[]).push({ d, c });
+  }
+  return groups.map((g) => {
+    if (g.length === 0) return null;
+    const top = Math.max(...g.map((p) => p.d));
+    const core = g.filter((p) => p.d >= TEXT_COLOR_CORE * top);
+    return [0, 1, 2].map((ch) => core.reduce((s, p) => s + (p.c[ch] as number), 0) / core.length) as [number, number, number];
+  });
+}
+
+/**
+ * The D1 verdict of one text leaf, plus the colour condition: the rect grown by 2 comp pixels, the backdrop estimated per
+ * pixel from the reference, and in both images the coverage toward the text's fills. Gates: every ink-bbox edge within
+ * TEXT_GATES.bbox, the footprint centroid within TEXT_GATES.centroid, equal line bands inside the leaf's own rect, and per
+ * fill the ink-core colour within TEXT_GATES.color levels. When it passes (gated or not), the glyph cores of both images,
+ * grown by round(scale) frame pixels, are set in `scoring` (only those pixels: the backdrop inside the text box stays
+ * scored). `glyphs`, when given, receives those glyph pixels whatever the verdict (the shape leaves are measured without
+ * them), or the whole rect when the text could not be measured. `others` are the other text leaves' rects in comp px.
+ */
+export function textVerdict(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scoring: Uint8Array, leaf: TextLeaf, scale: number, others: Rect[] = [], glyphs?: Uint8Array, unit = 1): TextRow {
+  const grow = 2 * unit;
+  const region = scaleRect({ x: leaf.rect.x - grow, y: leaf.rect.y - grow, width: leaf.rect.width + 2 * grow, height: leaf.rect.height + 2 * grow }, scale, ref.width, ref.height);
+  const [x, y, w, h] = region;
+  const own = scaleRect(leaf.rect, scale, ref.width, ref.height);
+  const out: TextRow = { id: leaf.id, lines: null, bbox: null, centroid: null, pass: null, excluded: 0 };
+  const maskAll = (): void => {
+    if (!glyphs) return;
+    for (let yy = y; yy < y + h; yy++) glyphs.fill(255, yy * ref.width + x, yy * ref.width + x + w);
+  };
+  if (w < 3 || h < 3) return { ...out, note: 'outside the frame' };
+  if (w * h > 0.5 * ref.width * ref.height) {
+    maskAll();
+    return { ...out, note: 'covers most of the frame' };
+  }
+  let open = 0;
+  for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (!ignore[yy * ref.width + xx]) open++;
+  if (open < 0.5 * w * h) {
+    maskAll();
+    return { ...out, note: 'mostly masked' };
+  }
+  const fills = (leaf.fills ?? []).map((c) => c.map((v) => (v <= 1 ? v * 255 : v)) as [number, number, number]);
+  const field = textField(ref, ignore, region, fills, scale);
+  if (field.covered > 0.5) {
+    maskAll();
+    return { ...out, note: `the backdrop cannot be separated from the text (${Math.round(field.covered * 100)}% of the border around it reads as glyph ink); its pixels stay scored` };
+  }
+  const ca = coverageOf(ref, field);
+  const cb = coverageOf(cand, field);
+  const near = others.map((r) => scaleRect(r, scale, ref.width, ref.height));
+  const oa = ownedInk(field, ca, own, near);
+  const ob = ownedInk(field, cb, own, near);
+  const a = textInkOf(field, ca, oa, own);
+  const b = textInkOf(field, cb, ob, own);
+  if (!a.bbox && !b.bbox) return { ...out, note: 'no ink in either image' };
+  if (field.contrast < TEXT_CONTRAST) {
+    maskAll();
+    return { ...out, note: `the text's fill is within ${Math.round(field.contrast * 255)} levels of its backdrop, too close to read its coverage; its pixels stay scored` };
+  }
+  const r3 = (v: number): number => Math.round(v * 1000) / 1000;
+  out.lines = [a.lines, b.lines];
+  // the gated centroid is the footprint's (glyph placement), not the ink mass's: renderers draw stems with different
+  // weight, and in a text of several runs (Bold beside Regular) a heavier Regular run pulls the mass centroid toward it
+  // with no glyph moved (UI Card 6:20 in AE: 1.35 px). The mass centroid is kept for reading. Whether D1's "ink centroid"
+  // is this footprint centroid is the spec owner's ruling (ARCHITECTURE section 20).
+  if (a.footprint && b.footprint) out.centroid = [r3((b.footprint[0] - a.footprint[0]) / scale), r3((b.footprint[1] - a.footprint[1]) / scale)];
+  if (a.mass && b.mass) out.massCentroid = [r3((b.mass[0] - a.mass[0]) / scale), r3((b.mass[1] - a.mass[1]) / scale)];
+  if (a.bbox && b.bbox) out.bbox = [0, 1, 2, 3].map((k) => r3((((b.bbox as number[])[k] as number) - ((a.bbox as number[])[k] as number)) / scale)) as [number, number, number, number];
+  // the colour condition: per fill, the ink core of the reference against the candidate's
+  const colA = coreColors(ref, field, ca, oa);
+  const colB = coreColors(cand, field, cb, ob);
+  out.colors = field.fills.map((fill, k) => {
+    const p = colA[k] ?? null;
+    const q = colB[k] ?? null;
+    return { fill: hex(fill), ref: p ? hex(p) : null, cand: q ? hex(q) : null, diff: p && q ? Math.round(Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]), Math.abs(p[2] - q[2]))) : null };
+  });
+  const why: string[] = [];
+  if (!a.bbox || !b.bbox) why.push(a.bbox ? 'the candidate draws no ink where the reference does' : 'the candidate draws ink where the reference has none');
+  if (out.bbox && !out.bbox.every((d) => Math.abs(d) <= TEXT_GATES.bbox * unit + 1e-9)) why.push(`ink bbox moved ${out.bbox.join(', ')} px (left, top, right, bottom; gate ${TEXT_GATES.bbox * unit} px)`);
+  if (out.centroid && !out.centroid.every((d) => Math.abs(d) <= TEXT_GATES.centroid * unit + 1e-9)) why.push(`ink centroid moved ${out.centroid.join(', ')} px (gate ${TEXT_GATES.centroid * unit} px)`);
+  if (out.lines[0] !== out.lines[1]) why.push(`${out.lines[1]} line(s) drawn where the reference has ${out.lines[0]}`);
+  const colorWhy: string[] = [];
+  for (const c of out.colors) {
+    if (c.ref && !c.cand) colorWhy.push(`no ink in fill ${c.fill} where the reference has ${c.ref}`);
+    else if (c.ref && c.cand && (c.diff as number) > TEXT_GATES.color) colorWhy.push(`fill ${c.fill} drawn ${c.cand} where the reference has ${c.ref} (${c.diff} levels; gate ${TEXT_GATES.color})`);
+  }
+  if (colorWhy.length) {
+    out.colorFail = true;
+    why.push(`colour: ${colorWhy.join('; ')}`);
+  }
+  const ok = why.length === 0;
+  const core = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    if ((oa[i] && (ca.a[i] as number) > TEXT_CORE && (ca.res[i] as number) <= TEXT_RESIDUAL) || (ob[i] && (cb.a[i] as number) > TEXT_CORE && (cb.res[i] as number) <= TEXT_RESIDUAL)) core[i] = 1;
+  }
+  const r = Math.max(1, Math.round(scale));
   let n = 0;
   for (let j = 0; j < h; j++) {
     for (let k = 0; k < w; k++) {
+      if (!field.mine[j * w + k]) continue;
       let hit = false;
       for (let dj = -r; dj <= r && !hit; dj++) {
         const jj = j + dj;
         if (jj < 0 || jj >= h) continue;
         for (let dk = -r; dk <= r; dk++) {
           const kk = k + dk;
-          if (kk >= 0 && kk < w && ink[jj * w + kk]) {
+          if (kk >= 0 && kk < w && core[jj * w + kk]) {
             hit = true;
             break;
           }
@@ -566,12 +952,17 @@ function excludeInk(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scoring: Uint
       }
       if (!hit) continue;
       const i = (y + j) * ref.width + (x + k);
-      if (scoring[i]) continue;
+      if (glyphs) glyphs[i] = 255;
+      if (!ok || scoring[i]) continue;
       scoring[i] = 255;
       n++;
     }
   }
-  return n;
+  out.excluded = n;
+  if (leaf.gate === false) return { ...out, pass: null, note: `measured, not gated: the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)${ok ? '' : `; it would fail: ${why.join('; ')}`}` };
+  out.pass = ok;
+  if (!ok) out.note = why.join('; ');
+  return out;
 }
 
 /** diff.png (the mask over a 25 percent copy of the reference), compare.json and one crop per failing layer. */
@@ -638,7 +1029,7 @@ export function compareReport(result: CompareResult, stage = 'render'): ReportIt
     const excluded = texts.reduce((n, t) => n + t.excluded, 0);
     const g = result.text.gates;
     out.push(
-      item('info', 'COMPARE_TEXT_GEOMETRY', stage, `${passed.length} of ${texts.length} text layer(s) pass on geometry (ink bbox ${g.bbox} px, centroid ${g.centroid} px, equal line count)${failText.length ? `, ${failText.length} fail` : ''}; the ink of the passing ones (${excluded} frame px) is excluded from the per-layer ratio and the window gate`, {
+      item('info', 'COMPARE_TEXT_GEOMETRY', stage, `${passed.length} of ${texts.length} text layer(s) pass on geometry (ink bbox ${g.bbox} px, centroid ${g.centroid} px, equal line count${g.color !== undefined ? `, ink-core colour ${g.color} levels` : ''})${failText.length ? `, ${failText.length} fail` : ''}; the glyph pixels of the passing ones (${excluded} frame px) are excluded from the per-layer ratio and the window gate`, {
         data: { gates: g, pass: passed.map((t) => t.id), fail: failText.map((t) => t.id), unchecked: texts.filter((t) => t.pass === null).map((t) => t.id), excluded },
       }),
     );
@@ -671,7 +1062,11 @@ export function compareReport(result: CompareResult, stage = 'render'): ReportIt
     out.push(item('warn', 'COMPARE_GEOMETRY', stage, `${g.text ? 'text' : 'layer'} ${g.id}: ${parts.join('; ')} (gate ${g.text ? GEOMETRY_GATES.text.centroid : GEOMETRY_GATES.shape.centroid} px centroid, ${g.text ? GEOMETRY_GATES.text.edge : GEOMETRY_GATES.shape.edge} px edges)`, { at: g.id, data: g }));
   }
   for (const t of failText) {
-    out.push(item('warn', 'COMPARE_GEOMETRY', stage, `text ${t.id}: ${t.note ?? 'geometry failed'} (text gates: ink bbox ${TEXT_GATES.bbox} px, centroid ${TEXT_GATES.centroid} px, equal line count; its pixels stay in the scores)`, { at: t.id, data: { ...t, text: true } }));
+    if (t.colorFail) {
+      const bad = (t.colors ?? []).filter((c) => c.ref && (!c.cand || (c.diff as number) > TEXT_GATES.color));
+      out.push(item('warn', 'COMPARE_TEXT_COLOR', stage, `text ${t.id}: ${bad.map((c) => (c.cand ? `fill ${c.fill} drawn ${c.cand}, the reference ${c.ref} (${c.diff} levels)` : `no ink in fill ${c.fill}, the reference draws ${c.ref}`)).join('; ')} (gate ${TEXT_GATES.color} levels on the ink core)`, { at: t.id, data: { colors: t.colors, gate: TEXT_GATES.color } }));
+    }
+    out.push(item('warn', 'COMPARE_GEOMETRY', stage, `text ${t.id}: ${t.note ?? 'geometry failed'} (text gates: ink bbox ${TEXT_GATES.bbox} px, centroid ${TEXT_GATES.centroid} px, equal line count, ink-core colour ${TEXT_GATES.color} levels; its pixels stay in the scores)`, { at: t.id, data: { ...t, text: true } }));
   }
   for (const l of result.layers) {
     if (l.pass !== false) continue;

@@ -374,7 +374,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: 'Read run.json and the evidence frames a run left in <bundle-dir>/EVIDENCE',
     positional: one('<bundle-dir>'),
     flags: [
-      str('preview', 'dir', 'preview folder to compare the frames with (default ./preview or preview/<bundle name>)'),
+      str('preview', 'dir|none', 'preview folder to compare the frames with (default ./preview or preview/<bundle name>; none skips the preview compare)'),
       str('figma', 'png', 'also compare the AE frames with this Figma export (no preview masks)'),
       str('compare-frame', 'n|last', 'the AE frame compared with --figma (default 0)'),
       bool('text-pixels', 'keep text whose geometry passed in the pixel scores of every compare'),

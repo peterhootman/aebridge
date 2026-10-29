@@ -23,7 +23,7 @@ Generated from the parseArgs definitions in `src/cli/commands.ts` by `src/cli/ch
 | `aeb build ae` | `<ir>` | `-o handoff/<name>-<nn>`, `--update <build-dir>`, `--single-file`, `--rollback`, `--stop-on-error`, `--assume-defaults`, `--strict-probes`, `--ae-version`, `--channel file\|folders\|pages`, `--export-scope`, `--export-full`, `--export-channel`, `--no-evidence-aep`, `--allow-expressions`, `--allow-raw`, `--keyed add`, `--any-project` | the bundle (6.1), `.aeb/builds/<buildId>/` | `BuildResult` |
 | `aeb ae run` | `<bundle-dir\|entry.jsx>` | `--timeout s`, `--ae-path app`, `--clear-lock` | `EVIDENCE/` via the runtime | `{ exit, ms, path }` |
 | `aeb ae ingest` | `<export.aep\|.json\|.txt>` | `-o <ir>`, `--build <dir>` | `<ir>` | `AeirProject` |
-| `aeb evidence ingest` | `<bundle-dir>` | `--preview dir`, `--figma png`, `--compare-frame n\|last`, `--text-pixels`, `--timeout s` | `EVIDENCE/summary.md`, `EVIDENCE/compare-<n>/compare.json`, `EVIDENCE/verify-figma/compare.json`, `EVIDENCE/compare-index.json` | `ReportItem[]` |
+| `aeb evidence ingest` | `<bundle-dir>` | `--preview dir\|none`, `--figma png`, `--compare-frame n\|last`, `--text-pixels`, `--timeout s` | `EVIDENCE/summary.md`, `EVIDENCE/compare-<n>/compare.json`, `EVIDENCE/verify-figma/compare.json`, `EVIDENCE/compare-index.json` | `ReportItem[]` |
 | `aeb merge` | none | `--ae <ir>`, `--base <build-dir>`, `--next <ir>`, `-o <ir>`, `--prefer ae\|next`, `--keyed add` | `<ir>`, `merge.md` | `AeirProject` |
 | `aeb diff` | `<ir> <ir>` | none | nothing | `Change[]` |
 | `aeb probe run` / `ingest` | `<name>` / none | `--ae-path`, `--dry-run` | `probes/results/<version>-<os>/` / `calibration.json`, `matchnames.json`, `probes/results/<target>/ingest-report.json` | `ReportItem[]` |

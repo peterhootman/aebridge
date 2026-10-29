@@ -219,7 +219,10 @@ test('dropshadow: Figma drop shadows map to ADBE Drop Shadow (direction 90 + ata
   near(k(b.distance), Math.hypot(3, 7));
   near(k(b.softness), 15 * soft);
   near(k(b.opacity), 0.3);
-  assert.ok(doc.calibration.assumed.some((key) => key.startsWith('effects.shadowSoftnessMultiplier')));
+  // the 26.5-mac multipliers are measured (P10): nothing is recorded as assumed and no CALIBRATION_DEFAULT is reported
+  assert.deepEqual(doc.calibration.assumed, []);
+  assert.ok(!codes(doc).includes('CALIBRATION_DEFAULT'));
+  assert.deepEqual(load('bgblur.svg').doc.calibration.assumed, []);
   assert.ok(codes(doc).includes('SVG_CLIP_DROPPED'), "Figma's frame clip");
 });
 

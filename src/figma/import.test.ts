@@ -441,6 +441,24 @@ test('effects: a drop shadow with a positive spread becomes the Drop Shadow laye
   assert.ok(doc.report.some((i) => i.code === 'SHADOW_SPREAD_DROPPED' && i.at === m.id));
 });
 
+test('effects: an AE layer has one Drop Shadow style and one Inner Shadow style; the other shadows are reported, not overwritten', async () => {
+  const sh = (y: number, radius: number, spread: number) => ({ type: 'DROP_SHADOW', visible: true, color: { r: 0, g: 0, b: 0, a: 0.3 }, offset: { x: 0, y }, radius, spread });
+  const inner = (radius: number) => ({ type: 'INNER_SHADOW', visible: true, color: { r: 0, g: 0, b: 0, a: 0.2 }, offset: { x: 0, y: 2 }, radius, spread: 0 });
+  const card = node('RECTANGLE', 'Card', 100, 60, rot(0, 20, 20), { fills: [solid(1, 1, 1)], effects: [sh(1, 2, 1), sh(8, 16, 4), inner(4), inner(8)] } as never);
+  const root = node('FRAME', 'Root', 200, 200, rot(0), { children: [card] } as never);
+  const doc = await importFigma(finishScene(root), { created: CREATED }, stubDeps());
+  const l = byNode(doc, card.id);
+  // the larger spread (4) takes the style; the other is the Drop Shadow effect, its spread reported as dropped
+  assert.deepEqual(l.styles.map((st) => st.kind), ['dropShadow', 'innerShadow']);
+  assert.equal((l.styles[0] as { size: number }).size, Math.round((16 * 0.99 + 4) * 1e6) / 1e6);
+  assert.equal((l.styles[1] as { size: number }).size, 4);
+  assert.equal(l.effects.filter((e) => e.kind === 'dropShadow').length, 1);
+  const dropped = doc.report.find((i) => i.code === 'SHADOW_SPREAD_DROPPED' && i.at === l.id);
+  assert.ok(dropped && /one Drop Shadow style/.test(dropped.message), JSON.stringify(dropped));
+  assert.deepEqual((dropped.data as { styleTakenBy: number }).styleTakenBy, 2);
+  assert.ok(doc.report.some((i) => i.code === 'EFFECT_DROPPED' && i.at === l.id && /one Inner Shadow style/.test(i.message)));
+});
+
 // ----------------------------------------------------------------------------------------------------------------- text
 
 test('text: box text anchors on the first baseline at the justification point; point text keeps anchor [0, 0]', async () => {

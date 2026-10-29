@@ -75,8 +75,8 @@ function rifxItem(err: unknown, stage: string, file: string): ReportItem {
 }
 
 /**
- * aeb evidence ingest <bundle-dir> [--preview dir] [--figma png [--compare-frame n|last]] [--text-pixels] [--timeout s]. With a preview
- * folder (--preview, ./preview or preview/<bundle name> holding frames from aeb render) every AE evidence frame is
+ * aeb evidence ingest <bundle-dir> [--preview dir|none] [--figma png [--compare-frame n|last]] [--text-pixels] [--timeout s]. With a preview
+ * folder (--preview, ./preview or preview/<bundle name> holding frames from aeb render; `none` skips it) every AE evidence frame is
  * compared with the preview frame of the same number through render.compare (EVIDENCE/compare-<n>/compare.json); with
  * --figma the chosen AE frame is also compared with the Figma export (EVIDENCE/verify-figma/compare.json), the link
  * that checks what the preview cannot show. EVIDENCE/compare-index.json lists every compare.
@@ -105,7 +105,7 @@ export async function runEvidenceIngest(ctx: CommandContext): Promise<CommandRes
     payload: res.items,
     text: lines.join('\n'),
     reportDir: existsSync(res.evidenceDir) ? res.evidenceDir : res.bundleDir,
-    degraded: res.run && frames > 0 && preview === null ? [`frame compare against the preview (no preview folder: aeb render <ir> -o preview/<name> --frames <n> first, or pass --preview dir)${figma ? '' : '; no --figma export either'}`] : [],
+    degraded: res.run && frames > 0 && preview === null && str(ctx, 'preview') !== 'none' ? [`frame compare against the preview (no preview folder: aeb render <ir> -o preview/<name> --frames <n> first, or pass --preview dir)${figma ? '' : '; no --figma export either'}`] : [],
   };
 }
 

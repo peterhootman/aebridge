@@ -10,11 +10,14 @@
 // layer comment; the adjustment solid is the node grown by three sigmas of that blur so AE blurs the backdrop beyond the
 // node's edge into the region (Figma samples it), the mask keeps the node's region.
 // A drop shadow with a positive spread becomes the Drop Shadow layer style instead (Size = radius x
-// styles.dropShadowSizeMultiplier + spread, Spread the dilated share; SHADOW_SPREAD_STYLE).
+// styles.dropShadowSizeMultiplier + spread, Spread the dilated share; SHADOW_SPREAD_STYLE). An AE layer has one Drop
+// Shadow style and one Inner Shadow style: the largest positive spread takes the former (the other spread shadows are built
+// as the effect without their spread, SHADOW_SPREAD_DROPPED), the first inner shadow the latter (the rest EFFECT_DROPPED).
 // Several drop shadows on one node stack in AE (each later Drop Shadow is cast from the layer plus the earlier shadows,
 // Figma casts each from the node alone): SHADOW_STACKED. TEXTURE, NOISE, GLASS and progressive blurs are not represented
-// (EFFECT_DROPPED). Every multiplier comes from calibration.json; until probe P10 measures them every one is a default
-// (CALIBRATION_DEFAULT, once per key, and the key listed in calibration.assumed).
+// (EFFECT_DROPPED). Every multiplier comes from calibration.json at its 26.5-mac entry (measured by probe P10 for every
+// key used here; an unmeasured key would report CALIBRATION_DEFAULT once and be listed in calibration.assumed). A build for
+// another target reports the sizes as unverified there (build/features.ts, CALIBRATION_DEFAULT).
 import { get as calibrationGet } from '../calibration.ts';
 import type { AdjustmentLayer, BezierPath, Effect, Footage, LayerStyle } from '../ir/types.ts';
 import { backgroundBlurEffect, backgroundBlurMargin } from '../shared/bgblur.ts';
@@ -33,23 +36,6 @@ function multiplier(ctx: ImportCtx, key: string): number {
   }
   return value;
 }
-
-/**
- * AE's Gaussian Blur sigma per unit of blurriness: calibration.json key effects.aeBlurSigmaFactor (0.2805 on 26.5-mac,
- * probe p13 on a flat background), else the Phase 1 edge fit of the UI Card glow (0.2625, measurements M3).
- */
-export function aeBlurSigmaFactor(): number {
-  try {
-    const v = calibrationGet('effects.aeBlurSigmaFactor', '26.5', 'mac').value;
-    if (typeof v === 'number' && v > 0) return v;
-  } catch {
-    // the key is not in calibration.json yet
-  }
-  return AE_BLUR_SIGMA_FACTOR_26_5;
-}
-
-/** The fallback behind aeBlurSigmaFactor() when calibration.json has no entry (M3: sigma = 0.2625 x blurriness). */
-export const AE_BLUR_SIGMA_FACTOR_26_5 = 0.2625;
 
 export interface EffectPlan {
   effects: Effect[];
@@ -70,6 +56,15 @@ export function planEffects(ctx: ImportCtx, cc: CompCtx, node: FNode, primaryId:
   let blurs = 0;
   const shadows = list.filter((e) => e.type === 'DROP_SHADOW').length;
   if (shadows > 1) report(ctx, 'loss', 'SHADOW_STACKED', `node ${node.id} "${node.name}": ${shadows} drop shadows stack in AE (each later Drop Shadow is cast from the layer plus the earlier shadows; Figma casts each from the node alone), so the outer shadows come out darker and larger`, primaryId, { shadows });
+  // an AE layer has one Drop Shadow style and one Inner Shadow style: the positive-spread drop shadow with the largest
+  // spread takes the style (the others are built as the Drop Shadow effect without their spread, SHADOW_SPREAD_DROPPED),
+  // and the first inner shadow takes the Inner Shadow style (the others are dropped, EFFECT_DROPPED)
+  let styleShadow = -1;
+  let innerStyle = -1;
+  list.forEach((e, k) => {
+    if (e.type === 'DROP_SHADOW' && typeof e.spread === 'number' && e.spread > 0 && (styleShadow < 0 || e.spread > ((list[styleShadow] as FEffect).spread as number))) styleShadow = k;
+    if (e.type === 'INNER_SHADOW' && innerStyle < 0) innerStyle = k;
+  });
   list.forEach((e, k) => {
     // a shadow's own blend mode (MULTIPLY, LINEAR_BURN, ...) has no slot on the Drop Shadow effect, and the inner-shadow
     // style is written with its default blend: reported, never flattened without a trace
@@ -82,7 +77,7 @@ export function planEffects(ctx: ImportCtx, cc: CompCtx, node: FNode, primaryId:
     const ox = e.offset?.x ?? 0;
     const oy = e.offset?.y ?? 0;
     const radius = typeof e.radius === 'number' ? e.radius : 0;
-    if (e.type === 'DROP_SHADOW' && typeof e.spread === 'number' && e.spread > 0) {
+    if (e.type === 'DROP_SHADOW' && typeof e.spread === 'number' && e.spread > 0 && k === styleShadow) {
       // a positive spread is a dilation before the blur (Figma, fitted 5.96 for spread 6, p13); the Drop Shadow effect
       // has none, the Drop Shadow layer style does: its Size is the dilation plus the blur and Spread (chokeMatte) is the
       // dilated share in percent (p13: size 14, spread 43 dilates 5.75 px and blurs at sigma 3.50 = 0.427 x 14 x 0.57)
@@ -113,8 +108,16 @@ export function planEffects(ctx: ImportCtx, cc: CompCtx, node: FNode, primaryId:
         distance: { k: round6(Math.hypot(ox, oy) * s) },
         softness: { k: round6(radius * soft * s) },
       });
-      if (typeof e.spread === 'number' && e.spread !== 0) report(ctx, 'loss', 'SHADOW_SPREAD_DROPPED', `node ${node.id} "${node.name}": drop shadow spread ${e.spread} (an erosion) has no equivalent on the Drop Shadow effect or style`, primaryId, { spread: e.spread });
+      if (typeof e.spread === 'number' && e.spread < 0) report(ctx, 'loss', 'SHADOW_SPREAD_DROPPED', `node ${node.id} "${node.name}": drop shadow spread ${e.spread} (an erosion) has no equivalent on the Drop Shadow effect or style`, primaryId, { spread: e.spread });
+      else if (typeof e.spread === 'number' && e.spread > 0) {
+        const kept = list[styleShadow] as FEffect;
+        report(ctx, 'loss', 'SHADOW_SPREAD_DROPPED', `node ${node.id} "${node.name}": drop shadow ${k + 1} (spread ${e.spread}) is built as the Drop Shadow effect without its spread: an AE layer has one Drop Shadow style, taken by the shadow with spread ${String(kept.spread)}`, primaryId, { spread: e.spread, styleTakenBy: styleShadow + 1 });
+      }
       if (e.showShadowBehindNode === false) report(ctx, 'info', 'FRAME_EFFECT_APPROX', `node ${node.id} "${node.name}": showShadowBehindNode is off; AE draws the shadow behind translucent content too`, primaryId);
+      return;
+    }
+    if (e.type === 'INNER_SHADOW' && k !== innerStyle) {
+      report(ctx, 'loss', 'EFFECT_DROPPED', `node ${node.id} "${node.name}": inner shadow ${k + 1} is dropped: an AE layer has one Inner Shadow style, taken by the first inner shadow`, primaryId, { type: e.type, index: k + 1 });
       return;
     }
     if (e.type === 'INNER_SHADOW') {

@@ -503,7 +503,7 @@ export type Effect =
       tileWidth: Animated<number>;
       tileHeight: Animated<number>;
     }
-  | { kind: 'raw'; matchName: string; name?: string; params: { matchName: string; value: Animated<number | number[] | RGB> }[] }; // exporter read-back or --allow-raw
+  | { kind: 'raw'; matchName: string; name?: string; params: { matchName: string; value: Animated<number | number[] | RGB> }[] }; // exporter read-back, --allow-raw, or an importer construction the typed model lacks (shared.backgroundBlurEffect: Gaussian Blur (Legacy))
 
 // opacity 0..1 (the emitter scales it per the matchnames.json row, P10); size and distance in px
 /** @discriminator kind */
@@ -1434,6 +1434,10 @@ export interface RunJson {
       font?: { name: string; status: 'found' | 'missing' | 'substitute' | 'unknown'; isSubstitute: boolean; candidates: string[]; chosen?: string };
       composedLineCount?: number;
       baselineLocs?: number[];
+      // the style AE resolved per span (the document's own characters, then each run's range; null below 24.3 for text
+      // with runs): PostScript font, size, fill (null: no fill applied) and tracking; evidence ingest compares it with the
+      // IR (TEXT_STYLE_MISMATCH)
+      style?: { s: number; e: number; font?: string | null; size?: number | null; fill?: number[] | null; tracking?: number | null }[] | null;
       rovingTimes?: Record<string, number[]>;
     }
   >;
@@ -1511,17 +1515,20 @@ export interface CompareResult {
   }[];
   // Text is gated geometrically, not by raw pixels (Figma, Skia and After Effects rasterize glyphs differently): a text
   // leaf passes when its ink bounding box matches within `gates.bbox` comp px on every edge (1 px at 1x, 2 frame px at
-  // 2x), its ink centroid within `gates.centroid` comp px on each axis, and both images draw the same number of
-  // lines (ink bands). Once a text leaf's geometry passes, its ink in either image (grown by one frame pixel per unit of
-  // scale) is excluded from the per-layer ratio, the global score and the window gate (`excluded` counts those frame
-  // pixels); a text leaf that fails its geometry keeps its pixels scored and fails the compare. Absent when no text
-  // leaves were given.
+  // 2x), its ink centroid within `gates.centroid` comp px on each axis, both images draw the same number of lines (ink
+  // bands inside the leaf's own rect) and, per fill, the ink core's colour is within `gates.color` levels. Ink is
+  // coverage toward the text's fills over a backdrop estimated per pixel from the reference (glyphs inpainted), so a
+  // gradient or glass backdrop is not ink. Once a text leaf passes, its glyph cores in either image (grown by one frame
+  // pixel per unit of scale) are excluded from the per-layer ratio, the global score and the window gate (`excluded`
+  // counts those frame pixels; the backdrop inside the text box stays scored); a text leaf that fails keeps its pixels
+  // scored and fails the compare. Absent when no text leaves were given.
   text?: {
     // pixelsScored: --text-pixels kept the passing text in the pixel scores (`excluded` then counts what would have left)
-    gates: { bbox: number; centroid: number; lines: 'equal'; pixelsScored?: boolean };
+    gates: { bbox: number; centroid: number; lines: 'equal'; color?: number; pixelsScored?: boolean };
     layers: {
       id: string;
-      // ink bands in the reference and the candidate
+      // ink bands inside the leaf's own rect in the reference and the candidate (pixels a neighbouring text leaf owns
+      // are not counted); After Effects' own composed line count is checked by evidence ingest (TEXT_REFLOW_RISK)
       lines: [number, number] | null;
       // left, top, right, bottom ink-bbox edge deltas, candidate minus reference, comp px
       bbox: [number, number, number, number] | null;
@@ -1530,10 +1537,16 @@ export interface CompareResult {
       centroid: [number, number] | null;
       // the ink-mass centroid delta, for reading only (not gated); comp px
       massCentroid?: [number, number] | null;
+      // per fill (#rrggbb): the ink-core colour in the reference and the candidate (null: no core drawn) and the worst
+      // channel difference in levels; gated at gates.color (COMPARE_TEXT_COLOR when it fails)
+      colors?: { fill: string; ref: string | null; cand: string | null; diff: number | null }[];
+      // true when the colour condition failed (the reason is in note)
+      colorFail?: boolean;
       // null: not measured ('outside the frame', 'covers most of the frame', 'mostly masked', 'no ink in either
-      // image') or measured and not gated (BACKEND_CANNOT_SHOW at warn); only false fails the compare
+      // image', a backdrop that cannot be separated from the text or is too close to its fill) or measured and not
+      // gated (BACKEND_CANNOT_SHOW at warn); only false fails the compare
       pass: boolean | null;
-      // frame pixels taken out of the pixel scores because the geometry passed (0 when it did not)
+      // frame pixels taken out of the pixel scores because the text passed (0 when it did not)
       excluded: number;
       // why it failed, or why it is not gated
       note?: string;

@@ -1,5 +1,5 @@
 // Phase 1 bundles end to end through the fake AE with the REAL runtime (runtime/dist) and the REAL planner (src/plan):
-// the hand-built Phase 1 fixture (src/build/fixture-phase1.ts) and the four captured MCP frames (import figma, then
+// the hand-built Phase 1 fixture (src/build/fixture-phase1.ts) and the five captured MCP frames (import figma, then
 // build ae through the CLI). Each run must build every layer, raise no violation, and export exactly the tree
 // expected.export.json predicts. A last case moves one text layer's predicted line count off what AE composes and
 // checks that the runtime warns and `evidence ingest` reports TEXT_REFLOW_RISK as an error (10.13).
@@ -12,6 +12,7 @@ import { buildAe } from '../../src/build/index.ts';
 import { phase1Fixture } from '../../src/build/fixture-phase1.ts';
 import { applyPlan, planIsolation } from '../../src/plan/index.ts';
 import { readEvidence } from '../../src/ae/index.ts';
+import { textStyleItems } from '../../src/ae/evidence.ts';
 import { run as cli, tempDir } from '../../src/cli/test-util.ts';
 import type { AeirProject, Layer } from '../../src/ir/types.ts';
 import { compareExports, runBundle } from './index.ts';
@@ -62,7 +63,7 @@ async function importBuild(frame: string, edit?: (doc: AeirProject) => void): Pr
   return { dir, bundle: path.join(dir, 'handoff', `${frame}-01`), doc };
 }
 
-for (const frame of ['root', 'ui-card', 'feature-grid', 'motion']) {
+for (const frame of ['root', 'ui-card', 'feature-grid', 'motion', 'calibration']) {
   test(`MCP frame ${frame}: import, build with the real planner and runtime, run clean in the fake at 26.5x89`, async () => {
     const { bundle } = await importBuild(frame);
     assertClean(bundle, frame);
@@ -105,4 +106,29 @@ test('a comp named like an evidence chunk is neutralized at build, and its evide
   const ev = readEvidence(out, { frameWaitMs: 0 });
   assert.ok(ev.run, 'run.json reassembled');
   assert.deepEqual(ev.items.filter((i) => /CHUNK|CHANNEL_INVALID|EVIDENCE_JSON_INVALID/.test(i.code)), []);
+});
+
+test('the text style readback: run.json carries what AE resolved per span, and evidence ingest compares it with the IR', async () => {
+  const { bundle } = await importBuild('ui-card');
+  const r = runBundle(bundle, { appVersion: APP, outDir: bundle });
+  // 6:20 "Product Designer at Northwind": the Bold document characters, then the Regular run 16..29 in its gray
+  const sub = r.run.layers['aeb:fig:6:20'];
+  assert.ok(sub && Array.isArray(sub.style), JSON.stringify(sub));
+  assert.deepEqual(sub.style!.map((x) => [x.s, x.e, x.font]), [[0, 16, 'Inter-Bold'], [16, 29, 'Inter-Regular']]);
+  const ev = readEvidence(bundle, { frameWaitMs: 0 });
+  assert.deepEqual(ev.items.filter((i) => i.code === 'TEXT_STYLE_MISMATCH'), [], 'what the runtime wrote reads back as the IR asks');
+  const build = ev.snapshot?.doc.build;
+  assert.ok(build, 'the build snapshot');
+  // what the readback catches: a found face in the wrong style, a run whose fill was not applied, a size 1 px off
+  const run = JSON.parse(JSON.stringify(r.run)) as typeof r.run;
+  // (the fake has no Inter, so it reports the base font missing, which is FONT_SUBSTITUTED's case: mark it found here)
+  run.layers['aeb:fig:6:23']!.font = { name: 'Inter-Bold', status: 'found', isSubstitute: false, candidates: ['Inter-Bold'] };
+  run.layers['aeb:fig:6:23']!.style![0]!.font = 'Inter-SemiBold';
+  run.layers['aeb:fig:6:20']!.style![1]!.fill = [0.427451, 0.290196, 1];
+  run.layers['aeb:fig:6:29']!.style![0]!.size = 17;
+  const items = textStyleItems(run, build);
+  assert.deepEqual(items.map((i) => `${i.at} ${i.level}`).sort(), ['aeb:fig:6:20 error', 'aeb:fig:6:23 error', 'aeb:fig:6:29 error']);
+  assert.match(items.find((i) => i.at === 'aeb:fig:6:23')!.message, /font Inter-SemiBold where the IR asks for Inter-Bold/);
+  assert.match(items.find((i) => i.at === 'aeb:fig:6:20')!.message, /characters 16 to 29 \(a run\).*fill 109,74,255 where the IR asks for 107,104,128/);
+  assert.match(items.find((i) => i.at === 'aeb:fig:6:29')!.message, /size 17 where the IR asks for 18/);
 });

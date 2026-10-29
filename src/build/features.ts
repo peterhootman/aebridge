@@ -115,7 +115,9 @@ export function calibrationCheck(doc: AeirProject, aeTarget: string, os: string,
   const version = parseFloat(aeTarget);
   let shadowStyles = 0;
   let boxTexts = 0;
+  let sized = 0;
   eachLayer(doc, (layer, at) => {
+    sized += layer.effects.filter((e) => e.kind === 'gaussianBlur' || e.kind === 'dropShadow' || (e.kind === 'raw' && /Gaussian Blur/.test(e.matchName))).length + layer.styles.length;
     layer.styles.forEach((style, i) => {
       const name = styleName(style);
       if (!styleOk(name)) {
@@ -147,6 +149,11 @@ export function calibrationCheck(doc: AeirProject, aeTarget: string, os: string,
     );
     report.push(r);
     if (!assumeDefaults) skips.push(r);
+  }
+  // blur, shadow and layer-style sizes are converted at import with the 26.5-mac P10 measurement for every target (the
+  // AEUX defaults they replaced were up to 2.6x off); a target without its own P10 measurement keeps them, unverified
+  if (sized && !measured('effects.blurMultiplier', aeTarget, os)) {
+    report.push(item('warn', 'CALIBRATION_DEFAULT', `${sized} blur, shadow or layer-style size(s) were converted at import with the 26.5-mac measurement (probe P10); ${target} has no P10 measurement, so they are unverified there`, undefined, { calibration: 'default', data: { keys: ['effects.blurMultiplier', 'effects.bgBlurMultiplier', 'effects.shadowSoftnessMultiplier', 'styles.dropShadowSizeMultiplier', 'styles.innerShadowSizeMultiplier'], measuredOn: '26.5-mac', count: sized } }));
   }
   const assumed = [...new Set(doc.calibration?.assumed ?? [])].sort();
   if (assumed.length) {

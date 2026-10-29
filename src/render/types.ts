@@ -124,8 +124,13 @@ export interface RenderManifest {
 export interface CompareOptions {
   /** pixelmatch color threshold, OKLab HyAB distance (default 0.1). */
   threshold: number;
-  /** pixelScale: rects are given in comp pixels and multiplied by this. */
+  /** The render multiple (frame pixels per comp pixel): rects are given in comp pixels and multiplied by this. */
   scale: number;
+  /**
+   * meta.pixelScale (comp px per source px, default 1): the geometric gates (shape leaves and D1 text) are in source px,
+   * so they are multiplied by this; reported deltas stay in comp px.
+   */
+  pixelScale?: number;
   /** The windowed global gate (default 28 x scale). */
   maxWindowDiff?: number;
   /** Per-layer diff ratio above which a layer fails COMPARE_LAYER_DIFF (default 0.02). */
@@ -141,9 +146,11 @@ export interface CompareOptions {
   windowSize?: number;
   /**
    * Drawn leaf layers (comp pixels) for the geometric check; text leaves get the looser text gates. `gate: false`
-   * measures the leaf without letting it fail the compare (a layer the backend shows differently).
+   * measures the leaf without letting it fail the compare (a layer the backend shows differently). A text leaf's `fills`
+   * (0..1, the document's fill and each run's) are the colours its coverage is read against (D1); without them the
+   * reference pixel farthest from the colour around the rect stands in.
    */
-  leaves?: { id: string; rect: Rect; text: boolean; gate?: boolean }[];
+  leaves?: { id: string; rect: Rect; text: boolean; gate?: boolean; fills?: [number, number, number][] }[];
   /**
    * Images already composited over a solid colour by their writer, such as AE's saveFrameToPng (every transparent
    * pixel carries the comp background, and a partly transparent pixel is S = C x a + bg x (1 - a)). They are unmatted

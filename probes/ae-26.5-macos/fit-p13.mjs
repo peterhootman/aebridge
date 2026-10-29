@@ -10,6 +10,9 @@
 //       every case with the same models, inverts the AE parameter-to-sigma curves at the Figma fits and prints the
 //       calibration multipliers (blur, background blur, shadow softness, shadow opacity scale, layer-style opacity scale,
 //       layer-style size). Writes <results>/p13_fit.json. calibration.json is never edited here.
+//       Retired group: `bgblur` fits the background blur as p13 built it (Gaussian Blur 2 through the adjustment layer),
+//       a construction the bridge no longer emits; effects.bgBlurMultiplier comes from p15_bgblur_kernel (Gaussian Blur
+//       (Legacy), REPORT.md section 14), and the bgblur numbers this writes are not a calibration source.
 //   node probes/ae-26.5-macos/fit-p13.mjs selftest
 //       Renders synthetic cases with known parameters through the same models and checks that the fitters recover them.
 //

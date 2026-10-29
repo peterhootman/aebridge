@@ -176,7 +176,7 @@ function argsFor(plan: Any, over: Partial<AebArgs> & { op: AebArgs['op'] }): Aeb
   return { ...DEFAULT_ARGS, ...plan.args, fileKey: plan.fileKey, roots: plan.roots.map((r: Any) => r.id), planHash: plan.planHash, ...over };
 }
 
-for (const frame of ['root', 'ui-card', 'feature-grid', 'motion']) {
+for (const frame of ['root', 'ui-card', 'feature-grid', 'motion', 'calibration']) {
   test(`${frame}: the committed extractor reproduces the captured plan, nodes and image replies`, async () => {
     const dir = path.join(MCP, frame);
     const { figma, plan, replies } = mockFromDump(dir);
@@ -187,7 +187,9 @@ for (const frame of ['root', 'ui-card', 'feature-grid', 'motion']) {
     assert.deepEqual(gotPlan.imageHashes, plan.imageHashes);
     assert.deepEqual(gotPlan.args, plan.args);
     assert.deepEqual(gotPlan.motion, plan.motion);
-    assert.deepEqual(gotPlan.documentColorProfile === 'LEGACY' ? 'UNKNOWN' : gotPlan.documentColorProfile, plan.documentColorProfile);
+    // LEGACY and UNKNOWN are one profile here: the four older captures say UNKNOWN where the replayed extractor reports LEGACY, the Calibration capture says LEGACY
+    const profile = (p: unknown): unknown => (p === 'LEGACY' ? 'UNKNOWN' : p);
+    assert.deepEqual(profile(gotPlan.documentColorProfile), profile(plan.documentColorProfile));
     for (const { file, reply } of replies) {
       const got = await runPaste(mcpScript(argsFor(plan, { op: 'nodes', ids: reply.ids })), figma);
       if (reply.split) {

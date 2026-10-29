@@ -160,7 +160,7 @@ export function importSvgDetailed(text: string, options: Partial<SvgImportOption
     info: new Map<string, LayerInfo>(),
     plan: [],
     assumed: new Set(),
-    calib: { blur: blur.value, bgBlur: bgBlur.value, softness: softness.value, keys: { blur: blur.key, bgBlur: bgBlur.key, softness: softness.key } },
+    calib: { blur: blur.value, bgBlur: bgBlur.value, softness: softness.value, keys: { blur: blur.key, bgBlur: bgBlur.key, softness: softness.key }, unmeasured: [blur, bgBlur, softness].filter((c) => !c.measured).map((c) => c.key) },
     folders,
     usedFolders: new Set(),
     fontIndex: opts.fontIndex,
@@ -227,7 +227,7 @@ export function importSvgDetailed(text: string, options: Partial<SvgImportOption
   const sub: [string, string][] = [[folders.precomps, 'Precomps'], [folders.footage, 'Footage'], [folders.solids, 'Solids'], [referenceFolder, 'Reference']];
   for (const [id, n] of sub) if (ctx.usedFolders.has(id)) folderList.push({ id, name: n, parent: folders.root });
 
-  if (ctx.assumed.size) rep.add('info', 'CALIBRATION_DEFAULT', `effect sizes use calibration defaults until probe P10 runs: ${[...ctx.assumed].sort().join(', ')}`);
+  if (ctx.assumed.size) rep.add('info', 'CALIBRATION_DEFAULT', `effect sizes use unmeasured calibration defaults: ${[...ctx.assumed].sort().join(', ')}`);
   let doc: AeirProject = {
     aeir: 1,
     id: svgId(`document:${sha256}`),

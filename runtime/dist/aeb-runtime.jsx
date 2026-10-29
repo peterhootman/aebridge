@@ -2564,8 +2564,78 @@ AEB.textAnchor = function (ctx, L, d) {
   return [jx, -h / 2 + seed];
 };
 
-// Reads composedLineCount and baselineLocs into run.json and, for box text that is not pinned, moves the
-// anchor's y onto the composed first baseline (x stays at the justification point, position is untouched).
+// One span's resolved style as AE reports it: the PostScript font, size, fill (null when no fill is applied) and
+// tracking. Every read is guarded; a member AE does not report is left out.
+AEB.textSpanStyle = function (src, start, end) {
+  var out = { s: start, e: end };
+  try {
+    out.font = String(src.font);
+  } catch (e1) {
+    out.font = null;
+  }
+  try {
+    out.size = src.fontSize;
+  } catch (e2) {
+    out.size = null;
+  }
+  try {
+    out.fill = src.applyFill === false ? null : AEB.copyArray(src.fillColor);
+  } catch (e3) {
+    out.fill = null;
+  }
+  try {
+    out.tracking = src.tracking;
+  } catch (e4) {
+    out.tracking = null;
+  }
+  return out;
+};
+
+// The style AE resolved for the document's own characters (the first range no run covers) and for each run's range,
+// read through characterRange on 24.3+ (the document itself when the text has no runs). Evidence ingest compares it
+// with the IR (TEXT_STYLE_MISMATCH): a found font in the wrong style, a run whose font or fill was not applied, a size.
+AEB.textStyleReadback = function (ctx, td, d) {
+  var runs = d.runs || [], len = String(d.text).length, covered = [], i, j, a, b, out = [], ranged;
+  ranged = ctx.caps.characterRange && typeof td['characterRange'] === 'function';
+  if (!runs.length || !ranged) {
+    if (runs.length && !ranged) {
+      return null;
+    }
+    out.push(AEB.textSpanStyle(td, 0, len));
+    return out;
+  }
+  for (i = 0; i < len; i++) {
+    covered.push(false);
+  }
+  for (i = 0; i < runs.length; i++) {
+    for (j = runs[i].start; j < runs[i].end && j < len; j++) {
+      covered[j] = true;
+    }
+  }
+  a = -1;
+  for (i = 0; i < len; i++) {
+    if (!covered[i]) {
+      a = i;
+      break;
+    }
+  }
+  if (a >= 0) {
+    b = a;
+    while (b < len && !covered[b]) {
+      b++;
+    }
+    out.push(AEB.textSpanStyle(td['characterRange'](a, b), a, b));
+  }
+  for (i = 0; i < runs.length; i++) {
+    if (runs[i].end > runs[i].start) {
+      out.push(AEB.textSpanStyle(td['characterRange'](runs[i].start, Math.min(runs[i].end, len)), runs[i].start, Math.min(runs[i].end, len)));
+    }
+  }
+  return out;
+};
+
+// Reads composedLineCount, baselineLocs and the resolved style into run.json and, for box text that is not pinned,
+// moves the anchor's y onto the composed first baseline (x stays at the justification point, position is untouched).
 AEB.textReadback = function (ctx, layer, L, info, anchor) {
   var td, locs, d = AEB.textFirstDoc(L), pinned, y, rec = info.rec;
   try {
@@ -2576,6 +2646,11 @@ AEB.textReadback = function (ctx, layer, L, info, anchor) {
   } catch (e) {
     AEB.warn(ctx, 'text', 'TEXT_BASELINE_READBACK', L, 'baselineLocs unreadable: ' + AEB.errText(e));
     return;
+  }
+  try {
+    rec.style = AEB.textStyleReadback(ctx, td, d);
+  } catch (e5) {
+    AEB.log(ctx, 'style readback failed on ' + L.name + ': ' + AEB.errText(e5));
   }
   // Section 10.13: AE's own composer decides the line breaks. A count other than the importer's prediction means the
   // text reflowed in AE (a wider face, a missing font); evidence ingest turns this into an error.
@@ -3285,8 +3360,8 @@ AEB.applySetMattes = function (ctx, comp, cIR) {
 // (dropShadow/enabled, ...) reads enabled === true. A failed readback opens the comp in the viewer and retries
 // once (47-select); a second failure, or an unmeasured target, skips the style with LAYER_STYLE_SKIPPED and a
 // needs-human marker (the marker is left out with options.assumeDefaults). The values then go to the style's
-// children by matchName: color, opacity (the IR's 0..1 times styleShadowOpacityScale, percent by default until
-// P10), useGlobalAngle off so the local angle holds, localLightingAngle, distance, chokeMatte, blur. The style
+// children by matchName: color, opacity (the IR's 0..1 times styleShadowOpacityScale, percent, measured by P10 on
+// 26.5-mac), useGlobalAngle off so the local angle holds, localLightingAngle, distance, chokeMatte, blur. The style
 // blend name has no measured integer (P10) and is left at AE's default. Deselect All closes the protocol.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
