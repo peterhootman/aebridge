@@ -37,6 +37,7 @@ export interface ManifestOptions {
   channel: 'auto' | 'file' | 'folders';
   anyProject: boolean;
   frames: number[];
+  finalAlert: boolean; // 20-log's closing alert (6.1; default false: a modal would hold an `aeb ae run` launch)
 }
 export interface CalibrationEntryLiteral {
   commands: { deselectAll: number | null; layerStyles: (number | null)[] };

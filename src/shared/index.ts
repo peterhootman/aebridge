@@ -14,3 +14,4 @@ export type { TrackInfo } from './kinds.ts';
 export type { CompileOptions } from './compile.ts';
 export { aebHome } from './home.ts';
 export { mergePathShapes, mergePathShapesDetail, MERGE_MAX_POINTS, type MergeResult } from './merge-paths.ts';
+export { backgroundBlurEffect, backgroundBlurMargin, legacyBlurSigma, LEGACY_GAUSSIAN_BLUR } from './bgblur.ts';

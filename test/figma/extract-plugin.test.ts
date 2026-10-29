@@ -318,6 +318,30 @@ test('image op: bytes, size cap and a missing hash', async () => {
   assert.deepEqual([gone.mime, gone.bytes, gone.omitted], ['application/octet-stream', 0, 'missing']);
 });
 
+test('image op on a cold page: getImageByHash finds nothing until the plan root page is loaded, then the bytes arrive', async () => {
+  // use_figma loads pages lazily (Phase 1 capture): a hash on a page that is not loaded yet reads null
+  const mock = createMock();
+  const warm = new Set<string>();
+  const lookup = mock.figma.getImageByHash.bind(mock.figma);
+  mock.figma.getImageByHash = (hash: string) => (warm.has(String(mock.figma.currentPage?.id)) ? lookup(hash) : null);
+  for (const p of mock.pages) {
+    (p as any).loadAsync = async () => {
+      warm.add(String(p.id));
+    };
+  }
+  const switches = mock.log.pageSwitches.length;
+  const ok = await runPaste(mcpScript(args({ op: 'image', hash: 'abc123', planHash: 'feedf00d' })), mock.figma);
+  valid(ok);
+  assert.deepEqual([ok.mime, ok.bytes, ok.omitted], ['image/png', 300, undefined]);
+  assert.ok(mock.log.pageSwitches.length > switches, 'the root page was switched to before asking again');
+  // without plan roots there is no page to load: the hash is reported missing, never thrown
+  const cold = createMock();
+  cold.figma.getImageByHash = () => null;
+  const gone = await runPaste(mcpScript(args({ op: 'image', hash: 'abc123', planHash: 'feedf00d', roots: [] })), cold.figma);
+  valid(gone);
+  assert.deepEqual([gone.bytes, gone.omitted], [0, 'missing']);
+});
+
 test('older hosts: the newer segment fields are dropped with a warning; a view-only file skips the measurement', async () => {
   const mock = createMock({ rejectNewSegmentFields: true, viewOnly: true });
   const plan = await runPaste(mcpScript(args({ op: 'plan' })), mock.figma);

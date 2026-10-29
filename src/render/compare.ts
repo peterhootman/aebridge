@@ -9,6 +9,12 @@
 // builds Uint32Array views); build the ignoreMask from `masked`; the windowed global gate (max diff pixels in any
 // 16x16 window against maxWindowDiff, 28 x scale); the diffMask pass; the per-layer scan of the diff mask inside
 // each rect times scale (diffPixels, ratio over unmasked pixels, diffBBox, pass at layerRatio 0.02); outputs.
+//
+// Text is gated geometrically before any pixel score (decision D1): Figma, Skia and After Effects rasterize glyphs
+// differently, so pixel-identical 1x text is impossible. Each text leaf is judged on its ink bounding box (TEXT_GATES.bbox
+// comp px per edge), its ink-weighted centroid (TEXT_GATES.centroid) and its line count (ink bands, equal in both
+// images); a text leaf that passes has its ink taken out of the scoring mask, so the per-layer ratio, the global score
+// and the window gate see only what is not glyph rasterization. A text leaf that fails keeps its pixels and fails.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -178,24 +184,38 @@ export function compare(
     maskedOut.push(entry);
   }
 
+  // D1: the text verdicts come first, because a text leaf whose geometry passes leaves the pixel scores. `scoring` is the
+  // ignoreMask of every pixel score (window gate, global, per-layer); `ignore` (the masks alone) stays the one the
+  // geometric checks read, so a text leaf's own ink is always measured.
+  const scoring = new Uint8Array(ignore);
+  let text: CompareResult['text'];
+  const textLeaves = (opts.leaves ?? []).filter((l) => l.text);
+  if (textLeaves.length > 0) {
+    text = {
+      gates: { bbox: TEXT_GATES.bbox, centroid: TEXT_GATES.centroid, lines: 'equal', ...(opts.textPixels ? { pixelsScored: true } : {}) },
+      // --text-pixels keeps the passing text in the scores: the verdicts mark a throwaway copy instead
+      layers: textLeaves.map((leaf) => textVerdict(ref, cand, ignore, opts.textPixels ? new Uint8Array(ignore.length) : scoring, leaf, scale)),
+    };
+  }
+
   let diffRgba: Uint8Array;
   let windowDiff: number;
   if (engine === 'odiff') {
-    diffRgba = odiffMask(ref, cand, ignore, threshold);
+    diffRgba = odiffMask(ref, cand, scoring, threshold);
     const bits = new Uint8Array(w * h);
-    for (let i = 0; i < bits.length; i++) bits[i] = (diffRgba[i * 4 + 3] as number) > 0 && !ignore[i] ? 1 : 0;
+    for (let i = 0; i < bits.length; i++) bits[i] = (diffRgba[i * 4 + 3] as number) > 0 && !scoring[i] ? 1 : 0;
     windowDiff = maxWindowCount(bits, w, h, windowSize);
   } else {
-    windowDiff = pixelmatch(refData, candData, null, w, h, { threshold, includeAA: false, windowSize, ignoreMask: ignore });
+    windowDiff = pixelmatch(refData, candData, null, w, h, { threshold, includeAA: false, windowSize, ignoreMask: scoring });
     diffRgba = new Uint8Array(new ArrayBuffer(w * h * 4));
-    pixelmatch(refData, candData, diffRgba, w, h, { threshold, includeAA: false, diffMask: true, diffColorAlt: [255, 0, 255], ignoreMask: ignore });
+    pixelmatch(refData, candData, diffRgba, w, h, { threshold, includeAA: false, diffMask: true, diffColorAlt: [255, 0, 255], ignoreMask: scoring });
   }
 
   // global score: differing pixels over unmasked pixels
   let diffTotal = 0;
   let unmasked = 0;
   for (let i = 0; i < w * h; i++) {
-    if (ignore[i]) continue;
+    if (scoring[i]) continue;
     unmasked++;
     if ((diffRgba[i * 4 + 3] as number) > 0) diffTotal++;
   }
@@ -212,7 +232,7 @@ export function compare(
     for (let yy = y; yy < y + lh; yy++) {
       for (let xx = x; xx < x + lw; xx++) {
         const i = yy * w + xx;
-        if (ignore[i]) {
+        if (scoring[i]) {
           maskedPixels++;
           continue;
         }
@@ -252,15 +272,15 @@ export function compare(
 
   let geometry: CompareResult['geometry'];
   if (opts.leaves) {
-    // text is scored apart: shape leaves are measured with every text leaf's rect masked, so a reflow or a font
-    // difference cannot move a shape's ink, and a shape defect is not hidden behind a failing text layer
+    // text is judged apart (`text` above): shape leaves are measured with every text leaf's rect masked, so a reflow or a
+    // font difference cannot move a shape's ink, and a shape defect is not hidden behind a failing text layer
     const shapeIgnore = new Uint8Array(ignore);
-    for (const t of opts.leaves.filter((l) => l.text)) {
+    for (const t of textLeaves) {
       const [x, y, tw, th] = scaleRect(t.rect, scale, w, h);
       for (let yy = y; yy < y + th; yy++) shapeIgnore.fill(255, yy * w + x, yy * w + x + tw);
     }
-    geometry = opts.leaves.map((leaf) => {
-      const g = leafGeometry(ref, cand, leaf.text ? ignore : shapeIgnore, leaf, scale);
+    geometry = opts.leaves.filter((l) => !l.text).map((leaf) => {
+      const g = leafGeometry(ref, cand, shapeIgnore, leaf, scale);
       if (leaf.gate === false && g.pass !== null) return { ...g, pass: null, note: `measured, not gated: the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)${g.pass ? '' : '; it would fail the gate'}` };
       return g;
     });
@@ -276,22 +296,30 @@ export function compare(
     windowDiff,
     maxWindowDiff,
     windowSize,
-    pass: windowDiff <= maxWindowDiff && scanned.every((l) => l.pass !== false) && (geometry ?? []).every((g) => g.pass !== false),
+    pass: windowDiff <= maxWindowDiff && scanned.every((l) => l.pass !== false) && (geometry ?? []).every((g) => g.pass !== false) && (text?.layers ?? []).every((t) => t.pass !== false),
     layers: scanned,
     masked: maskedOut,
     worst: scanned.filter((l) => l.ratio > 0).slice(0, 5).map((l) => l.id),
     crops: {},
   };
   if (geometry) result.geometry = geometry;
-  result.checked = { layers: scanned.filter((l) => l.pass !== null).length, leaves: (geometry ?? []).filter((g) => g.pass !== null).length };
+  if (text) result.text = text;
+  result.checked = { layers: scanned.filter((l) => l.pass !== null).length, leaves: (geometry ?? []).filter((g) => g.pass !== null).length, ...(text ? { text: text.layers.filter((t) => t.pass !== null).length } : {}) };
 
   if (opts.outDir) writeOutputs(opts.outDir, ref, cand, diffRgba, result, scale);
   return result;
 }
 
-/** Shape gates (comp pixels): ink-weighted centroid and each ink edge; text gets wider ones (font advance differences). */
-export const GEOMETRY_GATES = { shape: { centroid: 0.5, edge: 1 }, text: { centroid: 1, edge: 2 } } as const;
+/**
+ * Text gates (decision D1, comp pixels): every ink-bbox edge within 1 px (2 frame px at 2x), the ink-weighted centroid
+ * within 0.75 px on each axis, and the same number of lines in both images.
+ */
+export const TEXT_GATES = { bbox: 1, centroid: 0.75 } as const;
+/** Leaf gates (comp pixels): ink-weighted centroid and each ink edge; `text` mirrors TEXT_GATES for older readers. */
+export const GEOMETRY_GATES = { shape: { centroid: 0.5, edge: 1 }, text: { centroid: TEXT_GATES.centroid, edge: TEXT_GATES.bbox } } as const;
 const INK = 0.1;
+/** A row belongs to a line when its strongest ink reaches this share of the leaf's strongest ink (anti-aliased rows between tight lines stay below it). */
+const LINE_ROW = 0.35;
 
 interface Ink {
   bbox: [number, number, number, number] | null; // x0, y0, x1, y1 (exclusive), frame pixels
@@ -299,6 +327,9 @@ interface Ink {
   // sub-pixel ink extent: the column (row) profile of the strongest ink, summed and divided by the strongest ink, so an
   // anti-aliased edge counts by its coverage (a 40 px rect at any sub-pixel offset measures 40); frame pixels
   span: [number, number] | null;
+  // the centroid of the ink's footprint: each column (row) weighted by its strongest ink, not by its ink mass, so a
+  // renderer that draws stems heavier (more ink per column, same columns) does not move it; frame pixels
+  footprint: [number, number] | null;
 }
 
 /** The colour around a rect: the most common 4-bit colour bin on the rect's one-pixel ring in the reference, averaged. */
@@ -385,7 +416,21 @@ function inkOf(img: Bitmap, ignore: Uint8Array, bg: [number, number, number], x:
       }
     }
   }
-  return { bbox: x1 > x0 ? [x0, y0, x1, y1] : null, centroid: m > 0 ? [mx / m, my / m] : null, span: dMax > 0 ? [subExtent(colMax), subExtent(rowMax)] : null };
+  const profileCentre = (profile: Float64Array, origin: number): number => {
+    let s = 0;
+    let sx = 0;
+    for (let i = 0; i < profile.length; i++) {
+      s += profile[i] as number;
+      sx += (profile[i] as number) * (origin + i + 0.5);
+    }
+    return sx / s;
+  };
+  return {
+    bbox: x1 > x0 ? [x0, y0, x1, y1] : null,
+    centroid: m > 0 ? [mx / m, my / m] : null,
+    span: dMax > 0 ? [subExtent(colMax), subExtent(rowMax)] : null,
+    footprint: dMax > 0 ? [profileCentre(colMax, x), profileCentre(rowMax, y)] : null,
+  };
 }
 
 /**
@@ -423,6 +468,110 @@ export function leafGeometry(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, leaf
   out.pass = cOk && eOk && sOk;
   if (!sOk) out.note = `ink span changed by ${spans.map((d) => r3(d)).join(', ')} px (width, height)`;
   return out;
+}
+
+/** The number of lines in a rect: runs of rows whose strongest ink reaches LINE_ROW of the rect's strongest ink. */
+export function inkLines(img: Bitmap, ignore: Uint8Array, bg: [number, number, number], x: number, y: number, w: number, h: number): number {
+  const rowMax = new Float64Array(h);
+  let dMax = 0;
+  for (let yy = y; yy < y + h; yy++) {
+    for (let xx = x; xx < x + w; xx++) {
+      const i = yy * img.width + xx;
+      if (ignore[i]) continue;
+      const o = i * 4;
+      const d = Math.max(Math.abs((img.data[o] as number) - bg[0]), Math.abs((img.data[o + 1] as number) - bg[1]), Math.abs((img.data[o + 2] as number) - bg[2])) / 255;
+      if (d > (rowMax[yy - y] as number)) rowMax[yy - y] = d;
+      if (d > dMax) dMax = d;
+    }
+  }
+  if (dMax <= INK) return 0;
+  const on = Math.max(INK, LINE_ROW * dMax);
+  let lines = 0;
+  let inLine = false;
+  for (let k = 0; k < h; k++) {
+    const inked = (rowMax[k] as number) >= on;
+    if (inked && !inLine) lines++;
+    inLine = inked;
+  }
+  return lines;
+}
+
+type TextRow = NonNullable<CompareResult['text']>['layers'][number];
+
+/**
+ * The D1 verdict of one text leaf (ink bbox, ink centroid, line count against TEXT_GATES), measured like a shape leaf (the
+ * rect grown by 2 comp pixels, the colour around it from the reference, `ignore` holding only the real masks). When the
+ * measurement is within the gates (gated or not), the ink of both images inside the rect, grown by round(scale) frame
+ * pixels for the anti-aliased fringe, is set in `scoring`, so no pixel score sees glyph rasterization.
+ */
+export function textVerdict(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scoring: Uint8Array, leaf: { id: string; rect: Rect; gate?: boolean }, scale: number): TextRow {
+  const grow = 2;
+  const [x, y, w, h] = scaleRect({ x: leaf.rect.x - grow, y: leaf.rect.y - grow, width: leaf.rect.width + 2 * grow, height: leaf.rect.height + 2 * grow }, scale, ref.width, ref.height);
+  const out: TextRow = { id: leaf.id, lines: null, bbox: null, centroid: null, pass: null, excluded: 0 };
+  if (w < 3 || h < 3) return { ...out, note: 'outside the frame' };
+  if (w * h > 0.5 * ref.width * ref.height) return { ...out, note: 'covers most of the frame' };
+  let open = 0;
+  for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (!ignore[yy * ref.width + xx]) open++;
+  if (open < 0.5 * w * h) return { ...out, note: 'mostly masked' };
+  const bg = ringColor(ref, x, y, w, h);
+  const a = inkOf(ref, ignore, bg, x, y, w, h);
+  const b = inkOf(cand, ignore, bg, x, y, w, h);
+  const r3 = (v: number): number => Math.round(v * 1000) / 1000;
+  out.lines = [inkLines(ref, ignore, bg, x, y, w, h), inkLines(cand, ignore, bg, x, y, w, h)];
+  // the gated centroid is the footprint's (glyph placement), not the ink mass's: renderers draw stems with different
+  // weight, and in a text of several runs (Bold beside Regular) a heavier Regular run pulls the mass centroid toward it
+  // with no glyph moved (UI Card 6:20 in AE: 1.35 px). The mass centroid is kept for reading.
+  if (a.footprint && b.footprint) out.centroid = [r3((b.footprint[0] - a.footprint[0]) / scale), r3((b.footprint[1] - a.footprint[1]) / scale)];
+  if (a.centroid && b.centroid) out.massCentroid = [r3((b.centroid[0] - a.centroid[0]) / scale), r3((b.centroid[1] - a.centroid[1]) / scale)];
+  if (a.bbox && b.bbox) out.bbox = [0, 1, 2, 3].map((k) => r3((((b.bbox as number[])[k] as number) - ((a.bbox as number[])[k] as number)) / scale)) as [number, number, number, number];
+  const why: string[] = [];
+  if (!a.bbox && !b.bbox) return { ...out, note: 'no ink in either image' };
+  if (!a.bbox || !b.bbox) why.push(a.bbox ? 'the candidate draws no ink where the reference does' : 'the candidate draws ink where the reference has none');
+  if (out.bbox && !out.bbox.every((d) => Math.abs(d) <= TEXT_GATES.bbox + 1e-9)) why.push(`ink bbox moved ${out.bbox.join(', ')} px (left, top, right, bottom; gate ${TEXT_GATES.bbox} px)`);
+  if (out.centroid && !out.centroid.every((d) => Math.abs(d) <= TEXT_GATES.centroid + 1e-9)) why.push(`ink centroid moved ${out.centroid.join(', ')} px (gate ${TEXT_GATES.centroid} px)`);
+  if (out.lines[0] !== out.lines[1]) why.push(`${out.lines[1]} line(s) drawn where the reference has ${out.lines[0]}`);
+  const ok = why.length === 0;
+  if (ok) out.excluded = excludeInk(ref, cand, ignore, scoring, bg, x, y, w, h, Math.max(1, Math.round(scale)));
+  if (leaf.gate === false) return { ...out, pass: null, note: `measured, not gated: the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)${ok ? '' : `; it would fail: ${why.join('; ')}`}` };
+  out.pass = ok;
+  if (!ok) out.note = why.join('; ');
+  return out;
+}
+
+/** Sets the ink of both images inside a rect, grown by `r` pixels and kept inside the rect, in `scoring`; returns the count newly set. */
+function excludeInk(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scoring: Uint8Array, bg: [number, number, number], x: number, y: number, w: number, h: number, r: number): number {
+  const ink = new Uint8Array(w * h);
+  const dist = (img: Bitmap, o: number): number => Math.max(Math.abs((img.data[o] as number) - bg[0]), Math.abs((img.data[o + 1] as number) - bg[1]), Math.abs((img.data[o + 2] as number) - bg[2])) / 255;
+  for (let yy = y; yy < y + h; yy++) {
+    for (let xx = x; xx < x + w; xx++) {
+      const i = yy * ref.width + xx;
+      if (ignore[i]) continue;
+      if (dist(ref, i * 4) > INK / 5 || dist(cand, i * 4) > INK / 5) ink[(yy - y) * w + (xx - x)] = 1;
+    }
+  }
+  let n = 0;
+  for (let j = 0; j < h; j++) {
+    for (let k = 0; k < w; k++) {
+      let hit = false;
+      for (let dj = -r; dj <= r && !hit; dj++) {
+        const jj = j + dj;
+        if (jj < 0 || jj >= h) continue;
+        for (let dk = -r; dk <= r; dk++) {
+          const kk = k + dk;
+          if (kk >= 0 && kk < w && ink[jj * w + kk]) {
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (!hit) continue;
+      const i = (y + j) * ref.width + (x + k);
+      if (scoring[i]) continue;
+      scoring[i] = 255;
+      n++;
+    }
+  }
+  return n;
 }
 
 /** diff.png (the mask over a 25 percent copy of the reference), compare.json and one crop per failing layer. */
@@ -470,22 +619,42 @@ export function compareReport(result: CompareResult, stage = 'render'): ReportIt
   const geo = result.geometry ?? [];
   const failLayers = result.layers.filter((l) => l.pass === false);
   const failLeaves = geo.filter((g) => g.pass === false);
+  const texts = result.text?.layers ?? [];
+  const failText = texts.filter((t) => t.pass === false);
   if (!result.pass) {
     const why: string[] = [];
     if (result.windowDiff > result.maxWindowDiff) why.push(`window ${result.windowDiff}/${result.maxWindowDiff}`);
     if (failLayers.length) why.push(`${failLayers.length} layer(s) over the ratio gate: ${failLayers.slice(0, 5).map((l) => l.id).join(', ')}`);
     if (failLeaves.length) why.push(`${failLeaves.length} leaf geometr${failLeaves.length === 1 ? 'y' : 'ies'}: ${failLeaves.slice(0, 5).map((g) => g.id).join(', ')}`);
-    out.push(item('error', 'COMPARE_FAILED', stage, `the compare failed its gates (${why.join('; ')})`, { data: { windowDiff: result.windowDiff, maxWindowDiff: result.maxWindowDiff, layers: failLayers.map((l) => l.id), leaves: failLeaves.map((g) => g.id) } }));
+    if (failText.length) why.push(`${failText.length} text layer(s) failed their geometry: ${failText.slice(0, 5).map((t) => `${t.id} (${t.note ?? 'geometry'})`).join(', ')}`);
+    out.push(
+      item('error', 'COMPARE_FAILED', stage, `the compare failed its gates (${why.join('; ')})`, {
+        data: { windowDiff: result.windowDiff, maxWindowDiff: result.maxWindowDiff, layers: failLayers.map((l) => l.id), leaves: failLeaves.map((g) => g.id), text: failText.map((t) => ({ id: t.id, reason: t.note })) },
+      }),
+    );
+  }
+  if (texts.length > 0 && result.text) {
+    const passed = texts.filter((t) => t.pass === true);
+    const excluded = texts.reduce((n, t) => n + t.excluded, 0);
+    const g = result.text.gates;
+    out.push(
+      item('info', 'COMPARE_TEXT_GEOMETRY', stage, `${passed.length} of ${texts.length} text layer(s) pass on geometry (ink bbox ${g.bbox} px, centroid ${g.centroid} px, equal line count)${failText.length ? `, ${failText.length} fail` : ''}; the ink of the passing ones (${excluded} frame px) is excluded from the per-layer ratio and the window gate`, {
+        data: { gates: g, pass: passed.map((t) => t.id), fail: failText.map((t) => t.id), unchecked: texts.filter((t) => t.pass === null).map((t) => t.id), excluded },
+      }),
+    );
   }
   const worst = result.layers.filter((l) => l.ratio > 0).slice(0, 5).map((l) => ({ id: l.id, ratio: l.ratio, diffBBox: l.diffBBox, pass: l.pass }));
   if (worst.length > 0) out.push(item('info', 'COMPARE_SUMMARY', stage, `worst layers: ${worst.map((w) => `${w.id} ${(w.ratio * 100).toFixed(2)}%`).join(', ')}`, { data: { pass: result.pass, worst } }));
   const unLayers = result.layers.filter((l) => l.pass === null);
   const unLeaves = geo.filter((g) => g.pass === null);
-  if (unLayers.length + unLeaves.length > 0) {
+  const unText = texts.filter((t) => t.pass === null);
+  const unAll = [...unLayers, ...unLeaves, ...unText];
+  if (unAll.length > 0) {
     const fmt = (x: { id: string; note?: string | undefined }): string => `${x.id} (${x.note ?? 'not scored'})`;
+    const textPart = texts.length > 0 ? ` and ${result.checked?.text ?? texts.length - unText.length} of ${texts.length} text layer(s)` : '';
     out.push(
-      item('info', 'COMPARE_UNCHECKED', stage, `${result.checked?.layers ?? result.layers.length - unLayers.length} of ${result.layers.length} layer(s) and ${result.checked?.leaves ?? geo.length - unLeaves.length} of ${geo.length} leaf geometries were checked; not gated: ${[...unLayers, ...unLeaves].slice(0, 12).map(fmt).join(', ')}${unLayers.length + unLeaves.length > 12 ? `, +${unLayers.length + unLeaves.length - 12} more` : ''}`, {
-        data: { layers: unLayers.map((l) => ({ id: l.id, note: l.note })), leaves: unLeaves.map((g) => ({ id: g.id, note: g.note })) },
+      item('info', 'COMPARE_UNCHECKED', stage, `${result.checked?.layers ?? result.layers.length - unLayers.length} of ${result.layers.length} layer(s) and ${result.checked?.leaves ?? geo.length - unLeaves.length} of ${geo.length} leaf geometries${textPart} were checked; not gated: ${unAll.slice(0, 12).map(fmt).join(', ')}${unAll.length > 12 ? `, +${unAll.length - 12} more` : ''}`, {
+        data: { layers: unLayers.map((l) => ({ id: l.id, note: l.note })), leaves: unLeaves.map((g) => ({ id: g.id, note: g.note })), text: unText.map((t) => ({ id: t.id, note: t.note })) },
       }),
     );
   }
@@ -500,6 +669,9 @@ export function compareReport(result: CompareResult, stage = 'render'): ReportIt
     if (g.edges) parts.push(`ink edges moved ${g.edges.join(', ')} px (left, top, right, bottom)`);
     if (g.note) parts.push(g.note);
     out.push(item('warn', 'COMPARE_GEOMETRY', stage, `${g.text ? 'text' : 'layer'} ${g.id}: ${parts.join('; ')} (gate ${g.text ? GEOMETRY_GATES.text.centroid : GEOMETRY_GATES.shape.centroid} px centroid, ${g.text ? GEOMETRY_GATES.text.edge : GEOMETRY_GATES.shape.edge} px edges)`, { at: g.id, data: g }));
+  }
+  for (const t of failText) {
+    out.push(item('warn', 'COMPARE_GEOMETRY', stage, `text ${t.id}: ${t.note ?? 'geometry failed'} (text gates: ink bbox ${TEXT_GATES.bbox} px, centroid ${TEXT_GATES.centroid} px, equal line count; its pixels stay in the scores)`, { at: t.id, data: { ...t, text: true } }));
   }
   for (const l of result.layers) {
     if (l.pass !== false) continue;

@@ -25,7 +25,7 @@ import type {
 } from '../ir/types.ts';
 import type { AeirProject } from '../ir/types.ts';
 import { svgId } from '../ir/index.ts';
-import { bounds } from '../shared/index.ts';
+import { backgroundBlurEffect, backgroundBlurMargin, bounds } from '../shared/index.ts';
 import type { Mat2x3 } from '../shared/types.ts';
 import { decompose, invert } from '../shared/matrix.ts';
 import { createHash } from 'node:crypto';
@@ -763,13 +763,17 @@ function backgroundBlur(ctx: LowerCtx, node: SceneNode, out: Layer[], geometry: 
   const id = svgId(`${node.xpath}#bgblur`);
   const local = geometry.map((g) => ({ paths: transformPaths(g.paths, localFromComp), rule: g.rule }));
   const e = pathsExtent(local.flatMap((g) => g.paths)) ?? { min: [0, 0] as Vec2, max: [1, 1] as Vec2 };
-  const shiftM = translate(-e.min[0], -e.min[1]);
+  // the solid reaches three sigmas of the legacy blur past the geometry (shared/bgblur.ts, measured p15): the backdrop
+  // beyond the node feeds the blur and the solid's own edge stays out of the masked region
+  const blurriness = r3(radius * ctx.calib.bgBlur);
+  const margin = backgroundBlurMargin(blurriness);
+  const shiftM = translate(margin - e.min[0], margin - e.min[1]);
   const masks: Mask[] = [];
   for (const g of local) {
     const paths = transformPaths(g.paths, shiftM);
     for (const m of compoundModes(paths, g.rule)) masks.push(maskOf(`${id}#mask${masks.length}`, `Mask ${masks.length + 1}`, paths[m.index] as BezierPath, masks.length === 0 ? 'ADD' : m.mode, false));
   }
-  const solidW = Math.max(1, Math.ceil(e.max[0] - e.min[0])), solidH = Math.max(1, Math.ceil(e.max[1] - e.min[1]));
+  const solidW = Math.max(1, Math.ceil(e.max[0] - e.min[0])) + 2 * margin, solidH = Math.max(1, Math.ceil(e.max[1] - e.min[1])) + 2 * margin;
   const solidId = svgId(`solid:${solidW}x${solidH}`);
   if (!ctx.footage.some((f) => f.id === solidId)) {
     ctx.footage.push({ id: solidId, name: `aeb blur plate ${solidW}x${solidH}`, folder: ctx.folders.solids, label: 6, source: { kind: 'solid', color: [1, 1, 1], width: solidW, height: solidH } });
@@ -777,12 +781,12 @@ function backgroundBlur(ctx: LowerCtx, node: SceneNode, out: Layer[], geometry: 
   }
   const adj: AdjustmentLayer = { ...layerBase(ctx, id, `\u00bb ${node.name} blur`), kind: 'adjustment', footage: solidId, role: 'bgblur', helperOf: primary.id, parent: primary.id, origin: { svg: { id: node.idAttr, xpath: node.xpath } } };
   adj.ae.label = 6;
-  adj.transform = { anchor: { k: [0, 0] }, scale: { k: [100, 100] }, rotation: { k: 0 }, position: { k: v2(e.min) } };
+  adj.transform = { anchor: { k: [0, 0] }, scale: { k: [100, 100] }, rotation: { k: 0 }, position: { k: v2([e.min[0] - margin, e.min[1] - margin]) } };
   adj.masks = masks;
-  adj.effects = [{ kind: 'gaussianBlur', name: 'Background Blur', blurriness: { k: r3(radius * ctx.calib.bgBlur) }, dimensions: 1, repeatEdge: true }];
+  adj.effects = [backgroundBlurEffect(blurriness)];
   // frame 1: frame 0 holds the emitter's identity marker (AE keeps one marker per time)
-  adj.markers = [{ t: Math.min(1, Math.max(0, ctx.durationFrames - 1)), comment: `background blur: Figma radius ${r3(radius)} px x ${ctx.calib.bgBlur} (calibration default until probe P10)` }];
-  ctx.info.set(id, { compFromLocal: mul(pinf.compFromLocal, translate(e.min[0], e.min[1])) });
+  adj.markers = [{ t: Math.min(1, Math.max(0, ctx.durationFrames - 1)), comment: `background blur: radius ${r3(radius)} px x ${ctx.calib.bgBlur} = ${blurriness} blurriness, Gaussian Blur (Legacy), backdrop sampled ${margin} px past the node` }];
+  ctx.info.set(id, { compFromLocal: mul(pinf.compFromLocal, translate(e.min[0] - margin, e.min[1] - margin)) });
   if (!masks.length) ctx.rep.add('warn', 'BACKGROUND_BLUR_ADJUSTMENT', `${node.xpath}: background blur behind content without vector geometry blurs the plate's whole box`, id);
   ctx.rep.add('info', 'BACKGROUND_BLUR_ADJUSTMENT', `${node.xpath}: background blur as the adjustment layer "${adj.name}" below its node (section 10.15)`, id);
   return adj;

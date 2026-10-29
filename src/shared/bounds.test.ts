@@ -65,7 +65,9 @@ test('bounds: text box and point text with the pivot at the baseline', () => {
 
 test('bounds: cropped footage, plain footage and a precomp layer', () => {
   const doc = buildDoc();
-  near(bounds(doc, 'main', 'foot', { space: 'layer' }), { x: 10, y: 20, width: 100, height: 50 });
+  // the layer's own space is the image's pixel grid: crop.placement lives in the layer transform (runtime/70-footage,
+  // src/figma image.ts, src/plan applyRasterize), so bounds does not apply it again
+  near(bounds(doc, 'main', 'foot', { space: 'layer' }), { x: 0, y: 0, width: 200, height: 100 });
   near(bounds(doc, 'main', 'plain', { space: 'layer' }), { x: 0, y: 0, width: 200, height: 100 });
   near(bounds(doc, 'main', 'pre', { space: 'layer' }), { x: 0, y: 0, width: 300, height: 200 });
   near(bounds(doc, 'main', 'n', { space: 'comp' }), { x: 10, y: 20, width: 0, height: 0 });

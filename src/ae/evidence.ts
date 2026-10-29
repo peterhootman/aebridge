@@ -830,6 +830,14 @@ export function renderSummary(res: EvidenceResult): string {
   const compared = res.items.filter((i) => i.code === 'EVIDENCE_FRAME_COMPARED');
   L.push('', compared.length ? `Frame compares (each compare-<n>/ or verify-figma/ folder holds one compare.json; compare-index.json lists them):` : 'No frame was compared (EVIDENCE_COMPARE_SKIPPED says why).');
   for (const i of compared) L.push(`- ${mdCell(i.message)}`);
+  // decision D1: text is gated on its geometry (ink bbox, ink centroid, line count); list every text layer that did not
+  // pass, with the reason, per compare (the passing ones are counted in the line above)
+  const textRows: string[] = [];
+  for (const i of compared) {
+    const d = (i.data ?? {}) as { frame?: unknown; against?: unknown; text?: { id: string; pass: boolean | null; note?: string }[] };
+    for (const t of d.text ?? []) if (t.pass !== true) textRows.push(`| ${mdCell(d.frame)} | ${mdCell(d.against)} | ${mdCell(t.id)} | ${t.pass === false ? 'FAIL' : 'not gated'} | ${mdCell(t.note ?? '')} |`);
+  }
+  if (textRows.length > 0) L.push('', 'Text layers that did not pass on geometry (ink bbox 1 px, centroid 0.75 px, equal line count; the passing ones are excluded from the pixel scores):', '', '| Frame | Against | Layer | Verdict | Why |', '|---|---|---|---|---|', ...textRows);
   L.push('');
 
   L.push('## Report items', '');

@@ -271,3 +271,86 @@ test('Repeat Edge Pixels is projected as the IR says: on, the blur is clamped to
     else assert.ok(below > 0, 'the glow reaches 8 px below the rectangle');
   }
 });
+
+// ------------------------------------------------------------------------------------------------ Stencil Alpha (D2)
+
+/** phase0's comp holding [the rounded r = 40 stencil, a full blue plate, a full white ■ BG], optionally text above. */
+function stencilDoc(opts: { text?: boolean; keyed?: boolean } = {}): AeirProject {
+  const doc = phase0();
+  const comp = doc.comps[0]!;
+  const [text, , bgLayer] = comp.layers as [Layer, Layer, ShapeLayer];
+  const white = JSON.parse(JSON.stringify(bgLayer)) as ShapeLayer;
+  ((white.contents[0] as { items: { kind: string; color?: { k: number[] } }[] }).items[1]!).color = { k: [1, 1, 1] };
+  const blue = JSON.parse(JSON.stringify(white)) as ShapeLayer;
+  blue.id = 'cl:01JBG7QZ7V3M2X9K4N5P6R8BLU';
+  blue.name = 'Blue';
+  blue.role = 'content';
+  blue.origin = undefined as never;
+  delete (blue as Partial<ShapeLayer>).origin;
+  ((blue.contents[0] as { items: { kind: string; color?: { k: number[] } }[] }).items[1]!).color = { k: [0, 0, 1] };
+  const r = 40;
+  const c = r * 0.5523;
+  const path = {
+    closed: true as const,
+    v: [[r, 0], [400 - r, 0], [400, r], [400, 300 - r], [400 - r, 300], [r, 300], [0, 300 - r], [0, r]] as Vec2[],
+    i: [[-c, 0], [0, 0], [0, -c], [0, 0], [c, 0], [0, 0], [0, c], [0, 0]] as Vec2[],
+    o: [[0, 0], [c, 0], [0, 0], [0, c], [0, 0], [-c, 0], [0, 0], [0, -c]] as Vec2[],
+  };
+  const stencil = JSON.parse(JSON.stringify(white)) as ShapeLayer;
+  stencil.id = 'cl:01JBG7QZ7V3M2X9K4N5P6R8CRN';
+  stencil.name = '▨ Phase0 corners';
+  stencil.role = 'matte';
+  stencil.blend = 'STENCIL_ALPHA';
+  stencil.ae = { label: 3, shy: true, guide: false, locked: true, enabled: true };
+  const g = stencil.contents[0] as { items: unknown[] };
+  g.items = [{ kind: 'path', id: `${stencil.id}#path`, name: 'Outline', enabled: true, path: opts.keyed ? { keys: [{ t: 0, v: path }, { t: 30, v: path }] } : { k: path }, direction: 1 }, g.items[1]];
+  comp.layers = opts.text ? [text, stencil, blue, white] : [stencil, blue, white];
+  return doc;
+}
+
+test('a Stencil Alpha layer projects as a precomp of the layers below it with an ADD mask of its outline', async () => {
+  const doc = stencilDoc({ text: true });
+  const { lottie, report } = project(doc);
+  assert.deepEqual(lottie.layers.map((l) => [l.ind, l.ty, l.nm]), [[1, 5, 'Hello bridge'], [2, 0, '▨ Phase0 corners']]);
+  const holder = lottie.layers[1] as LottieLayer & { refId?: string; w?: number; h?: number; masksProperties?: { mode: string; inv: boolean; o: LottieProp }[] };
+  assert.equal(holder.refId, 'fig:1:1#stencil-1');
+  assert.deepEqual([holder.w, holder.h, holder.bm, holder.hd], [400, 300, 0, undefined]);
+  assert.equal(holder.masksProperties?.length, 1);
+  assert.equal(holder.masksProperties?.[0]?.mode, 'a');
+  assert.equal(holder.masksProperties?.[0]?.inv, false);
+  // below 100 % so Skottie masks the composited precomp once instead of clipping each draw (see maskOpacity)
+  assert.equal((holder.masksProperties?.[0]?.o as { k: number }).k, 99.99);
+  const asset = lottie.assets.find((a) => a.id === 'fig:1:1#stencil-1') as { layers: LottieLayer[] } | undefined;
+  assert.ok(asset, 'the stencil precomp asset');
+  assert.deepEqual(asset.layers.map((l) => l.nm), ['Blue', '■ BG']);
+  // no blend loss: the stencil is drawn, not dropped
+  assert.ok(!report.some((r) => r.code === 'IR_LOTTIE_UNSUPPORTED' && (r.data as { feature?: string } | undefined)?.feature === 'blend'), JSON.stringify(report));
+  assert.ok(!report.some((r) => (r.data as { feature?: string } | undefined)?.feature === 'stencil'));
+});
+
+test('the stencil precomp is clipped once: corner pixels are blue at partial alpha, never white-tinted (no fringe)', async () => {
+  const { lottie } = project(stencilDoc());
+  const f = await ckFrame(lottie, {}, 0);
+  assert.deepEqual(f.px(1, 1)[3], 0, 'outside the rounded corner is transparent');
+  assert.deepEqual(f.px(200, 150), [0, 0, 255, 255], 'inside is the blue plate');
+  let edge = 0;
+  for (let y = 0; y < 40; y++) {
+    for (let x = 0; x < 40; x++) {
+      const p = f.px(x, y);
+      if ((p[3] as number) === 0 || (p[3] as number) === 255) continue;
+      edge++;
+      // a second anti-aliased edge would composite the white ■ BG into the blue: red and green would rise
+      assert.ok((p[0] as number) <= 8 && (p[1] as number) <= 8, `corner pixel (${x}, ${y}) is ${p}, white leaks in`);
+    }
+  }
+  assert.ok(edge > 10, `the corner has an anti-aliased edge (${edge} px)`);
+});
+
+test('a stencil the preview cannot turn into a mask is hidden and reported, the layers below stay unclipped', () => {
+  const { lottie, report } = project(stencilDoc({ keyed: true }));
+  assert.deepEqual(lottie.layers.map((l) => [l.ty, l.nm, l.hd ?? false]), [[4, '▨ Phase0 corners', true], [4, 'Blue', false], [4, '■ BG', false]]);
+  const r = report.find((x) => x.code === 'IR_LOTTIE_UNSUPPORTED' && (x.data as { feature?: string } | undefined)?.feature === 'stencil');
+  assert.ok(r, JSON.stringify(report));
+  assert.equal(r.level, 'loss');
+  assert.equal(r.at, '/comps/0/layers/0/blend');
+});

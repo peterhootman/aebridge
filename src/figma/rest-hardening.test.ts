@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { FigmaError } from './errors.ts';
 import { get, makeDispatcher, redactProxy, scrubProxy, type HttpContext } from './rest/http.ts';
+import { UNDICI_SKIP } from '../cli/test-util.ts';
 
 async function server(handler: http.RequestListener): Promise<{ port: number; close: () => Promise<void> }> {
   const s = http.createServer(handler);
@@ -13,7 +14,7 @@ async function server(handler: http.RequestListener): Promise<{ port: number; cl
   return { port: (s.address() as { port: number }).port, close: () => new Promise<void>((r) => s.close(() => r())) };
 }
 
-test('X-Figma-Token is never sent to the target of a redirect (real undici fetch, two local servers)', async () => {
+test('X-Figma-Token is never sent to the target of a redirect (real undici fetch, two local servers)', { skip: UNDICI_SKIP }, async () => {
   const seen: (string | undefined)[] = [];
   const second = await server((req, res) => {
     seen.push(req.headers['x-figma-token'] as string | undefined);
@@ -101,6 +102,11 @@ test('a command that reaches api.figma.com refuses on a Node older than the bund
   const code = await main(['figma', 'fetch', 'AbCdEfGhIjKlMnOp', '--nodes', '1:2'], { stdout: () => {}, stderr: (s: string) => (err += s), cwd: process.cwd(), env: { AEB_NODE_VERSION: '20.18.0' } } as never);
   assert.equal(code, 2);
   assert.match(err, /NODE_TOO_OLD/);
+  // help never reaches the network, so it prints on any Node the CLI supports
+  let out = '';
+  const help = await main(['figma', 'fetch', '--help'], { stdout: (s: string) => (out += s), stderr: () => {}, cwd: process.cwd(), env: { AEB_NODE_VERSION: '20.18.0' } } as never);
+  assert.equal(help, 0);
+  assert.match(out, /^usage: aeb figma fetch/);
 });
 
 test('two ledger writers that loaded the same state both count: spend re-reads the ledger inside its lock', async () => {

@@ -185,6 +185,9 @@ export function compareExports(actual: ExportDoc, expected: ExportDoc): ExportDi
       if (al.identity.name !== el.identity.name) ld.push(`identity.name: ${JSON.stringify(al.identity.name)} vs ${JSON.stringify(el.identity.name)}`);
       if (al.identity.comment !== el.identity.comment) ld.push(`identity.comment: ${JSON.stringify(al.identity.comment)} vs ${JSON.stringify(el.identity.comment)}`);
       contains(al.flags, el.flags, 'time', 'flags', ld);
+      // what the layer is made from (the exporter's 20-walk form, which the build now predicts): kind, precomp comp,
+      // solid colour and size, footage name and pixel size
+      if (el.source !== undefined) contains(al.source ?? null, el.source, 'scalar', 'source', ld);
       if (al.props.mn !== el.props.mn) ld.push(`props.mn: ${al.props.mn} vs ${el.props.mn}`);
       for (const m of ld) out.push({ at, why: m });
       const ag = groupsOf(al.props);

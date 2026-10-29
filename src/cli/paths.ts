@@ -62,10 +62,13 @@ export function packageVersion(): string {
   return 'dev';
 }
 
-/** Path relative to the working directory for messages; absolute when it lies outside it. */
+/**
+ * Path relative to the working directory for messages, with forward slashes on every platform (Windows accepts them,
+ * and the banners, docs and tests read the same everywhere); absolute, as the OS writes it, when it lies outside it.
+ */
 export function display(p: string, cwd: string): string {
   const rel = path.relative(cwd, p);
   if (rel === '') return '.';
   if (rel.startsWith('..') || path.isAbsolute(rel)) return p;
-  return rel;
+  return rel.split(path.sep).join('/');
 }

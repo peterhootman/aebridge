@@ -7,9 +7,19 @@ import { fileURLToPath } from 'node:url';
 import type { AeirProject } from '../ir/index.ts';
 import type { Io } from './context.ts';
 import { main } from './main.ts';
+import { nodeTooOldForFigma } from './system-ca.ts';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const FIXTURE = path.join(ROOT, 'test', 'fixtures', 'ir', 'phase0.aeir.json');
+
+/**
+ * The skip reason for a test that drives the real bundled undici (the REST path), or false. Decision D3: the REST path
+ * needs Node 22.19 (undici 8 calls Promise.withResolvers and fails to load on 22.12), everything else keeps the 22.12
+ * floor, so on the CI's 22.12 leg these tests skip and the NODE_TOO_OLD refusal is tested instead.
+ */
+export const UNDICI_SKIP: string | false = nodeTooOldForFigma(['figma', 'fetch']) === null
+  ? false
+  : `Node ${process.versions.node} cannot load the bundled undici 8 (the REST path needs Node 22.19, decision D3); aeb refuses with NODE_TOO_OLD there`;
 
 export function loadFixture(): AeirProject {
   return JSON.parse(readFileSync(FIXTURE, 'utf8')) as AeirProject;

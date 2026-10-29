@@ -11,7 +11,7 @@ import { COMMANDS, commandName } from './commands.ts';
 import { asciiJson, bannerLine } from '../figma/mcp.ts';
 import { extractorPresent } from './figma.ts';
 import { REGISTRY } from './handlers.ts';
-import { channelAep, channelAepParts, fixtureDir, loadFixture, ROOT, run, tempDir } from './test-util.ts';
+import { channelAep, channelAepParts, fixtureDir, loadFixture, ROOT, run, tempDir, UNDICI_SKIP } from './test-util.ts';
 import { layerMatchNames, targetVersionItems } from './validate.ts';
 
 test('every command of the table is registered and prints its help with exit 0', async () => {
@@ -142,14 +142,20 @@ test('aeb diff prints Change[] and exits 0', async () => {
 
 test('aeb doctor reports Node, packages, the vendored renderer, the AE install state and PREF_UNKNOWN', async () => {
   const cwd = tempDir();
-  const r = await run(['doctor', '--figma', '--ae', '--json'], cwd, { FIGMA_TOKEN: 'secret-value' });
+  // on a Node older than the bundled undici needs (D3), --figma refuses up front and the rest of doctor still runs
+  if (UNDICI_SKIP) {
+    const old = await run(['doctor', '--figma', '--ae', '--json'], cwd, { FIGMA_TOKEN: 'secret-value' });
+    assert.equal(old.code, 2);
+    assert.match(old.stderr, /NODE_TOO_OLD/);
+  }
+  const r = await run(['doctor', ...(UNDICI_SKIP ? [] : ['--figma']), '--ae', '--json'], cwd, { FIGMA_TOKEN: 'secret-value' });
   assert.ok(r.code === 0 || r.code === 1, r.stderr);
   const items = JSON.parse(r.stdout) as ReportItem[];
   const codes = items.map((i) => i.code);
-  for (const c of ['DOCTOR_NODE', 'DOCTOR_PACKAGES', 'DOCTOR_VENDOR', 'DOCTOR_AE', 'PREF_UNKNOWN', 'DOCTOR_FIGMA']) assert.ok(codes.includes(c), c);
+  for (const c of ['DOCTOR_NODE', 'DOCTOR_PACKAGES', 'DOCTOR_VENDOR', 'DOCTOR_AE', 'PREF_UNKNOWN', ...(UNDICI_SKIP ? [] : ['DOCTOR_FIGMA'])]) assert.ok(codes.includes(c), c);
   assert.equal(items.find((i) => i.code === 'DOCTOR_VENDOR')?.level, 'info', 'dist/vendor is committed');
   assert.ok(!r.stdout.includes('secret-value'), 'the token value is never printed');
-  assert.ok(items.find((i) => i.code === 'DOCTOR_FIGMA')?.message.includes('FIGMA_TOKEN set'));
+  if (!UNDICI_SKIP) assert.ok(items.find((i) => i.code === 'DOCTOR_FIGMA')?.message.includes('FIGMA_TOKEN set'));
   assert.ok(existsSync(path.join(cwd, '.aeb', 'doctor', 'report.json')));
   assert.match(r.stderr, /^aeb doctor: \w+ \| .* \| report: \.aeb\/doctor\/report\.md\n$/);
 });

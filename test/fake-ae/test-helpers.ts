@@ -1,12 +1,14 @@
 // Shared helpers for the fake AE's tests: snippets run in a fresh fake, golden snapshots, the call-log digest
 // the goldens store, and validators for RunJson and ExportDoc (the committed src/ir contract schemas).
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { Ajv } from 'ajv';
 import { createGenerator } from 'ts-json-schema-generator';
 import { FakeAe } from './host.ts';
+import { realToVirtual } from './vfs.ts';
 import { validateContract } from '../../src/ir/validate.ts';
 import type { CallEntry, CallLog, FakeAeOptions } from './types.ts';
 
@@ -21,6 +23,30 @@ export function snippet(src: string, opts: FakeAeOptions = {}): { value: unknown
   const fake = new FakeAe(opts);
   const r = fake.run({ file: '/fake-ae-snippet/snippet.jsx', text: src, label: 'snippet' });
   return { value: r.value, error: r.error, fake };
+}
+
+/** The length of the virtual path of every temp root a golden is built under (see goldenTmp). */
+export const GOLDEN_TMP_LENGTH = 120;
+
+/**
+ * A temp folder for a build whose call log is a golden. The run channel's payload (run.json) carries the bundle's
+ * absolute paths, so its length, and with it the number of channel folders and every later item#N, follows the
+ * length of os.tmpdir(): /var/folders/../T on macOS, /tmp on Linux, C:\Users\..\Temp on Windows. The folder is
+ * padded with one nested segment so its virtual path (what the fake's File.fsName returns) is always
+ * GOLDEN_TMP_LENGTH characters, and the goldens read the same on every platform. Remove it with rmGoldenTmp.
+ */
+export function goldenTmp(prefix: string): string {
+  const base = mkdtempSync(path.join(os.tmpdir(), prefix));
+  const pad = GOLDEN_TMP_LENGTH - realToVirtual(base).length - 1;
+  if (pad < 1) throw new Error(`goldenTmp: ${base} is ${realToVirtual(base).length} characters, longer than GOLDEN_TMP_LENGTH ${GOLDEN_TMP_LENGTH}; point TMPDIR at a shorter folder`);
+  const dir = path.join(base, 'p'.repeat(pad));
+  mkdirSync(dir);
+  return dir;
+}
+
+/** Removes a goldenTmp folder together with its mkdtemp parent. */
+export function goldenTmpRoot(dir: string): string {
+  return path.dirname(dir);
 }
 
 /** Compares with goldens/<name>.json; UPDATE_GOLDENS=1 rewrites it. A missing golden fails. */

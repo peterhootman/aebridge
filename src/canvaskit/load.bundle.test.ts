@@ -30,7 +30,8 @@ test('the loader finds dist/vendor from a CJS bundle beside it', { skip: !exists
   try {
     const dist = path.join(tmp, 'dist');
     mkdirSync(dist);
-    symlinkSync(VENDOR, path.join(dist, 'vendor'), 'dir');
+    // a junction on Windows: a directory symlink needs the create-symlink privilege there, a junction does not
+    symlinkSync(VENDOR, path.join(dist, 'vendor'), process.platform === 'win32' ? 'junction' : 'dir');
     const outfile = path.join(dist, 'aeb-canvaskit.cjs');
     await eb.build({
       entryPoints: [path.join(ROOT, 'src', 'canvaskit', 'index.ts')],

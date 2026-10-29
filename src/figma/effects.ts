@@ -2,16 +2,22 @@
 // the radius times effects.shadowSoftnessMultiplier, opacity 0..1 in the IR and alpha * 255 at emit, measured p06); LAYER_BLUR
 // to ADBE Gaussian Blur 2 with Repeat Edge Pixels OFF (radius times effects.blurMultiplier; AE 26.5 clamps a shape layer's
 // blur to the shape's bounds when the checkbox is on, measured on the Phase 1 UI Card run); INNER_SHADOW to the innerShadow layer
-// style (the runtime applies it through executeCommand where the version has a measured command id, else LAYER_STYLE_SKIPPED);
+// style, its size the radius times styles.innerShadowSizeMultiplier (the runtime applies it through executeCommand where
+// the version has a measured command id, else LAYER_STYLE_SKIPPED);
 // BACKGROUND_BLUR to a `» name bg blur` adjustment layer parented to the node, masked by its fill region, with Gaussian Blur
-// (radius times effects.bgBlurMultiplier) and a layer comment; the adjustment solid is the node grown by about three blur
-// sigmas so AE blurs the backdrop beyond the node's edge into the region (Figma samples it), the mask keeps the node's region.
+// (Legacy) as a raw effect (radius times effects.bgBlurMultiplier; shared/bgblur.ts: Gaussian Blur 2 through an adjustment
+// layer leaves an alpha deficit with Repeat Edge Pixels on and rings in the colour channels, measured p14 and p15) and a
+// layer comment; the adjustment solid is the node grown by three sigmas of that blur so AE blurs the backdrop beyond the
+// node's edge into the region (Figma samples it), the mask keeps the node's region.
+// A drop shadow with a positive spread becomes the Drop Shadow layer style instead (Size = radius x
+// styles.dropShadowSizeMultiplier + spread, Spread the dilated share; SHADOW_SPREAD_STYLE).
 // Several drop shadows on one node stack in AE (each later Drop Shadow is cast from the layer plus the earlier shadows,
 // Figma casts each from the node alone): SHADOW_STACKED. TEXTURE, NOISE, GLASS and progressive blurs are not represented
 // (EFFECT_DROPPED). Every multiplier comes from calibration.json; until probe P10 measures them every one is a default
 // (CALIBRATION_DEFAULT, once per key, and the key listed in calibration.assumed).
 import { get as calibrationGet } from '../calibration.ts';
 import type { AdjustmentLayer, BezierPath, Effect, Footage, LayerStyle } from '../ir/types.ts';
+import { backgroundBlurEffect, backgroundBlurMargin } from '../shared/bgblur.ts';
 import { transformPath } from './geometry.ts';
 import { detClId } from './ids.ts';
 import { LABEL, newLayerBase, origin, report, reportOnce, rgb, round6, type CompCtx, type ImportCtx } from './import-ctx.ts';
@@ -29,9 +35,8 @@ function multiplier(ctx: ImportCtx, key: string): number {
 }
 
 /**
- * AE's Gaussian Blur sigma per unit of blurriness: 0.2625 on 26.5 (the edge fit of the UI Card glow, live run 2026-10-28,
- * docs/research/ae-26.5-phase1-measurements.md). Read from calibration.json key effects.aeBlurSigmaFactor once that key
- * exists (requested in docs/dev-notes/phase1-requests-fix-round2.md), else the measured value.
+ * AE's Gaussian Blur sigma per unit of blurriness: calibration.json key effects.aeBlurSigmaFactor (0.2805 on 26.5-mac,
+ * probe p13 on a flat background), else the Phase 1 edge fit of the UI Card glow (0.2625, measurements M3).
  */
 export function aeBlurSigmaFactor(): number {
   try {
@@ -43,7 +48,7 @@ export function aeBlurSigmaFactor(): number {
   return AE_BLUR_SIGMA_FACTOR_26_5;
 }
 
-/** The measured 26.5 value behind aeBlurSigmaFactor() (sigma = 0.2625 x blurriness). */
+/** The fallback behind aeBlurSigmaFactor() when calibration.json has no entry (M3: sigma = 0.2625 x blurriness). */
 export const AE_BLUR_SIGMA_FACTOR_26_5 = 0.2625;
 
 export interface EffectPlan {
@@ -77,6 +82,24 @@ export function planEffects(ctx: ImportCtx, cc: CompCtx, node: FNode, primaryId:
     const ox = e.offset?.x ?? 0;
     const oy = e.offset?.y ?? 0;
     const radius = typeof e.radius === 'number' ? e.radius : 0;
+    if (e.type === 'DROP_SHADOW' && typeof e.spread === 'number' && e.spread > 0) {
+      // a positive spread is a dilation before the blur (Figma, fitted 5.96 for spread 6, p13); the Drop Shadow effect
+      // has none, the Drop Shadow layer style does: its Size is the dilation plus the blur and Spread (chokeMatte) is the
+      // dilated share in percent (p13: size 14, spread 43 dilates 5.75 px and blurs at sigma 3.50 = 0.427 x 14 x 0.57)
+      const sizeMul = multiplier(ctx, 'styles.dropShadowSizeMultiplier');
+      multiplier(ctx, 'styles.shadowOpacityScale');
+      const blur = radius * sizeMul * s;
+      const dilate = e.spread * s;
+      const size = blur + dilate;
+      // the layer-style angle is the light direction: opposite the offset, counter-clockwise from +x on a y-up axis
+      let angle = (Math.atan2(oy, -ox) * 180) / Math.PI;
+      angle = ((angle % 360) + 360) % 360;
+      const spread = size > 0 ? Math.min(100, (dilate / size) * 100) : 0;
+      out.styles.push({ kind: 'dropShadow', color, opacity: round6(alpha), angle: round6(angle), distance: round6(Math.hypot(ox, oy) * s), size: round6(size), spread: round6(spread) });
+      report(ctx, 'info', 'SHADOW_SPREAD_STYLE', `node ${node.id} "${node.name}": drop shadow with spread ${e.spread} built as the Drop Shadow layer style (size ${round6(size)}, spread ${round6(spread)}%)`, primaryId, { spread: e.spread, size: round6(size), chokeMatte: round6(spread) });
+      if (e.showShadowBehindNode === false) report(ctx, 'info', 'FRAME_EFFECT_APPROX', `node ${node.id} "${node.name}": showShadowBehindNode is off; AE draws the shadow behind translucent content too`, primaryId);
+      return;
+    }
     if (e.type === 'DROP_SHADOW') {
       const soft = multiplier(ctx, 'effects.shadowSoftnessMultiplier');
       let dir = 90 + (Math.atan2(oy, ox) * 180) / Math.PI;
@@ -90,12 +113,13 @@ export function planEffects(ctx: ImportCtx, cc: CompCtx, node: FNode, primaryId:
         distance: { k: round6(Math.hypot(ox, oy) * s) },
         softness: { k: round6(radius * soft * s) },
       });
-      if (typeof e.spread === 'number' && e.spread !== 0) report(ctx, 'loss', 'SHADOW_SPREAD_DROPPED', `node ${node.id} "${node.name}": drop shadow spread ${e.spread} has no equivalent on the Drop Shadow effect`, primaryId, { spread: e.spread });
+      if (typeof e.spread === 'number' && e.spread !== 0) report(ctx, 'loss', 'SHADOW_SPREAD_DROPPED', `node ${node.id} "${node.name}": drop shadow spread ${e.spread} (an erosion) has no equivalent on the Drop Shadow effect or style`, primaryId, { spread: e.spread });
       if (e.showShadowBehindNode === false) report(ctx, 'info', 'FRAME_EFFECT_APPROX', `node ${node.id} "${node.name}": showShadowBehindNode is off; AE draws the shadow behind translucent content too`, primaryId);
       return;
     }
     if (e.type === 'INNER_SHADOW') {
-      const soft = multiplier(ctx, 'effects.shadowSoftnessMultiplier');
+      // the layer style's Size per Figma radius (p13: 1.00, the Drop Shadow effect's softness curve is a different law)
+      const soft = multiplier(ctx, 'styles.innerShadowSizeMultiplier');
       multiplier(ctx, 'styles.shadowOpacityScale');
       // the layer-style angle is the light direction: opposite the offset, counter-clockwise from +x on a y-up axis
       let angle = (Math.atan2(oy, -ox) * 180) / Math.PI;
@@ -118,9 +142,11 @@ export function planEffects(ctx: ImportCtx, cc: CompCtx, node: FNode, primaryId:
     }
     if (e.type === 'BACKGROUND_BLUR') {
       const m = multiplier(ctx, 'effects.bgBlurMultiplier');
-      // the blur's input is the adjustment layer's own rectangle: grow it by about three sigmas of AE's blur (sigma is
-      // 0.2625 x blurriness, measured on the Phase 1 run) so the backdrop beyond the node feeds the blur, as in Figma
-      const margin = Math.ceil(3 * aeBlurSigmaFactor() * radius * m * s);
+      // the blur's input is the adjustment layer's own rectangle: grow it by three sigmas of the legacy blur (sigma =
+      // 0.381 x blurriness + 0.48, measured p15) so the backdrop beyond the node feeds the blur, as in Figma, and the
+      // solid's own edge (transparent beyond it, the legacy blur has no Repeat Edge Pixels) stays out of the region
+      const blurriness = round6(radius * m * s);
+      const margin = backgroundBlurMargin(blurriness);
       const w = Math.max(1, Math.round((node.size?.x ?? 0) * s)) + 2 * margin;
       const h = Math.max(1, Math.round((node.size?.y ?? 0) * s)) + 2 * margin;
       const fid = `solid:adjustment-${w}x${h}`;
@@ -134,13 +160,13 @@ export function planEffects(ctx: ImportCtx, cc: CompCtx, node: FNode, primaryId:
       layer.parent = primaryId;
       layer.helperOf = primaryId;
       layer.transform = { anchor: { k: [w / 2, h / 2] }, scale: { k: [100, 100] }, rotation: { k: 0 }, position: { k: [anchor[0], anchor[1]] } };
-      layer.effects = [{ kind: 'gaussianBlur', name: 'Gaussian Blur', blurriness: { k: round6(radius * m * s) }, dimensions: 1, repeatEdge: true }];
+      layer.effects = [backgroundBlurEffect(blurriness, 'Gaussian Blur (Legacy)')];
       // the node's region in the grown layer's space: shifted by the margin
       const shifted = margin > 0 ? paths.map((p) => transformPath(p, [[1, 0, margin], [0, 1, margin]])) : paths;
       const masks = insideMasks(id, shifted, fillRule, 'Region');
       if (masks) layer.masks = masks;
       // the note lives in the layer comment (a frame-0 marker would collide with the emitter's identity marker)
-      layer.ae.comment = `background blur ${radius}px approximated by an adjustment layer (${round6(radius * m * s)} blurriness); the backdrop is sampled ${margin} px past the node`;
+      layer.ae.comment = `background blur ${radius}px approximated by an adjustment layer (Gaussian Blur (Legacy), ${blurriness} blurriness); the backdrop is sampled ${margin} px past the node`;
       layer.origin = origin(ctx, node);
       out.below.push(layer);
       report(ctx, 'info', 'BG_BLUR_ADJUSTMENT', `node ${node.id} "${node.name}": background blur ${radius} built as the adjustment layer "${layer.name}"`, id);

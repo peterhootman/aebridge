@@ -130,7 +130,7 @@ test('a parse error inside an included file names that file and position', async
   const { deps, calls } = mockDeps();
   await assert.rejects(run(entry, { deps, lockFile: path.join(dir, 'ae.lock') }), (e: unknown) => {
     assert.ok(e instanceof LaunchError);
-    assert.match(e.item.at ?? '', /lib\/bad\.jsx:2:/);
+    assert.match(e.item.at ?? '', /lib[\\/]bad\.jsx:2:/);
     return true;
   });
   assert.equal(calls.length, 0);

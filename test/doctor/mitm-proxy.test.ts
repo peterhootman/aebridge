@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import type { ReportItem } from '../../src/ir/index.ts';
 import { FigmaError } from '../../src/figma/errors.ts';
 import { figmaFetch } from '../../src/figma/rest/client.ts';
-import { run } from '../../src/cli/test-util.ts';
+import { run, UNDICI_SKIP } from '../../src/cli/test-util.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CERT = path.join(HERE, 'mitm-cert.pem');
@@ -51,7 +51,7 @@ async function mitmProxy(): Promise<{ port: number; seen: { path: string; token:
 
 const dirs = () => ({ home: mkdtempSync(path.join(os.tmpdir(), 'aeb-mitm-home-')), cwd: mkdtempSync(path.join(os.tmpdir(), 'aeb-mitm-cwd-')) });
 
-test('through an inspecting proxy with an untrusted certificate the fetch is FIGMA_TLS_UNTRUSTED, and --ca-file trusts it', async () => {
+test('through an inspecting proxy with an untrusted certificate the fetch is FIGMA_TLS_UNTRUSTED, and --ca-file trusts it', { skip: UNDICI_SKIP }, async () => {
   const p = await mitmProxy();
   try {
     const env = (home: string): NodeJS.ProcessEnv => ({ HOME: home, AEB_HOME: home, FIGMA_TOKEN: TOKEN, HTTPS_PROXY: `http://127.0.0.1:${p.port}` });
@@ -78,7 +78,7 @@ test('through an inspecting proxy with an untrusted certificate the fetch is FIG
   }
 });
 
-test('aeb doctor --figma --file names the TLS failure through the inspecting proxy', async () => {
+test('aeb doctor --figma --file names the TLS failure through the inspecting proxy', { skip: UNDICI_SKIP }, async () => {
   const p = await mitmProxy();
   try {
     const d = dirs();

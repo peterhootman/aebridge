@@ -131,7 +131,9 @@ export async function main(argv: readonly string[], ioIn?: Io): Promise<number> 
     io.stdout(`${packageVersion()}\n`);
     return 0;
   }
-  const tooOld = nodeTooOldForFigma(args, io.env['AEB_NODE_VERSION'] ?? process.versions.node);
+  // help never reaches api.figma.com, so `aeb figma fetch --help` prints on any Node the CLI supports
+  const wantsHelpOnly = args.includes('-h') || args.includes('--help');
+  const tooOld = wantsHelpOnly ? null : nodeTooOldForFigma(args, io.env['AEB_NODE_VERSION'] ?? process.versions.node);
   if (tooOld) {
     io.stderr(`aeb: ${NODE_TOO_OLD}: ${tooOld}\n`);
     return 2;

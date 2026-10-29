@@ -24,7 +24,7 @@ export interface Planner {
 /** Every PlanDecision kind of section 3.2: the build applies these through the planner and refuses any other. */
 export const PLAN_KINDS: readonly PlanDecision['kind'][] = [
   'precomp', 'clipPrecomp', 'guide', 'matte', 'mattePrecomp', 'stroke', 'crop', 'flatten', 'combine', 'rasterize',
-  'helperBundle', 'ctOff', 'framePaints', 'groupOpacity', 'skip', 'frameFootage',
+  'helperBundle', 'ctOff', 'framePaints', 'groupOpacity', 'skip', 'frameFootage', 'rootCorners',
 ];
 
 // The asset a two-phase decision needs before applyPlan can place it (3.2: the caller rasterizes and fills it in).

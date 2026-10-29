@@ -18,8 +18,8 @@ import type { FakeAe } from '../host.ts';
 import { aeError, paramError } from '../types.ts';
 import { AlphaMode, enumName, ImportAsType } from './enums.ts';
 import { FileApi, resolveScriptPath } from './files.ts';
-import { AVLayerApi, CameraLayerApi, LayerApi, LightLayerApi, ShapeLayerApi, TextLayerApi } from './layers.ts';
-import { fileKindOf, importTypesFor, pngInfo, svgShapes, svgSize, type SvgShapes } from './media.ts';
+import { AVLayerApi, CameraLayerApi, LayerApi, LightLayerApi, ShapeLayerApi, stencilPolygons, TextLayerApi } from './layers.ts';
+import { fileKindOf, importTypesFor, pngInfo, rasterInfo, svgShapes, svgSize, type SvgShapes } from './media.ts';
 import { addPropertyTo, buildProp, GroupNode, handleFor, PropNode, type Owner, type PropertyBaseApi } from './props.ts';
 import { defaultTextState, type TextState } from './text.ts';
 import { TextDocumentApi } from './text.ts';
@@ -570,7 +570,18 @@ export class CompItemApi extends AVItemApi {
   saveFrameToPng(t: unknown, file: unknown): void {
     if (!(file instanceof FileApi)) throw paramError('saveFrameToPng', 2, 'Value is not a File.');
     const bpc = this._project._bitsPerChannel;
-    const png = encodePng(this._width, this._height, this._bgColor, bpc);
+    // the fake does not render; a Stencil Alpha layer still makes the frame transparent outside its outline (AE writes
+    // those pixels as the comp background at alpha 0 and partly covered ones matted against it, M4), so frames of a
+    // rounded clipping root carry its corners (decision D2)
+    let alpha: Float32Array | undefined;
+    for (const l of this._layers) {
+      const polys = stencilPolygons(l);
+      if (polys === null) continue;
+      const cover = coverage(this._width, this._height, polys);
+      if (alpha === undefined) alpha = cover;
+      else for (let i = 0; i < alpha.length; i++) alpha[i] = (alpha[i] as number) * (cover[i] as number);
+    }
+    const png = encodePng(this._width, this._height, this._bgColor, bpc, alpha);
     // asynchronous: the file appears a few hundred ms later (measured p01); 32 bpc writes a far-too-dark
     // 16-bit PNG (measured p12, about 0.1 x the value)
     this._host._vfs.schedule(file._vpath, png, this._host._now + 300);
@@ -1029,7 +1040,15 @@ export class ProjectApi extends ApiObject {
         this._host._trap('footage-from-header', `project`, `${file.displayName}: ${w} x ${h}, ${hasAlpha ? 'alpha, STRAIGHT' : 'no alpha, IGNORE'}`);
       } else if (/\.png$/i.test(file._vpath)) {
         throw aeError(`Unable to import file ${LQQ(file.displayName)}: the file is damaged or is not a PNG.`);
-      } else this._host._unmodeled('importFile', `raster header of ${fileKindOf(file._vpath)} ${/\.([^.]+)$/.exec(file._vpath)?.[1] ?? ''}`);
+      } else {
+        const other = rasterInfo(data);
+        if (other) {
+          w = other.width;
+          h = other.height;
+          hasAlpha = other.hasAlpha;
+          this._host._trap('footage-from-header', `project`, `${file.displayName}: ${w} x ${h}, ${hasAlpha ? 'alpha, STRAIGHT' : 'no alpha, IGNORE'}`);
+        } else this._host._unmodeled('importFile', `raster header of ${fileKindOf(file._vpath)} ${/\.([^.]+)$/.exec(file._vpath)?.[1] ?? ''}`);
+      }
     } else if (kind === 'vector') {
       const size = /\.svg$/i.test(file._vpath) ? svgSize(data.toString('utf8')) : null;
       if (size) [w, h] = size;
@@ -1204,7 +1223,47 @@ function pngChunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([len, td, crc]);
 }
 
-export function encodePng(w: number, h: number, rgb: number[], bpc: number): Buffer {
+/**
+ * Anti-aliased coverage of the union (nonzero) of polygons on a w x h pixel grid: four sub-scanlines per row, each span's
+ * exact horizontal overlap with every pixel it crosses.
+ */
+export function coverage(w: number, h: number, polys: [number, number][][]): Float32Array {
+  const out = new Float32Array(w * h);
+  const SUB = 4;
+  for (let row = 0; row < h; row++) {
+    for (let s = 0; s < SUB; s++) {
+      const y = row + (s + 0.5) / SUB;
+      const xs: { x: number; d: number }[] = [];
+      for (const poly of polys) {
+        for (let k = 0; k < poly.length; k++) {
+          const a = poly[k] as [number, number];
+          const b = poly[(k + 1) % poly.length] as [number, number];
+          if ((a[1] <= y && b[1] > y) || (b[1] <= y && a[1] > y)) xs.push({ x: a[0] + ((y - a[1]) / (b[1] - a[1])) * (b[0] - a[0]), d: b[1] > a[1] ? 1 : -1 });
+        }
+      }
+      xs.sort((p, q) => p.x - q.x);
+      let wind = 0;
+      let from = 0;
+      for (const e of xs) {
+        const before = wind;
+        wind += e.d;
+        if (before === 0 && wind !== 0) from = e.x;
+        if (before === 0 || wind !== 0) continue;
+        // a span [from, e.x] inside: add its overlap with every pixel it crosses
+        const x0 = Math.max(0, from);
+        const x1 = Math.min(w, e.x);
+        for (let px = Math.floor(x0); px < x1; px++) {
+          const o = Math.min(px + 1, x1) - Math.max(px, x0);
+          if (o > 0) out[row * w + px] = (out[row * w + px] as number) + o / SUB;
+        }
+      }
+    }
+  }
+  for (let i = 0; i < out.length; i++) out[i] = Math.min(1, out[i] as number);
+  return out;
+}
+
+export function encodePng(w: number, h: number, rgb: number[], bpc: number, alpha?: Float32Array): Buffer {
   const depth = bpc === 8 ? 8 : 16;
   const scale = bpc === 32 ? 0.1 : 1;
   const ihdr = Buffer.alloc(13);
@@ -1222,7 +1281,19 @@ export function encodePng(w: number, h: number, rgb: number[], bpc: number): Buf
       else row.writeUInt16BE(Math.round(v * 65535), 1 + x * 8 + c * 2);
     }
   }
-  const raw = Buffer.concat(new Array(h).fill(row));
+  const rows: Buffer[] = new Array(h).fill(row);
+  if (alpha !== undefined) {
+    for (let y = 0; y < h; y++) {
+      const r = Buffer.from(row);
+      for (let x = 0; x < w; x++) {
+        const a = alpha[y * w + x] as number;
+        if (depth === 8) r[1 + x * 4 + 3] = Math.round(a * 255);
+        else r.writeUInt16BE(Math.round(a * 65535), 1 + x * 8 + 6);
+      }
+      rows[y] = r;
+    }
+  }
+  const raw = Buffer.concat(rows);
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     pngChunk('IHDR', ihdr),

@@ -5,7 +5,7 @@
 export { renderFrames, collectFrames, renderManifest, sampleFrames } from './frames.ts';
 export { pickBackend, backendAvailability, builtinFidelity } from './backend.ts';
 export type { BackendAvailability } from './backend.ts';
-export { compare, compareReport, scaleRect, maxWindowCount, leafGeometry, GEOMETRY_GATES, PIXELMATCH_VERSION, ODIFF_VERSION } from './compare.ts';
+export { compare, compareReport, scaleRect, maxWindowCount, leafGeometry, textVerdict, inkLines, GEOMETRY_GATES, TEXT_GATES, PIXELMATCH_VERSION, ODIFF_VERSION } from './compare.ts';
 export { fitBoxText, TEXT_FIT_MAX, TEXT_FIT_STEP } from './text-fit.ts';
 export { sheet, frameLabel } from './sheet.ts';
 export { gif } from './gif.ts';

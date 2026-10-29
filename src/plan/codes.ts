@@ -26,7 +26,7 @@ export const CODES: CodeRow[] = [
   { code: 'MASK_HIDDEN', level: 'info', print: true },
   { code: 'MASK_UNUSED', level: 'info', print: true },
   { code: 'MASK_TYPE_ASSUMED', level: 'info', print: true },
-  { code: 'FRAME_CORNERS_MATTE', level: 'info', print: true },
+  { code: 'FRAME_CORNERS_STENCIL', level: 'info', print: true },
   { code: 'GROUP_GUIDE', level: 'info', print: false },
   { code: 'HELPER_BUNDLE', level: 'info', print: false },
   { code: 'GROUP_FLATTENED', level: 'info', print: true },

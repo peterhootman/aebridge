@@ -913,8 +913,11 @@ export function resultTargets(root: string = repoRoot()): { target: string; resu
       /* unreadable */
     }
   }
+  // the original 26.5 suite stays the 26.5-mac source until its tables are moved under probes/results/26.5-mac: a later
+  // probe filed there (p13, p14, p15) does not replace it (those have no calibration checks of their own)
   const legacy = path.join(root, SUITE, 'results');
-  if (!out.has('26.5-mac') && existsSync(legacy)) out.set('26.5-mac', legacy);
+  const filed = out.get('26.5-mac');
+  if (existsSync(legacy) && (!filed || !existsSync(path.join(filed, 'matchname-tables.md')))) out.set('26.5-mac', legacy);
   return [...out].map(([target, resultsDir]) => ({ target, resultsDir }));
 }
 

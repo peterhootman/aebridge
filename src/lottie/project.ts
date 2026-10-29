@@ -8,10 +8,13 @@
 // trailing tr in every gr, o on every fl and st, o and x on masks); IR layers[0] is Lottie layers[0] (top); shape items
 // keep their order (both are AE order); layer Position, Anchor and Scale carry AE's third element; times are frames.
 import type {
-  AeirProject, Animated, BezierPath, Comp, Effect, FontRef, Footage, GradientStops, Layer, LayerStyle, Mask, ReportItem,
-  RGB, ShapeGroup, ShapeItem, TextAnimator, TextDocument, TextLayer, Vec2,
+  AeirProject, Animated, BezierPath, Comp, Effect, FontRef, Footage, GradientStops, Layer, LayerStyle, Mask, PrecompLayer,
+  ReportItem, RGB, ShapeGroup, ShapeItem, ShapeLayer, TextAnimator, TextDocument, TextLayer, Vec2,
 } from '../ir/types.ts';
 import { round3 } from '../shared/index.ts';
+import { layerMatrix } from '../shared/bounds.ts';
+import { apply as applyMat, fromTransform, multiply } from '../shared/matrix.ts';
+import type { Mat2x3 } from '../shared/types.ts';
 import type { EaseKind } from '../shared/index.ts';
 import { encodeColor, encodePath, firstValue, isKeyed, toLottieProp, type WriteOptions } from './keys.ts';
 import { buildGlyphs, lottieFontNames, type GlyphBuild, type LottieFontNames } from './glyphs.ts';
@@ -46,7 +49,9 @@ interface Ctx {
   imageAssetIds: Map<string, string>; // IR asset id -> Lottie asset id
   files: Record<string, string>;
   compsOut: Set<string>;
-  compQueue: Comp[];
+  compQueue: { comp: Comp; ci: number; offset: number }[];
+  // comps the projection makes itself (the stencil precomp of a Stencil Alpha layer), by id
+  synthetic: Map<string, { comp: Comp; ci: number; offset: number }>;
 }
 
 /** The contract of section 4: the IR as a Lottie animation plus the projection's loss list. */
@@ -67,6 +72,7 @@ export function project(doc: AeirProject, opts: ProjectOptions = {}): ProjectRes
     files: {},
     compsOut: new Set([root.id]),
     compQueue: [],
+    synthetic: new Map(),
   };
   if (opts.glyphs !== false) ctx.glyphs = buildGlyphs(doc, opts.fonts ?? []);
 
@@ -74,8 +80,8 @@ export function project(doc: AeirProject, opts: ProjectOptions = {}): ProjectRes
   // Precomps are projected breadth-first as they are referenced; each becomes one comp asset.
   const compAssets: LottieAsset[] = [];
   while (ctx.compQueue.length) {
-    const comp = ctx.compQueue.shift() as Comp;
-    compAssets.push({ id: comp.id, nm: comp.name, fr: comp.fps, layers: projectLayers(ctx, comp, compIndex(doc, comp.id)) });
+    const { comp, ci, offset } = ctx.compQueue.shift() as { comp: Comp; ci: number; offset: number };
+    compAssets.push({ id: comp.id, nm: comp.name, fr: comp.fps, layers: projectLayers(ctx, comp, ci, offset) });
     if (comp.fps !== ctx.fr) {
       ctx.report.push(item('loss', 'IR_LOTTIE_UNSUPPORTED', STAGE, `comp "${comp.name}" runs at ${comp.fps} fps; Lottie plays every comp at the root ${ctx.fr} fps`, `/comps/${compIndex(doc, comp.id)}/fps`, { feature: 'compFps' }));
     }
@@ -172,7 +178,9 @@ function blendBm(ctx: Ctx, blend: string | undefined, at: string, what: string):
   return 0;
 }
 
-function projectLayers(ctx: Ctx, comp: Comp, ci: number): LottieLayer[] {
+function projectLayers(ctx: Ctx, comp: Comp, ci: number, offset = 0): LottieLayer[] {
+  const split = stencilSplit(ctx, comp, ci, offset);
+  if (split !== null) comp = split;
   const base = `/comps/${ci}/layers`;
   const indOf = new Map<string, number>();
   comp.layers.forEach((l, i) => indOf.set(l.id, i + 1));
@@ -193,7 +201,7 @@ function projectLayers(ctx: Ctx, comp: Comp, ci: number): LottieLayer[] {
   for (const [source, list] of consumers) {
     const si = indexOf.get(source);
     if (si === undefined) {
-      for (const ci2 of list) ctx.report.push(item('loss', 'IR_LOTTIE_UNSUPPORTED', STAGE, `layer "${(comp.layers[ci2] as Layer).name}" names a matte ${source} that is not in its comp; the matte is dropped`, `${base}/${ci2}/matte`, { feature: 'matte' }));
+      for (const ci2 of list) ctx.report.push(item('loss', 'IR_LOTTIE_UNSUPPORTED', STAGE, `layer "${(comp.layers[ci2] as Layer).name}" names a matte ${source} that is not in its comp; the matte is dropped`, `${base}/${ci2 + offset}/matte`, { feature: 'matte' }));
       continue;
     }
     for (const c of list) {
@@ -202,15 +210,17 @@ function projectLayers(ctx: Ctx, comp: Comp, ci: number): LottieLayer[] {
     }
   }
 
+  // IR pointer of a layer: its index in the IR comp (a stencil precomp holds the layers from `offset` on)
+  const ptr = (i: number): string => `${base}/${i + offset}`;
   const out: LottieLayer[] = [];
   comp.layers.forEach((layer, i) => {
-    const at = `${base}/${i}`;
+    const at = ptr(i);
     const isSource = consumers.has(layer.id) && indexOf.has(layer.id);
     const consumerCopy = needsCopy.get(i);
     if (consumerCopy !== undefined) {
       const si = indexOf.get(consumerCopy) as number;
       const src = comp.layers[si] as Layer;
-      const copy = projectLayer(ctx, src, `${base}/${si}`, comp, indOf, solo, true);
+      const copy = projectLayer(ctx, src, ptr(si), comp, indOf, solo, true);
       copy.ind = nextInd++;
       copy.td = 1;
       delete copy.hd;
@@ -312,7 +322,8 @@ function projectLayerInner(ctx: Ctx, layer: Layer, at: string, comp: Comp, indOf
       out.ty = LAYER_TYPE.null;
       break;
     case 'precomp': {
-      const nested = ctx.doc.comps.find((c) => c.id === layer.comp);
+      const made = ctx.synthetic.get(layer.comp);
+      const nested = made?.comp ?? ctx.doc.comps.find((c) => c.id === layer.comp);
       if (!nested) {
         ctx.report.push(item('loss', 'IR_LOTTIE_UNSUPPORTED', STAGE, `precomp layer "${layer.name}" names comp ${layer.comp}, which is not in the document; it is projected as a null`, `${at}/comp`, { feature: 'precomp' }));
         break;
@@ -323,7 +334,7 @@ function projectLayerInner(ctx: Ctx, layer: Layer, at: string, comp: Comp, indOf
       out.h = nested.height;
       if (!ctx.compsOut.has(nested.id)) {
         ctx.compsOut.add(nested.id);
-        ctx.compQueue.push(nested);
+        ctx.compQueue.push(made ?? { comp: nested, ci: compIndex(ctx.doc, nested.id), offset: 0 });
       }
       if (layer.timeRemap) {
         // IR frames of the nested comp; Lottie tm is seconds, multiplied by the root frame rate when played.
@@ -398,6 +409,123 @@ function projectFootageLayer(ctx: Ctx, layer: Extract<Layer, { kind: 'footage' |
 function hex(c: RGB): string {
   const h = (v: number): string => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0');
   return `#${h(c[0])}${h(c[1])}${h(c[2])}`;
+}
+
+// ---------------------------------------------------------------------------------------------------------- stencils
+
+/**
+ * Lottie has no Stencil Alpha `bm`. A STENCIL_ALPHA shape layer keeps everything below it only where it is opaque (10.2:
+ * the `▨ <frame> corners` layer of a rounded clipping root, decision D2), so the projection draws the layers below it in a
+ * comp-sized precomp (the synthetic asset `<comp id>#stencil-<n>`) whose precomp layer, in the stencil's place in the
+ * stack, carries the stencil's outline as ADD masks: the composite is clipped once, as in AE. Returns the comp to project
+ * in place of `comp` (the layers above, then that precomp layer), or null when the comp has no enabled stencil.
+ */
+function stencilSplit(ctx: Ctx, comp: Comp, ci: number, offset: number): Comp | null {
+  const si = comp.layers.findIndex((l) => l.blend === 'STENCIL_ALPHA' && l.ae.enabled !== false && l.ae.guide !== true);
+  if (si < 0) return null;
+  const stencil = comp.layers[si] as Layer;
+  const at = `/comps/${ci}/layers/${si + offset}`;
+  const paths = stencil.kind === 'shape' ? stencilOutline(stencil) : null;
+  if (paths === null) {
+    ctx.report.push(item('loss', 'IR_LOTTIE_UNSUPPORTED', STAGE, `layer "${stencil.name}" is in Stencil Alpha but is not a static filled shape the preview can turn into a mask; the preview hides it and leaves the layers below it unclipped`, `${at}/blend`, { feature: 'stencil', layer: stencil.id }));
+    return { ...comp, layers: comp.layers.map((l, i) => (i === si ? ({ ...l, blend: 'NORMAL', ae: { ...l.ae, enabled: false } } as Layer) : l)) };
+  }
+  const above = comp.layers.slice(0, si);
+  const below = comp.layers.slice(si + 1);
+  const belowIds = new Set(below.map((l) => l.id));
+  const fps = comp.fps > 0 ? comp.fps : 30;
+  for (const [k, l] of above.entries()) {
+    if (l.parent === undefined || !belowIds.has(l.parent)) continue;
+    // the parent is inside the stencil precomp: harmless when its chain is the identity (the root frame stroke on `■ BG`)
+    let m: Mat2x3 = [[1, 0, 0], [0, 1, 0]];
+    let p = comp.layers.find((x) => x.id === l.parent);
+    const seen = new Set<string>();
+    while (p !== undefined && !seen.has(p.id)) {
+      seen.add(p.id);
+      m = multiply(layerMatrix(p, 0, fps), m);
+      p = p.parent !== undefined ? comp.layers.find((x) => x.id === p?.parent) : undefined;
+    }
+    const identity = Math.abs(m[0][0] - 1) < 1e-9 && Math.abs(m[1][1] - 1) < 1e-9 && Math.abs(m[0][1]) < 1e-9 && Math.abs(m[1][0]) < 1e-9 && Math.abs(m[0][2]) < 1e-9 && Math.abs(m[1][2]) < 1e-9;
+    if (!identity) {
+      ctx.report.push(item('loss', 'IR_LOTTIE_UNSUPPORTED', STAGE, `layer "${l.name}" sits above the Stencil Alpha layer "${stencil.name}" but its parent is below it, inside the preview's stencil precomp; the preview drops the parent link`, `/comps/${ci}/layers/${k + offset}/parent`, { feature: 'stencil', layer: l.id }));
+    }
+  }
+  const innerId = `${comp.id}#stencil-${si + offset}`;
+  const inner: Comp = { ...comp, id: innerId, name: `${comp.name} (${stencil.name})`, layers: below, markers: [] };
+  ctx.synthetic.set(innerId, { comp: inner, ci, offset: offset + si + 1 });
+  const holder: PrecompLayer = {
+    id: stencil.id,
+    name: stencil.name,
+    role: stencil.role,
+    inPoint: 0,
+    outPoint: comp.durationFrames,
+    startTime: 0,
+    ae: { ...stencil.ae, enabled: true },
+    blend: 'NORMAL',
+    transform: { anchor: { k: [0, 0] }, position: { k: [0, 0] }, scale: { k: [100, 100] }, rotation: { k: 0 } },
+    opacity: { k: 100 },
+    masks: paths.map((path, k): Mask => ({
+      id: `${stencil.id}#stencil${k}`,
+      name: `${stencil.name} ${k + 1}`,
+      mode: 'ADD',
+      inverted: false,
+      path: { k: path },
+      opacity: maskOpacity(stencil.opacity),
+      feather: { k: [0, 0] },
+      expansion: { k: 0 },
+    })),
+    effects: [],
+    styles: [],
+    markers: [],
+    kind: 'precomp',
+    comp: innerId,
+  };
+  return { ...comp, layers: [...above, holder] };
+}
+
+/**
+ * The stencil mask's opacity. Skottie (CanvasKit 0.42, measured 2026-10-28 on a white plate under a purple plate in a
+ * precomp with one rounded ADD mask) takes a fully opaque mask stack as a clip on every draw inside the precomp, so each
+ * layer gets its own anti-aliased edge and the white under the purple leaks into the corner pixels (alpha 55 at 179/159/255
+ * where one edge gives 114/70/255): the very fringe the stencil removes in AE. Below 100 % the mask is applied once to the
+ * composited precomp (identical to a track matte, pixel for pixel), and 99.99 % still writes 255 on opaque pixels.
+ */
+function maskOpacity(o: Animated<number>): Animated<number> {
+  return isKeyed(o) ? o : { k: Math.min(firstValue(o), 99.99) };
+}
+
+/** A stencil shape's filled outlines in comp space, or null when it is animated, parented, skewed or not a filled path set. */
+function stencilOutline(layer: ShapeLayer): BezierPath[] | null {
+  const t = layer.transform;
+  const pos = 'separated' in t.position ? [t.position.x, t.position.y] : [t.position];
+  if (layer.parent !== undefined || [t.anchor, t.scale, t.rotation, ...pos].some((a) => isKeyed(a as Animated<unknown>))) return null;
+  const out: BezierPath[] = [];
+  let filled = false;
+  const xf = (p: BezierPath, m: Mat2x3): BezierPath => {
+    const lin = (v: Vec2): Vec2 => [m[0][0] * v[0] + m[0][1] * v[1], m[1][0] * v[0] + m[1][1] * v[1]];
+    return { closed: p.closed, v: p.v.map((q) => applyMat(m, q)), i: p.i.map(lin), o: p.o.map(lin) };
+  };
+  const visit = (items: ShapeItem[], m: Mat2x3): boolean => {
+    for (const it of items) {
+      if (it.enabled === false) continue;
+      if (it.kind === 'group') {
+        const g = it.transform;
+        if ([g.anchor, g.position, g.scale, g.rotation, g.skew].some((a) => isKeyed(a as Animated<unknown>)) || Math.abs(firstValue(g.skew)) > 1e-9) return false;
+        const gm = fromTransform({ anchor: firstValue(g.anchor), position: firstValue(g.position), scale: firstValue(g.scale), rotation: firstValue(g.rotation) });
+        if (!visit(it.items, multiply(m, gm))) return false;
+      } else if (it.kind === 'path') {
+        if (isKeyed(it.path)) return false;
+        out.push(xf(firstValue(it.path), m));
+      } else if (it.kind === 'fill') {
+        filled = true;
+      } else {
+        return false;
+      }
+    }
+    return true;
+  };
+  if (!visit(layer.contents, layerMatrix(layer, 0))) return null;
+  return filled && out.length > 0 ? out : null;
 }
 
 // ------------------------------------------------------------------------------------------------------------ masks

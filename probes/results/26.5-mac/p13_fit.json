@@ -1,0 +1,1567 @@
+{
+ "probe": "p13_blur_shadow",
+ "app_version": "26.5x89",
+ "errors": [],
+ "curves": {
+  "gaussianBlur": {
+   "group": "blur",
+   "points": [
+    {
+     "value": 2,
+     "sigma": 0.3835,
+     "A": 1
+    },
+    {
+     "value": 3,
+     "sigma": 0.7348,
+     "A": 1.0001
+    },
+    {
+     "value": 4,
+     "sigma": 1.0608,
+     "A": 1.0002
+    },
+    {
+     "value": 6,
+     "sigma": 1.6426,
+     "A": 1.0002
+    },
+    {
+     "value": 8,
+     "sigma": 2.2194,
+     "A": 1.0006
+    },
+    {
+     "value": 12,
+     "sigma": 3.3309,
+     "A": 1.0009
+    },
+    {
+     "value": 16,
+     "sigma": 4.4569,
+     "A": 1.0012
+    },
+    {
+     "value": 24,
+     "sigma": 6.7258,
+     "A": 1.0022
+    },
+    {
+     "value": 32,
+     "sigma": 8.9715,
+     "A": 1.0038
+    },
+    {
+     "value": 48,
+     "sigma": 13.5469,
+     "A": 1.0146
+    },
+    {
+     "value": 64,
+     "sigma": 17.9337,
+     "A": 1.0155
+    }
+   ],
+   "sigmaPerValue": 0.2805
+  },
+  "backgroundBlur": {
+   "group": "bgblur",
+   "points": [
+    {
+     "value": 8,
+     "sigma": 2.9896
+    },
+    {
+     "value": 12,
+     "sigma": 4.626
+    },
+    {
+     "value": 16,
+     "sigma": 6.6085
+    },
+    {
+     "value": 20,
+     "sigma": 10.0158
+    },
+    {
+     "value": 24,
+     "sigma": 44.7653
+    },
+    {
+     "value": 32,
+     "sigma": 44.4908
+    },
+    {
+     "value": 48,
+     "sigma": 43.7274
+    }
+   ],
+   "sigmaPerValue": 1.045
+  },
+  "dropShadowEffect": {
+   "group": "fxshadow",
+   "points": [
+    {
+     "value": 2,
+     "sigma": 0.9205,
+     "A": 0.498
+    },
+    {
+     "value": 4,
+     "sigma": 1.2904,
+     "A": 0.5015
+    },
+    {
+     "value": 8,
+     "sigma": 2.098,
+     "A": 0.5017
+    },
+    {
+     "value": 12,
+     "sigma": 2.8126,
+     "A": 0.5025
+    },
+    {
+     "value": 16,
+     "sigma": 3.5157,
+     "A": 0.5018
+    },
+    {
+     "value": 24,
+     "sigma": 5.088,
+     "A": 0.4998
+    },
+    {
+     "value": 32,
+     "sigma": 6.562,
+     "A": 0.5005
+    },
+    {
+     "value": 48,
+     "sigma": 9.5932,
+     "A": 0.5014
+    },
+    {
+     "value": 64,
+     "sigma": 12.5868,
+     "A": 0.503
+    }
+   ],
+   "sigmaPerValue": 0.2018
+  },
+  "dropShadowStyle": {
+   "group": "styleshadow",
+   "points": [
+    {
+     "value": 2,
+     "sigma": 0.6396,
+     "A": 0.5029
+    },
+    {
+     "value": 4,
+     "sigma": 1.616,
+     "A": 0.5042
+    },
+    {
+     "value": 8,
+     "sigma": 3.3699,
+     "A": 0.5043
+    },
+    {
+     "value": 12,
+     "sigma": 5.1184,
+     "A": 0.5
+    },
+    {
+     "value": 16,
+     "sigma": 6.8469,
+     "A": 0.5017
+    },
+    {
+     "value": 24,
+     "sigma": 10.2234,
+     "A": 0.5046
+    },
+    {
+     "value": 32,
+     "sigma": 13.6785,
+     "A": 0.5066
+    },
+    {
+     "value": 48,
+     "sigma": 20.5293,
+     "A": 0.5085
+    }
+   ],
+   "sigmaPerValue": 0.4271
+  },
+  "innerShadowStyle": {
+   "group": "styleinner",
+   "points": [
+    {
+     "value": 2,
+     "sigma": 0.6556,
+     "A": 0.5061
+    },
+    {
+     "value": 4,
+     "sigma": 1.5927,
+     "A": 0.4991
+    },
+    {
+     "value": 6,
+     "sigma": 2.4282,
+     "A": 0.4856
+    },
+    {
+     "value": 8,
+     "sigma": 3.2655,
+     "A": 0.4833
+    },
+    {
+     "value": 12,
+     "sigma": 5.0814,
+     "A": 0.5027
+    },
+    {
+     "value": 16,
+     "sigma": 6.7791,
+     "A": 0.5055
+    },
+    {
+     "value": 24,
+     "sigma": 10.104,
+     "A": 0.5061
+    }
+   ],
+   "sigmaPerValue": 0.42
+  }
+ },
+ "multipliers": {
+  "effects.blurMultiplier": {
+   "value": 1.5335,
+   "per": [
+    {
+     "figma": "Layer Blur r2",
+     "radius": 2,
+     "figmaSigma": 0.8452,
+     "aeValue": 3.3385,
+     "multiplier": 1.6692,
+     "linearMultiplier": 1.5064,
+     "unit": "blurriness"
+    },
+    {
+     "figma": "Layer Blur r4",
+     "radius": 4,
+     "figmaSigma": 1.7007,
+     "aeValue": 6.2015,
+     "multiplier": 1.5504,
+     "linearMultiplier": 1.5156,
+     "unit": "blurriness"
+    },
+    {
+     "figma": "Layer Blur r8",
+     "radius": 8,
+     "figmaSigma": 3.4063,
+     "aeValue": 12.2679,
+     "multiplier": 1.5335,
+     "linearMultiplier": 1.5178,
+     "unit": "blurriness"
+    },
+    {
+     "figma": "Layer Blur r16",
+     "radius": 16,
+     "figmaSigma": 6.8299,
+     "aeValue": 24.3707,
+     "multiplier": 1.5232,
+     "linearMultiplier": 1.5217,
+     "unit": "blurriness"
+    },
+    {
+     "figma": "Layer Blur r32",
+     "radius": 32,
+     "figmaSigma": 13.8136,
+     "aeValue": 48.9727,
+     "multiplier": 1.5304,
+     "linearMultiplier": 1.5388,
+     "unit": "blurriness"
+    }
+   ]
+  },
+  "effects.aeBlurSigmaFactor": {
+   "value": 0.2805,
+   "note": "AE sigma per unit of blurriness (M3 measured 0.2625 on the UI Card glow)"
+  },
+  "effects.bgBlurMultiplier": {
+   "value": 1.0937,
+   "per": [
+    {
+     "figma": "Background Blur r12 fill white a20",
+     "radius": 12,
+     "figmaSigma": 5.1835,
+     "aeValue": 13.1248,
+     "multiplier": 1.0937,
+     "linearMultiplier": 0.4134,
+     "unit": "blurriness"
+    }
+   ]
+  },
+  "effects.shadowSoftnessMultiplier": {
+   "value": 1.9714,
+   "per": [
+    {
+     "figma": "Drop Shadow r4 y8 a50",
+     "radius": 4,
+     "figmaSigma": 1.6861,
+     "aeValue": 5.9599,
+     "multiplier": 1.49,
+     "linearMultiplier": 2.089,
+     "unit": "softness"
+    },
+    {
+     "figma": "Drop Shadow r8 y8 a50",
+     "radius": 8,
+     "figmaSigma": 3.3666,
+     "aeValue": 15.1515,
+     "multiplier": 1.8939,
+     "linearMultiplier": 2.0855,
+     "unit": "softness"
+    },
+    {
+     "figma": "Drop Shadow r16 y8 a50",
+     "radius": 16,
+     "figmaSigma": 6.7099,
+     "aeValue": 32.7807,
+     "multiplier": 2.0488,
+     "linearMultiplier": 2.0783,
+     "unit": "softness"
+    },
+    {
+     "figma": "Drop Shadow r24 y8 a50",
+     "radius": 24,
+     "figmaSigma": 10.0519,
+     "aeValue": 50.4516,
+     "multiplier": 2.1022,
+     "linearMultiplier": 2.0757,
+     "unit": "softness"
+    }
+   ]
+  },
+  "effects.dropShadowOpacityScale": {
+   "value": 252.8898,
+   "figmaPeak": 0.4974,
+   "aePeakAtRaw127_5": 0.5015,
+   "aePeakAtRaw255": 1.0042,
+   "note": "255 means the measured p06 rule (raw = alpha x 255) also matches Figma peak opacity"
+  },
+  "styles.dropShadowSizeMultiplier": {
+   "value": 0.9911,
+   "per": [
+    {
+     "figma": "Drop Shadow r4 y8 a50",
+     "radius": 4,
+     "figmaSigma": 1.6861,
+     "aeValue": 4.1599,
+     "multiplier": 1.04,
+     "linearMultiplier": 0.9869,
+     "unit": "size"
+    },
+    {
+     "figma": "Drop Shadow r8 y8 a50",
+     "radius": 8,
+     "figmaSigma": 3.3666,
+     "aeValue": 7.9924,
+     "multiplier": 0.999,
+     "linearMultiplier": 0.9853,
+     "unit": "size"
+    },
+    {
+     "figma": "Drop Shadow r16 y8 a50",
+     "radius": 16,
+     "figmaSigma": 6.7099,
+     "aeValue": 15.683,
+     "multiplier": 0.9802,
+     "linearMultiplier": 0.9819,
+     "unit": "size"
+    },
+    {
+     "figma": "Drop Shadow r24 y8 a50",
+     "radius": 24,
+     "figmaSigma": 10.0519,
+     "aeValue": 23.5937,
+     "multiplier": 0.9831,
+     "linearMultiplier": 0.9806,
+     "unit": "size"
+    }
+   ],
+   "note": "proposed new key: the importer writes style size = radius x effects.shadowSoftnessMultiplier today"
+  },
+  "styles.shadowOpacityScale": {
+   "value": 98.7687,
+   "aePeakPerOpacityUnit": 0.0101,
+   "points": [
+    {
+     "opacity": 100,
+     "A": 0.9981
+    },
+    {
+     "opacity": 25,
+     "A": 0.2507
+    }
+   ],
+   "note": "100 means percent (the default)"
+  },
+  "styles.innerShadowSizeMultiplier": {
+   "value": 1.0023,
+   "per": [
+    {
+     "figma": "Inner Shadow r8 x4 y4 a50",
+     "radius": 8,
+     "figmaSigma": 3.2739,
+     "aeValue": 8.0184,
+     "multiplier": 1.0023,
+     "linearMultiplier": 0.9744,
+     "unit": "size"
+    }
+   ],
+   "note": "proposed new key (see styles.dropShadowSizeMultiplier)"
+  }
+ },
+ "checks": {
+  "bgBlurMinAlpha": [
+   {
+    "value": 8,
+    "minAlphaInPanel": 246
+   },
+   {
+    "value": 12,
+    "minAlphaInPanel": 244
+   },
+   {
+    "value": 16,
+    "minAlphaInPanel": 244
+   },
+   {
+    "value": 20,
+    "minAlphaInPanel": 245
+   },
+   {
+    "value": 24,
+    "minAlphaInPanel": 245
+   },
+   {
+    "value": 32,
+    "minAlphaInPanel": 248
+   },
+   {
+    "value": 48,
+    "minAlphaInPanel": 249
+   }
+  ],
+  "dropShadowEffectOffset": [
+   {
+    "softness": 2,
+    "ox": -0.1328,
+    "oy": 7.9703
+   },
+   {
+    "softness": 4,
+    "ox": -0.0138,
+    "oy": 7.989
+   },
+   {
+    "softness": 8,
+    "ox": -0.0037,
+    "oy": 7.9768
+   },
+   {
+    "softness": 12,
+    "ox": -0.0011,
+    "oy": 7.9699
+   },
+   {
+    "softness": 16,
+    "ox": 0,
+    "oy": 7.9886
+   },
+   {
+    "softness": 24,
+    "ox": 0,
+    "oy": 8.0047
+   },
+   {
+    "softness": 32,
+    "ox": 0,
+    "oy": 7.993
+   },
+   {
+    "softness": 48,
+    "ox": 0,
+    "oy": 7.9791
+   },
+   {
+    "softness": 64,
+    "ox": 0,
+    "oy": 7.9624
+   }
+  ],
+  "dropShadowStyleOffset": [
+   {
+    "size": 2,
+    "ox": 0,
+    "oy": 7.998
+   },
+   {
+    "size": 4,
+    "ox": 0,
+    "oy": 7.9882
+   },
+   {
+    "size": 8,
+    "ox": 0,
+    "oy": 7.9769
+   },
+   {
+    "size": 12,
+    "ox": 0,
+    "oy": 8.0399
+   },
+   {
+    "size": 16,
+    "ox": 0,
+    "oy": 8.0304
+   },
+   {
+    "size": 24,
+    "ox": 0,
+    "oy": 7.989
+   },
+   {
+    "size": 32,
+    "ox": 0,
+    "oy": 7.9634
+   },
+   {
+    "size": 48,
+    "ox": 0,
+    "oy": 7.9473
+   }
+  ],
+  "spread": {
+   "figma": [
+    {
+     "figma": "Drop Shadow r8 y8 a50 spread6",
+     "sigma": 3.3757,
+     "spread": 6,
+     "freeSpread1x": {
+      "sigma": 3.3964,
+      "A": 0.4995,
+      "ox": -0.0007,
+      "oy": 8.0043,
+      "spread": 5.9566,
+      "spreadFixed": false,
+      "rms": 0.002,
+      "n": 21500
+     }
+    }
+   ],
+   "ae": [
+    {
+     "size": 14,
+     "chokeMatte": 43,
+     "fit": {
+      "sigma": 3.4993,
+      "A": 0.5101,
+      "ox": 0,
+      "oy": 8.0955,
+      "spread": 5.7547,
+      "spreadFixed": false,
+      "rms": 0.0021,
+      "n": 90620
+     }
+    },
+    {
+     "size": 8,
+     "chokeMatte": 50,
+     "fit": {
+      "sigma": 1.6689,
+      "A": 0.5059,
+      "ox": 0,
+      "oy": 8.0726,
+      "spread": 3.8835,
+      "spreadFixed": false,
+      "rms": 0.0021,
+      "n": 90620
+     }
+    }
+   ]
+  },
+  "innerShadowOffset": [
+   {
+    "size": 2,
+    "ox": 3.9901,
+    "oy": 3.9901,
+    "A": 0.5061
+   },
+   {
+    "size": 4,
+    "ox": 4.0147,
+    "oy": 4.0147,
+    "A": 0.4991
+   },
+   {
+    "size": 6,
+    "ox": 4.1317,
+    "oy": 4.1317,
+    "A": 0.4856
+   },
+   {
+    "size": 8,
+    "ox": 4.1831,
+    "oy": 4.1831,
+    "A": 0.4833
+   },
+   {
+    "size": 12,
+    "ox": 3.9941,
+    "oy": 3.9941,
+    "A": 0.5027
+   },
+   {
+    "size": 16,
+    "ox": 3.9581,
+    "oy": 3.9581,
+    "A": 0.5055
+   },
+   {
+    "size": 24,
+    "ox": 3.9439,
+    "oy": 3.9439,
+    "A": 0.5061
+   }
+  ],
+  "styleReadback": {
+   "dropShadow": {
+    "dropShadow/color": {
+     "value": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "min": -3921568.62745098,
+     "max": 3921568.62745098
+    },
+    "dropShadow/useGlobalAngle": {
+     "value": 0,
+     "min": 0,
+     "max": 1
+    },
+    "dropShadow/localLightingAngle": {
+     "value": 120,
+     "min": null,
+     "max": null
+    },
+    "dropShadow/distance": {
+     "value": 5,
+     "min": 0,
+     "max": 30000
+    },
+    "dropShadow/chokeMatte": {
+     "value": 0,
+     "min": 0,
+     "max": 100
+    },
+    "dropShadow/blur": {
+     "value": 5,
+     "min": 0,
+     "max": 250
+    },
+    "dropShadow/opacity": {
+     "value": 75,
+     "min": 0,
+     "max": 100
+    },
+    "dropShadow/mode2": {
+     "value": 5,
+     "min": 1,
+     "max": 33
+    },
+    "dropShadow/noise": {
+     "value": 0,
+     "min": 0,
+     "max": 100
+    },
+    "dropShadow/layerConceals": {
+     "value": 1,
+     "min": 0,
+     "max": 1
+    }
+   },
+   "innerShadow": {
+    "innerShadow/color": {
+     "value": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "min": -3921568.62745098,
+     "max": 3921568.62745098
+    },
+    "innerShadow/useGlobalAngle": {
+     "value": 0,
+     "min": 0,
+     "max": 1
+    },
+    "innerShadow/localLightingAngle": {
+     "value": 120,
+     "min": null,
+     "max": null
+    },
+    "innerShadow/distance": {
+     "value": 5,
+     "min": 0,
+     "max": 30000
+    },
+    "innerShadow/chokeMatte": {
+     "value": 0,
+     "min": 0,
+     "max": 100
+    },
+    "innerShadow/blur": {
+     "value": 5,
+     "min": 0,
+     "max": 250
+    },
+    "innerShadow/opacity": {
+     "value": 75,
+     "min": 0,
+     "max": 100
+    },
+    "innerShadow/mode2": {
+     "value": 5,
+     "min": 1,
+     "max": 33
+    },
+    "innerShadow/noise": {
+     "value": 0,
+     "min": 0,
+     "max": 100
+    }
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "blur_2",
+   "group": "blur",
+   "value": 2,
+   "fit": {
+    "sigma": 0.3835,
+    "A": 1,
+    "dx": 0,
+    "dy": 0,
+    "grow": 0,
+    "rms": 0.0001,
+    "n": 97344
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "blur_3",
+   "group": "blur",
+   "value": 3,
+   "fit": {
+    "sigma": 0.7348,
+    "A": 1.0001,
+    "dx": 0,
+    "dy": 0,
+    "grow": -0.0001,
+    "rms": 0.0002,
+    "n": 97344
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "blur_4",
+   "group": "blur",
+   "value": 4,
+   "fit": {
+    "sigma": 1.0608,
+    "A": 1.0002,
+    "dx": 0,
+    "dy": 0,
+    "grow": 0,
+    "rms": 0.0003,
+    "n": 97344
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "blur_6",
+   "group": "blur",
+   "value": 6,
+   "fit": {
+    "sigma": 1.6426,
+    "A": 1.0002,
+    "dx": 0,
+    "dy": 0,
+    "grow": -0.0002,
+    "rms": 0.0005,
+    "n": 97344
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "blur_8",
+   "group": "blur",
+   "value": 8,
+   "fit": {
+    "sigma": 2.2194,
+    "A": 1.0006,
+    "dx": 0,
+    "dy": 0,
+    "grow": -0.0003,
+    "rms": 0.0008,
+    "n": 97344
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "blur_12",
+   "group": "blur",
+   "value": 12,
+   "fit": {
+    "sigma": 3.3309,
+    "A": 1.0009,
+    "dx": 0,
+    "dy": 0,
+    "grow": -0.0015,
+    "rms": 0.0007,
+    "n": 97344
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "blur_16",
+   "group": "blur",
+   "value": 16,
+   "fit": {
+    "sigma": 4.4569,
+    "A": 1.0012,
+    "dx": 0,
+    "dy": 0,
+    "grow": -0.0017,
+    "rms": 0.0008,
+    "n": 97344
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "blur_24",
+   "group": "blur",
+   "value": 24,
+   "fit": {
+    "sigma": 6.7258,
+    "A": 1.0022,
+    "dx": 0,
+    "dy": 0,
+    "grow": -0.0049,
+    "rms": 0.0011,
+    "n": 97344
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "blur_32",
+   "group": "blur",
+   "value": 32,
+   "fit": {
+    "sigma": 8.9715,
+    "A": 1.0038,
+    "dx": 0,
+    "dy": 0.0001,
+    "grow": -0.0228,
+    "rms": 0.0011,
+    "n": 97344
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "blur_48",
+   "group": "blur",
+   "value": 48,
+   "fit": {
+    "sigma": 13.5469,
+    "A": 1.0146,
+    "dx": 0,
+    "dy": 0,
+    "grow": -0.1465,
+    "rms": 0.0013,
+    "n": 97344
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "blur_64",
+   "group": "blur",
+   "value": 64,
+   "fit": {
+    "sigma": 17.9337,
+    "A": 1.0155,
+    "dx": -0.0001,
+    "dy": 0,
+    "grow": -0.0726,
+    "rms": 0.0013,
+    "n": 97344
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "bgblur_8",
+   "group": "bgblur",
+   "value": 8,
+   "fit": {
+    "sigma": 2.9896,
+    "a": 261.8139,
+    "b": -180.8948,
+    "dx": 0,
+    "rms": 13.4387,
+    "n": 296,
+    "minAlphaInPanel": 246
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "bgblur_12",
+   "group": "bgblur",
+   "value": 12,
+   "fit": {
+    "sigma": 4.626,
+    "a": 265.7667,
+    "b": -182.4869,
+    "dx": 0,
+    "rms": 15.2324,
+    "n": 296,
+    "minAlphaInPanel": 244
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "bgblur_16",
+   "group": "bgblur",
+   "value": 16,
+   "fit": {
+    "sigma": 6.6085,
+    "a": 271.8855,
+    "b": -189.6655,
+    "dx": 0,
+    "rms": 16.7586,
+    "n": 296,
+    "minAlphaInPanel": 244
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "bgblur_20",
+   "group": "bgblur",
+   "value": 20,
+   "fit": {
+    "sigma": 10.0158,
+    "a": 287.8889,
+    "b": -217.0306,
+    "dx": 0,
+    "rms": 18.3903,
+    "n": 296,
+    "minAlphaInPanel": 245
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "bgblur_24",
+   "group": "bgblur",
+   "value": 24,
+   "fit": {
+    "sigma": 44.7653,
+    "a": 35809.1953,
+    "b": -71253.8485,
+    "dx": -0.186,
+    "rms": 17.2555,
+    "n": 296,
+    "minAlphaInPanel": 245
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "bgblur_32",
+   "group": "bgblur",
+   "value": 32,
+   "fit": {
+    "sigma": 44.4908,
+    "a": 26657.6983,
+    "b": -52934.4659,
+    "dx": -0.1609,
+    "rms": 10.3671,
+    "n": 296,
+    "minAlphaInPanel": 248
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "bgblur_48",
+   "group": "bgblur",
+   "value": 48,
+   "fit": {
+    "sigma": 43.7274,
+    "a": 13948.9168,
+    "b": -27499.9634,
+    "dx": -0.1127,
+    "rms": 3.9698,
+    "n": 296,
+    "minAlphaInPanel": 249
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "fxshadow_2",
+   "group": "fxshadow",
+   "value": 2,
+   "opacity": 127.5,
+   "fit": {
+    "sigma": 0.9205,
+    "A": 0.498,
+    "ox": -0.1328,
+    "oy": 7.9703,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0014,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "fxshadow_4",
+   "group": "fxshadow",
+   "value": 4,
+   "opacity": 127.5,
+   "fit": {
+    "sigma": 1.2904,
+    "A": 0.5015,
+    "ox": -0.0138,
+    "oy": 7.989,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0007,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "fxshadow_8",
+   "group": "fxshadow",
+   "value": 8,
+   "opacity": 127.5,
+   "fit": {
+    "sigma": 2.098,
+    "A": 0.5017,
+    "ox": -0.0037,
+    "oy": 7.9768,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0004,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "fxshadow_12",
+   "group": "fxshadow",
+   "value": 12,
+   "opacity": 127.5,
+   "fit": {
+    "sigma": 2.8126,
+    "A": 0.5025,
+    "ox": -0.0011,
+    "oy": 7.9699,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0003,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "fxshadow_16",
+   "group": "fxshadow",
+   "value": 16,
+   "opacity": 127.5,
+   "fit": {
+    "sigma": 3.5157,
+    "A": 0.5018,
+    "ox": 0,
+    "oy": 7.9886,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0004,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "fxshadow_24",
+   "group": "fxshadow",
+   "value": 24,
+   "opacity": 127.5,
+   "fit": {
+    "sigma": 5.088,
+    "A": 0.4998,
+    "ox": 0,
+    "oy": 8.0047,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0004,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "fxshadow_32",
+   "group": "fxshadow",
+   "value": 32,
+   "opacity": 127.5,
+   "fit": {
+    "sigma": 6.562,
+    "A": 0.5005,
+    "ox": 0,
+    "oy": 7.993,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0005,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "fxshadow_48",
+   "group": "fxshadow",
+   "value": 48,
+   "opacity": 127.5,
+   "fit": {
+    "sigma": 9.5932,
+    "A": 0.5014,
+    "ox": 0,
+    "oy": 7.9791,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0006,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "fxshadow_64",
+   "group": "fxshadow",
+   "value": 64,
+   "opacity": 127.5,
+   "fit": {
+    "sigma": 12.5868,
+    "A": 0.503,
+    "ox": 0,
+    "oy": 7.9624,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0007,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "fxshadow_opacity255",
+   "group": "fxshadow-opacity",
+   "value": 16,
+   "opacity": 255,
+   "fit": {
+    "sigma": 3.5081,
+    "A": 1.0042,
+    "ox": -0.0004,
+    "oy": 7.9764,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0008,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleshadow_2",
+   "group": "styleshadow",
+   "value": 2,
+   "opacity": 50,
+   "fit": {
+    "sigma": 0.6396,
+    "A": 0.5029,
+    "ox": 0,
+    "oy": 7.998,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0005,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleshadow_4",
+   "group": "styleshadow",
+   "value": 4,
+   "opacity": 50,
+   "fit": {
+    "sigma": 1.616,
+    "A": 0.5042,
+    "ox": 0,
+    "oy": 7.9882,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0006,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleshadow_8",
+   "group": "styleshadow",
+   "value": 8,
+   "opacity": 50,
+   "fit": {
+    "sigma": 3.3699,
+    "A": 0.5043,
+    "ox": 0,
+    "oy": 7.9769,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0006,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleshadow_12",
+   "group": "styleshadow",
+   "value": 12,
+   "opacity": 50,
+   "fit": {
+    "sigma": 5.1184,
+    "A": 0.5,
+    "ox": 0,
+    "oy": 8.0399,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0007,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleshadow_16",
+   "group": "styleshadow",
+   "value": 16,
+   "opacity": 50,
+   "fit": {
+    "sigma": 6.8469,
+    "A": 0.5017,
+    "ox": 0,
+    "oy": 8.0304,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0008,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleshadow_24",
+   "group": "styleshadow",
+   "value": 24,
+   "opacity": 50,
+   "fit": {
+    "sigma": 10.2234,
+    "A": 0.5046,
+    "ox": 0,
+    "oy": 7.989,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.001,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleshadow_32",
+   "group": "styleshadow",
+   "value": 32,
+   "opacity": 50,
+   "fit": {
+    "sigma": 13.6785,
+    "A": 0.5066,
+    "ox": 0,
+    "oy": 7.9634,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0011,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleshadow_48",
+   "group": "styleshadow",
+   "value": 48,
+   "opacity": 50,
+   "fit": {
+    "sigma": 20.5293,
+    "A": 0.5085,
+    "ox": 0,
+    "oy": 7.9473,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0013,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleshadow_opacity100",
+   "group": "styleshadow-opacity",
+   "value": 16,
+   "opacity": 100,
+   "fit": {
+    "sigma": 6.7928,
+    "A": 0.9981,
+    "ox": 0,
+    "oy": 8.0377,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0016,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleshadow_opacity25",
+   "group": "styleshadow-opacity",
+   "value": 16,
+   "opacity": 25,
+   "fit": {
+    "sigma": 6.8493,
+    "A": 0.2507,
+    "ox": 0,
+    "oy": 8.0355,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0005,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleshadow_spread43",
+   "group": "styleshadow-spread",
+   "value": 14,
+   "opacity": 50,
+   "fit": {
+    "sigma": 3.4993,
+    "A": 0.5101,
+    "ox": 0,
+    "oy": 8.0955,
+    "spread": 5.7547,
+    "spreadFixed": false,
+    "rms": 0.0021,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleshadow_spread50",
+   "group": "styleshadow-spread",
+   "value": 8,
+   "opacity": 50,
+   "fit": {
+    "sigma": 1.6689,
+    "A": 0.5059,
+    "ox": 0,
+    "oy": 8.0726,
+    "spread": 3.8835,
+    "spreadFixed": false,
+    "rms": 0.0021,
+    "n": 90620
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleinner_2",
+   "group": "styleinner",
+   "value": 2,
+   "opacity": 50,
+   "fit": {
+    "sigma": 0.6556,
+    "A": 0.5061,
+    "ox": 3.9901,
+    "oy": 3.9901,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0019,
+    "n": 6084
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleinner_4",
+   "group": "styleinner",
+   "value": 4,
+   "opacity": 50,
+   "fit": {
+    "sigma": 1.5927,
+    "A": 0.4991,
+    "ox": 4.0147,
+    "oy": 4.0147,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0014,
+    "n": 6084
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleinner_6",
+   "group": "styleinner",
+   "value": 6,
+   "opacity": 50,
+   "fit": {
+    "sigma": 2.4282,
+    "A": 0.4856,
+    "ox": 4.1317,
+    "oy": 4.1317,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0023,
+    "n": 6084
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleinner_8",
+   "group": "styleinner",
+   "value": 8,
+   "opacity": 50,
+   "fit": {
+    "sigma": 3.2655,
+    "A": 0.4833,
+    "ox": 4.1831,
+    "oy": 4.1831,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0019,
+    "n": 6084
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleinner_12",
+   "group": "styleinner",
+   "value": 12,
+   "opacity": 50,
+   "fit": {
+    "sigma": 5.0814,
+    "A": 0.5027,
+    "ox": 3.9941,
+    "oy": 3.9941,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0025,
+    "n": 6084
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleinner_16",
+   "group": "styleinner",
+   "value": 16,
+   "opacity": 50,
+   "fit": {
+    "sigma": 6.7791,
+    "A": 0.5055,
+    "ox": 3.9581,
+    "oy": 3.9581,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.003,
+    "n": 6084
+   },
+   "frameDelta": 0,
+   "frames": []
+  },
+  {
+   "id": "styleinner_24",
+   "group": "styleinner",
+   "value": 24,
+   "opacity": 50,
+   "fit": {
+    "sigma": 10.104,
+    "A": 0.5061,
+    "ox": 3.9439,
+    "oy": 3.9439,
+    "spread": 0,
+    "spreadFixed": true,
+    "rms": 0.0037,
+    "n": 6084
+   },
+   "frameDelta": 0,
+   "frames": []
+  }
+ ]
+}

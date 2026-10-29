@@ -150,6 +150,11 @@ export interface CompareOptions {
    * (C = (S - bg x (1 - a)) / a) before the compare composites them over `background`.
    */
   matte?: { reference?: string | number[]; candidate?: string | number[] };
+  /**
+   * Keep the ink of text leaves whose geometry passed in the pixel scores (the scoring before decision D1, for inspecting
+   * glyph rasterization). The text verdicts are measured and gated either way.
+   */
+  textPixels?: boolean;
 }
 
 export interface SheetFrame {

@@ -181,7 +181,7 @@ export interface FillGeometry {
 
 const COMPLEX = new Set<ShapeItem['kind']>(['merge', 'trim', 'offset', 'repeater', 'roundCorners', 'polystar']);
 
-function groupMatrix(g: ShapeGroup): { m: Mat; keyed: boolean } {
+export function groupMatrix(g: ShapeGroup): { m: Mat; keyed: boolean } {
   const t = g.transform;
   const keyed = isKeyed(t.anchor) || isKeyed(t.position) || isKeyed(t.scale) || isKeyed(t.rotation) || isKeyed(t.skew);
   const m = fromTransform({ anchor: firstValue(t.anchor), position: firstValue(t.position), scale: firstValue(t.scale), rotation: firstValue(t.rotation) });

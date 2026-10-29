@@ -1,4 +1,4 @@
-// Phase 1 fix round 1: the corner matte of a rounded clipping root, the depth guard, the layer budget warn, and an import
+// Phase 1 fix round 1 (the corners updated for decision D2): the stencil corners of a rounded clipping root, the depth guard, the layer budget warn, and an import
 // whose plan fails never leaving a buildable document behind.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,28 +12,66 @@ import { importFigma, MAX_FIGMA_DEPTH } from './import.ts';
 import { finishScene, node, realPlan, rot, solid, stubDeps } from './test-util.ts';
 import type { FNode } from './types.ts';
 
-test('a clipping root with rounded corners: one shared corner matte clips every main-comp layer it should', async () => {
+test('a clipping root with rounded corners: one Stencil Alpha corners layer clips the composite, ■ BG is a plain rectangle (D2)', async () => {
   const plan = await realPlan();
   assert.ok(plan, 'src/plan loads');
   const banner = node('RECTANGLE', 'Banner', 300, 80, rot(0, -20, -10), { fills: [solid(0.2, 0.4, 0.9)] });
   const dot = node('ELLIPSE', 'Dot', 40, 40, rot(0, 250, 150), { fills: [solid(1, 0, 0)] });
-  const card = node('FRAME', 'Card', 280, 200, rot(0), { fills: [solid(1, 1, 1)], clipsContent: true, cornerRadius: 24, rectangleCornerRadii: [24, 24, 24, 24], children: [banner, dot] } as Partial<FNode>);
+  const card = node('FRAME', 'Card', 280, 200, rot(0), { fills: [solid(1, 1, 1)], clipsContent: true, cornerRadius: 24, rectangleCornerRadii: [24, 24, 24, 24], cornerSmoothing: 0.6, children: [banner, dot] } as Partial<FNode>);
   const doc = await importFigma(finishScene(card), {}, stubDeps(plan));
   assert.deepEqual(validate(doc, 'import'), []);
   assert.deepEqual(lint(doc, 'ae', { stage: 'validate' }).filter((i) => i.level === 'error'), []);
   const main = doc.comps[0]!;
-  const matte = main.layers.find((l) => l.origin?.figma?.cornerClip === true);
-  assert.ok(matte && matte.role === 'matte' && matte.name.startsWith('▨ '), JSON.stringify(main.layers.map((l) => [l.name, l.role])));
-  for (const l of main.layers) {
-    if (l === matte) continue;
-    if (l.role === 'bg' || l.ae.guide) assert.equal(l.matte, undefined, `${l.name} keeps no matte`);
-    else assert.equal(l.matte?.source, matte.id, `${l.name} is clipped by the corners`);
-  }
-  // the matte sits above every consumer
-  const mi = main.layers.indexOf(matte);
-  for (const l of main.layers) if (l.matte?.source === matte.id) assert.ok(main.layers.indexOf(l) > mi);
-  assert.ok(doc.report.some((r) => r.code === 'FRAME_CORNERS_MATTE'));
-  assert.ok(!doc.report.some((r) => r.code === 'FRAME_CORNERS_UNCLIPPED'));
+  // radius and smoothing reach the plan on the comp's origin
+  assert.deepEqual(main.origin?.figma?.cornerRadii, [24, 24, 24, 24]);
+  assert.equal(main.origin?.figma?.cornerSmoothing, 0.6);
+  const corners = main.layers.find((l) => l.origin?.figma?.cornerClip === true);
+  assert.ok(corners && corners.kind === 'shape', JSON.stringify(main.layers.map((l) => [l.name, l.role])));
+  assert.equal(main.layers.indexOf(corners), 0, 'the corners layer is the top layer (no frame stroke)');
+  assert.equal(corners.name, '▨ Card corners');
+  assert.equal(corners.blend, 'STENCIL_ALPHA');
+  assert.equal(corners.role, 'matte');
+  assert.deepEqual([corners.ae.shy, corners.ae.locked, corners.ae.label, corners.ae.enabled, corners.ae.guide], [true, true, 3, true, false]);
+  // nothing is track-matted any more: the stencil clips the composite once
+  assert.ok(main.layers.every((l) => l.matte === undefined), 'no layer carries a track matte');
+  // the outline is the squircle (smoothing 0.6 bends the corner over more than the radius) and spans the frame
+  const outline = (corners.contents[0] as { items: { kind: string; path?: { k: { v: [number, number][] } } }[] }).items[0]!;
+  assert.equal(outline.kind, 'path');
+  const v = outline.path!.k.v;
+  assert.ok(v.length > 4);
+  assert.deepEqual([Math.min(...v.map((p) => p[0])), Math.min(...v.map((p) => p[1])), Math.max(...v.map((p) => p[0])), Math.max(...v.map((p) => p[1]))], [0, 0, 280, 200]);
+  assert.ok(v.some((p) => p[1] === 0 && p[0] > 24 && p[0] < 24 * 1.6 + 1e-6), 'the corner starts beyond the radius (smoothing)');
+  // ■ BG keeps its fill on the plain frame rectangle
+  const bg = main.layers.find((l) => l.role === 'bg' && l.name === '■ BG');
+  assert.ok(bg && bg.kind === 'shape');
+  const json = JSON.stringify(bg.contents);
+  assert.ok(!json.includes('squircle'), 'no squircle left on ■ BG');
+  const bgPath = (bg.contents[0] as { items: { kind: string; path?: { k: { v: [number, number][]; i: [number, number][] } } }[] }).items.find((it) => it.kind === 'path')!;
+  assert.deepEqual([...bgPath.path!.k.v].sort(), [[0, 0], [0, 200], [280, 0], [280, 200]]);
+  assert.ok(bgPath.path!.k.i.every((t) => t[0] === 0 && t[1] === 0), 'straight edges');
+  assert.equal(main.layers.indexOf(bg), main.layers.length - 1, '■ BG stays at the bottom');
+  assert.ok(doc.report.some((r) => r.code === 'FRAME_CORNERS_STENCIL'));
+  assert.ok(!doc.report.some((r) => r.code === 'FRAME_CORNERS_MATTE' || r.code === 'FRAME_CORNERS_UNCLIPPED'));
+  // idempotent: a second plan pass emits nothing
+  assert.deepEqual(plan.planIsolation!(doc, { components: 'shared', flattenPlainGroups: false, layerBudget: { warn: 150, combine: 400, refuse: 1000 }, force: false, stage: 'import' }), []);
+});
+
+test('a rounded clipping root with a stroke: the frame stroke stays above the stencil, on the rounded outline', async () => {
+  const plan = await realPlan();
+  assert.ok(plan, 'src/plan loads');
+  const banner = node('RECTANGLE', 'Banner', 300, 80, rot(0, -20, -10), { fills: [solid(0.2, 0.4, 0.9)] });
+  const card = node('FRAME', 'Card', 280, 200, rot(0), { fills: [solid(1, 1, 1)], strokes: [solid(0, 0, 0)], strokeWeight: 2, strokeAlign: 'INSIDE', clipsContent: true, cornerRadius: 16, rectangleCornerRadii: [16, 16, 16, 16], children: [banner] } as Partial<FNode>);
+  const doc = await importFigma(finishScene(card), {}, stubDeps(plan));
+  const main = doc.comps[0]!;
+  const stroke = main.layers.find((l) => l.role === 'framestroke');
+  const corners = main.layers.find((l) => l.origin?.figma?.cornerClip === true);
+  assert.ok(stroke && corners, JSON.stringify(main.layers.map((l) => [l.name, l.role])));
+  assert.equal(main.layers.indexOf(stroke), 0, 'the frame stroke is drawn unclipped, on top');
+  assert.equal(main.layers.indexOf(corners), 1, 'the stencil is directly under it');
+  // the stroke keeps the rounded geometry; ■ BG lost it
+  assert.ok(JSON.stringify(stroke.kind === 'shape' ? stroke.contents : []).includes('"roundness":{"k":16}') || JSON.stringify(stroke).includes('"cornerRadii":[16,16,16,16]'), 'the frame stroke is rounded');
+  const bg = main.layers.find((l) => l.role === 'bg' && l.name === '■ BG');
+  assert.ok(bg && !JSON.stringify(bg).includes('"roundness":{"k":16}'));
 });
 
 test('a scene nested deeper than MAX_FIGMA_DEPTH is refused with FIGMA_TOO_DEEP instead of overflowing the stack', async () => {

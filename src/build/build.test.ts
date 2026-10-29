@@ -143,7 +143,7 @@ test('the manifest literal lists the chunks exactly, and the chunks reassemble t
   assert.equal(manifest.name, 'phase0');
   assert.equal(manifest.aeTarget, '26.5');
   assert.deepEqual(Object.keys(manifest).sort(), ['aeTarget', 'assets', 'buildId', 'calibration', 'chunks', 'mode', 'name', 'options', 'presets'].sort());
-  assert.deepEqual(manifest.options, { rollback: false, stopOnError: false, assumeDefaults: false, evidenceAep: true, channel: 'auto', anyProject: false, frames: [0, 59] });
+  assert.deepEqual(manifest.options, { rollback: false, stopOnError: false, assumeDefaults: false, evidenceAep: true, channel: 'auto', anyProject: false, frames: [0, 59], finalAlert: false });
   assert.deepEqual(Object.keys(manifest.calibration).sort(), ['26.5-mac', 'default']);
   const mac = manifest.calibration['26.5-mac'];
   assert.ok(mac);

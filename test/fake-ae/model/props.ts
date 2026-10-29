@@ -1131,6 +1131,12 @@ export class PropertyApi extends PropertyBaseApi {
       const jv = join ? (join.value !== undefined ? join.value : join.defaultValue) : 1;
       if (jv !== undefined && Number(jv) !== 1) throw aeError(HIDDEN, 'miter-hidden-without-miter-join');
     }
+    if (p.mn === 'ADBE Vector Offset Miter Limit') {
+      // pessimistic (not measured): Offset Paths is assumed to hide its Miter Limit the way a stroke does
+      const join = p.parent?.prop('ADBE Vector Offset Line Join');
+      const jv = join ? (join.value !== undefined ? join.value : join.defaultValue) : 1;
+      if (jv !== undefined && Number(jv) !== 1) throw aeError(HIDDEN, 'offset-miter-hidden-without-miter-join');
+    }
     if (p.mn === 'ADBE Position' && p.separated) throw aeError(HIDDEN, 'position-hidden-when-joined');
     if (/^ADBE Position_[012]$/.test(p.mn) && !(p.parent?.prop('ADBE Position')?.separated ?? false)) throw aeError(HIDDEN, 'position-hidden-when-joined');
     if (p.pvt === 'CUSTOM_VALUE') throw aeError(`Can not ${method} on a custom-value property.`);

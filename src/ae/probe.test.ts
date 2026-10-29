@@ -121,6 +121,8 @@ test('a synthetic PROBE: project with a gradient-free payload is filed with its 
   const payload = { probe: 'p05_groupopacity', app_version: '25.1x12', elapsed_ms: 1 };
   const res = await probe('p05', {
     outRoot,
+    // the target's os suffix comes from the platform the probe ran on; pinned so the test reads the same on CI
+    deps: { platform: 'darwin' },
     runner: async (entry) => {
       writeFileSync(path.join(stagedOutDir(entry), 'p05_groupopacity.aep'), projectWithFolders(channelNames('p05_groupopacity', JSON.stringify(payload), { prefix: 'PROBE' })));
       return okRun(entry);
@@ -152,7 +154,8 @@ test('ingest --dry-run confirms the committed tables without touching them and w
   assert.deepEqual(JSON.parse(readFileSync(out, 'utf8')), JSON.parse(JSON.stringify(report)));
   assert.equal(report.target, '26.5-mac');
   assert.equal(report.aeVersion, '26.5x89');
-  assert.equal(report.calibration.checked, 52);
+  // 52 from the original suite plus the 7 P10 entries of p13 and p15 (filed under probes/results/26.5-mac, unchecked here)
+  assert.equal(report.calibration.checked, 59);
   const status = (k: string): string | undefined => report.calibration.entries.find((e) => e.key === `${k}@26.5-mac`)?.status;
   for (const k of ['runtime.recursionCeiling', 'runtime.msPerShapeLayer', 'runtime.msPerTextLayer', 'runtime.msPerPreset', 'runtime.msPerPayloadMB', 'commands.deselectAll', 'commands.hideShyLayers', 'commands.layerStyles.dropShadow', 'commands.layerStyles.frameFX', 'commands.layerStyles.none', 'effects.dropShadowOpacityScale', 'effects.fillOpacityScale', 'gradients.presetResortsStops', 'gradients.presetFailureNothingSelected', 'gradients.presetFailureLayerOnly', 'text.boxFirstBaselineMinimumIsAbsolutePx', 'evidence.projectSaveWithPrefOff']) {
     assert.equal(status(k), 'confirmed', k);
@@ -163,7 +166,8 @@ test('ingest --dry-run confirms the committed tables without touching them and w
   assert.equal(status('gradients.applyPresetMs'), 'contradicted');
   assert.deepEqual(report.calibration.entries.find((e) => e.key === 'gradients.applyPresetMs@26.5-mac')?.derived, [4, 18]);
   assert.equal(status('gradients.keyedStreamLdatBytes'), 'unchecked');
-  assert.equal(report.matchnames.checked, 361);
+  for (const k of ['effects.blurMultiplier', 'effects.aeBlurSigmaFactor', 'effects.bgBlurMultiplier', 'effects.shadowSoftnessMultiplier', 'styles.shadowOpacityScale']) assert.equal(status(k), 'unchecked', k);
+  assert.equal(report.matchnames.checked, 364);
   assert.equal(report.matchnames.counts.contradicted, 0);
   assert.ok(report.matchnames.counts.confirmed >= 350);
   assert.deepEqual(report.matchnames.notConfirmed.filter((c) => c.status === 'unconfirmed').map((c) => c.mn).sort(), ['ADBE Text Animator', 'ADBE Text Properties', 'ADBE Text Tracking Type']);

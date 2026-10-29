@@ -366,7 +366,8 @@ test('REPORT.md lists every comp with the precomp layers using it, CT and the pl
   assert.ok(r.report.some((i) => i.code === 'FONT_SUBSTITUTED' && i.level === 'info' && /Inter-Bold/.test(i.message)));
   assert.ok(!r.report.some((i) => i.code === 'FONT_SUBSTITUTED' && /Helvetica/.test(i.message)));
   assert.ok(r.report.some((i) => i.code === 'COMP_UNREACHABLE' && /Unused comp/.test(i.message)));
-  assert.ok(r.report.some((i) => i.code === 'CALIBRATION_DEFAULT' && /styles\.shadowOpacityScale/.test(i.message)));
+  // styles.shadowOpacityScale is measured on 26.5-mac since P10 (p13): no prediction line for it
+  assert.ok(!r.report.some((i) => i.code === 'CALIBRATION_DEFAULT' && /styles\.shadowOpacityScale/.test(i.message)));
   assert.ok(r.report.some((i) => i.code === 'CALIBRATION_DEFAULT' && /effects\.blurMultiplier/.test(i.message)));
 });
 

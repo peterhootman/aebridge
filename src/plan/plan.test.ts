@@ -970,3 +970,96 @@ test('a faded shape with a drop shadow keeps its opacity on the layer (the shado
   assert.equal(shadowsOwnFill({ ...base, effects: [{ kind: 'dropShadow' }] } as never), true);
   assert.equal(shadowsOwnFill({ ...base, styles: [{ group: 'dropShadow/enabled' }] } as never), true);
 });
+
+// ---------------------------------------------------------------------------------------------------------------- 10.2
+
+/** A main comp for a clipping top-level frame with rounded corners: radius and smoothing on the comp's origin. */
+function roundedRoot(layers: Layer[], radii: [number, number, number, number], smoothing?: number): AeirProject {
+  const doc = makeDoc(layers);
+  const figma = doc.comps[0]!.origin!.figma!;
+  figma.cornerRadii = radii;
+  if (smoothing !== undefined) figma.cornerSmoothing = smoothing;
+  return doc;
+}
+
+test('rootCorners (D2): a rounded clipping root gets one top STENCIL_ALPHA corners layer and a plain ■ BG, idempotently', () => {
+  const F: NodeSpec = { node: '30:1', name: 'Inner', box: [50, 40, 200, 100], figma: { clipsContent: true, cornerRadii: [12, 12, 12, 12] } };
+  const holder = rootHolder('1:1', 400, 300, [fillItem('fig:1:1#fill', [1, 1, 1])]);
+  (holder.contents[0] as ShapeGroup).items[0] = { ...(holder.contents[0] as ShapeGroup).items[0], roundness: { k: 20 } } as ShapeGroup['items'][number];
+  const doc = roundedRoot([
+    containerNode(F, 'FRAME', [fillItem('fig:30:1#fill', GREY)]),
+    rectNode(child('30:2', 'A', [60, 50, 50, 50], F), [fillItem('fig:30:2#fill', RED)]),
+    rectNode(child('30:3', 'Banner', [0, 0, 400, 80]), [fillItem('fig:30:3#fill', BLUE)]),
+    holder,
+  ], [20, 20, 20, 20]);
+  const { decisions, out } = plan(doc);
+  const rc = decisions.filter((d) => d.kind === 'rootCorners');
+  assert.equal(rc.length, 1, kinds(decisions).join(' '));
+  const d = rc[0]!;
+  assert.ok(d.kind === 'rootCorners');
+  assert.equal(d.target, 'fig:1:1');
+  assert.equal(d.reason, 'FRAME_CORNERS_STENCIL');
+  assert.equal(d.params.bg, holder.id);
+  // the outline is the holder's own rounded rectangle, in comp pixels
+  const xs = d.params.path.v.map((p) => p[0]);
+  const ys = d.params.path.v.map((p) => p[1]);
+  assert.deepEqual([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], [0, 0, 400, 300]);
+  assert.ok(!d.params.path.v.some((p) => p[0] === 0 && p[1] === 0), 'no vertex in the corner');
+
+  const main = out.comps[0]!;
+  const corners = main.layers[0] as ShapeLayer;
+  assert.equal(corners.name, '▨ PlanTest corners');
+  assert.equal(corners.blend, 'STENCIL_ALPHA');
+  assert.equal(corners.role, 'matte');
+  assert.equal(corners.origin?.figma?.cornerClip, true);
+  assert.deepEqual([corners.ae.shy, corners.ae.locked, corners.ae.label, corners.ae.guide, corners.ae.enabled], [true, true, 3, false, true]);
+  assert.deepEqual(corners.transform.anchor, { k: [200, 150] });
+  assert.deepEqual(corners.transform.position, { k: [200, 150] });
+  assert.ok(main.layers.every((l) => l.matte === undefined), 'no track mattes');
+  // ■ BG keeps its fill, its rectangle loses the rounding, and it stays at the bottom
+  const bgOut = main.layers[main.layers.length - 1] as ShapeLayer;
+  assert.equal(bgOut.id, holder.id);
+  const rect = (bgOut.contents[0] as ShapeGroup).items[0] as { kind: string; roundness?: { k: number } };
+  assert.equal(rect.kind, 'rect');
+  assert.deepEqual(rect.roundness, { k: 0 });
+  assert.ok((bgOut.contents[0] as ShapeGroup).items.some((it) => it.kind === 'fill'));
+  // the nested clipping frame keeps its precomp-with-mask construction (10.8) and gets no stencil of its own
+  const pl = layerById(out, 'fig:30:1') as PrecompLayer;
+  assert.equal(pl.kind, 'precomp');
+  assert.equal(pl.masks[0]?.derivedFrom, 'clip');
+  const nested = out.comps.find((c) => c.id === pl.comp)!;
+  assert.ok(nested.layers.every((l) => l.blend !== 'STENCIL_ALPHA'));
+  assert.equal(out.comps.flatMap((c) => c.layers).filter((l) => l.blend === 'STENCIL_ALPHA').length, 1);
+  // idempotence: nothing more to plan, and replaying the list changes nothing
+  assert.deepEqual(planIsolation(out, OPTS), []);
+  assert.deepEqual(applyPlan(out, decisions), out);
+  assert.equal(out.report.filter((r) => r.code === 'FRAME_CORNERS_STENCIL').length, 1);
+});
+
+test('rootCorners: without a shape ■ BG the outline is shared.squirclePath of the origin radii and smoothing', async () => {
+  const { squirclePath } = await import('../shared/squircle.ts');
+  const doc = roundedRoot([rectNode(child('31:2', 'Banner', [0, 0, 400, 80]), [fillItem('fig:31:2#fill', BLUE)])], [24, 24, 24, 24], 0.6);
+  const { decisions, out } = plan(doc);
+  const d = decisions.find((x) => x.kind === 'rootCorners');
+  assert.ok(d && d.kind === 'rootCorners');
+  assert.equal(d.params.bg, undefined);
+  const sq = squirclePath(400, 300, [24, 24, 24, 24], 0.6);
+  assert.equal(d.params.path.v.length, sq.v.length);
+  d.params.path.v.forEach((p, k) => assert.ok(Math.hypot(p[0] - sq.v[k]![0], p[1] - sq.v[k]![1]) < 1e-5));
+  assert.equal(out.comps[0]!.layers[0]!.blend, 'STENCIL_ALPHA');
+  assert.deepEqual(planIsolation(out, OPTS), []);
+});
+
+test('rootCorners: square or non-clipping roots, and the motion and build stages, get no stencil', () => {
+  const content = (): Layer[] => [rectNode(child('32:2', 'Banner', [0, 0, 400, 80]), [fillItem('fig:32:2#fill', BLUE)]), bg()];
+  // radius 0
+  assert.ok(!plan(roundedRoot(content(), [0, 0, 0, 0], 0.6)).decisions.some((d) => d.kind === 'rootCorners'));
+  // not clipping
+  const open = roundedRoot(content(), [16, 16, 16, 16]);
+  open.comps[0]!.origin!.figma!.clipsContent = false;
+  assert.ok(!plan(open).decisions.some((d) => d.kind === 'rootCorners'));
+  // motion and build stages never emit it
+  const r = roundedRoot(content(), [16, 16, 16, 16]);
+  assert.ok(!planIsolation(r, { ...OPTS, stage: 'motion' }).some((d) => d.kind === 'rootCorners'));
+  assert.ok(!planIsolation(r, { ...OPTS, stage: 'build' }).some((d) => d.kind === 'rootCorners'));
+});

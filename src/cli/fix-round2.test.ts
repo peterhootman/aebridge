@@ -188,3 +188,19 @@ test('build refuses an asset path that climbs out of the asset root: ASSET_PATH_
   assert.match(b.stdout + b.stderr, /ASSET_PATH_UNSAFE/);
   assert.ok(!existsSync(path.join(dir, 'handoff', 'min-01', 'assets', 'secret.png')));
 });
+
+test('a see-through leaf above a background blur is masked with the blur region; an opaque one stays scored', async () => {
+  const { seeThrough } = await import('./render.ts');
+  const k = (v: unknown) => ({ k: v });
+  const shape = (fillOpacity: number, layerOpacity = 100) => ({
+    kind: 'shape', opacity: k(layerOpacity),
+    contents: [{ kind: 'group', items: [{ kind: 'rect' }, { kind: 'fill', opacity: k(fillOpacity) }] }],
+  }) as unknown as Parameters<typeof seeThrough>[0];
+  // the Calibration frame's glass panel (55:25, white at 20%) and the UI Card chip's bg (22%): the blurred backdrop shows
+  // through them, which the preview cannot draw (closeout, handoff/calibration-03)
+  assert.equal(seeThrough(shape(20)), true);
+  assert.equal(seeThrough(shape(100)), false);
+  assert.equal(seeThrough(shape(100, 50)), true);
+  assert.equal(seeThrough({ kind: 'shape', opacity: k(100), contents: [{ kind: 'fill', opacity: { keys: [] } }] } as unknown as Parameters<typeof seeThrough>[0]), false);
+  assert.equal(seeThrough({ kind: 'text', opacity: k(100) } as unknown as Parameters<typeof seeThrough>[0]), false);
+});

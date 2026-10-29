@@ -262,16 +262,11 @@ function buildComp(ctx: ImportCtx, top: FNode, isMain: boolean): void {
   } else {
     layers.push(...buildChildren(ctx, cc, top, null, IDENTITY, !topVisible));
     if (FRAME_LIKE.has(top.type)) layers.push(rootHolder(ctx, cc, top));
-    if ((top.effects ?? []).some((e) => e.visible !== false)) report(ctx, 'loss', 'FRAME_EFFECT_APPROX', `frame ${top.id} "${top.name}": effects on a top-level frame are outside its comp and are not built`, comp.id);
-    // the main comp is the frame's rectangle, so a clipping top-level frame with rounded corners (or smoothing) would not
-    // clip its children to the corners (a nested clipping frame gets the corner mask on its clip precomp layer, 10.8; the
-    // main comp has no precomp layer to carry it; seen on the AE 26.5 UI Card run). A `▨ <name> corners` matte holding the
-    // frame's own outline goes on top; the planner (planRootCorners) makes it the one shared track matte of every main-comp
-    // layer once the stack is final, so the children are clipped in AE and in the preview (shared mattes project as tp).
-    const radii = top.rectangleCornerRadii ?? (typeof top.cornerRadius === 'number' ? [top.cornerRadius, top.cornerRadius, top.cornerRadius, top.cornerRadius] : [0, 0, 0, 0]);
-    if (top.clipsContent === true && (radii.some((r) => r > 0) || (top.cornerSmoothing ?? 0) > 0) && (top.children ?? []).length > 0) {
-      layers.unshift(cornerMatte(ctx, cc, top));
-    }
+    reportTopEffects(ctx, top, comp.id, w, h);
+    // a clipping top-level frame with rounded corners: the main comp is the frame's rectangle and no precomp layer can carry
+    // the corner mask (10.8 is for nested frames). The comp's origin carries clipsContent, cornerRadii and cornerSmoothing
+    // and `■ BG` keeps Figma's outline; the planner's rootCorners decision (10.2) turns that into one `▨ <frame> corners`
+    // STENCIL_ALPHA layer over the composite and makes `■ BG` a plain rectangle under it.
     if (typeof top.opacity === 'number' && top.opacity < 1) {
       report(ctx, 'loss', 'FRAME_EFFECT_APPROX', `frame ${top.id} "${top.name}": the top-level frame's opacity ${top.opacity} is not applied to its comp (the comp renders at full opacity; set the opacity on the comp's precomp layer where it is used)`, comp.id, { opacity: top.opacity });
     }
@@ -345,22 +340,6 @@ function buildSvgFallback(ctx: ImportCtx, cc: CompCtx, node: FNode, parent: Laye
   const sizeNote = Math.abs(main.width - w * ctx.s) > 0.5 || Math.abs(main.height - h * ctx.s) > 0.5 ? `; the export is ${main.width} x ${main.height}, the node ${w * ctx.s} x ${h * ctx.s}, placed at the node's top-left` : '';
   report(ctx, 'warn', 'SVG_IMPORT_FALLBACK', `node ${node.id} "${node.name}" has the type ${node.type}, which the importer cannot build; it was built from Figma's SVG export (${main.layers.length} layer(s))${sizeNote}`, id, { type: node.type, layers: main.layers.length });
   return { block, primary: holder };
-}
-
-/** The corner matte of a clipping top-level frame: its outline (fillGeometry, smoothing included) filled opaque white. */
-function cornerMatte(ctx: ImportCtx, cc: CompCtx, top: FNode): ShapeLayer {
-  const id = detClId(`${ctx.scene.fileKey}|${top.id}|corners`);
-  const geo = nodeGeometry(ctx, top, id, scaleM(IDENTITY, ctx.s), IDENTITY, { forFrame: true });
-  const fill: ShapeItem = { kind: 'fill', id: `${id}#fill`, name: 'Fill 1', enabled: true, color: { k: [1, 1, 1] }, opacity: { k: 100 }, fillRule: geo.fillRule };
-  const layer: ShapeLayer = { ...newLayerBase(cc, id, `▨ ${top.name} corners`, 'matte', LABEL.matte), kind: 'shape', contents: [group(`${id}#group`, 'Corners', [...geo.items, fill])] };
-  layer.ae.shy = true;
-  layer.ae.locked = true;
-  const w = top.size?.x ?? 0;
-  const h = top.size?.y ?? 0;
-  const a: Vec2 = [(w * ctx.s) / 2, (h * ctx.s) / 2];
-  layer.transform = { anchor: { k: r6v(a) }, scale: { k: [100, 100] }, rotation: { k: 0 }, position: { k: r6v(a) } };
-  layer.origin = origin(ctx, top, { cornerClip: true });
-  return layer;
 }
 
 function rootHolder(ctx: ImportCtx, cc: CompCtx, top: FNode): ShapeLayer {
@@ -922,6 +901,44 @@ async function runPlan(ctx: ImportCtx, doc: AeirProject): Promise<AeirProject> {
     report(ctx, 'error', 'PLAN_FAILED', `applyPlan threw${typeof code === 'string' ? ` ${code}` : ''}: ${(err as Error).message}; the document is left unplanned`);
     return doc;
   }
+}
+
+/**
+ * A top-level frame's own effects (decision D4). Its comp is the frame, so an outer effect (a drop shadow) falls outside
+ * the comp: it is reported once per frame as FRAME_EFFECT_OUTSIDE_COMP (info) with the effect parameters and the padding
+ * it adds (absoluteRenderBounds against absoluteBoundingBox), and it is kept off the comp. A compare against a Figma
+ * export that includes the shadow crops the export to the frame by that padding (meta.source.renderBounds,
+ * COMPARE_REFERENCE_CROPPED). The frame's other effects (inner shadow, layer or background blur) are not built on the
+ * comp either: FRAME_EFFECT_APPROX (loss).
+ */
+function reportTopEffects(ctx: ImportCtx, top: FNode, compId: string, w: number, h: number): void {
+  const effects = (top.effects ?? []).filter((e) => e.visible !== false);
+  const outer = effects.filter((e) => e.type === 'DROP_SHADOW');
+  const inner = effects.filter((e) => e.type !== 'DROP_SHADOW');
+  if (outer.length > 0) {
+    const r3 = (v: number): number => Math.round(v * 1000) / 1000;
+    const params = outer.map((e) => ({
+      type: e.type,
+      color: e.color ? [r3(e.color.r), r3(e.color.g), r3(e.color.b), r3(e.color.a ?? 1)] : null,
+      offset: [e.offset?.x ?? 0, e.offset?.y ?? 0],
+      radius: e.radius ?? 0,
+      spread: e.spread ?? 0,
+      blendMode: e.blendMode ?? 'NORMAL',
+      showShadowBehindNode: e.showShadowBehindNode !== false,
+    }));
+    const rb = renderBoundsOf(top).renderBounds;
+    const padding = rb ? { left: r3(-rb.x), top: r3(-rb.y), right: r3(rb.x + rb.width - w), bottom: r3(rb.y + rb.height - h) } : null;
+    const desc = params.map((p) => `offset ${p.offset[0]}, ${p.offset[1]}, radius ${p.radius}, spread ${p.spread}${p.color ? `, colour ${p.color.slice(0, 3).map((c) => Math.round(c * 255)).join(', ')} at ${Math.round((p.color[3] as number) * 100)}%` : ''}`).join('; ');
+    report(
+      ctx,
+      'info',
+      'FRAME_EFFECT_OUTSIDE_COMP',
+      `frame ${top.id} "${top.name}": its drop shadow${outer.length > 1 ? 's' : ''} (${desc}) fall${outer.length > 1 ? '' : 's'} outside the comp, which is the frame; ${outer.length > 1 ? 'they are' : 'it is'} not built on the main comp${padding ? ` (the shadow pads the frame by ${padding.left}, ${padding.top}, ${padding.right}, ${padding.bottom} px left, top, right, bottom; a compare crops a Figma export that includes it to the frame)` : ''}`,
+      compId,
+      { effects: params, padding },
+    );
+  }
+  if (inner.length > 0) report(ctx, 'loss', 'FRAME_EFFECT_APPROX', `frame ${top.id} "${top.name}": the top-level frame's ${inner.map((e) => e.type).join(', ')} ${inner.length > 1 ? 'are' : 'is'} not built (its comp is the frame, which has no layer to carry them)`, compId, { effects: inner.map((e) => e.type) });
 }
 
 /** The root's absoluteRenderBounds relative to its absoluteBoundingBox, when both are known and they differ. */

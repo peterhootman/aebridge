@@ -9,6 +9,7 @@ import { lint, validate } from '../ir/index.ts';
 import { get as calibrationGet } from '../calibration.ts';
 import { buildIndex, vendoredIndex } from '../fonts/index.ts';
 import { fromTransform } from '../shared/matrix.ts';
+import { backgroundBlurMargin } from '../shared/bgblur.ts';
 import { importSvgDetailed, SvgImportError, SVG_LIMITS, type SvgImportOptions } from './index.ts';
 
 const FIXTURES = fileURLToPath(new URL('../../test/fixtures/svg/figma/', import.meta.url));
@@ -259,8 +260,14 @@ test('bgblur: background blurs become parented adjustment plates; _bd filters ke
     const host = comp.layers.find((l) => l.id === p.parent) as Layer;
     assert.ok(comp.layers.indexOf(p) > comp.layers.indexOf(host), 'below its node');
     assert.ok(p.masks.length > 0, 'masked by the node geometry');
-    assert.ok(p.effects.some((e) => e.kind === 'gaussianBlur'));
-    assert.ok(doc.footage.some((f) => f.id === (p as Extract<Layer, { kind: 'adjustment' }>).footage && f.source.kind === 'solid'));
+    // Gaussian Blur (Legacy) as a raw effect (shared/bgblur.ts, measured p14 and p15), the solid grown by its margin
+    const fx = p.effects.find((e) => e.kind === 'raw' && e.matchName === 'ADBE Gaussian Blur') as Extract<Effect, { kind: 'raw' }> | undefined;
+    assert.ok(fx, 'the legacy Gaussian Blur');
+    const b = (fx.params[0]?.value as { k: number }).k;
+    const solid = doc.footage.find((f) => f.id === (p as Extract<Layer, { kind: 'adjustment' }>).footage);
+    assert.ok(solid && solid.source.kind === 'solid');
+    const m = backgroundBlurMargin(b);
+    assert.ok(m > 0 && solid.source.width > 2 * m, `the solid ${solid.source.width} reaches ${m} px past the node`);
   }
   const withShadow = comp.layers.filter((l) => l.kind === 'precomp' && l.effects.some((e) => e.kind === 'dropShadow'));
   assert.equal(withShadow.length, 2, 'the two _bd filters on two-layer groups shadow an isolation precomp');

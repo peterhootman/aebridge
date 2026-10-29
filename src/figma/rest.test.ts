@@ -12,6 +12,7 @@ import { normalizeNodeId, normalizeNodeIds, parseFigmaRef } from './ids.ts';
 import { batchIds, figmaFetch, nodesCacheName, readToken } from './rest/client.ts';
 import type { FetchLike } from './rest/http.ts';
 import { ledgerStatus, loadLedger, mcpAdd, mcpCheck, parsePlanInfo, restCap } from './rest/ledger.ts';
+import { UNDICI_SKIP } from '../cli/test-util.ts';
 
 const TOKEN = 'figd_SECRET_TOKEN_1234567890';
 const KEY = 'AbCdEf123456';
@@ -272,7 +273,7 @@ async function fakeProxy(answer: string): Promise<{ port: number; close: () => P
   return { port, seen, close: () => new Promise<void>((r) => server.close(() => r())) };
 }
 
-test('the real undici fetch through a scheme-less HTTPS_PROXY that answers 407 NTLM is PROXY_AUTH_UNSUPPORTED', async () => {
+test('the real undici fetch through a scheme-less HTTPS_PROXY that answers 407 NTLM is PROXY_AUTH_UNSUPPORTED', { skip: UNDICI_SKIP }, async () => {
   const p = await fakeProxy('HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: NTLM\r\nProxy-Authenticate: Negotiate\r\nContent-Length: 0\r\n\r\n');
   try {
     const { home, cwd } = dirs();

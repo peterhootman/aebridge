@@ -18,12 +18,14 @@ import { nextStep, recordReply, readDump, coverage, type NextOptions } from '../
 
 export const FILE_KEY = 'CJPPf3LE3pSL703NxzaEV0';
 
-/** slug -> root frame id. Root is the research frame on Page 1; the rest are on the "aebridge fixtures" page. */
+/** slug -> root frame id. Root is the research frame on Page 1; the rest are on the "aebridge fixtures" page
+ *  (calibration is the probe P10 blur and shadow fixture, docs/dev-notes/phase1-closeout-calibration.md). */
 export const FRAMES: Record<string, string> = {
   root: '1:2',
   'ui-card': '6:5',
   'feature-grid': '7:4',
   motion: '9:4',
+  calibration: '55:4',
 };
 
 // use_figma refuses a return value above 48,000 bytes (measured by the fixture capture), so a nodes reply is

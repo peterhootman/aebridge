@@ -1,12 +1,14 @@
 // Layer bounds and the parent-chain conversion every stage shares (section 4, shared row):
 // shape = path extent plus half the stroke width per stroke paint; text = the box, or the predicted
-// ink for point text, with the pivot at the baseline; footage = source size through crop.placement;
+// ink for point text, with the pivot at the baseline; footage = the source's pixel grid [0, 0, w, h] (the layer
+// transform already carries crop.placement and the export scale, the convention src/figma, src/svg, src/plan, the
+// projection and runtime/70-footage share, so the placement is not applied a second time);
 // precomp = the nested comp's size; `effects: true` adds shadow distance plus softness and blur
 // radius; `at` samples animated transforms (default frame 0); `space: 'comp'` walks the static
 // parent chain and throws when an ancestor is animated.
 import type { AeirProject, Animated, BezierPath, Comp, Handle, Keyframe, Layer, ShapeGroup, ShapeItem, TextDocument, TextLayer, Vec2 } from '../ir/types.ts';
 import type { BoundsOptions, Mat2x3, Rect } from './types.ts';
-import { apply, fromFlat, fromTransform, identity, invert, multiply } from './matrix.ts';
+import { apply, fromTransform, identity, invert, multiply } from './matrix.ts';
 import { bezierEasing, cubicExtent } from './cubic.ts';
 import { aeToHandles, handleAt, isDiagonal } from './ease.ts';
 
@@ -314,10 +316,10 @@ function layerExtent(doc: AeirProject, layer: Layer, frame: number, fps: number)
     case 'text':
       return textExtent(layer, frame);
     case 'footage': {
+      // the footage layer's own space is the image's pixel grid; crop.placement (image px to node px) is already
+      // folded into the layer transform, so applying it here would scale and offset a placed image twice
       const [w, h] = footageSize(doc, layer.footage);
-      const corners: Vec2[] = [[0, 0], [w, 0], [w, h], [0, h]];
-      const m = layer.crop ? fromFlat(layer.crop.placement) : identity();
-      return extentOfPoints(corners, m);
+      return { min: [0, 0], max: [w, h] };
     }
     case 'solid':
     case 'adjustment': {

@@ -65,3 +65,18 @@ test('text runs compare per character: sparse IR overrides equal the exporter fu
   // a document-level difference outside the runs is still reported
   assert.equal(compareExports(exportDoc([AEB], { ...DOC, size: 30, runs: [] }), exportDoc([AEB], { ...DOC, runs: [] })).length >= 1, true);
 });
+
+test('ExportLayer.source is compared when expected lists it: kind, footage name and pixel size', () => {
+  const withSource = (source: ExportLayer['source']): ExportDoc => {
+    const d = exportDoc([AEB], { ...DOC, runs: [] });
+    const layer = d.comps[0]!.layers[0]!;
+    if (source !== undefined) layer.source = source;
+    return d;
+  };
+  const expected = withSource({ kind: 'footage', name: 'photo.jpg', width: 64, height: 48 });
+  assert.deepEqual(compareExports(withSource({ kind: 'footage', name: 'photo.jpg', width: 64, height: 48 }), expected), []);
+  const diffs = compareExports(withSource({ kind: 'footage', name: 'photo.jpg', width: 100, height: 100 }), expected).map((d) => d.why);
+  assert.deepEqual(diffs, ['source.width: 100 vs 64', 'source.height: 100 vs 48']);
+  assert.equal(compareExports(withSource(undefined), expected).length, 1, 'an export without a source differs');
+  assert.deepEqual(compareExports(withSource(undefined), withSource(undefined)), [], 'nothing to compare when expected has no source');
+});

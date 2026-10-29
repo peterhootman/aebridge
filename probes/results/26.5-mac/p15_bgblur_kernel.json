@@ -1,0 +1,541 @@
+{
+ "probe": "p15_bgblur_kernel",
+ "app_version": "26.5x89",
+ "os": "Macintosh OS 26.5.1/64",
+ "bitsPerChannel": 8,
+ "region": [
+  400,
+  65,
+  320,
+  70
+ ],
+ "cases": [
+  {
+   "id": "gb2_v4",
+   "kind": "gb2",
+   "v": 4,
+   "margin": 4,
+   "written": [
+    "ADBE Gaussian Blur 2-0001=4",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=0"
+   ],
+   "params": [
+    "ADBE Gaussian Blur 2-0001=4",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=0",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_gb2_v4",
+   "files": [
+    "p15_gb2_v4_f0.png",
+    "p15_gb2_v4_f1.png"
+   ]
+  },
+  {
+   "id": "legacy_v4",
+   "kind": "legacy",
+   "v": 4,
+   "margin": 6,
+   "written": [
+    "ADBE Gaussian Blur-0001=4",
+    "ADBE Gaussian Blur-0002=1"
+   ],
+   "params": [
+    "ADBE Gaussian Blur-0001=4",
+    "ADBE Gaussian Blur-0002=1",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_legacy_v4",
+   "files": [
+    "p15_legacy_v4_f0.png",
+    "p15_legacy_v4_f1.png"
+   ]
+  },
+  {
+   "id": "gb2_v8",
+   "kind": "gb2",
+   "v": 8,
+   "margin": 7,
+   "written": [
+    "ADBE Gaussian Blur 2-0001=8",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=0"
+   ],
+   "params": [
+    "ADBE Gaussian Blur 2-0001=8",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=0",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_gb2_v8",
+   "files": [
+    "p15_gb2_v8_f0.png",
+    "p15_gb2_v8_f1.png"
+   ]
+  },
+  {
+   "id": "legacy_v8",
+   "kind": "legacy",
+   "v": 8,
+   "margin": 11,
+   "written": [
+    "ADBE Gaussian Blur-0001=8",
+    "ADBE Gaussian Blur-0002=1"
+   ],
+   "params": [
+    "ADBE Gaussian Blur-0001=8",
+    "ADBE Gaussian Blur-0002=1",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_legacy_v8",
+   "files": [
+    "p15_legacy_v8_f0.png",
+    "p15_legacy_v8_f1.png"
+   ]
+  },
+  {
+   "id": "gb2_v12",
+   "kind": "gb2",
+   "v": 12,
+   "margin": 11,
+   "written": [
+    "ADBE Gaussian Blur 2-0001=12",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=0"
+   ],
+   "params": [
+    "ADBE Gaussian Blur 2-0001=12",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=0",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_gb2_v12",
+   "files": [
+    "p15_gb2_v12_f0.png",
+    "p15_gb2_v12_f1.png"
+   ]
+  },
+  {
+   "id": "legacy_v12",
+   "kind": "legacy",
+   "v": 12,
+   "margin": 17,
+   "written": [
+    "ADBE Gaussian Blur-0001=12",
+    "ADBE Gaussian Blur-0002=1"
+   ],
+   "params": [
+    "ADBE Gaussian Blur-0001=12",
+    "ADBE Gaussian Blur-0002=1",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_legacy_v12",
+   "files": [
+    "p15_legacy_v12_f0.png",
+    "p15_legacy_v12_f1.png"
+   ]
+  },
+  {
+   "id": "gb2_v16",
+   "kind": "gb2",
+   "v": 16,
+   "margin": 14,
+   "written": [
+    "ADBE Gaussian Blur 2-0001=16",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=0"
+   ],
+   "params": [
+    "ADBE Gaussian Blur 2-0001=16",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=0",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_gb2_v16",
+   "files": [
+    "p15_gb2_v16_f0.png",
+    "p15_gb2_v16_f1.png"
+   ]
+  },
+  {
+   "id": "legacy_v16",
+   "kind": "legacy",
+   "v": 16,
+   "margin": 22,
+   "written": [
+    "ADBE Gaussian Blur-0001=16",
+    "ADBE Gaussian Blur-0002=1"
+   ],
+   "params": [
+    "ADBE Gaussian Blur-0001=16",
+    "ADBE Gaussian Blur-0002=1",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_legacy_v16",
+   "files": [
+    "p15_legacy_v16_f0.png",
+    "p15_legacy_v16_f1.png"
+   ]
+  },
+  {
+   "id": "gb2_v24",
+   "kind": "gb2",
+   "v": 24,
+   "margin": 21,
+   "written": [
+    "ADBE Gaussian Blur 2-0001=24",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=0"
+   ],
+   "params": [
+    "ADBE Gaussian Blur 2-0001=24",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=0",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_gb2_v24",
+   "files": [
+    "p15_gb2_v24_f0.png",
+    "p15_gb2_v24_f1.png"
+   ]
+  },
+  {
+   "id": "legacy_v24",
+   "kind": "legacy",
+   "v": 24,
+   "margin": 33,
+   "written": [
+    "ADBE Gaussian Blur-0001=24",
+    "ADBE Gaussian Blur-0002=1"
+   ],
+   "params": [
+    "ADBE Gaussian Blur-0001=24",
+    "ADBE Gaussian Blur-0002=1",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_legacy_v24",
+   "files": [
+    "p15_legacy_v24_f0.png",
+    "p15_legacy_v24_f1.png"
+   ]
+  },
+  {
+   "id": "gb2_v32",
+   "kind": "gb2",
+   "v": 32,
+   "margin": 27,
+   "written": [
+    "ADBE Gaussian Blur 2-0001=32",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=0"
+   ],
+   "params": [
+    "ADBE Gaussian Blur 2-0001=32",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=0",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_gb2_v32",
+   "files": [
+    "p15_gb2_v32_f0.png",
+    "p15_gb2_v32_f1.png"
+   ]
+  },
+  {
+   "id": "legacy_v32",
+   "kind": "legacy",
+   "v": 32,
+   "margin": 44,
+   "written": [
+    "ADBE Gaussian Blur-0001=32",
+    "ADBE Gaussian Blur-0002=1"
+   ],
+   "params": [
+    "ADBE Gaussian Blur-0001=32",
+    "ADBE Gaussian Blur-0002=1",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_legacy_v32",
+   "files": [
+    "p15_legacy_v32_f0.png",
+    "p15_legacy_v32_f1.png"
+   ]
+  },
+  {
+   "id": "gb2_v48",
+   "kind": "gb2",
+   "v": 48,
+   "margin": 41,
+   "written": [
+    "ADBE Gaussian Blur 2-0001=48",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=0"
+   ],
+   "params": [
+    "ADBE Gaussian Blur 2-0001=48",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=0",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_gb2_v48",
+   "files": [
+    "p15_gb2_v48_f0.png",
+    "p15_gb2_v48_f1.png"
+   ]
+  },
+  {
+   "id": "legacy_v48",
+   "kind": "legacy",
+   "v": 48,
+   "margin": 65,
+   "written": [
+    "ADBE Gaussian Blur-0001=48",
+    "ADBE Gaussian Blur-0002=1"
+   ],
+   "params": [
+    "ADBE Gaussian Blur-0001=48",
+    "ADBE Gaussian Blur-0002=1",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_legacy_v48",
+   "files": [
+    "p15_legacy_v48_f0.png",
+    "p15_legacy_v48_f1.png"
+   ]
+  },
+  {
+   "id": "box3_r2",
+   "kind": "box3",
+   "v": 2,
+   "margin": 8,
+   "written": [
+    "ADBE Box Blur2-0001=2",
+    "ADBE Box Blur2-0002=3",
+    "ADBE Box Blur2-0003=1",
+    "ADBE Box Blur2-0004=0"
+   ],
+   "params": [
+    "ADBE Box Blur2-0001=2",
+    "ADBE Box Blur2-0002=3",
+    "ADBE Box Blur2-0003=1",
+    "ADBE Box Blur2-0004=0",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_box3_r2",
+   "files": [
+    "p15_box3_r2_f0.png",
+    "p15_box3_r2_f1.png"
+   ]
+  },
+  {
+   "id": "box3_r4",
+   "kind": "box3",
+   "v": 4,
+   "margin": 16,
+   "written": [
+    "ADBE Box Blur2-0001=4",
+    "ADBE Box Blur2-0002=3",
+    "ADBE Box Blur2-0003=1",
+    "ADBE Box Blur2-0004=0"
+   ],
+   "params": [
+    "ADBE Box Blur2-0001=4",
+    "ADBE Box Blur2-0002=3",
+    "ADBE Box Blur2-0003=1",
+    "ADBE Box Blur2-0004=0",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_box3_r4",
+   "files": [
+    "p15_box3_r4_f0.png",
+    "p15_box3_r4_f1.png"
+   ]
+  },
+  {
+   "id": "box3_r6",
+   "kind": "box3",
+   "v": 6,
+   "margin": 24,
+   "written": [
+    "ADBE Box Blur2-0001=6",
+    "ADBE Box Blur2-0002=3",
+    "ADBE Box Blur2-0003=1",
+    "ADBE Box Blur2-0004=0"
+   ],
+   "params": [
+    "ADBE Box Blur2-0001=6",
+    "ADBE Box Blur2-0002=3",
+    "ADBE Box Blur2-0003=1",
+    "ADBE Box Blur2-0004=0",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_box3_r6",
+   "files": [
+    "p15_box3_r6_f0.png",
+    "p15_box3_r6_f1.png"
+   ]
+  },
+  {
+   "id": "box3_r8",
+   "kind": "box3",
+   "v": 8,
+   "margin": 32,
+   "written": [
+    "ADBE Box Blur2-0001=8",
+    "ADBE Box Blur2-0002=3",
+    "ADBE Box Blur2-0003=1",
+    "ADBE Box Blur2-0004=0"
+   ],
+   "params": [
+    "ADBE Box Blur2-0001=8",
+    "ADBE Box Blur2-0002=3",
+    "ADBE Box Blur2-0003=1",
+    "ADBE Box Blur2-0004=0",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_box3_r8",
+   "files": [
+    "p15_box3_r8_f0.png",
+    "p15_box3_r8_f1.png"
+   ]
+  },
+  {
+   "id": "box3_r12",
+   "kind": "box3",
+   "v": 12,
+   "margin": 48,
+   "written": [
+    "ADBE Box Blur2-0001=12",
+    "ADBE Box Blur2-0002=3",
+    "ADBE Box Blur2-0003=1",
+    "ADBE Box Blur2-0004=0"
+   ],
+   "params": [
+    "ADBE Box Blur2-0001=12",
+    "ADBE Box Blur2-0002=3",
+    "ADBE Box Blur2-0003=1",
+    "ADBE Box Blur2-0004=0",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_box3_r12",
+   "files": [
+    "p15_box3_r12_f0.png",
+    "p15_box3_r12_f1.png"
+   ]
+  },
+  {
+   "id": "box3_r16",
+   "kind": "box3",
+   "v": 16,
+   "margin": 64,
+   "written": [
+    "ADBE Box Blur2-0001=16",
+    "ADBE Box Blur2-0002=3",
+    "ADBE Box Blur2-0003=1",
+    "ADBE Box Blur2-0004=0"
+   ],
+   "params": [
+    "ADBE Box Blur2-0001=16",
+    "ADBE Box Blur2-0002=3",
+    "ADBE Box Blur2-0003=1",
+    "ADBE Box Blur2-0004=0",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_box3_r16",
+   "files": [
+    "p15_box3_r16_f0.png",
+    "p15_box3_r16_f1.png"
+   ]
+  },
+  {
+   "id": "precomp_gb2_v12",
+   "kind": "precomp-gb2",
+   "v": 12,
+   "written": [
+    "ADBE Gaussian Blur 2-0001=12",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=1"
+   ],
+   "params": [
+    "ADBE Gaussian Blur 2-0001=12",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=1",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_precomp_gb2_v12",
+   "files": [
+    "p15_precomp_gb2_v12_f0.png",
+    "p15_precomp_gb2_v12_f1.png"
+   ]
+  },
+  {
+   "id": "precomp_gb2_v32",
+   "kind": "precomp-gb2",
+   "v": 32,
+   "written": [
+    "ADBE Gaussian Blur 2-0001=32",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=1"
+   ],
+   "params": [
+    "ADBE Gaussian Blur 2-0001=32",
+    "ADBE Gaussian Blur 2-0002=1",
+    "ADBE Gaussian Blur 2-0003=1",
+    "ADBE Effect Built In Params=undefined"
+   ],
+   "comp": "p15_precomp_gb2_v32",
+   "files": [
+    "p15_precomp_gb2_v32_f0.png",
+    "p15_precomp_gb2_v32_f1.png"
+   ]
+  }
+ ],
+ "elapsed_ms": 10541,
+ "png_files_at_end": {
+  "p15_gb2_v4_f0.png": 1341,
+  "p15_gb2_v4_f1.png": 1341,
+  "p15_legacy_v4_f0.png": 1386,
+  "p15_legacy_v4_f1.png": 1386,
+  "p15_gb2_v8_f0.png": 1450,
+  "p15_gb2_v8_f1.png": 1450,
+  "p15_legacy_v8_f0.png": 1429,
+  "p15_legacy_v8_f1.png": 1429,
+  "p15_gb2_v12_f0.png": 1537,
+  "p15_gb2_v12_f1.png": 1537,
+  "p15_legacy_v12_f0.png": 1475,
+  "p15_legacy_v12_f1.png": 1475,
+  "p15_gb2_v16_f0.png": 1639,
+  "p15_gb2_v16_f1.png": 1639,
+  "p15_legacy_v16_f0.png": 1467,
+  "p15_legacy_v16_f1.png": 1467,
+  "p15_gb2_v24_f0.png": 1646,
+  "p15_gb2_v24_f1.png": 1646,
+  "p15_legacy_v24_f0.png": 1451,
+  "p15_legacy_v24_f1.png": 1451,
+  "p15_gb2_v32_f0.png": 1691,
+  "p15_gb2_v32_f1.png": 1691,
+  "p15_legacy_v32_f0.png": 1427,
+  "p15_legacy_v32_f1.png": 1427,
+  "p15_gb2_v48_f0.png": 1920,
+  "p15_gb2_v48_f1.png": 1920,
+  "p15_legacy_v48_f0.png": 1381,
+  "p15_legacy_v48_f1.png": 1381,
+  "p15_box3_r2_f0.png": 1386,
+  "p15_box3_r2_f1.png": 1386,
+  "p15_box3_r4_f0.png": 1449,
+  "p15_box3_r4_f1.png": 1449,
+  "p15_box3_r6_f0.png": 1456,
+  "p15_box3_r6_f1.png": 1456,
+  "p15_box3_r8_f0.png": 1439,
+  "p15_box3_r8_f1.png": 1439,
+  "p15_box3_r12_f0.png": 1437,
+  "p15_box3_r12_f1.png": 1437,
+  "p15_box3_r16_f0.png": 1403,
+  "p15_box3_r16_f1.png": 1403,
+  "p15_precomp_gb2_v12_f0.png": 2265,
+  "p15_precomp_gb2_v12_f1.png": 2265,
+  "p15_precomp_gb2_v32_f0.png": 2728,
+  "p15_precomp_gb2_v32_f1.png": 2728
+ }
+}

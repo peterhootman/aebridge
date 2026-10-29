@@ -36,6 +36,7 @@ import { decisionItem, PlanError, planItem } from './codes.ts';
 import {
   allGeometry,
   apply as applyMat,
+  groupMatrix,
   invert,
   isTranslation,
   mul,
@@ -95,7 +96,11 @@ export function applyPlan(doc: AeirProject, decisions: PlanDecision[]): AeirProj
   return out;
 }
 
-/** The name of the component a shared instance precomp stands for: the COMPONENT node's own name when it is in the scene. */
+/**
+ * The name of the component a shared instance precomp stands for: the COMPONENT node's own name when it is in the scene,
+ * else the main component's name a REST response lists in its components map (normalize keeps it on the instance as
+ * origin.figma.unknownFields.componentName; an MCP dump does not carry it, so the comp then takes the instance's name).
+ */
 function componentName(doc: AeirProject, tgt: Layer): string | undefined {
   const id = tgt.origin?.figma?.componentId;
   if (tgt.origin?.figma?.type === 'COMPONENT') return tgt.origin.figma.name ?? nodeName(tgt);
@@ -103,7 +108,8 @@ function componentName(doc: AeirProject, tgt: Layer): string | undefined {
   for (const c of doc.comps) {
     for (const l of c.layers) if (l.origin?.figma?.nodeId === id) return l.origin.figma.name ?? nodeName(l);
   }
-  return undefined;
+  const listed = (tgt.origin?.figma?.unknownFields as Record<string, unknown> | undefined)?.componentName;
+  return typeof listed === 'string' && listed !== '' ? listed : undefined;
 }
 
 /**
@@ -200,6 +206,8 @@ export function applyDecision(doc: AeirProject, d: PlanDecision, opts: ApplyOpti
       return applyGuide(doc, d);
     case 'ctOff':
       return applyCtOff(doc, d);
+    case 'rootCorners':
+      return applyRootCorners(doc, d);
     default: {
       const unknown: never = d;
       throw new PlanError('PLAN_INVALID_DECISION', `unknown plan decision kind ${String((unknown as { kind?: unknown }).kind)}`);
@@ -1396,13 +1404,85 @@ function applyMatte(doc: AeirProject, d: Kind<'matte'>): void {
   insertAt(comp, Number.isFinite(top) ? top : 0, m);
   for (const c of consumers) c.matte = { source: m.id, type: d.params.type };
   report(doc, d, `"${name}" is one track matte (${d.params.type}) for ${consumers.length} layer(s)`, { consumers: d.params.consumers });
-  if (m.origin?.figma?.cornerClip === true) {
-    // the frame's corner matte: a layer with its own matte cannot take a second one, so its corners stay square
-    for (const l of comp.layers) {
-      if (l.id === m.id || l.matte === undefined || l.matte.source === m.id || l.ae.guide || l.role === 'matte') continue;
-      doc.report.push(planItem('loss', 'FRAME_CORNERS_UNCLIPPED', l.id, `layer "${l.name}" already has a track matte, so the frame's rounded corners do not clip it`, { matte: l.matte.source }));
-    }
+}
+
+// ------------------------------------------------------------------------------------------------ rounded clipping root
+
+/**
+ * rootCorners (10.2): the `▨ <frame> corners` layer of a clipping top-level frame with rounded corners. A shape layer
+ * holding the frame outline (comp pixels, identity transform) with an opaque white fill and blend STENCIL_ALPHA: AE keeps
+ * everything below it only where it is opaque, so the whole composite is clipped once. It sits at the top of the main
+ * comp under the root frame stroke (Figma draws a clipping frame's own stroke unclipped, above its children), shy, locked,
+ * label Aqua. The `■ BG` holder named in params.bg has every outline (path or parametric rectangle, nested groups
+ * included) replaced by the plain frame rectangle, so the background is not anti-aliased a second time under the stencil.
+ */
+function applyRootCorners(doc: AeirProject, d: Kind<'rootCorners'>): void {
+  const comp = doc.comps.find((c) => c.id === d.target);
+  if (comp === undefined) throw new PlanError('PLAN_TARGET_MISSING', `plan decision rootCorners (${d.id.slice(0, 12)}) names comp ${d.target}, which is not in the document`);
+  const id = derivedId('corners', comp.id);
+  if (comp.layers.some((l) => l.id === id)) throw new PlanError('PLAN_INVALID_DECISION', `rootCorners on ${comp.id}: the corners layer ${id} already exists`);
+  const bg = d.params.bg !== undefined ? comp.layers.find((l) => l.id === d.params.bg) : undefined;
+  if (d.params.bg !== undefined && bg === undefined) throw new PlanError('PLAN_TARGET_MISSING', `rootCorners on ${comp.id}: the BG holder ${d.params.bg} is not in the comp`);
+  const a: Vec2 = [comp.width / 2, comp.height / 2];
+  const outline: ShapeItem = { kind: 'path', id: `${id}#path`, name: 'Outline', enabled: true, path: { k: clone(d.params.path) }, direction: 1 };
+  const layer: ShapeLayer = {
+    id,
+    name: uniqueName(comp, `▨ ${comp.name} corners`),
+    role: 'matte',
+    inPoint: bg?.inPoint ?? 0,
+    outPoint: bg?.outPoint ?? comp.durationFrames,
+    startTime: bg?.startTime ?? 0,
+    ae: { label: LABEL.matte, shy: true, guide: false, locked: true, enabled: true },
+    blend: 'STENCIL_ALPHA',
+    transform: identityTransform(a),
+    opacity: { k: 100 },
+    masks: [],
+    effects: [],
+    styles: [],
+    markers: [],
+    kind: 'shape',
+    contents: [group(`${id}#group`, 'Corners', [outline, whiteFill(`${id}#fill`, 1)])],
+  };
+  const figma = comp.origin?.figma;
+  if (figma !== undefined) {
+    const o = clone(figma);
+    delete o.unknownFields;
+    o.cornerClip = true;
+    layer.origin = { figma: o };
   }
+  // under the root frame stroke (a top helper of the BG holder), above everything else
+  let at = 0;
+  while (at < comp.layers.length) {
+    const l = comp.layers[at] as Layer;
+    const holder = l.helperOf !== undefined ? comp.layers.find((x) => x.id === l.helperOf) : undefined;
+    if (l.role !== 'framestroke' || holder === undefined || !isRootHolder(comp, holder)) break;
+    at++;
+  }
+  insertAt(comp, at, layer);
+  let squared = false;
+  if (bg !== undefined && bg.kind === 'shape') {
+    const [w, h] = nodeSize(bg);
+    bg.contents = squareOutlines(bg.contents, w, h, [1, 0, 0, 1, 0, 0]);
+    squared = true;
+  }
+  report(doc, d, `"${comp.name}": "${layer.name}" (Stencil Alpha) clips the whole composite to the frame's rounded corners once${squared ? '; ■ BG is a plain rectangle under it' : ''}`, { layer: id, bg: d.params.bg });
+}
+
+/** Every outline in a holder's contents made the plain rectangle [0, 0, w, h] of the layer (mapped into its group's space). */
+function squareOutlines(items: ShapeItem[], w: number, h: number, m: Mat): ShapeItem[] {
+  return items.map((it): ShapeItem => {
+    if (it.kind === 'group') return { ...it, items: squareOutlines(it.items, w, h, mul(m, groupMatrix(it).m)) };
+    if (it.kind === 'rect') {
+      // a parametric rectangle is already the node rectangle in its group's space: only its rounding goes
+      const out = { ...it, roundness: { k: 0 } };
+      delete out.cornerRadii;
+      return out;
+    }
+    if (it.kind !== 'path') return it;
+    const out = { ...it, path: { k: transformPath(roundRectPath(0, 0, w, h, [0, 0, 0, 0]), invert(m)) } };
+    delete out.squircle;
+    return out;
+  });
 }
 
 // ------------------------------------------------------------------------------------------------ guides and CT

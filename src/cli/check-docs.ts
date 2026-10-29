@@ -34,7 +34,9 @@ export function compareDocs(committed: string, generated: string, file: string):
 
 export function checkDocs(root: string): DocsCheck {
   const file = path.join(root, COMMANDS_DOC_PATH);
-  const committed = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  // a Windows clone with core.autocrlf=true checks the file out with CRLF (the root .gitattributes pins LF, this
+  // keeps an older clone or a hand-edited copy from failing on line endings alone)
+  const committed = existsSync(file) ? readFileSync(file, 'utf8').replace(/\r\n/g, '\n') : '';
   return compareDocs(committed, renderCommandsDoc(), file);
 }
 

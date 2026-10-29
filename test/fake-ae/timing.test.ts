@@ -9,15 +9,14 @@
 //      lib/aeb-evidence.jsx really writes them, then reassembled by src/ae exactly as for a real bundle.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { buildAe } from '../../src/build/index.ts';
 import { readEvidence } from '../../src/ae/index.ts';
 import type { AeirProject, Keyframe, ShapeLayer } from '../../src/ir/types.ts';
 import { compareExports } from './compare.ts';
 import { runBundle } from './index.ts';
-import { callDigest, golden, REPO } from './test-helpers.ts';
+import { callDigest, golden, goldenTmp, goldenTmpRoot, REPO } from './test-helpers.ts';
 import type { ExportDoc } from './types.ts';
 
 const FIXTURE = path.join(REPO, 'test', 'fixtures', 'ir', 'phase0.aeir.json');
@@ -32,7 +31,7 @@ function card(doc: AeirProject): ShapeLayer {
 }
 
 function build(doc: AeirProject): { dir: string; expected: string; tmp: string } {
-  const tmp = mkdtempSync(path.join(os.tmpdir(), 'fake-ae-timing-'));
+  const tmp = goldenTmp('fake-ae-timing-');
   const res = buildAe(doc, { out: path.join(tmp, 'handoff', 'phase0-01'), stateDir: path.join(tmp, '.aeb'), buildId: BUILD_ID, aeTarget: '26.5' });
   return { dir: res.dir, expected: res.expected, tmp };
 }
@@ -73,7 +72,7 @@ test('startTime and stretch: keys and layer markers are written before the shift
     assert.deepEqual([op.keys![1]!.ae.interpIn, op.keys![1]!.ae.interpOut], ['BEZIER', 'BEZIER']);
     golden('timing-26.5.calls', callDigest(r.calls));
   } finally {
-    rmSync(b.tmp, { recursive: true, force: true });
+    rmSync(goldenTmpRoot(b.tmp), { recursive: true, force: true });
   }
 });
 
@@ -116,7 +115,7 @@ test('run.json and the export above runtime.evidenceMaxBytes are split into self
     assert.ok(ev.items.some((i) => i.code === 'EVIDENCE_SPLIT'));
     assert.ok(!ev.items.some((i) => i.code === 'EVIDENCE_RUN_MISSING'), JSON.stringify(ev.items.filter((i) => i.level === 'error')));
   } finally {
-    rmSync(b.tmp, { recursive: true, force: true });
+    rmSync(goldenTmpRoot(b.tmp), { recursive: true, force: true });
   }
 });
 

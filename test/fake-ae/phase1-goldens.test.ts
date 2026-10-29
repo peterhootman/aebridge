@@ -10,8 +10,7 @@
 //   centre-text             centre-justified point and box text (the anchor at the justification point, 10.13)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { buildAe } from '../../src/build/index.ts';
 import { pngBytes } from '../../src/build/fixture-phase1.ts';
@@ -21,7 +20,7 @@ import type { FNode, FPaint } from '../../src/figma/types.ts';
 import type { AeirProject, FigmaScene } from '../../src/ir/types.ts';
 import { applyPlan, planIsolation } from '../../src/plan/index.ts';
 import { compareExports, runBundle } from './index.ts';
-import { callDigest, golden } from './test-helpers.ts';
+import { callDigest, golden, goldenTmp } from './test-helpers.ts';
 import type { ExportDoc } from './types.ts';
 
 const BUILD_ID = '01JBPH1G0LDEN000000000000A';
@@ -30,7 +29,7 @@ const CREATED = '2026-10-28T00:00:00.000Z';
 async function run(name: string, scene: FigmaScene, edit?: (doc: AeirProject) => void): Promise<{ doc: AeirProject; built: AeirProject; exp: ExportDoc }> {
   const plan = await realPlan();
   assert.ok(plan, 'src/plan loads');
-  const base = mkdtempSync(path.join(tmpdir(), `aeb-golden-${name}-`));
+  const base = goldenTmp(`aeb-golden-${name}-`);
   const doc = await importFigma(scene, { created: CREATED, assetDir: path.join(base, 'work', `${name}.assets`) }, stubDeps(plan));
   if (edit) edit(doc);
   const out = path.join(base, 'handoff', `${name}-01`);
@@ -80,7 +79,7 @@ test('golden shared-matte: one mask is the shared track matte of non-adjacent co
 });
 
 test('golden faded-panned-crop: a faded, panned STRETCH (Plugin API CROP) image under rounded corners', async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'aeb-golden-img-'));
+  const dir = goldenTmp('aeb-golden-img-');
   const img = path.join(dir, 'photo.png');
   writeFileSync(img, pngBytes(64, 48, 180));
   // the REST name: normalize turns the Plugin API's CROP into STRETCH before importFigma, and placement() maps CROP too

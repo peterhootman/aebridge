@@ -1,0 +1,529 @@
+{
+ "probe": "p13_blur_shadow (P10)",
+ "source": "test/fixtures/figma/mcp/calibration",
+ "model": "separable Gaussian, pixel-integrated (fit-p13.mjs)",
+ "exports": [
+  {
+   "scale": 1,
+   "file": "test/fixtures/figma/screens/calibration@1x.png",
+   "size": [
+    900,
+    520
+   ]
+  },
+  {
+   "scale": 2,
+   "file": "test/fixtures/figma/screens/calibration@2x.png",
+   "size": [
+    1800,
+    1040
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "id": "55:5",
+   "name": "Layer Blur r2",
+   "kind": "blur",
+   "radius": 2,
+   "rect": [
+    50,
+    50,
+    80,
+    80
+   ],
+   "fits": {
+    "1x": {
+     "sigma": 0.8408,
+     "A": 1.0003,
+     "dx": 0,
+     "dy": 0.004,
+     "grow": -0.0016,
+     "rms": 0.0016,
+     "n": 28224
+    },
+    "2x": {
+     "sigma": 0.8495,
+     "A": 1.0004,
+     "dx": -0.0001,
+     "dy": 0.0005,
+     "grow": -0.0017,
+     "rms": 0.0019,
+     "n": 112896
+    }
+   },
+   "sigmaPerRadius": 0.4226
+  },
+  {
+   "id": "55:6",
+   "name": "Layer Blur r4",
+   "kind": "blur",
+   "radius": 4,
+   "rect": [
+    220,
+    50,
+    80,
+    80
+   ],
+   "fits": {
+    "1x": {
+     "sigma": 1.6999,
+     "A": 1.0007,
+     "dx": -0.0005,
+     "dy": 0.0005,
+     "grow": -0.0041,
+     "rms": 0.0024,
+     "n": 28224
+    },
+    "2x": {
+     "sigma": 1.7015,
+     "A": 1.0007,
+     "dx": -0.0025,
+     "dy": 0.0031,
+     "grow": -0.0052,
+     "rms": 0.0024,
+     "n": 112896
+    }
+   },
+   "sigmaPerRadius": 0.4252
+  },
+  {
+   "id": "55:7",
+   "name": "Layer Blur r8",
+   "kind": "blur",
+   "radius": 8,
+   "rect": [
+    390,
+    50,
+    80,
+    80
+   ],
+   "fits": {
+    "1x": {
+     "sigma": 3.4052,
+     "A": 1.0016,
+     "dx": -0.0053,
+     "dy": 0.006,
+     "grow": -0.0119,
+     "rms": 0.0032,
+     "n": 28224
+    },
+    "2x": {
+     "sigma": 3.4074,
+     "A": 1.0016,
+     "dx": 0.0004,
+     "dy": -0.0045,
+     "grow": -0.0057,
+     "rms": 0.0033,
+     "n": 112896
+    }
+   },
+   "sigmaPerRadius": 0.4258
+  },
+  {
+   "id": "55:8",
+   "name": "Layer Blur r16",
+   "kind": "blur",
+   "radius": 16,
+   "rect": [
+    560,
+    50,
+    80,
+    80
+   ],
+   "fits": {
+    "1x": {
+     "sigma": 6.83,
+     "A": 1.004,
+     "dx": 0.002,
+     "dy": -0.0062,
+     "grow": -0.026,
+     "rms": 0.0043,
+     "n": 28224
+    },
+    "2x": {
+     "sigma": 6.8297,
+     "A": 1.0039,
+     "dx": -0.0072,
+     "dy": -0.0062,
+     "grow": -0.0243,
+     "rms": 0.0043,
+     "n": 112896
+    }
+   },
+   "sigmaPerRadius": 0.4269
+  },
+  {
+   "id": "55:9",
+   "name": "Layer Blur r32",
+   "kind": "blur",
+   "radius": 32,
+   "rect": [
+    730,
+    50,
+    80,
+    80
+   ],
+   "fits": {
+    "1x": {
+     "sigma": 13.8136,
+     "A": 1.0161,
+     "dx": 0.0006,
+     "dy": 0.0036,
+     "grow": -0.1945,
+     "rms": 0.0052,
+     "n": 28224
+    },
+    "2x": {
+     "sigma": 13.8136,
+     "A": 1.0163,
+     "dx": 0.0703,
+     "dy": 0.0829,
+     "grow": -0.1959,
+     "rms": 0.0051,
+     "n": 112896
+    }
+   },
+   "sigmaPerRadius": 0.4317
+  },
+  {
+   "id": "55:10",
+   "name": "Drop Shadow r4 y8 a50",
+   "kind": "shadow",
+   "radius": 4,
+   "rect": [
+    50,
+    210,
+    80,
+    80
+   ],
+   "fits": {
+    "1x": {
+     "sigma": 1.6898,
+     "A": 0.4996,
+     "ox": -0.0026,
+     "oy": 7.9922,
+     "spread": 0,
+     "spreadFixed": true,
+     "rms": 0.001,
+     "n": 21500
+    },
+    "2x": {
+     "sigma": 1.6824,
+     "A": 0.4992,
+     "ox": -0.0001,
+     "oy": 7.9795,
+     "spread": 0,
+     "spreadFixed": true,
+     "rms": 0.0011,
+     "n": 86652
+    }
+   },
+   "offset": [
+    0,
+    8
+   ],
+   "spread": 0,
+   "alpha": 0.5,
+   "freeSpread1x": {
+    "sigma": 1.696,
+    "A": 0.4999,
+    "ox": -0.0026,
+    "oy": 8.0052,
+    "spread": -0.0145,
+    "spreadFixed": false,
+    "rms": 0.001,
+    "n": 21500
+   },
+   "sigmaPerRadius": 0.4215
+  },
+  {
+   "id": "55:11",
+   "name": "Drop Shadow r8 y8 a50",
+   "kind": "shadow",
+   "radius": 8,
+   "rect": [
+    220,
+    210,
+    80,
+    80
+   ],
+   "fits": {
+    "1x": {
+     "sigma": 3.365,
+     "A": 0.4983,
+     "ox": -0.0039,
+     "oy": 7.9662,
+     "spread": 0,
+     "spreadFixed": true,
+     "rms": 0.0015,
+     "n": 21500
+    },
+    "2x": {
+     "sigma": 3.3681,
+     "A": 0.4998,
+     "ox": -0.0025,
+     "oy": 7.9532,
+     "spread": 0,
+     "spreadFixed": true,
+     "rms": 0.0015,
+     "n": 86652
+    }
+   },
+   "offset": [
+    0,
+    8
+   ],
+   "spread": 0,
+   "alpha": 0.5,
+   "freeSpread1x": {
+    "sigma": 3.374,
+    "A": 0.4991,
+    "ox": -0.0039,
+    "oy": 7.9734,
+    "spread": -0.0146,
+    "spreadFixed": false,
+    "rms": 0.0015,
+    "n": 21500
+   },
+   "sigmaPerRadius": 0.4208
+  },
+  {
+   "id": "55:12",
+   "name": "Drop Shadow r16 y8 a50",
+   "kind": "shadow",
+   "radius": 16,
+   "rect": [
+    390,
+    210,
+    80,
+    80
+   ],
+   "fits": {
+    "1x": {
+     "sigma": 6.7087,
+     "A": 0.494,
+     "ox": -0.011,
+     "oy": 8.0405,
+     "spread": 0,
+     "spreadFixed": true,
+     "rms": 0.0022,
+     "n": 21500
+    },
+    "2x": {
+     "sigma": 6.7111,
+     "A": 0.4938,
+     "ox": 0.0164,
+     "oy": 8.079,
+     "spread": 0,
+     "spreadFixed": true,
+     "rms": 0.0021,
+     "n": 86652
+    }
+   },
+   "offset": [
+    0,
+    8
+   ],
+   "spread": 0,
+   "alpha": 0.5,
+   "freeSpread1x": {
+    "sigma": 6.6556,
+    "A": 0.4888,
+    "ox": -0.0109,
+    "oy": 8.0356,
+    "spread": 0.094,
+    "spreadFixed": false,
+    "rms": 0.0022,
+    "n": 21500
+   },
+   "sigmaPerRadius": 0.4194
+  },
+  {
+   "id": "55:13",
+   "name": "Drop Shadow r24 y8 a50",
+   "kind": "shadow",
+   "radius": 24,
+   "rect": [
+    560,
+    210,
+    80,
+    80
+   ],
+   "fits": {
+    "1x": {
+     "sigma": 10.0538,
+     "A": 0.4964,
+     "ox": 0.0176,
+     "oy": 8.0412,
+     "spread": 0,
+     "spreadFixed": true,
+     "rms": 0.0026,
+     "n": 21500
+    },
+    "2x": {
+     "sigma": 10.05,
+     "A": 0.4969,
+     "ox": 0.0288,
+     "oy": 8.0493,
+     "spread": 0,
+     "spreadFixed": true,
+     "rms": 0.0026,
+     "n": 86652
+    }
+   },
+   "offset": [
+    0,
+    8
+   ],
+   "spread": 0,
+   "alpha": 0.5,
+   "freeSpread1x": {
+    "sigma": 10.0405,
+    "A": 0.4952,
+    "ox": 0.0176,
+    "oy": 8.0418,
+    "spread": 0.0273,
+    "spreadFixed": false,
+    "rms": 0.0026,
+    "n": 21500
+   },
+   "sigmaPerRadius": 0.4188
+  },
+  {
+   "id": "55:14",
+   "name": "Drop Shadow r8 y8 a50 spread6",
+   "kind": "shadow",
+   "radius": 8,
+   "rect": [
+    730,
+    210,
+    80,
+    80
+   ],
+   "fits": {
+    "1x": {
+     "sigma": 3.3759,
+     "A": 0.4975,
+     "ox": -0.0007,
+     "oy": 7.9895,
+     "spread": 6,
+     "spreadFixed": true,
+     "rms": 0.0021,
+     "n": 21500
+    },
+    "2x": {
+     "sigma": 3.3755,
+     "A": 0.4977,
+     "ox": -0.0009,
+     "oy": 7.9882,
+     "spread": 6,
+     "spreadFixed": true,
+     "rms": 0.0021,
+     "n": 86652
+    }
+   },
+   "offset": [
+    0,
+    8
+   ],
+   "spread": 6,
+   "alpha": 0.5,
+   "freeSpread1x": {
+    "sigma": 3.3964,
+    "A": 0.4995,
+    "ox": -0.0007,
+    "oy": 8.0043,
+    "spread": 5.9566,
+    "spreadFixed": false,
+    "rms": 0.002,
+    "n": 21500
+   },
+   "sigmaPerRadius": 0.422
+  },
+  {
+   "id": "55:15",
+   "name": "Inner Shadow r8 x4 y4 a50",
+   "kind": "inner",
+   "radius": 8,
+   "rect": [
+    50,
+    380,
+    80,
+    80
+   ],
+   "fits": {
+    "1x": {
+     "sigma": 3.2602,
+     "A": 0.4801,
+     "ox": 4.1504,
+     "oy": 4.1714,
+     "spread": 0,
+     "spreadFixed": true,
+     "rms": 0.0025,
+     "n": 6084
+    },
+    "2x": {
+     "sigma": 3.2875,
+     "A": 0.4834,
+     "ox": 4.1168,
+     "oy": 4.1154,
+     "spread": 0,
+     "spreadFixed": true,
+     "rms": 0.0026,
+     "n": 24964
+    }
+   },
+   "offset": [
+    4,
+    4
+   ],
+   "spread": 0,
+   "alpha": 0.5,
+   "freeSpread1x": {
+    "sigma": 3.2878,
+    "A": 0.4838,
+    "ox": 4.1847,
+    "oy": 4.2057,
+    "spread": -0.0732,
+    "spreadFixed": false,
+    "rms": 0.0025,
+    "n": 6084
+   },
+   "sigmaPerRadius": 0.4092
+  },
+  {
+   "id": "55:25",
+   "name": "Background Blur r12 fill white a20",
+   "kind": "bgblur",
+   "radius": 12,
+   "rect": [
+    400,
+    400,
+    320,
+    70
+   ],
+   "fits": {
+    "1x": {
+     "sigma": 5.1786,
+     "a": 255.6871,
+     "b": -179.514,
+     "dx": -0.0048,
+     "rms": 0.8398,
+     "n": 296,
+     "minAlphaInPanel": 255
+    },
+    "2x": {
+     "sigma": 5.1884,
+     "a": 255.6417,
+     "b": -179.6739,
+     "dx": -0.0068,
+     "rms": 0.9011,
+     "n": 592,
+     "minAlphaInPanel": 255
+    }
+   },
+   "sigmaPerRadius": 0.432
+  }
+ ]
+}

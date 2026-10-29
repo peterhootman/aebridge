@@ -82,12 +82,19 @@ test('the measured 26.5-mac entries hold the probe numbers', () => {
   assert.equal(get('commands.easyEase', '26.5', 'mac').basis, 'lookup');
 });
 
-test('AEUX defaults are tagged default and never measured', () => {
+test('AEUX defaults are tagged default and never measured; P10 measured the 26.5-mac entries', () => {
   for (const [k, v] of [['effects.blurMultiplier', 4], ['effects.bgBlurMultiplier', 2], ['effects.shadowSoftnessMultiplier', 1], ['styles.shadowOpacityScale', 100]] as const) {
-    const r = get(k, '26.5', 'mac');
+    const r = get(k, '25.1', 'win');
     assert.equal(r.value, v, k);
     assert.equal(r.measured, false, k);
     assert.equal(r.entry, 'default', k);
+  }
+  // probe p13_blur_shadow and p15_bgblur_kernel (probes/ae-26.5-macos/REPORT.md section 13 and 14)
+  for (const [k, v] of [['effects.blurMultiplier', 1.53], ['effects.aeBlurSigmaFactor', 0.2805], ['effects.bgBlurMultiplier', 1.03], ['effects.shadowSoftnessMultiplier', 2.15], ['styles.shadowOpacityScale', 100], ['styles.innerShadowSizeMultiplier', 1], ['styles.dropShadowSizeMultiplier', 0.99]] as const) {
+    const r = get(k, '26.5', 'mac');
+    assert.equal(r.value, v, k);
+    assert.equal(r.measured, true, k);
+    assert.equal(r.basis, 'run', k);
   }
   for (const preset of ['GENTLE', 'QUICK', 'BOUNCY', 'SLOW']) {
     const r = get(`springs.${preset}`, '26.5', 'mac');
@@ -130,7 +137,8 @@ test('resolveAll covers every name and the digest is stable', () => {
   const all = resolveAll('26.5', 'mac');
   assert.deepEqual(Object.keys(all).sort(), keys());
   assert.equal(all['commands.deselectAll']?.measured, true);
-  assert.equal(all['effects.blurMultiplier']?.measured, false);
+  assert.equal(all['effects.blurMultiplier']?.measured, true);
+  assert.equal(all['runtime.pageChars']?.measured, false);
   const win = resolveAll('26.5', 'win');
   assert.equal(Object.values(win).some((r) => r.measured), false, 'no windows run yet');
   assert.equal(win['gradients.keyedStreamLdatBytes']?.value, null);

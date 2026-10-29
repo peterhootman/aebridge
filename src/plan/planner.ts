@@ -18,20 +18,23 @@
 // Order of the import rules: no-paint skips (10.21), --flatten-plain-groups, `+` combines and the layer budget (10.7,
 // 10.18), `*` rasters and unbuildable paints (10.14, 10.12), frame paints and image-filled frames (10.7, 10.22), stroke
 // constructions (10.11), image crops (10.14), helper bundles, then per container scope from the deepest out: leaf opacity
-// (10.9), mask sets and mattes (10.10), and the container's own precomp, clip precomp or guide (10.7, 10.8); last the CT
-// rule on every precomp layer that already existed.
+// (10.9), mask sets and mattes (10.10), and the container's own precomp, clip precomp or guide (10.7, 10.8); then the
+// stencil corners of a rounded clipping root (10.2); last the CT rule on every precomp layer that already existed.
 
 import type { AeirProject, BezierPath, Comp, Layer, PlanDecision, PlanOptions, Vec2 } from '../ir/types.ts';
 import { applyDecision, frameGeometry, subtreeSignature } from './apply.ts';
 import { PlanError } from './codes.ts';
-import { allGeometry, insideMasks, outsideMasks, strokeGeometry, type FillGeometry } from './geometry.ts';
+import { allGeometry, insideMasks, outsideMasks, strokeGeometry, transformPath, type FillGeometry } from './geometry.ts';
+import { squirclePath } from '../shared/squircle.ts';
 import {
   bundleFrame,
+  chainTo,
   childNodes,
   containerFrame,
   containerMembers,
   descendants,
   figmaType,
+  FRAME_LIKE,
   hasPaintItemsOf,
   helpersOf,
   isContainer,
@@ -80,6 +83,7 @@ const ALL_KINDS: DecisionKind[] = [
   'groupOpacity',
   'skip',
   'frameFootage',
+  'rootCorners',
 ];
 
 export const STAGE_KINDS: Record<PlanOptions['stage'], ReadonlySet<DecisionKind>> = {
@@ -89,7 +93,7 @@ export const STAGE_KINDS: Record<PlanOptions['stage'], ReadonlySet<DecisionKind>
 };
 
 // kinds that materialize once per target; the others (ctOff, groupOpacity, helperBundle, matte) are deduplicated by id only
-const ONCE_PER_TARGET = new Set<DecisionKind>(['precomp', 'clipPrecomp', 'guide', 'mattePrecomp', 'stroke', 'crop', 'flatten', 'combine', 'rasterize', 'framePaints', 'skip', 'frameFootage']);
+const ONCE_PER_TARGET = new Set<DecisionKind>(['precomp', 'clipPrecomp', 'guide', 'mattePrecomp', 'stroke', 'crop', 'flatten', 'combine', 'rasterize', 'framePaints', 'skip', 'frameFootage', 'rootCorners']);
 
 export function planIsolation(doc: AeirProject, opts: PlanOptions): PlanDecision[] {
   const planner = new Planner(doc, opts as PlannerOptions);
@@ -147,22 +151,48 @@ class Planner {
   // ---------------------------------------------------------------------------------------------- rounded clipping roots
 
   /**
-   * A clipping top-level frame with rounded corners: the importer put a `▨ <frame> corners` matte (origin.figma.cornerClip)
-   * on top of the main comp. Once every precomp decision has run the stack is final, and the matte becomes the one shared
-   * track matte of every main-comp layer the frame clips (not its paints, its frame stroke, guides, reference plates or
-   * other mattes). A layer that already has its own matte cannot take a second one: applyMatte reports it.
+   * A clipping top-level frame with rounded corners (10.2, decision D2 of the Phase 1 closeout): the frame is the main comp,
+   * so no precomp layer can carry its corner mask (10.8 is for nested frames). Once every other decision has run (the root
+   * frame stroke is split off, the stack is final), one rootCorners decision puts a `▨ <frame> corners` layer with blend
+   * STENCIL_ALPHA under the root frame stroke and makes `■ BG` a plain rectangle, so the whole composite is clipped exactly
+   * once (one anti-aliased edge, no pale fringe where two coincident edges met). The outline is the BG holder's own
+   * geometry (Figma's fillGeometry, smoothing included) and, without a shape BG, shared.squirclePath from the comp's
+   * origin radii and cornerSmoothing. A comp another layer precomposes is not a top-level frame and is skipped; a comp that
+   * already holds the corners layer (origin.figma.cornerClip) is done, so a second pass emits nothing.
    */
   planRootCorners(): void {
+    const nested = new Set<string>();
+    for (const c of this.W.comps) for (const l of c.layers) if (l.kind === 'precomp') nested.add(l.comp);
     for (const comp of this.comps()) {
-      const corners = comp.layers.find((l) => l.origin?.figma?.cornerClip === true);
-      if (!corners) continue;
-      const sources = new Set(comp.layers.map((l) => l.matte?.source).filter((x): x is string => typeof x === 'string'));
-      const consumers = comp.layers
-        .filter((l) => l.id !== corners.id && !l.ae.guide && l.role !== 'bg' && l.role !== 'framestroke' && l.role !== 'reference' && l.role !== 'matte' && !sources.has(l.id) && l.matte === undefined)
-        .map((l) => l.id);
-      if (consumers.length === 0) continue;
-      this.emit('matte', corners.id, 'FRAME_CORNERS_MATTE', { source: corners.id, consumers, type: 'ALPHA' });
+      if (nested.has(comp.id)) continue;
+      const figma = comp.origin?.figma;
+      if (figma === undefined || figma.clipsContent !== true || !FRAME_LIKE.has(figma.type) || figma.type === 'SECTION') continue;
+      const radii = figma.cornerRadii ?? [0, 0, 0, 0];
+      if (!radii.some((r) => r > 0)) continue;
+      if (comp.layers.some((l) => l.origin?.figma?.cornerClip === true)) continue;
+      if (!comp.layers.some((l) => !l.ae.guide && l.role !== 'reference' && l.role !== 'framestroke')) continue;
+      const bg = comp.layers.find((l) => isRootHolder(comp, l) && l.kind === 'shape');
+      const params: ParamsOf<'rootCorners'> = { path: this.rootOutline(comp, bg, radii, figma.cornerSmoothing ?? 0) };
+      if (bg !== undefined) params.bg = bg.id;
+      this.emit('rootCorners', comp.id, 'FRAME_CORNERS_STENCIL', params);
     }
+  }
+
+  /** The frame outline in comp pixels: the BG holder's single closed outline, else the squircle of the comp's origin. */
+  rootOutline(comp: Comp, bg: Layer | undefined, radii: [number, number, number, number], smoothing: number): BezierPath {
+    const r6 = (v: number): number => Math.round(v * 1e6) / 1e6 + 0;
+    const clean = (p: BezierPath): BezierPath => ({ closed: true, v: p.v.map(([x, y]) => [r6(x), r6(y)]), i: p.i.map(([x, y]) => [r6(x), r6(y)]), o: p.o.map(([x, y]) => [r6(x), r6(y)]) });
+    if (bg !== undefined) {
+      const paths = frameGeometry(bg);
+      const m = chainTo(comp, bg, undefined, 0);
+      if (paths.length === 1 && paths[0]?.closed === true && m !== null) return clean(transformPath(paths[0], m));
+    }
+    const ps = this.W.meta.pixelScale;
+    const box = comp.origin?.figma?.absoluteBoundingBox;
+    const w = box ? box.width * ps : comp.width;
+    const h = box ? box.height * ps : comp.height;
+    const sq = squirclePath(w, h, radii.map((r) => r * ps) as [number, number, number, number], smoothing);
+    return clean({ closed: true, v: sq.v, i: sq.i, o: sq.o });
   }
 
   // ---------------------------------------------------------------------------------------------- emission

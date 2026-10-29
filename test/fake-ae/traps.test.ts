@@ -173,6 +173,19 @@ test('miter-hidden-without-miter-join: Miter Limit throws once Line Join is Roun
   });
 });
 
+test('offset-miter-hidden-without-miter-join: Offset Paths Miter Limit is modeled hidden once Line Join is Round; written first it is kept', () => {
+  const { value } = snippet(`${SETUP}
+    var off = root.addProperty('ADBE Vector Filter - Offset');
+    off.property('ADBE Vector Offset Miter Limit').setValue(6);
+    off.property('ADBE Vector Offset Line Join').setValue(2);
+    ({ hidden: T(function () { off.property('ADBE Vector Offset Miter Limit').setValue(3); }),
+       kept: off.property('ADBE Vector Offset Miter Limit').value })`);
+  assert.deepEqual(value, {
+    hidden: `ERR Error: ${AE}Can not “set value” with this property, because the property or a parent property is hidden.`,
+    kept: 6,
+  });
+});
+
 test('ease-linear-to-bezier, linear-reassert-discards-ease: the ease converts LINEAR; a LINEAR re-assert wipes it and fails the run', () => {
   const { value, fake } = snippet(`${SETUP}
     var op = shape.property('ADBE Transform Group').property('ADBE Opacity');
@@ -659,6 +672,32 @@ test('import-as-refused, footage-from-header: PNG footage takes size and alpha f
     missing: `ERR Error: ${AE}Unable to import file “none.png”: the file does not exist.`,
     damaged: `ERR Error: ${AE}Unable to import file “bad.png”: the file is damaged or is not a PNG.`,
   });
+});
+
+test('footage-from-header: JPEG, GIF and WebP footage take their pixel size (and alpha) from their own headers', () => {
+  const jpeg = Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]), Buffer.from('JFIF\0'), Buffer.alloc(9),
+    Buffer.from([0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x30, 0x00, 0x40, 0x03]), Buffer.alloc(9), Buffer.from([0xff, 0xd9]),
+  ]);
+  const gif = Buffer.concat([Buffer.from('GIF89a'), Buffer.from([0x21, 0x00, 0x0b, 0x00]), Buffer.alloc(8)]);
+  const webp = Buffer.alloc(30);
+  webp.write('RIFF', 0, 'latin1');
+  webp.writeUInt32LE(22, 4);
+  webp.write('WEBPVP8X', 8, 'latin1');
+  webp.writeUInt32LE(10, 16);
+  webp[20] = 0x10; // alpha flag
+  webp.writeUIntLE(119, 24, 3);
+  webp.writeUIntLE(79, 27, 3);
+  const { value } = snippetFiles(`${SETUP}
+    function info(it) { return [it.width, it.height, it.mainSource.hasAlpha]; }
+    ({ jpeg: info(app.project.importFile(new ImportOptions(new File('/fake-data/photo.jpg')))),
+       gif: info(app.project.importFile(new ImportOptions(new File('/fake-data/anim.gif')))),
+       webp: info(app.project.importFile(new ImportOptions(new File('/fake-data/pic.webp')))) })`, {
+    '/fake-data/photo.jpg': jpeg,
+    '/fake-data/anim.gif': gif,
+    '/fake-data/pic.webp': webp,
+  });
+  assert.deepEqual(value, { jpeg: [64, 48, false], gif: [33, 11, true], webp: [120, 80, true] });
 });
 
 test('null-solid-source, precomp-cycle, collapse-not-settable: nulls, nesting and the collapse switch', () => {

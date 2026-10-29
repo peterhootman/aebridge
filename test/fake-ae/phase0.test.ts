@@ -5,13 +5,12 @@
 // as RunJson and the call log must match its golden. Skipped, with the reason, while src/build is absent.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import os from 'node:os';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { compareExports } from './compare.ts';
 import { runBundle } from './index.ts';
-import { callDigest, golden, REPO, validatorFor } from './test-helpers.ts';
+import { callDigest, golden, goldenTmp, goldenTmpRoot, REPO, validatorFor } from './test-helpers.ts';
 import type { ExportDoc } from './types.ts';
 
 const BUILD = path.join(REPO, 'src', 'build', 'index.ts');
@@ -24,7 +23,7 @@ for (const version of ['24.0', '24.6', '25.1', '26.5'] as const) {
       buildAe(doc: unknown, opts: Record<string, unknown>): { dir: string; expected: string };
     };
     const doc = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, unknown>;
-    const tmp = mkdtempSync(path.join(os.tmpdir(), 'fake-ae-phase0-'));
+    const tmp = goldenTmp('fake-ae-phase0-');
     try {
       const res = buildAe(doc, { out: path.join(tmp, 'handoff', 'phase0-01'), stateDir: path.join(tmp, '.aeb'), buildId: '01JBPHASE0FAKEAE0000000000', aeTarget: version });
       const r = runBundle(res.dir, { appVersion: version });
@@ -40,7 +39,7 @@ for (const version of ['24.0', '24.6', '25.1', '26.5'] as const) {
       assert.equal(r.run.buildId, '01JBPHASE0FAKEAE0000000000');
       if (version === '26.5') golden('phase0-26.5.calls', callDigest(r.calls));
     } finally {
-      rmSync(tmp, { recursive: true, force: true });
+      rmSync(goldenTmpRoot(tmp), { recursive: true, force: true });
     }
   });
 }

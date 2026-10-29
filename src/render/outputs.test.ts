@@ -193,7 +193,7 @@ test('preview.html opens in the system browser: loads, lists layers, toggles one
     return;
   }
   const userDataDir = mkdtempSync(path.join(os.tmpdir(), 'aeb-preview-'));
-  const browser = await pptr.default.launch({ executablePath: exe, headless: true, pipe: true, userDataDir, args: ['--no-first-run', '--disable-gpu'], timeout: 10000 });
+  const browser = await pptr.default.launch({ executablePath: exe, headless: true, pipe: true, userDataDir, args: ['--no-first-run', '--disable-gpu'], timeout: 30000 });
   try {
     const page = await browser.newPage();
     const errors: string[] = [];
@@ -215,7 +215,8 @@ test('preview.html opens in the system browser: loads, lists layers, toggles one
     assert.equal(await page.evaluate<number>('Math.round(window.aebAnimation.currentFrame)'), 30);
   } finally {
     await browser.close();
-    rmSync(userDataDir, { recursive: true, force: true });
+    // Chrome's helpers on Windows hold the profile for a moment after close()
+    rmSync(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 

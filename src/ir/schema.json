@@ -6270,6 +6270,47 @@
             "reason",
             "target"
           ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "rootCorners"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "$ref": "#/$defs/BezierPath"
+                },
+                "bg": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "id": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "params",
+            "reason",
+            "target"
+          ]
         }
       ]
     },

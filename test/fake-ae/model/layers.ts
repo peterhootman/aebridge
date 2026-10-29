@@ -782,6 +782,68 @@ export function contentBounds(root: GroupNode | undefined, extents: boolean): Bo
 
 type Mat = [number, number, number, number, number, number];
 
+/**
+ * The outline of a shape layer in Stencil Alpha, as polygons in comp pixels (the layer's world matrix applied): its
+ * Shape paths (curves sampled), parametric rectangles (roundness ignored) and ellipses, through each Vector Group's
+ * anchor, position, scale and rotation. saveFrameToPng uses it to give the frame AE's alpha: outside the stencil the
+ * composite is transparent (decision D2, the rounded root clip). Null for a disabled layer or one in another blend mode.
+ */
+export function stencilPolygons(layer: LayerApi): [number, number][][] | null {
+  if (!(layer instanceof ShapeLayerApi) || !layer._enabled || layer._blend !== 'STENCIL_ALPHA') return null;
+  const out: [number, number][][] = [];
+  const at = (m: Mat, x: number, y: number): [number, number] => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  const walk = (g: GroupNode | undefined, m: Mat): void => {
+    if (!g) return;
+    for (const c of g.children) {
+      if (!c.isGroup()) continue;
+      if (c.mn === 'ADBE Vector Shape - Group') {
+        const sh = val(c, 'ADBE Vector Shape') as { _vertices?: number[][]; _inTangents?: number[][]; _outTangents?: number[][] } | undefined;
+        const v = sh?._vertices ?? [];
+        const ti = sh?._inTangents ?? [];
+        const to = sh?._outTangents ?? [];
+        const poly: [number, number][] = [];
+        for (let k = 0; k < v.length; k++) {
+          const p0 = v[k] as number[];
+          const p1 = v[(k + 1) % v.length] as number[];
+          const c0 = [(p0[0] ?? 0) + (to[k]?.[0] ?? 0), (p0[1] ?? 0) + (to[k]?.[1] ?? 0)];
+          const c1 = [(p1[0] ?? 0) + (ti[(k + 1) % v.length]?.[0] ?? 0), (p1[1] ?? 0) + (ti[(k + 1) % v.length]?.[1] ?? 0)];
+          for (let n = 0; n < 16; n++) {
+            const t = n / 16;
+            const u = 1 - t;
+            const x = u * u * u * (p0[0] ?? 0) + 3 * u * u * t * (c0[0] as number) + 3 * u * t * t * (c1[0] as number) + t * t * t * (p1[0] ?? 0);
+            const y = u * u * u * (p0[1] ?? 0) + 3 * u * u * t * (c0[1] as number) + 3 * u * t * t * (c1[1] as number) + t * t * t * (p1[1] ?? 0);
+            poly.push(at(m, x, y));
+          }
+        }
+        if (poly.length > 2) out.push(poly);
+      } else if (c.mn === 'ADBE Vector Shape - Rect' || c.mn === 'ADBE Vector Shape - Ellipse') {
+        const rect = c.mn === 'ADBE Vector Shape - Rect';
+        const size = (val(c, rect ? 'ADBE Vector Rect Size' : 'ADBE Vector Ellipse Size') as number[]) ?? [0, 0];
+        const pos = (val(c, rect ? 'ADBE Vector Rect Position' : 'ADBE Vector Ellipse Position') as number[]) ?? [0, 0];
+        const [cx, cy, hw, hh] = [pos[0] ?? 0, pos[1] ?? 0, (size[0] ?? 0) / 2, (size[1] ?? 0) / 2];
+        const pts: [number, number][] = rect
+          ? [[cx - hw, cy - hh], [cx + hw, cy - hh], [cx + hw, cy + hh], [cx - hw, cy + hh]]
+          : Array.from({ length: 64 }, (_, n) => [cx + hw * Math.cos((n * Math.PI) / 32), cy + hh * Math.sin((n * Math.PI) / 32)] as [number, number]);
+        out.push(pts.map(([x, y]) => at(m, x, y)));
+      } else if (c.mn === 'ADBE Vector Group') {
+        const xf = c.group('ADBE Vector Transform Group');
+        const pos = (xf ? (val(xf, 'ADBE Vector Position') as number[]) : null) ?? [0, 0];
+        const anc = (xf ? (val(xf, 'ADBE Vector Anchor') as number[]) : null) ?? [0, 0];
+        const sc = (xf ? (val(xf, 'ADBE Vector Scale') as number[]) : null) ?? [100, 100];
+        const r = ((xf ? Number(val(xf, 'ADBE Vector Rotation') ?? 0) : 0) * Math.PI) / 180;
+        const sx = (sc[0] ?? 100) / 100;
+        const sy = (sc[1] ?? 100) / 100;
+        const g2: Mat = [Math.cos(r) * sx, Math.sin(r) * sx, -Math.sin(r) * sy, Math.cos(r) * sy, 0, 0];
+        g2[4] = (pos[0] ?? 0) - (g2[0] * (anc[0] ?? 0) + g2[2] * (anc[1] ?? 0));
+        g2[5] = (pos[1] ?? 0) - (g2[1] * (anc[0] ?? 0) + g2[3] * (anc[1] ?? 0));
+        walk(c.group('ADBE Vectors Group'), mul(m, g2));
+      }
+    }
+  };
+  walk(layer._root.group('ADBE Root Vectors Group'), layer._world());
+  return out;
+}
+
 function mul(a: Mat, b: Mat): Mat {
   return [
     a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1],

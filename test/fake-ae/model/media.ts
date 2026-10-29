@@ -71,6 +71,42 @@ export function pngInfo(buf: Buffer): PngInfo | null {
   return { width, height, bitDepth, colorType, hasAlpha };
 }
 
+/**
+ * The pixel size and alpha of a JPEG, GIF or WebP from its header (src/build/features.ts imageSize reads the same
+ * fields): JPEG at its first start-of-frame marker (no alpha channel), GIF from the logical screen descriptor, WebP from
+ * the VP8, VP8L or VP8X chunk (alpha from the VP8X flag or the VP8L alpha hint). Null when the bytes are none of them.
+ */
+export function rasterInfo(buf: Buffer): { width: number; height: number; hasAlpha: boolean } | null {
+  if (buf.length >= 10 && (buf.toString('latin1', 0, 6) === 'GIF87a' || buf.toString('latin1', 0, 6) === 'GIF89a')) {
+    return { width: buf.readUInt16LE(6), height: buf.readUInt16LE(8), hasAlpha: true };
+  }
+  if (buf.length >= 30 && buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP') {
+    const kind = buf.toString('latin1', 12, 16);
+    if (kind === 'VP8X') return { width: 1 + buf.readUIntLE(24, 3), height: 1 + buf.readUIntLE(27, 3), hasAlpha: ((buf[20] as number) & 0x10) !== 0 };
+    if (kind === 'VP8 ') return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff, hasAlpha: false };
+    if (kind === 'VP8L' && buf.length >= 25) {
+      const b = buf.readUInt32LE(21);
+      return { width: (b & 0x3fff) + 1, height: ((b >>> 14) & 0x3fff) + 1, hasAlpha: ((b >>> 28) & 1) === 1 };
+    }
+    return null;
+  }
+  if (buf.length >= 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < buf.length) {
+      if (buf[i] !== 0xff) return null;
+      const marker = buf[i + 1] as number;
+      if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+        i += 2;
+        continue;
+      }
+      // SOF0..SOF15 except DHT (C4), JPG (C8) and DAC (CC)
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return { width: buf.readUInt16BE(i + 7), height: buf.readUInt16BE(i + 5), hasAlpha: false };
+      i += 2 + buf.readUInt16BE(i + 2);
+    }
+  }
+  return null;
+}
+
 /** The pixel size an SVG declares: width and height attributes, else the viewBox; null when neither is there. */
 export function svgSize(text: string): [number, number] | null {
   const tag = /<svg\b[^>]*>/i.exec(text)?.[0];

@@ -594,7 +594,9 @@ export interface RangeSelector {
 
 export interface ImageCrop {
   mode: 'FILL' | 'FIT' | 'STRETCH' | 'TILE';
-  placement: [number, number, number, number, number, number]; // image px -> layer px, 2x3 row-major
+  // image px -> the node's px at pixelScale, 2x3 row-major; the footage layer's transform already carries it (its own
+  // space is the image's pixel grid, runtime/70-footage), so bounds, the projection and the runtime never apply it again
+  placement: [number, number, number, number, number, number];
   // default 'matte': a '» name crop' matte layer with helperOf = the image and parent = the image's parent, never the image
   // (decisions row Importer helper layers); 'mask' only when the planner sees no keys on the image layer's transform at build time
   by: 'matte' | 'mask' | 'none';
@@ -695,7 +697,7 @@ export interface Origin {
     paint?: unknown; // the raw Paint for anything rasterized or approximated
     flattenedPath?: BezierPath[]; // Figma's resolved fillGeometry for booleans (preview uses it)
     name?: string; // the Figma name, recorded only when a collision in the import comp suffixed the layer name
-    cornerClip?: true; // on the `▨ <frame> corners` matte that clips a top-level frame's children to its rounded corners
+    cornerClip?: true; // on the `▨ <frame> corners` STENCIL_ALPHA layer that clips a top-level frame's composite to its rounded corners
     // the drawn geometry is baked from strokeGeometry, an arc, a star or polygon, or a LINE centreline, so it legitimately
     // differs from Figma's box (lint checks the node box through the chain instead, AABB_NODE_BOX)
     geometryBaked?: 'strokeGeometry' | 'arc' | 'polystar' | 'line';
@@ -759,6 +761,10 @@ export type PlanDecision = { id: string; target: string; reason: ReportItem['cod
   | { kind: 'skip'; params: { reason: 'noPaint' | 'hiddenMask' } }
   // an image-filled FRAME: its fills become one bottom footage layer cropped by the frame (10.22); assetId filled by the caller like rasterize
   | { kind: 'frameFootage'; params: { asset?: string; crop: ImageCrop; bgLayer?: string } }
+  // a clipping top-level frame with rounded corners (10.2): target is the main comp's id; one `▨ <frame> corners` shape layer
+  // with blend STENCIL_ALPHA holding `path` (the frame outline in comp pixels) clips the whole composite once, and `bg` (the
+  // `■ BG` holder, when it is a shape layer) has its outline replaced by the plain frame rectangle under it
+  | { kind: 'rootCorners'; params: { path: BezierPath; bg?: string } }
 );
 
 export interface PlanOptions {
@@ -1491,7 +1497,7 @@ export interface CompareResult {
   masked: { rect: [number, number, number, number]; code: string; layer?: string; holes?: [number, number, number, number][] }[];
   // the geometric check per drawn leaf (nested layers mapped into the main comp): ink = pixels farther than 0.1 from the
   // colour around the leaf's rect; centroid = ink-weighted centre; deltas are candidate minus reference in comp pixels.
-  // Gates: shapes 0.5 px on the centroid and 1 px on each ink edge, text 1 px and 2 px (font versions differ in advance).
+  // Gates: 0.5 px on the centroid and 1 px on each ink edge. Shape leaves only: text leaves are judged in `text` below.
   // Absent when no leaves were given.
   geometry?: {
     id: string;
@@ -1503,8 +1509,38 @@ export interface CompareResult {
     pass: boolean | null;
     note?: string;
   }[];
-  // how many layers and leaves were scored against a gate (pass true or false), for 'k of n checked'
-  checked?: { layers: number; leaves: number };
+  // Text is gated geometrically, not by raw pixels (Figma, Skia and After Effects rasterize glyphs differently): a text
+  // leaf passes when its ink bounding box matches within `gates.bbox` comp px on every edge (1 px at 1x, 2 frame px at
+  // 2x), its ink centroid within `gates.centroid` comp px on each axis, and both images draw the same number of
+  // lines (ink bands). Once a text leaf's geometry passes, its ink in either image (grown by one frame pixel per unit of
+  // scale) is excluded from the per-layer ratio, the global score and the window gate (`excluded` counts those frame
+  // pixels); a text leaf that fails its geometry keeps its pixels scored and fails the compare. Absent when no text
+  // leaves were given.
+  text?: {
+    // pixelsScored: --text-pixels kept the passing text in the pixel scores (`excluded` then counts what would have left)
+    gates: { bbox: number; centroid: number; lines: 'equal'; pixelsScored?: boolean };
+    layers: {
+      id: string;
+      // ink bands in the reference and the candidate
+      lines: [number, number] | null;
+      // left, top, right, bottom ink-bbox edge deltas, candidate minus reference, comp px
+      bbox: [number, number, number, number] | null;
+      // the gated centroid: of the ink footprint (each column and row weighted by its strongest ink), so stem weight,
+      // which differs between rasterizers and between the runs of one text, does not move it; comp px
+      centroid: [number, number] | null;
+      // the ink-mass centroid delta, for reading only (not gated); comp px
+      massCentroid?: [number, number] | null;
+      // null: not measured ('outside the frame', 'covers most of the frame', 'mostly masked', 'no ink in either
+      // image') or measured and not gated (BACKEND_CANNOT_SHOW at warn); only false fails the compare
+      pass: boolean | null;
+      // frame pixels taken out of the pixel scores because the geometry passed (0 when it did not)
+      excluded: number;
+      // why it failed, or why it is not gated
+      note?: string;
+    }[];
+  };
+  // how many layers, shape leaves and text leaves were scored against a gate (pass true or false), for 'k of n checked'
+  checked?: { layers: number; leaves: number; text?: number };
   worst: string[]; // the five layer ids with the highest ratio, first first
   crops: Record<string, string>; // layer id -> crop PNG path for every failing layer
 }

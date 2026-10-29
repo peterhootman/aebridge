@@ -15,7 +15,7 @@ import path from 'node:path';
 import { readAep, readEvidence, readGradients, RifxError, walkRifx, type EvidenceOptions } from '../ae/index.ts';
 import { readChannelParts } from '../ae/rifx.ts';
 import type { ExportDoc, ReportItem } from '../ir/index.ts';
-import { type CommandContext, type CommandResult, numberFlag, resolvePath, str } from './context.ts';
+import { type CommandContext, type CommandResult, flag, numberFlag, resolvePath, str } from './context.ts';
 import { CLI_CODES, CliError, item } from './report.ts';
 import { display } from './paths.ts';
 import { evidenceCompareHook, previewDirFor } from './render.ts';
@@ -75,7 +75,7 @@ function rifxItem(err: unknown, stage: string, file: string): ReportItem {
 }
 
 /**
- * aeb evidence ingest <bundle-dir> [--preview dir] [--figma png [--compare-frame n|last]] [--timeout s]. With a preview
+ * aeb evidence ingest <bundle-dir> [--preview dir] [--figma png [--compare-frame n|last]] [--text-pixels] [--timeout s]. With a preview
  * folder (--preview, ./preview or preview/<bundle name> holding frames from aeb render) every AE evidence frame is
  * compared with the preview frame of the same number through render.compare (EVIDENCE/compare-<n>/compare.json); with
  * --figma the chosen AE frame is also compared with the Figma export (EVIDENCE/verify-figma/compare.json), the link
@@ -93,7 +93,8 @@ export async function runEvidenceIngest(ctx: CommandContext): Promise<CommandRes
   const figma = figmaArg !== undefined ? { file: resolvePath(ctx, figmaArg), ...(cf !== undefined ? { frame: cf === 'last' ? ('last' as const) : Number(cf) } : {}) } : undefined;
   if (figma && !existsSync(figma.file)) throw new CliError(CLI_CODES.inputUnreadable, `${display(figma.file, ctx.io.cwd)} does not exist`);
   if (preview !== null) opts.preview = preview;
-  if (preview !== null || figma) opts.compareFrames = await evidenceCompareHook(preview, ctx.spec.stage, figma ? { figma } : {});
+  const textPixels = flag(ctx, 'text-pixels');
+  if (preview !== null || figma) opts.compareFrames = await evidenceCompareHook(preview, ctx.spec.stage, { ...(figma ? { figma } : {}), ...(textPixels ? { textPixels } : {}) });
   const res = readEvidence(dir, opts);
   const lines: string[] = [];
   if (res.summaryFile) lines.push(`summary: ${display(res.summaryFile, ctx.io.cwd)}`);

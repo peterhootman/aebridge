@@ -376,3 +376,76 @@ pre round 1) against Figma with the current IR: 5 of 5 layers and 26 of 27 leave
 - calibration.json keys (aeBlurSigmaFactor, the blurMultiplier candidate): requested; the code reads the key when present.
 - The component name from the REST `components` map when the component is outside the scene.
 - fitBoxText counts no ink band for an empty paragraph.
+
+# Phase 1 closeout: text gated on geometry (D1) and the frame's outer shadow (D4)
+
+Date: 2026-10-28. Scope: decisions D1 and D4 of the spec owner in the compare and the importer. After Effects was not
+launched: every AE number below comes from the existing evidence (handoff/ui-card-04, handoff/feature-grid-03) through
+`aeb evidence ingest --figma` and `aeb verify --against figma --candidate`. "Before" is the tree at the start of this
+step (fix round 2), "after" is this change; both ran the same IR for the preview rows (the corners work landing in
+parallel does not touch these numbers: the per-layer compare cannot see the corner pixels).
+
+## What changed
+
+- `src/render/compare.ts`: each text leaf gets a D1 verdict before any pixel score (`CompareResult.text`, gates in
+  `TEXT_GATES`): every ink-bbox edge within 1 comp px (2 frame px at 2x), the ink centroid within 0.75 comp px on each
+  axis, and the same number of lines (ink bands: runs of rows whose strongest ink reaches 0.35 of the leaf's strongest,
+  so faint anti-aliased rows between tight lines do not join them). A passing text leaf's ink in either image, grown by
+  round(scale) frame pixels, leaves the scoring mask: the per-layer ratio, the global score and the window gate no longer
+  see glyph rasterization. A failing text leaf keeps its pixels, fails the compare, and COMPARE_FAILED names it with the
+  reason (`data.text`); COMPARE_GEOMETRY carries the detail; COMPARE_TEXT_GEOMETRY (info, new) counts the verdicts and
+  the excluded pixels. `geometry[]` now holds shape leaves only. `--text-pixels` (render, verify, evidence ingest) keeps
+  the passing text in the scores for inspecting rasterization; the verdicts are gated either way.
+- The gated centroid is the ink footprint's (each column and row weighted by its strongest ink), not the ink mass's. The
+  mass centroid is still reported (`massCentroid`). Reason, measured on UI Card 6:20 (Bold purple "Product Designer" beside
+  Regular gray "at Northwind"): AE and Figma draw the same glyphs at the same places (identical run colours 109,74,255 and
+  107,104,128; ink bbox within 1 px), but AE draws the Regular run about 6% heavier (399 against 376 ink pixels) and the
+  Bold run about 1% heavier, so the mass centroid moves 1.345 px right with no glyph moved. The footprint centroid moves
+  0.572 px. On synthetic glyphs, stems 0.2 px heavier in one run move the mass centroid 1.53 px and the footprint 0.40 px.
+- `src/figma/import.ts`: a top-level frame's drop shadow is FRAME_EFFECT_OUTSIDE_COMP (info, new) once per frame, with
+  the effect parameters and the padding it adds (absoluteRenderBounds against absoluteBoundingBox; UI Card: offset 0, 12,
+  radius 32, colour 23, 18, 58 at 18%, padding 32, 20, 32, 44), and stays off the main comp (it never was built; the
+  loss line that said so is gone). The frame's other effects (inner shadow, blurs) stay FRAME_EFFECT_APPROX (loss). The
+  D4 crop already existed (referenceFit from `meta.source.renderBounds`, which the importer takes from the same two
+  boxes); COMPARE_REFERENCE_CROPPED now names the cause.
+- `src/ae/evidence.ts`: summary.md lists every text layer that did not pass on geometry, per compare, with the reason.
+  `src/cli/render.ts` adds the text count to every one-line compare summary and to EVIDENCE_FRAME_COMPARED data.
+- Tests: `src/render/compare-text.test.ts` (synthetic glyph runs: 0.5 px passes and leaves the scores, 2 px fails with
+  the reason in COMPARE_FAILED, an extra line fails, a heavier run moves the mass but not the footprint, 1.2 frame px
+  passes at 2x and fails at 1x, masked and empty text is unmeasured, the band count), `compare-gates.test.ts` and
+  `test/figma/preview-integration.test.ts` read text from `CompareResult.text`.
+
+## Before and after
+
+| Compare | Before | After |
+|---|---|---|
+| AE vs Figma, UI Card (ui-card-04 frame 0, 1x) | FAIL: window 99/28; layers 6:9 5.20%, 6:51 3.10%, 6:14 2.44%; leaves 6:56 (glow), 6:20 (text, mass centroid 1.345 px) | FAIL: window 33/28 (the glow row, y 488); 0 failing layers; 14 of 14 text pass (worst footprint centroid 0.676 px on 6:30, worst bbox edge 1 px); leaf 6:56 (glow) |
+| AE vs Figma, Feature Grid (feature-grid-03 frame 0, 1x) | FAIL: window 56/28, nothing else | pass: window 0/28, 8 of 8 text pass |
+| AE vs preview, UI Card (ui-card-04 frames 0 and 59) | FAIL: window 111/28; layers 6:9 7.86%, 6:51 4.33%, 6:11 2.22%; leaf badge bg | FAIL: window 9/28; 0 failing layers; 13 of 13 measured text pass (6:20 masked: collapsed runs); leaf badge bg (cl:3AN66RMXJJ1WSKCENTPAZ840RH, AE and Skottie anti-alias the rotated corners differently, known) |
+| AE vs preview, Feature Grid (feature-grid-03 frames 0 and 59) | FAIL: window 62/28 | pass: window 0/28, 8 of 8 text |
+| Preview vs Figma, UI Card 1x | FAIL: window 71/28; layers 6:51 4.65%, 6:9 4.58%, 6:11 3.71%, 6:21 2.25%; leaf 6:56 | FAIL: window 56/28 (the stats bar, on 6:30); 0 failing layers; 11 of 14 text pass: 6:30 (footprint centroid 1.03 px) and 6:27 (0.92 px) fail, 6:20 masked; leaf 6:56 |
+| Preview vs Figma, UI Card 2x | FAIL: window 130/56; leaf 6:56 | FAIL: window 101/56 (the glow); 12 of 14 text pass: 6:26 fails (right edge 1.5 px), 6:20 masked; leaf 6:56 |
+| Preview vs Figma, Feature Grid 1x | FAIL: window 85/28 | FAIL: window 62/28 (tile 7:18, on 7:23); 6 of 8 text pass: 7:23 and 7:17 fail (right edge 2 px) |
+| Preview vs Figma, Feature Grid 2x | FAIL: window 126/56 | FAIL: window 111/56 (on 7:23); 7 of 8 text pass: 7:23 fails (right edge 1.5 px) |
+
+`aeb verify --against figma --candidate` with a fresh import of the current tree gives the same AE rows (UI Card window
+33/28, 14 of 14 text; Feature Grid pass, 8 of 8 text). `aeb evidence ingest handoff/feature-grid-03 --figma` now exits 0
+(its EVIDENCE_ALPHA_HOLE warn, 268 corner pixels at alpha 0 in a bundle built before the corner work, is unchanged).
+
+So the After Effects text passes on geometry everywhere, and what remains against Figma is the glow (6:56, blur
+calibration, P10), the corners (the parallel corners change; not visible to the per-layer compare) and the glass chip
+alpha (EVIDENCE_ALPHA_HOLE, 1,453 px, M5). The text that still fails is on the preview only, and only on its right ink
+edge or its centroid along x: Skottie lays Inter 4.1 out wider than Figma (the font version difference of the preview
+notes, "72%" 1.6 px wider); After Effects lays the same strings out within 1 px of Figma. These are real preview
+differences and the gate reports them.
+
+## Open
+
+- Once a text leaf passes its geometry its pixels are no longer scored, so a text drawn in the wrong colour with the
+  right geometry would pass (the ink is measured against the colour around the leaf, so a missing or invisible text still
+  fails). D1 names no colour condition; a colour check on the ink (for example the ink-weighted mean colour) would need a
+  spec decision.
+- The footprint centroid (rather than the ink-mass centroid) is this step's reading of "ink centroid" in D1, for the
+  reason measured above; section 12.7 should say which.
+- `npm run build` was not run in this step: other changes are in flight in the shared tree (src/plan, src/lottie) and a
+  build would bake them into dist/. dist/aeb.cjs is stale against src/ until the next build.

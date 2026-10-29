@@ -72,6 +72,7 @@ const compareFlags = (withDefaults: boolean): FlagSpec[] => [
   bool('resample', 'resample when the two images differ in size instead of failing'),
   str('reference-bg', withDefaults ? '#rrggbb' : '', 'colour both images are composited over (get_screenshot puts transparent pixels on #F5F5F5)', withDefaults ? '(the main comp background)' : undefined),
   str('compare-frame', withDefaults ? 'n|last' : '', 'frame of the render compared with the reference (a Figma Motion export is the resting state)', withDefaults ? '(0)' : undefined),
+  bool('text-pixels', 'keep text whose geometry passed in the pixel scores (by default its ink is excluded from the layer ratio and the window gate)'),
 ];
 
 export const COMMANDS: readonly CommandSpec[] = [
@@ -376,6 +377,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       str('preview', 'dir', 'preview folder to compare the frames with (default ./preview or preview/<bundle name>)'),
       str('figma', 'png', 'also compare the AE frames with this Figma export (no preview masks)'),
       str('compare-frame', 'n|last', 'the AE frame compared with --figma (default 0)'),
+      bool('text-pixels', 'keep text whose geometry passed in the pixel scores of every compare'),
       str('timeout', 's', 'seconds to wait for asynchronous PNG frames (default 30)'),
     ],
     writes: '`EVIDENCE/summary.md`, `EVIDENCE/compare-<n>/compare.json`, `EVIDENCE/verify-figma/compare.json`, `EVIDENCE/compare-index.json`',

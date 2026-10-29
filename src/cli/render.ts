@@ -24,6 +24,14 @@ type BackendPref = (typeof BACKENDS)[number];
 
 export const frameFile = (n: number): string => `frame-${String(n).padStart(4, '0')}.png`;
 
+/** ', k of n text layers pass on geometry' for the one-line summaries (D1), or '' without text leaves. */
+export function textSummary(res: CompareResult): string {
+  const t = res.text?.layers ?? [];
+  if (t.length === 0) return '';
+  const fail = t.filter((x) => x.pass === false);
+  return `, ${t.filter((x) => x.pass === true).length} of ${t.length} text layer(s) pass on geometry${fail.length ? ` (failing: ${fail.slice(0, 4).map((x) => x.id).join(', ')})` : ''}`;
+}
+
 /** A thrown RenderError or CompareError as a report item; anything else rethrows. */
 function renderErrorItem(r: RenderModule, err: unknown, stage: string): ReportItem {
   if (err instanceof r.RenderError || err instanceof r.CompareError) return r.errorItem(err, stage);
@@ -116,10 +124,13 @@ export interface CompareFlags {
   engine: 'pixelmatch' | 'odiff';
   resample: boolean;
   ignore?: Rect;
+  /** --text-pixels: keep text whose geometry passed in the pixel scores (D1 excludes it by default). */
+  textPixels?: boolean;
 }
 
 export function compareFlags(ctx: CommandContext): CompareFlags {
   const out: CompareFlags = { threshold: numberFlag(ctx, 'threshold', 0.1), engine: engineFlag(ctx), resample: flag(ctx, 'resample') };
+  if (flag(ctx, 'text-pixels')) out.textPixels = true;
   if (out.threshold > 1) throw new CliError(CLI_CODES.usage, `--threshold expects a value between 0 and 1, got ${out.threshold}`);
   if (str(ctx, 'max-window-diff') !== undefined) out.maxWindowDiff = numberFlag(ctx, 'max-window-diff', 28);
   if (str(ctx, 'layer-ratio') !== undefined) out.layerRatio = numberFlag(ctx, 'layer-ratio', 0.02);
@@ -165,6 +176,14 @@ export function referenceFit(ref: Uint8Array, doc: AeirProject, compW: number, c
   const y = Math.round(-rb.y * m);
   if (x < 0 || y < 0 || x + compW * m > size.w || y + compH * m > size.h) return { k: 1 };
   return { k: m, crop: { x, y, width: compW * m, height: compH * m } };
+}
+
+/**
+ * COMPARE_REFERENCE_CROPPED (decision D4): the export covers the frame's render bounds, padded by the frame's own outer
+ * effects (FRAME_EFFECT_OUTSIDE_COMP: a top-level frame's drop shadow falls outside its comp), so the frame was cut out.
+ */
+function croppedItem(c: { x: number; y: number; width: number; height: number }, stage: string): ReportItem {
+  return item('info', 'COMPARE_REFERENCE_CROPPED', stage, `the reference covers the frame's render bounds (its outer effects pad the export, FRAME_EFFECT_OUTSIDE_COMP); the frame was cut out at ${c.x}, ${c.y} (${c.width} x ${c.height}), so the shadow padding is not compared`, { data: c });
 }
 
 /** Cuts a region out of a PNG. */
@@ -213,7 +232,7 @@ export async function compareReference(
   const fit = cmp.resample ? { k: 1 } : referenceFit(ref, doc, prepared.lottie.w, prepared.lottie.h);
   if (fit.crop) {
     ref = cropPngBytes(r, ref, fit.crop);
-    items.push(item('info', 'COMPARE_REFERENCE_CROPPED', stage, `the reference covers the frame's render bounds; the frame was cut out at ${fit.crop.x}, ${fit.crop.y} (${fit.crop.width} x ${fit.crop.height})`, { data: fit.crop }));
+    items.push(croppedItem(fit.crop, stage));
   }
   let scaled: Uint8Array | undefined;
   if (fit.k > 1) {
@@ -236,6 +255,7 @@ export async function compareReference(
     outDir: args.outDir,
     background,
     leaves,
+    ...(cmp.textPixels ? { textPixels: true } : {}),
   });
   items.push(...r.compareReport(result, stage));
   return { result, items, ...(scaled ? { scaled } : {}) };
@@ -308,6 +328,7 @@ export function compareRectsWith(shared: typeof import('../shared/index.ts'), do
   const finite = (r: Rect): boolean => [r.x, r.y, r.width, r.height].every(Number.isFinite) && r.width > 0 && r.height > 0;
   const rectOf = new Map<string, Rect>();
   const deferred: { id: string; of: string; rect: Rect; holes: Rect[] }[] = [];
+  const seeThroughIds = new Set<string>();
   if (comp) {
     const visit = (compId: string, outer: (p: Vec2) => Vec2, depth: number): void => {
       const c = doc.comps.find((x) => x.id === compId);
@@ -337,7 +358,9 @@ export function compareRectsWith(shared: typeof import('../shared/index.ts'), do
         if (ok && prepared && usesSubstituted(layer, prepared.substituted)) masked.push({ rect, code: 'FONT_SUBSTITUTED', layer: layer.id });
         if (ok) rectOf.set(layer.id, rect);
         if (ok && flag && flag.level === 'loss') {
-          const above = leaves.slice(leafStart).map((l) => l.rect);
+          // a see-through leaf above the blur (a glass panel's translucent fill) shows the blurred backdrop, which the
+          // preview cannot draw, so it is masked with the region rather than kept scored
+          const above = leaves.slice(leafStart).filter((l) => !seeThroughIds.has(l.id)).map((l) => l.rect);
           if (layer.role === 'bgblur' && layer.helperOf !== undefined) {
             // a background-blur plate is larger than the region it blurs (it samples the backdrop past the node); the
             // region the preview cannot show is its node's, less the layers drawn above the blur, which stay scored
@@ -361,7 +384,10 @@ export function compareRectsWith(shared: typeof import('../shared/index.ts'), do
           visit(layer.comp, (q) => outer(shared.toComp(doc, c.id, layer.id, applyMat(own, q), at)), depth + 1);
           continue;
         }
-        if (ok && layer.kind !== 'adjustment' && layer.kind !== 'null') leaves.push({ id: layer.id, rect, text: layer.kind === 'text', ...(ungated ? { gate: false } : {}) });
+        if (ok && layer.kind !== 'adjustment' && layer.kind !== 'null') {
+          leaves.push({ id: layer.id, rect, text: layer.kind === 'text', ...(ungated ? { gate: false } : {}) });
+          if (seeThrough(layer)) seeThroughIds.add(layer.id);
+        }
       }
     };
     visit(comp.id, (q) => q, 0);
@@ -377,6 +403,37 @@ export function compareRectsWith(shared: typeof import('../shared/index.ts'), do
 
 type Vec2 = [number, number];
 type Mat = [number, number, number, number, number, number];
+
+/** A static number of an Animated value, or null when it is keyed. */
+function staticNumber(a: unknown): number | null {
+  const k = (a as { k?: unknown } | undefined)?.k;
+  return typeof k === 'number' ? k : null;
+}
+
+/**
+ * A shape layer that never covers what is below it: its layer opacity, or every fill and stroke it paints, is static and
+ * under 100%. The backdrop shows through such a layer everywhere (a glass panel over a background blur).
+ */
+export function seeThrough(layer: AeirProject['comps'][number]['layers'][number]): boolean {
+  const opacity = staticNumber((layer as { opacity?: unknown }).opacity);
+  if (opacity !== null && opacity < 100) return true;
+  if (layer.kind !== 'shape') return false;
+  const paints: number[] = [];
+  let keyed = false;
+  const walk = (items: readonly unknown[]): void => {
+    for (const it of items) {
+      const item = it as { kind?: string; items?: unknown[]; opacity?: unknown };
+      if (item.kind === 'group' && Array.isArray(item.items)) walk(item.items);
+      else if (item.kind === 'fill' || item.kind === 'stroke' || item.kind === 'gradientFill' || item.kind === 'gradientStroke') {
+        const o = staticNumber(item.opacity);
+        if (o === null) keyed = true;
+        else paints.push(o);
+      }
+    }
+  };
+  walk((layer as { contents?: unknown[] }).contents ?? []);
+  return !keyed && paints.length > 0 && paints.every((o) => o < 100);
+}
 
 function applyMat(m: Mat, p: Vec2): Vec2 {
   return [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]];
@@ -564,7 +621,7 @@ export async function runRender(ctx: CommandContext): Promise<CommandResult> {
   const rel = (p: string): string => display(p, ctx.io.cwd);
   const lines = [`${rendered.length} frame(s) on ${choice.backend} (${choice.reason}) into ${rel(path.join(outDir, 'frames'))}`];
   for (const w of written.slice(1)) lines.push(`wrote ${rel(w)}`);
-  if (compareResult) lines.push(`compare frame ${compareFrameOf(cmp, lottie)}: ${compareResult.pass ? 'pass' : 'FAIL'} (window ${compareResult.windowDiff}/${compareResult.maxWindowDiff}, global ${compareResult.global}, ${compareResult.checked?.layers ?? 0} of ${compareResult.layers.length} layers and ${compareResult.checked?.leaves ?? 0} of ${(compareResult.geometry ?? []).length} leaves checked, worst ${compareResult.worst.slice(0, 3).join(', ') || 'none'})`);
+  if (compareResult) lines.push(`compare frame ${compareFrameOf(cmp, lottie)}: ${compareResult.pass ? 'pass' : 'FAIL'} (window ${compareResult.windowDiff}/${compareResult.maxWindowDiff}, global ${compareResult.global}, ${compareResult.checked?.layers ?? 0} of ${compareResult.layers.length} layers and ${compareResult.checked?.leaves ?? 0} of ${(compareResult.geometry ?? []).length} leaves checked${textSummary(compareResult)}, worst ${compareResult.worst.slice(0, 3).join(', ') || 'none'})`);
   if (choice.losses.length > 0) lines.push(`read ${rel(path.join(outDir, 'fidelity.md'))}: ${choice.losses.length} feature(s) this backend cannot show as AE does`);
   const payload: { manifest: unknown; compare?: CompareResult } = { manifest };
   if (compareResult) payload.compare = compareResult;
@@ -665,7 +722,7 @@ export async function runVerify(ctx: CommandContext): Promise<CommandResult> {
       const items: ReportItem[] = [...prepared.report.filter((i) => i.code === 'FONT_SUBSTITUTED'), ...got.items];
       if (!got.result) return { items, payload: null, text: 'nothing was compared', reportDir: outDir, exitCode: 1 };
       const res = got.result;
-      const text = `AE frame ${frame} against Figma: ${res.pass ? 'pass' : 'FAIL'} (window ${res.windowDiff}/${res.maxWindowDiff}, ${res.layers.filter((l) => l.pass === false).length} failing layer(s), ${res.checked?.layers ?? 0} of ${res.layers.length} layers and ${res.checked?.leaves ?? 0} of ${(res.geometry ?? []).length} leaves checked)`;
+      const text = `AE frame ${frame} against Figma: ${res.pass ? 'pass' : 'FAIL'} (window ${res.windowDiff}/${res.maxWindowDiff}, ${res.layers.filter((l) => l.pass === false).length} failing layer(s), ${res.checked?.layers ?? 0} of ${res.layers.length} layers and ${res.checked?.leaves ?? 0} of ${(res.geometry ?? []).length} leaves checked${textSummary(res)})`;
       return { items, payload: res, text, reportDir: outDir };
     }
     refs.push({ frame, file: targetPath });
@@ -702,7 +759,7 @@ export async function runVerify(ctx: CommandContext): Promise<CommandResult> {
   // section 8: compare.json is exactly one CompareResult, so several frames get one folder each (written by compare)
   // and the index has its own name, with paths relative to it
   if (refs.length > 1) writeFileSync(path.join(outDir, 'compare-index.json'), JSON.stringify({ frames: results.map((x) => ({ frame: x.frame, pass: x.result.pass, compare: `frame-${x.frame}/compare.json` })) }, null, 2) + '\n');
-  const lines = results.map(({ frame, result }) => `frame ${frame}: ${result.pass ? 'pass' : 'FAIL'} (window ${result.windowDiff}/${result.maxWindowDiff}, ${result.layers.filter((l) => l.pass === false).length} failing layer(s), ${result.checked?.layers ?? 0} of ${result.layers.length} layers and ${result.checked?.leaves ?? 0} of ${(result.geometry ?? []).length} leaves checked${result.worst.length ? `, worst ${result.worst.slice(0, 3).join(', ')}` : ''})`);
+  const lines = results.map(({ frame, result }) => `frame ${frame}: ${result.pass ? 'pass' : 'FAIL'} (window ${result.windowDiff}/${result.maxWindowDiff}, ${result.layers.filter((l) => l.pass === false).length} failing layer(s), ${result.checked?.layers ?? 0} of ${result.layers.length} layers and ${result.checked?.leaves ?? 0} of ${(result.geometry ?? []).length} leaves checked${textSummary(result)}${result.worst.length ? `, worst ${result.worst.slice(0, 3).join(', ')}` : ''})`);
   const payload = results.length === 1 && refs.length === 1 ? (results[0] as { result: CompareResult }).result : { frames: results };
   return { items, payload, text: lines.join('\n'), reportDir: outDir };
 }
@@ -741,8 +798,8 @@ function aeSubstituted(run: HookContext['run']): Set<string> {
 }
 
 /**
- * The opacity check of an AE frame: inside the main comp's opaque `■ BG` (away from the rounded corners a corner
- * matte cuts), every pixel should be opaque. Pixels with 0 < alpha < 255 there are an AE output defect the colour
+ * The opacity check of an AE frame: inside the main comp's opaque `■ BG` (away from the rounded corners the
+ * `▨ <frame> corners` Stencil Alpha layer cuts), every pixel should be opaque. Pixels with 0 < alpha < 255 there are an AE output defect the colour
  * compare cannot see over the comp background (the frame is see-through when the comp is placed over footage).
  */
 export function alphaHoles(r: RenderModule, shared: typeof import('../shared/index.ts'), doc: AeirProject, png: Uint8Array, stage: string, frame: number): ReportItem[] {
@@ -808,13 +865,13 @@ export function alphaHoles(r: RenderModule, shared: typeof import('../shared/ind
 export async function evidenceCompareHook(
   previewDir: string | null,
   stage: string,
-  opts: { figma?: { file: string; frame?: number | 'last'; cmp?: CompareFlags } } = {},
+  opts: { figma?: { file: string; frame?: number | 'last'; cmp?: CompareFlags }; textPixels?: boolean } = {},
 ): Promise<(frames: { n: number; path: string }[], ctx?: HookContext) => { items: ReportItem[]; results?: unknown }> {
   const r = (await import('../render/index.ts')) as RenderModule;
   const [shared, fontsMod, lottieMod] = await Promise.all([import('../shared/index.ts'), import('../fonts/index.ts'), import('../lottie/index.ts')]);
   return (frames, hookCtx) => {
     const items: ReportItem[] = [];
-    const index: { frame: number; against: 'preview' | 'figma'; pass: boolean; checked?: { layers: number; leaves: number }; compare: string }[] = [];
+    const index: { frame: number; against: 'preview' | 'figma'; pass: boolean; checked?: { layers: number; leaves: number; text?: number }; compare: string }[] = [];
     const doc = hookCtx?.snapshot?.doc && Array.isArray(hookCtx.snapshot.doc.comps) ? hookCtx.snapshot.doc : null;
     const substitutedAe = aeSubstituted(hookCtx?.run);
     let prepared: Prepared | null = null;
@@ -830,7 +887,7 @@ export async function evidenceCompareHook(
       items.push(item('warn', 'EVIDENCE_COMPARE_GLOBAL_ONLY', stage, 'no build snapshot was found beside the bundle, so the AE frames are compared with the preview by the global window gate only (no per-layer rects, no masks)'));
     }
     const rel = (p: string): string => (hookCtx?.evidenceDir ? path.relative(hookCtx.evidenceDir, p).split(path.sep).join('/') : path.basename(p));
-    const summary = (res: CompareResult): string => `window ${res.windowDiff}/${res.maxWindowDiff}, global ${res.global}, ${res.layers.filter((l) => l.pass === false).length} of ${res.checked?.layers ?? res.layers.length} checked layer(s) (${res.layers.length} in all) and ${(res.geometry ?? []).filter((g) => g.pass === false).length} of ${res.checked?.leaves ?? 0} checked leaf geometries (${(res.geometry ?? []).length} in all) failing`;
+    const summary = (res: CompareResult): string => `window ${res.windowDiff}/${res.maxWindowDiff}, global ${res.global}, ${res.layers.filter((l) => l.pass === false).length} of ${res.checked?.layers ?? res.layers.length} checked layer(s) (${res.layers.length} in all) and ${(res.geometry ?? []).filter((g) => g.pass === false).length} of ${res.checked?.leaves ?? 0} checked leaf geometries (${(res.geometry ?? []).length} in all) failing${textSummary(res)}`;
     if (previewDir) {
       for (const f of frames) {
         const cand = path.join(previewDir, 'frames', frameFile(f.n));
@@ -846,11 +903,12 @@ export async function evidenceCompareHook(
             threshold: 0.1,
             scale: 1,
             ...(doc ? { maxWindowDiff: 28 * doc.meta.pixelScale, background: compBackground(doc), leaves: rects.leaves, matte: { reference: compBackground(doc) } } : {}),
+            ...(opts.textPixels ? { textPixels: true } : {}),
             outDir,
           });
           index.push({ frame: f.n, against: 'preview', pass: res.pass, ...(res.checked ? { checked: res.checked } : {}), compare: rel(path.join(outDir, 'compare.json')) });
           items.push(...r.compareReport(res, stage).map((i) => ({ ...i, message: `frame ${f.n} against the preview: ${i.message}` })));
-          items.push(item('info', 'EVIDENCE_FRAME_COMPARED', stage, `frame ${f.n}: ${res.pass ? 'matches' : 'differs from'} the preview (${summary(res)})`, { data: { frame: f.n, against: 'preview', pass: res.pass, checked: res.checked } }));
+          items.push(item('info', 'EVIDENCE_FRAME_COMPARED', stage, `frame ${f.n}: ${res.pass ? 'matches' : 'differs from'} the preview (${summary(res)})`, { data: { frame: f.n, against: 'preview', pass: res.pass, checked: res.checked, ...(res.text ? { text: res.text.layers.map((t) => ({ id: t.id, pass: t.pass, ...(t.note ? { note: t.note } : {}) })) } : {}) } }));
         } catch (err) {
           items.push(renderErrorItem(r, err, stage));
         }
@@ -869,7 +927,7 @@ export async function evidenceCompareHook(
       if (!doc || !prepared) {
         items.push(item('warn', 'EVIDENCE_COMPARE_SKIPPED', stage, 'the AE frames were not compared with the Figma export: no build snapshot (or its projection failed), so there are no layer rects'));
       } else {
-        const cmp: CompareFlags = { threshold: 0.1, engine: 'pixelmatch', resample: false, ...(opts.figma.cmp ?? {}) };
+        const cmp: CompareFlags = { threshold: 0.1, engine: 'pixelmatch', resample: false, ...(opts.textPixels ? { textPixels: true } : {}), ...(opts.figma.cmp ?? {}) };
         const want = opts.figma.frame === 'last' ? compareFrameOf({ ...cmp, compareFrame: 'last' }, prepared.lottie) : (opts.figma.frame ?? 0);
         const f = frames.find((x) => x.n === want);
         if (!f) {
@@ -881,7 +939,7 @@ export async function evidenceCompareHook(
             items.push(...got.items.map((i) => ({ ...i, message: `frame ${f.n} against Figma: ${i.message}` })));
             if (got.result) {
               index.push({ frame: f.n, against: 'figma', pass: got.result.pass, ...(got.result.checked ? { checked: got.result.checked } : {}), compare: rel(path.join(outDir, 'compare.json')) });
-              items.push(item('info', 'EVIDENCE_FRAME_COMPARED', stage, `frame ${f.n}: ${got.result.pass ? 'matches' : 'differs from'} the Figma export (${summary(got.result)})`, { data: { frame: f.n, against: 'figma', pass: got.result.pass, checked: got.result.checked } }));
+              items.push(item('info', 'EVIDENCE_FRAME_COMPARED', stage, `frame ${f.n}: ${got.result.pass ? 'matches' : 'differs from'} the Figma export (${summary(got.result)})`, { data: { frame: f.n, against: 'figma', pass: got.result.pass, checked: got.result.checked, ...(got.result.text ? { text: got.result.text.layers.map((t) => ({ id: t.id, pass: t.pass, ...(t.note ? { note: t.note } : {}) })) } : {}) } }));
             }
           } catch (err) {
             items.push(err instanceof CliError ? item('error', err.code, stage, err.message) : renderErrorItem(r, err, stage));
@@ -908,7 +966,7 @@ export function figmaCompareSync(
   const fit = cmp.resample ? { k: 1 } : referenceFit(ref, doc, prepared.lottie.w, prepared.lottie.h);
   if (fit.crop) {
     ref = cropPngBytes(r, ref, fit.crop);
-    items.push(item('info', 'COMPARE_REFERENCE_CROPPED', stage, `the reference covers the frame's render bounds; the frame was cut out at ${fit.crop.x}, ${fit.crop.y} (${fit.crop.width} x ${fit.crop.height})`, { data: fit.crop }));
+    items.push(croppedItem(fit.crop, stage));
   }
   if (fit.k > 1) throw new CliError(CLI_CODES.usage, `the Figma reference is ${fit.k}x the comp, but an After Effects frame is comp-sized and cannot be rendered again; pass the 1x export, or --resample to box-filter the AE frame up (recorded as resampled)`);
   const sources: RectSources = { substituted: prepared.substituted, ...(args.substitutedLayers && args.substitutedLayers.size ? { maskLayers: new Map([...args.substitutedLayers].map((id) => [id, 'FONT_SUBSTITUTED'])) } : {}) };
@@ -924,6 +982,7 @@ export function figmaCompareSync(
     background: cmp.referenceBg ?? compBackground(doc),
     leaves,
     matte: { candidate: compBackground(doc) },
+    ...(cmp.textPixels ? { textPixels: true } : {}),
   });
   items.push(...r.compareReport(result, stage));
   return { result, items };

@@ -115,13 +115,13 @@ export async function startBrowser(
   try {
     browser = await launcher.launch({ executablePath: exe, headless: true, pipe: true, userDataDir, args: BROWSER_ARGS, timeout, protocolTimeout: 60000 });
   } catch (err) {
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeProfile(userDataDir);
     throw new RenderError('RENDER_BACKEND_FAILED', `the browser at ${exe} did not start within ${timeout} ms: ${err instanceof Error ? err.message : String(err)}; ${POLICY_HINT}`, { backend: 'browser', executable: exe });
   }
   const { width, height } = outputSize(doc, opts.scale);
   const close = async (): Promise<void> => {
     await browser.close().catch(() => undefined);
-    rmSync(userDataDir, { recursive: true, force: true });
+    removeProfile(userDataDir);
   };
   let page: PptrPage;
   try {
@@ -153,4 +153,17 @@ export async function startBrowser(
     }
   }
   return { engine: `lottie-web ${LOTTIE_WEB_VERSION} svg (${path.basename(exe)})`, width, height, frames: frames() };
+}
+
+/**
+ * Removes the throwaway Chrome profile. On Windows Chrome's helper processes hold files in it for a moment after
+ * browser.close() resolves (EBUSY, EPERM), so the removal retries, and a profile that still cannot be removed is left in
+ * the temp folder rather than failing a render that already succeeded.
+ */
+function removeProfile(dir: string): void {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  } catch {
+    // a leftover temp profile is harmless
+  }
 }

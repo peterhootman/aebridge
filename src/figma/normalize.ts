@@ -172,9 +172,12 @@ function normalizeRest(payload: Record<string, unknown>, opts: NormalizeOptions,
         }
       }
       for (const p of [...(node.fills ?? []), ...(node.strokes ?? [])]) if (isRecord(p) && typeof p.imageRef === 'string') imageRefs.add(p.imageRef);
-      if (node.type === 'INSTANCE' && typeof node.componentId === 'string' && node.componentSetId === undefined) {
+      if (node.type === 'INSTANCE' && typeof node.componentId === 'string') {
         const c = components[node.componentId];
-        if (c && typeof c['componentSetId'] === 'string') node.componentSetId = c['componentSetId'];
+        if (node.componentSetId === undefined && c && typeof c['componentSetId'] === 'string') node.componentSetId = c['componentSetId'];
+        // the main component's name from the REST components map, for a shared component comp whose COMPONENT node is
+        // not in the scene (10.3); the importer keeps it in origin.figma.unknownFields.componentName
+        if (c && typeof c['name'] === 'string' && c['name'] !== '' && node['componentName'] === undefined) node['componentName'] = c['name'];
       }
       if (node.style && Array.isArray(node.style.fills)) for (const p of node.style.fills) if (typeof p.imageRef === 'string') imageRefs.add(p.imageRef);
       computeMaskSets(node);
@@ -581,6 +584,24 @@ function geom(list: DumpNode['fillGeometry']): FGeometry[] | undefined {
   return list.filter((g) => isRecord(g) && typeof g.data === 'string').map((g) => ({ path: g.data, windingRule: g.windingRule }));
 }
 
+/**
+ * A dump node's vectorPaths with the open, stroke-only subpaths put back: the extractor parks `windingRule: 'NONE'`
+ * entries in `unknown.vectorPathsNone` as `{ index, data }` (the dump schema's enum lacks NONE), and the VECTOR
+ * reconciliation of section 9.2 needs exactly those subpaths, so each returns at its original position with winding NONE.
+ */
+function vectorPathsOf(n: DumpNode): FGeometry[] | undefined {
+  const list = geom(n.vectorPaths);
+  const parked = n.unknown?.['vectorPathsNone'];
+  if (!Array.isArray(parked) || parked.length === 0) return list;
+  const out = [...(list ?? [])];
+  const entries = parked
+    .filter((e): e is { index?: unknown; data: string } => isRecord(e) && typeof e['data'] === 'string')
+    .map((e) => ({ index: typeof e.index === 'number' && Number.isInteger(e.index) && e.index >= 0 ? e.index : Number.MAX_SAFE_INTEGER, g: { path: e.data, windingRule: 'NONE' } }))
+    .sort((a, b) => a.index - b.index);
+  for (const e of entries) out.splice(Math.min(e.index, out.length), 0, e.g);
+  return out.length > 0 ? out : list;
+}
+
 /** A Plugin API paint to the REST shape. */
 export function translatePaint(p: unknown): FPaint | null {
   if (!isRecord(p) || typeof p['type'] !== 'string') return null;
@@ -733,7 +754,7 @@ function translateDumpNode(n: DumpNode, imgDir: string | null, report: ReportIte
   if (fg) node.fillGeometry = fg;
   const sg = geom(n.strokeGeometry);
   if (sg) node.strokeGeometry = sg;
-  const vp = geom(n.vectorPaths);
+  const vp = vectorPathsOf(n);
   if (vp) node.aebVectorPaths = vp;
   if (n.geometryError !== undefined) node.aebGeometryError = n.geometryError; // importFigma reports it on the layer
   const fills = paints(n.fills);

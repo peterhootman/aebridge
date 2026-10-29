@@ -70,6 +70,7 @@ export interface BuildOptions {
   channel?: 'auto' | 'file' | 'folders';
   anyProject?: boolean;
   frames?: number[]; // evidence frames of comps[0]; default 0 and the last frame
+  finalAlert?: boolean; // AEB_MANIFEST.options.finalAlert (default false)
   exportScope?: 'full' | 'delta';
   exportFull?: boolean;
   exportChannel?: 'file' | 'folders' | 'pages';
@@ -513,6 +514,7 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
       channel: opts.channel ?? 'auto',
       anyProject: opts.anyProject ?? false,
       frames,
+      finalAlert: opts.finalAlert ?? false,
     },
     calibration: calibrationEntries(),
   };

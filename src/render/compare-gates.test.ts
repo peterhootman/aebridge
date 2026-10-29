@@ -1,6 +1,6 @@
 // The geometric gates and the unmeasured state of compare() (12.7, fix round 2): a 1 px shift fails, anti-aliasing
 // jitter under half a pixel passes, a symmetric grow or shrink by 1.5 px fails on the ink span, text leaves use the
-// looser text gates, unmeasured leaves and fully masked layers are pass null (never a silent pass) and listed by
+// D1 text gates in CompareResult.text, unmeasured leaves and fully masked layers are pass null (never a silent pass) and listed by
 // COMPARE_UNCHECKED, a mask keeps its holes scored, a matted frame is unmatted, and an ungated leaf never fails.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -54,9 +54,11 @@ test('a symmetric grow or shrink by 1.5 px fails on the ink span, though the cen
   assert.equal(geo(run(rectScene(28, 18, 72, 52))).pass, false);
 });
 
-test('a text leaf is held to the text gates: 0.8 px passes for text and fails for a shape', () => {
-  const moved = rectScene(30.8, 20, 70.8, 50);
-  assert.equal(geo(run(moved, { text: true })).pass, true);
+test('a text leaf is judged in CompareResult.text with the D1 gates, not in geometry: 0.6 px passes for text and fails for a shape', () => {
+  const moved = rectScene(30.6, 20, 70.6, 50);
+  const t = run(moved, { text: true });
+  assert.equal((t.geometry ?? []).length, 0);
+  assert.equal(t.text?.layers[0]?.pass, true, JSON.stringify(t.text));
   assert.equal(geo(run(moved)).pass, false);
 });
 

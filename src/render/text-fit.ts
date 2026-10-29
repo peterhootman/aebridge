@@ -34,11 +34,11 @@ function boxTexts(doc: LottieDoc): { layer: Rec; ln: string; docs: Rec[] }[] {
   return out;
 }
 
-/** Number of separate ink bands (rows with alpha) in an RGBA buffer. */
-function inkBands(px: Uint8Array, w: number, h: number): number {
-  let bands = 0;
-  let inBand = false;
-  let gap = 0;
+/** The vertical centre of every separate ink band (rows with alpha, gaps up to 2 px joined) in an RGBA buffer. */
+function inkBands(px: Uint8Array, w: number, h: number): number[] {
+  const centres: number[] = [];
+  let top = -1;
+  let bottom = -1;
   for (let y = 0; y < h; y++) {
     let ink = false;
     for (let x = 0; x < w; x++) {
@@ -47,16 +47,34 @@ function inkBands(px: Uint8Array, w: number, h: number): number {
         break;
       }
     }
-    if (ink) {
-      if (!inBand && (bands === 0 || gap > 2)) bands++;
-      inBand = true;
-      gap = 0;
-    } else {
-      gap++;
-      inBand = false;
+    if (!ink) continue;
+    if (top >= 0 && y - bottom > 3) {
+      centres.push((top + bottom) / 2);
+      top = -1;
     }
+    if (top < 0) top = y;
+    bottom = y;
   }
-  return bands;
+  if (top >= 0) centres.push((top + bottom) / 2);
+  return centres;
+}
+
+/**
+ * The composed line count of a probe drawn at leading `lh`: lines sit `lh` apart, so the first and last ink bands give
+ * the lines between them, a blank line (an empty paragraph, which draws no ink) included, and a glyph whose parts are
+ * separate bands (an accent above a capital) is not counted twice. Leading and trailing blank paragraphs draw nothing,
+ * so they are counted from the text. A text with no ink at all counts its paragraphs.
+ */
+export function composedLines(centres: readonly number[], lh: number, text: string): number {
+  const paragraphs = text.split(/\r\n|\r|\n|\u0003/);
+  const blank = (p: string): boolean => p.trim() === '';
+  if (centres.length === 0) return paragraphs.length;
+  let lead = 0;
+  while (lead < paragraphs.length && blank(paragraphs[lead] as string)) lead++;
+  let trail = 0;
+  while (trail < paragraphs.length - lead && blank(paragraphs[paragraphs.length - 1 - trail] as string)) trail++;
+  const span = Math.round(((centres[centres.length - 1] as number) - (centres[0] as number)) / lh) + 1;
+  return lead + span + trail;
 }
 
 /**
@@ -100,7 +118,7 @@ export async function fitBoxText(doc: LottieDoc, predicted: ReadonlyMap<string, 
         const surface = createRasterSurface(ck, w, h);
         try {
           renderAnimationFrame(ck, surface, anim, 0);
-          return inkBands(surface.pixelsView(), surface.width, surface.height);
+          return composedLines(inkBands(surface.pixelsView(), surface.width, surface.height), lh, typeof s['t'] === 'string' ? (s['t'] as string) : '');
         } finally {
           surface.dispose();
           anim.delete();

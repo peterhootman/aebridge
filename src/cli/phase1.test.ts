@@ -10,7 +10,7 @@ import { validate, type AeirProject, type CompareResult, type ReportItem, type R
 import { parseDuration, frameList } from './files.ts';
 import { extractorPresent } from './figma.ts';
 import { pngSize } from './import.ts';
-import { ROOT, run, tempDir } from './test-util.ts';
+import { ROOT, run, tempDir, UNDICI_SKIP } from './test-util.ts';
 
 const SVG = path.join(ROOT, 'test', 'fixtures', 'svg', 'figma', 'lineargrad.svg');
 const LOTTIE = path.join(ROOT, 'test', 'fixtures', 'lottie', 'minimal.json');
@@ -18,7 +18,8 @@ const REST = path.join(ROOT, 'test', 'fixtures', 'figma', 'rest', 'fluid_canvas.
 const MCP_ROOT = path.join(ROOT, 'test', 'fixtures', 'figma', 'mcp', 'root');
 const MCP_GRID_PLAN = path.join(ROOT, 'test', 'fixtures', 'figma', 'mcp', 'feature-grid', 'plan.json');
 
-const env = (dir: string): Record<string, string> => ({ HOME: path.join(dir, 'home') });
+// USERPROFILE too: on Windows aebHome reads USERPROFILE, not HOME, and the ledger would land in the runner's real profile
+const env = (dir: string): Record<string, string> => ({ HOME: path.join(dir, 'home'), USERPROFILE: path.join(dir, 'home') });
 const json = <T>(s: string): T => JSON.parse(s) as T;
 const readItems = (file: string): ReportItem[] => json<ReportItem[]>(readFileSync(file, 'utf8'));
 
@@ -360,6 +361,12 @@ test('aeb figma ledger records MCP calls and prints the month; aeb figma fetch n
   }
 
   const f = await run(['figma', 'fetch', 'AbCdEfGhIjKlMnOp', '--nodes', '1:2', '--json'], dir, env(dir));
+  if (UNDICI_SKIP) {
+    // decision D3: below Node 22.19 the REST commands refuse before reading the token
+    assert.equal(f.code, 2);
+    assert.match(f.stderr, /NODE_TOO_OLD/);
+    return;
+  }
   assert.equal(f.code, 1);
   assert.equal(json<{ error: { code: string } }>(f.stdout).error.code, 'FIGMA_TOKEN');
   const dry = await run(['figma', 'fetch', 'AbCdEfGhIjKlMnOp', '--nodes', '1:2', '--dry-run', '--json'], dir, env(dir));

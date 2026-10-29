@@ -203,6 +203,9 @@ var init_matchnames = __esm({
         { mn: "ADBE Gaussian Blur 2-0001", name: "Blurriness", kind: "property", container: "effectParam", parent: ["ADBE Gaussian Blur 2"], type: "OneD", arity: 1, dims: 1, range: [0, 3e4], default: 25, minVersion: "13.8", versionEvidence: "verified: scripting guide changelog, new Gaussian Blur effect in 13.8", keyable: true, holdOnly: false, indexed: false, calibration: { key: "effects.blurMultiplier", appliedBy: "importer", note: "Figma LAYER_BLUR radius times the multiplier (AEUX x4); a bgblur helper layer uses effects.bgBlurMultiplier (AEUX x2) instead; P10 measures both" }, evidence: "measured", source: "probes/ae-26.5-macos/results/matchname-tables.md#ADBE Gaussian Blur 2", ir: "/effects/{i}/blurriness" },
         { mn: "ADBE Gaussian Blur 2-0002", name: "Blur Dimensions", kind: "property", container: "effectParam", parent: ["ADBE Gaussian Blur 2"], type: "OneD", arity: 1, dims: 1, range: [1, 3], default: 1, minVersion: "13.8", versionEvidence: "verified: scripting guide changelog, new Gaussian Blur effect in 13.8", keyable: true, holdOnly: false, indexed: false, calibration: null, evidence: "measured", source: "probes/ae-26.5-macos/results/matchname-tables.md#ADBE Gaussian Blur 2", ir: "/effects/{i}/dimensions", note: "1 horizontal and vertical, 2 horizontal, 3 vertical (UI order, likely)" },
         { mn: "ADBE Gaussian Blur 2-0003", name: "Repeat Edge Pixels", kind: "property", container: "effectParam", parent: ["ADBE Gaussian Blur 2"], type: "OneD", arity: 1, dims: 1, range: [0, 1], default: 1, minVersion: "13.8", versionEvidence: "verified: scripting guide changelog, new Gaussian Blur effect in 13.8", keyable: true, holdOnly: false, indexed: false, calibration: null, evidence: "measured", source: "probes/ae-26.5-macos/results/matchname-tables.md#ADBE Gaussian Blur 2", ir: "/effects/{i}/repeatEdge", note: "Repeat Edge Pixels; the importer sets 1" },
+        { mn: "ADBE Gaussian Blur", name: "Gaussian Blur (Legacy)", kind: "group", container: "effect", parent: ["ADBE Effect Parade"], type: null, arity: 0, dims: 0, range: null, default: null, minVersion: "7.0", versionEvidence: "likely: Gaussian Blur (Legacy), in AE since the CS-era API; present on 26.5 (p14, p15), floor not individually verified", keyable: false, holdOnly: false, indexed: false, calibration: null, evidence: "measured", source: "probes/ae-26.5-macos/REPORT.md#14", ir: null, note: "the background-blur adjustment helper carries it as a raw effect (shared/bgblur.ts): no Repeat Edge Pixels, no alpha deficit, a clean Gaussian (sigma 0.381 x blurriness + 0.48), measured p14 and p15" },
+        { mn: "ADBE Gaussian Blur-0001", name: "Blurriness", kind: "property", container: "effectParam", parent: ["ADBE Gaussian Blur"], type: "OneD", arity: 1, dims: 1, range: null, default: null, minVersion: "7.0", versionEvidence: "likely: Gaussian Blur (Legacy), in AE since the CS-era API; present on 26.5 (p14, p15), floor not individually verified", keyable: true, holdOnly: false, indexed: false, calibration: { key: "effects.bgBlurMultiplier", appliedBy: "importer", note: "Figma BACKGROUND_BLUR radius times the multiplier (1.03 measured p15 on 26.5)" }, evidence: "measured", source: "probes/ae-26.5-macos/REPORT.md#14", ir: null },
+        { mn: "ADBE Gaussian Blur-0002", name: "Blur Dimensions", kind: "property", container: "effectParam", parent: ["ADBE Gaussian Blur"], type: "OneD", arity: 1, dims: 1, range: null, default: 1, minVersion: "7.0", versionEvidence: "likely: Gaussian Blur (Legacy), in AE since the CS-era API; present on 26.5 (p14, p15), floor not individually verified", keyable: true, holdOnly: false, indexed: false, calibration: null, evidence: "measured", source: "probes/ae-26.5-macos/REPORT.md#14", ir: null, note: "1 horizontal and vertical (read back 1 after a write of 1, p15)" },
         { mn: "ADBE Fill", name: "Fill", kind: "group", container: "effect", parent: ["ADBE Effect Parade"], type: null, arity: 0, dims: 0, range: null, default: null, minVersion: "7.0", versionEvidence: "likely: present since the CS-era API; floor not individually verified", keyable: false, holdOnly: false, indexed: false, calibration: null, evidence: "measured", source: "probes/ae-26.5-macos/results/matchname-tables.md#ADBE Fill", ir: null, note: "IR effect kind fill" },
         { mn: "ADBE Fill-0001", name: "Fill Mask", kind: "property", container: "effectParam", parent: ["ADBE Fill"], type: "MaskIndex", arity: 0, dims: 1, range: null, default: 0, minVersion: "7.0", versionEvidence: "likely: present since the CS-era API; floor not individually verified", keyable: false, holdOnly: false, indexed: false, calibration: null, evidence: "measured", source: "probes/ae-26.5-macos/results/matchname-tables.md#ADBE Fill", ir: null },
         { mn: "ADBE Fill-0007", name: "All Masks", kind: "property", container: "effectParam", parent: ["ADBE Fill"], type: "OneD", arity: 1, dims: 1, range: [0, 1], default: 0, minVersion: "7.0", versionEvidence: "likely: present since the CS-era API; floor not individually verified", keyable: true, holdOnly: false, indexed: false, calibration: null, evidence: "measured", source: "probes/ae-26.5-macos/results/matchname-tables.md#ADBE Fill", ir: null },
@@ -256,7 +259,7 @@ var init_matchnames = __esm({
         { mn: "ADBE Tile-0006", name: "Mirror Edges", kind: "property", container: "effectParam", parent: ["ADBE Tile"], type: "OneD", arity: 1, dims: 1, range: [0, 1], default: 0, minVersion: "7.0", versionEvidence: "likely: present since the CS-era API; floor not individually verified", keyable: true, holdOnly: false, indexed: false, calibration: null, evidence: "measured", source: "probes/ae-26.5-macos/results/matchname-tables.md#ADBE Tile", ir: null },
         { mn: "ADBE Tile-0007", name: "Phase", kind: "property", container: "effectParam", parent: ["ADBE Tile"], type: "OneD", arity: 1, dims: 1, range: null, default: 0, minVersion: "7.0", versionEvidence: "likely: present since the CS-era API; floor not individually verified", keyable: true, holdOnly: false, indexed: false, calibration: null, evidence: "measured", source: "probes/ae-26.5-macos/results/matchname-tables.md#ADBE Tile", ir: null },
         { mn: "ADBE Tile-0008", name: "Horizontal Phase Shift", kind: "property", container: "effectParam", parent: ["ADBE Tile"], type: "OneD", arity: 1, dims: 1, range: [0, 1], default: 0, minVersion: "7.0", versionEvidence: "likely: present since the CS-era API; floor not individually verified", keyable: true, holdOnly: false, indexed: false, calibration: null, evidence: "measured", source: "probes/ae-26.5-macos/results/matchname-tables.md#ADBE Tile", ir: null },
-        { mn: "ADBE Effect Built In Params", name: "Compositing Options", kind: "group", container: "effectParam", parent: ["ADBE Drop Shadow", "ADBE Gaussian Blur 2", "ADBE Fill", "ADBE Set Matte3", "ADBE Tint", "ADBE Ramp", "ADBE 4ColorGradient", "ADBE Tile"], type: null, arity: 0, dims: 0, range: null, default: null, minVersion: "13.0", versionEvidence: "likely: effect Compositing Options arrived in CC 2014 (13.0)", keyable: false, holdOnly: false, indexed: false, calibration: null, evidence: "measured", source: "probes/ae-26.5-macos/results/matchname-tables.md#ADBE Drop Shadow", ir: null },
+        { mn: "ADBE Effect Built In Params", name: "Compositing Options", kind: "group", container: "effectParam", parent: ["ADBE Drop Shadow", "ADBE Gaussian Blur 2", "ADBE Gaussian Blur", "ADBE Fill", "ADBE Set Matte3", "ADBE Tint", "ADBE Ramp", "ADBE 4ColorGradient", "ADBE Tile"], type: null, arity: 0, dims: 0, range: null, default: null, minVersion: "13.0", versionEvidence: "likely: effect Compositing Options arrived in CC 2014 (13.0)", keyable: false, holdOnly: false, indexed: false, calibration: null, evidence: "measured", source: "probes/ae-26.5-macos/results/matchname-tables.md#ADBE Drop Shadow", ir: null },
         { mn: "ADBE Effect Mask Parade", name: "Masks", kind: "group", container: "effectBuiltIn", parent: ["ADBE Effect Built In Params"], type: null, arity: 0, dims: 0, range: null, default: null, minVersion: "13.0", versionEvidence: "likely: effect Compositing Options arrived in CC 2014 (13.0)", keyable: false, holdOnly: false, indexed: true, calibration: null, evidence: "measured", source: "probes/ae-26.5-macos/results/matchname-tables.md#ADBE Drop Shadow", ir: null },
         { mn: "ADBE Effect Mask Opacity", name: "Effect Opacity", kind: "property", container: "effectBuiltIn", parent: ["ADBE Effect Built In Params"], type: "OneD", arity: 1, dims: 1, range: [0, 100], default: 100, minVersion: "13.0", versionEvidence: "likely: effect Compositing Options arrived in CC 2014 (13.0)", keyable: true, holdOnly: false, indexed: false, calibration: null, evidence: "measured", source: "probes/ae-26.5-macos/results/matchname-tables.md#ADBE Drop Shadow", ir: null },
         { mn: "ADBE Force CPU GPU", name: "GPU Rendering", kind: "property", container: "effectBuiltIn", parent: ["ADBE Effect Built In Params"], type: "OneD", arity: 1, dims: 1, range: [1, 3], default: 1, minVersion: "13.8", versionEvidence: "likely: GPU effect rendering arrived in 13.8 (scripting guide changelog)", keyable: false, holdOnly: false, indexed: false, calibration: null, evidence: "measured", source: "probes/ae-26.5-macos/results/matchname-tables.md#ADBE Drop Shadow", ir: null },
@@ -14629,6 +14632,47 @@ var init_schema = __esm({
                 "reason",
                 "target"
               ]
+            },
+            {
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                kind: {
+                  type: "string",
+                  const: "rootCorners"
+                },
+                params: {
+                  type: "object",
+                  properties: {
+                    path: {
+                      $ref: "#/$defs/BezierPath"
+                    },
+                    bg: {
+                      type: "string"
+                    }
+                  },
+                  required: [
+                    "path"
+                  ],
+                  additionalProperties: false
+                },
+                id: {
+                  type: "string"
+                },
+                target: {
+                  type: "string"
+                },
+                reason: {
+                  type: "string"
+                }
+              },
+              required: [
+                "id",
+                "kind",
+                "params",
+                "reason",
+                "target"
+              ]
             }
           ]
         },
@@ -15470,7 +15514,7 @@ var init_run_schema = __esm({
               }
             },
             layers: {
-              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-60075-60624-src_ir_types.ts-60055-60628-src_ir_types.ts-59903-60629-src_ir_types.ts-59421-62272-src_ir_types.ts-0-65483%3E"
+              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-60725-61274-src_ir_types.ts-60705-61278-src_ir_types.ts-60553-61279-src_ir_types.ts-60071-62922-src_ir_types.ts-0-68224%3E"
             },
             warnings: {
               type: "array",
@@ -15784,7 +15828,7 @@ var init_run_schema = __esm({
           ],
           additionalProperties: false
         },
-        "Record<string,structure-src_ir_types.ts-60075-60624-src_ir_types.ts-60055-60628-src_ir_types.ts-59903-60629-src_ir_types.ts-59421-62272-src_ir_types.ts-0-65483>": {
+        "Record<string,structure-src_ir_types.ts-60725-61274-src_ir_types.ts-60705-61278-src_ir_types.ts-60553-61279-src_ir_types.ts-60071-62922-src_ir_types.ts-0-68224>": {
           type: "object",
           additionalProperties: {
             type: "object",
@@ -16051,9 +16095,19 @@ var init_calibration = __esm({
         "effects.fillOpacityScale@default": { value: 1, tag: "default", note: "ADBE Fill-0005 range is 0..1" },
         "effects.fillOpacityScale@26.5-mac": { value: 1, tag: "measured", basis: "run", probe: "p06", source: "matchname-tables.md#ADBE Fill: Opacity OneD default 1, min 0, max 1" },
         "effects.blurMultiplier@default": { value: 4, tag: "default", note: "AEUX host.ts 1719: Gaussian Blur 2-0001 = Figma LAYER_BLUR radius x 4 (times the comp scale); P10 measures it; every blur carries CALIBRATION_DEFAULT until then" },
-        "effects.bgBlurMultiplier@default": { value: 2, tag: "default", note: "AEUX host.ts 1754: the background-blur adjustment duplicate gets Figma BACKGROUND_BLUR radius x 2; P10 measures it" },
+        "effects.bgBlurMultiplier@default": { value: 2, tag: "default", note: "AEUX host.ts 1754: the background-blur adjustment duplicate gets Figma BACKGROUND_BLUR radius x 2 (for Gaussian Blur 2); the bridge now builds Gaussian Blur (Legacy), measured 1.03 on 26.5-mac (p15)" },
         "effects.shadowSoftnessMultiplier@default": { value: 1, tag: "default", note: "AEUX host.ts 1702: Drop Shadow-0005 Softness = Figma shadow radius x 1 (times the comp scale and layer scale factor); P10 measures it" },
+        "effects.blurMultiplier@26.5-mac": { value: 1.53, tag: "measured", basis: "run", probe: "p13_blur_shadow (P10)", source: "results/26.5-mac/p13_fit.json multipliers effects.blurMultiplier: Figma layer blur r2, r4, r8, r16, r32 (sigma 0.425 x radius, fixture 55:5..55:9) against Gaussian Blur 2 on a shape layer, Repeat Edge Pixels off, blurriness 2..64: 1.669, 1.550, 1.534, 1.523, 1.530 (median 1.534; r2 sits on the curve's non-linear foot)" },
+        "effects.aeBlurSigmaFactor@default": { value: 0.2625, tag: "default", note: "AE Gaussian Blur 2 sigma per unit of blurriness from the Phase 1 UI Card glow edge fit (docs/research/ae-26.5-phase1-measurements.md M3); used for the layer-blur margin and the compare" },
+        "effects.aeBlurSigmaFactor@26.5-mac": { value: 0.2805, tag: "measured", basis: "run", probe: "p13_blur_shadow (P10)", source: "results/26.5-mac/p13_fit.json curves.gaussianBlur: an 80 px square, Gaussian Blur 2 with Repeat Edge Pixels off, blurriness 2..64, pixel-integrated Gaussian fits rms under 0.0015; sigma 0.384 at 2, 2.219 at 8, 4.457 at 16, 8.972 at 32, 17.934 at 64 (slope 0.2805)" },
+        "effects.bgBlurMultiplier@26.5-mac": { value: 1.03, tag: "measured", basis: "run", probe: "p15_bgblur_kernel (P10, M5)", source: "REPORT.md#14: the background blur is Gaussian Blur (Legacy) through the masked adjustment layer (shared/bgblur.ts); its sigma is 0.381 x blurriness + 0.48 (blurriness 4..48, Gaussian fit rms 0.4 to 1.1 levels); Figma BACKGROUND_BLUR r12 (55:25) has sigma 5.18, so blurriness 12.35 (1.03 x radius); blurriness 12 reproduces the Figma panel within rms 0.71 levels; the curve gives 0.98 x at r8 and 1.09 x at r32. Gaussian Blur 2 is not used: its colour channels ring through an adjustment layer (best fit rms 17.7) and Repeat Edge Pixels on leaves the M5 alpha deficit" },
+        "effects.shadowSoftnessMultiplier@26.5-mac": { value: 2.15, tag: "measured", basis: "run", probe: "p13_blur_shadow (P10)", source: "results/26.5-mac/p13_fit.json multipliers effects.shadowSoftnessMultiplier: Figma drop shadow r4, r8, r16, r24 (sigma 0.42 x radius, 55:10..55:13) against ADBE Drop Shadow softness 2..64 (sigma 0.92 at 2, 2.10 at 8, 3.52 at 16, 6.56 at 32, 12.59 at 64): 1.49, 1.89, 2.05, 2.10 (the fitter's single value is 1.9714; the AE curve has an offset and a shorter tail than a Gaussian, so one multiplier cannot hold every radius: 2.15 keeps the sigma within +0.52 px over radii 4..24 and the ink extent below the square (20% of the peak) within 0.3 px of Figma's for r8, r16, r24, where 1.97 left the r24 shadow 0.59 px narrow in sigma and 1 px short in ink and failed the 55:13 geometry gate on handoff/calibration-01, and 2.05 still failed it on calibration-02); offsets 7.96 to 8.00 for distance 8 direction 180" },
         "styles.shadowOpacityScale@default": { value: 100, tag: "default", note: "dropShadow/opacity and innerShadow/opacity written as percent (AEUX wrote alpha x 100 for the inner shadow); the style scale is unverified until P10" },
+        "styles.shadowOpacityScale@26.5-mac": { value: 100, tag: "measured", basis: "run", probe: "p13_blur_shadow (P10)", source: "results/26.5-mac/p13_fit.json multipliers styles.shadowOpacityScale: the Drop Shadow style at opacity 100, 50 and 25 peaks at 0.998, 0.504 and 0.251 (98.77 per unit of alpha against Figma's 0.497 peak; percent)" },
+        "styles.dropShadowSizeMultiplier@default": { value: 1, tag: "default", note: "layer-style Size per Figma radius; the importer builds drop shadows as the Drop Shadow effect, so no consumer reads it yet" },
+        "styles.dropShadowSizeMultiplier@26.5-mac": { value: 0.99, tag: "measured", basis: "run", probe: "p13_blur_shadow (P10)", source: "results/26.5-mac/p13_fit.json multipliers styles.dropShadowSizeMultiplier: the Drop Shadow style's sigma is 0.427 x size (size 2..48); Figma r4, r8, r16, r24: 1.040, 0.999, 0.980, 0.983" },
+        "styles.innerShadowSizeMultiplier@default": { value: 1, tag: "default", note: "Inner Shadow layer-style Size per Figma radius (src/figma/effects.ts)" },
+        "styles.innerShadowSizeMultiplier@26.5-mac": { value: 1, tag: "measured", basis: "run", probe: "p13_blur_shadow (P10)", source: "results/26.5-mac/p13_fit.json multipliers styles.innerShadowSizeMultiplier: the Inner Shadow style's sigma is 0.42 x size (size 2..24, angle 135, distance 5.657, offsets 3.94 to 4.18); Figma r8 (55:15, sigma 3.27) maps to size 8.02 (1.0023)" },
         "gradients.gradColorsSetValue@default": { value: false, tag: "default", note: "ADBE Vector Grad Colors is NO_VALUE for setValue on every known version; stops travel in a .ffx preset" },
         "gradients.gradColorsSetValue@26.5-mac": { value: false, tag: "measured", basis: "run", probe: "p02", source: "REPORT.md#2: propertyValueType NO_VALUE, canSetValue undefined, value and setValue throw, expression throws" },
         "gradients.gradColorsAddKey@default": { value: null, tag: "default", note: "whether addKey works on Grad Colors; unknown off 26.5-mac" },
@@ -17198,7 +17252,8 @@ var init_lint = __esm({
       checkLottieSafe(layer2, lp) {
         const loss = (at2, what) => this.report("loss", "IR_LOTTIE_UNSUPPORTED", at2, `layer "${layer2.name}": ${what}`);
         const lottieBlend = new Map(enums_default.blendingMode.map((row) => [row.ae, row.lottie]));
-        if (lottieBlend.get(layer2.blend) === null) loss(`${lp}/blend`, `blend mode ${layer2.blend} has no Lottie bm`);
+        const stencil = layer2.blend === "STENCIL_ALPHA" && layer2.kind === "shape";
+        if (lottieBlend.get(layer2.blend) === null && !stencil) loss(`${lp}/blend`, `blend mode ${layer2.blend} has no Lottie bm`);
         if (lottieBlend.get(layer2.blend) === void 0) loss(`${lp}/blend`, `blend mode ${layer2.blend} is not an AE BlendingMode name`);
         if (layer2.styles.length > 0) loss(`${lp}/styles`, "layer styles are not projected");
         if (layer2.extra !== void 0 && layer2.extra.length > 0) loss(`${lp}/extra`, "raw matchName trees are not projected");
@@ -18008,9 +18063,6 @@ function invert2(m) {
   const a = m[1][1] / det, b = -m[0][1] / det, c = -m[1][0] / det, d = m[0][0] / det;
   return [[a, b, -(a * m[0][2] + b * m[1][2])], [c, d, -(c * m[0][2] + d * m[1][2])]];
 }
-function fromFlat(f) {
-  return [[f[0], f[1], f[2]], [f[3], f[4], f[5]]];
-}
 function fromTransform(t) {
   const r = t.rotation * RAD;
   const cos = Math.cos(r), sin = Math.sin(r);
@@ -18426,9 +18478,7 @@ function layerExtent(doc, layer2, frame, fps) {
       return textExtent(layer2, frame);
     case "footage": {
       const [w2, h] = footageSize(doc, layer2.footage);
-      const corners = [[0, 0], [w2, 0], [w2, h], [0, h]];
-      const m = layer2.crop ? fromFlat(layer2.crop.placement) : identity();
-      return extentOfPoints(corners, m);
+      return { min: [0, 0], max: [w2, h] };
     }
     case "solid":
     case "adjustment": {
@@ -18771,12 +18821,41 @@ var init_merge_paths = __esm({
   }
 });
 
+// src/shared/bgblur.ts
+function legacyBlurSigma(blurriness) {
+  return blurriness > 0 ? 0.381 * blurriness + 0.48 : 0;
+}
+function backgroundBlurMargin(blurriness) {
+  return blurriness > 0 ? Math.ceil(3 * legacyBlurSigma(blurriness)) : 0;
+}
+function backgroundBlurEffect(blurriness, name = "Background Blur") {
+  return {
+    kind: "raw",
+    matchName: LEGACY_GAUSSIAN_BLUR,
+    name,
+    params: [
+      { matchName: `${LEGACY_GAUSSIAN_BLUR}-0001`, value: { k: blurriness } },
+      { matchName: `${LEGACY_GAUSSIAN_BLUR}-0002`, value: { k: 1 } }
+    ]
+  };
+}
+var LEGACY_GAUSSIAN_BLUR;
+var init_bgblur = __esm({
+  "src/shared/bgblur.ts"() {
+    "use strict";
+    LEGACY_GAUSSIAN_BLUR = "ADBE Gaussian Blur";
+  }
+});
+
 // src/shared/index.ts
 var shared_exports = {};
 __export(shared_exports, {
+  LEGACY_GAUSSIAN_BLUR: () => LEGACY_GAUSSIAN_BLUR,
   MERGE_MAX_POINTS: () => MERGE_MAX_POINTS,
   aeToHandles: () => aeToHandles,
   aebHome: () => aebHome,
+  backgroundBlurEffect: () => backgroundBlurEffect,
+  backgroundBlurMargin: () => backgroundBlurMargin,
   bounds: () => bounds,
   compileAe: () => compileAe,
   cubicLength: () => cubicLength,
@@ -18784,6 +18863,7 @@ __export(shared_exports, {
   fromComp: () => fromComp,
   handlesToAe: () => handlesToAe,
   layerMatrix: () => layerMatrix2,
+  legacyBlurSigma: () => legacyBlurSigma,
   mergePathShapes: () => mergePathShapes,
   mergePathShapesDetail: () => mergePathShapesDetail,
   round3: () => round3,
@@ -18804,6 +18884,7 @@ var init_shared = __esm({
     init_squircle();
     init_home();
     init_merge_paths();
+    init_bgblur();
   }
 });
 
@@ -18984,7 +19065,7 @@ var init_codes = __esm({
       { code: "MASK_HIDDEN", level: "info", print: true },
       { code: "MASK_UNUSED", level: "info", print: true },
       { code: "MASK_TYPE_ASSUMED", level: "info", print: true },
-      { code: "FRAME_CORNERS_MATTE", level: "info", print: true },
+      { code: "FRAME_CORNERS_STENCIL", level: "info", print: true },
       { code: "GROUP_GUIDE", level: "info", print: false },
       { code: "HELPER_BUNDLE", level: "info", print: false },
       { code: "GROUP_FLATTENED", level: "info", print: true },
@@ -19831,7 +19912,8 @@ function componentName(doc, tgt) {
   for (const c of doc.comps) {
     for (const l of c.layers) if (l.origin?.figma?.nodeId === id) return l.origin.figma.name ?? nodeName(l);
   }
-  return void 0;
+  const listed = tgt.origin?.figma?.unknownFields?.componentName;
+  return typeof listed === "string" && listed !== "" ? listed : void 0;
 }
 function numberCompNames(doc) {
   const order = [];
@@ -19915,6 +19997,8 @@ function applyDecision(doc, d, opts) {
       return applyGuide(doc, d);
     case "ctOff":
       return applyCtOff(doc, d);
+    case "rootCorners":
+      return applyRootCorners(doc, d);
     default: {
       const unknown = d;
       throw new PlanError("PLAN_INVALID_DECISION", `unknown plan decision kind ${String(unknown.kind)}`);
@@ -20959,12 +21043,70 @@ function applyMatte(doc, d) {
   insertAt(comp, Number.isFinite(top) ? top : 0, m);
   for (const c of consumers) c.matte = { source: m.id, type: d.params.type };
   report(doc, d, `"${name}" is one track matte (${d.params.type}) for ${consumers.length} layer(s)`, { consumers: d.params.consumers });
-  if (m.origin?.figma?.cornerClip === true) {
-    for (const l of comp.layers) {
-      if (l.id === m.id || l.matte === void 0 || l.matte.source === m.id || l.ae.guide || l.role === "matte") continue;
-      doc.report.push(planItem("loss", "FRAME_CORNERS_UNCLIPPED", l.id, `layer "${l.name}" already has a track matte, so the frame's rounded corners do not clip it`, { matte: l.matte.source }));
-    }
+}
+function applyRootCorners(doc, d) {
+  const comp = doc.comps.find((c) => c.id === d.target);
+  if (comp === void 0) throw new PlanError("PLAN_TARGET_MISSING", `plan decision rootCorners (${d.id.slice(0, 12)}) names comp ${d.target}, which is not in the document`);
+  const id = derivedId("corners", comp.id);
+  if (comp.layers.some((l) => l.id === id)) throw new PlanError("PLAN_INVALID_DECISION", `rootCorners on ${comp.id}: the corners layer ${id} already exists`);
+  const bg = d.params.bg !== void 0 ? comp.layers.find((l) => l.id === d.params.bg) : void 0;
+  if (d.params.bg !== void 0 && bg === void 0) throw new PlanError("PLAN_TARGET_MISSING", `rootCorners on ${comp.id}: the BG holder ${d.params.bg} is not in the comp`);
+  const a = [comp.width / 2, comp.height / 2];
+  const outline = { kind: "path", id: `${id}#path`, name: "Outline", enabled: true, path: { k: clone(d.params.path) }, direction: 1 };
+  const layer2 = {
+    id,
+    name: uniqueName(comp, `\u25A8 ${comp.name} corners`),
+    role: "matte",
+    inPoint: bg?.inPoint ?? 0,
+    outPoint: bg?.outPoint ?? comp.durationFrames,
+    startTime: bg?.startTime ?? 0,
+    ae: { label: LABEL.matte, shy: true, guide: false, locked: true, enabled: true },
+    blend: "STENCIL_ALPHA",
+    transform: identityTransform(a),
+    opacity: { k: 100 },
+    masks: [],
+    effects: [],
+    styles: [],
+    markers: [],
+    kind: "shape",
+    contents: [group(`${id}#group`, "Corners", [outline, whiteFill(`${id}#fill`, 1)])]
+  };
+  const figma = comp.origin?.figma;
+  if (figma !== void 0) {
+    const o = clone(figma);
+    delete o.unknownFields;
+    o.cornerClip = true;
+    layer2.origin = { figma: o };
   }
+  let at2 = 0;
+  while (at2 < comp.layers.length) {
+    const l = comp.layers[at2];
+    const holder = l.helperOf !== void 0 ? comp.layers.find((x) => x.id === l.helperOf) : void 0;
+    if (l.role !== "framestroke" || holder === void 0 || !isRootHolder(comp, holder)) break;
+    at2++;
+  }
+  insertAt(comp, at2, layer2);
+  let squared = false;
+  if (bg !== void 0 && bg.kind === "shape") {
+    const [w2, h] = nodeSize(bg);
+    bg.contents = squareOutlines(bg.contents, w2, h, [1, 0, 0, 1, 0, 0]);
+    squared = true;
+  }
+  report(doc, d, `"${comp.name}": "${layer2.name}" (Stencil Alpha) clips the whole composite to the frame's rounded corners once${squared ? "; \u25A0 BG is a plain rectangle under it" : ""}`, { layer: id, bg: d.params.bg });
+}
+function squareOutlines(items, w2, h, m) {
+  return items.map((it) => {
+    if (it.kind === "group") return { ...it, items: squareOutlines(it.items, w2, h, mul2(m, groupMatrix2(it).m)) };
+    if (it.kind === "rect") {
+      const out3 = { ...it, roundness: { k: 0 } };
+      delete out3.cornerRadii;
+      return out3;
+    }
+    if (it.kind !== "path") return it;
+    const out2 = { ...it, path: { k: transformPath(roundRectPath(0, 0, w2, h, [0, 0, 0, 0]), invert3(m)) } };
+    delete out2.squircle;
+    return out2;
+  });
 }
 function applyGuide(doc, d) {
   const { comp, index, layer: layer2 } = target(doc, d);
@@ -21041,6 +21183,7 @@ var init_planner = __esm({
     init_apply();
     init_codes();
     init_geometry();
+    init_squircle();
     init_model();
     init_util();
     ALL_KINDS = [
@@ -21059,14 +21202,15 @@ var init_planner = __esm({
       "framePaints",
       "groupOpacity",
       "skip",
-      "frameFootage"
+      "frameFootage",
+      "rootCorners"
     ];
     STAGE_KINDS = {
       import: new Set(ALL_KINDS),
       motion: /* @__PURE__ */ new Set(["precomp", "ctOff", "helperBundle", "groupOpacity"]),
       build: /* @__PURE__ */ new Set(["ctOff"])
     };
-    ONCE_PER_TARGET = /* @__PURE__ */ new Set(["precomp", "clipPrecomp", "guide", "mattePrecomp", "stroke", "crop", "flatten", "combine", "rasterize", "framePaints", "skip", "frameFootage"]);
+    ONCE_PER_TARGET = /* @__PURE__ */ new Set(["precomp", "clipPrecomp", "guide", "mattePrecomp", "stroke", "crop", "flatten", "combine", "rasterize", "framePaints", "skip", "frameFootage", "rootCorners"]);
     Planner = class {
       W;
       opts;
@@ -21112,20 +21256,47 @@ var init_planner = __esm({
       }
       // ---------------------------------------------------------------------------------------------- rounded clipping roots
       /**
-       * A clipping top-level frame with rounded corners: the importer put a `▨ <frame> corners` matte (origin.figma.cornerClip)
-       * on top of the main comp. Once every precomp decision has run the stack is final, and the matte becomes the one shared
-       * track matte of every main-comp layer the frame clips (not its paints, its frame stroke, guides, reference plates or
-       * other mattes). A layer that already has its own matte cannot take a second one: applyMatte reports it.
+       * A clipping top-level frame with rounded corners (10.2, decision D2 of the Phase 1 closeout): the frame is the main comp,
+       * so no precomp layer can carry its corner mask (10.8 is for nested frames). Once every other decision has run (the root
+       * frame stroke is split off, the stack is final), one rootCorners decision puts a `▨ <frame> corners` layer with blend
+       * STENCIL_ALPHA under the root frame stroke and makes `■ BG` a plain rectangle, so the whole composite is clipped exactly
+       * once (one anti-aliased edge, no pale fringe where two coincident edges met). The outline is the BG holder's own
+       * geometry (Figma's fillGeometry, smoothing included) and, without a shape BG, shared.squirclePath from the comp's
+       * origin radii and cornerSmoothing. A comp another layer precomposes is not a top-level frame and is skipped; a comp that
+       * already holds the corners layer (origin.figma.cornerClip) is done, so a second pass emits nothing.
        */
       planRootCorners() {
+        const nested = /* @__PURE__ */ new Set();
+        for (const c of this.W.comps) for (const l of c.layers) if (l.kind === "precomp") nested.add(l.comp);
         for (const comp of this.comps()) {
-          const corners = comp.layers.find((l) => l.origin?.figma?.cornerClip === true);
-          if (!corners) continue;
-          const sources = new Set(comp.layers.map((l) => l.matte?.source).filter((x) => typeof x === "string"));
-          const consumers = comp.layers.filter((l) => l.id !== corners.id && !l.ae.guide && l.role !== "bg" && l.role !== "framestroke" && l.role !== "reference" && l.role !== "matte" && !sources.has(l.id) && l.matte === void 0).map((l) => l.id);
-          if (consumers.length === 0) continue;
-          this.emit("matte", corners.id, "FRAME_CORNERS_MATTE", { source: corners.id, consumers, type: "ALPHA" });
+          if (nested.has(comp.id)) continue;
+          const figma = comp.origin?.figma;
+          if (figma === void 0 || figma.clipsContent !== true || !FRAME_LIKE.has(figma.type) || figma.type === "SECTION") continue;
+          const radii = figma.cornerRadii ?? [0, 0, 0, 0];
+          if (!radii.some((r) => r > 0)) continue;
+          if (comp.layers.some((l) => l.origin?.figma?.cornerClip === true)) continue;
+          if (!comp.layers.some((l) => !l.ae.guide && l.role !== "reference" && l.role !== "framestroke")) continue;
+          const bg = comp.layers.find((l) => isRootHolder(comp, l) && l.kind === "shape");
+          const params = { path: this.rootOutline(comp, bg, radii, figma.cornerSmoothing ?? 0) };
+          if (bg !== void 0) params.bg = bg.id;
+          this.emit("rootCorners", comp.id, "FRAME_CORNERS_STENCIL", params);
         }
+      }
+      /** The frame outline in comp pixels: the BG holder's single closed outline, else the squircle of the comp's origin. */
+      rootOutline(comp, bg, radii, smoothing) {
+        const r64 = (v) => Math.round(v * 1e6) / 1e6 + 0;
+        const clean3 = (p) => ({ closed: true, v: p.v.map(([x, y]) => [r64(x), r64(y)]), i: p.i.map(([x, y]) => [r64(x), r64(y)]), o: p.o.map(([x, y]) => [r64(x), r64(y)]) });
+        if (bg !== void 0) {
+          const paths = frameGeometry(bg);
+          const m = chainTo(comp, bg, void 0, 0);
+          if (paths.length === 1 && paths[0]?.closed === true && m !== null) return clean3(transformPath(paths[0], m));
+        }
+        const ps = this.W.meta.pixelScale;
+        const box = comp.origin?.figma?.absoluteBoundingBox;
+        const w2 = box ? box.width * ps : comp.width;
+        const h = box ? box.height * ps : comp.height;
+        const sq = squirclePath(w2, h, radii.map((r) => r * ps), smoothing);
+        return clean3({ closed: true, v: sq.v, i: sq.i, o: sq.o });
       }
       // ---------------------------------------------------------------------------------------------- emission
       planned(kind, target2) {
@@ -55475,9 +55646,10 @@ function normalizeRest(payload, opts, report3) {
         }
       }
       for (const p of [...node.fills ?? [], ...node.strokes ?? []]) if (isRecord3(p) && typeof p.imageRef === "string") imageRefs2.add(p.imageRef);
-      if (node.type === "INSTANCE" && typeof node.componentId === "string" && node.componentSetId === void 0) {
+      if (node.type === "INSTANCE" && typeof node.componentId === "string") {
         const c = components2[node.componentId];
-        if (c && typeof c["componentSetId"] === "string") node.componentSetId = c["componentSetId"];
+        if (node.componentSetId === void 0 && c && typeof c["componentSetId"] === "string") node.componentSetId = c["componentSetId"];
+        if (c && typeof c["name"] === "string" && c["name"] !== "" && node["componentName"] === void 0) node["componentName"] = c["name"];
       }
       if (node.style && Array.isArray(node.style.fills)) {
         for (const p of node.style.fills) if (typeof p.imageRef === "string") imageRefs2.add(p.imageRef);
@@ -55818,6 +55990,15 @@ function geom(list5) {
   if (!Array.isArray(list5)) return void 0;
   return list5.filter((g) => isRecord3(g) && typeof g.data === "string").map((g) => ({ path: g.data, windingRule: g.windingRule }));
 }
+function vectorPathsOf(n) {
+  const list5 = geom(n.vectorPaths);
+  const parked = n.unknown?.["vectorPathsNone"];
+  if (!Array.isArray(parked) || parked.length === 0) return list5;
+  const out2 = [...list5 ?? []];
+  const entries = parked.filter((e) => isRecord3(e) && typeof e["data"] === "string").map((e) => ({ index: typeof e.index === "number" && Number.isInteger(e.index) && e.index >= 0 ? e.index : Number.MAX_SAFE_INTEGER, g: { path: e.data, windingRule: "NONE" } })).sort((a, b) => a.index - b.index);
+  for (const e of entries) out2.splice(Math.min(e.index, out2.length), 0, e.g);
+  return out2.length > 0 ? out2 : list5;
+}
 function translatePaint(p) {
   if (!isRecord3(p) || typeof p["type"] !== "string") return null;
   const out2 = { ...p, type: p["type"] };
@@ -55958,7 +56139,7 @@ function translateDumpNode(n, imgDir, report3) {
   if (fg) node.fillGeometry = fg;
   const sg = geom(n.strokeGeometry);
   if (sg) node.strokeGeometry = sg;
-  const vp = geom(n.vectorPaths);
+  const vp = vectorPathsOf(n);
   if (vp) node.aebVectorPaths = vp;
   if (n.geometryError !== void 0) node.aebGeometryError = n.geometryError;
   const fills = paints(n.fills);
@@ -58066,14 +58247,6 @@ function multiplier(ctx, key) {
   }
   return value;
 }
-function aeBlurSigmaFactor() {
-  try {
-    const v = get("effects.aeBlurSigmaFactor", "26.5", "mac").value;
-    if (typeof v === "number" && v > 0) return v;
-  } catch {
-  }
-  return AE_BLUR_SIGMA_FACTOR_26_5;
-}
 function visible(e) {
   return e && e.visible !== false;
 }
@@ -58094,6 +58267,20 @@ function planEffects(ctx, cc, node, primaryId, paths, fillRule, anchor) {
     const ox = e.offset?.x ?? 0;
     const oy = e.offset?.y ?? 0;
     const radius = typeof e.radius === "number" ? e.radius : 0;
+    if (e.type === "DROP_SHADOW" && typeof e.spread === "number" && e.spread > 0) {
+      const sizeMul = multiplier(ctx, "styles.dropShadowSizeMultiplier");
+      multiplier(ctx, "styles.shadowOpacityScale");
+      const blur = radius * sizeMul * s;
+      const dilate = e.spread * s;
+      const size = blur + dilate;
+      let angle = Math.atan2(oy, -ox) * 180 / Math.PI;
+      angle = (angle % 360 + 360) % 360;
+      const spread = size > 0 ? Math.min(100, dilate / size * 100) : 0;
+      out2.styles.push({ kind: "dropShadow", color: color2, opacity: round6(alpha), angle: round6(angle), distance: round6(Math.hypot(ox, oy) * s), size: round6(size), spread: round6(spread) });
+      report2(ctx, "info", "SHADOW_SPREAD_STYLE", `node ${node.id} "${node.name}": drop shadow with spread ${e.spread} built as the Drop Shadow layer style (size ${round6(size)}, spread ${round6(spread)}%)`, primaryId, { spread: e.spread, size: round6(size), chokeMatte: round6(spread) });
+      if (e.showShadowBehindNode === false) report2(ctx, "info", "FRAME_EFFECT_APPROX", `node ${node.id} "${node.name}": showShadowBehindNode is off; AE draws the shadow behind translucent content too`, primaryId);
+      return;
+    }
     if (e.type === "DROP_SHADOW") {
       const soft = multiplier(ctx, "effects.shadowSoftnessMultiplier");
       let dir = 90 + Math.atan2(oy, ox) * 180 / Math.PI;
@@ -58107,12 +58294,12 @@ function planEffects(ctx, cc, node, primaryId, paths, fillRule, anchor) {
         distance: { k: round6(Math.hypot(ox, oy) * s) },
         softness: { k: round6(radius * soft * s) }
       });
-      if (typeof e.spread === "number" && e.spread !== 0) report2(ctx, "loss", "SHADOW_SPREAD_DROPPED", `node ${node.id} "${node.name}": drop shadow spread ${e.spread} has no equivalent on the Drop Shadow effect`, primaryId, { spread: e.spread });
+      if (typeof e.spread === "number" && e.spread !== 0) report2(ctx, "loss", "SHADOW_SPREAD_DROPPED", `node ${node.id} "${node.name}": drop shadow spread ${e.spread} (an erosion) has no equivalent on the Drop Shadow effect or style`, primaryId, { spread: e.spread });
       if (e.showShadowBehindNode === false) report2(ctx, "info", "FRAME_EFFECT_APPROX", `node ${node.id} "${node.name}": showShadowBehindNode is off; AE draws the shadow behind translucent content too`, primaryId);
       return;
     }
     if (e.type === "INNER_SHADOW") {
-      const soft = multiplier(ctx, "effects.shadowSoftnessMultiplier");
+      const soft = multiplier(ctx, "styles.innerShadowSizeMultiplier");
       multiplier(ctx, "styles.shadowOpacityScale");
       let angle = Math.atan2(oy, -ox) * 180 / Math.PI;
       angle = (angle % 360 + 360) % 360;
@@ -58132,7 +58319,8 @@ function planEffects(ctx, cc, node, primaryId, paths, fillRule, anchor) {
     }
     if (e.type === "BACKGROUND_BLUR") {
       const m = multiplier(ctx, "effects.bgBlurMultiplier");
-      const margin = Math.ceil(3 * aeBlurSigmaFactor() * radius * m * s);
+      const blurriness = round6(radius * m * s);
+      const margin = backgroundBlurMargin(blurriness);
       const w2 = Math.max(1, Math.round((node.size?.x ?? 0) * s)) + 2 * margin;
       const h = Math.max(1, Math.round((node.size?.y ?? 0) * s)) + 2 * margin;
       const fid = `solid:adjustment-${w2}x${h}`;
@@ -58146,11 +58334,11 @@ function planEffects(ctx, cc, node, primaryId, paths, fillRule, anchor) {
       layer2.parent = primaryId;
       layer2.helperOf = primaryId;
       layer2.transform = { anchor: { k: [w2 / 2, h / 2] }, scale: { k: [100, 100] }, rotation: { k: 0 }, position: { k: [anchor[0], anchor[1]] } };
-      layer2.effects = [{ kind: "gaussianBlur", name: "Gaussian Blur", blurriness: { k: round6(radius * m * s) }, dimensions: 1, repeatEdge: true }];
+      layer2.effects = [backgroundBlurEffect(blurriness, "Gaussian Blur (Legacy)")];
       const shifted = margin > 0 ? paths.map((p) => transformPath2(p, [[1, 0, margin], [0, 1, margin]])) : paths;
       const masks = insideMasks2(id, shifted, fillRule, "Region");
       if (masks) layer2.masks = masks;
-      layer2.ae.comment = `background blur ${radius}px approximated by an adjustment layer (${round6(radius * m * s)} blurriness); the backdrop is sampled ${margin} px past the node`;
+      layer2.ae.comment = `background blur ${radius}px approximated by an adjustment layer (Gaussian Blur (Legacy), ${blurriness} blurriness); the backdrop is sampled ${margin} px past the node`;
       layer2.origin = origin(ctx, node);
       out2.below.push(layer2);
       report2(ctx, "info", "BG_BLUR_ADJUSTMENT", `node ${node.id} "${node.name}": background blur ${radius} built as the adjustment layer "${layer2.name}"`, id);
@@ -58161,16 +58349,15 @@ function planEffects(ctx, cc, node, primaryId, paths, fillRule, anchor) {
   if (blurs > 1) report2(ctx, "info", "FRAME_EFFECT_APPROX", `node ${node.id} "${node.name}": ${blurs} layer blurs stacked`, primaryId);
   return out2;
 }
-var AE_BLUR_SIGMA_FACTOR_26_5;
 var init_effects = __esm({
   "src/figma/effects.ts"() {
     "use strict";
     init_calibration2();
+    init_bgblur();
     init_geometry2();
     init_ids2();
     init_import_ctx();
     init_stroke();
-    AE_BLUR_SIGMA_FACTOR_26_5 = 0.2625;
   }
 });
 
@@ -59754,11 +59941,7 @@ function buildComp(ctx, top, isMain) {
   } else {
     layers.push(...buildChildren(ctx, cc, top, null, IDENTITY3, !topVisible));
     if (FRAME_LIKE2.has(top.type)) layers.push(rootHolder(ctx, cc, top));
-    if ((top.effects ?? []).some((e) => e.visible !== false)) report2(ctx, "loss", "FRAME_EFFECT_APPROX", `frame ${top.id} "${top.name}": effects on a top-level frame are outside its comp and are not built`, comp.id);
-    const radii = top.rectangleCornerRadii ?? (typeof top.cornerRadius === "number" ? [top.cornerRadius, top.cornerRadius, top.cornerRadius, top.cornerRadius] : [0, 0, 0, 0]);
-    if (top.clipsContent === true && (radii.some((r) => r > 0) || (top.cornerSmoothing ?? 0) > 0) && (top.children ?? []).length > 0) {
-      layers.unshift(cornerMatte(ctx, cc, top));
-    }
+    reportTopEffects(ctx, top, comp.id, w2, h);
     if (typeof top.opacity === "number" && top.opacity < 1) {
       report2(ctx, "loss", "FRAME_EFFECT_APPROX", `frame ${top.id} "${top.name}": the top-level frame's opacity ${top.opacity} is not applied to its comp (the comp renders at full opacity; set the opacity on the comp's precomp layer where it is used)`, comp.id, { opacity: top.opacity });
     }
@@ -59821,20 +60004,6 @@ function buildSvgFallback(ctx, cc, node, parent, M, svgText) {
   const sizeNote = Math.abs(main2.width - w2 * ctx.s) > 0.5 || Math.abs(main2.height - h * ctx.s) > 0.5 ? `; the export is ${main2.width} x ${main2.height}, the node ${w2 * ctx.s} x ${h * ctx.s}, placed at the node's top-left` : "";
   report2(ctx, "warn", "SVG_IMPORT_FALLBACK", `node ${node.id} "${node.name}" has the type ${node.type}, which the importer cannot build; it was built from Figma's SVG export (${main2.layers.length} layer(s))${sizeNote}`, id, { type: node.type, layers: main2.layers.length });
   return { block, primary: holder };
-}
-function cornerMatte(ctx, cc, top) {
-  const id = detClId(`${ctx.scene.fileKey}|${top.id}|corners`);
-  const geo = nodeGeometry(ctx, top, id, scaleM(IDENTITY3, ctx.s), IDENTITY3, { forFrame: true });
-  const fill2 = { kind: "fill", id: `${id}#fill`, name: "Fill 1", enabled: true, color: { k: [1, 1, 1] }, opacity: { k: 100 }, fillRule: geo.fillRule };
-  const layer2 = { ...newLayerBase(cc, id, `\u25A8 ${top.name} corners`, "matte", LABEL2.matte), kind: "shape", contents: [group2(`${id}#group`, "Corners", [...geo.items, fill2])] };
-  layer2.ae.shy = true;
-  layer2.ae.locked = true;
-  const w2 = top.size?.x ?? 0;
-  const h = top.size?.y ?? 0;
-  const a = [w2 * ctx.s / 2, h * ctx.s / 2];
-  layer2.transform = { anchor: { k: r6v(a) }, scale: { k: [100, 100] }, rotation: { k: 0 }, position: { k: r6v(a) } };
-  layer2.origin = origin(ctx, top, { cornerClip: true });
-  return layer2;
 }
 function rootHolder(ctx, cc, top) {
   const id = detClId(`${ctx.scene.fileKey}|${top.id}|bg`);
@@ -60324,6 +60493,35 @@ async function runPlan(ctx, doc) {
     report2(ctx, "error", "PLAN_FAILED", `applyPlan threw${typeof code2 === "string" ? ` ${code2}` : ""}: ${err.message}; the document is left unplanned`);
     return doc;
   }
+}
+function reportTopEffects(ctx, top, compId, w2, h) {
+  const effects = (top.effects ?? []).filter((e) => e.visible !== false);
+  const outer = effects.filter((e) => e.type === "DROP_SHADOW");
+  const inner = effects.filter((e) => e.type !== "DROP_SHADOW");
+  if (outer.length > 0) {
+    const r36 = (v) => Math.round(v * 1e3) / 1e3;
+    const params = outer.map((e) => ({
+      type: e.type,
+      color: e.color ? [r36(e.color.r), r36(e.color.g), r36(e.color.b), r36(e.color.a ?? 1)] : null,
+      offset: [e.offset?.x ?? 0, e.offset?.y ?? 0],
+      radius: e.radius ?? 0,
+      spread: e.spread ?? 0,
+      blendMode: e.blendMode ?? "NORMAL",
+      showShadowBehindNode: e.showShadowBehindNode !== false
+    }));
+    const rb = renderBoundsOf(top).renderBounds;
+    const padding = rb ? { left: r36(-rb.x), top: r36(-rb.y), right: r36(rb.x + rb.width - w2), bottom: r36(rb.y + rb.height - h) } : null;
+    const desc = params.map((p) => `offset ${p.offset[0]}, ${p.offset[1]}, radius ${p.radius}, spread ${p.spread}${p.color ? `, colour ${p.color.slice(0, 3).map((c) => Math.round(c * 255)).join(", ")} at ${Math.round(p.color[3] * 100)}%` : ""}`).join("; ");
+    report2(
+      ctx,
+      "info",
+      "FRAME_EFFECT_OUTSIDE_COMP",
+      `frame ${top.id} "${top.name}": its drop shadow${outer.length > 1 ? "s" : ""} (${desc}) fall${outer.length > 1 ? "" : "s"} outside the comp, which is the frame; ${outer.length > 1 ? "they are" : "it is"} not built on the main comp${padding ? ` (the shadow pads the frame by ${padding.left}, ${padding.top}, ${padding.right}, ${padding.bottom} px left, top, right, bottom; a compare crops a Figma export that includes it to the frame)` : ""}`,
+      compId,
+      { effects: params, padding }
+    );
+  }
+  if (inner.length > 0) report2(ctx, "loss", "FRAME_EFFECT_APPROX", `frame ${top.id} "${top.name}": the top-level frame's ${inner.map((e) => e.type).join(", ")} ${inner.length > 1 ? "are" : "is"} not built (its comp is the frame, which has no layer to carry them)`, compId, { effects: inner.map((e) => e.type) });
 }
 function renderBoundsOf(top) {
   const t = top;
@@ -205310,14 +205508,15 @@ function project(doc, opts = {}) {
     imageAssetIds: /* @__PURE__ */ new Map(),
     files: {},
     compsOut: /* @__PURE__ */ new Set([root.id]),
-    compQueue: []
+    compQueue: [],
+    synthetic: /* @__PURE__ */ new Map()
   };
   if (opts.glyphs !== false) ctx.glyphs = buildGlyphs(doc, opts.fonts ?? []);
   const layers = projectLayers(ctx, root, compIndex(doc, root.id));
   const compAssets = [];
   while (ctx.compQueue.length) {
-    const comp = ctx.compQueue.shift();
-    compAssets.push({ id: comp.id, nm: comp.name, fr: comp.fps, layers: projectLayers(ctx, comp, compIndex(doc, comp.id)) });
+    const { comp, ci, offset: offset2 } = ctx.compQueue.shift();
+    compAssets.push({ id: comp.id, nm: comp.name, fr: comp.fps, layers: projectLayers(ctx, comp, ci, offset2) });
     if (comp.fps !== ctx.fr) {
       ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `comp "${comp.name}" runs at ${comp.fps} fps; Lottie plays every comp at the root ${ctx.fr} fps`, `/comps/${compIndex(doc, comp.id)}/fps`, { feature: "compFps" }));
     }
@@ -205397,7 +205596,9 @@ function blendBm(ctx, blend, at2, what) {
   ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `${what}: blend mode ${String(blend)} ${bm === null ? "has no Lottie bm" : "is not an AE BlendingMode name"}; the preview uses Normal`, at2, { feature: "blend", blend }));
   return 0;
 }
-function projectLayers(ctx, comp, ci) {
+function projectLayers(ctx, comp, ci, offset2 = 0) {
+  const split = stencilSplit(ctx, comp, ci, offset2);
+  if (split !== null) comp = split;
   const base2 = `/comps/${ci}/layers`;
   const indOf = /* @__PURE__ */ new Map();
   comp.layers.forEach((l, i2) => indOf.set(l.id, i2 + 1));
@@ -205416,7 +205617,7 @@ function projectLayers(ctx, comp, ci) {
   for (const [source, list5] of consumers) {
     const si = indexOf2.get(source);
     if (si === void 0) {
-      for (const ci2 of list5) ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `layer "${comp.layers[ci2].name}" names a matte ${source} that is not in its comp; the matte is dropped`, `${base2}/${ci2}/matte`, { feature: "matte" }));
+      for (const ci2 of list5) ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `layer "${comp.layers[ci2].name}" names a matte ${source} that is not in its comp; the matte is dropped`, `${base2}/${ci2 + offset2}/matte`, { feature: "matte" }));
       continue;
     }
     for (const c of list5) {
@@ -205424,15 +205625,16 @@ function projectLayers(ctx, comp, ci) {
       else needsCopy.set(c, source);
     }
   }
+  const ptr = (i2) => `${base2}/${i2 + offset2}`;
   const out2 = [];
   comp.layers.forEach((layer2, i2) => {
-    const at2 = `${base2}/${i2}`;
+    const at2 = ptr(i2);
     const isSource = consumers.has(layer2.id) && indexOf2.has(layer2.id);
     const consumerCopy = needsCopy.get(i2);
     if (consumerCopy !== void 0) {
       const si = indexOf2.get(consumerCopy);
       const src = comp.layers[si];
-      const copy = projectLayer(ctx, src, `${base2}/${si}`, comp, indOf, solo, true);
+      const copy = projectLayer(ctx, src, ptr(si), comp, indOf, solo, true);
       copy.ind = nextInd2++;
       copy.td = 1;
       delete copy.hd;
@@ -205528,7 +205730,8 @@ function projectLayerInner(ctx, layer2, at2, comp, indOf, solo) {
       out2.ty = LAYER_TYPE.null;
       break;
     case "precomp": {
-      const nested = ctx.doc.comps.find((c) => c.id === layer2.comp);
+      const made = ctx.synthetic.get(layer2.comp);
+      const nested = made?.comp ?? ctx.doc.comps.find((c) => c.id === layer2.comp);
       if (!nested) {
         ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `precomp layer "${layer2.name}" names comp ${layer2.comp}, which is not in the document; it is projected as a null`, `${at2}/comp`, { feature: "precomp" }));
         break;
@@ -205539,7 +205742,7 @@ function projectLayerInner(ctx, layer2, at2, comp, indOf, solo) {
       out2.h = nested.height;
       if (!ctx.compsOut.has(nested.id)) {
         ctx.compsOut.add(nested.id);
-        ctx.compQueue.push(nested);
+        ctx.compQueue.push(made ?? { comp: nested, ci: compIndex(ctx.doc, nested.id), offset: 0 });
       }
       if (layer2.timeRemap) {
         out2.tm = scalarProp(ctx, layer2.timeRemap, `${at2}/timeRemap`, 1 / ctx.fr);
@@ -205609,6 +205812,102 @@ function projectFootageLayer(ctx, layer2, out2, at2, comp) {
 function hex(c) {
   const h = (v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, "0");
   return `#${h(c[0])}${h(c[1])}${h(c[2])}`;
+}
+function stencilSplit(ctx, comp, ci, offset2) {
+  const si = comp.layers.findIndex((l) => l.blend === "STENCIL_ALPHA" && l.ae.enabled !== false && l.ae.guide !== true);
+  if (si < 0) return null;
+  const stencil = comp.layers[si];
+  const at2 = `/comps/${ci}/layers/${si + offset2}`;
+  const paths = stencil.kind === "shape" ? stencilOutline(stencil) : null;
+  if (paths === null) {
+    ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `layer "${stencil.name}" is in Stencil Alpha but is not a static filled shape the preview can turn into a mask; the preview hides it and leaves the layers below it unclipped`, `${at2}/blend`, { feature: "stencil", layer: stencil.id }));
+    return { ...comp, layers: comp.layers.map((l, i2) => i2 === si ? { ...l, blend: "NORMAL", ae: { ...l.ae, enabled: false } } : l) };
+  }
+  const above = comp.layers.slice(0, si);
+  const below = comp.layers.slice(si + 1);
+  const belowIds = new Set(below.map((l) => l.id));
+  const fps = comp.fps > 0 ? comp.fps : 30;
+  for (const [k, l] of above.entries()) {
+    if (l.parent === void 0 || !belowIds.has(l.parent)) continue;
+    let m = [[1, 0, 0], [0, 1, 0]];
+    let p = comp.layers.find((x) => x.id === l.parent);
+    const seen = /* @__PURE__ */ new Set();
+    while (p !== void 0 && !seen.has(p.id)) {
+      seen.add(p.id);
+      m = multiply(layerMatrix2(p, 0, fps), m);
+      p = p.parent !== void 0 ? comp.layers.find((x) => x.id === p?.parent) : void 0;
+    }
+    const identity2 = Math.abs(m[0][0] - 1) < 1e-9 && Math.abs(m[1][1] - 1) < 1e-9 && Math.abs(m[0][1]) < 1e-9 && Math.abs(m[1][0]) < 1e-9 && Math.abs(m[0][2]) < 1e-9 && Math.abs(m[1][2]) < 1e-9;
+    if (!identity2) {
+      ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `layer "${l.name}" sits above the Stencil Alpha layer "${stencil.name}" but its parent is below it, inside the preview's stencil precomp; the preview drops the parent link`, `/comps/${ci}/layers/${k + offset2}/parent`, { feature: "stencil", layer: l.id }));
+    }
+  }
+  const innerId = `${comp.id}#stencil-${si + offset2}`;
+  const inner = { ...comp, id: innerId, name: `${comp.name} (${stencil.name})`, layers: below, markers: [] };
+  ctx.synthetic.set(innerId, { comp: inner, ci, offset: offset2 + si + 1 });
+  const holder = {
+    id: stencil.id,
+    name: stencil.name,
+    role: stencil.role,
+    inPoint: 0,
+    outPoint: comp.durationFrames,
+    startTime: 0,
+    ae: { ...stencil.ae, enabled: true },
+    blend: "NORMAL",
+    transform: { anchor: { k: [0, 0] }, position: { k: [0, 0] }, scale: { k: [100, 100] }, rotation: { k: 0 } },
+    opacity: { k: 100 },
+    masks: paths.map((path42, k) => ({
+      id: `${stencil.id}#stencil${k}`,
+      name: `${stencil.name} ${k + 1}`,
+      mode: "ADD",
+      inverted: false,
+      path: { k: path42 },
+      opacity: maskOpacity(stencil.opacity),
+      feather: { k: [0, 0] },
+      expansion: { k: 0 }
+    })),
+    effects: [],
+    styles: [],
+    markers: [],
+    kind: "precomp",
+    comp: innerId
+  };
+  return { ...comp, layers: [...above, holder] };
+}
+function maskOpacity(o) {
+  return isKeyed3(o) ? o : { k: Math.min(firstValue2(o), 99.99) };
+}
+function stencilOutline(layer2) {
+  const t = layer2.transform;
+  const pos = "separated" in t.position ? [t.position.x, t.position.y] : [t.position];
+  if (layer2.parent !== void 0 || [t.anchor, t.scale, t.rotation, ...pos].some((a) => isKeyed3(a))) return null;
+  const out2 = [];
+  let filled = false;
+  const xf = (p, m) => {
+    const lin2 = (v) => [m[0][0] * v[0] + m[0][1] * v[1], m[1][0] * v[0] + m[1][1] * v[1]];
+    return { closed: p.closed, v: p.v.map((q) => apply2(m, q)), i: p.i.map(lin2), o: p.o.map(lin2) };
+  };
+  const visit = (items, m) => {
+    for (const it of items) {
+      if (it.enabled === false) continue;
+      if (it.kind === "group") {
+        const g = it.transform;
+        if ([g.anchor, g.position, g.scale, g.rotation, g.skew].some((a) => isKeyed3(a)) || Math.abs(firstValue2(g.skew)) > 1e-9) return false;
+        const gm = fromTransform({ anchor: firstValue2(g.anchor), position: firstValue2(g.position), scale: firstValue2(g.scale), rotation: firstValue2(g.rotation) });
+        if (!visit(it.items, multiply(m, gm))) return false;
+      } else if (it.kind === "path") {
+        if (isKeyed3(it.path)) return false;
+        out2.push(xf(firstValue2(it.path), m));
+      } else if (it.kind === "fill") {
+        filled = true;
+      } else {
+        return false;
+      }
+    }
+    return true;
+  };
+  if (!visit(layer2.contents, layerMatrix2(layer2, 0))) return null;
+  return filled && out2.length > 0 ? out2 : null;
 }
 function projectMasks(ctx, masks, at2, layerName) {
   return masks.map((m, i2) => {
@@ -206064,6 +206363,8 @@ var init_project = __esm({
   "src/lottie/project.ts"() {
     "use strict";
     init_shared();
+    init_bounds();
+    init_matrix();
     init_keys();
     init_glyphs();
     init_tables();
@@ -207156,13 +207457,13 @@ async function startBrowser(doc, opts, report3) {
   try {
     browser = await launcher.launch({ executablePath: exe, headless: true, pipe: true, userDataDir, args: BROWSER_ARGS, timeout, protocolTimeout: 6e4 });
   } catch (err) {
-    (0, import_node_fs32.rmSync)(userDataDir, { recursive: true, force: true });
+    removeProfile(userDataDir);
     throw new RenderError("RENDER_BACKEND_FAILED", `the browser at ${exe} did not start within ${timeout} ms: ${err instanceof Error ? err.message : String(err)}; ${POLICY_HINT}`, { backend: "browser", executable: exe });
   }
   const { width, height } = outputSize(doc, opts.scale);
   const close = async () => {
     await browser.close().catch(() => void 0);
-    (0, import_node_fs32.rmSync)(userDataDir, { recursive: true, force: true });
+    removeProfile(userDataDir);
   };
   let page;
   try {
@@ -207194,6 +207495,12 @@ async function startBrowser(doc, opts, report3) {
     }
   }
   return { engine: `lottie-web ${LOTTIE_WEB_VERSION} svg (${import_node_path29.default.basename(exe)})`, width, height, frames: frames2() };
+}
+function removeProfile(dir) {
+  try {
+    (0, import_node_fs32.rmSync)(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  } catch {
+  }
 }
 var import_node_fs32, import_node_os5, import_node_path29, BROWSER_ARGS, POLICY_HINT;
 var init_browser = __esm({
@@ -210166,22 +210473,32 @@ function compare(a, b, layers, masked, opts) {
     if (m.holes && m.holes.length > 0) entry.holes = m.holes.map((r) => [r.x, r.y, r.width, r.height]);
     maskedOut.push(entry);
   }
+  const scoring = new Uint8Array(ignore);
+  let text;
+  const textLeaves = (opts.leaves ?? []).filter((l) => l.text);
+  if (textLeaves.length > 0) {
+    text = {
+      gates: { bbox: TEXT_GATES.bbox, centroid: TEXT_GATES.centroid, lines: "equal", ...opts.textPixels ? { pixelsScored: true } : {} },
+      // --text-pixels keeps the passing text in the scores: the verdicts mark a throwaway copy instead
+      layers: textLeaves.map((leaf) => textVerdict(ref3, cand, ignore, opts.textPixels ? new Uint8Array(ignore.length) : scoring, leaf, scale))
+    };
+  }
   let diffRgba;
   let windowDiff;
   if (engine === "odiff") {
-    diffRgba = odiffMask(ref3, cand, ignore, threshold);
+    diffRgba = odiffMask(ref3, cand, scoring, threshold);
     const bits = new Uint8Array(w2 * h);
-    for (let i2 = 0; i2 < bits.length; i2++) bits[i2] = diffRgba[i2 * 4 + 3] > 0 && !ignore[i2] ? 1 : 0;
+    for (let i2 = 0; i2 < bits.length; i2++) bits[i2] = diffRgba[i2 * 4 + 3] > 0 && !scoring[i2] ? 1 : 0;
     windowDiff = maxWindowCount(bits, w2, h, windowSize);
   } else {
-    windowDiff = pixelmatch(refData, candData, null, w2, h, { threshold, includeAA: false, windowSize, ignoreMask: ignore });
+    windowDiff = pixelmatch(refData, candData, null, w2, h, { threshold, includeAA: false, windowSize, ignoreMask: scoring });
     diffRgba = new Uint8Array(new ArrayBuffer(w2 * h * 4));
-    pixelmatch(refData, candData, diffRgba, w2, h, { threshold, includeAA: false, diffMask: true, diffColorAlt: [255, 0, 255], ignoreMask: ignore });
+    pixelmatch(refData, candData, diffRgba, w2, h, { threshold, includeAA: false, diffMask: true, diffColorAlt: [255, 0, 255], ignoreMask: scoring });
   }
   let diffTotal = 0;
   let unmasked = 0;
   for (let i2 = 0; i2 < w2 * h; i2++) {
-    if (ignore[i2]) continue;
+    if (scoring[i2]) continue;
     unmasked++;
     if (diffRgba[i2 * 4 + 3] > 0) diffTotal++;
   }
@@ -210197,7 +210514,7 @@ function compare(a, b, layers, masked, opts) {
     for (let yy = y; yy < y + lh; yy++) {
       for (let xx = x; xx < x + lw; xx++) {
         const i2 = yy * w2 + xx;
-        if (ignore[i2]) {
+        if (scoring[i2]) {
           maskedPixels++;
           continue;
         }
@@ -210236,12 +210553,12 @@ function compare(a, b, layers, masked, opts) {
   let geometry;
   if (opts.leaves) {
     const shapeIgnore = new Uint8Array(ignore);
-    for (const t of opts.leaves.filter((l) => l.text)) {
+    for (const t of textLeaves) {
       const [x, y, tw, th] = scaleRect(t.rect, scale, w2, h);
       for (let yy = y; yy < y + th; yy++) shapeIgnore.fill(255, yy * w2 + x, yy * w2 + x + tw);
     }
-    geometry = opts.leaves.map((leaf) => {
-      const g = leafGeometry(ref3, cand, leaf.text ? ignore : shapeIgnore, leaf, scale);
+    geometry = opts.leaves.filter((l) => !l.text).map((leaf) => {
+      const g = leafGeometry(ref3, cand, shapeIgnore, leaf, scale);
       if (leaf.gate === false && g.pass !== null) return { ...g, pass: null, note: `measured, not gated: the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)${g.pass ? "" : "; it would fail the gate"}` };
       return g;
     });
@@ -210256,14 +210573,15 @@ function compare(a, b, layers, masked, opts) {
     windowDiff,
     maxWindowDiff,
     windowSize,
-    pass: windowDiff <= maxWindowDiff && scanned.every((l) => l.pass !== false) && (geometry ?? []).every((g) => g.pass !== false),
+    pass: windowDiff <= maxWindowDiff && scanned.every((l) => l.pass !== false) && (geometry ?? []).every((g) => g.pass !== false) && (text?.layers ?? []).every((t) => t.pass !== false),
     layers: scanned,
     masked: maskedOut,
     worst: scanned.filter((l) => l.ratio > 0).slice(0, 5).map((l) => l.id),
     crops: {}
   };
   if (geometry) result.geometry = geometry;
-  result.checked = { layers: scanned.filter((l) => l.pass !== null).length, leaves: (geometry ?? []).filter((g) => g.pass !== null).length };
+  if (text) result.text = text;
+  result.checked = { layers: scanned.filter((l) => l.pass !== null).length, leaves: (geometry ?? []).filter((g) => g.pass !== null).length, ...text ? { text: text.layers.filter((t) => t.pass !== null).length } : {} };
   if (opts.outDir) writeOutputs(opts.outDir, ref3, cand, diffRgba, result, scale);
   return result;
 }
@@ -210343,7 +210661,21 @@ function inkOf(img, ignore, bg, x, y, w2, h) {
       }
     }
   }
-  return { bbox: x1 > x0 ? [x0, y0, x1, y1] : null, centroid: m > 0 ? [mx / m, my / m] : null, span: dMax > 0 ? [subExtent(colMax), subExtent(rowMax)] : null };
+  const profileCentre = (profile, origin2) => {
+    let s = 0;
+    let sx = 0;
+    for (let i2 = 0; i2 < profile.length; i2++) {
+      s += profile[i2];
+      sx += profile[i2] * (origin2 + i2 + 0.5);
+    }
+    return sx / s;
+  };
+  return {
+    bbox: x1 > x0 ? [x0, y0, x1, y1] : null,
+    centroid: m > 0 ? [mx / m, my / m] : null,
+    span: dMax > 0 ? [subExtent(colMax), subExtent(rowMax)] : null,
+    footprint: dMax > 0 ? [profileCentre(colMax, x), profileCentre(rowMax, y)] : null
+  };
 }
 function leafGeometry(ref3, cand, ignore, leaf, scale) {
   const grow = 2;
@@ -210370,6 +210702,94 @@ function leafGeometry(ref3, cand, ignore, leaf, scale) {
   out2.pass = cOk && eOk && sOk;
   if (!sOk) out2.note = `ink span changed by ${spans.map((d) => r36(d)).join(", ")} px (width, height)`;
   return out2;
+}
+function inkLines(img, ignore, bg, x, y, w2, h) {
+  const rowMax = new Float64Array(h);
+  let dMax = 0;
+  for (let yy = y; yy < y + h; yy++) {
+    for (let xx = x; xx < x + w2; xx++) {
+      const i2 = yy * img.width + xx;
+      if (ignore[i2]) continue;
+      const o = i2 * 4;
+      const d = Math.max(Math.abs(img.data[o] - bg[0]), Math.abs(img.data[o + 1] - bg[1]), Math.abs(img.data[o + 2] - bg[2])) / 255;
+      if (d > rowMax[yy - y]) rowMax[yy - y] = d;
+      if (d > dMax) dMax = d;
+    }
+  }
+  if (dMax <= INK) return 0;
+  const on = Math.max(INK, LINE_ROW * dMax);
+  let lines = 0;
+  let inLine = false;
+  for (let k = 0; k < h; k++) {
+    const inked = rowMax[k] >= on;
+    if (inked && !inLine) lines++;
+    inLine = inked;
+  }
+  return lines;
+}
+function textVerdict(ref3, cand, ignore, scoring, leaf, scale) {
+  const grow = 2;
+  const [x, y, w2, h] = scaleRect({ x: leaf.rect.x - grow, y: leaf.rect.y - grow, width: leaf.rect.width + 2 * grow, height: leaf.rect.height + 2 * grow }, scale, ref3.width, ref3.height);
+  const out2 = { id: leaf.id, lines: null, bbox: null, centroid: null, pass: null, excluded: 0 };
+  if (w2 < 3 || h < 3) return { ...out2, note: "outside the frame" };
+  if (w2 * h > 0.5 * ref3.width * ref3.height) return { ...out2, note: "covers most of the frame" };
+  let open = 0;
+  for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w2; xx++) if (!ignore[yy * ref3.width + xx]) open++;
+  if (open < 0.5 * w2 * h) return { ...out2, note: "mostly masked" };
+  const bg = ringColor(ref3, x, y, w2, h);
+  const a = inkOf(ref3, ignore, bg, x, y, w2, h);
+  const b = inkOf(cand, ignore, bg, x, y, w2, h);
+  const r36 = (v) => Math.round(v * 1e3) / 1e3;
+  out2.lines = [inkLines(ref3, ignore, bg, x, y, w2, h), inkLines(cand, ignore, bg, x, y, w2, h)];
+  if (a.footprint && b.footprint) out2.centroid = [r36((b.footprint[0] - a.footprint[0]) / scale), r36((b.footprint[1] - a.footprint[1]) / scale)];
+  if (a.centroid && b.centroid) out2.massCentroid = [r36((b.centroid[0] - a.centroid[0]) / scale), r36((b.centroid[1] - a.centroid[1]) / scale)];
+  if (a.bbox && b.bbox) out2.bbox = [0, 1, 2, 3].map((k) => r36((b.bbox[k] - a.bbox[k]) / scale));
+  const why = [];
+  if (!a.bbox && !b.bbox) return { ...out2, note: "no ink in either image" };
+  if (!a.bbox || !b.bbox) why.push(a.bbox ? "the candidate draws no ink where the reference does" : "the candidate draws ink where the reference has none");
+  if (out2.bbox && !out2.bbox.every((d) => Math.abs(d) <= TEXT_GATES.bbox + 1e-9)) why.push(`ink bbox moved ${out2.bbox.join(", ")} px (left, top, right, bottom; gate ${TEXT_GATES.bbox} px)`);
+  if (out2.centroid && !out2.centroid.every((d) => Math.abs(d) <= TEXT_GATES.centroid + 1e-9)) why.push(`ink centroid moved ${out2.centroid.join(", ")} px (gate ${TEXT_GATES.centroid} px)`);
+  if (out2.lines[0] !== out2.lines[1]) why.push(`${out2.lines[1]} line(s) drawn where the reference has ${out2.lines[0]}`);
+  const ok = why.length === 0;
+  if (ok) out2.excluded = excludeInk(ref3, cand, ignore, scoring, bg, x, y, w2, h, Math.max(1, Math.round(scale)));
+  if (leaf.gate === false) return { ...out2, pass: null, note: `measured, not gated: the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)${ok ? "" : `; it would fail: ${why.join("; ")}`}` };
+  out2.pass = ok;
+  if (!ok) out2.note = why.join("; ");
+  return out2;
+}
+function excludeInk(ref3, cand, ignore, scoring, bg, x, y, w2, h, r) {
+  const ink = new Uint8Array(w2 * h);
+  const dist = (img, o) => Math.max(Math.abs(img.data[o] - bg[0]), Math.abs(img.data[o + 1] - bg[1]), Math.abs(img.data[o + 2] - bg[2])) / 255;
+  for (let yy = y; yy < y + h; yy++) {
+    for (let xx = x; xx < x + w2; xx++) {
+      const i2 = yy * ref3.width + xx;
+      if (ignore[i2]) continue;
+      if (dist(ref3, i2 * 4) > INK / 5 || dist(cand, i2 * 4) > INK / 5) ink[(yy - y) * w2 + (xx - x)] = 1;
+    }
+  }
+  let n = 0;
+  for (let j = 0; j < h; j++) {
+    for (let k = 0; k < w2; k++) {
+      let hit = false;
+      for (let dj = -r; dj <= r && !hit; dj++) {
+        const jj = j + dj;
+        if (jj < 0 || jj >= h) continue;
+        for (let dk = -r; dk <= r; dk++) {
+          const kk = k + dk;
+          if (kk >= 0 && kk < w2 && ink[jj * w2 + kk]) {
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (!hit) continue;
+      const i2 = (y + j) * ref3.width + (x + k);
+      if (scoring[i2]) continue;
+      scoring[i2] = 255;
+      n++;
+    }
+  }
+  return n;
 }
 function writeOutputs(outDir, ref3, cand, diffRgba, result, scale) {
   (0, import_node_fs33.mkdirSync)(outDir, { recursive: true });
@@ -210408,22 +210828,42 @@ function compareReport(result, stage = "render") {
   const geo = result.geometry ?? [];
   const failLayers = result.layers.filter((l) => l.pass === false);
   const failLeaves = geo.filter((g) => g.pass === false);
+  const texts = result.text?.layers ?? [];
+  const failText = texts.filter((t) => t.pass === false);
   if (!result.pass) {
     const why = [];
     if (result.windowDiff > result.maxWindowDiff) why.push(`window ${result.windowDiff}/${result.maxWindowDiff}`);
     if (failLayers.length) why.push(`${failLayers.length} layer(s) over the ratio gate: ${failLayers.slice(0, 5).map((l) => l.id).join(", ")}`);
     if (failLeaves.length) why.push(`${failLeaves.length} leaf geometr${failLeaves.length === 1 ? "y" : "ies"}: ${failLeaves.slice(0, 5).map((g) => g.id).join(", ")}`);
-    out2.push(item8("error", "COMPARE_FAILED", stage, `the compare failed its gates (${why.join("; ")})`, { data: { windowDiff: result.windowDiff, maxWindowDiff: result.maxWindowDiff, layers: failLayers.map((l) => l.id), leaves: failLeaves.map((g) => g.id) } }));
+    if (failText.length) why.push(`${failText.length} text layer(s) failed their geometry: ${failText.slice(0, 5).map((t) => `${t.id} (${t.note ?? "geometry"})`).join(", ")}`);
+    out2.push(
+      item8("error", "COMPARE_FAILED", stage, `the compare failed its gates (${why.join("; ")})`, {
+        data: { windowDiff: result.windowDiff, maxWindowDiff: result.maxWindowDiff, layers: failLayers.map((l) => l.id), leaves: failLeaves.map((g) => g.id), text: failText.map((t) => ({ id: t.id, reason: t.note })) }
+      })
+    );
+  }
+  if (texts.length > 0 && result.text) {
+    const passed = texts.filter((t) => t.pass === true);
+    const excluded = texts.reduce((n, t) => n + t.excluded, 0);
+    const g = result.text.gates;
+    out2.push(
+      item8("info", "COMPARE_TEXT_GEOMETRY", stage, `${passed.length} of ${texts.length} text layer(s) pass on geometry (ink bbox ${g.bbox} px, centroid ${g.centroid} px, equal line count)${failText.length ? `, ${failText.length} fail` : ""}; the ink of the passing ones (${excluded} frame px) is excluded from the per-layer ratio and the window gate`, {
+        data: { gates: g, pass: passed.map((t) => t.id), fail: failText.map((t) => t.id), unchecked: texts.filter((t) => t.pass === null).map((t) => t.id), excluded }
+      })
+    );
   }
   const worst = result.layers.filter((l) => l.ratio > 0).slice(0, 5).map((l) => ({ id: l.id, ratio: l.ratio, diffBBox: l.diffBBox, pass: l.pass }));
   if (worst.length > 0) out2.push(item8("info", "COMPARE_SUMMARY", stage, `worst layers: ${worst.map((w2) => `${w2.id} ${(w2.ratio * 100).toFixed(2)}%`).join(", ")}`, { data: { pass: result.pass, worst } }));
   const unLayers = result.layers.filter((l) => l.pass === null);
   const unLeaves = geo.filter((g) => g.pass === null);
-  if (unLayers.length + unLeaves.length > 0) {
+  const unText = texts.filter((t) => t.pass === null);
+  const unAll = [...unLayers, ...unLeaves, ...unText];
+  if (unAll.length > 0) {
     const fmt2 = (x) => `${x.id} (${x.note ?? "not scored"})`;
+    const textPart = texts.length > 0 ? ` and ${result.checked?.text ?? texts.length - unText.length} of ${texts.length} text layer(s)` : "";
     out2.push(
-      item8("info", "COMPARE_UNCHECKED", stage, `${result.checked?.layers ?? result.layers.length - unLayers.length} of ${result.layers.length} layer(s) and ${result.checked?.leaves ?? geo.length - unLeaves.length} of ${geo.length} leaf geometries were checked; not gated: ${[...unLayers, ...unLeaves].slice(0, 12).map(fmt2).join(", ")}${unLayers.length + unLeaves.length > 12 ? `, +${unLayers.length + unLeaves.length - 12} more` : ""}`, {
-        data: { layers: unLayers.map((l) => ({ id: l.id, note: l.note })), leaves: unLeaves.map((g) => ({ id: g.id, note: g.note })) }
+      item8("info", "COMPARE_UNCHECKED", stage, `${result.checked?.layers ?? result.layers.length - unLayers.length} of ${result.layers.length} layer(s) and ${result.checked?.leaves ?? geo.length - unLeaves.length} of ${geo.length} leaf geometries${textPart} were checked; not gated: ${unAll.slice(0, 12).map(fmt2).join(", ")}${unAll.length > 12 ? `, +${unAll.length - 12} more` : ""}`, {
+        data: { layers: unLayers.map((l) => ({ id: l.id, note: l.note })), leaves: unLeaves.map((g) => ({ id: g.id, note: g.note })), text: unText.map((t) => ({ id: t.id, note: t.note })) }
       })
     );
   }
@@ -210439,6 +210879,9 @@ function compareReport(result, stage = "render") {
     if (g.note) parts.push(g.note);
     out2.push(item8("warn", "COMPARE_GEOMETRY", stage, `${g.text ? "text" : "layer"} ${g.id}: ${parts.join("; ")} (gate ${g.text ? GEOMETRY_GATES.text.centroid : GEOMETRY_GATES.shape.centroid} px centroid, ${g.text ? GEOMETRY_GATES.text.edge : GEOMETRY_GATES.shape.edge} px edges)`, { at: g.id, data: g }));
   }
+  for (const t of failText) {
+    out2.push(item8("warn", "COMPARE_GEOMETRY", stage, `text ${t.id}: ${t.note ?? "geometry failed"} (text gates: ink bbox ${TEXT_GATES.bbox} px, centroid ${TEXT_GATES.centroid} px, equal line count; its pixels stay in the scores)`, { at: t.id, data: { ...t, text: true } }));
+  }
   for (const l of result.layers) {
     if (l.pass !== false) continue;
     const pct = (l.ratio * 100).toFixed(2);
@@ -210448,7 +210891,7 @@ function compareReport(result, stage = "render") {
   }
   return out2;
 }
-var import_node_child_process4, import_node_fs33, import_node_os6, import_node_path30, PIXELMATCH_VERSION, ODIFF_VERSION, DEFAULT_WINDOW, DEFAULT_MAX_WINDOW_DIFF, DEFAULT_LAYER_RATIO, GEOMETRY_GATES, INK;
+var import_node_child_process4, import_node_fs33, import_node_os6, import_node_path30, PIXELMATCH_VERSION, ODIFF_VERSION, DEFAULT_WINDOW, DEFAULT_MAX_WINDOW_DIFF, DEFAULT_LAYER_RATIO, TEXT_GATES, GEOMETRY_GATES, INK, LINE_ROW;
 var init_compare = __esm({
   "src/render/compare.ts"() {
     "use strict";
@@ -210465,8 +210908,10 @@ var init_compare = __esm({
     DEFAULT_WINDOW = 16;
     DEFAULT_MAX_WINDOW_DIFF = 28;
     DEFAULT_LAYER_RATIO = 0.02;
-    GEOMETRY_GATES = { shape: { centroid: 0.5, edge: 1 }, text: { centroid: 1, edge: 2 } };
+    TEXT_GATES = { bbox: 1, centroid: 0.75 };
+    GEOMETRY_GATES = { shape: { centroid: 0.5, edge: 1 }, text: { centroid: TEXT_GATES.centroid, edge: TEXT_GATES.bbox } };
     INK = 0.1;
+    LINE_ROW = 0.35;
   }
 });
 
@@ -210489,9 +210934,9 @@ function boxTexts(doc) {
   return out2;
 }
 function inkBands(px, w2, h) {
-  let bands = 0;
-  let inBand = false;
-  let gap = 0;
+  const centres = [];
+  let top = -1;
+  let bottom = -1;
   for (let y = 0; y < h; y++) {
     let ink = false;
     for (let x = 0; x < w2; x++) {
@@ -210500,16 +210945,27 @@ function inkBands(px, w2, h) {
         break;
       }
     }
-    if (ink) {
-      if (!inBand && (bands === 0 || gap > 2)) bands++;
-      inBand = true;
-      gap = 0;
-    } else {
-      gap++;
-      inBand = false;
+    if (!ink) continue;
+    if (top >= 0 && y - bottom > 3) {
+      centres.push((top + bottom) / 2);
+      top = -1;
     }
+    if (top < 0) top = y;
+    bottom = y;
   }
-  return bands;
+  if (top >= 0) centres.push((top + bottom) / 2);
+  return centres;
+}
+function composedLines(centres, lh, text) {
+  const paragraphs = text.split(/\r\n|\r|\n|\u0003/);
+  const blank2 = (p) => p.trim() === "";
+  if (centres.length === 0) return paragraphs.length;
+  let lead = 0;
+  while (lead < paragraphs.length && blank2(paragraphs[lead])) lead++;
+  let trail = 0;
+  while (trail < paragraphs.length - lead && blank2(paragraphs[paragraphs.length - 1 - trail])) trail++;
+  const span = Math.round((centres[centres.length - 1] - centres[0]) / lh) + 1;
+  return lead + span + trail;
 }
 async function fitBoxText(doc, predicted, fonts, assets, stage = "render") {
   const out2 = [];
@@ -210548,7 +211004,7 @@ async function fitBoxText(doc, predicted, fonts, assets, stage = "render") {
         const surface = createRasterSurface(ck, w2, h);
         try {
           renderAnimationFrame(ck, surface, anim2, 0);
-          return inkBands(surface.pixelsView(), surface.width, surface.height);
+          return composedLines(inkBands(surface.pixelsView(), surface.width, surface.height), lh, typeof s["t"] === "string" ? s["t"] : "");
         } finally {
           surface.dispose();
           anim2.delete();
@@ -212030,6 +212486,7 @@ __export(render_exports, {
   RenderError: () => RenderError,
   TEXT_FIT_MAX: () => TEXT_FIT_MAX,
   TEXT_FIT_STEP: () => TEXT_FIT_STEP,
+  TEXT_GATES: () => TEXT_GATES,
   backendAvailability: () => backendAvailability,
   boxResample: () => boxResample,
   builtinFidelity: () => builtinFidelity,
@@ -212047,6 +212504,7 @@ __export(render_exports, {
   fitBoxText: () => fitBoxText,
   frameLabel: () => frameLabel,
   gif: () => gif,
+  inkLines: () => inkLines,
   layerTree: () => layerTree,
   leafGeometry: () => leafGeometry,
   maxWindowCount: () => maxWindowCount,
@@ -212065,6 +212523,7 @@ __export(render_exports, {
   scriptSource: () => scriptSource,
   serve: () => serve,
   sheet: () => sheet,
+  textVerdict: () => textVerdict,
   walkLayers: () => walkLayers
 });
 var init_render2 = __esm({
@@ -223781,13 +224240,15 @@ function backgroundBlur(ctx, node, out2, geometry, sigma, s) {
   const id = svgId(`${node.xpath}#bgblur`);
   const local = geometry.map((g) => ({ paths: transformPaths(g.paths, localFromComp), rule: g.rule }));
   const e = pathsExtent(local.flatMap((g) => g.paths)) ?? { min: [0, 0], max: [1, 1] };
-  const shiftM = translate(-e.min[0], -e.min[1]);
+  const blurriness = r34(radius * ctx.calib.bgBlur);
+  const margin = backgroundBlurMargin(blurriness);
+  const shiftM = translate(margin - e.min[0], margin - e.min[1]);
   const masks = [];
   for (const g of local) {
     const paths = transformPaths(g.paths, shiftM);
     for (const m of compoundModes(paths, g.rule)) masks.push(maskOf(`${id}#mask${masks.length}`, `Mask ${masks.length + 1}`, paths[m.index], masks.length === 0 ? "ADD" : m.mode, false));
   }
-  const solidW = Math.max(1, Math.ceil(e.max[0] - e.min[0])), solidH = Math.max(1, Math.ceil(e.max[1] - e.min[1]));
+  const solidW = Math.max(1, Math.ceil(e.max[0] - e.min[0])) + 2 * margin, solidH = Math.max(1, Math.ceil(e.max[1] - e.min[1])) + 2 * margin;
   const solidId = svgId(`solid:${solidW}x${solidH}`);
   if (!ctx.footage.some((f) => f.id === solidId)) {
     ctx.footage.push({ id: solidId, name: `aeb blur plate ${solidW}x${solidH}`, folder: ctx.folders.solids, label: 6, source: { kind: "solid", color: [1, 1, 1], width: solidW, height: solidH } });
@@ -223795,11 +224256,11 @@ function backgroundBlur(ctx, node, out2, geometry, sigma, s) {
   }
   const adj = { ...layerBase(ctx, id, `\xBB ${node.name} blur`), kind: "adjustment", footage: solidId, role: "bgblur", helperOf: primary.id, parent: primary.id, origin: { svg: { id: node.idAttr, xpath: node.xpath } } };
   adj.ae.label = 6;
-  adj.transform = { anchor: { k: [0, 0] }, scale: { k: [100, 100] }, rotation: { k: 0 }, position: { k: v2(e.min) } };
+  adj.transform = { anchor: { k: [0, 0] }, scale: { k: [100, 100] }, rotation: { k: 0 }, position: { k: v2([e.min[0] - margin, e.min[1] - margin]) } };
   adj.masks = masks;
-  adj.effects = [{ kind: "gaussianBlur", name: "Background Blur", blurriness: { k: r34(radius * ctx.calib.bgBlur) }, dimensions: 1, repeatEdge: true }];
-  adj.markers = [{ t: Math.min(1, Math.max(0, ctx.durationFrames - 1)), comment: `background blur: Figma radius ${r34(radius)} px x ${ctx.calib.bgBlur} (calibration default until probe P10)` }];
-  ctx.info.set(id, { compFromLocal: mul4(pinf.compFromLocal, translate(e.min[0], e.min[1])) });
+  adj.effects = [backgroundBlurEffect(blurriness)];
+  adj.markers = [{ t: Math.min(1, Math.max(0, ctx.durationFrames - 1)), comment: `background blur: radius ${r34(radius)} px x ${ctx.calib.bgBlur} = ${blurriness} blurriness, Gaussian Blur (Legacy), backdrop sampled ${margin} px past the node` }];
+  ctx.info.set(id, { compFromLocal: mul4(pinf.compFromLocal, translate(e.min[0] - margin, e.min[1] - margin)) });
   if (!masks.length) ctx.rep.add("warn", "BACKGROUND_BLUR_ADJUSTMENT", `${node.xpath}: background blur behind content without vector geometry blurs the plate's whole box`, id);
   ctx.rep.add("info", "BACKGROUND_BLUR_ADJUSTMENT", `${node.xpath}: background blur as the adjustment layer "${adj.name}" below its node (section 10.15)`, id);
   return adj;
@@ -224988,7 +225449,8 @@ var compareFlags = (withDefaults) => [
   str("diff-engine", withDefaults ? "pixelmatch|odiff" : "", "pixel diff engine"),
   bool("resample", "resample when the two images differ in size instead of failing"),
   str("reference-bg", withDefaults ? "#rrggbb" : "", "colour both images are composited over (get_screenshot puts transparent pixels on #F5F5F5)", withDefaults ? "(the main comp background)" : void 0),
-  str("compare-frame", withDefaults ? "n|last" : "", "frame of the render compared with the reference (a Figma Motion export is the resting state)", withDefaults ? "(0)" : void 0)
+  str("compare-frame", withDefaults ? "n|last" : "", "frame of the render compared with the reference (a Figma Motion export is the resting state)", withDefaults ? "(0)" : void 0),
+  bool("text-pixels", "keep text whose geometry passed in the pixel scores (by default its ink is excluded from the layer ratio and the window gate)")
 ];
 var COMMANDS = [
   {
@@ -225292,6 +225754,7 @@ var COMMANDS = [
       str("preview", "dir", "preview folder to compare the frames with (default ./preview or preview/<bundle name>)"),
       str("figma", "png", "also compare the AE frames with this Figma export (no preview masks)"),
       str("compare-frame", "n|last", "the AE frame compared with --figma (default 0)"),
+      bool("text-pixels", "keep text whose geometry passed in the pixel scores of every compare"),
       str("timeout", "s", "seconds to wait for asynchronous PNG frames (default 30)")
     ],
     writes: "`EVIDENCE/summary.md`, `EVIDENCE/compare-<n>/compare.json`, `EVIDENCE/verify-figma/compare.json`, `EVIDENCE/compare-index.json`",
@@ -232645,6 +233108,12 @@ function renderSummary(res) {
   const compared = res.items.filter((i2) => i2.code === "EVIDENCE_FRAME_COMPARED");
   L.push("", compared.length ? `Frame compares (each compare-<n>/ or verify-figma/ folder holds one compare.json; compare-index.json lists them):` : "No frame was compared (EVIDENCE_COMPARE_SKIPPED says why).");
   for (const i2 of compared) L.push(`- ${mdCell(i2.message)}`);
+  const textRows = [];
+  for (const i2 of compared) {
+    const d = i2.data ?? {};
+    for (const t of d.text ?? []) if (t.pass !== true) textRows.push(`| ${mdCell(d.frame)} | ${mdCell(d.against)} | ${mdCell(t.id)} | ${t.pass === false ? "FAIL" : "not gated"} | ${mdCell(t.note ?? "")} |`);
+  }
+  if (textRows.length > 0) L.push("", "Text layers that did not pass on geometry (ink bbox 1 px, centroid 0.75 px, equal line count; the passing ones are excluded from the pixel scores):", "", "| Frame | Against | Layer | Verdict | Why |", "|---|---|---|---|---|", ...textRows);
   L.push("");
   L.push("## Report items", "");
   if (res.items.length === 0) L.push("None.");
@@ -233957,7 +234426,8 @@ function resultTargets(root = repoRoot()) {
     }
   }
   const legacy = import_node_path5.default.join(root, SUITE, "results");
-  if (!out2.has("26.5-mac") && (0, import_node_fs6.existsSync)(legacy)) out2.set("26.5-mac", legacy);
+  const filed = out2.get("26.5-mac");
+  if ((0, import_node_fs6.existsSync)(legacy) && (!filed || !(0, import_node_fs6.existsSync)(import_node_path5.default.join(filed, "matchname-tables.md")))) out2.set("26.5-mac", legacy);
   return [...out2].map(([target2, resultsDir]) => ({ target: target2, resultsDir }));
 }
 function ingestAll(opts = {}) {
@@ -234367,7 +234837,7 @@ function display(p, cwd) {
   const rel = import_node_path8.default.relative(cwd, p);
   if (rel === "") return ".";
   if (rel.startsWith("..") || import_node_path8.default.isAbsolute(rel)) return p;
-  return rel;
+  return rel.split(import_node_path8.default.sep).join("/");
 }
 
 // src/cli/ae.ts
@@ -235891,7 +236361,8 @@ var PLAN_KINDS = [
   "framePaints",
   "groupOpacity",
   "skip",
-  "frameFootage"
+  "frameFootage",
+  "rootCorners"
 ];
 function missingAsset(d, doc) {
   const has = (id) => typeof id === "string" && doc.assets.some((a) => a.id === id);
@@ -236529,7 +237000,8 @@ function buildAe(doc, opts) {
       evidenceAep: opts.evidenceAep ?? true,
       channel: opts.channel ?? "auto",
       anyProject: opts.anyProject ?? false,
-      frames: frames2
+      frames: frames2,
+      finalAlert: opts.finalAlert ?? false
     },
     calibration: calibrationEntries()
   };
@@ -237146,6 +237618,12 @@ var import_node_path33 = __toESM(require("node:path"), 1);
 var import_node_url6 = require("node:url");
 var BACKENDS2 = ["auto", "canvaskit", "skottie-native", "browser"];
 var frameFile = (n) => `frame-${String(n).padStart(4, "0")}.png`;
+function textSummary(res) {
+  const t = res.text?.layers ?? [];
+  if (t.length === 0) return "";
+  const fail = t.filter((x) => x.pass === false);
+  return `, ${t.filter((x) => x.pass === true).length} of ${t.length} text layer(s) pass on geometry${fail.length ? ` (failing: ${fail.slice(0, 4).map((x) => x.id).join(", ")})` : ""}`;
+}
 function renderErrorItem(r, err, stage) {
   if (err instanceof r.RenderError || err instanceof r.CompareError) return r.errorItem(err, stage);
   throw err;
@@ -237206,6 +237684,7 @@ function engineFlag(ctx) {
 }
 function compareFlags2(ctx) {
   const out2 = { threshold: numberFlag(ctx, "threshold", 0.1), engine: engineFlag(ctx), resample: flag(ctx, "resample") };
+  if (flag(ctx, "text-pixels")) out2.textPixels = true;
   if (out2.threshold > 1) throw new CliError(CLI_CODES.usage, `--threshold expects a value between 0 and 1, got ${out2.threshold}`);
   if (str2(ctx, "max-window-diff") !== void 0) out2.maxWindowDiff = numberFlag(ctx, "max-window-diff", 28);
   if (str2(ctx, "layer-ratio") !== void 0) out2.layerRatio = numberFlag(ctx, "layer-ratio", 0.02);
@@ -237244,6 +237723,9 @@ function referenceFit(ref3, doc, compW, compH) {
   if (x < 0 || y < 0 || x + compW * m > size.w || y + compH * m > size.h) return { k: 1 };
   return { k: m, crop: { x, y, width: compW * m, height: compH * m } };
 }
+function croppedItem(c, stage) {
+  return item2("info", "COMPARE_REFERENCE_CROPPED", stage, `the reference covers the frame's render bounds (its outer effects pad the export, FRAME_EFFECT_OUTSIDE_COMP); the frame was cut out at ${c.x}, ${c.y} (${c.width} x ${c.height}), so the shadow padding is not compared`, { data: c });
+}
 function cropPngBytes(r, bytes, c) {
   const src = r.decodePng(bytes);
   const data2 = new Uint8Array(c.width * c.height * 4);
@@ -237262,7 +237744,7 @@ async function compareReference(r, args) {
   const fit = cmp.resample ? { k: 1 } : referenceFit(ref3, doc, prepared.lottie.w, prepared.lottie.h);
   if (fit.crop) {
     ref3 = cropPngBytes(r, ref3, fit.crop);
-    items.push(item2("info", "COMPARE_REFERENCE_CROPPED", stage, `the reference covers the frame's render bounds; the frame was cut out at ${fit.crop.x}, ${fit.crop.y} (${fit.crop.width} x ${fit.crop.height})`, { data: fit.crop }));
+    items.push(croppedItem(fit.crop, stage));
   }
   let scaled;
   if (fit.k > 1) {
@@ -237284,7 +237766,8 @@ async function compareReference(r, args) {
     resample: cmp.resample,
     outDir: args.outDir,
     background,
-    leaves
+    leaves,
+    ...cmp.textPixels ? { textPixels: true } : {}
   });
   items.push(...r.compareReport(result, stage));
   return { result, items, ...scaled ? { scaled } : {} };
@@ -237323,6 +237806,7 @@ function compareRectsWith(shared, doc, prepared, ignore, at2 = 0) {
   const finite = (r) => [r.x, r.y, r.width, r.height].every(Number.isFinite) && r.width > 0 && r.height > 0;
   const rectOf = /* @__PURE__ */ new Map();
   const deferred = [];
+  const seeThroughIds = /* @__PURE__ */ new Set();
   if (comp) {
     const visit = (compId, outer, depth) => {
       const c = doc.comps.find((x) => x.id === compId);
@@ -237351,7 +237835,7 @@ function compareRectsWith(shared, doc, prepared, ignore, at2 = 0) {
         if (ok && prepared && usesSubstituted(layer2, prepared.substituted)) masked.push({ rect: rect2, code: "FONT_SUBSTITUTED", layer: layer2.id });
         if (ok) rectOf.set(layer2.id, rect2);
         if (ok && flag2 && flag2.level === "loss") {
-          const above = leaves.slice(leafStart).map((l) => l.rect);
+          const above = leaves.slice(leafStart).filter((l) => !seeThroughIds.has(l.id)).map((l) => l.rect);
           if (layer2.role === "bgblur" && layer2.helperOf !== void 0) {
             deferred.push({ id: layer2.id, of: layer2.helperOf, rect: rect2, holes: above });
           } else if (flag2.feature === "layer-styles" && layer2.styles?.length) {
@@ -237373,7 +237857,10 @@ function compareRectsWith(shared, doc, prepared, ignore, at2 = 0) {
           visit(layer2.comp, (q) => outer(shared.toComp(doc, c.id, layer2.id, applyMat(own, q), at2)), depth + 1);
           continue;
         }
-        if (ok && layer2.kind !== "adjustment" && layer2.kind !== "null") leaves.push({ id: layer2.id, rect: rect2, text: layer2.kind === "text", ...ungated ? { gate: false } : {} });
+        if (ok && layer2.kind !== "adjustment" && layer2.kind !== "null") {
+          leaves.push({ id: layer2.id, rect: rect2, text: layer2.kind === "text", ...ungated ? { gate: false } : {} });
+          if (seeThrough(layer2)) seeThroughIds.add(layer2.id);
+        }
       }
     };
     visit(comp.id, (q) => q, 0);
@@ -237385,6 +237872,30 @@ function compareRectsWith(shared, doc, prepared, ignore, at2 = 0) {
   }
   if (ignore) masked.push({ rect: ignore, code: "COMPARE_IGNORED" });
   return { layers, masked, leaves };
+}
+function staticNumber(a) {
+  const k = a?.k;
+  return typeof k === "number" ? k : null;
+}
+function seeThrough(layer2) {
+  const opacity = staticNumber(layer2.opacity);
+  if (opacity !== null && opacity < 100) return true;
+  if (layer2.kind !== "shape") return false;
+  const paints2 = [];
+  let keyed = false;
+  const walk3 = (items) => {
+    for (const it of items) {
+      const item11 = it;
+      if (item11.kind === "group" && Array.isArray(item11.items)) walk3(item11.items);
+      else if (item11.kind === "fill" || item11.kind === "stroke" || item11.kind === "gradientFill" || item11.kind === "gradientStroke") {
+        const o = staticNumber(item11.opacity);
+        if (o === null) keyed = true;
+        else paints2.push(o);
+      }
+    }
+  };
+  walk3(layer2.contents ?? []);
+  return !keyed && paints2.length > 0 && paints2.every((o) => o < 100);
 }
 function applyMat(m, p) {
   return [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]];
@@ -237542,7 +238053,7 @@ async function runRender(ctx) {
   const rel = (p) => display(p, ctx.io.cwd);
   const lines = [`${rendered.length} frame(s) on ${choice.backend} (${choice.reason}) into ${rel(import_node_path33.default.join(outDir, "frames"))}`];
   for (const w2 of written.slice(1)) lines.push(`wrote ${rel(w2)}`);
-  if (compareResult) lines.push(`compare frame ${compareFrameOf(cmp, lottie)}: ${compareResult.pass ? "pass" : "FAIL"} (window ${compareResult.windowDiff}/${compareResult.maxWindowDiff}, global ${compareResult.global}, ${compareResult.checked?.layers ?? 0} of ${compareResult.layers.length} layers and ${compareResult.checked?.leaves ?? 0} of ${(compareResult.geometry ?? []).length} leaves checked, worst ${compareResult.worst.slice(0, 3).join(", ") || "none"})`);
+  if (compareResult) lines.push(`compare frame ${compareFrameOf(cmp, lottie)}: ${compareResult.pass ? "pass" : "FAIL"} (window ${compareResult.windowDiff}/${compareResult.maxWindowDiff}, global ${compareResult.global}, ${compareResult.checked?.layers ?? 0} of ${compareResult.layers.length} layers and ${compareResult.checked?.leaves ?? 0} of ${(compareResult.geometry ?? []).length} leaves checked${textSummary(compareResult)}, worst ${compareResult.worst.slice(0, 3).join(", ") || "none"})`);
   if (choice.losses.length > 0) lines.push(`read ${rel(import_node_path33.default.join(outDir, "fidelity.md"))}: ${choice.losses.length} feature(s) this backend cannot show as AE does`);
   const payload = { manifest };
   if (compareResult) payload.compare = compareResult;
@@ -237627,7 +238138,7 @@ async function runVerify(ctx) {
       const items2 = [...prepared.report.filter((i2) => i2.code === "FONT_SUBSTITUTED"), ...got.items];
       if (!got.result) return { items: items2, payload: null, text: "nothing was compared", reportDir: outDir, exitCode: 1 };
       const res = got.result;
-      const text = `AE frame ${frame} against Figma: ${res.pass ? "pass" : "FAIL"} (window ${res.windowDiff}/${res.maxWindowDiff}, ${res.layers.filter((l) => l.pass === false).length} failing layer(s), ${res.checked?.layers ?? 0} of ${res.layers.length} layers and ${res.checked?.leaves ?? 0} of ${(res.geometry ?? []).length} leaves checked)`;
+      const text = `AE frame ${frame} against Figma: ${res.pass ? "pass" : "FAIL"} (window ${res.windowDiff}/${res.maxWindowDiff}, ${res.layers.filter((l) => l.pass === false).length} failing layer(s), ${res.checked?.layers ?? 0} of ${res.layers.length} layers and ${res.checked?.leaves ?? 0} of ${(res.geometry ?? []).length} leaves checked${textSummary(res)})`;
       return { items: items2, payload: res, text, reportDir: outDir };
     }
     refs.push({ frame, file: targetPath });
@@ -237660,7 +238171,7 @@ async function runVerify(ctx) {
   (0, import_node_fs36.mkdirSync)(outDir, { recursive: true });
   if (results.length === 0) return { items, payload: null, text: "nothing was compared", reportDir: outDir, exitCode: 1 };
   if (refs.length > 1) (0, import_node_fs36.writeFileSync)(import_node_path33.default.join(outDir, "compare-index.json"), JSON.stringify({ frames: results.map((x) => ({ frame: x.frame, pass: x.result.pass, compare: `frame-${x.frame}/compare.json` })) }, null, 2) + "\n");
-  const lines = results.map(({ frame, result }) => `frame ${frame}: ${result.pass ? "pass" : "FAIL"} (window ${result.windowDiff}/${result.maxWindowDiff}, ${result.layers.filter((l) => l.pass === false).length} failing layer(s), ${result.checked?.layers ?? 0} of ${result.layers.length} layers and ${result.checked?.leaves ?? 0} of ${(result.geometry ?? []).length} leaves checked${result.worst.length ? `, worst ${result.worst.slice(0, 3).join(", ")}` : ""})`);
+  const lines = results.map(({ frame, result }) => `frame ${frame}: ${result.pass ? "pass" : "FAIL"} (window ${result.windowDiff}/${result.maxWindowDiff}, ${result.layers.filter((l) => l.pass === false).length} failing layer(s), ${result.checked?.layers ?? 0} of ${result.layers.length} layers and ${result.checked?.leaves ?? 0} of ${(result.geometry ?? []).length} leaves checked${textSummary(result)}${result.worst.length ? `, worst ${result.worst.slice(0, 3).join(", ")}` : ""})`);
   const payload = results.length === 1 && refs.length === 1 ? results[0].result : { frames: results };
   return { items, payload, text: lines.join("\n"), reportDir: outDir };
 }
@@ -237753,7 +238264,7 @@ async function evidenceCompareHook(previewDir, stage, opts = {}) {
       items.push(item2("warn", "EVIDENCE_COMPARE_GLOBAL_ONLY", stage, "no build snapshot was found beside the bundle, so the AE frames are compared with the preview by the global window gate only (no per-layer rects, no masks)"));
     }
     const rel = (p) => hookCtx?.evidenceDir ? import_node_path33.default.relative(hookCtx.evidenceDir, p).split(import_node_path33.default.sep).join("/") : import_node_path33.default.basename(p);
-    const summary = (res) => `window ${res.windowDiff}/${res.maxWindowDiff}, global ${res.global}, ${res.layers.filter((l) => l.pass === false).length} of ${res.checked?.layers ?? res.layers.length} checked layer(s) (${res.layers.length} in all) and ${(res.geometry ?? []).filter((g) => g.pass === false).length} of ${res.checked?.leaves ?? 0} checked leaf geometries (${(res.geometry ?? []).length} in all) failing`;
+    const summary = (res) => `window ${res.windowDiff}/${res.maxWindowDiff}, global ${res.global}, ${res.layers.filter((l) => l.pass === false).length} of ${res.checked?.layers ?? res.layers.length} checked layer(s) (${res.layers.length} in all) and ${(res.geometry ?? []).filter((g) => g.pass === false).length} of ${res.checked?.leaves ?? 0} checked leaf geometries (${(res.geometry ?? []).length} in all) failing${textSummary(res)}`;
     if (previewDir) {
       for (const f of frames2) {
         const cand = import_node_path33.default.join(previewDir, "frames", frameFile(f.n));
@@ -237768,11 +238279,12 @@ async function evidenceCompareHook(previewDir, stage, opts = {}) {
             threshold: 0.1,
             scale: 1,
             ...doc ? { maxWindowDiff: 28 * doc.meta.pixelScale, background: compBackground(doc), leaves: rects.leaves, matte: { reference: compBackground(doc) } } : {},
+            ...opts.textPixels ? { textPixels: true } : {},
             outDir
           });
           index.push({ frame: f.n, against: "preview", pass: res.pass, ...res.checked ? { checked: res.checked } : {}, compare: rel(import_node_path33.default.join(outDir, "compare.json")) });
           items.push(...r.compareReport(res, stage).map((i2) => ({ ...i2, message: `frame ${f.n} against the preview: ${i2.message}` })));
-          items.push(item2("info", "EVIDENCE_FRAME_COMPARED", stage, `frame ${f.n}: ${res.pass ? "matches" : "differs from"} the preview (${summary(res)})`, { data: { frame: f.n, against: "preview", pass: res.pass, checked: res.checked } }));
+          items.push(item2("info", "EVIDENCE_FRAME_COMPARED", stage, `frame ${f.n}: ${res.pass ? "matches" : "differs from"} the preview (${summary(res)})`, { data: { frame: f.n, against: "preview", pass: res.pass, checked: res.checked, ...res.text ? { text: res.text.layers.map((t) => ({ id: t.id, pass: t.pass, ...t.note ? { note: t.note } : {} })) } : {} } }));
         } catch (err) {
           items.push(renderErrorItem(r, err, stage));
         }
@@ -237790,7 +238302,7 @@ async function evidenceCompareHook(previewDir, stage, opts = {}) {
       if (!doc || !prepared) {
         items.push(item2("warn", "EVIDENCE_COMPARE_SKIPPED", stage, "the AE frames were not compared with the Figma export: no build snapshot (or its projection failed), so there are no layer rects"));
       } else {
-        const cmp = { threshold: 0.1, engine: "pixelmatch", resample: false, ...opts.figma.cmp ?? {} };
+        const cmp = { threshold: 0.1, engine: "pixelmatch", resample: false, ...opts.textPixels ? { textPixels: true } : {}, ...opts.figma.cmp ?? {} };
         const want = opts.figma.frame === "last" ? compareFrameOf({ ...cmp, compareFrame: "last" }, prepared.lottie) : opts.figma.frame ?? 0;
         const f = frames2.find((x) => x.n === want);
         if (!f) {
@@ -237802,7 +238314,7 @@ async function evidenceCompareHook(previewDir, stage, opts = {}) {
             items.push(...got.items.map((i2) => ({ ...i2, message: `frame ${f.n} against Figma: ${i2.message}` })));
             if (got.result) {
               index.push({ frame: f.n, against: "figma", pass: got.result.pass, ...got.result.checked ? { checked: got.result.checked } : {}, compare: rel(import_node_path33.default.join(outDir, "compare.json")) });
-              items.push(item2("info", "EVIDENCE_FRAME_COMPARED", stage, `frame ${f.n}: ${got.result.pass ? "matches" : "differs from"} the Figma export (${summary(got.result)})`, { data: { frame: f.n, against: "figma", pass: got.result.pass, checked: got.result.checked } }));
+              items.push(item2("info", "EVIDENCE_FRAME_COMPARED", stage, `frame ${f.n}: ${got.result.pass ? "matches" : "differs from"} the Figma export (${summary(got.result)})`, { data: { frame: f.n, against: "figma", pass: got.result.pass, checked: got.result.checked, ...got.result.text ? { text: got.result.text.layers.map((t) => ({ id: t.id, pass: t.pass, ...t.note ? { note: t.note } : {} })) } : {} } }));
             }
           } catch (err) {
             items.push(err instanceof CliError ? item2("error", err.code, stage, err.message) : renderErrorItem(r, err, stage));
@@ -237820,7 +238332,7 @@ function figmaCompareSync(r, shared, args) {
   const fit = cmp.resample ? { k: 1 } : referenceFit(ref3, doc, prepared.lottie.w, prepared.lottie.h);
   if (fit.crop) {
     ref3 = cropPngBytes(r, ref3, fit.crop);
-    items.push(item2("info", "COMPARE_REFERENCE_CROPPED", stage, `the reference covers the frame's render bounds; the frame was cut out at ${fit.crop.x}, ${fit.crop.y} (${fit.crop.width} x ${fit.crop.height})`, { data: fit.crop }));
+    items.push(croppedItem(fit.crop, stage));
   }
   if (fit.k > 1) throw new CliError(CLI_CODES.usage, `the Figma reference is ${fit.k}x the comp, but an After Effects frame is comp-sized and cannot be rendered again; pass the 1x export, or --resample to box-filter the AE frame up (recorded as resampled)`);
   const sources = { substituted: prepared.substituted, ...args.substitutedLayers && args.substitutedLayers.size ? { maskLayers: new Map([...args.substitutedLayers].map((id) => [id, "FONT_SUBSTITUTED"])) } : {} };
@@ -237835,7 +238347,8 @@ function figmaCompareSync(r, shared, args) {
     outDir: args.outDir,
     background: cmp.referenceBg ?? compBackground(doc),
     leaves,
-    matte: { candidate: compBackground(doc) }
+    matte: { candidate: compBackground(doc) },
+    ...cmp.textPixels ? { textPixels: true } : {}
   });
   items.push(...r.compareReport(result, stage));
   return { result, items };
@@ -237886,7 +238399,8 @@ async function runEvidenceIngest(ctx) {
   const figma = figmaArg !== void 0 ? { file: resolvePath(ctx, figmaArg), ...cf !== void 0 ? { frame: cf === "last" ? "last" : Number(cf) } : {} } : void 0;
   if (figma && !(0, import_node_fs37.existsSync)(figma.file)) throw new CliError(CLI_CODES.inputUnreadable, `${display(figma.file, ctx.io.cwd)} does not exist`);
   if (preview !== null) opts.preview = preview;
-  if (preview !== null || figma) opts.compareFrames = await evidenceCompareHook(preview, ctx.spec.stage, figma ? { figma } : {});
+  const textPixels = flag(ctx, "text-pixels");
+  if (preview !== null || figma) opts.compareFrames = await evidenceCompareHook(preview, ctx.spec.stage, { ...figma ? { figma } : {}, ...textPixels ? { textPixels } : {} });
   const res = readEvidence(dir, opts);
   const lines = [];
   if (res.summaryFile) lines.push(`summary: ${display(res.summaryFile, ctx.io.cwd)}`);
@@ -239210,7 +239724,8 @@ async function main(argv, ioIn) {
 `);
     return 0;
   }
-  const tooOld = nodeTooOldForFigma(args, io.env["AEB_NODE_VERSION"] ?? process.versions.node);
+  const wantsHelpOnly = args.includes("-h") || args.includes("--help");
+  const tooOld = wantsHelpOnly ? null : nodeTooOldForFigma(args, io.env["AEB_NODE_VERSION"] ?? process.versions.node);
   if (tooOld) {
     io.stderr(`aeb: ${NODE_TOO_OLD}: ${tooOld}
 `);

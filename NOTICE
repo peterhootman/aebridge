@@ -18,12 +18,15 @@ Ported algorithms and data (no files copied unless stated):
   tdsp constants and the gradient path template), the inner-shadow preset template, naming and folder conventions.
 - Bodymovin extension (MIT): the keyframe ease conversion formulas (keyframeHelper.jsx) and Lottie conventions.
 - penpot/penpot-exporter-figma-plugin (MPL-2.0, Kaleidos): the two-phase extraction order, image pool,
-  vector-path reconciliation, gradient handle recovery, mask sibling semantics and platform-error signatures,
-  ported in our own words. No MPL file is copied verbatim.
+  vector-path reconciliation, gradient handle recovery, mask sibling semantics, platform-error signatures and the
+  SVG shadow filter recovery (the SourceAlpha chain split and colour-matrix indices of extractShadows.ts, in
+  src/svg/filters.ts over the DOM), ported in our own words. No MPL file is copied verbatim.
 - figma-squircle (MIT, Tien Pham) and MartinRGB's Figma_Squircles_Approximation (MIT): corner-smoothing math.
 - AEUX forks by Paradoximus, scottlaren (aeux-extended), matt3wfultz-a11y, Alex-Lya-Min and hsnshhn (Apache-2.0):
   the measured AE first-baseline model, font status classification, mixed-run application order, no-paint guards,
   raster export policy and warning catalogues.
 - extendscript-es5-shim (MIT): a trimmed subset of Array and Object polyfills in runtime/lib/.
 - lottie-docs JSON Schema (MIT): used for Lottie validation in tests.
-- Inter and Roboto fonts (SIL Open Font License 1.1): test fixtures and the text fallback face.
+- Inter 4.1 (rsms/inter) and Roboto 3.016 (googlefonts/roboto-3-classic) fonts (SIL Open Font License 1.1), vendored
+  under fonts/vendor/ with their OFL.txt and copied to dist/fonts/vendor/ by the build: test fixtures and the text
+  fallback face.

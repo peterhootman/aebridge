@@ -454,7 +454,9 @@ class Linter {
   checkLottieSafe(layer: Layer, lp: string): void {
     const loss = (at: string, what: string): void => this.report('loss', 'IR_LOTTIE_UNSUPPORTED', at, `layer "${layer.name}": ${what}`);
     const lottieBlend = new Map(enums.blendingMode.map((row) => [row.ae, row.lottie]));
-    if (lottieBlend.get(layer.blend) === null) loss(`${lp}/blend`, `blend mode ${layer.blend} has no Lottie bm`);
+    // a shape layer in Stencil Alpha is projected as the layers under it in a precomp masked by its outline (lottie/project.ts)
+    const stencil = layer.blend === 'STENCIL_ALPHA' && layer.kind === 'shape';
+    if (lottieBlend.get(layer.blend) === null && !stencil) loss(`${lp}/blend`, `blend mode ${layer.blend} has no Lottie bm`);
     if (lottieBlend.get(layer.blend) === undefined) loss(`${lp}/blend`, `blend mode ${layer.blend} is not an AE BlendingMode name`);
     if (layer.styles.length > 0) loss(`${lp}/styles`, 'layer styles are not projected');
     if (layer.extra !== undefined && layer.extra.length > 0) loss(`${lp}/extra`, 'raw matchName trees are not projected');

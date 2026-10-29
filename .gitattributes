@@ -1,0 +1,19 @@
+# Every text file is checked out with LF on every platform. The Windows runners (and Windows clones with
+# core.autocrlf=true) would otherwise get CRLF, and CI compares generated text byte for byte with the committed
+# copy: docs/commands.md (npm run docs:commands), dist/, runtime/dist/ and src/figma/extract.plugin.js, the fake AE
+# goldens, and the fixtures the tests read. No committed text file carries a CR.
+* text=auto eol=lf
+
+# Binary formats, never converted whatever the content sniffing says
+*.png binary
+*.ttf binary
+*.otf binary
+*.ttc binary
+*.woff binary
+*.woff2 binary
+*.wasm binary
+*.aep binary
+*.ffx binary
+*.gif binary
+*.mp4 binary
+*.mov binary

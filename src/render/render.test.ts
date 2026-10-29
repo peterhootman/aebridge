@@ -203,6 +203,10 @@ test('manifest and frame sampling', async () => {
   assert.ok(m.report.some((r) => r.code === 'FONT_SUBSTITUTED'));
 });
 
+// A cold Chrome on a CI runner (Windows above all, a fresh profile per launch) can take longer than the 5 s product
+// default to start; these tests check the backend's pixels, not its start-up time, so they allow 30 s.
+const CI_LAUNCH_MS = 30000;
+
 for (const backend of ['skottie-native', 'browser'] as const) {
   test(`${backend} backend agrees with the scene model outside the text box`, async (t) => {
     const avail = backendAvailability();
@@ -211,7 +215,7 @@ for (const backend of ['skottie-native', 'browser'] as const) {
       return;
     }
     const font = anyFont('Helvetica-Regular');
-    const stream = renderFrames(minimalJson(), { frames: [0, 30], scale: 1, fonts: font ? [font] : [], assets: {}, backend });
+    const stream = renderFrames(minimalJson(), { frames: [0, 30], scale: 1, fonts: font ? [font] : [], assets: {}, backend, launchTimeoutMs: CI_LAUNCH_MS });
     const frames = await collectFrames(stream);
     assert.equal(stream.choice?.backend, backend, JSON.stringify(stream.report));
     for (const f of frames) {
@@ -230,7 +234,7 @@ test('browser and canvaskit frames agree through compare() at scale 2 (text box 
     return;
   }
   const opts = { frames: [30], scale: 2, fonts: [], assets: {} };
-  const browser = renderFrames(minimalJson(), { ...opts, backend: 'browser' });
+  const browser = renderFrames(minimalJson(), { ...opts, backend: 'browser', launchTimeoutMs: CI_LAUNCH_MS });
   const [b] = await collectFrames(browser);
   const [c] = await collectFrames(renderFrames(minimalJson(), { ...opts, backend: 'canvaskit' }));
   assert.equal(browser.choice?.backend, 'browser');

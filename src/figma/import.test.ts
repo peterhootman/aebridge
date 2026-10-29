@@ -392,7 +392,7 @@ test('an image-only rectangle is a footage layer placed by FILL (cover, centred)
   assert.equal(doc.footage.find((x) => x.id === f.footage)?.source.kind, 'file');
 });
 
-test('effects: drop shadow direction, distance and softness; layer blur x4 by default; calibration keys assumed', async () => {
+test('effects: drop shadow direction, distance and softness; layer blur and inner shadow at the measured 26.5 multipliers', async () => {
   const r = node('RECTANGLE', 'r', 10, 10, rot(0), {
     fills: [solid(0, 0, 0)],
     effects: [
@@ -408,14 +408,37 @@ test('effects: drop shadow direction, distance and softness; layer blur x4 by de
   const ds = l.effects.find((e) => e.kind === 'dropShadow') as Extract<AeirProject['comps'][number]['layers'][number]['effects'][number], { kind: 'dropShadow' }>;
   assert.deepEqual(ds.direction, { k: 180 });
   assert.deepEqual(ds.distance, { k: 8 });
-  assert.deepEqual(ds.softness, { k: 16 });
+  // P10 (p13): softness 2.15 x radius, layer blur 1.53 x radius, inner-shadow style size 1 x radius, at pixel scale 2
+  assert.deepEqual(ds.softness, { k: 34.4 });
   assert.deepEqual(ds.opacity, { k: 0.25 });
   const blur = l.effects.find((e) => e.kind === 'gaussianBlur') as { blurriness: { k: number } };
-  assert.equal(blur.blurriness.k, 24);
+  assert.equal(blur.blurriness.k, 9.18);
   assert.equal(l.styles[0]?.kind, 'innerShadow');
-  assert.ok(doc.calibration.assumed.includes('effects.blurMultiplier'));
-  assert.ok(doc.report.some((i) => i.code === 'CALIBRATION_DEFAULT'));
+  assert.equal((l.styles[0] as { size: number }).size, 8);
+  assert.deepEqual(doc.calibration.assumed, []);
+  assert.ok(!doc.report.some((i) => i.code === 'CALIBRATION_DEFAULT'));
   assert.ok(doc.report.some((i) => i.code === 'EFFECT_DROPPED'));
+});
+
+test('effects: a drop shadow with a positive spread becomes the Drop Shadow layer style; a negative spread is a loss', async () => {
+  const r = node('RECTANGLE', 'r', 10, 10, rot(0), {
+    fills: [solid(0, 0, 0)],
+    effects: [{ type: 'DROP_SHADOW', visible: true, color: { r: 0, g: 0, b: 0, a: 0.5 }, offset: { x: 0, y: 8 }, radius: 8, spread: 6 }],
+  });
+  const e = node('RECTANGLE', 'e', 10, 10, rot(0), {
+    fills: [solid(0, 0, 0)],
+    effects: [{ type: 'DROP_SHADOW', visible: true, color: { r: 0, g: 0, b: 0, a: 0.5 }, offset: { x: 0, y: 8 }, radius: 8, spread: -2 }],
+  });
+  const root = node('FRAME', 'Root', 100, 100, rot(0), { children: [r, e] });
+  const doc = await importFigma(finishScene(root), { created: CREATED }, stubDeps());
+  const l = byNode(doc, r.id);
+  assert.equal(l.effects.length, 0);
+  // p13: size = 8 x 0.99 + 6 = 13.92, spread = 6 / 13.92 = 43.1%, angle 90 (light from the top casts (0, +8))
+  assert.deepEqual(l.styles, [{ kind: 'dropShadow', color: [0, 0, 0], opacity: 0.5, angle: 90, distance: 8, size: 13.92, spread: 43.103448 }]);
+  assert.ok(doc.report.some((i) => i.code === 'SHADOW_SPREAD_STYLE' && i.at === l.id));
+  const m = byNode(doc, e.id);
+  assert.equal(m.effects[0]?.kind, 'dropShadow');
+  assert.ok(doc.report.some((i) => i.code === 'SHADOW_SPREAD_DROPPED' && i.at === m.id));
 });
 
 // ----------------------------------------------------------------------------------------------------------------- text
