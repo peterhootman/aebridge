@@ -189,7 +189,8 @@ test('a stale lock is replaced; the script path travels as one argv item; nothin
   const dir = tmp();
   const lockFile = path.join(dir, 'ae.lock');
   writeFileSync(lockFile, JSON.stringify({ tool: 'aeb', pid: 1, osascriptPid: 2, script: '/old.jsx', startedAt: '', host: '' }));
-  const sub = path.join(dir, 'we\'ird "dir" $(touch pwned); `x`');
+  // Windows forbids " in file names; every other shell-hostile character stays in the name on every platform.
+  const sub = path.join(dir, process.platform === 'win32' ? 'we\'ird dir $(touch pwned); `x` & | %PATH%' : 'we\'ird "dir" $(touch pwned); `x`');
   mkdirSync(sub);
   const entry = script(sub, 'go.jsx', 'var a = 1;\n');
   let lockDuringRun: unknown = null;

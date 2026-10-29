@@ -103,14 +103,21 @@ test('UI Card: imports, validates and matches Figma at 2x on every layer and eve
   assert.equal(res.layers.length, 24);
   assert.ok((res.geometry ?? []).length + (res.text?.layers ?? []).length >= 30, `${(res.geometry ?? []).length} shape and ${(res.text?.layers ?? []).length} text leaves`);
   // D1: text is judged on its geometry; most UI Card text passes and leaves the pixel scores, and a failing one differs
-  // from Figma only in width (the font version)
-  assert.ok((res.text?.layers ?? []).filter((t) => t.pass === true).length >= 10, JSON.stringify(res.text));
-  assert.ok(textFailingOnWidthOnly(res).length <= 2, JSON.stringify(res.text));
+  // from Figma only in width (the font version). Without Inter installed (every CI runner) the honest outcome is the
+  // opposite: every text leaf is masked as FONT_SUBSTITUTED and measured as nothing, never passed.
+  const fontsGone = fontsMissing(doc);
+  if (fontsGone) {
+    assert.ok((res.text?.layers ?? []).every((t) => t.pass === null), JSON.stringify(res.text));
+    assert.ok(res.masked.some((m) => /FONT_SUBSTITUTED/.test(m.code)), JSON.stringify(res.masked));
+  } else {
+    assert.ok((res.text?.layers ?? []).filter((t) => t.pass === true).length >= 10, JSON.stringify(res.text));
+    assert.ok(textFailingOnWidthOnly(res).length <= 2, JSON.stringify(res.text));
+  }
   assert.ok(res.global < 0.01, `global ${res.global}`);
   assert.deepEqual(failing(res), [], JSON.stringify(res.layers.filter((l) => !l.pass)));
   // the subtitle's collapsed runs and the glass chip's background blur are BACKEND_CANNOT_SHOW, masked and listed
   const maskedLayers = res.masked.filter((m) => m.code === 'BACKEND_CANNOT_SHOW').map((m) => m.layer);
-  assert.ok(maskedLayers.includes('fig:6:20'), JSON.stringify(res.masked));
+  if (!fontsGone) assert.ok(maskedLayers.includes('fig:6:20'), JSON.stringify(res.masked));
   // the glow 6:56 passes since P10 measured effects.blurMultiplier (1.53; it failed at the AEUX default 4)
   assert.deepEqual(geometryFailing(res), [], JSON.stringify((res.geometry ?? []).filter((g) => !g.pass)));
   // the window gate with every text leaf masked: the card's rounded corners (FRAME_CORNERS_STENCIL), the glow and every

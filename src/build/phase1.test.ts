@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import type { AeirProject, BuildDoc, Comp, ExportDoc, ExportLayer, FootageLayer, Layer, PlanDecision, PropertyGroup, RawProperty, ShapeLayer, Snapshot, TextDocument, TextLayer } from '../ir/types.ts';
 import { lint, validate } from '../ir/index.ts';
@@ -504,7 +504,7 @@ test('plan decisions at build time: every known kind goes through applyPlan; dri
 test('the real planner (src/plan) at stage build accepts the fixture and the bundle still gates', async () => {
   const planPath = path.join(ROOT, 'src/plan/index.ts');
   if (!existsSync(planPath)) return;
-  const plan = (await import(planPath)) as { planIsolation?: unknown; applyPlan?: unknown };
+  const plan = (await import(pathToFileURL(planPath).href)) as { planIsolation?: unknown; applyPlan?: unknown };
   if (typeof plan.planIsolation !== 'function' || typeof plan.applyPlan !== 'function') return;
   const { out, r } = build({ planner: { planIsolation: plan.planIsolation as never, applyPlan: plan.applyPlan as never } });
   assert.deepEqual(r.report.filter((i) => i.level === 'error'), []);

@@ -81,7 +81,7 @@ test('includes are followed relative to the including file and through #includep
   const ok = gateScript(path.join(dir, 'entry.jsx'));
   assert.equal(ok.ok, true, JSON.stringify(ok.problems));
   assert.deepEqual(
-    ok.files.map((f) => path.relative(dir, f)),
+    ok.files.map((f) => path.relative(dir, f).split(path.sep).join('/')),
     ['entry.jsx', 'lib/a.jsx', 'lib/a2.jsx', 'lib/b.jsx', 'more/c.jsx'],
   );
   assert.deepEqual(ok.includes.map((i) => i.directive), ['#include', '//@include', '#include', '#include', '#include']);
@@ -90,7 +90,7 @@ test('includes are followed relative to the including file and through #includep
   writeFileSync(path.join(dir, 'entry2.jsx'), '#include "lib/b.jsx"\n#include "nowhere.jsx"\n');
   const bad = gateScript(path.join(dir, 'entry2.jsx'));
   assert.equal(bad.ok, false);
-  assert.deepEqual(bad.problems.map((p) => [path.relative(dir, p.file), p.rule]), [
+  assert.deepEqual(bad.problems.map((p) => [path.relative(dir, p.file).split(path.sep).join('/'), p.rule]), [
     ['entry2.jsx', 'include-missing'],
     ['lib/b.jsx', 'parse'],
   ]);
