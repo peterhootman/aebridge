@@ -1,7 +1,7 @@
 // AE enumerations as the fake exposes them: plain objects of name -> number. Scripts compare enums by name
 // (`x === BlendingMode.NORMAL`, section 6.2), so only distinctness matters; the numbers that were measured are
-// AE's own (MaskMode.ADD 6813 measured p12; ImportAsType default 3813 and AlphaMode 5412 measured p11), the rest
-// follow AE's numbering style and are not claimed to be AE's values.
+// AE's own (MaskMode.ADD 6813 measured p12; ImportAsType default 3813 = FOOTAGE and AlphaMode 5412 = STRAIGHT on an
+// imported SVG, measured p11), the rest follow AE's numbering style and are not claimed to be AE's values.
 import enumsJson from '../../../src/ir/enums.json' with { type: 'json' };
 
 const seq = (start: number, names: string[]): Record<string, number> => {
@@ -28,7 +28,9 @@ export const MaskMotionBlur = seq(7012, ['SAME_AS_LAYER', 'ON', 'OFF']);
 export const MaskFeatherFalloff = seq(7212, ['FFO_LINEAR', 'FFO_SMOOTH']);
 export const CloseOptions = seq(1212, ['DO_NOT_SAVE_CHANGES', 'PROMPT_TO_SAVE_CHANGES', 'SAVE_CHANGES']);
 export const ImportAsType = seq(3812, ['COMP_CROPPED_LAYERS', 'FOOTAGE', 'COMP', 'PROJECT']);
-export const AlphaMode = seq(5412, ['STRAIGHT', 'PREMULTIPLIED', 'IGNORE', 'NO_ALPHA']);
+// STRAIGHT 5412 is what an imported SVG footage item read back (measured p11); IGNORE 5413 and PREMULTIPLIED 5414 are
+// the values types-for-adobe declares for every version (not measured).
+export const AlphaMode = { STRAIGHT: 5412, IGNORE: 5413, PREMULTIPLIED: 5414 } as Record<string, number>;
 export const LayerQuality = seq(4912, ['WIREFRAME', 'DRAFT', 'BEST']);
 export const LayerSamplingQuality = seq(4812, ['BILINEAR', 'BICUBIC']);
 export const FrameBlendingType = seq(4012, ['NO_FRAME_BLEND', 'FRAME_MIX', 'PIXEL_MOTION']);

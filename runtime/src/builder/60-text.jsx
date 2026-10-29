@@ -21,6 +21,13 @@
 // Version-gated members (fontCapsOption and getFontsByPostScriptName 24.0, characterRange 24.3, the box
 // alignment members and freezeSyncSubstitutedFonts 24.6) are reached through caps checks plus typeof or
 // bracket access only (runtime/ts-exceptions.md).
+// Conservative mode (no measured calibration entry, 6.7): the box alignment members (vertical alignment, the
+// first-baseline pin, auto-fit) are measured on 26.5-mac only, so they are not written; every box is placed by
+// the readback solve instead (TEXT_BASELINE_READBACK), which needs nothing but baselineLocs. options.assumeDefaults
+// writes them anyway.
+// Fonts: a missing face (Inter on this Mac, for one) is never silent. The PostScript name is still set, so AE
+// keeps it and resolves it once the face is installed, and the layer reports FONT_SUBSTITUTED with the
+// candidates tried; the fonts of styled runs are checked the same way. summary.substitutedFonts counts layers.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.TEXT_PROPS = 'ADBE Text Properties';
@@ -105,6 +112,23 @@ AEB.fontCandidates = function (ref) {
 // is not a substitute is 'found', a hit that is a substitute is 'substitute', no hit is 'missing'; below
 // 24.0 the status is 'unknown'. Returns the run.json font record (isSubstitute is filled after setValue).
 AEB.fontPick = function (ctx, fontId) {
+  var key = 'f:' + String(fontId), c, rec;
+  if (!ctx.fontPicks) {
+    ctx.fontPicks = {};
+  }
+  if (!AEB.has(ctx.fontPicks, key)) {
+    ctx.fontPicks[key] = AEB.fontLookup(ctx, fontId);
+  }
+  c = ctx.fontPicks[key];
+  // a fresh record per layer: isSubstitute and the status are completed from that layer's own readback
+  rec = { name: c.name, status: c.status, isSubstitute: c.isSubstitute, candidates: c.candidates.slice(0) };
+  if (c.chosen !== undefined) {
+    rec.chosen = c.chosen;
+  }
+  return rec;
+};
+
+AEB.fontLookup = function (ctx, fontId) {
   var ref = ctx.fontById[fontId], cands = AEB.fontCandidates(ref), rec, i, list, sub = null;
   rec = { name: cands.length ? cands[0] : '', status: 'unknown', isSubstitute: false, candidates: cands };
   if (!cands.length) {
@@ -205,9 +229,14 @@ AEB.textAttributes = function (ctx, td, d, fontRec, L) {
       AEB.warn(ctx, 'text', 'BUILD_FAILED_AT', null, 'spaceBefore: ' + AEB.errText(e3));
     }
   }
-  if (box && ctx.caps.boxVerticalAlignment) {
+  if (box && ctx.caps.boxVerticalAlignment && AEB.textBoxMembersAllowed(ctx)) {
     AEB.textBoxAttributes(ctx, td, d, L);
   }
+};
+
+// The box alignment members are written on a measured target, or anywhere with options.assumeDefaults (6.7).
+AEB.textBoxMembersAllowed = function (ctx) {
+  return !ctx.conservative || (ctx.manifest.options && ctx.manifest.options.assumeDefaults === true);
 };
 
 // Box alignment on 24.6+, through typeof guards and bracket access (hsnshhn's rule).
@@ -243,7 +272,7 @@ AEB.textBoxAttributes = function (ctx, td, d, L) {
 // CENTER or BOTTOM box, where only TOP is measured).
 AEB.textPinValue = function (ctx, d, L) {
   var box = d.box, v = null;
-  if (!box || !ctx.caps.boxFirstBaselineAlignmentMinimum) {
+  if (!box || !ctx.caps.boxFirstBaselineAlignmentMinimum || !AEB.textBoxMembersAllowed(ctx)) {
     return null;
   }
   if (box.vAlign && box.vAlign !== 'TOP') {
@@ -295,6 +324,26 @@ AEB.textRunsOnDoc = function (ctx, td, d) {
   return n;
 };
 
+// FONT_SUBSTITUTED for every run font (other than the document's) that the cascade does not find, once per font
+// and layer. Returns true when one was reported.
+AEB.textRunFontsMissing = function (ctx, L, d) {
+  var runs = d.runs || [], seen = {}, i, id, rec, any = false;
+  for (i = 0; i < runs.length; i++) {
+    id = runs[i].font;
+    if (id === undefined || id === null || id === d.font || AEB.has(seen, String(id))) {
+      continue;
+    }
+    seen[String(id)] = true;
+    rec = AEB.fontPick(ctx, id);
+    if (rec.status === 'missing' || rec.status === 'substitute') {
+      any = true;
+      AEB.warn(ctx, 'font', 'FONT_SUBSTITUTED', L, 'run font ' + (rec.candidates.join(', ') || id) + ' (characters ' + runs[i].start +
+        ' to ' + runs[i].end + ') is ' + rec.status + '; the PostScript name is kept');
+    }
+  }
+  return any;
+};
+
 AEB.textHasRuns = function (d) {
   var runs = d.runs || [], i;
   for (i = 0; i < runs.length; i++) {
@@ -311,7 +360,7 @@ AEB.textApply = function (ctx, comp, cIR, L, layer, info) {
   var d = AEB.textFirstDoc(L), getDoc = function () {
     return AEB.textDocProp(layer);
   };
-  var td, fontRec, i;
+  var td, fontRec, i, sub;
   ctx.step = 'text document';
   fontRec = AEB.fontPick(ctx, d.font);
   td = getDoc().value;
@@ -346,12 +395,20 @@ AEB.textApply = function (ctx, comp, cIR, L, layer, info) {
     AEB.log(ctx, 'font readback failed on ' + L.name + ': ' + AEB.errText(e));
   }
   info.rec.font = fontRec;
+  sub = false;
   if (fontRec.status !== 'found' && fontRec.status !== 'unknown') {
-    ctx.run.summary.substitutedFonts++;
-    AEB.warn(ctx, 'font', 'FONT_SUBSTITUTED', L, 'font ' + (fontRec.candidates.join(', ') || d.font) + ' is ' + fontRec.status);
+    sub = true;
+    AEB.warn(ctx, 'font', 'FONT_SUBSTITUTED', L, 'font ' + (fontRec.candidates.join(', ') || d.font) + ' is ' + fontRec.status +
+      '; the PostScript name is kept, so the text resolves once the face is installed');
   } else if (fontRec.isSubstitute) {
-    ctx.run.summary.substitutedFonts++;
+    sub = true;
     AEB.warn(ctx, 'font', 'FONT_SUBSTITUTED', L, 'font ' + fontRec.name + ' reads back as a substitute');
+  }
+  if (AEB.textRunFontsMissing(ctx, L, d)) {
+    sub = true;
+  }
+  if (sub) {
+    ctx.run.summary.substitutedFonts++;
   }
   if (L.doc && AEB.isArray(L.doc.keys)) {
     ctx.step = 'text keys';
@@ -403,6 +460,13 @@ AEB.textReadback = function (ctx, layer, L, info, anchor) {
   } catch (e) {
     AEB.warn(ctx, 'text', 'TEXT_BASELINE_READBACK', L, 'baselineLocs unreadable: ' + AEB.errText(e));
     return;
+  }
+  // Section 10.13: AE's own composer decides the line breaks. A count other than the importer's prediction means the
+  // text reflowed in AE (a wider face, a missing font); evidence ingest turns this into an error.
+  if (L.place && L.place.predicted && typeof L.place.predicted.lineCount === 'number' && typeof rec.composedLineCount === 'number' &&
+      rec.composedLineCount !== L.place.predicted.lineCount) {
+    AEB.warn(ctx, 'text', 'TEXT_REFLOW_RISK', L, 'AE composed ' + rec.composedLineCount + ' line(s), the import predicted ' +
+      L.place.predicted.lineCount);
   }
   if (!anchor || !locs || locs.length < 2) {
     return;

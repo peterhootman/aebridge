@@ -491,13 +491,35 @@ class Linter {
     const unchecked = (why: string): void => this.report('info', 'AABB_UNCHECKED', lp, `layer "${layer.name}": AABB not compared (${why})`);
     const expected = figma.absoluteBoundingBox;
     if (expected === undefined || expected === null) return unchecked('the Figma box is null');
-    const root = comp.origin?.figma?.absoluteBoundingBox;
-    if (root === undefined || root === null) return unchecked('the comp carries no Figma box to anchor comp space');
-    const local = localRect(layer, refs);
+    // comp space anchors on the comp's own Figma box, or (a clip, isolation or component precomp the planner made) on the
+    // single precomp layer that holds the comp, through its chain into a comp that has one
+    const anchorOf = anchorChain(doc, comp.id, new Set());
+    if (anchorOf === null) return unchecked('the comp carries no Figma box and no single holder precomp layer anchors it');
+    const root = anchorOf.root;
+    let local = localRect(layer, refs);
+    let pointText = false;
+    if (local === null && layer.kind === 'text' && layer.place && doc.meta.pixelScale > 0) {
+      // point text: the pivot is the first baseline at the justification point (10.13); the predicted first baseline and
+      // content height place the box vertically, Figma's own width sizes it (so x checks the justification point)
+      const td = staticValue(layer.doc);
+      if (td !== undefined && td.box === undefined) {
+        const w = expected.width * doc.meta.pixelScale;
+        const jx = td.justification === 1 || td.justification === 4 ? w : td.justification === 2 || td.justification === 5 ? w / 2 : 0;
+        const fb = layer.place.predicted.firstBaselineFromTop;
+        local = { x0: -jx, y0: -fb, x1: w - jx, y1: layer.place.predicted.contentHeight - fb };
+        pointText = true;
+      }
+    }
     if (local === null) return unchecked('the layer geometry is keyed or not modeled by the static check');
-    const matrix = compMatrix(comp, layer, indexById);
-    if (matrix === null) return unchecked('the transform chain is keyed or skewed');
-    const actual = transformRect(local, matrix);
+    const own = compMatrix(comp, layer, indexById);
+    if (own === null) return unchecked('the transform chain is keyed or skewed');
+    const matrix = mul(anchorOf.matrix, own);
+    // Figma's box of rotated point text is the hull of the rotated node, whose own width the IR does not keep
+    if (pointText && (Math.abs(matrix[1]) > 1e-9 || Math.abs(matrix[2]) > 1e-9)) return unchecked('point text under rotation (the node width behind Figma\'s rotated box is not kept)');
+    // a shape's exact comp-space hull: the curves transformed and then bounded (under rotation the rotated local box
+    // overestimates a rounded or curved outline by its corner sweep), falling back to the rotated local box
+    const hull = layer.kind === 'shape' ? itemsHull(layer.contents, matrix) : null;
+    const actual = hull ?? transformRect(local, matrix);
     const scale = doc.meta.pixelScale;
     const want: Rect = {
       x0: (expected.x - root.x) * scale,
@@ -505,7 +527,52 @@ class Linter {
       x1: (expected.x - root.x + expected.width) * scale,
       y1: (expected.y - root.y + expected.height) * scale,
     };
-    const delta = Math.max(Math.abs(actual.x0 - want.x0), Math.abs(actual.y0 - want.y0), Math.abs(actual.x1 - want.x1), Math.abs(actual.y1 - want.y1));
+    // point text: Figma's node height follows leadingTrim and the line box, which the placement model does not size, so
+    // its left, right and top edges are compared (the pivot's justification point and first baseline)
+    if (pointText) actual.y1 = want.y1;
+    const deltaOf = (r: Rect): number => Math.max(Math.abs(r.x0 - want.x0), Math.abs(r.y0 - want.y0), Math.abs(r.x1 - want.x1), Math.abs(r.y1 - want.y1));
+    const delta = deltaOf(actual);
+    // only geometry the importer marked as baked (a STAR, polygon or arc from fillGeometry, a stroke outline, a LINE's
+    // stroke centreline) may differ from the node box; a rect, ellipse or plain path is checked strictly
+    const baked = figma.geometryBaked;
+    if (delta > AABB_WARN_PX && layer.kind === 'shape') {
+      // Figma's absoluteBoundingBox is the node box, not the drawn geometry: a STAR, polygon or arc baked from fillGeometry
+      // lies inside it, a baked stroke outline and a LINE's stroke centreline lie outside or beside it. The importer puts
+      // the anchor at the node box centre ([w / 2, h / 2] in layer px, section 10.6), so the node box through the same
+      // transform chain is the check that placement is right; the geometry must still lie inside the node box grown by the
+      // widest stroke (its full width covers an OUTSIDE outline and a cap), and the difference is reported at info.
+      const anchor = staticValue(layer.transform.anchor);
+      const grow = Math.max(maxStrokeWidth(layer), (figma.strokeWeight ?? 0) * doc.meta.pixelScale) * Math.max(1, Math.hypot(matrix[0], matrix[1])) + AABB_WARN_PX;
+      if (baked !== undefined && anchor !== undefined && anchor[0] >= 0 && anchor[1] >= 0) {
+        const nodeBox = transformRect({ x0: 0, y0: 0, x1: 2 * anchor[0], y1: 2 * anchor[1] }, matrix);
+        const boxDelta = deltaOf(nodeBox);
+        const within = actual.x0 >= nodeBox.x0 - grow && actual.y0 >= nodeBox.y0 - grow && actual.x1 <= nodeBox.x1 + grow && actual.y1 <= nodeBox.y1 + grow;
+        if (boxDelta <= AABB_WARN_PX && within) {
+          this.report('info', 'AABB_NODE_BOX', lp, `layer "${layer.name}": the drawn geometry differs from Figma's node box by ${delta.toFixed(3)} px (baked or stroke-only geometry); the node box itself lands within ${boxDelta.toFixed(3)} px`, {
+            expected: [want.x0, want.y0, want.x1 - want.x0, want.y1 - want.y0],
+            geometry: [actual.x0, actual.y0, actual.x1 - actual.x0, actual.y1 - actual.y0],
+            delta: boxDelta,
+            geometryDelta: delta,
+          });
+          return;
+        }
+      }
+      // a rounded or curved outline under a baked rotation or skew (SKEW_BAKED leaves the layer transform identity, so the
+      // anchor is no node box) is drawn inside the node's rotated box, whose axis-aligned hull is what Figma reports
+      const f = layer.origin?.figma as { type?: string; cornerRadii?: number[] } | undefined;
+      const curved = (f?.cornerRadii ?? []).some((r) => r > 0) || ['STAR', 'REGULAR_POLYGON', 'ELLIPSE', 'BOOLEAN_OPERATION', 'VECTOR'].includes(f?.type ?? '');
+      const inside = actual.x0 >= want.x0 - AABB_WARN_PX && actual.y0 >= want.y0 - AABB_WARN_PX && actual.x1 <= want.x1 + AABB_WARN_PX && actual.y1 <= want.y1 + AABB_WARN_PX;
+      // (baked geometry was judged by its node box above; a misplaced baked outline can still lie inside Figma's box)
+      if (curved && inside && baked === undefined) {
+        this.report('info', 'AABB_NODE_BOX', lp, `layer "${layer.name}": the drawn outline lies inside Figma's box, ${delta.toFixed(3)} px in from its edge (rounded or curved corners under rotation or skew)`, {
+          expected: [want.x0, want.y0, want.x1 - want.x0, want.y1 - want.y0],
+          geometry: [actual.x0, actual.y0, actual.x1 - actual.x0, actual.y1 - actual.y0],
+          inside: true,
+          geometryDelta: delta,
+        });
+        return;
+      }
+    }
     if (delta > AABB_WARN_PX) {
       const level: Level = delta > AABB_ERROR_PX ? 'error' : 'warn';
       this.report(level, 'AABB_MISMATCH', lp, `layer "${layer.name}": comp-space box differs from Figma by ${delta.toFixed(3)} px`, {
@@ -685,7 +752,7 @@ function pathRect(path: BezierPath): Rect | null {
 }
 
 function itemsRect(items: ShapeItem[]): Rect | null {
-  const rects: (Rect | null)[] = [];
+  let rects: (Rect | null)[] = [];
   for (const item of items) {
     if (!item.enabled) continue;
     switch (item.kind) {
@@ -711,6 +778,21 @@ function itemsRect(items: ShapeItem[]): Rect | null {
         rects.push({ x0: position[0] - size[0] / 2, y0: position[1] - size[1] / 2, x1: position[0] + size[0] / 2, y1: position[1] + size[1] / 2 });
         break;
       }
+      case 'merge': {
+        // Merge Paths replaces the paths above it in the group with their combination: subtract keeps the first path's
+        // region at most, intersect the overlap, the other modes the union
+        const present = rects.filter((r): r is Rect => r !== null);
+        if (present.length === 0) break;
+        if (item.mode === 3) rects = [present[0] as Rect];
+        else if (item.mode === 4) {
+          const x0 = Math.max(...present.map((r) => r.x0));
+          const y0 = Math.max(...present.map((r) => r.y0));
+          const x1 = Math.min(...present.map((r) => r.x1));
+          const y1 = Math.min(...present.map((r) => r.y1));
+          rects = x1 >= x0 && y1 >= y0 ? [{ x0, y0, x1, y1 }] : [];
+        } else rects = [unionRects(present)];
+        break;
+      }
       case 'polystar':
       case 'trim':
       case 'offset':
@@ -734,7 +816,11 @@ function localRect(layer: Layer, refs: { footageById: Map<string, AeirProject['f
       if (doc === undefined || doc.box === undefined) return null;
       const top = layer.place?.predicted.firstBaselineFromTop ?? doc.box.firstBaselineFromTop;
       if (top === undefined) return null;
-      const [w, h] = doc.box.size;
+      // box.size carries the fixed-box safety extension of 10.13 (the AE box grows downward), which Figma's box does not
+      // and the sub-pixel widening a wider face needs to keep Figma's lines (boxWidenPx, away from the justification side)
+      const [wBox, hBox] = doc.box.size;
+      const w = wBox - (layer.place?.predicted.boxWidenPx ?? 0);
+      const h = hBox - (layer.place?.predicted.boxSafetyPx ?? 0);
       const jx = doc.justification === 1 || doc.justification === 4 ? w : doc.justification === 2 || doc.justification === 5 ? w / 2 : 0;
       return { x0: -jx, y0: -top, x1: w - jx, y1: h - top };
     }
@@ -798,4 +884,127 @@ export function lint(doc: AeirProject, profile: LintProfile = 'ae', opts: LintOp
   linter.checkProject(doc);
   checkEmitterMarks(linter, doc);
   return linter.items;
+}
+
+/** The widest static stroke width in a shape layer's contents (layer px), 0 when none. */
+function maxStrokeWidth(layer: Layer): number {
+  if (layer.kind !== 'shape') return 0;
+  let w = 0;
+  const walk = (items: ShapeItem[]): void => {
+    for (const it of items) {
+      if (it.kind === 'group') walk(it.items);
+      else if ((it.kind === 'stroke' || it.kind === 'gradientStroke') && it.enabled !== false) {
+        const v = staticValue(it.width as never) as unknown;
+        if (typeof v === 'number' && v > w) w = v;
+      }
+    }
+  };
+  walk(layer.contents);
+  return w;
+}
+
+/** A static path through an affine matrix (vertices as points, tangents as vectors). */
+function transformPathLint(path: BezierPath, m: Mat): BezierPath {
+  const lin = (q: Vec2): Vec2 => [m[0] * q[0] + m[2] * q[1], m[1] * q[0] + m[3] * q[1]];
+  return { closed: path.closed, v: path.v.map((q) => apply(m, q as Vec2)), i: path.i.map((q) => lin(q as Vec2)), o: path.o.map((q) => lin(q as Vec2)) };
+}
+
+/** The exact hull of static shape contents under `m`, or null where the geometry is keyed or not modeled. */
+function itemsHull(items: ShapeItem[], m: Mat): Rect | null {
+  let rects: (Rect | null)[] = [];
+  const K = 0.5522847498;
+  for (const item of items) {
+    if (!item.enabled) continue;
+    switch (item.kind) {
+      case 'group': {
+        const g = transformMatrix(item.transform as ShapeGroup['transform']);
+        if (g === null) return null;
+        const inner = itemsHull(item.items, multiplyMat(m, g));
+        if (inner === null) {
+          if (item.items.some((x) => x.enabled && ['path', 'rect', 'ellipse', 'group', 'polystar', 'trim', 'offset', 'roundCorners', 'repeater'].includes(x.kind))) return null;
+          continue;
+        }
+        rects.push(inner);
+        break;
+      }
+      case 'path': {
+        const p = staticValue(item.path);
+        if (p === undefined) return null;
+        rects.push(pathRect(transformPathLint(p, m)));
+        break;
+      }
+      case 'rect': {
+        const size = staticValue(item.size);
+        const position = staticValue(item.position);
+        if (size === undefined || position === undefined) return null;
+        const [cx, cy] = position;
+        const hw = size[0] / 2;
+        const hh = size[1] / 2;
+        rects.push(unionPoints(([[cx - hw, cy - hh], [cx + hw, cy - hh], [cx + hw, cy + hh], [cx - hw, cy + hh]] as Vec2[]).map((q) => apply(m, q))));
+        break;
+      }
+      case 'ellipse': {
+        const size = staticValue(item.size);
+        const position = staticValue(item.position);
+        if (size === undefined || position === undefined) return null;
+        const [cx, cy] = position;
+        const rx = size[0] / 2;
+        const ry = size[1] / 2;
+        const e: BezierPath = {
+          closed: true,
+          v: [[cx, cy - ry], [cx + rx, cy], [cx, cy + ry], [cx - rx, cy]],
+          i: [[-rx * K, 0], [0, -ry * K], [rx * K, 0], [0, ry * K]],
+          o: [[rx * K, 0], [0, ry * K], [-rx * K, 0], [0, -ry * K]],
+        };
+        rects.push(pathRect(transformPathLint(e, m)));
+        break;
+      }
+      case 'merge': {
+        const present = rects.filter((r): r is Rect => r !== null);
+        if (present.length === 0) break;
+        if (item.mode === 3) rects = [present[0] as Rect];
+        else if (item.mode === 4) return null;
+        else rects = [unionRects(present)];
+        break;
+      }
+      case 'polystar':
+      case 'trim':
+      case 'offset':
+      case 'roundCorners':
+      case 'repeater':
+        return null;
+      default:
+        break;
+    }
+  }
+  const present = rects.filter((r): r is Rect => r !== null);
+  return present.length ? unionRects(present) : null;
+}
+
+function multiplyMat(a: Mat, b: Mat): Mat {
+  return [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+}
+
+/**
+ * The matrix from a comp's space into the space of the nearest comp that carries a Figma box, and that box. A comp
+ * without one is anchored through the one precomp layer that holds it (a shared component comp with several holders, or
+ * a keyed holder, is not anchored).
+ */
+function anchorChain(doc: AeirProject, compId: string, seen: Set<string>): { matrix: Mat; root: { x: number; y: number; width: number; height: number } } | null {
+  if (seen.has(compId) || seen.size > 32) return null;
+  seen.add(compId);
+  const comp = doc.comps.find((c) => c.id === compId);
+  if (!comp) return null;
+  const box = comp.origin?.figma?.absoluteBoundingBox;
+  if (box !== undefined && box !== null) return { matrix: [1, 0, 0, 1, 0, 0], root: box };
+  const holders: { comp: Comp; layer: Layer }[] = [];
+  for (const c of doc.comps) for (const l of c.layers) if (l.kind === 'precomp' && l.comp === compId) holders.push({ comp: c, layer: l });
+  if (holders.length !== 1) return null;
+  const h = holders[0] as { comp: Comp; layer: Layer };
+  const up = anchorChain(doc, h.comp.id, seen);
+  if (up === null) return null;
+  const index = new Map(h.comp.layers.map((l, i) => [l.id, i] as const));
+  const hm = compMatrix(h.comp, h.layer, index);
+  if (hm === null) return null;
+  return { matrix: mul(up.matrix, hm), root: up.root };
 }

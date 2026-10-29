@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { Ajv } from 'ajv';
 import { createGenerator } from 'ts-json-schema-generator';
 import { FakeAe } from './host.ts';
@@ -108,4 +109,52 @@ export function validatorFor(type: string, strict = true): ((v: unknown) => bool
 /** Plain JSON copy (drops undefined, the way the goldens are stored). */
 export function plain<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
+}
+
+const CRC = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const td = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+  let c = 0xffffffff;
+  for (const b of td) c = (CRC[(c ^ b) & 0xff] as number) ^ (c >>> 8);
+  const out = Buffer.alloc(12 + data.length);
+  out.writeUInt32BE(data.length, 0);
+  td.copy(out, 4);
+  out.writeUInt32BE((c ^ 0xffffffff) >>> 0, 8 + data.length);
+  return out;
+}
+
+/**
+ * A small valid 8-bit PNG of one flat colour: colour type 0 grey, 2 RGB, 4 grey + alpha, 6 RGBA; `trns` adds a tRNS
+ * chunk (which gives a type 0 or 2 image an alpha channel). For the import tests.
+ */
+export function makePng(w: number, h: number, colorType: 0 | 2 | 4 | 6, opts: { trns?: boolean } = {}): Buffer {
+  const channels = { 0: 1, 2: 3, 4: 2, 6: 4 }[colorType];
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8;
+  ihdr[9] = colorType;
+  const row = Buffer.alloc(1 + w * channels, 128);
+  row[0] = 0;
+  const parts = [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pngChunk('IHDR', ihdr)];
+  if (opts.trns) parts.push(pngChunk('tRNS', colorType === 2 ? Buffer.from([0, 0, 0, 0, 0, 0]) : Buffer.from([0, 0])));
+  parts.push(pngChunk('IDAT', deflateSync(Buffer.concat(new Array<Buffer>(h).fill(row)))), pngChunk('IEND', Buffer.alloc(0)));
+  return Buffer.concat(parts);
+}
+
+/** Runs an ES3 snippet in a fresh fake AE after `setup` (files written into the fake's disk, options already applied). */
+export function snippetWith(src: string, setup: (fake: FakeAe) => void, opts: FakeAeOptions = {}): { value: unknown; error: string | null; fake: FakeAe } {
+  const fake = new FakeAe(opts);
+  setup(fake);
+  const r = fake.run({ file: '/fake-ae-snippet/snippet.jsx', text: src, label: 'snippet' });
+  return { value: r.value, error: r.error, fake };
 }

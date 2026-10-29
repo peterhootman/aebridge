@@ -3,7 +3,8 @@
 // Measured (p07): findMenuCommandId names and ids; executeCommand(2004) Deselect All clears selected layers and
 // properties in one call; with exactly one layer selected 9000..9008 each switch the matching layer style on
 // (Blending Options turns on with the first); 9009..9012 do nothing; "Hide Shy Layers" resolves to a negative id
-// and executing it does nothing. Measured (p01): app.version 26.5x89, buildNumber 89, $.version 4.5.6, $.os
+// and executing it does nothing; "Create Shapes from Vector Layer" (3973) on a selected SVG footage layer adds a
+// '<name> Outlines' shape layer above it and switches the footage off (p11). Measured (p01): app.version 26.5x89, buildNumber 89, $.version 4.5.6, $.os
 // "Macintosh OS 26.5.1/64"; the preference Pref_SCRIPTING_FILE_NETWORK_SECURITY in "Main Pref Section" read 0.
 // Pessimistic (section 12.2, not measured): a menu command acts on the active comp only, so against a comp that
 // is not the active item it does nothing; the runtime's readback-and-retry with openInViewer (6.6) exercises it.
@@ -11,7 +12,7 @@ import { ApiObject } from '../api.ts';
 import type { FakeAe } from '../host.ts';
 import { aeError } from '../types.ts';
 import { FileApi, resolveScriptPath } from './files.ts';
-import { CompItemApi, ProjectApi } from './items.ts';
+import { CompItemApi, createShapesFromVectorLayer, ProjectApi } from './items.ts';
 import type { GroupNode } from './props.ts';
 import { FontsApi } from './text.ts';
 
@@ -273,7 +274,7 @@ export class ApplicationApi extends ApiObject {
     this._host._advance(n === 2004 ? 0.2 : 1);
     const active = this._project._activeItem;
     const comp = active instanceof CompItemApi ? active : null;
-    const needsComp = n === 2004 || n === 23 || STYLE_COMMANDS[n] !== undefined || n === 3764;
+    const needsComp = n === 2004 || n === 23 || STYLE_COMMANDS[n] !== undefined || n === 3764 || n === 3973;
     if (needsComp && comp === null) {
       this._host._trap('command-inactive-comp', 'app', `executeCommand(${n}) with no active comp did nothing`);
       return;
@@ -312,6 +313,11 @@ export class ApplicationApi extends ApiObject {
         const api = p as unknown as { matchName: string; dimensionsSeparated: boolean };
         if (api.matchName === 'ADBE Position') api.dimensionsSeparated = true;
       }
+      return;
+    }
+    if (n === 3973) {
+      const c = comp as CompItemApi;
+      for (const l of c._layers.filter((x) => x._selected)) createShapesFromVectorLayer(this._host, c, l);
       return;
     }
     if (n === MENU_IDS['Hide Shy Layers']) {

@@ -1,0 +1,1070 @@
+{
+ "aeir": 1,
+ "id": "cl:0QJSGR1QAV7X6G4TNWYK31BCC5",
+ "meta": {
+  "name": "Instagram Post",
+  "generator": "aebridge/0.1.0 figma import",
+  "created": "2026-10-28T00:00:00.000Z",
+  "pixelScale": 1,
+  "source": {
+   "kind": "figma",
+   "fileKey": "FIXTURE0001",
+   "version": "lm:2018-08-13 09:32:30.38307",
+   "nodeIds": [
+    "1:4",
+    "1:2"
+   ],
+   "access": "rest",
+   "transformSpace": "parent",
+   "url": "https://www.figma.com/design/FIXTURE0001?node-id=1-4"
+  }
+ },
+ "folders": [
+  {
+   "id": "folder:1:4",
+   "name": "Instagram Post"
+  },
+  {
+   "id": "folder:1:4/Precomps",
+   "name": "Precomps",
+   "parent": "folder:1:4"
+  },
+  {
+   "id": "folder:1:4/Footage",
+   "name": "Footage",
+   "parent": "folder:1:4"
+  },
+  {
+   "id": "folder:1:4/Solids",
+   "name": "Solids",
+   "parent": "folder:1:4"
+  },
+  {
+   "id": "folder:1:4/Reference",
+   "name": "Reference",
+   "parent": "folder:1:4"
+  },
+  {
+   "id": "folder:1:2",
+   "name": "Instagram Post"
+  },
+  {
+   "id": "folder:1:2/Precomps",
+   "name": "Precomps",
+   "parent": "folder:1:2"
+  },
+  {
+   "id": "folder:1:2/Footage",
+   "name": "Footage",
+   "parent": "folder:1:2"
+  },
+  {
+   "id": "folder:1:2/Solids",
+   "name": "Solids",
+   "parent": "folder:1:2"
+  },
+  {
+   "id": "folder:1:2/Reference",
+   "name": "Reference",
+   "parent": "folder:1:2"
+  }
+ ],
+ "footage": [],
+ "comps": [
+  {
+   "id": "fig:1:4",
+   "name": "Instagram Post",
+   "folder": "folder:1:4",
+   "width": 1920,
+   "height": 1080,
+   "fps": 30,
+   "durationFrames": 150,
+   "bgColor": [
+    1,
+    1,
+    1
+   ],
+   "workArea": [
+    0,
+    150
+   ],
+   "hideShyLayers": true,
+   "layers": [
+    {
+     "id": "fig:1:7",
+     "name": "Group",
+     "role": "group",
+     "inPoint": 0,
+     "outPoint": 150,
+     "startTime": 0,
+     "ae": {
+      "label": 5,
+      "shy": false,
+      "guide": false,
+      "locked": false,
+      "enabled": true
+     },
+     "blend": "NORMAL",
+     "transform": {
+      "anchor": {
+       "k": [
+        212,
+        89
+       ]
+      },
+      "scale": {
+       "k": [
+        100,
+        100
+       ]
+      },
+      "rotation": {
+       "k": 0
+      },
+      "position": {
+       "k": [
+        960,
+        539
+       ]
+      }
+     },
+     "opacity": {
+      "k": 100
+     },
+     "masks": [],
+     "effects": [],
+     "styles": [],
+     "markers": [],
+     "kind": "shape",
+     "contents": [
+      {
+       "kind": "group",
+       "id": "fig:1:7#group",
+       "name": "Group",
+       "enabled": true,
+       "items": [
+        {
+         "kind": "path",
+         "id": "fig:1:7#path0",
+         "name": "Bounds",
+         "enabled": true,
+         "path": {
+          "k": {
+           "closed": true,
+           "v": [
+            [
+             0,
+             0
+            ],
+            [
+             424,
+             0
+            ],
+            [
+             424,
+             178
+            ],
+            [
+             0,
+             178
+            ]
+           ],
+           "i": [
+            [
+             0,
+             0
+            ],
+            [
+             0,
+             0
+            ],
+            [
+             0,
+             0
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           "o": [
+            [
+             0,
+             0
+            ],
+            [
+             0,
+             0
+            ],
+            [
+             0,
+             0
+            ],
+            [
+             0,
+             0
+            ]
+           ]
+          }
+         },
+         "direction": 1
+        }
+       ],
+       "transform": {
+        "anchor": {
+         "k": [
+          0,
+          0
+         ]
+        },
+        "position": {
+         "k": [
+          0,
+          0
+         ]
+        },
+        "scale": {
+         "k": [
+          100,
+          100
+         ]
+        },
+        "rotation": {
+         "k": 0
+        },
+        "skew": {
+         "k": 0
+        },
+        "skewAxis": {
+         "k": 0
+        },
+        "opacity": {
+         "k": 100
+        }
+       }
+      }
+     ],
+     "origin": {
+      "figma": {
+       "fileKey": "FIXTURE0001",
+       "nodeId": "1:7",
+       "version": "lm:2018-08-13 09:32:30.38307",
+       "type": "GROUP",
+       "url": "https://www.figma.com/design/FIXTURE0001?node-id=1-7",
+       "absoluteBoundingBox": {
+        "x": 1909,
+        "y": -144,
+        "width": 424,
+        "height": 178
+       },
+       "clipsContent": false,
+       "blendMode": "PASS_THROUGH",
+       "opacity": 1,
+       "visible": true,
+       "unknownFields": {
+        "constraints": {
+         "vertical": "TOP",
+         "horizontal": "LEFT"
+        },
+        "exportSettings": []
+       }
+      }
+     }
+    },
+    {
+     "id": "fig:1:6",
+     "name": "This is a Presentation",
+     "role": "content",
+     "inPoint": 0,
+     "outPoint": 150,
+     "startTime": 0,
+     "ae": {
+      "label": 2,
+      "shy": false,
+      "guide": false,
+      "locked": false,
+      "enabled": true
+     },
+     "blend": "NORMAL",
+     "transform": {
+      "anchor": {
+       "k": [
+        0,
+        -11
+       ]
+      },
+      "scale": {
+       "k": [
+        100,
+        100
+       ]
+      },
+      "rotation": {
+       "k": 0
+      },
+      "position": {
+       "k": [
+        212,
+        166
+       ]
+      }
+     },
+     "opacity": {
+      "k": 58.999997
+     },
+     "masks": [],
+     "effects": [],
+     "styles": [],
+     "markers": [],
+     "kind": "text",
+     "doc": {
+      "k": {
+       "text": "This is a Presentation",
+       "font": "font:sfprodisplay-regular",
+       "size": 48,
+       "tracking": 0,
+       "leading": 56,
+       "justification": 2,
+       "runs": [],
+       "fill": [
+        0,
+        0,
+        0
+       ],
+       "box": {
+        "size": [
+         424,
+         114
+        ],
+        "vAlign": "CENTER",
+        "firstBaselineFromTop": 46,
+        "autoFit": "NONE"
+       }
+      }
+     },
+     "animators": [],
+     "place": {
+      "target": {
+       "baseline": [
+        212,
+        166
+       ]
+      },
+      "predicted": {
+       "firstBaselineFromTop": 46,
+       "lineCount": 1,
+       "aeFirstBaselineFromTop": 34.512,
+       "lineHeightPx": 56,
+       "contentHeight": 56,
+       "boxSafetyPx": 56
+      },
+      "hardWrapped": false,
+      "boxTopLeft": [
+       0,
+       120
+      ]
+     },
+     "pivot": "firstBaseline",
+     "parent": "fig:1:7",
+     "origin": {
+      "figma": {
+       "fileKey": "FIXTURE0001",
+       "nodeId": "1:6",
+       "version": "lm:2018-08-13 09:32:30.38307",
+       "type": "TEXT",
+       "url": "https://www.figma.com/design/FIXTURE0001?node-id=1-6",
+       "absoluteBoundingBox": {
+        "x": 1909,
+        "y": -24,
+        "width": 424,
+        "height": 58
+       },
+       "blendMode": "PASS_THROUGH",
+       "opacity": 1,
+       "strokeAlign": "OUTSIDE",
+       "visible": true,
+       "unknownFields": {
+        "constraints": {
+         "vertical": "TOP",
+         "horizontal": "LEFT"
+        },
+        "exportSettings": []
+       }
+      }
+     }
+    },
+    {
+     "id": "fig:1:5",
+     "name": "Hello",
+     "role": "content",
+     "inPoint": 0,
+     "outPoint": 150,
+     "startTime": 0,
+     "ae": {
+      "label": 2,
+      "shy": false,
+      "guide": false,
+      "locked": false,
+      "enabled": true
+     },
+     "blend": "NORMAL",
+     "transform": {
+      "anchor": {
+       "k": [
+        0,
+        -22
+       ]
+      },
+      "scale": {
+       "k": [
+        100,
+        100
+       ]
+      },
+      "rotation": {
+       "k": 0
+      },
+      "position": {
+       "k": [
+        212.5,
+        92
+       ]
+      }
+     },
+     "opacity": {
+      "k": 100
+     },
+     "masks": [],
+     "effects": [],
+     "styles": [],
+     "markers": [],
+     "kind": "text",
+     "doc": {
+      "k": {
+       "text": "Hello",
+       "font": "font:sfprodisplay-regular",
+       "size": 96,
+       "tracking": 0,
+       "leading": 113,
+       "justification": 2,
+       "runs": [],
+       "fill": [
+        0,
+        0,
+        0
+       ],
+       "box": {
+        "size": [
+         207,
+         228
+        ],
+        "vAlign": "CENTER",
+        "firstBaselineFromTop": 92,
+        "autoFit": "NONE"
+       }
+      }
+     },
+     "animators": [],
+     "place": {
+      "target": {
+       "baseline": [
+        212.5,
+        92
+       ]
+      },
+      "predicted": {
+       "firstBaselineFromTop": 92,
+       "lineCount": 1,
+       "aeFirstBaselineFromTop": 69.024,
+       "lineHeightPx": 113,
+       "contentHeight": 113,
+       "boxSafetyPx": 113
+      },
+      "hardWrapped": false,
+      "boxTopLeft": [
+       109,
+       0
+      ]
+     },
+     "pivot": "firstBaseline",
+     "parent": "fig:1:7",
+     "origin": {
+      "figma": {
+       "fileKey": "FIXTURE0001",
+       "nodeId": "1:5",
+       "version": "lm:2018-08-13 09:32:30.38307",
+       "type": "TEXT",
+       "url": "https://www.figma.com/design/FIXTURE0001?node-id=1-5",
+       "absoluteBoundingBox": {
+        "x": 2018,
+        "y": -144,
+        "width": 207,
+        "height": 115
+       },
+       "blendMode": "PASS_THROUGH",
+       "opacity": 1,
+       "strokeAlign": "OUTSIDE",
+       "visible": true,
+       "unknownFields": {
+        "constraints": {
+         "vertical": "TOP",
+         "horizontal": "LEFT"
+        },
+        "exportSettings": []
+       }
+      }
+     }
+    },
+    {
+     "id": "cl:066R43Z79AKW26RPPXFRKDG6T2",
+     "name": "■ BG",
+     "role": "bg",
+     "inPoint": 0,
+     "outPoint": 150,
+     "startTime": 0,
+     "ae": {
+      "label": 16,
+      "shy": false,
+      "guide": false,
+      "locked": true,
+      "enabled": true
+     },
+     "blend": "NORMAL",
+     "transform": {
+      "anchor": {
+       "k": [
+        960,
+        540
+       ]
+      },
+      "scale": {
+       "k": [
+        100,
+        100
+       ]
+      },
+      "rotation": {
+       "k": 0
+      },
+      "position": {
+       "k": [
+        960,
+        540
+       ]
+      }
+     },
+     "opacity": {
+      "k": 100
+     },
+     "masks": [],
+     "effects": [],
+     "styles": [],
+     "markers": [],
+     "kind": "shape",
+     "contents": [
+      {
+       "kind": "group",
+       "id": "cl:066R43Z79AKW26RPPXFRKDG6T2#group",
+       "name": "Instagram Post",
+       "enabled": true,
+       "items": [
+        {
+         "kind": "rect",
+         "id": "cl:066R43Z79AKW26RPPXFRKDG6T2#rect",
+         "name": "Rectangle Path 1",
+         "enabled": true,
+         "size": {
+          "k": [
+           1920,
+           1080
+          ]
+         },
+         "position": {
+          "k": [
+           960,
+           540
+          ]
+         },
+         "roundness": {
+          "k": 0
+         },
+         "direction": 1,
+         "cornerRadii": [
+          0,
+          0,
+          0,
+          0
+         ]
+        }
+       ],
+       "transform": {
+        "anchor": {
+         "k": [
+          0,
+          0
+         ]
+        },
+        "position": {
+         "k": [
+          0,
+          0
+         ]
+        },
+        "scale": {
+         "k": [
+          100,
+          100
+         ]
+        },
+        "rotation": {
+         "k": 0
+        },
+        "skew": {
+         "k": 0
+        },
+        "skewAxis": {
+         "k": 0
+        },
+        "opacity": {
+         "k": 100
+        }
+       }
+      }
+     ],
+     "origin": {
+      "figma": {
+       "fileKey": "FIXTURE0001",
+       "nodeId": "1:4",
+       "version": "lm:2018-08-13 09:32:30.38307",
+       "type": "FRAME",
+       "url": "https://www.figma.com/design/FIXTURE0001?node-id=1-4",
+       "absoluteBoundingBox": {
+        "x": 1161,
+        "y": -594,
+        "width": 1920,
+        "height": 1080
+       },
+       "clipsContent": true,
+       "blendMode": "PASS_THROUGH",
+       "opacity": 1,
+       "visible": true,
+       "unknownFields": {
+        "constraints": {
+         "vertical": "TOP",
+         "horizontal": "LEFT"
+        },
+        "exportSettings": []
+       }
+      }
+     }
+    }
+   ],
+   "markers": [],
+   "origin": {
+    "figma": {
+     "fileKey": "FIXTURE0001",
+     "nodeId": "1:4",
+     "version": "lm:2018-08-13 09:32:30.38307",
+     "type": "FRAME",
+     "url": "https://www.figma.com/design/FIXTURE0001?node-id=1-4",
+     "absoluteBoundingBox": {
+      "x": 1161,
+      "y": -594,
+      "width": 1920,
+      "height": 1080
+     },
+     "clipsContent": true,
+     "blendMode": "PASS_THROUGH",
+     "opacity": 1,
+     "visible": true,
+     "unknownFields": {
+      "constraints": {
+       "vertical": "TOP",
+       "horizontal": "LEFT"
+      },
+      "exportSettings": []
+     }
+    }
+   }
+  },
+  {
+   "id": "fig:1:2",
+   "name": "Instagram Post (2)",
+   "folder": "folder:1:2",
+   "width": 1920,
+   "height": 1080,
+   "fps": 30,
+   "durationFrames": 150,
+   "bgColor": [
+    1,
+    1,
+    1
+   ],
+   "workArea": [
+    0,
+    150
+   ],
+   "hideShyLayers": true,
+   "layers": [
+    {
+     "id": "fig:1:3",
+     "name": "Hello",
+     "role": "content",
+     "inPoint": 0,
+     "outPoint": 150,
+     "startTime": 0,
+     "ae": {
+      "label": 2,
+      "shy": false,
+      "guide": false,
+      "locked": false,
+      "enabled": true
+     },
+     "blend": "NORMAL",
+     "transform": {
+      "anchor": {
+       "k": [
+        0,
+        34.5
+       ]
+      },
+      "scale": {
+       "k": [
+        100,
+        100
+       ]
+      },
+      "rotation": {
+       "k": 0
+      },
+      "position": {
+       "k": [
+        960,
+        574
+       ]
+      }
+     },
+     "opacity": {
+      "k": 100
+     },
+     "masks": [],
+     "effects": [],
+     "styles": [],
+     "markers": [],
+     "kind": "text",
+     "doc": {
+      "k": {
+       "text": "Hello",
+       "font": "font:sfprodisplay-regular",
+       "size": 96,
+       "tracking": 0,
+       "leading": 113,
+       "justification": 2,
+       "runs": [],
+       "fill": [
+        0,
+        0,
+        0
+       ],
+       "box": {
+        "size": [
+         852,
+         349
+        ],
+        "vAlign": "CENTER",
+        "firstBaselineFromTop": 209,
+        "autoFit": "NONE"
+       }
+      }
+     },
+     "animators": [],
+     "place": {
+      "target": {
+       "baseline": [
+        960,
+        574
+       ]
+      },
+      "predicted": {
+       "firstBaselineFromTop": 209,
+       "lineCount": 1,
+       "aeFirstBaselineFromTop": 69.024,
+       "lineHeightPx": 113,
+       "contentHeight": 113,
+       "boxSafetyPx": 0
+      },
+      "hardWrapped": false,
+      "boxTopLeft": [
+       534,
+       365
+      ]
+     },
+     "pivot": "firstBaseline",
+     "origin": {
+      "figma": {
+       "fileKey": "FIXTURE0001",
+       "nodeId": "1:3",
+       "version": "lm:2018-08-13 09:32:30.38307",
+       "type": "TEXT",
+       "url": "https://www.figma.com/design/FIXTURE0001?node-id=1-3",
+       "absoluteBoundingBox": {
+        "x": -265,
+        "y": -229,
+        "width": 852,
+        "height": 349
+       },
+       "blendMode": "PASS_THROUGH",
+       "opacity": 1,
+       "strokeAlign": "OUTSIDE",
+       "visible": true,
+       "unknownFields": {
+        "constraints": {
+         "vertical": "TOP",
+         "horizontal": "LEFT"
+        },
+        "exportSettings": []
+       }
+      }
+     }
+    },
+    {
+     "id": "cl:0W4SCG4Q9SR7TQZSEFMP12KPP1",
+     "name": "■ BG",
+     "role": "bg",
+     "inPoint": 0,
+     "outPoint": 150,
+     "startTime": 0,
+     "ae": {
+      "label": 16,
+      "shy": false,
+      "guide": false,
+      "locked": true,
+      "enabled": true
+     },
+     "blend": "NORMAL",
+     "transform": {
+      "anchor": {
+       "k": [
+        960,
+        540
+       ]
+      },
+      "scale": {
+       "k": [
+        100,
+        100
+       ]
+      },
+      "rotation": {
+       "k": 0
+      },
+      "position": {
+       "k": [
+        960,
+        540
+       ]
+      }
+     },
+     "opacity": {
+      "k": 100
+     },
+     "masks": [],
+     "effects": [],
+     "styles": [],
+     "markers": [],
+     "kind": "shape",
+     "contents": [
+      {
+       "kind": "group",
+       "id": "cl:0W4SCG4Q9SR7TQZSEFMP12KPP1#group",
+       "name": "Instagram Post",
+       "enabled": true,
+       "items": [
+        {
+         "kind": "rect",
+         "id": "cl:0W4SCG4Q9SR7TQZSEFMP12KPP1#rect",
+         "name": "Rectangle Path 1",
+         "enabled": true,
+         "size": {
+          "k": [
+           1920,
+           1080
+          ]
+         },
+         "position": {
+          "k": [
+           960,
+           540
+          ]
+         },
+         "roundness": {
+          "k": 0
+         },
+         "direction": 1,
+         "cornerRadii": [
+          0,
+          0,
+          0,
+          0
+         ]
+        }
+       ],
+       "transform": {
+        "anchor": {
+         "k": [
+          0,
+          0
+         ]
+        },
+        "position": {
+         "k": [
+          0,
+          0
+         ]
+        },
+        "scale": {
+         "k": [
+          100,
+          100
+         ]
+        },
+        "rotation": {
+         "k": 0
+        },
+        "skew": {
+         "k": 0
+        },
+        "skewAxis": {
+         "k": 0
+        },
+        "opacity": {
+         "k": 100
+        }
+       }
+      }
+     ],
+     "origin": {
+      "figma": {
+       "fileKey": "FIXTURE0001",
+       "nodeId": "1:2",
+       "version": "lm:2018-08-13 09:32:30.38307",
+       "type": "FRAME",
+       "url": "https://www.figma.com/design/FIXTURE0001?node-id=1-2",
+       "absoluteBoundingBox": {
+        "x": -799,
+        "y": -594,
+        "width": 1920,
+        "height": 1080
+       },
+       "clipsContent": true,
+       "blendMode": "PASS_THROUGH",
+       "opacity": 1,
+       "visible": true,
+       "unknownFields": {
+        "constraints": {
+         "vertical": "TOP",
+         "horizontal": "LEFT"
+        },
+        "exportSettings": []
+       }
+      }
+     }
+    }
+   ],
+   "markers": [],
+   "origin": {
+    "figma": {
+     "fileKey": "FIXTURE0001",
+     "nodeId": "1:2",
+     "version": "lm:2018-08-13 09:32:30.38307",
+     "type": "FRAME",
+     "url": "https://www.figma.com/design/FIXTURE0001?node-id=1-2",
+     "absoluteBoundingBox": {
+      "x": -799,
+      "y": -594,
+      "width": 1920,
+      "height": 1080
+     },
+     "clipsContent": true,
+     "blendMode": "PASS_THROUGH",
+     "opacity": 1,
+     "visible": true,
+     "unknownFields": {
+      "constraints": {
+       "vertical": "TOP",
+       "horizontal": "LEFT"
+      },
+      "exportSettings": []
+     }
+    }
+   }
+  }
+ ],
+ "fonts": [
+  {
+   "id": "font:sfprodisplay-regular",
+   "family": "SF Pro Display",
+   "style": "Regular",
+   "weight": 400,
+   "italic": false,
+   "postScriptName": "SFProDisplay-Regular"
+  }
+ ],
+ "assets": [],
+ "calibration": {
+  "file": "calibration.json",
+  "sha256": "<calibration.json sha256>",
+  "assumed": []
+ },
+ "plan": [],
+ "report": [
+  {
+   "level": "info",
+   "code": "COLOR_PROFILE_ASSUMED",
+   "stage": "import",
+   "message": "REST carries no color profile; colors are treated as sRGB"
+  },
+  {
+   "level": "warn",
+   "code": "FONT_SUBSTITUTED",
+   "stage": "import",
+   "message": "font SF Pro Display Regular (SFProDisplay-Regular) did not resolve to a local file (the fonts module is unavailable); the default metrics stand in, and AE is asked for SFProDisplay-Regular, which it substitutes unless the font is installed",
+   "at": "fig:1:6",
+   "data": {
+    "font": {
+     "fontFamily": "SF Pro Display",
+     "fontStyle": "Regular",
+     "fontWeight": 400,
+     "italic": false,
+     "fontPostScriptName": "SFProDisplay-Regular"
+    }
+   }
+  },
+  {
+   "level": "info",
+   "code": "TEXT_REFLOW_RISK",
+   "stage": "import",
+   "message": "node 1:6 \"This is a Presentation\": the box is within one line of its content; AE's box grows by 56 px downward so its own composer cannot drop a line",
+   "at": "fig:1:6",
+   "data": {
+    "added": 56
+   }
+  },
+  {
+   "level": "info",
+   "code": "TEXT_REFLOW_RISK",
+   "stage": "import",
+   "message": "node 1:5 \"Hello\": the box is within one line of its content; AE's box grows by 113 px downward so its own composer cannot drop a line",
+   "at": "fig:1:5",
+   "data": {
+    "added": 113
+   }
+  },
+  {
+   "level": "warn",
+   "code": "PLAN_SKIPPED",
+   "stage": "import",
+   "message": "src/plan is not available: guides, clip, component and isolation precomps, frame paint splits, stroke constructions, mattes, no-paint skips and rasters were not planned; the document is left unplanned"
+  }
+ ]
+}

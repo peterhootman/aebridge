@@ -357,7 +357,8 @@ export function bounds(doc: AeirProject, compId: string, layerId: string, opts: 
   if (opts.space === 'layer') return toRect(e, [0, 0]);
   const own = layerMatrix(layer, frame, fps);
   if (opts.space === 'parent') return toRect(transformExtent(e, own), apply(own, sampleTrack(layer.transform.anchor, frame, fps)));
-  const chain = parentChain(comp, layer, undefined, fps);
+  // with `at` the ancestors are sampled there (an animated parent is fine); without it they must be static
+  const chain = parentChain(comp, layer, opts.at, fps);
   const m = multiply(chain, own);
   return toRect(transformExtent(e, m), apply(m, sampleTrack(layer.transform.anchor, frame, fps)));
 }

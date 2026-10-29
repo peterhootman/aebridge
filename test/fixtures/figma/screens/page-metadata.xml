@@ -1,0 +1,89 @@
+<canvas id="6:2" name="aebridge fixtures" x="0" y="0" width="0" height="0">
+  <symbol id="6:3" name="Button" x="200" y="820" width="86" height="41" />
+  <frame id="6:5" name="UI Card" x="200" y="200" width="360" height="520">
+    <rounded-rectangle id="6:6" name="Banner Linear Gradient" x="0" y="0" width="360" height="140" />
+    <ellipse id="6:7" name="Radial Blob" x="210" y="-60" width="200" height="200" />
+    <vector id="6:8" name="Back Arrow Flipped H" x="38" y="22" width="18" height="14" />
+    <frame id="6:9" name="Badge New Rotated 15" x="280" y="34" width="51.7996424138546" height="32.70775884389877">
+      <text id="6:10" name="Badge Label" x="10" y="4" width="30.4105723798275" height="19.803970396518707" />
+    </frame>
+    <frame id="6:11" name="Glass Chip Background Blur" x="222" y="96" width="118" height="29">
+      <ellipse id="6:12" name="Status Dot" x="13" y="10.5" width="8" height="8" />
+      <text id="6:13" name="Chip Label" x="27" y="7" width="78" height="15" />
+    </frame>
+    <frame id="6:14" name="Header" x="20" y="156" width="273" height="64">
+      <frame id="6:17" name="Avatar" x="0" y="0" width="64" height="64">
+        <ellipse id="6:15" name="Avatar Mask" x="0" y="0" width="64" height="64" />
+        <rounded-rectangle id="6:16" name="Avatar Photo" x="0" y="0" width="64" height="64" />
+      </frame>
+      <frame id="6:18" name="Name Stack" x="78" y="11" width="195" height="42">
+        <text id="6:19" name="Name" x="0" y="0" width="124" height="24" />
+        <text id="6:20" name="Subtitle Two Runs" x="0" y="26" width="195" height="16" />
+      </frame>
+    </frame>
+    <frame id="6:21" name="Stats Bar Top Border" x="20" y="234" width="320" height="52">
+      <frame id="6:22" name="Stat Posts" x="8" y="15" width="36" height="37">
+        <text id="6:23" name="Stat Value" x="0" y="0" width="36" height="22" />
+        <text id="6:24" name="Stat Label" x="2" y="22" width="32" height="15" />
+      </frame>
+      <frame id="6:25" name="Stat Followers" x="124" y="15" width="54" height="37">
+        <text id="6:26" name="Stat Value" x="2.5" y="0" width="49" height="22" />
+        <text id="6:27" name="Stat Label" x="0" y="22" width="54" height="15" />
+      </frame>
+      <frame id="6:28" name="Stat Following" x="258" y="15" width="54" height="37">
+        <text id="6:29" name="Stat Value" x="10.5" y="0" width="33" height="22" />
+        <text id="6:30" name="Stat Label" x="0" y="22" width="54" height="15" />
+      </frame>
+    </frame>
+    <frame id="6:31" name="Icon Row" x="20" y="306" width="320" height="56">
+      <frame id="6:36" name="Tile Subtract" x="0" y="0" width="56" height="56" />
+      <frame id="6:39" name="Tile Heart" x="66" y="0" width="56" height="56" />
+      <frame id="6:42" name="Tile Star" x="132" y="0" width="56" height="56" />
+      <frame id="6:45" name="Tile Arc" x="198" y="0" width="56" height="56" />
+      <frame id="6:50" name="Tile Overlap" x="264" y="0" width="56" height="56" />
+    </frame>
+    <frame id="6:51" name="Progress Header" x="20" y="378" width="320" height="15">
+      <text id="6:52" name="Progress Label" x="0" y="0" width="89" height="15" />
+      <text id="6:53" name="Progress Value" x="295" y="0" width="25" height="15" />
+    </frame>
+    <line id="6:54" name="Progress Track Round Caps" x="23" y="406" width="314" height="0" />
+    <line id="6:55" name="Progress Fill Round Caps" x="23" y="406" width="226" height="0" />
+    <rounded-rectangle id="6:56" name="Button Glow Layer Blur" x="40" y="470" width="120" height="24" />
+    <frame id="6:57" name="Actions" x="20" y="448" width="320" height="41">
+      <instance id="6:58" name="Button Follow" x="0" y="0" width="152.5" height="41" />
+      <instance id="6:60" name="Button Message" x="164.5" y="0" width="155.5" height="41" />
+    </frame>
+    <rounded-rectangle id="6:62" name="Hidden Grid Overlay" x="0" y="0" width="360" height="520" hidden="true" />
+  </frame>
+  <frame id="7:4" name="Feature Grid" x="640" y="200" width="390" height="300">
+    <frame id="7:5" name="Tile Instant sync" x="16" y="16" width="173" height="128">
+      <frame id="7:6" name="Icon Slot" x="17" y="17" width="32" height="32">
+        <frame id="7:7" name="Icon Bolt" x="7" y="7" width="18" height="18" />
+      </frame>
+      <text id="7:9" name="Tile Title" x="17" y="57" width="90" height="18" />
+      <text id="7:10" name="Tile Body" x="17" y="83" width="139" height="30" />
+    </frame>
+    <frame id="7:11" name="Tile Private by default" x="201" y="16" width="173" height="128">
+      <frame id="7:12" name="Icon Slot" x="17" y="17" width="32" height="32">
+        <frame id="7:13" name="Icon Lock" x="7" y="7" width="18" height="18" />
+      </frame>
+      <text id="7:16" name="Tile Title" x="17" y="57" width="128" height="18" />
+      <text id="7:17" name="Tile Body" x="17" y="83" width="139" height="30" />
+    </frame>
+    <frame id="7:18" name="Tile Cloud backup" x="16" y="156" width="173" height="128">
+      <frame id="7:19" name="Icon Slot" x="17" y="17" width="32" height="32">
+        <frame id="7:20" name="Icon Cloud" x="7" y="7" width="18" height="18" />
+      </frame>
+      <text id="7:22" name="Tile Title" x="17" y="57" width="101" height="18" />
+      <text id="7:23" name="Tile Body" x="17" y="83" width="139" height="15" />
+    </frame>
+    <frame id="7:24" name="Tile Clear insights" x="201" y="156" width="173" height="128">
+      <frame id="7:25" name="Icon Slot" x="17" y="17" width="32" height="32">
+        <frame id="7:26" name="Icon Chart" x="7" y="7" width="18" height="18" />
+      </frame>
+      <text id="7:29" name="Tile Title" x="17" y="57" width="100" height="18" />
+      <text id="7:30" name="Tile Body" x="17" y="83" width="139" height="30" />
+    </frame>
+  </frame>
+  <frame id="9:4" name="Motion" x="1080" y="200" width="390" height="300" />
+</canvas>

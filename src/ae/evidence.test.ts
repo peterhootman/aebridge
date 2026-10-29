@@ -103,6 +103,9 @@ function makeBundle(opts: { run?: RunJson | null; expected?: ExportDoc | null; m
     const dir = path.join(root, '.aeb', 'builds', BUILD);
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, 'expected.export.json'), JSON.stringify(expected));
+    // the build snapshot beside it: the one text layer, point text predicted at one line (what baseRun composes)
+    const text = { id: 'fig:1:4', name: 'Hello', kind: 'text', ae: { comment: 'aeb:fig:1:4' }, doc: { k: { text: 'Hello' } }, place: { target: { baseline: [0, 0] }, predicted: { firstBaselineFromTop: 12, lineCount: 1, aeFirstBaselineFromTop: 9, lineHeightPx: 15, contentHeight: 15, boxSafetyPx: 0 }, hardWrapped: false } };
+    writeFileSync(path.join(dir, 'snapshot.json'), JSON.stringify({ buildId: BUILD, doc: {}, build: { comps: [{ layers: [text] }] }, fingerprints: {} }));
   }
   const run = opts.run === undefined ? baseRun() : opts.run;
   if (run) writeFileSync(path.join(evidence, 'run-01.aep'), projectWithFolders(channelNames('run', asciiJson(run)), { reverse: opts.reverse ?? true }));
@@ -119,7 +122,9 @@ test('a clean run reassembles from shuffled folder chunks, reports only the font
   assert.equal(res.run?.buildId, BUILD);
   assert.equal(res.expected?.file, path.join(fx.root, '.aeb', 'builds', BUILD, 'expected.export.json'));
   assert.deepEqual(res.items.filter((i) => i.level === 'error'), []);
-  assert.deepEqual(codes(res.items).sort(), ['EVIDENCE_CHANNEL', 'FONT_SUBSTITUTED', 'TEXT_BASELINE_READBACK']);
+  // no preview and no --figma: the skipped compare is said, never silent
+  assert.deepEqual(codes(res.items).sort(), ['EVIDENCE_CHANNEL', 'EVIDENCE_COMPARE_SKIPPED', 'FONT_SUBSTITUTED', 'TEXT_BASELINE_READBACK']);
+  assert.match(res.summaryMd ?? '', /No frame was compared/);
   const font = res.items.find((i) => i.code === 'FONT_SUBSTITUTED');
   assert.equal(font?.at, 'aeb:fig:1:4');
   assert.match(font?.message ?? '', /Caf\u00e9 Sans is substituted, AE used ArialMT/);
@@ -291,7 +296,7 @@ test('a full export carried in the evidence is compared by name and order with t
   assert.deepEqual(codes(got).sort(), ['EVIDENCE_LAYER_ORDER', 'EVIDENCE_LAYER_RENAMED', 'EVIDENCE_LAYER_UNEXPECTED']);
 });
 
-test('the Phase 1 compare hook receives the frames on disk and its results become compare.json', () => {
+test('the Phase 1 compare hook receives the frames on disk and its results become compare-index.json', () => {
   const fx = makeBundle();
   let seen: number[] = [];
   const res = readEvidence(fx.bundle, {
@@ -306,7 +311,8 @@ test('the Phase 1 compare hook receives the frames on disk and its results becom
   });
   assert.deepEqual(seen, [0, 15]);
   assert.ok(codes(res.items).includes('COMPARE_LAYER_DIFF'));
-  assert.deepEqual(JSON.parse(readFileSync(path.join(fx.evidence, 'compare.json'), 'utf8')), { frames: [0, 15] });
+  assert.deepEqual(JSON.parse(readFileSync(path.join(fx.evidence, 'compare-index.json'), 'utf8')), { frames: [0, 15] });
+  assert.ok(!codes(res.items).includes('EVIDENCE_COMPARE_SKIPPED'));
 });
 
 test('runJsonProblems names missing or mistyped RunJson fields', () => {
@@ -359,4 +365,26 @@ test('a frame left by an earlier run of the bundle is stale, not this run\'s evi
   assert.equal(stale?.level, 'warn');
   assert.equal(stale?.at, 'frame-15.png');
   assert.deepEqual(res.frames.map((f) => [f.n, f.exists]), [[0, true], [15, false]]);
+});
+
+test('textReadbackItems: a line-count mismatch is an error, a first baseline more than 0.5 px off is a warn', async () => {
+  const { textReadbackItems } = await import('./evidence.ts');
+  const layer = (token: string, lineCount: number, box?: number[]) => ({
+    id: token.slice(4), name: token, kind: 'text', ae: { comment: token },
+    doc: { k: { text: 'x', ...(box ? { box: { size: box } } : {}) } },
+    place: { target: { baseline: [0, 0] }, predicted: { firstBaselineFromTop: 12, lineCount, aeFirstBaselineFromTop: 9, lineHeightPx: 15, contentHeight: 15, boxSafetyPx: 0 }, hardWrapped: false },
+  });
+  const build = { comps: [{ layers: [layer('aeb:fig:1', 1, [100, 30]), layer('aeb:fig:2', 2), layer('aeb:fig:3', 1, [100, 30])] }] } as never;
+  const run = {
+    layers: {
+      'aeb:fig:1': { composedLineCount: 2, baselineLocs: [0, -3, 90, -3] }, // 12 below the top: on the prediction
+      'aeb:fig:2': { composedLineCount: 2 },
+      'aeb:fig:3': { composedLineCount: 1, baselineLocs: [0, -2, 90, -2] }, // 13 below the top: 1 px off
+    },
+  } as never;
+  const items = textReadbackItems(run, build);
+  assert.deepEqual(items.map((i) => [i.code, i.level, i.at]), [
+    ['TEXT_REFLOW_RISK', 'error', 'aeb:fig:1'],
+    ['TEXT_BASELINE_READBACK', 'warn', 'aeb:fig:3'],
+  ]);
 });

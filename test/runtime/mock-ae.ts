@@ -13,6 +13,12 @@
 //     tangents of the property's dimension (p04);
 //   - File.open('w') throws with the write preference off (p01); project.save and saveFrameToPng work;
 //   - setting leading turns autoLeading off; '\n' reads back as '\r' (p03).
+//   - Phase 1 surface: selection (layers and properties; a new layer becomes the only selected layer, likely),
+//     executeCommand 2004 and 9000..9008 acting on the active comp only (the pessimistic case of P12: a command
+//     against a closed comp does nothing until openInViewer), layer styles switched on only by the command
+//     (setting enabled on a style group throws), applyPreset with both failure signatures (p02: nothing selected
+//     adds a Shape Layer, a layer-only selection appends a Group), importFile and importPlaceholder, solids filed
+//     into an auto-created Solids folder, layers.add for footage, solids and comps.
 // The script runs in a node:vm context from which JSON, the ES5 array extras, Object.keys and
 // String.prototype.trim have been deleted, like ExtendScript (p01).
 import vm from 'node:vm';
@@ -38,6 +44,8 @@ const ENUM_NAMES: Record<string, string[]> = {
   BoxVerticalAlignment: ['TOP', 'CENTER', 'BOTTOM', 'JUSTIFY'],
   BoxAutoFitPolicy: ['NONE', 'HEIGHT_CURSOR', 'HEIGHT_PRECISE_BOUNDS', 'HEIGHT_BASELINE'],
   CloseOptions: ['DO_NOT_SAVE_CHANGES', 'PROMPT_TO_SAVE_CHANGES', 'SAVE_CHANGES'],
+  AlphaMode: ['IGNORE', 'STRAIGHT', 'PREMULTIPLIED', 'NO_ALPHA'],
+  ImportAsType: ['COMP_CROPPED_LAYERS', 'FOOTAGE', 'COMP', 'PROJECT'],
 };
 
 export const ENUMS: Record<string, Record<string, number>> = {};
@@ -251,6 +259,7 @@ interface Key {
 abstract class Node {
   mn: string;
   name: string;
+  selected = false;
   parent: GroupNode | null = null;
   constructor(mn: string, name: string) { this.mn = mn; this.name = name; }
 }
@@ -261,6 +270,7 @@ class PropNode extends Node {
   keys: Key[] = [];
   hidden = false;
   expression = '';
+  preset: string | null = null; // Grad Colors: the preset file whose stream landed here
   constructor(mn: string, name: string, pvt: string, value: unknown) { super(mn, name); this.pvt = pvt; this.value = value; }
 }
 
@@ -319,6 +329,12 @@ export class MockAE {
   frames: { comp: string; time: number; path: string; bpc: number; afterViewer: boolean }[] = [];
   windows: { type: string; title: string; texts: string[] }[] = [];
   alerts: string[] = [];
+  /** Preset applies: the preset file and where its stream went ('paint' = a selected G-Fill or G-Stroke). */
+  presetLog: { file: string; landed: 'paint' | 'newLayer' | 'newGroup' }[] = [];
+  /** When set, every applyPreset behaves as if this were the selection (to exercise the failure signatures). */
+  forcePresetCase: 'newLayer' | 'newGroup' | null = null;
+  /** When false, executeCommand does nothing at all (an unverifiable command). */
+  commandsWork = true;
   undoDepth = 0;
   context: vm.Context;
   project: Dict;
@@ -334,7 +350,7 @@ export class MockAE {
     this.project = this.newProject();
     const g: Dict = {
       File: FileM, Folder: FolderM, Shape: ShapeM, KeyframeEase: KeyframeEaseM, MarkerValue: MarkerValueM, TextDocument: TextDocumentM,
-      CompItem: CompItemM, FolderItem: FolderItemM,
+      CompItem: CompItemM, FolderItem: FolderItemM, ImportOptions: ImportOptionsM,
       alert: (s: string) => { ae.alerts.push(String(s)); },
       Window: makeWindowClass(ae),
     };
@@ -348,7 +364,7 @@ export class MockAE {
       endUndoGroup: () => { ae.undoDepth--; ae.calls.push('endUndoGroup'); },
       beginSuppressDialogs: () => { ae.calls.push('beginSuppressDialogs'); },
       endSuppressDialogs: () => { ae.calls.push('endSuppressDialogs'); },
-      executeCommand: (id: number) => { ae.calls.push('executeCommand ' + id); },
+      executeCommand: (id: number) => { ae.calls.push('executeCommand ' + id); ae.executeCommand(id); },
       preferences: {
         havePref: (section: string) => section === 'Main Pref Section',
         getPrefAsLong: () => (ae.vfs.prefOn ? 1 : 0),
@@ -382,9 +398,30 @@ export class MockAE {
     };
   }
 
+  root = new FolderItemM(this, 'Root');
+
+  /** The menu commands of p07 against the active comp (a closed comp is untouched: the pessimistic P12 case). */
+  executeCommand(id: number): void {
+    const comp = this.project['activeItem'];
+    if (!this.commandsWork || !(comp instanceof CompItemM)) return;
+    if (id === 2004) {
+      for (const l of comp.layerList) { l.selected = false; for (const n of descendants(l.root)) n.selected = false; }
+      return;
+    }
+    const styles = ['dropShadow', 'innerShadow', 'outerGlow', 'innerGlow', 'bevelEmboss', 'chromeFX', 'solidFill', 'gradientFill', 'frameFX'];
+    const style = styles[id - 9000];
+    if (style === undefined) return;
+    for (const l of comp.layerList.filter((x) => x.selected)) {
+      const ls = l.root.children.find((c) => c.mn === 'ADBE Layer Styles') as GroupNode | undefined;
+      const g = ls?.children.find((c) => c.mn === style + '/enabled') as GroupNode | undefined;
+      if (ls && g) { g.enabled = true; ls.enabled = true; }
+    }
+  }
+
   newProject(): Dict {
     const ae = this;
     this.items = [];
+    this.root = new FolderItemM(this, 'Root');
     const proj: Dict = {
       file: null,
       dirty: false,
@@ -395,9 +432,24 @@ export class MockAE {
       activeItem: null,
       get numItems() { return ae.items.length; },
       item: (i: number) => ae.items[i - 1],
+      rootFolder: ae.root,
       items: {
         addFolder: (name: string) => ae.addItem(new FolderItemM(ae, name)),
         addComp: (name: string, w: number, h: number, pa: number, dur: number, fps: number) => ae.addItem(new CompItemM(ae, name, w, h, dur, fps)),
+      },
+      importFile: (io: ImportOptionsM) => {
+        const f = io.file as { path: string } | null;
+        if (!f) throw new Error('ImportOptions.file is not a File.');
+        const text = ae.vfs.files.get(f.path);
+        if (text === undefined) throw new Error(`Unable to import file "${f.path}": the file does not exist.`);
+        const m = /^PNG (\d+) (\d+)/.exec(text);
+        const item = new FootageItemM(ae, f.path.slice(f.path.lastIndexOf('/') + 1), m ? Number(m[1]) : 100, m ? Number(m[2]) : 100, 'file', /alpha/.test(text));
+        ae.calls.push('importFile ' + f.path + ' ' + io.importAs);
+        return ae.addItem(item);
+      },
+      importPlaceholder: (name: string, w: number, h: number) => {
+        ae.calls.push(`importPlaceholder ${name} ${w}x${h}`);
+        return ae.addItem(new FootageItemM(ae, name, w, h, 'placeholder', false));
       },
       save: (f: { path: string }) => {
         ae.saves.push({ path: f.path, folders: ae.items.filter((it) => it instanceof FolderItemM).map((it) => String(it['name'])), comps: ae.items.filter((it) => it instanceof CompItemM).map((it) => String(it['name'])) });
@@ -431,7 +483,14 @@ export class MockAE {
 
   folderNames(): string[] { return this.items.filter((it) => it instanceof FolderItemM).map((it) => String(it['name'])); }
 
+  footage(): FootageItemM[] { return this.items.filter((it): it is FootageItemM => it instanceof FootageItemM); }
+
+  /** The project panel item a folder of that name holds (a test helper). */
+  itemsIn(folder: FolderItemM): Dict[] { return this.items.filter((it) => it['parentFolder'] === folder); }
+
   comps(): CompItemM[] { return this.items.filter((it): it is CompItemM => it instanceof CompItemM); }
+
+  folderItems(): FolderItemM[] { return this.items.filter((it): it is FolderItemM => it instanceof FolderItemM); }
 
   runFile(path: string): unknown {
     const text = this.vfs.files.get(norm(path));
@@ -459,8 +518,42 @@ class FolderItemM {
   parentFolder: unknown = null;
   typeName = 'Folder';
   private ae: MockAE;
-  constructor(ae: MockAE, name: string) { this.ae = ae; this.name = String(name); }
+  constructor(ae: MockAE, name: string) { this.ae = ae; this.name = String(name); this.id = -1; }
+  get numItems(): number { return this.ae.itemsIn(this).length; }
+  remove(): void { this.ae.calls.push('removeFolder ' + this.name); this.ae.removeItem(this); }
+}
+
+class FootageItemM {
+  [k: string]: unknown;
+  name: string;
+  comment = '';
+  label = 4;
+  parentFolder: unknown = null;
+  typeName = 'Footage';
+  width: number;
+  height: number;
+  kind: string;
+  mainSource: Dict;
+  private ae: MockAE;
+  constructor(ae: MockAE, name: string, w: number, h: number, kind: string, hasAlpha: boolean, color?: number[]) {
+    this.ae = ae; this.name = String(name); this.width = w; this.height = h; this.kind = kind;
+    this.mainSource = { hasAlpha, alphaMode: ENUMS['AlphaMode']!['PREMULTIPLIED'], ...(color ? { color: arr(color) } : {}) };
+  }
   remove(): void { this.ae.removeItem(this); }
+}
+
+class ImportOptionsM {
+  file: unknown = null;
+  importAs = ENUMS['ImportAsType']!['FOOTAGE']!;
+  constructor(file?: unknown) { if (file !== undefined) this.file = file; }
+  canImportAs(t: number): boolean { return t === ENUMS['ImportAsType']!['FOOTAGE'] || t === ENUMS['ImportAsType']!['COMP_CROPPED_LAYERS']; }
+}
+
+function descendants(g: GroupNode): Node[] {
+  const out: Node[] = [];
+  const stack: Node[] = [...g.children];
+  while (stack.length) { const n = stack.pop()!; out.push(n); if (n instanceof GroupNode) stack.push(...n.children); }
+  return out;
 }
 
 class CompItemM {
@@ -502,11 +595,40 @@ class CompItemM {
         return comp.addLayer(l);
       },
       addNull: () => comp.addLayer(new LayerM(ae, comp, 'null', 'Null 1')),
-      addSolid: (color: number[], name: string) => comp.addLayer(new LayerM(ae, comp, 'solid', name)),
-      add: (src: CompItemM) => { const l = new LayerM(ae, comp, 'precomp', src.name); l.source = src; return comp.addLayer(l); },
+      addSolid: (color: number[], name: string, w: number, h: number) => {
+        let solids = ae.folderItems().find((f) => f.name === 'Solids' && f.parentFolder === null);
+        if (!solids) { solids = ae.addItem(new FolderItemM(ae, 'Solids')); ae.calls.push('autoFolder Solids'); }
+        const src = ae.addItem(new FootageItemM(ae, name, w, h, 'solid', false, color));
+        src.parentFolder = solids;
+        const l = new LayerM(ae, comp, 'solid', name);
+        l.source = src;
+        return comp.addLayer(l);
+      },
+      add: (src: Dict, dur?: number) => {
+        let l: LayerM;
+        if (src instanceof CompItemM) l = new LayerM(ae, comp, 'precomp', String(src.name));
+        else if (src instanceof FootageItemM) l = new LayerM(ae, comp, src.kind === 'solid' ? 'solid' : 'footage', String(src.name));
+        else throw new Error('mock: layers.add needs an item');
+        l.source = src;
+        ae.calls.push(`layers.add ${String(src['name'])} ${dur ?? ''}`.trim());
+        return comp.addLayer(l);
+      },
     };
   }
-  addLayer(l: LayerM): LayerM { this.layerList.unshift(l); this.ae.calls.push('addLayer ' + l.kind); return l; }
+  /** A new layer becomes the only selected layer of its comp (likely; the fake models the same). */
+  addLayer(l: LayerM): LayerM {
+    for (const x of this.layerList) x.selected = false;
+    this.layerList.unshift(l);
+    l.selected = true;
+    this.ae.calls.push('addLayer ' + l.kind);
+    return l;
+  }
+  get selectedLayers(): LayerM[] { return this.layerList.filter((l) => l.selected); }
+  get selectedProperties(): unknown[] {
+    const out: unknown[] = [];
+    for (const l of this.layerList) for (const n of descendants(l.root)) if (n.selected) out.push(handle(this.ae, n));
+    return out;
+  }
   get numLayers(): number { return this.layerList.length; }
   layer(i: number): LayerM { const l = this.layerList[i - 1]; if (!l) throw new Error('no layer ' + i); return l; }
   openInViewer(): void { this.ae.project['activeItem'] = this; this.ae.calls.push('openInViewer ' + this.name); }
@@ -545,6 +667,7 @@ class LayerM {
   timeRemapEnabled = false;
   trackMatteType = ENUMS['TrackMatteType']!['NO_TRACK_MATTE']!;
   trackMatteLayer: LayerM | null = null;
+  selected = false;
   id: number;
   root: GroupNode;
   containingComp: CompItemM;
@@ -586,7 +709,48 @@ class LayerM {
     p.value = td;
   }
   setParentWithJump(p: LayerM): void { this.parent = p; this.ae.calls.push(`setParentWithJump ${this.name} ${p.name}`); }
-  setTrackMatte(src: LayerM, type: number): void { this.trackMatteLayer = src; this.trackMatteType = type; src.enabled = false; }
+  setTrackMatte(src: LayerM, type: number): void {
+    if (src === this) throw new Error('Invalid parameters passed to setTrackMatte()');
+    this.trackMatteLayer = src; this.trackMatteType = type; src.enabled = false;
+    this.ae.calls.push(`setTrackMatte ${this.name} ${src.name}`);
+  }
+  /** p02: a selected G-Fill or G-Stroke (or its Colors) receives the stream; a layer-only selection appends a Group
+   * with a new G-Fill; nothing selected adds a Shape Layer at the top of the comp. */
+  applyPreset(file: { path: string }): void {
+    if (!file || !this.ae.vfs.files.has(file.path)) throw new Error('Unable to apply preset: the file does not exist.');
+    this.ae.calls.push('applyPreset ' + file.path);
+    const comp = this.containingComp;
+    const paints = new Set(['ADBE Vector Graphic - G-Fill', 'ADBE Vector Graphic - G-Stroke']);
+    const targets: GroupNode[] = [];
+    if (this.ae.forcePresetCase === null) {
+      for (const l of comp.layerList) for (const n of descendants(l.root)) {
+        if (!n.selected) continue;
+        const p = n instanceof GroupNode && paints.has(n.mn) ? n : (n.mn === 'ADBE Vector Grad Colors' && n.parent && paints.has(n.parent.mn) ? n.parent : null);
+        if (p && !targets.includes(p)) targets.push(p);
+      }
+    }
+    if (targets.length) {
+      for (const t of targets) (t.children.find((c) => c.mn === 'ADBE Vector Grad Colors') as PropNode).preset = file.path;
+      this.ae.presetLog.push({ file: file.path, landed: 'paint' });
+      return;
+    }
+    const layerOnly = this.ae.forcePresetCase === 'newGroup' || (this.ae.forcePresetCase === null && comp.layerList.some((l) => l.selected));
+    const owners = this.ae.forcePresetCase === 'newGroup' ? [this] : comp.layerList.filter((l) => l.selected);
+    if (layerOnly) {
+      for (const l of owners) {
+        const root = l.root.children.find((c) => c.mn === 'ADBE Root Vectors Group') as GroupNode;
+        const g = instantiate('ADBE Vector Group') as GroupNode;
+        root.epoch++;
+        root.add(g);
+        (g.children.find((c) => c.mn === 'ADBE Vectors Group') as GroupNode).add(instantiate('ADBE Vector Graphic - G-Fill'));
+      }
+      this.ae.presetLog.push({ file: file.path, landed: 'newGroup' });
+      return;
+    }
+    const sl = comp.layers['addShape'] as () => LayerM;
+    sl();
+    this.ae.presetLog.push({ file: file.path, landed: 'newLayer' });
+  }
   remove(): void { const l = this.containingComp.layerList; l.splice(l.indexOf(this), 1); }
 }
 
@@ -618,6 +782,14 @@ function handle(ae: MockAE, node: Node): unknown {
   });
 }
 
+/** The layer whose property tree holds n (selecting a property selects its layer, measured p02). */
+function ownerLayer(ae: MockAE, n: Node): LayerM | null {
+  let root: Node = n;
+  while (root.parent) root = root.parent;
+  for (const c of ae.comps()) for (const l of c.layerList) if (l.root === root) return l;
+  return null;
+}
+
 function groupImpl(ae: MockAE, g: GroupNode): Dict {
   return {
     get matchName() { return g.mn; },
@@ -627,7 +799,12 @@ function groupImpl(ae: MockAE, g: GroupNode): Dict {
     get numProperties() { return g.children.length; },
     get propertyIndex() { return g.parent ? g.parent.children.indexOf(g) + 1 : 0; },
     get enabled() { return g.enabled; },
-    set enabled(v: boolean) { g.enabled = v; },
+    set enabled(v: boolean) {
+      if (/\/enabled$/.test(g.mn) && v === true) throw new Error('mock: a layer style is switched on by its menu command, not by enabled');
+      g.enabled = v;
+    },
+    get selected() { return g.selected; },
+    set selected(v: boolean) { g.selected = v === true; if (v === true) ownerLayer(ae, g)!.selected = true; },
     get maskMode() { return g.extra['maskMode']; },
     set maskMode(v: unknown) { g.extra['maskMode'] = v; },
     get inverted() { return g.extra['inverted']; },
@@ -681,7 +858,7 @@ function readValue(v: unknown): unknown {
   return clone(v);
 }
 
-function composeText(n: PropNode): void {
+function composeText(n: PropNode, ae?: MockAE): void {
   const td = n.value as TextDocumentM;
   const lines = td.text.split('\r');
   td.composedLineCount = lines.length;
@@ -690,7 +867,8 @@ function composeText(n: PropNode): void {
   const x0 = td.boxText ? -td._boxSize[0]! / 2 : 0;
   lines.forEach((l, i) => { const y = first + i * td.leading; locs.push(x0, y, x0 + l.length * td.fontSize * 0.5, y); });
   td.baselineLocs = locs;
-  td.fontObject = { postScriptName: td.font, familyName: td.font, styleName: 'Regular', isSubstitute: false };
+  // a PostScript name AE does not have reads back as set, with isSubstitute true in the same run (measured p03)
+  td.fontObject = { postScriptName: td.font, familyName: td.font, styleName: 'Regular', isSubstitute: ae ? !ae.installedFonts.has(td.font) : false };
   // A document whose characters all share one style takes the document-level style (what AE does when the
   // whole text is set at once); styled runs written through characterRange are kept.
   const styles = new Set(td.chars.map((c) => JSON.stringify(c)));
@@ -706,6 +884,8 @@ function propImpl(ae: MockAE, n: PropNode): Dict {
   return {
     get matchName() { return n.mn; },
     get name() { return n.name; },
+    get selected() { return n.selected; },
+    set selected(v: boolean) { n.selected = v === true; if (v === true) ownerLayer(ae, n)!.selected = true; },
     get propertyType() { return ENUMS['PropertyType']!['PROPERTY']; },
     get propertyValueType() { return PVT[n.pvt]; },
     get propertyIndex() { return n.parent ? n.parent.children.indexOf(n) + 1 : 0; },
@@ -725,7 +905,7 @@ function propImpl(ae: MockAE, n: PropNode): Dict {
       if (n.pvt === 'NO_VALUE') throw new Error('Can not get or set a value from this property ... PropertyValueType.NO_VALUE');
       checkValue(n, v);
       n.value = storeValue(v);
-      if (isText()) composeText(n);
+      if (isText()) composeText(n, ae);
       ae.calls.push(`setValue ${n.mn} ${n.pvt === 'TEXT_DOCUMENT' ? '<doc>' : JSON.stringify(n.value instanceof ShapeM ? 'shape' : n.value)}`);
     },
     setValueAtTime(t: number, v: unknown) {

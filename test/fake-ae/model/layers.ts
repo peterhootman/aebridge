@@ -10,7 +10,7 @@
 // only selected layer of its comp.
 import { ApiObject } from '../api.ts';
 import type { FakeAe } from '../host.ts';
-import { aeError, paramError } from '../types.ts';
+import { aeError, LQ, paramError, RQ } from '../types.ts';
 import { BlendingMode, enumName, LayerQuality, LayerSamplingQuality, PropertyType, TrackMatteType } from './enums.ts';
 import type { CompItemApi, FootageItemApi, ItemApi } from './items.ts';
 import { newKey, valueAtTime } from './keys.ts';
@@ -18,6 +18,7 @@ import {
   buildGroup, buildProp, cloneTree, GroupNode, handleFor, lookupAttr, lookupChild, placeholderGroup, PropNode,
   type Owner, type PropertyBaseApi,
 } from './props.ts';
+import { fileKindOf } from './media.ts';
 import { layoutText, type TextState } from './text.ts';
 import { MATCHNAMES } from '../../../src/ae/matchnames.ts';
 
@@ -36,6 +37,15 @@ const TAIL: [string, string][] = [
   ['ADBE Layer Sets', 'Sets'],
   ['ADBE Layer Credential ID', ''],
 ];
+// A footage layer has 15 top-level properties (measured p11, an SVG footage layer: numProperties 15); the four
+// beyond a shape layer's set (Time Remapping aside) were not read by name, so these matchNames are likely, not
+// measured. Other AV layer kinds keep the shape layer's tail, which the Phase 0 goldens pin.
+const FOOTAGE_EXTRA: Record<string, [string, string]> = {
+  'ADBE Time Remapping': ['ADBE MTrackers', 'Motion Trackers'],
+  'ADBE Effect Parade': ['ADBE Layer Overrides', 'Essential Properties'],
+  'ADBE Layer Styles': ['ADBE Plane Options Group', 'Geometry Options'],
+  'ADBE Audio Group': ['ADBE Data Group', 'Data'],
+};
 
 export type LayerKind = 'shape' | 'text' | 'solid' | 'null' | 'footage' | 'precomp' | 'camera' | 'light';
 
@@ -98,9 +108,14 @@ export abstract class LayerApi extends ApiObject implements Owner {
   /** Builds the top-level groups; subclasses call it once their own fields are set. */
   _buildTop(): void {
     const r = this._root;
+    const extra = (after: string): void => {
+      const x = this._kind === 'footage' ? FOOTAGE_EXTRA[after] : undefined;
+      if (x) r.children.push(placeholderGroup(this, x[0], x[1], r));
+    };
     const add = (mn: string): void => {
       const row = ROW(mn);
       r.children.push(row.kind === 'group' ? buildGroup(this, mn, r) : buildProp(this, row, r));
+      extra(mn);
     };
     add('ADBE Marker');
     if (this._kind === 'shape') add('ADBE Root Vectors Group');
@@ -113,7 +128,10 @@ export abstract class LayerApi extends ApiObject implements Owner {
     add('ADBE Transform Group');
     if (this._kind !== 'camera' && this._kind !== 'light') {
       add('ADBE Layer Styles');
-      for (const [mn, name] of TAIL) r.children.push(placeholderGroup(this, mn, name, r));
+      for (const [mn, name] of TAIL) {
+        r.children.push(placeholderGroup(this, mn, name, r));
+        extra(mn);
+      }
     }
   }
   _className(): string {
@@ -516,11 +534,20 @@ export class AVLayerApi extends LayerApi {
     return this._collapse;
   }
   set collapseTransformation(v: unknown) {
-    if (!this.canSetCollapseTransformation) throw aeError('Can not set collapseTransformation on this layer.');
+    if (!this.canSetCollapseTransformation) {
+      throw aeError(`Can not set ${LQ}collapseTransformation${RQ} on this layer: it is not a composition or vector layer.`, 'collapse-not-settable');
+    }
     this._collapse = Boolean(v);
   }
+  /**
+   * Precomp layers collapse, shape and text layers and vector footage rasterize continuously: true (an SVG footage
+   * layer read true, measured p11). Raster footage, solids, adjustment layers and nulls: false (likely, not measured).
+   */
   get canSetCollapseTransformation(): boolean {
-    return this._kind === 'precomp' || this._kind === 'shape' || this._kind === 'text' || this._kind === 'footage';
+    if (this._kind === 'precomp' || this._kind === 'shape' || this._kind === 'text') return true;
+    if (this._kind !== 'footage') return false;
+    const src = (this._source as { _source?: { _vpath?: unknown } } | null)?._source;
+    return typeof src?._vpath === 'string' && fileKindOf(src._vpath) === 'vector';
   }
   get preserveTransparency(): boolean {
     return this._preserveTransparency;

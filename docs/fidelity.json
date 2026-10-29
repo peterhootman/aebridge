@@ -1,0 +1,922 @@
+{
+  "$comment": "The preview support matrix (ARCHITECTURE.md section 8). Runtime source for lottie.fidelity() and render.pickBackend; docs/fidelity.md is generated from it (node --experimental-strip-types src/lottie/fidelity-md.ts --write). Each feature names a detect key that src/lottie/fidelity.ts scanFeatures() finds in a Lottie animation. Cells with evidence \"measured\" on canvaskit are re-checked by src/lottie/probes.test.ts, which fails when CanvasKit disagrees.",
+  "version": 1,
+  "updated": "2026-10-28",
+  "backends": {
+    "canvaskit": {
+      "engine": "Skottie in canvaskit-wasm 0.42.0, full build, vendored in dist/vendor",
+      "role": "default"
+    },
+    "skottie-native": {
+      "engine": "Skottie in @napi-rs/canvas 1.0.13 LottieAnimation (optional dependency)",
+      "role": "faster, same engine"
+    },
+    "browser": {
+      "engine": "lottie-web 5.13.0 SVG renderer in the installed Chrome or Edge",
+      "role": "expressions, merge-path-free scenes, the Bodymovin reference"
+    }
+  },
+  "levels": {
+    "yes": "drawn as After Effects draws it (as far as the probe compares)",
+    "partial": "drawn, but differently or only under a condition the note names",
+    "no": "not drawn; the preview omits it",
+    "unmeasured": "not probed on this backend yet; reported so a gap is never mistaken for a scene bug"
+  },
+  "features": [
+    {
+      "id": "group-opacity",
+      "title": "group opacity over overlapping paints",
+      "detect": "shape:group-opacity",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "probe p05 case A: overlap 255,127,127, atomic like After Effects"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified",
+          "note": "the SVG renderer sets opacity on the group <g> element"
+        }
+      },
+      "ir": "Figma node opacity on a node that became one shape layer, on the root group transform o (decisions row Group opacity)",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "merge-paths",
+      "title": "merge paths",
+      "detect": "shape:mm",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "intersect measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "lottie-web registers no mm modifier (modules/full.js); the paths draw unmerged"
+        }
+      },
+      "ir": "MergeItem from Figma boolean operations",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "track-matte",
+      "title": "track matte from the layer directly above",
+      "detect": "matte:tt",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "alpha matte measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified"
+        }
+      },
+      "ir": "Layer.matte; the projection puts a td copy directly above every consumer",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "shared-matte",
+      "title": "track matte by tp from a non-adjacent layer",
+      "detect": "matte:tp-shared",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "tp to a layer two above measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified",
+          "note": "tp is read since lottie-web 5.10.0"
+        }
+      },
+      "ir": "foreign Lottie only: the projection never emits a non-adjacent tp",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "matte-hd-false",
+      "title": "a td matte layer with an explicit hd false",
+      "detect": "matte:td-hd-false",
+      "support": {
+        "canvaskit": {
+          "level": "partial",
+          "evidence": "measured",
+          "note": "Skottie draws the matte layer as well as matting with it; absent or true hd mattes correctly. Bodymovin 5.9 writes hd false on every layer"
+        },
+        "skottie-native": {
+          "level": "partial",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified",
+          "note": "lottie-web never draws a td layer"
+        }
+      },
+      "ir": "foreign Lottie only: the projection never writes hd false on a layer",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "layer-styles",
+      "title": "layer styles (sy)",
+      "detect": "layer:sy",
+      "support": {
+        "canvaskit": {
+          "level": "partial",
+          "evidence": "measured",
+          "note": "a drop shadow style is drawn, but parity with After Effects (size, spread, noise, angle convention) is not measured"
+        },
+        "skottie-native": {
+          "level": "partial",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "lottie-web ignores sy"
+        }
+      },
+      "ir": "LayerStyle dropShadow and innerShadow",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "effect-drop-shadow",
+      "title": "Drop Shadow effect (ty 25)",
+      "detect": "effect:25",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "direction 135, distance 30 lands down and right"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified",
+          "note": "SVGDropShadowEffect"
+        }
+      },
+      "ir": "Effect dropShadow (Figma DROP_SHADOW on a layer that needs an effect)",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "effect-gaussian-blur",
+      "title": "Gaussian Blur effect (ty 29)",
+      "detect": "effect:29",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "blur radius versus After Effects blurriness not compared"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified",
+          "note": "SVGGaussianBlurEffect"
+        }
+      },
+      "ir": "Effect gaussianBlur (Figma LAYER_BLUR)",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "effect-fill",
+      "title": "Fill effect (ty 21)",
+      "detect": "effect:21",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified",
+          "note": "SVGFillFilter"
+        }
+      },
+      "ir": "Effect fill",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "effect-tint",
+      "title": "Tint effect (ty 20)",
+      "detect": "effect:20",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified",
+          "note": "SVGTintEffect"
+        }
+      },
+      "ir": "Effect tint",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "effect-other",
+      "title": "any other effect",
+      "detect": "effect:other",
+      "support": {
+        "canvaskit": {
+          "level": "unmeasured",
+          "evidence": "likely",
+          "note": "Skottie dispatches many effects by matchName; each needs its own probe"
+        },
+        "skottie-native": {
+          "level": "unmeasured",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "partial",
+          "evidence": "verified",
+          "note": "lottie-web draws stroke (22), tritone (23), levels (24), set matte (28) and transform (35); others are ignored"
+        }
+      },
+      "ir": "foreign Lottie only: the projection emits drop shadow, gaussian blur, fill and tint and reports raw, setMatte and motionTile effects as IR_LOTTIE_UNSUPPORTED"
+    },
+    {
+      "id": "blend-add",
+      "title": "layer blend Add or Hard Mix (bm 16, 17)",
+      "detect": "layer:blend-add",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "add measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "blendModes.js maps only 0 to 15 onto CSS mix-blend-mode"
+        }
+      },
+      "ir": "Layer.blend ADD or LINEAR_DODGE (Figma LINEAR_DODGE), HARD_MIX",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "blend",
+      "title": "layer blend modes 1 to 15",
+      "detect": "layer:blend",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "multiply measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified",
+          "note": "CSS mix-blend-mode"
+        }
+      },
+      "ir": "Layer.blend",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "shape-blend",
+      "title": "blend mode on a shape item",
+      "detect": "shape:bm",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "multiply on a fill measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "partial",
+          "evidence": "verified",
+          "note": "mix-blend-mode on the path element for bm 1 to 15; 16 and 17 are ignored"
+        }
+      },
+      "ir": "ShapeItemBase.blend",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "mask-expansion",
+      "title": "mask expansion (x)",
+      "detect": "mask:expansion",
+      "support": {
+        "canvaskit": {
+          "level": "no",
+          "evidence": "measured",
+          "note": "the mask draws unexpanded"
+        },
+        "skottie-native": {
+          "level": "no",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified",
+          "note": "feMorphology in mask.js"
+        }
+      },
+      "ir": "Mask.expansion",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "mask-modes",
+      "title": "mask modes lighten, darken, difference",
+      "detect": "mask:mode",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "difference measured; lighten and darken not"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "mask.js handles add, subtract, intersect and none; the others draw as add"
+        }
+      },
+      "ir": "Mask.mode LIGHTEN, DARKEN, DIFFERENCE",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "gradient-highlight",
+      "title": "radial gradient highlight length and angle",
+      "detect": "shape:gradient-highlight",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "drawn; parity with After Effects not compared"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified"
+        }
+      },
+      "ir": "GradientFillItem highlightLength, highlightAngle (elliptical Figma radials)",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "image-data-url",
+      "title": "image asset as a data URL (e 1)",
+      "detect": "image:dataurl",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "R1: data URLs decode on CanvasKit; the projection still writes named assets by default"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified"
+        }
+      },
+      "ir": "ProjectOptions.images 'dataUrl' (preview.html); the default is named assets with the bytes in the asset map",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "expressions",
+      "title": "expressions (x)",
+      "detect": "expression",
+      "support": {
+        "canvaskit": {
+          "level": "no",
+          "evidence": "measured",
+          "note": "no ExpressionManager: the static value or keys play"
+        },
+        "skottie-native": {
+          "level": "no",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified",
+          "note": "the full lottie-web build evaluates expressions"
+        }
+      },
+      "ir": "Animated.expression, carried only with ProjectOptions.expressions",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "time-remap",
+      "title": "precomp time remap (tm)",
+      "detect": "layer:tm",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified"
+        }
+      },
+      "ir": "PrecompLayer.timeRemap",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "stroke-dashes",
+      "title": "stroke dashes",
+      "detect": "shape:dash",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified",
+          "note": "DashProperty"
+        }
+      },
+      "ir": "StrokeItem.dashes",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "repeater",
+      "title": "repeater",
+      "detect": "shape:repeater",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified",
+          "note": "RepeaterModifier"
+        }
+      },
+      "ir": "RepeaterItem",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "offset-path",
+      "title": "offset paths",
+      "detect": "shape:offset",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified",
+          "note": "OffsetPathModifier"
+        }
+      },
+      "ir": "OffsetItem",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "trim-path",
+      "title": "trim paths",
+      "detect": "shape:trim",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified",
+          "note": "TrimModifier"
+        }
+      },
+      "ir": "TrimItem",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "round-corners",
+      "title": "round corners",
+      "detect": "shape:round-corners",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified",
+          "note": "RoundCornersModifier"
+        }
+      },
+      "ir": "RoundCornersItem",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-glyphs",
+      "title": "text drawn from chars[] glyph outlines",
+      "detect": "text:chars",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "only with a composition glyph in chars[] (Skottie resolves native typefaces first otherwise); the projection adds one. Outlines are pixel-identical to the native Helvetica render. No kerning, as in lottie-web"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie rule as canvaskit; the projection adds the composition glyph"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified",
+          "note": "FontManager.getCharData matches ch, style and fFamily; no kerning"
+        }
+      },
+      "ir": "TextLayer with a RenderFont for its FontRef (glyphs on by default)",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-native-font",
+      "title": "text without chars[] outlines",
+      "detect": "text:no-chars",
+      "support": {
+        "canvaskit": {
+          "level": "partial",
+          "evidence": "measured",
+          "note": "drawn only when the face bytes are in the asset map (registered by family); nothing at all without them"
+        },
+        "skottie-native": {
+          "level": "partial",
+          "evidence": "likely",
+          "note": "falls back to system fonts, so a missing face is substituted silently"
+        },
+        "browser": {
+          "level": "partial",
+          "evidence": "verified",
+          "note": "CSS family lookup; a missing family is substituted silently"
+        }
+      },
+      "ir": "TextLayer whose font has no RenderFont (GLYPHS_MISSING), or --no-glyphs",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-animators",
+      "title": "text animators",
+      "detect": "text:animators",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "opacity over the full range measured; other properties and selector shapes not"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified"
+        }
+      },
+      "ir": "TextLayer.animators (Phase 2)",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "box-text",
+      "title": "box text first baseline at ps[1] + ascent * size / 100",
+      "detect": "text:box",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "two fonts.list ascents both land the baseline on the layer origin, the same rule as lottie-web"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "partial",
+          "evidence": "measured",
+          "note": "fix round 2: lottie-web draws the chars[] glyphs of box text (the UI Card's box text draws; the earlier 'no' was pageDocument leaving chars[] under the face's old family, src/render/assets.ts); line breaks are lottie-web's own and are not fitted (render.fitBoxText runs on Skottie)"
+        }
+      },
+      "ir": "TextDocument.box: the box centred on the layer origin (10.13), ps = [-w/2, -h/2 + firstBaselineFromTop - ascent * size / 100] so the baseline lands on the anchor (section 8)",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-stroke",
+      "title": "text stroke",
+      "detect": "text:stroke",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "likely",
+          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "verified"
+        }
+      },
+      "ir": "TextDocument.stroke",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "3d-layers",
+      "title": "3D layers (ddd 1)",
+      "detect": "layer:ddd",
+      "support": {
+        "canvaskit": {
+          "level": "unmeasured",
+          "evidence": "likely",
+          "note": "Skottie has a 3D transform path; not probed"
+        },
+        "skottie-native": {
+          "level": "unmeasured",
+          "evidence": "likely"
+        },
+        "browser": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "the SVG renderer draws 3D layers flat"
+        }
+      },
+      "ir": "foreign Lottie only: the IR is 2D"
+    },
+    {
+      "id": "other-shapes",
+      "title": "shape items the IR has no kind for (twist, pucker and bloat, zig zag)",
+      "detect": "shape:unknown",
+      "support": {
+        "canvaskit": {
+          "level": "unmeasured",
+          "evidence": "likely"
+        },
+        "skottie-native": {
+          "level": "unmeasured",
+          "evidence": "likely"
+        },
+        "browser": {
+          "level": "partial",
+          "evidence": "verified",
+          "note": "pucker and bloat and zig zag are drawn; twist is ignored"
+        }
+      },
+      "ir": "foreign Lottie only"
+    },
+    {
+      "id": "adjustment-layer",
+      "title": "adjustment layers (Figma background blur)",
+      "detect": "ir:adjustment",
+      "support": {
+        "canvaskit": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "Lottie has no adjustment layer; the projection writes a null, so the blur never reaches the layers below (reported by lottie.project, not by the Lottie scan)"
+        },
+        "skottie-native": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "Lottie has no adjustment layer; the projection writes a null, so the blur never reaches the layers below (reported by lottie.project, not by the Lottie scan)"
+        },
+        "browser": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "Lottie has no adjustment layer; the projection writes a null, so the blur never reaches the layers below (reported by lottie.project, not by the Lottie scan)"
+        }
+      },
+      "ir": "AdjustmentLayer, from Figma BACKGROUND_BLUR (10.15)",
+      "fixture": "test/fixtures/figma/mcp/ui-card (Glass Chip 6:11)"
+    },
+    {
+      "id": "text-runs",
+      "title": "styled text runs",
+      "detect": "ir:text-runs",
+      "support": {
+        "canvaskit": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "a Lottie text document has one style; the projection draws every run in the base style (TEXT_RUNS_PREVIEW), runs reach AE through characterRange on 24.3+"
+        },
+        "skottie-native": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "a Lottie text document has one style; the projection draws every run in the base style (TEXT_RUNS_PREVIEW), runs reach AE through characterRange on 24.3+"
+        },
+        "browser": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "a Lottie text document has one style; the projection draws every run in the base style (TEXT_RUNS_PREVIEW), runs reach AE through characterRange on 24.3+"
+        }
+      },
+      "ir": "TextDocument.runs",
+      "fixture": "test/fixtures/figma/mcp/ui-card (Subtitle Two Runs 6:20)"
+    }
+  ],
+  "acceptance": [
+    {
+      "row": "Layer split",
+      "ours": "guide handles of 10.7 (Overlord's hierarchy as a parenting chain of empty group layers)",
+      "phase": 1,
+      "fixture": "src/build/phase1.test.ts (guide handles as guide layers in the expected export); src/plan/plan.test.ts components test (--components inline keeps guides)",
+      "status": "proven"
+    },
+    {
+      "row": "Combine as a single layer",
+      "ours": "`+` combine, refusing text, images, masks and INSIDE strokes it cannot cover (10.7)",
+      "phase": 1,
+      "fixture": "src/plan/plan.test.ts '`+` combines a vector-only group into one shape layer'",
+      "status": "proven"
+    },
+    {
+      "row": "Precomp frames trimmed only with CT off",
+      "ours": "clip precomps, exactly sized, CT off (10.8)",
+      "phase": 1,
+      "fixture": "src/plan/plan.test.ts 'clip precomp: exactly the frame size ... CT off'; test/fake-ae/phase1-goldens.test.ts overflow-rounded-clip",
+      "status": "proven"
+    },
+    {
+      "row": "Rasterize selection at 2x placed at 50 percent",
+      "ours": "exportScale 2 with Scale 100 * pixelScale / exportScale, assets/ beside the bundle, --raster-scale 1..4 (10.14)",
+      "phase": 1,
+      "fixture": "src/plan/plan.test.ts '`*` rasterizes a node through the two-phase protocol'; src/build/phase1.test.ts assets (exportScale kept)",
+      "status": "proven"
+    },
+    {
+      "row": "Update properties adding keys at the playhead",
+      "ours": "--keyed add (11.3)",
+      "phase": 3,
+      "fixture": "pending",
+      "status": "pending"
+    },
+    {
+      "row": "Single-layer mattes",
+      "ours": "setTrackMatte with one shared matte (10.10, measured p10)",
+      "phase": 1,
+      "fixture": "test/fake-ae/phase1-goldens.test.ts shared-matte (one track matte, two consumers, 26.5 call log)",
+      "status": "proven"
+    },
+    {
+      "row": "Per-character styling",
+      "ours": "runs through characterRange on 24.3+ (10.13); animators in Phase 2",
+      "phase": 1,
+      "fixture": "test/fake-ae/phase1.test.ts 'text runs: the 60-text order on 24.3+'; test/fixtures/figma/mcp/ui-card 6:20 (two styled runs, built in AE on the Phase 1 live run); test/fake-ae/phase1-hostile-figma.test.ts (TEXT_RUNS_SKIPPED at 24.0)",
+      "status": "proven"
+    },
+    {
+      "row": "Flattened single-side, dynamic and brush strokes",
+      "ours": "strokeGeometry baked for arrow caps and newer stroke types (STROKE_BAKED), per-side weights as helper rectangles (STROKE_PER_SIDE) (10.11)",
+      "phase": 1,
+      "fixture": "src/figma/strokes.test.ts 'per-side stroke weights become a border helper of filled bands' (arrow caps and brush strokes: no fixture yet)",
+      "status": "pending"
+    },
+    {
+      "row": "Path order matched to the trim-path start",
+      "ours": "vertices verbatim with direction 1; signed-area normalization only when Trim is added (decisions row Shape direction)",
+      "phase": 2,
+      "fixture": "pending",
+      "status": "pending"
+    },
+    {
+      "row": "Frame backgrounds",
+      "ours": "bg and BG layers (10.2, 10.7)",
+      "phase": 1,
+      "fixture": "src/figma/import.test.ts 'containers are role group layers ...; the main frame paints sit on the ■ BG holder'",
+      "status": "proven"
+    },
+    {
+      "row": "Corner smoothing baked",
+      "ours": "fillGeometry baked, regenerated from parameters in the motion API (decisions row Corner smoothing)",
+      "phase": 1,
+      "fixture": "src/figma/import.test.ts 'the saturated squircle golden (waha3 0:1355) matches shared.squirclePath' and 'SQUIRCLE_BAKED'",
+      "status": "proven"
+    },
+    {
+      "row": "Auto line height at 1.3x font size",
+      "ours": "not copied: leading is explicit px from Figma metrics (10.13)",
+      "phase": 1,
+      "fixture": "src/figma/import.test.ts 'the 20 measured Figma first baselines (followup-3) are reproduced by the half-leading model'",
+      "status": "proven"
+    },
+    {
+      "row": "A 1200-layer limit",
+      "ours": "budget warns at 150, combines at 400, refuses at 1000 without --force (10.18)",
+      "phase": 1,
+      "fixture": "src/plan/plan.test.ts 'the layer budget refuses above the refuse threshold without force'; src/figma/fix-round1.test.ts LAYER_BUDGET_WARN",
+      "status": "proven"
+    },
+    {
+      "row": "Display P3",
+      "ours": "COLOR_PROFILE_P3 reported (3.1)",
+      "phase": 1,
+      "fixture": "pending: no P3 fixture (src/figma/import.ts reports COLOR_PROFILE_P3; every captured file is LEGACY)",
+      "status": "pending"
+    }
+  ]
+}

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { readAepBuffer } from '../../src/ae/rifx.ts';
 import { decodePng } from '../../src/ae/png.ts';
 import { FakeAe } from './host.ts';
-import { HERE, REPO, snippet as run, TINY } from './test-helpers.ts';
+import { HERE, makePng, REPO, snippet as run, snippetWith, TINY } from './test-helpers.ts';
 import type { FakeAeOptions } from './types.ts';
 import { realToVirtual } from './vfs.ts';
 
@@ -20,6 +20,17 @@ const vio = new Set<string>();
 
 function snippet(src: string, opts: FakeAeOptions = {}): { value: unknown; error: string | null; fake: FakeAe } {
   const r = run(src, opts);
+  for (const id of Object.keys(r.fake.log.traps)) hit.add(id);
+  for (const v of r.fake.log.violations) vio.add(v.code);
+  assert.deepEqual(r.fake.log.internalErrors, [], 'the fake itself threw');
+  return r;
+}
+
+/** snippet() with files written into the fake's disk first. */
+function snippetFiles(src: string, files: Record<string, Buffer>, opts: FakeAeOptions = {}): { value: unknown; error: string | null; fake: FakeAe } {
+  const r = snippetWith(src, (fake) => {
+    for (const [v, data] of Object.entries(files)) fake._vfs.writeFile(v, data);
+  }, opts);
   for (const id of Object.keys(r.fake.log.traps)) hit.add(id);
   for (const v of r.fake.log.violations) vio.add(v.code);
   assert.deepEqual(r.fake.log.internalErrors, [], 'the fake itself threw');
@@ -146,6 +157,19 @@ test('dash-hidden: Dashes children throw until addProperty names them; the count
     before: 7, after: 7,
     hidden: `ERR Error: ${AE}Can not “set value” with this property, because the property or a parent property is hidden.`,
     read: [10, 5, -5], canAdd: true,
+  });
+});
+
+test('miter-hidden-without-miter-join: Miter Limit throws once Line Join is Round; written before the join it is kept', () => {
+  const { value } = snippet(`${SETUP}
+    var st = root.addProperty('ADBE Vector Group').property('ADBE Vectors Group').addProperty('ADBE Vector Graphic - Stroke');
+    st.property('ADBE Vector Stroke Miter Limit').setValue(7);
+    st.property('ADBE Vector Stroke Line Join').setValue(2);
+    ({ hidden: T(function () { st.property('ADBE Vector Stroke Miter Limit').setValue(3); }),
+       kept: st.property('ADBE Vector Stroke Miter Limit').value })`);
+  assert.deepEqual(value, {
+    hidden: `ERR Error: ${AE}Can not “set value” with this property, because the property or a parent property is hidden.`,
+    kept: 7,
   });
 });
 
@@ -548,6 +572,123 @@ test('edittext-cap: an EditText keeps editTextMaxChars characters so the pages c
     et.text = page;
     [et.text.length === page.length, et.text.length]`, { editTextMaxChars: 64 });
   assert.deepEqual(value, [false, 64]);
+});
+
+const TEST_SVG = readFileSync(path.join(PROBE_DATA, 'test.svg'));
+
+test('import-comp-cropped-null, shapes-from-vector-layer: the p11 SVG as footage, as a shape comp, and outlined', () => {
+  const { value, fake } = snippetFiles(`
+    function kids(layer) {
+      var root = layer.property('ADBE Root Vectors Group'), out = [], g, c, k, names;
+      for (g = 1; g <= root.numProperties; g++) {
+        c = root.property(g).property('ADBE Vectors Group'); names = [];
+        for (k = 1; k <= c.numProperties; k++) names.push(c.property(k).matchName.replace('ADBE Vector ', ''));
+        out.push(root.property(g).name + ': ' + names.join(','));
+      }
+      return out;
+    }
+    var f = new File('/fake-data/test.svg');
+    var io = new ImportOptions(f);
+    var can = [io.canImportAs(ImportAsType.FOOTAGE), io.canImportAs(ImportAsType.COMP), io.canImportAs(ImportAsType.COMP_CROPPED_LAYERS), io.canImportAs(ImportAsType.PROJECT)];
+    var foot = app.project.importFile(io);
+    var io2 = new ImportOptions(f);
+    io2.importAs = ImportAsType.COMP_CROPPED_LAYERS;
+    var n0 = app.project.numItems;
+    var r = app.project.importFile(io2);
+    var added = app.project.numItems - n0;
+    var c = app.project.item(app.project.numItems), sl = c.layer(1);
+    var g1 = sl.property('ADBE Root Vectors Group').property(1).property('ADBE Vectors Group');
+    var comp = app.project.items.addComp('p11', 200, 120, 1, 1, 30);
+    var lay = comp.layers.add(foot);
+    comp.openInViewer();
+    lay.selected = true;
+    app.executeCommand(app.findMenuCommandId('Create Shapes from Vector Layer'));
+    ({ can: can, footage: [foot.name, foot.typeName, foot.width, foot.height, foot.mainSource.isStill, foot.mainSource.alphaMode === AlphaMode.STRAIGHT],
+       returned: r, added: added, comp: [c.name, c.typeName, c.width, c.height, c.numLayers, sl.name, sl instanceof ShapeLayer],
+       groups: kids(sl), firstPath: g1.property(1).property('ADBE Vector Shape').value.vertices, firstFill: g1.property(2).property('ADBE Vector Fill Color').value,
+       footageLayer: [lay.canSetCollapseTransformation, lay.numProperties],
+       outlines: [comp.numLayers, comp.layer(1).name, comp.layer(1) instanceof ShapeLayer, comp.layer(2).enabled, kids(comp.layer(1)).length] })`, { '/fake-data/test.svg': TEST_SVG });
+  const groups = ['Group 1: Shape - Group,Graphic - Fill', 'Group 2: Shape - Group,Graphic - Stroke,Graphic - Fill', 'Group 3: Shape - Group,Graphic - Fill'];
+  assert.deepEqual(value, {
+    can: [true, false, true, false],
+    footage: ['test.svg', 'Footage', 200, 120, true, true],
+    returned: null,
+    added: 1,
+    comp: ['test.svg 2', 'Composition', 200, 120, 1, 'test.svg 2', true],
+    groups,
+    firstPath: [[10, 10], [90, 10], [90, 60], [10, 60]],
+    firstFill: [1, 0, 0, 1],
+    footageLayer: [true, 15],
+    outlines: [2, 'test Outlines', true, false, 3],
+  });
+  assert.equal(fake.log.traps['import-comp-cropped-null'], 1);
+  assert.equal(fake.log.traps['shapes-from-vector-layer'], 1);
+});
+
+test('import-as-refused, footage-from-header: PNG footage takes size and alpha from the header; other import types throw', () => {
+  const { value } = snippetFiles(`${SETUP}
+    function info(it) { return [it.width, it.height, it.mainSource.hasAlpha, it.mainSource.alphaMode === AlphaMode.STRAIGHT ? 'STRAIGHT' : it.mainSource.alphaMode === AlphaMode.IGNORE ? 'IGNORE' : '?']; }
+    var io = new ImportOptions(new File('/fake-data/rgba.png'));
+    var can = [io.canImportAs(ImportAsType.FOOTAGE), io.canImportAs(ImportAsType.COMP_CROPPED_LAYERS), io.canImportAs(ImportAsType.COMP)];
+    var refused = T(function () { io.importAs = ImportAsType.COMP_CROPPED_LAYERS; });
+    var rgba = app.project.importFile(io);
+    var svgIo = new ImportOptions(new File('/fake-data/t.svg'));
+    ({ can: can, refused: refused, stillDefault: io.importAs === ImportAsType.FOOTAGE,
+       rgba: info(rgba), rgb: info(app.project.importFile(new ImportOptions(new File('/fake-data/rgb.png')))),
+       trns: info(app.project.importFile(new ImportOptions(new File('/fake-data/trns.png')))),
+       grey: info(app.project.importFile(new ImportOptions(new File('/fake-data/grey.png')))),
+       svgComp: T(function () { svgIo.importAs = ImportAsType.COMP; }),
+       missing: T(function () { app.project.importFile(new ImportOptions(new File('/fake-data/none.png'))); }),
+       damaged: T(function () { app.project.importFile(new ImportOptions(new File('/fake-data/bad.png'))); }) })`, {
+    '/fake-data/rgba.png': makePng(37, 21, 6),
+    '/fake-data/rgb.png': makePng(10, 5, 2),
+    '/fake-data/trns.png': makePng(8, 8, 2, { trns: true }),
+    '/fake-data/grey.png': makePng(4, 6, 4),
+    '/fake-data/bad.png': Buffer.from('not a png at all, just text'),
+    '/fake-data/t.svg': TEST_SVG,
+  });
+  assert.deepEqual(value, {
+    can: [true, false, false],
+    refused: `ERR Error: ${AE}ImportOptions: the file can not be imported as COMP_CROPPED_LAYERS.`,
+    stillDefault: true,
+    rgba: [37, 21, true, 'STRAIGHT'],
+    rgb: [10, 5, false, 'IGNORE'],
+    trns: [8, 8, true, 'STRAIGHT'],
+    grey: [4, 6, true, 'STRAIGHT'],
+    svgComp: `ERR Error: ${AE}ImportOptions: the file can not be imported as COMP.`,
+    missing: `ERR Error: ${AE}Unable to import file “none.png”: the file does not exist.`,
+    damaged: `ERR Error: ${AE}Unable to import file “bad.png”: the file is damaged or is not a PNG.`,
+  });
+});
+
+test('null-solid-source, precomp-cycle, collapse-not-settable: nulls, nesting and the collapse switch', () => {
+  const { value, fake } = snippetFiles(`${SETUP}
+    var n = comp.layers.addNull(), n2 = comp.layers.addNull();
+    var a = app.project.items.addComp('A', 100, 100, 1, 2, 30), b = app.project.items.addComp('B', 100, 100, 1, 2, 30), c = app.project.items.addComp('C', 100, 100, 1, 2, 30);
+    b.layers.add(c);
+    var pb = a.layers.add(b);
+    var solid = comp.layers.addSolid([1, 0, 0], 'red', 400, 300, 1);
+    var png = comp.layers.add(app.project.importFile(new ImportOptions(new File('/fake-data/p.png'))));
+    pb.collapseTransformation = true;
+    ({ nul: [n.nullLayer, n.name, n.source.name, n.source.mainSource instanceof SolidSource, n.source.parentFolder.name, n.source.width, n.source.height, n2.source.name],
+       cycle: T(function () { c.layers.add(a); }), self: T(function () { a.layers.add(a); }), sibling: T(function () { a.layers.add(c); return a.numLayers; }),
+       precomp: [pb.source.name, pb.width, pb.outPoint, pb.canSetCollapseTransformation, pb.collapseTransformation],
+       can: [shape.canSetCollapseTransformation, solid.canSetCollapseTransformation, n.canSetCollapseTransformation, png.canSetCollapseTransformation],
+       solid: T(function () { solid.collapseTransformation = true; }), nullCt: T(function () { n.collapseTransformation = true; }) })`, { '/fake-data/p.png': makePng(20, 10, 6) });
+  const no = `ERR Error: ${AE}Can not set “collapseTransformation” on this layer: it is not a composition or vector layer.`;
+  assert.deepEqual(value, {
+    nul: [true, 'Null 1', 'Null 1', true, 'Solids', 100, 100, 'Null 2'],
+    cycle: `ERR Error: ${AE}Can not add “A” to “C”: it already contains that composition (circular nesting).`,
+    self: `ERR Error: ${AE}Unable to call “add” because of parameter 1. A composition can not contain itself.`,
+    sibling: 2,
+    precomp: ['B', 100, 2, true, true],
+    can: [true, false, false, false],
+    solid: no,
+    nullCt: no,
+  });
+  assert.ok((fake.log.traps['null-solid-source'] ?? 0) >= 2);
+  assert.ok((fake.log.traps['precomp-cycle'] ?? 0) >= 2);
+  assert.ok((fake.log.traps['collapse-not-settable'] ?? 0) >= 2);
 });
 
 test('every trap in traps.json was exercised above, and traps.json lists exactly the ids the fake raises', () => {

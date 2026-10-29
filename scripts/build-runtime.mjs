@@ -7,8 +7,9 @@
 // The result must pass scripts/es3-gate.mjs (CI runs it after this script).
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const srcDir = path.join(root, 'runtime', 'src');
 const outDir = path.join(root, 'runtime', 'dist');
 if (!existsSync(srcDir)) { console.error('build-runtime: runtime/src does not exist yet'); process.exit(0); }

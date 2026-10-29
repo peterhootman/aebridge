@@ -10,6 +10,9 @@
 // `rampPoint` placeholders is accepted without an error and ignored, leaving the default stream that a saved
 // project does not serialize (F0). Stops written unsorted come back sorted (L2). The comp does not need to be in
 // the viewer and AE need not be frontmost (I2).
+// The stops the fake records on the receiving Grad Colors property (GradState.stops) are the ones the file carries,
+// parsed with src/ae/rifx.ts parsePropMap from the GCst stream exactly as Node reads them from a saved project, then
+// sorted by position; the saved project writes them back in AE's prop.map layout.
 import { parsePropMap, rifxForm, walkRifx, chunkMatchName, type GradientStops } from '../../../src/ae/rifx.ts';
 import type { FakeAe } from '../host.ts';
 import { aeError, paramError } from '../types.ts';
@@ -26,7 +29,9 @@ interface Preset {
   path: string[];
   /** The paint matchName the path names (the element before Grad Colors). */
   paint: string;
-  /** The sorted stops as XML, or null when the stream is the raw placeholder template (AE ignores it). */
+  /** The sorted stops, or null when the stream is the raw placeholder template (AE ignores it). */
+  stops: GradientStops | null;
+  /** The same stops as the prop.map XML a saved project carries. */
   xml: string | null;
 }
 
@@ -61,17 +66,17 @@ function readPreset(host: FakeAe, file: FileApi): Preset {
       }
     }
   }
-  let xml: string | null = null;
+  let stops: GradientStops | null = null;
   if (blob !== null && !/rampPoint|midPoint|\.opacity/.test(blob)) {
     try {
-      xml = propMapXml(sortStops(parsePropMap(blob)));
+      stops = sortStops(parsePropMap(blob));
     } catch {
-      xml = null;
+      stops = null;
     }
   }
   const gi = path.indexOf(GRAD);
   const paint = gi > 0 ? (path[gi - 1] as string) : 'ADBE Vector Graphic - G-Fill';
-  return { path, paint, xml };
+  return { path, paint, stops, xml: stops === null ? null : propMapXml(stops) };
 }
 
 function sortStops(s: GradientStops): GradientStops {
@@ -100,9 +105,12 @@ function paintOf(n: TreeNode): GroupNode | null {
   return null;
 }
 
-function writeStops(paint: GroupNode, xml: string | null): void {
+function writeStops(paint: GroupNode, preset: Preset, file: FileApi): void {
   const colors = paint.prop(GRAD) as PropNode;
-  if (xml !== null && colors.grad) colors.grad.xml = xml;
+  if (preset.stops === null || !colors.grad) return;
+  colors.grad.stops = { color: preset.stops.color.map((c) => ({ ...c, rgb: [...c.rgb] as typeof c.rgb })), alpha: preset.stops.alpha.map((a) => ({ ...a })) };
+  colors.grad.xml = preset.xml;
+  colors.grad.preset = file.displayName;
 }
 
 export function applyPreset(host: FakeAe, layer: LayerApi, file: unknown): void {
@@ -110,7 +118,7 @@ export function applyPreset(host: FakeAe, layer: LayerApi, file: unknown): void 
   const preset = readPreset(host, file);
   const comp: CompItemApi = layer._comp;
   host._advance(15); // 5 to 23 ms per apply (measured p02)
-  if (preset.xml === null) host._trap('preset-raw-template', layer._path(), 'the stream holds placeholders or no blob; AE ignores it without an error');
+  if (preset.stops === null) host._trap('preset-raw-template', layer._path(), 'the stream holds placeholders or no blob; AE ignores it without an error');
   // 1. a selected G-Fill / G-Stroke (or its Colors property) anywhere in the comp receives the stream
   const targets: GroupNode[] = [];
   for (const l of comp._layers) for (const n of l._root.descendants()) if (n.selected) {
@@ -118,7 +126,7 @@ export function applyPreset(host: FakeAe, layer: LayerApi, file: unknown): void 
     if (p && !targets.includes(p)) targets.push(p);
   }
   if (targets.length > 0) {
-    for (const p of targets) writeStops(p, preset.xml);
+    for (const p of targets) writeStops(p, preset, file);
     return;
   }
   // 2. layers selected, no property: a new Group with a new paint of the preset's kind is appended
@@ -136,7 +144,7 @@ export function applyPreset(host: FakeAe, layer: LayerApi, file: unknown): void 
         host._trap('preset-fill-leaf', l._path(), 'path leaf is a plain Fill');
         throw aeError('internal verification failure, sorry! {unexpected match name searched for in group}', 'preset-fill-leaf');
       }
-      writeStops(paint, preset.xml);
+      writeStops(paint, preset, file);
     }
     return;
   }
@@ -147,7 +155,7 @@ export function applyPreset(host: FakeAe, layer: LayerApi, file: unknown): void 
   const contents = g.group('ADBE Vectors Group') as GroupNode;
   const kind = PAINTS.has(preset.paint) ? preset.paint : 'ADBE Vector Graphic - G-Fill';
   const paint = addPropertyTo(host, contents, kind) as GroupNode;
-  writeStops(paint, preset.xml);
+  writeStops(paint, preset, file);
   // the new paint is left selected (measured p02 H2: selectedProperties 1 after the apply)
   paint.selected = true;
   host._trap('preset-nothing-selected', comp._path(), `a new ${sl._name} received the gradient`);

@@ -1,6 +1,6 @@
 // REPORT.md and README-RUN.txt of a bundle (ARCHITECTURE.md sections 6.1, 6.3, 6.8 and 15). Plain ASCII prose; no
 // em dashes (house rule).
-import type { BuildDoc, ReportItem } from '../ir/types.ts';
+import type { BuildDoc, Comp, PlanDecision, ReportItem } from '../ir/types.ts';
 import type { ManifestLiteral } from './manifest.ts';
 
 export interface Prediction {
@@ -61,6 +61,46 @@ export interface ReportInput {
   fingerprintCount: number;
   snapshotDir: string;
   skippedProps: number;
+  plan?: PlanDecision[]; // the decisions materialized in the document (doc.plan), for the precomp reasons of 10.8
+}
+
+/**
+ * One row per comp in build order (section 10.8: "the report lists every precomp with its CT setting and reason"): the
+ * comp, its size and layer count, and every precomp layer that uses it with its collapse-transformation switch and the
+ * plan decisions recorded for that layer or comp.
+ */
+export function compRows(build: BuildDoc, plan: readonly PlanDecision[] = []): string[] {
+  const main = build.comps[0];
+  const reasons = (ids: string[]): string => {
+    const hit = plan.filter((d) => ids.includes(d.target)).map((d) => `${d.kind} (${d.reason})`);
+    return [...new Set(hit)].join(', ');
+  };
+  const users = new Map<string, { comp: Comp; name: string; id: string; ct: boolean }[]>();
+  for (const c of build.comps) {
+    for (const l of c.layers) {
+      if (l.kind !== 'precomp') continue;
+      const list = users.get(l.comp) ?? [];
+      list.push({ comp: c, name: l.name, id: l.id, ct: l.ae.collapse === true });
+      users.set(l.comp, list);
+    }
+  }
+  const out = ['| Comp | Size | Layers | Used by | CT | Reason |', '|---|---|---|---|---|---|'];
+  for (const c of build.comps) {
+    const used = users.get(c.id) ?? [];
+    const size = `${c.width}x${c.height} @ ${c.fps} fps, ${c.durationFrames} frames`;
+    if (c === main) {
+      out.push(`| ${cell(c.name)} | ${size} | ${c.layers.length} | main comp | | |`);
+      continue;
+    }
+    if (!used.length) {
+      out.push(`| ${cell(c.name)} | ${size} | ${c.layers.length} | nothing (not exported back) | | ${cell(reasons([c.id]))} |`);
+      continue;
+    }
+    for (const u of used) {
+      out.push(`| ${cell(c.name)} | ${size} | ${c.layers.length} | ${cell(u.name)} in ${cell(u.comp.name)} | ${u.ct ? 'on' : 'off'} | ${cell(reasons([u.id, c.id]))} |`);
+    }
+  }
+  return out;
 }
 
 export function reportMd(r: ReportInput): string {
@@ -75,6 +115,7 @@ export function reportMd(r: ReportInput): string {
     `- Predicted build time: about ${(p.ms / 1000).toFixed(1)} s (${p.rates.msPerShapeLayer} ms per shape or other layer, ${p.rates.msPerTextLayer} ms per text layer, ${p.rates.msPerPreset} ms per preset, ${p.rates.msPerPayloadMB} ms per MB of payload; the conservative figures with the comp open in the viewer)`,
   );
   out.push(`- Snapshot: \`${r.snapshotDir}\` (${r.fingerprintCount} property fingerprints${r.skippedProps ? `; ${r.skippedProps} typed field(s) without an AE property were not emitted` : ''})`);
+  out.push('', '## Comps', '', ...compRows(r.build, r.plan ?? []));
   out.push('', '## Chunks', '', '| File | Bytes | sha8 |', '|---|---|---|');
   for (const c of m.chunks) out.push(`| ${c.file} | ${c.bytes} | ${c.sha8} |`);
   if (m.presets.length) {
@@ -82,8 +123,16 @@ export function reportMd(r: ReportInput): string {
     for (const pr of m.presets) out.push(`| ${pr.file} | ${pr.kind} |`);
   }
   if (m.assets.length) {
-    out.push('', '## Assets', '', '| File | Bytes | Size | Alpha |', '|---|---|---|---|');
-    for (const a of m.assets) out.push(`| ${a.file} | ${a.bytes} | ${a.w}x${a.h} | ${a.alpha} |`);
+    out.push('', '## Assets', '', '| File | Bytes | Size | Alpha | Export scale |', '|---|---|---|---|---|');
+    for (const a of m.assets) {
+      const scales = [...new Set(r.build.assets.filter((x) => x.path === a.file).map((x) => x.exportScale ?? 1))].join(', ');
+      out.push(`| ${a.file} | ${a.bytes} | ${a.w}x${a.h} | ${a.alpha} | ${scales || '1'} |`);
+    }
+  }
+  const human = r.report.filter((it) => it.level === 'needs-human');
+  if (human.length) {
+    out.push('', `## Needs a human (predicted for AE ${m.aeTarget})`, '');
+    for (const it of human) out.push(`- ${it.code}: ${it.message.replace(/\r?\n/g, ' ')}`);
   }
   out.push('', '## Report', '');
   if (!r.report.length) out.push('Nothing to report.');

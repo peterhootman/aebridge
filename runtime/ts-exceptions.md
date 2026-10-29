@@ -32,8 +32,8 @@ reference to a missing global throws a ReferenceError at the point of use. The r
 enum through `AEB.enumObject(name)` / `AEB.enumValue(name, member)` (builder) and `AEB.X.global(name)`
 (exporter): `$.global[name]` first, then a guarded `eval(name)` for host enums that are identifiers but not
 properties of `$.global`, and `null` when neither exists. The same path is used for enums every version has
-(`ParagraphJustification`, `KeyframeInterpolationType`, `PropertyValueType`, `BlendingMode`, `MaskMode`,
-`TrackMatteType`) so there is one rule, and so ESLint's `no-undef` (whose ExtendScript allowlist has
+(`ParagraphJustification`, `KeyframeInterpolationType`, `PropertyValueType`, `PropertyType`, `BlendingMode`,
+`MaskMode`, `TrackMatteType`, `AlphaMode`, `ImportAsType`) so there is one rule, and so ESLint's `no-undef` (whose ExtendScript allowlist has
 `BoxTextVerticalAlignment`, not `BoxVerticalAlignment`) never needs an exception. The exporter turns enum values
 back into names by comparing against fixed member lists (`AEB.X.ENUMS`), because AE enum objects are not
 reliably enumerable.
@@ -93,10 +93,13 @@ non-enumerable, so nothing in aebridge iterates an array with `for-in`.
 ## Tables copied into the runtime
 
 The runtime cannot read `src/ir/enums.json` or `src/ae/matchnames.json` at run time (section 6.1). It carries
-two small copies: the `ADBE Vector Blend Mode` integers by blending-mode name (`AEB.VECTOR_BLEND`, from
-`enums.json` `blendingMode`) and the item, effect and transform matchName lists of 50-shape and 90-effects
-(rows of `matchnames.json`; the test harness builds its property trees from that table, so a matchName the
-runtime uses that the table lacks fails the tests).
+small copies: the `ADBE Vector Blend Mode` integers by blending-mode name (`AEB.VECTOR_BLEND`, from
+`enums.json` `blendingMode`), the item, effect, layer-style and transform matchName lists of 50-shape and
+90-effects (`AEB.SHAPE_ITEMS`, `AEB.GROUP_TRANSFORM_PROPS`, `AEB.REPEATER_TRANSFORM_PROPS`, `AEB.EFFECTS`,
+`AEB.STYLE_PARAMS`) and the layer-style command order (`AEB.STYLE_ORDER`, 47-select). `test/runtime/tables.test.ts`
+checks each entry against `src/ae/typed-map.ts`, `enums.json` and the build's `LAYER_STYLE_ORDER`, and the test
+harness builds its property trees from `matchnames.json`, so a matchName the runtime uses that the table lacks fails
+the tests.
 
 ## No modal alert by default
 
@@ -109,3 +112,21 @@ palette and calls `alert` only when `AEB_MANIFEST.options.finalAlert === true`.
 Section 6.9 also names `tsc --noEmit` (checkJs) against `types-for-adobe` for `runtime/**`. The root
 `tsconfig.json` excludes `runtime/**`, and `.jsx` sources are not type-checked as JavaScript by it, so that
 gate is not active; the bracket-access list above is the manual record it would have enforced.
+
+## Menu commands are verified by readback, never trusted
+
+`app.executeCommand` returns nothing and acts on the active item, while the runtime builds with the comp closed
+(section 6.6). 47-select therefore wraps every command in `AEB.runCommand`: the command, a readback function (the
+selection is empty for Deselect All, the style group reads `enabled === true` for 9000..9008), and on a failed readback
+one `comp.openInViewer()` and a retry; the outcome goes to `run.json.commands`. Selections are made by assigning
+`selected` on a layer or a property and checked through `comp.selectedLayers` and `comp.selectedProperties`, which
+every supported version has. `layer.applyPreset` is judged only by the two measured failure signatures (p02), never by
+its return value.
+
+## Footage and solids are imported through enum lookups and URI-form paths
+
+70-footage builds `new ImportOptions(file)` with the bundle File from `AEB.childFile` (URI form, contained in the
+bundle), sets `importAs` only after `canImportAs`, and sets `mainSource.alphaMode` inside try/catch because a source
+without an alpha channel may refuse it. A solid's item is reached as `layer.source` right after `addSolid`, the one
+moment the runtime knows which item AE just made.
+

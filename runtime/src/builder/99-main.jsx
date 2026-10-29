@@ -58,7 +58,14 @@ AEB.newContext = function (manifest) {
     suppressed: false,
     bpcRestore: null,
     projectFile: null,
-    freshProject: false
+    freshProject: false,
+    footageItems: {},
+    footageMissing: {},
+    footageWhy: '',
+    pendingSetMatte: {},
+    viewerComp: null,
+    fontPicks: {},
+    warnedOnce: {}
   };
 };
 
@@ -114,6 +121,8 @@ AEB.main = function (manifest) {
     AEB.setupProject(ctx);
     ctx.step = 'folders';
     AEB.buildFolders(ctx);
+    ctx.step = 'footage';
+    AEB.buildFootage(ctx);
     ctx.step = 'comps';
     AEB.buildComps(ctx);
     for (i = 0; i < ctx.data.comps.length && !ctx.stopped; i++) {

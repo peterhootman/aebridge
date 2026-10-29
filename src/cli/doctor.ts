@@ -2,13 +2,16 @@
 // Reports the Node version against the 22.12 floor, the declared and installed package versions, whether the
 // vendored renderer (dist/vendor) is present, every After Effects install found on disk with its calibration
 // state, and the write preference, which Node cannot read (the runtime settles it, ARCHITECTURE.md 6.2).
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { defaultLockFile } from '../ae/index.ts';
 import { findVendorDir } from '../canvaskit/index.ts';
 import { targetKey, targets } from '../calibration.ts';
 import type { ReportItem } from '../ir/index.ts';
-import { type CommandContext, type CommandResult, flag } from './context.ts';
+import { type CommandContext, type CommandResult, flag, str } from './context.ts';
+import { caExportHelp, effectiveProxy, redactProxy } from '../figma/rest/http.ts';
+import { aebHome } from '../shared/home.ts';
+import { systemCaPlan } from './system-ca.ts';
 import { item } from './report.ts';
 import { packageVersion, repoRoot } from './paths.ts';
 
@@ -208,20 +211,55 @@ function describeLock(file: string): string {
 }
 
 function figmaItem(env: Record<string, string | undefined>, stage: string): ReportItem {
-  const proxy = env.HTTPS_PROXY ?? env.https_proxy ?? null;
+  const proxy = effectiveProxy(env as NodeJS.ProcessEnv);
   const allowed = process.allowedNodeEnvironmentFlags;
   const systemCa = allowed.has('--use-system-ca');
   const nodeOptions = env.NODE_OPTIONS ?? '';
+  // the token: presence and file mode only, never the value
+  const tokenFile = path.join(aebHome(env), '.aeb', 'token');
+  let tokenFact = env.FIGMA_TOKEN ? 'FIGMA_TOKEN set' : 'no FIGMA_TOKEN';
+  let tokenFileMode: string | null = null;
+  if (existsSync(tokenFile)) {
+    try {
+      tokenFileMode = (statSync(tokenFile).mode & 0o777).toString(8);
+    } catch {
+      tokenFileMode = '?';
+    }
+    tokenFact += `, ${tokenFile} present (mode ${tokenFileMode}${tokenFileMode !== '600' && process.platform !== 'win32' ? ', should be 600' : ''})`;
+  } else tokenFact += env.FIGMA_TOKEN ? '' : ` and no ${tokenFile} (the MCP dump path needs none)`;
+  const plan = systemCaPlan(['doctor', '--figma'], env, process.execArgv, allowed);
   const facts = [
-    `FIGMA_TOKEN ${env.FIGMA_TOKEN ? 'set' : 'not set (the MCP dump path needs none)'}`,
-    `HTTPS_PROXY ${proxy ? 'set' : 'not set'}`,
-    `NO_PROXY ${(env.NO_PROXY ?? env.no_proxy) ? 'set' : 'not set'}`,
+    tokenFact,
+    `proxy for api.figma.com ${proxy.url ? redactProxy(proxy.url) : 'none'}${proxy.url && !(env.HTTPS_PROXY ?? env.https_proxy) ? ' (HTTP_PROXY, the fallback for https)' : ''}`,
+    `NO_PROXY ${proxy.noProxy ? 'set' : 'not set'}`,
     `NODE_EXTRA_CA_CERTS ${env.NODE_EXTRA_CA_CERTS ? 'set' : 'not set'}`,
-    `--use-system-ca ${systemCa ? (nodeOptions.includes('--use-system-ca') ? 'on through NODE_OPTIONS' : 'supported by this Node') : 'not supported by this Node (export the CA and pass --ca-file)'}`,
+    `--use-system-ca ${process.execArgv.includes('--use-system-ca') || nodeOptions.includes('--use-system-ca') ? 'on' : systemCa ? (plan === 'skip' ? 'supported, off (AEB_NO_SYSTEM_CA)' : 'supported: aeb figma fetch re-runs itself with it') : `not supported by this Node: export the trust store, ${caExportHelp()}`}`,
   ];
-  return item('info', DOCTOR_FIGMA, stage, `${facts.join('; ')}; the Tier 3 /meta probe needs src/figma (Phase 1) and was not run`, {
-    data: { token: Boolean(env.FIGMA_TOKEN), proxy: Boolean(proxy), extraCa: Boolean(env.NODE_EXTRA_CA_CERTS), useSystemCa: systemCa },
+  return item('info', DOCTOR_FIGMA, stage, facts.join('; '), {
+    data: { token: Boolean(env.FIGMA_TOKEN) || tokenFileMode !== null, tokenFileMode, proxy: proxy.url ? redactProxy(proxy.url) : null, extraCa: Boolean(env.NODE_EXTRA_CA_CERTS), useSystemCa: systemCa },
   });
+}
+
+/** The Tier 3 /meta probe of section 9.3: one GET through the same proxy and CA setup as aeb figma fetch. */
+async function figmaMetaProbe(env: Record<string, string | undefined>, fileKey: string, stage: string): Promise<ReportItem> {
+  const fig = await import('../figma/index.ts');
+  const http = await import('../figma/rest/http.ts');
+  const report: ReportItem[] = [];
+  const token = fig.readToken(env as NodeJS.ProcessEnv, aebHome(env), report);
+  if (!token) return item('warn', DOCTOR_FIGMA, stage, 'the /meta probe needs a Figma token (FIGMA_TOKEN or ~/.aeb/token); it was not run');
+  const ctx: import('../figma/rest/http.ts').HttpContext = { fetchImpl: await http.defaultFetch(), token, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), maxRetryWaitMs: 0 };
+  const p = http.effectiveProxy(env as NodeJS.ProcessEnv);
+  if (p.url) ctx.proxyUrl = p.url;
+  ctx.proxyValues = http.proxyValuesOf(env as NodeJS.ProcessEnv);
+  try {
+    const d = await http.makeDispatcher(undefined, env as NodeJS.ProcessEnv);
+    if (d !== undefined) ctx.dispatcher = d;
+    const res = await http.get(ctx, `https://api.figma.com/v1/files/${encodeURIComponent(fileKey)}/meta`, { tier: 3 });
+    return item(res.status === 200 ? 'info' : 'warn', DOCTOR_FIGMA, stage, `/meta for ${fileKey} answered ${res.status}${res.status === 200 ? ': the REST path works from this machine' : ''}`, { data: { status: res.status } });
+  } catch (err) {
+    const e = err as { code?: string; message?: string };
+    return item('error', typeof e.code === 'string' ? e.code : DOCTOR_FIGMA, stage, `/meta probe failed: ${http.scrubProxy(e.message ?? String(err), ctx.proxyValues ?? [])}`);
+  }
 }
 
 export function doctorItems(env: Record<string, string | undefined>, opts: { figma: boolean; ae: boolean }, stage = 'doctor'): ReportItem[] {
@@ -230,15 +268,17 @@ export function doctorItems(env: Record<string, string | undefined>, opts: { fig
   return items;
 }
 
-export function runDoctor(ctx: CommandContext): CommandResult {
+export async function runDoctor(ctx: CommandContext): Promise<CommandResult> {
   const figma = flag(ctx, 'figma');
   const items = doctorItems(ctx.io.env, { figma, ae: flag(ctx, 'ae') });
+  const fileKey = str(ctx, 'file');
+  if (figma && fileKey) items.push(await figmaMetaProbe(ctx.io.env, fileKey, ctx.spec.stage));
   const text = items.map((i) => `${i.level.padEnd(5)} ${i.code}: ${i.message}`).join('\n');
   return {
     items,
     payload: items,
     text,
     reportDir: path.join(ctx.io.cwd, '.aeb', 'doctor'),
-    degraded: figma ? ['Figma /meta probe (src/figma, Phase 1)'] : [],
+    degraded: figma && !fileKey ? ['Figma /meta probe (pass --file <key> with a token to run it)'] : [],
   };
 }

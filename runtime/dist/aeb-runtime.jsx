@@ -753,8 +753,10 @@ AEB.evidenceFolder = function (ctx) {
 // ---- 40-project.jsx ----
 // 40-project: the project, its color settings, folders, comps and comp markers.
 //
-// Mode 'new' (the Phase 0 subset; 'update' is refused until the update ops of section 11.4 land):
-//   - options.anyProject: build into the open project as it is.
+// Mode 'new' ('update' is refused until the update ops of section 11.4 land):
+//   - options.anyProject: build into the open project as it is; a folder whose name and parent match one the
+//     project already holds is reused (re-importing a frame reuses its folder, 10.1), and nothing reused is ever
+//     removed by --rollback.
 //   - otherwise an empty open project is used as it is; an open project that is saved and clean is closed
 //     (nothing is lost) and a new one is created; an open project with unsaved changes, or one whose state
 //     AE cannot report (Project.dirty is undocumented, 17.5+), stops the run before anything is touched.
@@ -886,12 +888,39 @@ AEB.projectFileOf = function (proj) {
   }
 };
 
+// A folder named `name` directly inside `parent` (null: the project root), or null. Used only when building into
+// the open project (options.anyProject), where re-importing a frame reuses its folder (10.1).
+AEB.findFolder = function (name, parent) {
+  var p = app.project, i, it, pf, want = parent ? parent.id : p.rootFolder.id;
+  for (i = 1; i <= p.numItems; i++) {
+    it = p.item(i);
+    try {
+      if (String(it.typeName) !== 'Folder' && !(typeof FolderItem !== 'undefined' && it instanceof FolderItem)) {
+        continue;
+      }
+      pf = it.parentFolder;
+      if (String(it.name) === String(name) && (pf ? pf.id : p.rootFolder.id) === want) {
+        return it;
+      }
+    } catch (e) {
+      // an item that cannot be read is not the folder
+    }
+  }
+  return null;
+};
+
 AEB.buildFolders = function (ctx) {
-  var list = ctx.data.folders || [], i, f, item;
+  var list = ctx.data.folders || [], reuse = !!(ctx.manifest.options && ctx.manifest.options.anyProject === true), i, f, item;
   ctx.folders = {};
   for (i = 0; i < list.length; i++) {
     f = list[i];
     ctx.step = 'folder ' + f.id;
+    item = (reuse && (!f.parent || ctx.folders[f.parent])) ? AEB.findFolder(f.name, f.parent ? ctx.folders[f.parent] : null) : null;
+    if (item) {
+      AEB.log(ctx, 'reusing the folder ' + f.name + ' of the open project');
+      ctx.folders[f.id] = item;
+      continue;
+    }
     item = app.project.items.addFolder(String(f.name));
     ctx.created.push(item);
     ctx.folders[f.id] = item;
@@ -1051,9 +1080,12 @@ AEB.noteMarker = function (ctx, comp, fps, text) {
 // 45-layer: one layer from the BuildDoc, with its flags, timing, transform, masks, effects and markers.
 //
 // layers[0] is AE layer 1 (top) in the IR; every add* call puts the new layer on top, so 99-main builds a
-// comp's layers from the last to the first. The layer kinds of the Phase 0 subset are shape and text (50 and
-// 60); null, solid, adjustment and precomp layers are created too because they need nothing beyond an add
-// call; footage (70-footage) is skipped with a needs-human marker until that section lands.
+// comp's layers from the last to the first. Shape and text contents come from 50 and 60, footage, solid and
+// adjustment sources from 70-footage (items imported or created once, then added by reference), precomp layers
+// from the comps 40-project created up front (a precomp may be added before its own layers exist). A layer kind
+// the runtime does not know is skipped with LAYER_SKIPPED and a needs-human marker.
+// After every layer of a comp exists: parents (setParentWithJump), track mattes, Set Matte sources (a layer
+// index, so it waits until the stack is final), then locks.
 // Identity (section 10.5): the first comment line is the token aeb:fig:... / aeb:cl:... / aeb:ae:...,
 // taken from the IR comment or made from the layer id; run.json.layers is keyed by it.
 // Timing (section 3.1): whether setValuesAtTimes takes layer or composition time on a layer with a non-zero
@@ -1114,7 +1146,7 @@ AEB.compDuration = function (cIR) {
 
 // Creates the AE layer for L on top of the comp. Returns null for a layer kind this runtime skips.
 AEB.createLayer = function (ctx, comp, cIR, L) {
-  var layer = null, src, color, w, h, dur = AEB.compDuration(cIR);
+  var layer = null, dur = AEB.compDuration(cIR);
   if (L.kind === 'shape') {
     layer = comp.layers.addShape();
   } else if (L.kind === 'text') {
@@ -1122,22 +1154,9 @@ AEB.createLayer = function (ctx, comp, cIR, L) {
   } else if (L.kind === 'null') {
     layer = comp.layers.addNull(dur);
   } else if (L.kind === 'solid' || L.kind === 'adjustment') {
-    src = ctx.footageById[L.footage];
-    color = [1, 1, 1];
-    w = comp.width;
-    h = comp.height;
-    if (src && src.source && src.source.kind === 'solid') {
-      color = AEB.rgb3(src.source.color);
-      w = Math.max(1, Math.round(src.source.width));
-      h = Math.max(1, Math.round(src.source.height));
-    } else if (src && src.source) {
-      w = Math.max(1, Math.round(src.source.width || comp.width));
-      h = Math.max(1, Math.round(src.source.height || comp.height));
-    }
-    layer = comp.layers.addSolid(color, String(L.name), w, h, 1, dur);
-    if (L.kind === 'adjustment') {
-      layer.adjustmentLayer = true;
-    }
+    layer = AEB.solidLayer(ctx, comp, cIR, L);
+  } else if (L.kind === 'footage') {
+    layer = AEB.footageLayer(ctx, comp, cIR, L);
   } else if (L.kind === 'precomp') {
     if (!ctx.comps[L.comp]) {
       throw AEB.error('PRECOMP_MISSING', 'layer ' + L.id + ' references comp ' + L.comp + ', which the payload does not hold');
@@ -1230,11 +1249,11 @@ AEB.writeTransform = function (ctx, layer, L, info, anchorOverride) {
 AEB.layerInfo = function (ctx, comp, cIR, L, token, rec) {
   var shift = typeof L.startTime === 'number' ? L.startTime : 0;
   var rate = (typeof L.stretch === 'number' && L.stretch !== 100 && L.stretch !== 0) ? 100 / L.stretch : 1;
-  return { fps: Number(cIR.fps) || 30, rec: rec, token: token, layer: L, comp: comp, path: [], shift: shift, rate: rate };
+  return { fps: Number(cIR.fps) || 30, rec: rec, token: token, layer: L, comp: comp, cIR: cIR, path: [], shift: shift, rate: rate };
 };
 
 AEB.propInfo = function (info, path, extra) {
-  var o = { fps: info.fps, rec: info.rec, token: info.token, layer: info.layer, comp: info.comp, path: path, shift: info.shift, rate: info.rate }, k;
+  var o = { fps: info.fps, rec: info.rec, token: info.token, layer: info.layer, comp: info.comp, cIR: info.cIR, path: path, shift: info.shift, rate: info.rate }, k;
   if (extra) {
     for (k in extra) {
       if (AEB.has(extra, k)) {
@@ -1281,9 +1300,17 @@ AEB.buildLayer = function (ctx, comp, cIR, L, token, rec) {
     ctx.step = 'masks';
     AEB.buildMasks(ctx, layer, L, info);
   }
+  if (L.kind === 'footage' && L.crop) {
+    ctx.step = 'crop';
+    AEB.footageCrop(ctx, layer, L, info);
+  }
   if ((L.effects && L.effects.length) || (L.styles && L.styles.length)) {
     ctx.step = 'effects';
     AEB.buildEffects(ctx, comp, cIR, layer, L, info);
+  }
+  if (L.extra && L.extra.length) {
+    ctx.step = 'extra';
+    AEB.buildExtra(ctx, layer, L, info);
   }
   if (L.markers && L.markers.length) {
     ctx.step = 'markers';
@@ -1408,10 +1435,197 @@ AEB.buildCompLayers = function (ctx, cIR) {
     AEB.applyParents(ctx, comp, cIR);
     ctx.step = 'mattes';
     AEB.applyMattes(ctx, comp, cIR);
+    ctx.step = 'set matte sources';
+    AEB.applySetMattes(ctx, comp, cIR);
     ctx.step = 'locks';
     AEB.applyLocks(ctx, comp, cIR);
   } finally {
     app.endUndoGroup();
+  }
+};
+
+
+// ---- 47-select.jsx ----
+// 47-select: the selection discipline of section 6.6 and the menu commands the runtime issues.
+//
+// Menu commands act on the active item, and the comp is built closed (activeItem stays null after addComp,
+// measured p01; closed is 2.6x faster, measured p09), so every executeCommand is verified by readback: when the
+// first readback fails the comp is opened in the viewer once and the command is retried (whether a command
+// reaches a closed comp is unmeasured, P12). Each command goes to run.json.commands as
+// { id, token, verified, retriedInViewer }.
+// Deselect All (2004 on 26.5, measured p07) clears selected layers and properties in one call; its readback is
+// comp.selectedLayers.length === 0 && comp.selectedProperties.length === 0. When the command cannot be verified,
+// or the calibration entry in use has no Deselect All id, the per-item deselect loop runs instead and the run
+// records COMMAND_UNVERIFIED. An empty selection needs no command.
+/* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
+
+AEB.selectionCount = function (comp) {
+  var n = { layers: -1, props: -1 };
+  try {
+    n.layers = comp.selectedLayers.length;
+  } catch (e) {
+    n.layers = -1;
+  }
+  try {
+    n.props = comp.selectedProperties.length;
+  } catch (e2) {
+    n.props = -1;
+  }
+  return n;
+};
+
+AEB.selectionEmpty = function (comp) {
+  var n = AEB.selectionCount(comp);
+  return n.layers === 0 && n.props === 0;
+};
+
+// The Deselect All id from the calibration entry in use, or null (the 'default' entry carries none).
+AEB.deselectCommand = function (ctx) {
+  var c = ctx.cal && ctx.cal.commands ? ctx.cal.commands : null;
+  return c && typeof c.deselectAll === 'number' && c.deselectAll > 0 ? c.deselectAll : null;
+};
+
+// The layer-style command id for a style name (Drop Shadow 9000 .. Stroke 9008, measured p07), only when the
+// calibration entry in use lists the layer-style ids as measured (section 6.6); null otherwise.
+AEB.STYLE_ORDER = ['dropShadow', 'innerShadow', 'outerGlow', 'innerGlow', 'bevelEmboss', 'chromeFX', 'solidFill', 'gradientFill', 'frameFX'];
+
+AEB.styleCommand = function (ctx, name) {
+  var c = ctx.cal && ctx.cal.commands ? ctx.cal.commands : null, i, id;
+  if (!c || !AEB.isArray(c.layerStyles) || !AEB.calMeasured(ctx, 'commands.layerStyles')) {
+    return null;
+  }
+  for (i = 0; i < AEB.STYLE_ORDER.length; i++) {
+    if (AEB.STYLE_ORDER[i] === name) {
+      id = c.layerStyles[i];
+      return typeof id === 'number' && id > 0 ? id : null;
+    }
+  }
+  return null;
+};
+
+// Opens comp in the viewer, once per comp: after that it is the active item until another comp is opened.
+AEB.openViewer = function (ctx, comp) {
+  if (ctx.viewerComp === comp) {
+    return false;
+  }
+  try {
+    comp.openInViewer();
+    ctx.viewerComp = comp;
+    AEB.log(ctx, 'opened ' + comp.name + ' in the viewer so menu commands reach it');
+    return true;
+  } catch (e) {
+    AEB.log(ctx, 'openInViewer failed: ' + AEB.errText(e));
+    return false;
+  }
+};
+
+// One menu command with its readback. prepare() (optional) runs before every attempt, check() is the readback.
+// Returns the run.json.commands record.
+AEB.runCommand = function (ctx, comp, id, token, prepare, check) {
+  var rec = { id: id, verified: false, retriedInViewer: false }, attempt = function () {
+    if (prepare) {
+      prepare();
+    }
+    try {
+      app.executeCommand(id);
+    } catch (e) {
+      AEB.log(ctx, 'executeCommand(' + id + ') threw: ' + AEB.errText(e));
+    }
+    try {
+      return check() === true;
+    } catch (e2) {
+      return false;
+    }
+  };
+  if (token) {
+    rec.token = token;
+  }
+  rec.verified = attempt();
+  if (!rec.verified && ctx.viewerComp !== comp && AEB.openViewer(ctx, comp)) {
+    rec.retriedInViewer = true;
+    rec.verified = attempt();
+  }
+  ctx.run.commands.push(rec);
+  return rec;
+};
+
+// The per-item deselect loop (properties first, then layers): the fallback when Deselect All is unverified.
+AEB.deselectLoop = function (comp) {
+  var list, i;
+  try {
+    list = comp.selectedProperties;
+    for (i = list.length - 1; i >= 0; i--) {
+      try {
+        list[i].selected = false;
+      } catch (e) {
+        // a property that refuses; the readback below decides
+      }
+    }
+  } catch (e1) {
+    // no property selection to read
+  }
+  try {
+    list = comp.selectedLayers;
+    for (i = list.length - 1; i >= 0; i--) {
+      try {
+        list[i].selected = false;
+      } catch (e2) {
+        // a layer that refuses; the readback below decides
+      }
+    }
+  } catch (e3) {
+    // no layer selection to read
+  }
+  return AEB.selectionEmpty(comp);
+};
+
+// COMMAND_UNVERIFIED once per comp and reason, so a long build does not repeat the line per preset.
+AEB.warnOnce = function (ctx, key, type, code, layer, detail) {
+  if (!ctx.warnedOnce) {
+    ctx.warnedOnce = {};
+  }
+  if (AEB.has(ctx.warnedOnce, key)) {
+    return null;
+  }
+  ctx.warnedOnce[key] = true;
+  return AEB.warn(ctx, type, code, layer, detail);
+};
+
+// Clears every layer and property selection of comp. Returns true when the readback shows nothing selected.
+AEB.deselectAll = function (ctx, comp, token) {
+  var id, rec;
+  if (AEB.selectionEmpty(comp)) {
+    return true;
+  }
+  id = AEB.deselectCommand(ctx);
+  if (id !== null) {
+    rec = AEB.runCommand(ctx, comp, id, token, null, function () {
+      return AEB.selectionEmpty(comp);
+    });
+    if (rec.verified) {
+      return true;
+    }
+    AEB.warnOnce(ctx, 'deselect-unverified:' + comp.name, 'command', 'COMMAND_UNVERIFIED', null,
+      'Deselect All (' + id + ') did not clear the selection of ' + comp.name + ', even with the comp in the viewer; the deselect loop was used');
+  } else {
+    AEB.warnOnce(ctx, 'deselect-uncalibrated', 'command', 'COMMAND_UNVERIFIED', null,
+      'the calibration entry ' + ctx.calKey + ' has no measured Deselect All id; the deselect loop was used');
+  }
+  return AEB.deselectLoop(comp);
+};
+
+// Leaves exactly one selected layer (section 6.6, layer styles). Returns true when the readback agrees.
+AEB.selectOnly = function (ctx, comp, layer, token) {
+  var sel;
+  if (!AEB.deselectAll(ctx, comp, token)) {
+    return false;
+  }
+  try {
+    layer.selected = true;
+    sel = comp.selectedLayers;
+    return sel.length === 1 && AEB.layerIdOf(sel[0]) === AEB.layerIdOf(layer);
+  } catch (e) {
+    return false;
   }
 };
 
@@ -1430,9 +1644,17 @@ AEB.buildCompLayers = function (ctx, cIR) {
 // on a hidden one throws, so each Dash n, Gap n and the Offset is added with addProperty first and set
 // through the returned object. Dash n and Gap n come from the flat list [dash1, gap1, dash2, gap2, ...] with
 // an explicit (j - 1) % 2 (section 6.9: google's `j-1 % 2` mis-assigned every entry).
-// Gradient paints get Type, Start, End and the rest by setValue; their stops need the preset protocol of
-// section 6.6, which this runtime does not run yet, so the paint keeps AE's default stops and the comp gets
-// a needs-human marker naming the preset file.
+// Gradient paints (section 6.6, measured p02): Type, Start and End by setValue before the apply (measured to
+// survive it, G2), then Deselect All (47-select), n0 = comp.numLayers and g0 = Root Vectors numProperties, only
+// the G-Fill or G-Stroke group selected, layer.applyPreset(presets/<sha>.ffx), Deselect All again, and both
+// failure signatures checked: numLayers grew (nothing was selected, a new Shape Layer received the gradient) or
+// numProperties grew (only the layer was selected, a new Group was appended). Everything else on the paint
+// (blend, fill rule, Highlight Length and Angle, Opacity, width, caps, dashes) is set after the apply, since its
+// survival was never measured. run.json.presets records n0, n1, g0, g1 and the time of every apply.
+// A failure removes the stray layer or group, disables the paint (its Type, Start and End stay set, so applying
+// the file by hand is all that is left), appends a solid Fill or Stroke of the first stop at the end of the
+// paint's own group (after the group's IR items, so their indexes stay those of the IR), reports
+// GRADIENT_PRESET_FAILED and adds the marker `needs-human: apply presets/<sha>.ffx ...` (section 6.4).
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.ROOT_VECTORS = 'ADBE Root Vectors Group';
@@ -1483,12 +1705,14 @@ AEB.SHAPE_ITEMS = {
     props: [['blend', 'ADBE Vector Blend Mode', 'blend'], ['fillRule', 'ADBE Vector Fill Rule'],
       ['color', 'ADBE Vector Fill Color'], ['opacity', 'ADBE Vector Fill Opacity']]
   },
+  // Miter Limit is written before Line Join: AE hides Miter Limit once the join is Round or Bevel, and setValue on a
+  // hidden property throws (measured on AE 26.5, Phase 1 Feature Grid run). A new stroke starts at Miter.
   stroke: {
     mn: 'ADBE Vector Graphic - Stroke',
     props: [['blend', 'ADBE Vector Blend Mode', 'blend'], ['color', 'ADBE Vector Stroke Color'],
       ['opacity', 'ADBE Vector Stroke Opacity'], ['width', 'ADBE Vector Stroke Width'],
-      ['cap', 'ADBE Vector Stroke Line Cap'], ['join', 'ADBE Vector Stroke Line Join'],
-      ['miterLimit', 'ADBE Vector Stroke Miter Limit']],
+      ['cap', 'ADBE Vector Stroke Line Cap'], ['miterLimit', 'ADBE Vector Stroke Miter Limit'],
+      ['join', 'ADBE Vector Stroke Line Join']],
     dashes: true
   },
   gradientFill: {
@@ -1505,8 +1729,8 @@ AEB.SHAPE_ITEMS = {
       ['start', 'ADBE Vector Grad Start Pt'], ['end', 'ADBE Vector Grad End Pt'],
       ['highlightLength', 'ADBE Vector Grad HiLite Length'], ['highlightAngle', 'ADBE Vector Grad HiLite Angle'],
       ['opacity', 'ADBE Vector Stroke Opacity'], ['width', 'ADBE Vector Stroke Width'],
-      ['cap', 'ADBE Vector Stroke Line Cap'], ['join', 'ADBE Vector Stroke Line Join'],
-      ['miterLimit', 'ADBE Vector Stroke Miter Limit']],
+      ['cap', 'ADBE Vector Stroke Line Cap'], ['miterLimit', 'ADBE Vector Stroke Miter Limit'],
+      ['join', 'ADBE Vector Stroke Line Join']],
     gradient: true,
     dashes: true
   },
@@ -1519,8 +1743,8 @@ AEB.SHAPE_ITEMS = {
   roundCorners: { mn: 'ADBE Vector Filter - RC', props: [['radius', 'ADBE Vector RoundCorner Radius']] },
   offset: {
     mn: 'ADBE Vector Filter - Offset',
-    props: [['amount', 'ADBE Vector Offset Amount'], ['join', 'ADBE Vector Offset Line Join'],
-      ['miterLimit', 'ADBE Vector Offset Miter Limit']]
+    props: [['amount', 'ADBE Vector Offset Amount'], ['miterLimit', 'ADBE Vector Offset Miter Limit'],
+      ['join', 'ADBE Vector Offset Line Join']]
   },
   repeater: {
     mn: 'ADBE Vector Filter - Repeater',
@@ -1576,13 +1800,15 @@ AEB.makeShape = function (ctx, v) {
   return s;
 };
 
-AEB.writeItemProps = function (ctx, layer, ipath, item, props, info, mpath) {
+// only: when given, a function(field) that says whether a field is written in this pass (the gradient paints
+// write Type, Start and End before the preset and the rest after it).
+AEB.writeItemProps = function (ctx, layer, ipath, item, props, info, mpath, only) {
   var i, field, mn, conv, val;
   for (i = 0; i < props.length; i++) {
     field = props[i][0];
     mn = props[i][1];
     conv = props[i][2] ? AEB.SHAPE_CONVERT[props[i][2]] : null;
-    if (!AEB.has(item, field)) {
+    if (!AEB.has(item, field) || (only && !only(field))) {
       continue;
     }
     val = item[field];
@@ -1635,20 +1861,175 @@ AEB.heldGetter = function (prop) {
   };
 };
 
-AEB.gradientNote = function (ctx, item, info) {
-  var asset = item.preset ? ctx.assetById[item.preset] : null, file = asset ? asset.path : (item.preset || 'a generated preset');
+// Type, Start and End are written before the preset (measured to survive it); every other field after.
+AEB.GRAD_PRE = { type: true, start: true, end: true };
+
+AEB.gradPre = function (field) {
+  return AEB.has(AEB.GRAD_PRE, field);
+};
+
+AEB.gradPost = function (field) {
+  return !AEB.has(AEB.GRAD_PRE, field);
+};
+
+// The bundle-relative .ffx path of a preset sha: the BuildDoc's presets list, else the manifest's, else the
+// asset list (an IR that names the preset by asset id), else null.
+AEB.presetPath = function (ctx, ref) {
+  var lists = [ctx.data && ctx.data.presets ? ctx.data.presets : [], ctx.manifest.presets || []], i, j, a;
+  if (!ref) {
+    return null;
+  }
+  for (j = 0; j < lists.length; j++) {
+    for (i = 0; i < lists[j].length; i++) {
+      if (lists[j][i] && lists[j][i].sha === ref && lists[j][i].file) {
+        return String(lists[j][i].file);
+      }
+    }
+  }
+  a = ctx.assetById[ref];
+  return a && a.path ? String(a.path) : null;
+};
+
+// Removes layers of comp that the build did not make (the stray Shape Layer of the nothing-selected signature),
+// at most n of them. Returns the number removed.
+AEB.removeStrayLayers = function (ctx, comp, cIR, layer, n) {
+  var known = {}, map = ctx.layerMap[cIR.id] || {}, k, i, l, removed = 0;
+  for (k in map) {
+    if (AEB.has(map, k) && map[k]) {
+      known[String(AEB.layerIdOf(map[k]))] = true;
+    }
+  }
+  known[String(AEB.layerIdOf(layer))] = true;
+  for (i = comp.numLayers; i >= 1 && removed < n; i--) {
+    l = comp.layer(i);
+    if (!AEB.has(known, String(AEB.layerIdOf(l)))) {
+      l.remove();
+      removed++;
+    }
+  }
+  return removed;
+};
+
+// Steps 2 to 5 of the preset protocol for one gradient paint whose Type, Start and End are set. Returns null on
+// success, else the reason (the caller runs the fallback).
+AEB.applyGradientPreset = function (ctx, layer, ipath, item, info) {
+  var comp = info.comp, rel = AEB.presetPath(ctx, item.preset), f, root, n0, g0, n1, g1, t0, why = null, applyErr = null, i;
+  ctx.run.summary.presets++;
+  if (!rel) {
+    return 'the BuildDoc names no preset file for this paint';
+  }
+  try {
+    f = AEB.childFile(ctx.bundle, rel);
+  } catch (e0) {
+    return AEB.errText(e0);
+  }
+  if (!f.exists) {
+    return rel + ' is missing from the handoff folder';
+  }
+  t0 = AEB.now();
+  if (!AEB.deselectAll(ctx, comp, info.token)) {
+    return 'the selection of ' + comp.name + ' could not be cleared before the apply';
+  }
+  root = function () {
+    return AEB.resolve(layer, [AEB.ROOT_VECTORS]).numProperties;
+  };
+  n0 = comp.numLayers;
+  g0 = root();
+  ctx.step = 'shape ' + item.id + ' preset';
+  AEB.resolve(layer, ipath).selected = true;
+  try {
+    layer.applyPreset(f);
+  } catch (e1) {
+    applyErr = AEB.errText(e1);
+  }
+  AEB.deselectAll(ctx, comp, info.token);
+  n1 = comp.numLayers;
+  g1 = root();
+  ctx.run.presets.push({ token: info.token, item: String(item.id), n0: n0, n1: n1, g0: g0, g1: g1, ms: AEB.now() - t0 });
+  if (n1 > n0) {
+    AEB.removeStrayLayers(ctx, comp, info.cIR, layer, n1 - n0);
+    why = 'nothing was selected at the apply: a new shape layer received the gradient (numLayers ' + n0 + ' -> ' + n1 + '; removed)';
+  } else if (g1 > g0) {
+    for (i = g1; i > g0; i--) {
+      AEB.resolve(layer, [AEB.ROOT_VECTORS, i]).remove();
+    }
+    why = 'only the layer was selected at the apply: a new group was appended to its contents (numProperties ' + g0 + ' -> ' + g1 + '; removed)';
+  } else if (applyErr !== null) {
+    why = 'applyPreset threw: ' + applyErr;
+  }
+  return why;
+};
+
+// The fallback of section 6.4 for one paint, run when its group is complete: the paint is disabled and a solid
+// paint of the first stop is appended to the same group.
+AEB.gradientFallback = function (ctx, layer, groupPath, fb, info) {
+  var item = fb.item, stroke = item.kind === 'gradientStroke', st = item.stops || {}, c0 = null, a0 = 1, i, added, idx, base, op, mpath;
+  var paintMn = stroke ? 'ADBE Vector Graphic - Stroke' : 'ADBE Vector Graphic - Fill';
+  var colorMn = stroke ? 'ADBE Vector Stroke Color' : 'ADBE Vector Fill Color', opacityMn = stroke ? 'ADBE Vector Stroke Opacity' : 'ADBE Vector Fill Opacity';
+  ctx.step = 'shape ' + item.id + ' fallback';
+  AEB.resolve(layer, fb.ipath).enabled = false;
+  for (i = 0; st.color && i < st.color.length; i++) {
+    if (c0 === null || st.color[i].pos < c0.pos) {
+      c0 = st.color[i];
+    }
+  }
+  for (i = 0, op = null; st.alpha && i < st.alpha.length; i++) {
+    if (op === null || st.alpha[i].pos < op.pos) {
+      op = st.alpha[i];
+    }
+  }
+  if (op !== null && typeof op.a === 'number') {
+    a0 = op.a;
+  }
+  added = AEB.resolve(layer, groupPath).addProperty(paintMn);
+  idx = added.propertyIndex;
+  added.name = String(item.name) + ' (first stop)';
+  base = groupPath.concat([idx]);
+  mpath = fb.mpath.slice(0, fb.mpath.length - 1).concat([paintMn + ':' + idx]);
+  AEB.writeAnimated(ctx, AEB.locator(layer, base.concat([colorMn])), { k: c0 && c0.rgb ? c0.rgb : [0.5, 0.5, 0.5] },
+    AEB.propInfo(info, mpath.concat([colorMn])));
+  op = AEB.staticOf(item.opacity);
+  AEB.writeAnimated(ctx, AEB.locator(layer, base.concat([opacityMn])), typeof op === 'number' ? { k: op * a0 } : item.opacity,
+    AEB.propInfo(info, mpath.concat([opacityMn])));
+  if (stroke) {
+    AEB.writeItemProps(ctx, layer, base, item, [['width', 'ADBE Vector Stroke Width'], ['cap', 'ADBE Vector Stroke Line Cap'],
+      ['miterLimit', 'ADBE Vector Stroke Miter Limit'], ['join', 'ADBE Vector Stroke Line Join']], info, mpath);
+  } else if (item.fillRule !== undefined) {
+    AEB.writeItemProps(ctx, layer, base, item, [['fillRule', 'ADBE Vector Fill Rule']], info, mpath);
+  }
+};
+
+// Records a failed preset: summary, warning, marker, and the fallback queued on the group frame.
+AEB.gradientFailed = function (ctx, item, info, why, frame, ipath, mpath) {
+  var rel = AEB.presetPath(ctx, item.preset) || ('presets/' + (item.preset || 'unknown') + '.ffx');
   ctx.run.summary.presetFailures++;
-  AEB.warn(ctx, 'preset', 'GRADIENT_PRESET_FAILED', info.layer,
-    'gradient ' + item.id + ' keeps the default stops: the preset protocol of section 6.6 is not run by this runtime; apply ' + file + ' by hand');
-  AEB.noteMarker(ctx, info.comp, info.fps, 'needs-human: apply ' + file + ' to ' + info.layer.name + ' / ' + item.name);
+  AEB.warn(ctx, 'preset', 'GRADIENT_PRESET_FAILED', info.layer, 'gradient ' + item.id + ' (' + item.name + '): ' + why +
+    '; the paint is disabled and a solid paint of its first stop stands in; apply ' + rel + ' by hand');
+  AEB.noteMarker(ctx, info.comp, info.fps, 'needs-human: apply ' + rel + ' to ' + info.layer.name + ' / ' + item.name +
+    ', enable it and delete ' + item.name + ' (first stop)');
+  frame.fallbacks.push({ item: item, ipath: ipath, mpath: mpath });
+};
+
+// A group frame is complete: run its queued gradient fallbacks (after the IR items, so their indexes hold).
+AEB.closeFrame = function (ctx, layer, fr, info) {
+  var i;
+  for (i = 0; i < fr.fallbacks.length; i++) {
+    try {
+      AEB.gradientFallback(ctx, layer, fr.path, fr.fallbacks[i], info);
+    } catch (e) {
+      AEB.warn(ctx, 'preset', 'GRADIENT_PRESET_FAILED', info.layer, 'the stand-in paint for ' + fr.fallbacks[i].item.id + ' failed: ' + AEB.errText(e));
+    }
+  }
+  fr.fallbacks = [];
 };
 
 AEB.buildContents = function (ctx, layer, L, info) {
-  var stack = [{ path: [AEB.ROOT_VECTORS], mpath: [AEB.ROOT_VECTORS], items: L.contents || [], i: 0 }];
-  var fr, item, spec, added, idx, ipath, mpath, xf;
+  var stack = [{ path: [AEB.ROOT_VECTORS], mpath: [AEB.ROOT_VECTORS], items: L.contents || [], i: 0, fallbacks: [] }];
+  var fr, item, spec, added, idx, ipath, mpath, xf, why;
   while (stack.length) {
     fr = stack[stack.length - 1];
     if (fr.i >= fr.items.length) {
+      AEB.closeFrame(ctx, layer, fr, info);
       stack.pop();
       continue;
     }
@@ -1668,7 +2049,16 @@ AEB.buildContents = function (ctx, layer, L, info) {
     added.name = String(item.name);
     ipath = fr.path.concat([idx]);
     mpath = fr.mpath.concat([spec.mn + ':' + idx]);
-    AEB.writeItemProps(ctx, layer, ipath, item, spec.props, info, mpath);
+    if (spec.gradient) {
+      AEB.writeItemProps(ctx, layer, ipath, item, spec.props, info, mpath, AEB.gradPre);
+      why = AEB.applyGradientPreset(ctx, layer, ipath, item, info);
+      if (why !== null) {
+        AEB.gradientFailed(ctx, item, info, why, fr, ipath, mpath);
+      }
+      AEB.writeItemProps(ctx, layer, ipath, item, spec.props, info, mpath, AEB.gradPost);
+    } else {
+      AEB.writeItemProps(ctx, layer, ipath, item, spec.props, info, mpath);
+    }
     if (spec.dashes && item.dashes && item.dashes.length) {
       AEB.writeDashes(ctx, layer, ipath, item, info, mpath);
     }
@@ -1681,14 +2071,11 @@ AEB.buildContents = function (ctx, layer, L, info) {
     if (item.kind === 'group' && item.blend && item.blend !== 'NORMAL') {
       AEB.writeItemProps(ctx, layer, ipath, item, [['blend', 'ADBE Vector Blend Mode', 'blend']], info, mpath);
     }
-    if (spec.gradient) {
-      AEB.gradientNote(ctx, item, info);
-    }
     if (item.enabled === false) {
       AEB.resolve(layer, ipath).enabled = false;
     }
     if (item.kind === 'group') {
-      stack.push({ path: ipath.concat([AEB.VECTORS]), mpath: mpath.concat([AEB.VECTORS]), items: item.items || [], i: 0 });
+      stack.push({ path: ipath.concat([AEB.VECTORS]), mpath: mpath.concat([AEB.VECTORS]), items: item.items || [], i: 0, fallbacks: [] });
     }
   }
 };
@@ -1750,6 +2137,13 @@ AEB.buildMasks = function (ctx, layer, L, info) {
 // Version-gated members (fontCapsOption and getFontsByPostScriptName 24.0, characterRange 24.3, the box
 // alignment members and freezeSyncSubstitutedFonts 24.6) are reached through caps checks plus typeof or
 // bracket access only (runtime/ts-exceptions.md).
+// Conservative mode (no measured calibration entry, 6.7): the box alignment members (vertical alignment, the
+// first-baseline pin, auto-fit) are measured on 26.5-mac only, so they are not written; every box is placed by
+// the readback solve instead (TEXT_BASELINE_READBACK), which needs nothing but baselineLocs. options.assumeDefaults
+// writes them anyway.
+// Fonts: a missing face (Inter on this Mac, for one) is never silent. The PostScript name is still set, so AE
+// keeps it and resolves it once the face is installed, and the layer reports FONT_SUBSTITUTED with the
+// candidates tried; the fonts of styled runs are checked the same way. summary.substitutedFonts counts layers.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.TEXT_PROPS = 'ADBE Text Properties';
@@ -1834,6 +2228,23 @@ AEB.fontCandidates = function (ref) {
 // is not a substitute is 'found', a hit that is a substitute is 'substitute', no hit is 'missing'; below
 // 24.0 the status is 'unknown'. Returns the run.json font record (isSubstitute is filled after setValue).
 AEB.fontPick = function (ctx, fontId) {
+  var key = 'f:' + String(fontId), c, rec;
+  if (!ctx.fontPicks) {
+    ctx.fontPicks = {};
+  }
+  if (!AEB.has(ctx.fontPicks, key)) {
+    ctx.fontPicks[key] = AEB.fontLookup(ctx, fontId);
+  }
+  c = ctx.fontPicks[key];
+  // a fresh record per layer: isSubstitute and the status are completed from that layer's own readback
+  rec = { name: c.name, status: c.status, isSubstitute: c.isSubstitute, candidates: c.candidates.slice(0) };
+  if (c.chosen !== undefined) {
+    rec.chosen = c.chosen;
+  }
+  return rec;
+};
+
+AEB.fontLookup = function (ctx, fontId) {
   var ref = ctx.fontById[fontId], cands = AEB.fontCandidates(ref), rec, i, list, sub = null;
   rec = { name: cands.length ? cands[0] : '', status: 'unknown', isSubstitute: false, candidates: cands };
   if (!cands.length) {
@@ -1934,9 +2345,14 @@ AEB.textAttributes = function (ctx, td, d, fontRec, L) {
       AEB.warn(ctx, 'text', 'BUILD_FAILED_AT', null, 'spaceBefore: ' + AEB.errText(e3));
     }
   }
-  if (box && ctx.caps.boxVerticalAlignment) {
+  if (box && ctx.caps.boxVerticalAlignment && AEB.textBoxMembersAllowed(ctx)) {
     AEB.textBoxAttributes(ctx, td, d, L);
   }
+};
+
+// The box alignment members are written on a measured target, or anywhere with options.assumeDefaults (6.7).
+AEB.textBoxMembersAllowed = function (ctx) {
+  return !ctx.conservative || (ctx.manifest.options && ctx.manifest.options.assumeDefaults === true);
 };
 
 // Box alignment on 24.6+, through typeof guards and bracket access (hsnshhn's rule).
@@ -1972,7 +2388,7 @@ AEB.textBoxAttributes = function (ctx, td, d, L) {
 // CENTER or BOTTOM box, where only TOP is measured).
 AEB.textPinValue = function (ctx, d, L) {
   var box = d.box, v = null;
-  if (!box || !ctx.caps.boxFirstBaselineAlignmentMinimum) {
+  if (!box || !ctx.caps.boxFirstBaselineAlignmentMinimum || !AEB.textBoxMembersAllowed(ctx)) {
     return null;
   }
   if (box.vAlign && box.vAlign !== 'TOP') {
@@ -2024,6 +2440,26 @@ AEB.textRunsOnDoc = function (ctx, td, d) {
   return n;
 };
 
+// FONT_SUBSTITUTED for every run font (other than the document's) that the cascade does not find, once per font
+// and layer. Returns true when one was reported.
+AEB.textRunFontsMissing = function (ctx, L, d) {
+  var runs = d.runs || [], seen = {}, i, id, rec, any = false;
+  for (i = 0; i < runs.length; i++) {
+    id = runs[i].font;
+    if (id === undefined || id === null || id === d.font || AEB.has(seen, String(id))) {
+      continue;
+    }
+    seen[String(id)] = true;
+    rec = AEB.fontPick(ctx, id);
+    if (rec.status === 'missing' || rec.status === 'substitute') {
+      any = true;
+      AEB.warn(ctx, 'font', 'FONT_SUBSTITUTED', L, 'run font ' + (rec.candidates.join(', ') || id) + ' (characters ' + runs[i].start +
+        ' to ' + runs[i].end + ') is ' + rec.status + '; the PostScript name is kept');
+    }
+  }
+  return any;
+};
+
 AEB.textHasRuns = function (d) {
   var runs = d.runs || [], i;
   for (i = 0; i < runs.length; i++) {
@@ -2040,7 +2476,7 @@ AEB.textApply = function (ctx, comp, cIR, L, layer, info) {
   var d = AEB.textFirstDoc(L), getDoc = function () {
     return AEB.textDocProp(layer);
   };
-  var td, fontRec, i;
+  var td, fontRec, i, sub;
   ctx.step = 'text document';
   fontRec = AEB.fontPick(ctx, d.font);
   td = getDoc().value;
@@ -2075,12 +2511,20 @@ AEB.textApply = function (ctx, comp, cIR, L, layer, info) {
     AEB.log(ctx, 'font readback failed on ' + L.name + ': ' + AEB.errText(e));
   }
   info.rec.font = fontRec;
+  sub = false;
   if (fontRec.status !== 'found' && fontRec.status !== 'unknown') {
-    ctx.run.summary.substitutedFonts++;
-    AEB.warn(ctx, 'font', 'FONT_SUBSTITUTED', L, 'font ' + (fontRec.candidates.join(', ') || d.font) + ' is ' + fontRec.status);
+    sub = true;
+    AEB.warn(ctx, 'font', 'FONT_SUBSTITUTED', L, 'font ' + (fontRec.candidates.join(', ') || d.font) + ' is ' + fontRec.status +
+      '; the PostScript name is kept, so the text resolves once the face is installed');
   } else if (fontRec.isSubstitute) {
-    ctx.run.summary.substitutedFonts++;
+    sub = true;
     AEB.warn(ctx, 'font', 'FONT_SUBSTITUTED', L, 'font ' + fontRec.name + ' reads back as a substitute');
+  }
+  if (AEB.textRunFontsMissing(ctx, L, d)) {
+    sub = true;
+  }
+  if (sub) {
+    ctx.run.summary.substitutedFonts++;
   }
   if (L.doc && AEB.isArray(L.doc.keys)) {
     ctx.step = 'text keys';
@@ -2133,6 +2577,13 @@ AEB.textReadback = function (ctx, layer, L, info, anchor) {
     AEB.warn(ctx, 'text', 'TEXT_BASELINE_READBACK', L, 'baselineLocs unreadable: ' + AEB.errText(e));
     return;
   }
+  // Section 10.13: AE's own composer decides the line breaks. A count other than the importer's prediction means the
+  // text reflowed in AE (a wider face, a missing font); evidence ingest turns this into an error.
+  if (L.place && L.place.predicted && typeof L.place.predicted.lineCount === 'number' && typeof rec.composedLineCount === 'number' &&
+      rec.composedLineCount !== L.place.predicted.lineCount) {
+    AEB.warn(ctx, 'text', 'TEXT_REFLOW_RISK', L, 'AE composed ' + rec.composedLineCount + ' line(s), the import predicted ' +
+      L.place.predicted.lineCount);
+  }
   if (!anchor || !locs || locs.length < 2) {
     return;
   }
@@ -2146,6 +2597,242 @@ AEB.textReadback = function (ctx, layer, L, info, anchor) {
   }
   AEB.resolve(layer, [AEB.LAYER_TRANSFORM, 'ADBE Anchor Point']).setValue([anchor[0], y, 0]);
   AEB.warn(ctx, 'text', 'TEXT_BASELINE_READBACK', L, 'readback solve: anchor y ' + anchor[1] + ' -> ' + y + ' from baselineLocs');
+};
+
+
+// ---- 70-footage.jsx ----
+// 70-footage: footage items, solids, placeholders and the footage layers that use them (sections 6.2 and 10.14).
+//
+// Files: every Footage with source kind 'file' is imported once, before any comp is built, from the bundle path
+// its Asset names (assets/img_<sha16>.<ext>, joined in URI form and contained in the bundle like every other
+// path, 30-locate), as footage, then renamed after the Footage, filed into its folder (Footage under the frame
+// folder, 10.1), labelled and given its identity comment. The alpha mode is the one the IR names, STRAIGHT by
+// default (10.14), set on mainSource when the file has an alpha channel.
+// Scale: the footage layer's Scale is the IR's transform.scale, written as given. The importer folds
+// 100 * pixelScale / exportScale into it (10.14, decisions row Raster export scale); the runtime never infers a
+// scale from the footage's pixel size. It only checks that the imported pixel size equals Footage.source.width
+// and height, because a file that differs from what the importer measured would sit at the wrong size
+// (FOOTAGE_SIZE_MISMATCH).
+// A missing file (or one that fails to import) becomes a placeholder of the same size (ASSET_MISSING, and a
+// needs-human marker in every comp that uses it), so the layer, its crop and its transform are still built.
+// Footage of kind 'placeholder' is imported as a placeholder on purpose.
+// Solids: the first layer that uses a solid Footage creates it with addSolid; later layers add the same item.
+// The item is renamed, filed into the Footage's folder (Solids, 10.1) and labelled; the folder AE files new
+// solids into is removed again when that leaves it empty and the build created it.
+// Crops (10.14): by 'matte' the planner's crop matte layer is set as the track matte in 85-mattes (L.matte, or
+// crop.matteLayer when the planner left L.matte out); by 'mask' a mask from crop.maskPath (footage pixel space,
+// ADD) is added unless the layer already carries a mask with derivedFrom 'crop'.
+/* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
+
+AEB.mainCompTiming = function (ctx) {
+  var c = ctx.data && ctx.data.comps && ctx.data.comps.length ? ctx.data.comps[0] : null, fps = c ? (Number(c.fps) || 30) : 30;
+  return { fps: fps, duration: c ? AEB.compDuration(c) : 5 };
+};
+
+// Name, folder, label and identity comment of a project item made for Footage f.
+AEB.setupFootageItem = function (ctx, item, f, name) {
+  try {
+    item.name = String(name !== undefined ? name : f.name);
+  } catch (e) {
+    AEB.log(ctx, 'could not rename footage ' + f.id + ': ' + AEB.errText(e));
+  }
+  if (f.folder && ctx.folders[f.folder]) {
+    item.parentFolder = ctx.folders[f.folder];
+  }
+  if (typeof f.label === 'number') {
+    item.label = f.label;
+  }
+  item.comment = AEB.commentWithToken(AEB.tokenOf(f.id, f.comment), f.comment);
+};
+
+AEB.placeholderItem = function (ctx, f) {
+  var t = AEB.mainCompTiming(ctx), s = f.source || {}, w = Math.max(1, Math.round(Number(s.width) || 100)), h = Math.max(1, Math.round(Number(s.height) || 100));
+  return app.project.importPlaceholder(String(f.name), w, h, t.fps, t.duration);
+};
+
+// The bundle File of a file Footage's asset, or null with the reason in ctx.footageWhy.
+AEB.footageFile = function (ctx, f) {
+  var a = ctx.assetById[f.source.asset], file;
+  if (!a || !a.path) {
+    ctx.footageWhy = 'the BuildDoc has no asset ' + f.source.asset;
+    return null;
+  }
+  try {
+    file = AEB.childFile(ctx.bundle, a.path);
+  } catch (e) {
+    ctx.footageWhy = AEB.errText(e);
+    return null;
+  }
+  if (!file.exists) {
+    ctx.footageWhy = a.path + ' is missing from the handoff folder';
+    return null;
+  }
+  return file;
+};
+
+AEB.importFootageItem = function (ctx, f) {
+  var file = AEB.footageFile(ctx, f), io, asType, item, mode, s = f.source;
+  if (!file) {
+    return null;
+  }
+  io = new ImportOptions(file);
+  asType = AEB.enumValue('ImportAsType', 'FOOTAGE');
+  try {
+    if (asType !== undefined && io.canImportAs(asType)) {
+      io.importAs = asType;
+    }
+  } catch (e) {
+    // the default import type is footage for a still image
+  }
+  try {
+    item = app.project.importFile(io);
+  } catch (e2) {
+    ctx.footageWhy = 'importFile threw: ' + AEB.errText(e2);
+    return null;
+  }
+  if (!item) {
+    ctx.footageWhy = 'importFile returned nothing';
+    return null;
+  }
+  mode = AEB.enumValue('AlphaMode', s.alpha || 'STRAIGHT');
+  try {
+    if (mode !== undefined && item.mainSource && item.mainSource.hasAlpha !== false) {
+      item.mainSource.alphaMode = mode;
+    }
+  } catch (e3) {
+    AEB.warn(ctx, 'layer', 'BUILD_FAILED_AT', null, 'footage ' + f.name + ': alphaMode ' + (s.alpha || 'STRAIGHT') + ': ' + AEB.errText(e3));
+  }
+  if (typeof s.width === 'number' && typeof s.height === 'number' &&
+      (Math.round(s.width) !== Math.round(Number(item.width)) || Math.round(s.height) !== Math.round(Number(item.height)))) {
+    AEB.warn(ctx, 'evidence', 'FOOTAGE_SIZE_MISMATCH', null, 'footage ' + f.name + ' imported at ' + item.width + 'x' + item.height +
+      ' px; the IR measured ' + s.width + 'x' + s.height + ' px, so layers scaled from it sit at the wrong size');
+  }
+  return item;
+};
+
+// Imports every file and placeholder Footage (solids are created by their first layer). Never fatal: a Footage
+// that cannot be imported becomes a placeholder, and one that cannot even be that is reported and left out.
+AEB.buildFootage = function (ctx) {
+  var list = ctx.data.footage || [], i, f, item;
+  for (i = 0; i < list.length; i++) {
+    f = list[i];
+    if (!f || !f.source || f.source.kind === 'solid') {
+      continue;
+    }
+    ctx.step = 'footage ' + f.id;
+    item = null;
+    ctx.footageWhy = '';
+    try {
+      if (f.source.kind === 'file') {
+        item = AEB.importFootageItem(ctx, f);
+        if (!item) {
+          ctx.footageMissing[f.id] = ctx.footageWhy;
+          AEB.warn(ctx, 'evidence', 'ASSET_MISSING', null, 'footage ' + f.name + ': ' + ctx.footageWhy + '; a placeholder of the same size stands in');
+        }
+      }
+      if (!item) {
+        item = AEB.placeholderItem(ctx, f);
+      }
+      ctx.created.push(item);
+      AEB.setupFootageItem(ctx, item, f);
+      ctx.footageItems[f.id] = item;
+    } catch (e) {
+      AEB.warn(ctx, 'layer', 'BUILD_FAILED_AT', null, 'footage ' + f.name + ' (' + f.id + '): ' + AEB.errText(e));
+    }
+  }
+};
+
+// A footage layer: the imported item added at the comp's duration (the duration applies to stills).
+AEB.footageLayer = function (ctx, comp, cIR, L) {
+  var item = ctx.footageItems[L.footage], f = ctx.footageById[L.footage], layer;
+  if (!item && f && f.source && f.source.kind === 'solid') {
+    return AEB.solidLayer(ctx, comp, cIR, L);
+  }
+  if (!item) {
+    throw AEB.error('FOOTAGE_MISSING', 'layer ' + L.id + ' uses footage ' + L.footage + ', which was not imported');
+  }
+  layer = comp.layers.add(item, AEB.compDuration(cIR));
+  if (AEB.has(ctx.footageMissing, L.footage)) {
+    AEB.noteMarker(ctx, comp, Number(cIR.fps) || 30, 'needs-human: replace the placeholder under ' + L.name + ' with ' +
+      (f ? f.name : L.footage) + ' (' + ctx.footageMissing[L.footage] + ')');
+  }
+  return layer;
+};
+
+// Removes the folder AE filed a new solid into when the move left it empty and the build did not get it from the
+// open project (never in anyProject mode, where an empty folder may be the animator's).
+AEB.tidySolidsFolder = function (ctx, folder) {
+  var k;
+  if (!folder || (ctx.manifest.options && ctx.manifest.options.anyProject === true)) {
+    return;
+  }
+  try {
+    if (folder.id === app.project.rootFolder.id || folder.numItems !== 0) {
+      return;
+    }
+    for (k in ctx.folders) {
+      if (AEB.has(ctx.folders, k) && ctx.folders[k] && ctx.folders[k].id === folder.id) {
+        return;
+      }
+    }
+    folder.remove();
+  } catch (e) {
+    // the folder stays; it is harmless
+  }
+};
+
+// Solid and adjustment layers. The source item is made by the first layer of a Footage and shared afterwards.
+AEB.solidLayer = function (ctx, comp, cIR, L) {
+  var f = ctx.footageById[L.footage], item = ctx.footageItems[L.footage], dur = AEB.compDuration(cIR), color = [1, 1, 1];
+  var w = comp.width, h = comp.height, layer, src, old = null;
+  if (item) {
+    layer = comp.layers.add(item, dur);
+  } else {
+    if (f && f.source && f.source.kind === 'solid') {
+      color = AEB.rgb3(f.source.color);
+      w = Math.max(1, Math.round(f.source.width));
+      h = Math.max(1, Math.round(f.source.height));
+    } else if (f && f.source) {
+      w = Math.max(1, Math.round(f.source.width || comp.width));
+      h = Math.max(1, Math.round(f.source.height || comp.height));
+    }
+    layer = comp.layers.addSolid(color, String(f && f.name ? f.name : L.name), w, h, 1, dur);
+    if (f) {
+      try {
+        src = layer.source;
+        old = src.parentFolder;
+        AEB.setupFootageItem(ctx, src, f);
+        ctx.footageItems[L.footage] = src;
+        ctx.created.push(src);
+        if (f.folder && ctx.folders[f.folder]) {
+          AEB.tidySolidsFolder(ctx, old);
+        }
+      } catch (e) {
+        AEB.warn(ctx, 'layer', 'BUILD_FAILED_AT', L, 'solid source ' + L.footage + ': ' + AEB.errText(e));
+      }
+    }
+  }
+  if (L.kind === 'adjustment') {
+    layer.adjustmentLayer = true;
+  }
+  return layer;
+};
+
+// The mask construction of a crop (10.14); the matte construction is a track matte (85-mattes).
+AEB.footageCrop = function (ctx, layer, L, info) {
+  var c = L.crop, i;
+  if (!c || c.by !== 'mask' || !c.maskPath) {
+    return;
+  }
+  for (i = 0; L.masks && i < L.masks.length; i++) {
+    if (L.masks[i] && L.masks[i].derivedFrom === 'crop') {
+      return;
+    }
+  }
+  AEB.buildMasks(ctx, layer, {
+    id: L.id, name: L.name, ae: L.ae,
+    masks: [{ id: L.id + ':crop', name: 'crop', mode: 'ADD', inverted: false, path: { k: c.maskPath }, derivedFrom: 'crop' }]
+  }, info);
 };
 
 
@@ -2502,33 +3189,48 @@ AEB.readbackKeys = function (ctx, getProp, keys, info, setIn, setOut) {
 
 
 // ---- 85-mattes.jsx ----
-// 85-mattes: track mattes, the Phase 0 stub of section 10.10.
+// 85-mattes: track mattes (section 10.10) and the Set Matte sources (10.15).
 //
 // setTrackMatte(matte, type) per consumer on 23.0+ (a matte may serve any number of consumers anywhere below
 // it, measured p10). AE switches the matte's video off by itself (measured p10); the runtime leaves
 // `enabled` alone. Below 23.0 only the legacy form exists: trackMatteType on the consumer, which uses the
 // layer directly above, so any other arrangement gets a needs-human marker. The matte-precomp and helper
-// constructions of the planner arrive as ordinary layers and need nothing here.
+// constructions of the planner arrive as ordinary layers and need nothing here. An image cropped by a matte
+// (10.14, crop.by 'matte') uses L.matte, or crop.matteLayer as an ALPHA matte when the planner left L.matte out.
+// Set Matte (ADBE Set Matte3, measured p06) takes its source as a layer index, so 90-effects queues the source
+// and this section writes the index once every layer of the comp exists and the stack is final.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.MATTE_TYPES = { ALPHA: 'ALPHA', ALPHA_INVERTED: 'ALPHA_INVERTED', LUMA: 'LUMA', LUMA_INVERTED: 'LUMA_INVERTED' };
 
+// The track matte of an IR layer: L.matte, else the crop matte of a footage layer.
+AEB.matteOf = function (L) {
+  if (L.matte) {
+    return L.matte;
+  }
+  if (L.kind === 'footage' && L.crop && L.crop.by === 'matte' && L.crop.matteLayer) {
+    return { source: L.crop.matteLayer, type: 'ALPHA' };
+  }
+  return null;
+};
+
 AEB.applyMattes = function (ctx, comp, cIR) {
-  var layers = cIR.layers, map = ctx.layerMap[cIR.id], fps = Number(cIR.fps) || 30, i, L, consumer, source, type;
+  var layers = cIR.layers, map = ctx.layerMap[cIR.id], fps = Number(cIR.fps) || 30, i, L, consumer, source, type, m;
   for (i = 0; i < layers.length; i++) {
     L = layers[i];
-    if (!L || !L.matte) {
+    m = L ? AEB.matteOf(L) : null;
+    if (!m) {
       continue;
     }
     consumer = map[L.id];
-    source = map[L.matte.source];
+    source = map[m.source];
     if (!consumer || !source) {
-      AEB.warn(ctx, 'layer', 'BUILD_FAILED_AT', L, 'track matte source ' + L.matte.source + ' was not built');
+      AEB.warn(ctx, 'layer', 'BUILD_FAILED_AT', L, 'track matte source ' + m.source + ' was not built');
       continue;
     }
-    type = AEB.has(AEB.MATTE_TYPES, L.matte.type) ? AEB.enumValue('TrackMatteType', AEB.MATTE_TYPES[L.matte.type]) : undefined;
+    type = AEB.has(AEB.MATTE_TYPES, m.type) ? AEB.enumValue('TrackMatteType', AEB.MATTE_TYPES[m.type]) : undefined;
     if (type === undefined) {
-      AEB.warn(ctx, 'layer', 'BUILD_FAILED_AT', L, 'unknown track matte type ' + L.matte.type);
+      AEB.warn(ctx, 'layer', 'BUILD_FAILED_AT', L, 'unknown track matte type ' + m.type);
       continue;
     }
     try {
@@ -2546,17 +3248,46 @@ AEB.applyMattes = function (ctx, comp, cIR) {
   }
 };
 
+// The Set Matte sources queued by 90-effects for this comp: { layer, L, path, source } with path the effect's
+// property-index path. Each is written on its own; a missing source is reported and the effect keeps AE's default.
+AEB.applySetMattes = function (ctx, comp, cIR) {
+  var list = ctx.pendingSetMatte[cIR.id] || [], map = ctx.layerMap[cIR.id], fps = Number(cIR.fps) || 30, i, q, src;
+  for (i = 0; i < list.length; i++) {
+    q = list[i];
+    src = map[q.source];
+    if (!src) {
+      AEB.warn(ctx, 'layer', 'BUILD_FAILED_AT', q.L, 'Set Matte source ' + q.source + ' was not built; the effect keeps its default layer');
+      AEB.noteMarker(ctx, comp, fps, 'needs-human: set the Set Matte layer of ' + q.L.name);
+      continue;
+    }
+    try {
+      AEB.resolve(q.layer, q.path.concat(['ADBE Set Matte3-0001'])).setValue(src.index);
+    } catch (e) {
+      AEB.warn(ctx, 'layer', 'BUILD_FAILED_AT', q.L, 'Set Matte source: ' + AEB.errText(e));
+    }
+  }
+  ctx.pendingSetMatte[cIR.id] = [];
+};
+
 
 // ---- 90-effects.jsx ----
-// 90-effects: effects and layer styles, the Phase 0 stub of section 6.2.
+// 90-effects: effects by matchName and layer styles through the measured menu commands (sections 6.2, 6.6, 10.15).
 //
-// Effects are added by matchName from the table (src/ae/matchnames.json rows; the parameter matchNames are
-// the measured ones of probe p06) for the kinds whose parameters are plain values: Drop Shadow (opacity on
-// the raw 0..255 scale: the IR's 0..1 times 255, measured p06), Gaussian Blur (ADBE Gaussian Blur 2), Fill
-// and Tint. canSetValue is never consulted (it is undefined on 26.5, measured p06). Set Matte needs a layer
-// reference that may not exist yet, Motion Tile and raw effects need the full effect section, and layer
-// styles need the executeCommand(9000..9008) protocol of section 6.6; all of them get a needs-human marker
-// and a warning (LAYER_STYLE_SKIPPED for styles) instead of a guess.
+// Effects are added by matchName from the table (src/ae/matchnames.json rows; parameter matchNames measured by
+// probe p06): Drop Shadow (opacity on the raw 0..255 scale: the IR's 0..1 times dropShadowOpacityScale, 255
+// measured), Gaussian Blur (ADBE Gaussian Blur 2), Fill (opacity 0..1), Tint, Motion Tile (ADBE Tile; its
+// parameter indexes are P9 items) and Set Matte (ADBE Set Matte3: channel and invert here, the source layer index
+// once the comp's stack is final, 85-mattes). Raw effects (exporter read-back, --allow-raw) are added by their own
+// matchName and each parameter is written on its own; a parameter AE refuses is a warning, not a layer failure.
+// canSetValue is never consulted (it is undefined on 26.5, measured p06).
+// Layer styles (6.6, measured p07): only when the calibration entry in use lists the layer-style command ids as
+// measured. Deselect All, select exactly this layer, executeCommand(9000 + n), then the readback: the style group
+// (dropShadow/enabled, ...) reads enabled === true. A failed readback opens the comp in the viewer and retries
+// once (47-select); a second failure, or an unmeasured target, skips the style with LAYER_STYLE_SKIPPED and a
+// needs-human marker (the marker is left out with options.assumeDefaults). The values then go to the style's
+// children by matchName: color, opacity (the IR's 0..1 times styleShadowOpacityScale, percent by default until
+// P10), useGlobalAngle off so the local angle holds, localLightingAngle, distance, chokeMatte, blur. The style
+// blend name has no measured integer (P10) and is left at AE's default. Deselect All closes the protocol.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.EFFECTS = {
@@ -2578,11 +3309,34 @@ AEB.EFFECTS = {
   tint: {
     mn: 'ADBE Tint',
     params: [['black', 'ADBE Tint-0001'], ['white', 'ADBE Tint-0002'], ['amount', 'ADBE Tint-0003']]
+  },
+  motionTile: {
+    mn: 'ADBE Tile',
+    params: [['tileCenter', 'ADBE Tile-0001'], ['tileWidth', 'ADBE Tile-0002'], ['tileHeight', 'ADBE Tile-0003'],
+      ['outputWidth', 'ADBE Tile-0004'], ['outputHeight', 'ADBE Tile-0005']]
+  },
+  setMatte: {
+    mn: 'ADBE Set Matte3',
+    params: [['channel', 'ADBE Set Matte3-0002'], ['invert', 'ADBE Set Matte3-0003']],
+    source: 'ADBE Set Matte3-0001'
   }
 };
 
-// The scale from the IR's 0..1 opacity to the effect's own range: the calibration entry when it carries one,
-// else the measured 26.5 values (Drop Shadow 255, Fill 1).
+// IR field to style child matchName (matchnames.json rows dropShadow/* and innerShadow/*); a third entry names the
+// calibration scale. Fields left out (blend) have no AE value the runtime can write.
+AEB.STYLE_PARAMS = {
+  dropShadow: [['color', 'dropShadow/color'], ['opacity', 'dropShadow/opacity', 'styleOpacity'],
+    ['angle', 'dropShadow/localLightingAngle'], ['distance', 'dropShadow/distance'],
+    ['spread', 'dropShadow/chokeMatte'], ['size', 'dropShadow/blur']],
+  innerShadow: [['color', 'innerShadow/color'], ['opacity', 'innerShadow/opacity', 'styleOpacity'],
+    ['angle', 'innerShadow/localLightingAngle'], ['distance', 'innerShadow/distance'],
+    ['choke', 'innerShadow/chokeMatte'], ['size', 'innerShadow/blur']]
+};
+
+AEB.LAYER_STYLES = 'ADBE Layer Styles';
+
+// The scale from the IR's 0..1 opacity to the property's own range: the calibration entry when it carries one,
+// else the measured 26.5 values (Drop Shadow 255, Fill 1) and the style default (100).
 AEB.effectScale = function (ctx, which) {
   var cal = ctx.cal || {};
   if (which === 'shadowOpacity') {
@@ -2591,16 +3345,53 @@ AEB.effectScale = function (ctx, which) {
   if (which === 'fillOpacity') {
     return typeof cal.fillOpacityScale === 'number' ? cal.fillOpacityScale : 1;
   }
+  if (which === 'styleOpacity') {
+    return typeof cal.styleShadowOpacityScale === 'number' ? cal.styleShadowOpacityScale : 100;
+  }
   return 1;
+};
+
+// A raw effect: the effect by its own matchName, then each parameter on its own. Returns false when AE refused
+// the effect itself.
+AEB.buildRawEffect = function (ctx, comp, layer, L, fx, info) {
+  var added, idx, base, j, p;
+  ctx.step = 'effect ' + fx.matchName;
+  try {
+    added = AEB.resolve(layer, ['ADBE Effect Parade']).addProperty(String(fx.matchName));
+  } catch (e) {
+    AEB.warn(ctx, 'layer', 'EFFECT_SKIPPED', L, 'raw effect ' + fx.matchName + ' could not be added: ' + AEB.errText(e));
+    AEB.noteMarker(ctx, comp, info.fps, 'needs-human: add the ' + fx.matchName + ' effect to ' + L.name);
+    return false;
+  }
+  idx = added.propertyIndex;
+  if (fx.name) {
+    added.name = String(fx.name);
+  }
+  base = ['ADBE Effect Parade', idx];
+  for (j = 0; fx.params && j < fx.params.length; j++) {
+    p = fx.params[j];
+    ctx.step = 'effect ' + fx.matchName + ' ' + p.matchName;
+    try {
+      AEB.writeAnimated(ctx, AEB.locator(layer, base.concat([String(p.matchName)])), p.value,
+        AEB.propInfo(info, ['ADBE Effect Parade', fx.matchName + ':' + idx, p.matchName], { optional: true }));
+    } catch (e2) {
+      AEB.warn(ctx, 'layer', 'BUILD_FAILED_AT', L, 'raw effect ' + fx.matchName + ' parameter ' + p.matchName + ': ' + AEB.errText(e2));
+    }
+  }
+  return true;
 };
 
 AEB.buildEffects = function (ctx, comp, cIR, layer, L, info) {
   var fps = info.fps, i, j, fx, spec, added, idx, base, scale, extra;
   for (i = 0; L.effects && i < L.effects.length; i++) {
     fx = L.effects[i];
+    if (fx.kind === 'raw') {
+      AEB.buildRawEffect(ctx, comp, layer, L, fx, info);
+      continue;
+    }
     spec = AEB.has(AEB.EFFECTS, fx.kind) ? AEB.EFFECTS[fx.kind] : null;
     if (!spec) {
-      AEB.warn(ctx, 'layer', 'EFFECT_SKIPPED', L, 'effect kind ' + fx.kind + ' is not built by this runtime yet');
+      AEB.warn(ctx, 'layer', 'EFFECT_SKIPPED', L, 'effect kind ' + fx.kind + ' is not built by this runtime');
       AEB.noteMarker(ctx, comp, fps, 'needs-human: add the ' + fx.kind + ' effect to ' + L.name);
       continue;
     }
@@ -2621,10 +3412,207 @@ AEB.buildEffects = function (ctx, comp, cIR, layer, L, info) {
       AEB.writeAnimated(ctx, AEB.locator(layer, base.concat([spec.params[j][1]])), fx[spec.params[j][0]],
         AEB.propInfo(info, ['ADBE Effect Parade', spec.mn + ':' + idx, spec.params[j][1]], extra));
     }
+    if (spec.source && fx.source) {
+      if (!ctx.pendingSetMatte[cIR.id]) {
+        ctx.pendingSetMatte[cIR.id] = [];
+      }
+      ctx.pendingSetMatte[cIR.id].push({ layer: layer, L: L, path: base, source: fx.source });
+    }
   }
   for (i = 0; L.styles && i < L.styles.length; i++) {
-    AEB.warn(ctx, 'layer', 'LAYER_STYLE_SKIPPED', L, 'layer style ' + L.styles[i].kind + ': the executeCommand protocol of section 6.6 is not run by this runtime yet');
-    AEB.noteMarker(ctx, comp, fps, 'needs-human: add the ' + L.styles[i].kind + ' layer style to ' + L.name);
+    ctx.step = 'style ' + L.styles[i].kind;
+    try {
+      AEB.applyStyle(ctx, comp, layer, L, L.styles[i], info);
+    } catch (e) {
+      AEB.warn(ctx, 'layer', 'LAYER_STYLE_SKIPPED', L, 'layer style ' + L.styles[i].kind + ': ' + AEB.errText(e));
+      AEB.noteMarker(ctx, comp, fps, 'needs-human: add the ' + L.styles[i].kind + ' layer style to ' + L.name);
+    }
+  }
+};
+
+// The style name of an IR LayerStyle: the kind, or for a raw style the prefix of its group matchName.
+AEB.styleName = function (style) {
+  var g;
+  if (style.kind !== 'raw') {
+    return style.kind;
+  }
+  g = String(style.group || '');
+  return g.indexOf('/') > 0 ? g.substring(0, g.indexOf('/')) : g;
+};
+
+AEB.styleSkipped = function (ctx, comp, L, info, name, why) {
+  var opts = ctx.manifest.options || {};
+  AEB.warn(ctx, 'layer', 'LAYER_STYLE_SKIPPED', L, 'layer style ' + name + ' skipped: ' + why);
+  if (opts.assumeDefaults !== true) {
+    AEB.noteMarker(ctx, comp, info.fps, 'needs-human: add the ' + name + ' layer style to ' + L.name);
+  }
+};
+
+// One layer style through the menu command and its readback, then its values.
+AEB.applyStyle = function (ctx, comp, layer, L, style, info) {
+  var name = AEB.styleName(style), id = AEB.styleCommand(ctx, name), group = name + '/enabled', check, rec, params, j, v, scale, base;
+  if (id === null) {
+    AEB.styleSkipped(ctx, comp, L, info, name, ctx.conservative ?
+      'the calibration entry ' + ctx.calKey + ' has no measured layer-style commands (conservative mode)' :
+      'no measured command id for ' + name);
+    return false;
+  }
+  check = function () {
+    return AEB.resolve(layer, [AEB.LAYER_STYLES, group]).enabled === true;
+  };
+  if (!check()) {
+    rec = AEB.runCommand(ctx, comp, id, info.token, function () {
+      AEB.selectOnly(ctx, comp, layer, info.token);
+    }, check);
+    if (!rec.verified) {
+      AEB.deselectAll(ctx, comp, info.token);
+      AEB.styleSkipped(ctx, comp, L, info, name, 'executeCommand(' + id + ') did not switch ' + group + ' on, even with the comp in the viewer');
+      return false;
+    }
+  }
+  base = [AEB.LAYER_STYLES, group];
+  if (style.kind === 'raw') {
+    for (j = 0; style.params && j < style.params.length; j++) {
+      AEB.writeStyleValue(ctx, layer, base, String(style.params[j].matchName), style.params[j].value, null, info, L);
+    }
+  } else {
+    params = AEB.has(AEB.STYLE_PARAMS, name) ? AEB.STYLE_PARAMS[name] : [];
+    AEB.writeStyleValue(ctx, layer, base, name + '/useGlobalAngle', 0, null, info, L);
+    for (j = 0; j < params.length; j++) {
+      v = style[params[j][0]];
+      if (v === undefined || v === null) {
+        continue;
+      }
+      scale = params[j][2] ? AEB.effectScale(ctx, params[j][2]) : null;
+      AEB.writeStyleValue(ctx, layer, base, params[j][1], v, scale, info, L);
+    }
+  }
+  AEB.deselectAll(ctx, comp, info.token);
+  return true;
+};
+
+// A style value: optional (a refused value is a warning, the style stays on).
+AEB.writeStyleValue = function (ctx, layer, base, mn, value, scale, info, L) {
+  var extra = { optional: true };
+  if (typeof scale === 'number') {
+    extra.scale = scale;
+  }
+  ctx.step = 'style ' + mn;
+  try {
+    AEB.writeAnimated(ctx, AEB.locator(layer, base.concat([mn])), { k: value }, AEB.propInfo(info, base.concat([mn]), extra));
+  } catch (e) {
+    AEB.warn(ctx, 'layer', 'BUILD_FAILED_AT', L, 'layer style ' + mn + ': ' + AEB.errText(e));
+  }
+};
+
+
+// ---- 92-extra.jsx ----
+// 92-extra: the generic matchName trees of LayerBase.extra (section 3.2), for what the typed model does not cover.
+//
+// Each tree is a PropertyGroup whose mn is a top-level group of the layer (ADBE Effect Parade, ADBE Root Vectors
+// Group, ...). The walk keeps an explicit stack (no recursion, section 6.2). A child group of an indexed group is
+// added with addProperty in tree order, which is AE's insertion order (lint IR_GROUP_ORDER keeps it so); a child
+// of a named group is found by matchName and added only when AE does not list it. Leaves carry AE-native values
+// (the exporter's units) with key times in composition frames; Dashes children go through addProperty first
+// (measured p12). LayerIndex, MaskIndex, Custom, NoValue and TextDocument leaves are not written (their values
+// name tokens or need the typed model) and are logged. Every leaf is optional: a refused value is a warning and
+// the layer continues.
+/* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
+
+AEB.EXTRA_SKIP_TYPES = { LayerIndex: true, MaskIndex: true, Custom: true, NoValue: true, TextDocument: true };
+
+AEB.isIndexedGroup = function (g) {
+  try {
+    return g.propertyType === AEB.enumValue('PropertyType', 'INDEXED_GROUP');
+  } catch (e) {
+    return false;
+  }
+};
+
+// The Animated form of a RawProperty.
+AEB.rawAnimated = function (p) {
+  var a;
+  if (AEB.isArray(p.keys) && p.keys.length) {
+    a = { keys: p.keys };
+  } else {
+    a = { k: p.value };
+  }
+  if (typeof p.expression === 'string') {
+    a.expression = p.expression;
+  }
+  return a;
+};
+
+AEB.buildExtra = function (ctx, layer, L, info) {
+  var stack = [], i, g, top, fr, child, path, grp, added, idx, mn, getProp;
+  for (i = L.extra.length - 1; i >= 0; i--) {
+    g = L.extra[i];
+    if (!g || !g.mn) {
+      continue;
+    }
+    try {
+      top = layer.property(String(g.mn));
+    } catch (e0) {
+      top = null;
+    }
+    if (!top) {
+      AEB.warn(ctx, 'layer', 'BUILD_FAILED_AT', L, 'extra tree ' + g.mn + ': the layer has no such group');
+      continue;
+    }
+    stack.push({ group: g, path: [String(g.mn)], i: 0 });
+  }
+  while (stack.length) {
+    fr = stack[stack.length - 1];
+    if (!fr.group.children || fr.i >= fr.group.children.length) {
+      stack.pop();
+      continue;
+    }
+    if (stack.length > ctx.limits.maxDepth) {
+      throw AEB.error('DEPTH_LIMIT', 'extra tree nested deeper than runtime.maxDepth ' + ctx.limits.maxDepth);
+    }
+    child = fr.group.children[fr.i];
+    fr.i++;
+    if (!child || !child.mn) {
+      continue;
+    }
+    mn = String(child.mn);
+    ctx.step = 'extra ' + fr.path.join('/') + '/' + mn;
+    try {
+      grp = AEB.resolve(layer, fr.path);
+      if (AEB.isArray(child.children)) {
+        if (AEB.isIndexedGroup(grp)) {
+          added = grp.addProperty(mn);
+          idx = added.propertyIndex;
+          if (child.name) {
+            added.name = String(child.name);
+          }
+          path = fr.path.concat([idx]);
+        } else {
+          if (!grp.property(mn)) {
+            grp.addProperty(mn);
+          }
+          path = fr.path.concat([mn]);
+        }
+        if (child.enabled === false) {
+          AEB.resolve(layer, path).enabled = false;
+        }
+        stack.push({ group: child, path: path, i: 0 });
+        continue;
+      }
+      if (AEB.has(AEB.EXTRA_SKIP_TYPES, String(child.type))) {
+        AEB.log(ctx, 'extra leaf ' + mn + ' (' + child.type + ') on ' + L.name + ' is not written by the runtime');
+        continue;
+      }
+      if (String(grp.matchName) === AEB.DASHES) {
+        added = grp.addProperty(mn);
+        getProp = AEB.heldGetter(added);
+      } else {
+        getProp = AEB.locator(layer, fr.path.concat([mn]));
+      }
+      AEB.writeAnimated(ctx, getProp, AEB.rawAnimated(child), AEB.propInfo(info, fr.path.concat([mn]), { optional: true }));
+    } catch (e) {
+      AEB.warn(ctx, 'layer', 'BUILD_FAILED_AT', L, 'extra ' + fr.path.join('/') + '/' + mn + ': ' + AEB.errText(e));
+    }
   }
 };
 
@@ -3058,7 +4046,14 @@ AEB.newContext = function (manifest) {
     suppressed: false,
     bpcRestore: null,
     projectFile: null,
-    freshProject: false
+    freshProject: false,
+    footageItems: {},
+    footageMissing: {},
+    footageWhy: '',
+    pendingSetMatte: {},
+    viewerComp: null,
+    fontPicks: {},
+    warnedOnce: {}
   };
 };
 
@@ -3114,6 +4109,8 @@ AEB.main = function (manifest) {
     AEB.setupProject(ctx);
     ctx.step = 'folders';
     AEB.buildFolders(ctx);
+    ctx.step = 'footage';
+    AEB.buildFootage(ctx);
     ctx.step = 'comps';
     AEB.buildComps(ctx);
     for (i = 0; i < ctx.data.comps.length && !ctx.stopped; i++) {

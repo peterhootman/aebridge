@@ -21,13 +21,46 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse } from 'acorn';
-import type { ExportDoc, ReportItem, RunJson } from '../ir/types.ts';
+import type { BuildDoc, ExportDoc, Layer, ReportItem, RunJson, Snapshot } from '../ir/types.ts';
 import { validateContract } from '../ir/validate.ts';
 import { readChannelParts as readPartChannels, RifxError, walkRifx } from './rifx.ts';
 
 /** Slack before a run's start (mtime of its evidence minus summary.ms) within which a frame still counts as this run's. */
 export const FRAME_SLACK_MS = 5000;
 export const FRAME_WAIT_MS = 30_000;
+
+/**
+ * The level of each code the runtime writes into run.json warnings (AEB.warn), as docs/report-codes.md documents it
+ * for the runtime's use of the code. Evidence ingest reports each run.json warning at this level, so a failed matte
+ * (BUILD_FAILED_AT) stays an error and a skipped layer style stays needs-human. test/report-codes.test.ts checks that
+ * every AEB.warn code is listed and that each level is one the code's row names. Unlisted codes are warn.
+ */
+export const RUNTIME_WARNING_LEVELS: Readonly<Record<string, ReportItem['level']>> = {
+  ASSET_MISSING: 'needs-human',
+  BUILD_FAILED_AT: 'error',
+  BUNDLE_LOCATED_BY_HAND: 'info',
+  CALIBRATION_DEFAULT: 'warn',
+  EASE_ARITY_ADJUSTED: 'info',
+  EFFECT_SKIPPED: 'needs-human',
+  EVIDENCE_CHANNEL: 'warn',
+  EVIDENCE_FRAMES_MANUAL: 'info',
+  EXPRESSION_DROPPED: 'warn',
+  FONT_SUBSTITUTED: 'warn',
+  FONT_SYNC_FROZEN: 'warn',
+  FOOTAGE_SIZE_MISMATCH: 'warn',
+  GRADIENT_PRESET_FAILED: 'error',
+  IR_INFLUENCE_RANGE: 'error',
+  LAYER_SKIPPED: 'needs-human',
+  LAYER_STYLE_SKIPPED: 'needs-human',
+  MATTE_PRECOMP: 'warn',
+  PREF_UNKNOWN: 'info',
+  PROJECT_EXISTS: 'warn',
+  ROLLBACK_BY_DELETE: 'info',
+  TEXT_ANCHOR_LOCKED: 'warn',
+  TEXT_BASELINE_READBACK: 'warn',
+  TEXT_REFLOW_RISK: 'error',
+  TEXT_RUNS_SKIPPED: 'warn',
+};
 
 export interface EvidenceFrame {
   n: number;
@@ -43,6 +76,10 @@ export interface CompareHookContext {
   evidenceDir: string;
   run: RunJson;
   expected: ExportDoc | null;
+  /** The build snapshot (its doc is the IR the bundle was built from), when found. */
+  snapshot: Snapshot | null;
+  /** Where the snapshot was read from (its folder anchors relative asset paths). */
+  snapshotFile?: string;
   preview?: string;
 }
 
@@ -71,6 +108,8 @@ export interface EvidenceResult {
   source: { channel: 'file' | 'folders'; files: string[] } | null;
   manifest: NodeManifest | null;
   expected: { file: string; doc: ExportDoc } | null;
+  /** The build snapshot, when found (its IR feeds the text readback check and the per-layer frame compare). */
+  snapshot?: { file: string; doc: Snapshot } | null;
   layers: LayerRow[];
   frames: EvidenceFrame[];
   summaryMd: string;
@@ -254,6 +293,79 @@ export function findExpected(bundleDir: string, buildId: string | null, manifest
   for (const c of candidates) if (existsSync(c)) return c;
   return null;
 }
+
+/** The build snapshot (.aeb/builds/<buildId>/snapshot.json) beside the expected export, or found the same way. */
+export function findSnapshot(bundleDir: string, buildId: string | null, manifest: NodeManifest | null, expectedFile: string | null, opts: Pick<EvidenceOptions, 'searchRoots'> = {}): string | null {
+  const candidates: string[] = [];
+  if (expectedFile) candidates.push(path.join(path.dirname(expectedFile), 'snapshot.json'));
+  if (typeof manifest?.snapshot === 'string') {
+    // the manifest stores it relative to the folder the build ran in: try the bundle's ancestors
+    for (const r of ancestors(bundleDir)) candidates.push(path.resolve(r, manifest.snapshot));
+  }
+  if (buildId) {
+    const roots = opts.searchRoots ?? [...ancestors(bundleDir), ...ancestors(process.cwd())];
+    for (const r of roots) candidates.push(path.join(r, '.aeb', 'builds', buildId, 'snapshot.json'));
+  }
+  for (const c of candidates) if (existsSync(c)) return c;
+  return null;
+}
+
+/** Text layers of a BuildDoc keyed by identity token (the first comment line). */
+export function buildTextLayers(build: BuildDoc): Map<string, Layer> {
+  const out = new Map<string, Layer>();
+  for (const c of build.comps ?? []) {
+    for (const l of c.layers ?? []) {
+      if (l.kind !== 'text') continue;
+      const token = (l.ae?.comment ?? '').split(/\r\n|\r|\n/)[0] ?? '';
+      if (token) out.set(token, l);
+    }
+  }
+  return out;
+}
+
+/**
+ * Section 10.13 readback checks: AE's composedLineCount against TextPlacement.predicted.lineCount (TEXT_REFLOW_RISK,
+ * error: the text reflowed in AE), and for box text the composed first baseline against Figma's first baseline from the
+ * box top (TEXT_BASELINE_READBACK, warn, over 0.5 px).
+ */
+export function textReadbackItems(run: RunJson, build: BuildDoc): ItemList {
+  const items: ReportItem[] = [];
+  const text = buildTextLayers(build);
+  for (const [token, rec] of Object.entries(run.layers)) {
+    const L = text.get(token);
+    if (!L || rec.failed) continue;
+    const pred = (L as { place?: { predicted?: { lineCount?: number; firstBaselineFromTop?: number } } }).place?.predicted;
+    if (!pred) continue;
+    const name = L.name;
+    if (typeof rec.composedLineCount === 'number' && typeof pred.lineCount === 'number' && rec.composedLineCount !== pred.lineCount) {
+      items.push(
+        item('error', 'TEXT_REFLOW_RISK', `layer ${JSON.stringify(name)}: After Effects composed ${rec.composedLineCount} line(s), the import predicted ${pred.lineCount}; the text reflowed in AE`, {
+          at: token,
+          data: { composed: rec.composedLineCount, predicted: pred.lineCount },
+        }),
+      );
+    }
+    const raw = (L as { doc?: unknown }).doc as Record<string, unknown> | undefined;
+    const doc = (raw && Array.isArray((raw as { keys?: unknown }).keys) ? ((raw as { keys: { v: unknown }[] }).keys[0]?.v) : raw && 'k' in raw ? raw['k'] : raw) as { box?: { size?: number[] } } | undefined;
+    const size = doc?.box?.size;
+    const locs = rec.baselineLocs;
+    if (Array.isArray(size) && typeof size[1] === 'number' && Array.isArray(locs) && typeof locs[1] === 'number' && typeof pred.firstBaselineFromTop === 'number') {
+      const fromTop = locs[1] + size[1] / 2;
+      const delta = fromTop - pred.firstBaselineFromTop;
+      if (Math.abs(delta) > 0.5) {
+        items.push(
+          item('warn', 'TEXT_BASELINE_READBACK', `layer ${JSON.stringify(name)}: AE's first baseline sits ${fromTop.toFixed(2)} px below the box top, Figma's ${pred.firstBaselineFromTop} px (${delta > 0 ? '+' : ''}${delta.toFixed(2)} px)`, {
+            at: token,
+            data: { aeFromTop: fromTop, predictedFromTop: pred.firstBaselineFromTop, deltaPx: delta },
+          }),
+        );
+      }
+    }
+  }
+  return items;
+}
+
+type ItemList = ReportItem[];
 
 // ---------------------------------------------------------------------------------------------------------------
 // RunJson shape
@@ -487,6 +599,21 @@ export function readEvidence(dir: string, opts: EvidenceOptions = {}): EvidenceR
   }
   res.layers = rows;
 
+  // 4b. text readback against the build's placement predictions (10.13)
+  const snapFile = findSnapshot(bundleDir, run.buildId || manifest?.buildId || null, manifest, expectedFile, opts);
+  let snapshot: Snapshot | null = null;
+  if (snapFile) {
+    try {
+      snapshot = JSON.parse(readFileSync(snapFile, 'utf8')) as Snapshot;
+    } catch (e) {
+      items.push(item('warn', 'SNAPSHOT_MISSING', `${snapFile} is not readable JSON (${(e as Error).message}); the text readback is not compared`));
+    }
+  } else if (Object.values(run.layers).some((l) => typeof l.composedLineCount === 'number')) {
+    items.push(item('warn', 'SNAPSHOT_MISSING', `no snapshot.json for build ${run.buildId || manifest?.buildId || '?'}; composedLineCount and baselineLocs are listed but not compared with the prediction`));
+  }
+  if (snapshot?.build) items.push(...textReadbackItems(run, snapshot.build));
+  res.snapshot = snapshot && snapFile ? { file: snapFile, doc: snapshot } : null;
+
   // 5. a full export in the evidence: names and order per comp
   const exportGroup = [...groups].reverse().find((g) => g.kind === 'export') ?? null;
   let exportDoc: ExportDoc | null = null;
@@ -555,7 +682,7 @@ export function readEvidence(dir: string, opts: EvidenceOptions = {}): EvidenceR
     const key = `${w.code}|${at ?? ''}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    items.push(item('warn', w.code, `${w.type}${w.layerName ? ` ${JSON.stringify(w.layerName)}` : ''}: ${w.detail}`, { ...(at ? { at } : {}), data: { from: 'run.json', type: w.type } }));
+    items.push(item(RUNTIME_WARNING_LEVELS[w.code] ?? 'warn', w.code, `${w.type}${w.layerName ? ` ${JSON.stringify(w.layerName)}` : ''}: ${w.detail}`, { ...(at ? { at } : {}), data: { from: 'run.json', type: w.type } }));
   }
 
   // 9. frames
@@ -623,12 +750,16 @@ export function readEvidence(dir: string, opts: EvidenceOptions = {}): EvidenceR
   frames.sort((a, b) => a.n - b.n);
   res.frames = frames;
 
-  // 10. Phase 1: render.compare per frame through the hook
+  // 10. Phase 1: render.compare per frame through the hook (each compare writes its own CompareResult; the hook's
+  // results are the index, written as compare-index.json so compare.json always means one CompareResult)
+  const present = frames.filter((f) => f.exists);
   if (opts.compareFrames) {
-    const ctx: CompareHookContext = { bundleDir, evidenceDir, run, expected, ...(opts.preview === undefined ? {} : { preview: opts.preview }) };
-    const out = opts.compareFrames(frames.filter((f) => f.exists), ctx);
+    const ctx: CompareHookContext = { bundleDir, evidenceDir, run, expected, snapshot, ...(snapFile ? { snapshotFile: snapFile } : {}), ...(opts.preview === undefined ? {} : { preview: opts.preview }) };
+    const out = opts.compareFrames(present, ctx);
     items.push(...out.items);
-    if (out.results !== undefined && opts.write !== false) writeFileSync(path.join(evidenceDir, 'compare.json'), `${JSON.stringify(out.results, null, 1)}\n`);
+    if (out.results !== undefined && opts.write !== false) writeFileSync(path.join(evidenceDir, 'compare-index.json'), `${JSON.stringify(out.results, null, 1)}\n`);
+  } else if (present.length > 0) {
+    items.push(item('warn', 'EVIDENCE_COMPARE_SKIPPED', `the ${present.length} evidence frame(s) were not compared with anything: no preview folder was found (aeb render <ir> -o preview/<name> --frames ${present.map((f) => f.n).join(',')}, then --preview) and no --figma export was given`));
   }
 
   return finish(res, opts);
@@ -647,7 +778,9 @@ export function renderSummary(res: EvidenceResult): string {
   const errors = res.items.filter((i) => i.level === 'error').length;
   const warns = res.items.filter((i) => i.level === 'warn').length;
   L.push(`# Evidence summary: ${path.basename(res.bundleDir)}`, '');
-  L.push(`Verdict: ${errors ? `${errors} error(s)` : 'no errors'}, ${warns} warning(s).`, '');
+  const human = res.items.filter((i) => i.level === 'needs-human').length;
+  // a failed compare gate is an error item (COMPARE_FAILED), so the verdict and the exit status follow the gates
+  L.push(`Verdict: ${errors ? `${errors} error(s)` : 'no errors'}, ${human ? `${human} needs-human, ` : ''}${warns} warning(s).`, '');
   if (run) {
     L.push(`- Build: ${mdCell(run.buildId)}${res.manifest?.buildId ? ` (bundle ${mdCell(res.manifest.buildId)})` : ''}`);
     L.push(`- After Effects ${mdCell(run.app?.version)} (build ${mdCell(run.app?.buildNumber)}), ExtendScript ${mdCell(run.app?.esVersion)}, ${mdCell(run.app?.os)}`);
@@ -694,7 +827,10 @@ export function renderSummary(res: EvidenceResult): string {
   L.push('## Frames', '');
   if (res.frames.length === 0) L.push('None listed.');
   for (const f of res.frames) L.push(`- ${f.file} (frame ${f.n}): ${f.exists ? (f.manual ? 'present, saved by hand' : 'present') : 'MISSING'}`);
-  L.push('', 'Frame comparison against the preview runs through render.compare (Phase 1); compare.json is written when it does.', '');
+  const compared = res.items.filter((i) => i.code === 'EVIDENCE_FRAME_COMPARED');
+  L.push('', compared.length ? `Frame compares (each compare-<n>/ or verify-figma/ folder holds one compare.json; compare-index.json lists them):` : 'No frame was compared (EVIDENCE_COMPARE_SKIPPED says why).');
+  for (const i of compared) L.push(`- ${mdCell(i.message)}`);
+  L.push('');
 
   L.push('## Report items', '');
   if (res.items.length === 0) L.push('None.');

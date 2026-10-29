@@ -11,8 +11,23 @@
 // layer comment (aeb:<id>), the protected frame-0 layer marker `aeb` with { nodeId, fileKey, url }, and the protected
 // frame-0 comp marker `aeb` with { fileKey, version, buildId }. A token line or an `aeb` frame-0 marker already in the IR
 // (a fixture, or a document that skipped readExport) is replaced, never duplicated.
+// Phase 1 additions (docs/dev-notes/phase1-requests-build.md lists them for the runtime owner):
+// - comp order: comps[0] stays the main comp (the IR and runtime contract); the comps it reaches through precomp layers
+//   follow in dependency order, every comp after the comps its precomp layers use (children first, depth-first in
+//   layer order), then the comps nothing reaches, in IR order. The runtime creates every comp item before it builds any
+//   layer, so the order only decides which comp's layers are built first.
+// - a footage layer cropped by 'mask' (10.14) carries the crop as a real Mask: { id: <layer>#crop, name 'crop' (the
+//   name 70-footage gives its own), ADD, derivedFrom 'crop', path = crop.maskPath (footage pixel space) as a defs ref,
+//   opacity 100, feather 0, expansion 0 }, appended after the layer's own masks unless one with derivedFrom 'crop' is
+//   already there; crop.maskPath stays too, so the runtime's own synthesis sees the mask and does not add a second.
+// - fonts: FontRef.resolved.file is reduced to its base name (the chunks travel to another machine; the runtime reads
+//   psName and candidates only).
+// - assets: only image assets travel; font and preset assets (files on the builder's disk) are left out, since fonts
+//   never ship in a bundle and presets are regenerated from the stops and listed in `presets`.
+// - markers: AE holds one marker per time, so an IR marker on the frame of another (the emitter's frame-0 `aeb` marker
+//   included) would overwrite it; such a marker moves to the next free frame and opts.notes gets MARKER_MOVED.
 import { createHash } from 'node:crypto';
-import type { AeirProject, Asset, BezierPath, BuildDoc, Comp, GradientStops, Layer, Marker, Origin, ShapeItem } from '../ir/types.ts';
+import type { AeirProject, Asset, BezierPath, BuildDoc, Comp, FontRef, GradientStops, Layer, Mask, Marker, Origin, ReportItem, ShapeItem } from '../ir/types.ts';
 import { isFigId, toToken } from '../ir/index.ts';
 import { presetSha, type PaintKind } from './ffx.ts';
 import { assetExt, slugFromSha } from './slug.ts';
@@ -20,6 +35,28 @@ import { assetExt, slugFromSha } from './slug.ts';
 export interface ToBuildDocOptions {
   buildId?: string; // default doc.meta.buildId, else ''
   allowExpressions?: boolean; // default false: every expression is removed
+  notes?: ReportItem[]; // receives MARKER_MOVED items (stage build) for markers moved off an occupied frame
+}
+
+/**
+ * The emitter's marker list: the `aeb` marker first, then the IR markers, each on a frame no earlier marker holds (AE keeps
+ * one marker per time, so a second one at the same time would replace the first). Returns the moves made.
+ */
+export function placeMarkers(aeb: Marker, markers: Marker[]): { list: Marker[]; moved: { from: number; to: number; comment: string }[] } {
+  const taken = new Set<number>([aeb.t]);
+  const moved: { from: number; to: number; comment: string }[] = [];
+  const list: Marker[] = [aeb];
+  for (const m of markers) {
+    let t = m.t;
+    if (taken.has(t)) {
+      t = Math.floor(t) + 1;
+      while (taken.has(t)) t++;
+      moved.push({ from: m.t, to: t, comment: m.comment });
+    }
+    taken.add(t);
+    list.push(t === m.t ? m : { ...m, t });
+  }
+  return { list, moved };
 }
 
 export interface PathRef {
@@ -27,6 +64,8 @@ export interface PathRef {
 }
 
 const TOKEN_LINE = /^aeb:(fig|cl|ae|svg|lt):/;
+/** The evidence channel's item-name form (src/ae/rifx.ts CHANNEL_RE). */
+const CHANNEL_NAME = /^(AEB|PROBE):[A-Za-z0-9_.-]+:(\d{3,}|END):/;
 
 function r3(n: number): number {
   const r = Math.round(n * 1000) / 1000;
@@ -95,8 +134,9 @@ function strip(root: unknown, allowExpressions: boolean): void {
     }
     for (const k of Object.keys(o)) {
       // the exact AE key data, layer flags, marker params and meta carry no tracks (and marker params are free-form
-      // strings whose names must survive)
-      if (k === 'ae' || k === 'params' || k === 'meta') continue;
+      // strings whose names must survive); raw effect and raw style params are arrays and are walked like any track
+      if (k === 'ae' || k === 'meta') continue;
+      if (k === 'params' && !Array.isArray(o[k])) continue;
       const v = o[k];
       if (v && typeof v === 'object') stack.push(v);
     }
@@ -124,6 +164,80 @@ function visitItems(items: ShapeItem[], f: (item: ShapeItem) => void): void {
   }
 }
 
+/**
+ * The comps in build order: comps[0] (the main comp) first, then every comp it reaches through precomp layers in
+ * dependency order (a comp after every comp its precomp layers use: depth-first, children first, in layer order), then
+ * the comps nothing reaches, in IR order. A precomp cycle (validate refuses one) is cut where it closes.
+ */
+export function compBuildOrder(comps: readonly Comp[]): Comp[] {
+  const main = comps[0];
+  if (!main) return [];
+  const byId = new Map(comps.map((c) => [c.id, c]));
+  const placed = new Set<string>([main.id]);
+  const order: Comp[] = [];
+  const onPath = new Set<string>();
+  // iterative post-order: a frame is (comp, next layer index); a comp is emitted after all of its children
+  const visit = (root: Comp): void => {
+    const stack: { comp: Comp; i: number }[] = [{ comp: root, i: 0 }];
+    onPath.add(root.id);
+    while (stack.length) {
+      const top = stack[stack.length - 1] as { comp: Comp; i: number };
+      const layers = top.comp.layers;
+      let pushed = false;
+      while (top.i < layers.length) {
+        const l = layers[top.i++] as Layer;
+        if (l.kind !== 'precomp') continue;
+        const child = byId.get(l.comp);
+        if (!child || placed.has(child.id) || onPath.has(child.id)) continue;
+        onPath.add(child.id);
+        stack.push({ comp: child, i: 0 });
+        pushed = true;
+        break;
+      }
+      if (pushed) continue;
+      stack.pop();
+      onPath.delete(top.comp.id);
+      if (!placed.has(top.comp.id)) {
+        placed.add(top.comp.id);
+        order.push(top.comp);
+      }
+    }
+  };
+  visit(main);
+  const reached = order.filter((c) => c.id !== main.id);
+  const rest = comps.filter((c) => !placed.has(c.id));
+  return [main, ...reached, ...rest];
+}
+
+/** The comps comps[0] does not reach through precomp layers (kept in the bundle, never exported back). */
+export function unreachableComps(comps: readonly Comp[]): Comp[] {
+  const main = comps[0];
+  if (!main) return [];
+  const byId = new Map(comps.map((c) => [c.id, c]));
+  const seen = new Set<string>([main.id]);
+  const queue: Comp[] = [main];
+  while (queue.length) {
+    const c = queue.shift() as Comp;
+    for (const l of c.layers) {
+      if (l.kind === 'precomp' && !seen.has(l.comp) && byId.has(l.comp)) {
+        seen.add(l.comp);
+        queue.push(byId.get(l.comp) as Comp);
+      }
+    }
+  }
+  return comps.filter((c) => !seen.has(c.id));
+}
+
+function baseName(file: string): string {
+  const parts = file.split(/[\\/]/);
+  return parts[parts.length - 1] ?? '';
+}
+
+function portableFont(f: FontRef): FontRef {
+  if (!f.resolved) return f;
+  return { ...f, resolved: { ...f.resolved, file: baseName(f.resolved.file) } };
+}
+
 /** The BuildDoc the chunks are emitted from (section 6.3). Pure: reads nothing from disk. */
 export function toBuildDoc(doc: AeirProject, opts: ToBuildDocOptions = {}): BuildDoc {
   const src = structuredClone(doc);
@@ -135,7 +249,20 @@ export function toBuildDoc(doc: AeirProject, opts: ToBuildDocOptions = {}): Buil
   const defs: Record<string, BezierPath> = {};
   const presets = new Map<string, { sha: string; file: string; kind: PaintKind }>();
 
-  const comps: Comp[] = src.comps.map((comp) => {
+  const notes = opts.notes;
+  // item names are the evidence channel (AEB:<name>:<index>:<chunk>, read back from the saved .aep): a comp, footage or
+  // folder named that way would be read as channel text and break evidence ingest, so its colon after the prefix becomes
+  // a hyphen
+  const neutral = (kind: string, id: string, name: string): string => {
+    if (!CHANNEL_NAME.test(name)) return name;
+    const safe = name.replace(/^(AEB|PROBE):/, '$1-');
+    notes?.push({ level: 'warn', code: 'CHANNEL_NAME_NEUTRALIZED', stage: 'build', at: id, message: `${kind} name ${JSON.stringify(name)} has the evidence-channel form; it is built as ${JSON.stringify(safe)}`, data: { name, built: safe } });
+    return safe;
+  };
+  for (const c of src.comps) c.name = neutral('comp', c.id, c.name);
+  for (const f of src.footage) f.name = neutral('footage', f.id, f.name);
+  for (const f of src.folders) f.name = neutral('folder', f.id, f.name);
+  const comps: Comp[] = compBuildOrder(src.comps).map((comp) => {
     const fig = figmaOf(comp);
     const compMarker: Marker = {
       t: 0,
@@ -143,15 +270,16 @@ export function toBuildDoc(doc: AeirProject, opts: ToBuildDocOptions = {}): Buil
       params: { fileKey: fig?.fileKey ?? docFileKey, version: fig?.version ?? docVersion, buildId },
       protected: true,
     };
-    comp.markers = [compMarker, ...stripMarkers(comp.markers)];
-    for (const layer of comp.layers) emitLayer(layer, docFileKey, defs, presets);
+    const placed = placeMarkers(compMarker, stripMarkers(comp.markers));
+    comp.markers = placed.list;
+    if (notes) for (const mv of placed.moved) notes.push(markerNote(`comp "${comp.name}"`, comp.id, mv));
+    for (const layer of comp.layers) emitLayer(layer, docFileKey, defs, presets, notes);
     return comp;
   });
 
-  const assets: Asset[] = src.assets.map((a) => {
-    if (a.kind !== 'image') return a;
-    return { ...a, path: 'assets/' + slugFromSha(a.sha256, assetExt(a.mime, a.path)) };
-  });
+  const assets: Asset[] = src.assets
+    .filter((a) => a.kind === 'image')
+    .map((a) => ({ ...a, path: 'assets/' + slugFromSha(a.sha256, assetExt(a.mime, a.path)) }));
 
   const meta = { ...src.meta, buildId };
   const out: BuildDoc = {
@@ -162,7 +290,7 @@ export function toBuildDoc(doc: AeirProject, opts: ToBuildDocOptions = {}): Buil
     meta,
     folders: src.folders,
     footage: src.footage,
-    fonts: src.fonts,
+    fonts: src.fonts.map(portableFont),
     assets,
     presets: [...presets.values()],
     defs,
@@ -173,7 +301,37 @@ export function toBuildDoc(doc: AeirProject, opts: ToBuildDocOptions = {}): Buil
   return out;
 }
 
-function emitLayer(layer: Layer, docFileKey: string, defs: Record<string, BezierPath>, presets: Map<string, { sha: string; file: string; kind: PaintKind }>): void {
+/** The crop of a footage layer cut by 'mask' (10.14) as the Mask the runtime builds; null when none is needed. */
+export function cropMask(layer: Layer): Mask | null {
+  if (layer.kind !== 'footage' || !layer.crop || layer.crop.by !== 'mask' || !layer.crop.maskPath) return null;
+  if (layer.masks.some((m) => m.derivedFrom === 'crop')) return null;
+  return {
+    id: `${layer.id}#crop`,
+    name: 'crop',
+    mode: 'ADD',
+    inverted: false,
+    path: { k: roundPath(layer.crop.maskPath) },
+    opacity: { k: 100 },
+    feather: { k: [0, 0] },
+    expansion: { k: 0 },
+    derivedFrom: 'crop',
+  };
+}
+
+function markerNote(what: string, at: string, mv: { from: number; to: number; comment: string }): ReportItem {
+  // the importer writes its own frame-0 notes (needs-human:); moving those is expected, a human's or the motion API's is not
+  const own = /^needs-human:/.test(mv.comment);
+  return {
+    level: own ? 'info' : 'warn',
+    code: 'MARKER_MOVED',
+    stage: 'build',
+    at,
+    message: `${what}: marker ${JSON.stringify(mv.comment)} moved from frame ${mv.from} to ${mv.to}; AE holds one marker per time and an earlier marker (the frame-0 aeb identity marker, or another) holds frame ${mv.from}`,
+    data: mv,
+  };
+}
+
+function emitLayer(layer: Layer, docFileKey: string, defs: Record<string, BezierPath>, presets: Map<string, { sha: string; file: string; kind: PaintKind }>, notes?: ReportItem[]): void {
   const fig = figmaOf(layer);
   layer.ae.comment = commentWithToken(layer.id, layer.ae.comment);
   const layerMarker: Marker = {
@@ -186,7 +344,11 @@ function emitLayer(layer: Layer, docFileKey: string, defs: Record<string, Bezier
     },
     protected: true,
   };
-  layer.markers = [layerMarker, ...stripMarkers(layer.markers)];
+  const placed = placeMarkers(layerMarker, stripMarkers(layer.markers));
+  layer.markers = placed.list;
+  if (notes) for (const mv of placed.moved) notes.push(markerNote(`layer "${layer.name}"`, layer.id, mv));
+  const crop = cropMask(layer);
+  if (crop) layer.masks.push(crop);
   for (const m of layer.masks) staticPathToRef(m.path, defs);
   if (layer.kind === 'footage' && layer.crop?.maskPath) layer.crop.maskPath = roundPath(layer.crop.maskPath);
   if (layer.kind === 'shape') {

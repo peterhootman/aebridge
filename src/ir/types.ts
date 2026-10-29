@@ -15,7 +15,6 @@
 // - Ids are the one field every stage must preserve (grammar in ids.ts).
 // - No IR key is an ES3 reserved word (easeIn and easeOut, never `in`).
 
-import type { DocumentNode } from '@figma/rest-api-spec';
 
 export type Vec2 = [number, number];
 export type RGB = [number, number, number];
@@ -72,7 +71,10 @@ export type SourceInfo =
       // the chaining rule that matched (9.2): 'parent' for REST as received and for MCP dumps after normalize
       // composed inverse(parentAbsolute) * childAbsolute; 'container' only after the REST retry
       transformSpace: 'parent' | 'container';
-      colorProfile?: 'SRGB' | 'DISPLAY_P3' | 'UNKNOWN';
+      colorProfile?: 'SRGB' | 'DISPLAY_P3' | 'LEGACY' | 'UNKNOWN';
+      // the main frame's absoluteRenderBounds relative to its absoluteBoundingBox (x, y <= 0 when effects or strokes spread
+      // past the frame): Figma exports cover the render bounds, so a compare crops the reference at (-x, -y) x scale
+      renderBounds?: { x: number; y: number; width: number; height: number };
     }
   | { kind: 'svg'; file: string; sha256: string }
   | { kind: 'lottie'; file: string; sha256: string; generator?: string }
@@ -550,7 +552,8 @@ export interface TextPlacement {
   target: { baseline: Vec2 };
   boxTopLeft?: Vec2;
   // aeFirstBaselineFromTop = fonts.aeFirstBaseline (AE's own hang, the seed below 24.6 and under CENTER and BOTTOM);
-  // boxSafetyPx = the fixed-box extension of 10.13, 0 when none
+  // boxSafetyPx = the fixed-box extension of 10.13, 0 when none; boxWidenPx = how much wider box.size[0] is than the source
+  // box because the resolved face lays a line out a little wider than the source did (absent when not widened)
   predicted: {
     firstBaselineFromTop: number;
     lineCount: number;
@@ -558,6 +561,7 @@ export interface TextPlacement {
     lineHeightPx: number;
     contentHeight: number;
     boxSafetyPx: number;
+    boxWidenPx?: number;
   };
   hardWrapped: boolean;
   dropped?: ('TEXT_LIST_DROPPED' | 'TEXT_TRUNCATION_DROPPED' | 'TEXT_ASTRAL_REPLACED' | 'TEXT_LINE_SEPARATOR_REPLACED')[];
@@ -690,6 +694,12 @@ export interface Origin {
     overrides?: unknown;
     paint?: unknown; // the raw Paint for anything rasterized or approximated
     flattenedPath?: BezierPath[]; // Figma's resolved fillGeometry for booleans (preview uses it)
+    name?: string; // the Figma name, recorded only when a collision in the import comp suffixed the layer name
+    cornerClip?: true; // on the `▨ <frame> corners` matte that clips a top-level frame's children to its rounded corners
+    // the drawn geometry is baked from strokeGeometry, an arc, a star or polygon, or a LINE centreline, so it legitimately
+    // differs from Figma's box (lint checks the node box through the chain instead, AABB_NODE_BOX)
+    geometryBaked?: 'strokeGeometry' | 'arc' | 'polystar' | 'line';
+    strokeWeight?: number; // Figma px; recorded with geometryBaked 'strokeGeometry' and 'line' (how far the outline may reach)
     unknownFields?: Record<string, unknown>; // every REST or dump field the importer did not understand, verbatim
     url?: string;
   };
@@ -805,16 +815,28 @@ export interface FigmaScene {
   // normalize always emits 'parent' (REST as received; MCP after composing inverse(parentAbsolute) * childAbsolute) and
   // 'container' only when called with { chaining: 'container' }; importFigma refuses anything else
   transformSpace: 'parent' | 'container';
-  colorProfile?: 'SRGB' | 'DISPLAY_P3' | 'UNKNOWN';
-  // one REST DocumentNode tree per requested id, children nested under `children` (the @figma/rest-api-spec type); MCP dumps are
-  // translated to this shape with absoluteTransform kept beside relativeTransform
-  nodes: DocumentNode[];
+  colorProfile?: 'SRGB' | 'DISPLAY_P3' | 'LEGACY' | 'UNKNOWN';
+  // one REST node tree per requested id, children nested under `children` (the shape of @figma/rest-api-spec's SubcanvasNode
+  // and friends, which the schema keeps open: a FRAME root is not a DOCUMENT, and fields Figma adds later pass through);
+  // MCP dumps are translated to this shape with absoluteTransform kept beside relativeTransform
+  nodes: FigmaSceneNode[];
   images: Record<string, string>; // imageRef or imageHash -> local file path (fetched REST bytes or decoded base64 from the dump)
   motion?: AebMotion; // Figma Motion tracks, when present (section 9.2)
+  svgs?: Record<string, string>; // node id -> SVG_STRING export (the --fallback svg op), for nodes the importer cannot build
+}
+
+// A node of a FigmaScene: id, name and type are required, every other REST field (and the aeb* fields normalize adds) is
+// allowed. src/figma/types.ts FNode is the typed view importFigma reads.
+export interface FigmaSceneNode {
+  id: string;
+  name: string;
+  type: string;
+  children?: FigmaSceneNode[];
+  [field: string]: unknown;
 }
 
 // what src/figma/extract.plugin.js returns from use_figma, one object per call, discriminated by op (section 9.2 defines every field)
-export type AebDump = AebPlan | AebNodes | AebSplit | AebImage;
+export type AebDump = AebPlan | AebNodes | AebSplit | AebImage | AebSvg;
 
 // fileKey comes from AEB_ARGS (figma.fileKey is private-plugin-only); planHash is the FNV-1a hash the plan op computed, repeated by every later op
 export interface AebDumpBase {
@@ -830,15 +852,15 @@ export interface AebPlan extends AebDumpBase {
   op: 'plan';
   fileName: string;
   version?: string;
-  documentColorProfile: 'SRGB' | 'DISPLAY_P3' | 'UNKNOWN';
+  documentColorProfile: 'SRGB' | 'DISPLAY_P3' | 'LEGACY' | 'UNKNOWN';
   transformSpace: 'absolute';
   roots: {
     id: string;
     name: string;
     type: string;
-    topLevel: { id: string; name: string; type: string; nodeCount: number; textCount: number; imageHashes: string[]; estChars: number }[];
+    topLevel: { id: string; name: string; type: string; nodeCount: number; textCount: number; imageHashes: FigmaImageHash[]; estChars: number }[];
   }[];
-  imageHashes: string[]; // deduplicated across the roots, in first-seen order
+  imageHashes: FigmaImageHash[]; // deduplicated across the roots, in first-seen order
   motion?: { timelines: AebMotion['timelines'] };
   // the AEB_ARGS the plan ran with; nodes and image calls repeat them and normalize refuses a mismatch as MCP_DUMP_STALE
   args: { maxChars: number; imageMaxBytes: number; rasterIds: string[]; rasterScale: number; includeHidden: boolean; measureText: boolean };
@@ -861,10 +883,24 @@ export interface AebSplit extends AebDumpBase {
   chars: number;
 }
 
+/**
+ * A Figma image hash as it travels through a dump (SHA-1 hex in Figma; it becomes a file name, so one safe segment only)
+ * @pattern ^[0-9A-Za-z_-]{1,128}$
+ */
+export type FigmaImageHash = string;
+
+// op 'svg' (--fallback svg, section 9.2): SVG_STRING exports of nodes the dump cannot build (unknown types); saved as
+// svg-<id>.json. omitted: 'size' (longer than maxChars), 'missing' (no such node), 'error' (exportAsync threw)
+export interface AebSvg extends AebDumpBase {
+  op: 'svg';
+  ids: string[];
+  svgs: { id: string; svg?: string; omitted?: 'size' | 'missing' | 'error'; chars?: number; error?: string }[];
+}
+
 // op 'image': one hash per call; saved as image-<hash>.json
 export interface AebImage extends AebDumpBase {
   op: 'image';
-  hash: string;
+  hash: FigmaImageHash;
   mime: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp' | 'application/octet-stream';
   bytes: number;
   base64?: string;
@@ -1014,9 +1050,76 @@ export interface DumpNode {
 // stay `unknown` until the Phase 1 Group B task captures one Figma Motion frame through the MCP and commits it as
 // test/fixtures/figma/motion/; that task types these three fields here from the fixture and writes docs/figma-motion-map.json.
 // Until then importMotion rejects any track with MOTION_IMPORT_REJECTED naming the field, never guessing.
+// Figma Motion as the extractor serializes it (Plugin API 1.142.0 Beta), typed from the committed readback
+// test/fixtures/figma/motion/plugin-keyframes.json and the Motion dump test/fixtures/figma/mcp/motion. Every object stays
+// open (Figma adds fields; one track in the fixture carries a second easing form, { easingType, bezierValues }), and the
+// importer validates what it reads (MOTION_IMPORT_REJECTED names the field it could not map).
 export interface AebMotion {
   timelines: { id: string; duration: number }[];
-  tracks: { nodeId: string; animations: unknown; manualKeyframeTracks: unknown; reactions: unknown }[];
+  tracks: AebMotionTrack[];
+}
+
+export interface AebMotionTrack {
+  nodeId: string;
+  // property name (OPACITY, TRANSLATION_X, TRANSLATION_Y, SCALE_XY, ROTATION, ...) -> binding; null when unreadable
+  animations: Record<string, FigmaAnimationBinding> | null;
+  manualKeyframeTracks: Record<string, FigmaManualKeyframeTrack> | null;
+  reactions: unknown[] | null;
+}
+
+// FLOAT { value: number } or VECTOR { value: { x, y } }; other value types are rejected at import
+export interface FigmaMotionValue {
+  type: string;
+  value?: unknown;
+  [field: string]: unknown;
+}
+
+// CUBIC presets (LINEAR, EASE_IN, EASE_OUT, EASE_IN_AND_OUT, *_BACK, CUSTOM_CUBIC_BEZIER) carry easingFunctionCubicBezier;
+// CUSTOM_SPRING carries easingFunctionSpring { bounce } (the duration-normalized spring); named springs (GENTLE, QUICK,
+// BOUNCY, SLOW) and HOLD carry no parameters
+export interface FigmaMotionEasing {
+  type?: string;
+  easingFunctionCubicBezier?: { x1: number; y1: number; x2: number; y2: number };
+  easingFunctionSpring?: { bounce?: number; mass?: number; stiffness?: number; damping?: number; [field: string]: unknown };
+  [field: string]: unknown;
+}
+
+// every field is optional in the dump (the extractor serializes what the Plugin API returns; older builds name them
+// differently) and required by the importer, which rejects a keyframe without them (MOTION_IMPORT_REJECTED)
+export interface FigmaMotionKeyframe {
+  id?: string;
+  timelinePosition?: number; // seconds
+  easing?: FigmaMotionEasing | null; // shapes the segment that arrives at this keyframe (easingSide 'in')
+  value?: FigmaMotionValue | number;
+  [field: string]: unknown;
+}
+
+export interface FigmaManualKeyframeTrack {
+  id?: string;
+  baseValue?: FigmaMotionValue; // TRANSLATION tracks: 0 (values are offsets from the resting position)
+  keyframes?: FigmaMotionKeyframe[];
+  [field: string]: unknown;
+}
+
+export interface FigmaAnimationBinding {
+  baseValue?: FigmaMotionValue; // TRANSLATION: the resting coordinate itself
+  timelineDuration?: number;
+  tracks?: { id?: string; keyframeOperation?: string; keyframes?: FigmaMotionKeyframe[]; [field: string]: unknown }[];
+  [field: string]: unknown;
+}
+
+export type MotionTarget = 'position.x' | 'position.y' | 'position' | 'rotation' | 'scale.x' | 'scale.y' | 'scale' | 'opacity';
+
+// The Figma Motion property and easing map importMotion reads (docs/figma-motion-map.json; section 5.3)
+export interface FigmaMotionMap {
+  verified: boolean; // true when derived from a committed Figma Motion fixture; an unverified map rejects every track
+  source: string;
+  easingSide: 'out' | 'in'; // 'in': a keyframe's easing shapes the segment that arrives at it (verified)
+  timeUnit: 'seconds';
+  cubic: Record<string, [number, number, number, number]>; // preset -> bezier, used only when a keyframe carries none
+  springs: Record<string, string>; // named spring preset -> calibration.json key
+  springEnvelope: number; // CUSTOM_SPRING envelope exponent over a normalized segment (7.4137, from the fixture)
+  properties: Record<string, { target: MotionTarget; unit: 'px' | 'deg' | 'factor' | 'fraction'; sign: 1 | -1; verified: boolean }>;
 }
 
 export interface FetchResult {
@@ -1377,10 +1480,31 @@ export interface CompareResult {
     ratio: number;
     diffBBox: [number, number, number, number] | null;
     mismatch: number;
-    pass: boolean;
+    // null: not measured (every pixel of the rect is masked) or measured but not gated (a layer the backend shows
+    // differently, BACKEND_CANNOT_SHOW at warn); `note` says which. Only false fails the compare.
+    pass: boolean | null;
     maskedRatio: number;
+    note?: string;
   }[];
-  masked: { rect: [number, number, number, number]; code: string; layer?: string }[]; // the ignoreMask sources: FONT_SUBSTITUTED layers, raster plates, --ignore rects
+  // the ignoreMask sources: FONT_SUBSTITUTED layers, BACKEND_CANNOT_SHOW layers (only the pixels the flagged layer owns:
+  // `holes` are rects inside `rect` that stay scored, such as the layers drawn above a background blur), --ignore rects
+  masked: { rect: [number, number, number, number]; code: string; layer?: string; holes?: [number, number, number, number][] }[];
+  // the geometric check per drawn leaf (nested layers mapped into the main comp): ink = pixels farther than 0.1 from the
+  // colour around the leaf's rect; centroid = ink-weighted centre; deltas are candidate minus reference in comp pixels.
+  // Gates: shapes 0.5 px on the centroid and 1 px on each ink edge, text 1 px and 2 px (font versions differ in advance).
+  // Absent when no leaves were given.
+  geometry?: {
+    id: string;
+    text: boolean;
+    centroid: [number, number] | null;
+    edges: [number, number, number, number] | null; // left, top, right, bottom ink edge deltas
+    // null: not measured ('outside the frame', 'covers most of the frame', 'mostly masked') or measured and not gated
+    // (BACKEND_CANNOT_SHOW at warn); `note` says which (COMPARE_UNCHECKED lists them). Only false fails the compare.
+    pass: boolean | null;
+    note?: string;
+  }[];
+  // how many layers and leaves were scored against a gate (pass true or false), for 'k of n checked'
+  checked?: { layers: number; leaves: number };
   worst: string[]; // the five layer ids with the highest ratio, first first
   crops: Record<string, string>; // layer id -> crop PNG path for every failing layer
 }

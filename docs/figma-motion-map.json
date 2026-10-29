@@ -1,0 +1,114 @@
+{
+  "$comment": "The Figma Motion property and easing map importMotion reads (ARCHITECTURE.md section 5.3, type FigmaMotionMap in src/ir/types.ts). Derived from test/fixtures/figma/motion/plugin-keyframes.json; src/figma/motion.test.ts asserts it equals the oracle in src/figma/motion.ts. Rows with verified false import with MOTION_MAPPING_UNVERIFIED.",
+  "verified": true,
+  "source": "test/fixtures/figma/motion/plugin-keyframes.json and motion-context.json (Figma Plugin API readback, 2026-10-28)",
+  "easingSide": "in",
+  "timeUnit": "seconds",
+  "cubic": {
+    "LINEAR": [
+      0,
+      0,
+      1,
+      1
+    ],
+    "EASE_OUT": [
+      0,
+      0,
+      0.58,
+      1
+    ],
+    "EASE_IN": [
+      0.42,
+      0,
+      1,
+      1
+    ],
+    "EASE_IN_AND_OUT": [
+      0.42,
+      0,
+      0.58,
+      1
+    ],
+    "EASE_IN_BACK": [
+      0.36,
+      0,
+      0.66,
+      -0.56
+    ],
+    "EASE_OUT_BACK": [
+      0.34,
+      1.56,
+      0.64,
+      1
+    ],
+    "EASE_IN_AND_OUT_BACK": [
+      0.68,
+      -0.6,
+      0.32,
+      1.6
+    ],
+    "CUSTOM_CUBIC_BEZIER": [
+      0.5,
+      0,
+      0.5,
+      1
+    ]
+  },
+  "springs": {
+    "GENTLE": "springs.GENTLE",
+    "QUICK": "springs.QUICK",
+    "BOUNCY": "springs.BOUNCY",
+    "SLOW": "springs.SLOW"
+  },
+  "springEnvelope": 7.4137,
+  "properties": {
+    "TRANSLATION_X": {
+      "target": "position.x",
+      "unit": "px",
+      "sign": 1,
+      "verified": true
+    },
+    "TRANSLATION_Y": {
+      "target": "position.y",
+      "unit": "px",
+      "sign": 1,
+      "verified": true
+    },
+    "TRANSLATION_XY": {
+      "target": "position",
+      "unit": "px",
+      "sign": 1,
+      "verified": true
+    },
+    "OPACITY": {
+      "target": "opacity",
+      "unit": "fraction",
+      "sign": 1,
+      "verified": true
+    },
+    "SCALE_XY": {
+      "target": "scale",
+      "unit": "factor",
+      "sign": 1,
+      "verified": true
+    },
+    "SCALE_X": {
+      "target": "scale.x",
+      "unit": "factor",
+      "sign": 1,
+      "verified": true
+    },
+    "SCALE_Y": {
+      "target": "scale.y",
+      "unit": "factor",
+      "sign": 1,
+      "verified": true
+    },
+    "ROTATION": {
+      "target": "rotation",
+      "unit": "deg",
+      "sign": -1,
+      "verified": false
+    }
+  }
+}

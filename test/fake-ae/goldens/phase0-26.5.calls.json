@@ -1008,20 +1008,20 @@
   {
    "run": "build",
    "kind": "call",
-   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:2/ADBE Vector Stroke Line Join",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:2/ADBE Vector Stroke Miter Limit",
    "member": "setValue",
    "args": [
-    1
+    4
    ],
    "result": null
   },
   {
    "run": "build",
    "kind": "call",
-   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:2/ADBE Vector Stroke Miter Limit",
+   "target": "layer#2/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:2/ADBE Vector Stroke Line Join",
    "member": "setValue",
    "args": [
-    4
+    1
    ],
    "result": null
   },

@@ -56,12 +56,18 @@ export interface AstGateOptions {
 const DIRECTIVE = /^[ \t]*#(include|includepath|target|targetengine|strict|script)\b.*$/gm;
 const AT_INCLUDE = /^[ \t]*\/\/[ \t]*@include\b.*$/gm;
 
-/** The gate kind a bundle file name implies. */
-export function gateKind(file: string): GateKind {
+/**
+ * The gate kind a bundle file name implies. Lib-ness (the exemption from the console, JSON and ES5-array guards) is decided
+ * on the path relative to the gated root, `root` (the bundle folder), or on a relative path as given: a folder named lib
+ * ABOVE the root (a clone under ~/lib, /usr/local/lib) never exempts anything.
+ */
+export function gateKind(file: string, root?: string): GateKind {
   const base = path.basename(file);
   if (/\.data\.\d{2,}\.jsx$/.test(base)) return 'chunk';
   if (/\.manifest\.jsx$/.test(base) || base === 'aeb-export.config.jsx') return 'literal';
-  if (/(^|[\\/])lib[\\/]/.test(file)) return 'lib';
+  const rel = root !== undefined ? path.relative(root, file) : path.isAbsolute(file) ? base : file;
+  const dirs = rel.split(/[\\/]/).slice(0, -1);
+  if (!dirs.includes('..') && dirs.includes('lib')) return 'lib';
   return 'script';
 }
 

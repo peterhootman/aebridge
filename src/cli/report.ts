@@ -130,6 +130,16 @@ export function renderReportMd(items: readonly ReportItem[]): string {
   }
   const stages: string[] = [];
   for (const it of items) if (!stages.includes(it.stage)) stages.push(it.stage);
+  // section 8: when a compare ran, the five worst layers come first (COMPARE_SUMMARY carries CompareResult.worst)
+  const summaries = items.filter((i) => i.code === 'COMPARE_SUMMARY');
+  if (summaries.length > 0) {
+    lines.push('## Worst layers', '', '| Compare | Layer | Diff ratio | Diff box |', '|---|---|---:|---|');
+    for (const sm of summaries) {
+      const d = (sm.data ?? {}) as { label?: string; worst?: { id: string; ratio: number; diffBBox: number[] | null }[] };
+      for (const w of (d.worst ?? []).slice(0, 5)) lines.push(`| ${mdCell(d.label ?? sm.stage)} | ${code(w.id)} | ${(w.ratio * 100).toFixed(2)}% | ${w.diffBBox ? w.diffBBox.join(', ') : ''} |`);
+    }
+    lines.push('');
+  }
   lines.push('report.json holds the same items with their full `data`. Codes are explained in docs/report-codes.md.', '');
   lines.push('| Stage | ' + LEVELS.join(' | ') + ' |', '|---|' + LEVELS.map(() => '---:').join('|') + '|');
   for (const st of stages) {
@@ -193,11 +203,20 @@ export function banner(b: BannerInput): string {
   const degradedNotes = [...(b.degraded ?? [])];
   const fallbacks: string[] = [];
   for (const it of b.items) if (it.fallback && !fallbacks.includes(it.fallback)) fallbacks.push(it.fallback);
-  const conservative = b.items.some((i) => i.code === 'CALIBRATION_DEFAULT');
-  const status = c.error > 0 ? 'failed' : c.conflict + c['needs-human'] + c.loss > 0 || degradedNotes.length > 0 || fallbacks.length > 0 || conservative ? 'degraded' : 'ok';
+  // conservative mode (6.7) is a target without a measured calibration entry (the build's or the run's own item, which
+  // carries no `key`); a default for single keys on a measured target is named as such
+  const calItems = b.items.filter((i) => i.code === 'CALIBRATION_DEFAULT');
+  const keysOf = (i: ReportItem): string[] => {
+    const d = (i.data ?? {}) as { key?: unknown; assumed?: unknown };
+    return [...(typeof d.key === 'string' ? [d.key] : []), ...(Array.isArray(d.assumed) ? d.assumed.filter((k): k is string => typeof k === 'string') : [])];
+  };
+  const conservative = calItems.some((i) => keysOf(i).length === 0);
+  const defaultKeys = new Set(calItems.flatMap(keysOf));
+  const status = c.error > 0 ? 'failed' : c.conflict + c['needs-human'] + c.loss > 0 || degradedNotes.length > 0 || fallbacks.length > 0 || conservative || defaultKeys.size > 0 ? 'degraded' : 'ok';
   const counts = LEVELS.filter((l) => c[l] > 0).map((l) => `${c[l]} ${l}`);
   const parts = [`aeb ${b.command}: ${status}`, counts.length > 0 ? counts.join(', ') : 'no findings'];
   if (conservative) parts.push('conservative mode (default calibration)');
+  else if (defaultKeys.size > 0) parts.push(`default calibration for ${defaultKeys.size} key(s)`);
   if (fallbacks.length > 0) parts.push(`fallback: ${fallbacks.slice(0, 3).join(', ')}${fallbacks.length > 3 ? `, +${fallbacks.length - 3} more` : ''}`);
   if (degradedNotes.length > 0) parts.push(`not run: ${degradedNotes.join('; ')}`);
   if (b.report) parts.push(`report: ${b.report}`);

@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { astGate, gateKind, includeTargets, resolveIncludes } from './ast-gate.ts';
 import { varStatement } from './escape.ts';
 
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const chunkGate = (text: string, file = 'x.data.00.jsx') => astGate(file, { text });
 const rules = (text: string, file = 'x.data.00.jsx'): string[] => chunkGate(text, file).issues.map((i) => i.rule);
 
@@ -102,4 +105,18 @@ test('resolveIncludes inlines every #include once, relative to the including fil
   assert.ok(text.indexOf('var B = 2;') < text.indexOf('var A = 1;'));
   assert.ok(text.includes('var AEB_MANIFEST'));
   assert.deepEqual(astGate('resolved.jsx', { text, kind: 'lib' }).issues, []);
+});
+
+test('lib-ness is decided relative to the gated root: a bundle under a folder named lib is not exempt', () => {
+  assert.equal(gateKind('/home/me/lib/aebridge/handoff/x-01/x.jsx', '/home/me/lib/aebridge/handoff/x-01'), 'script');
+  assert.equal(gateKind('/home/me/lib/aebridge/handoff/x-01/lib/aeb-runtime.jsx', '/home/me/lib/aebridge/handoff/x-01'), 'lib');
+  assert.equal(gateKind('lib/aeb-runtime.jsx'), 'lib');
+  assert.equal(gateKind('/usr/local/lib/x.jsx'), 'script', 'an absolute path without a root never counts its ancestors');
+  // the CI gate script follows the same rule
+  const dir = mkdtempSync(path.join(tmpdir(), 'aeb-libgate-'));
+  mkdirSync(path.join(dir, 'lib', 'proj'), { recursive: true });
+  writeFileSync(path.join(dir, 'lib', 'proj', 'x.jsx'), 'var a = 1;\nconsole.log(a);\n');
+  const r = spawnSync(process.execPath, [path.join(REPO_ROOT, 'scripts', 'es3-gate.mjs'), path.join(dir, 'lib', 'proj', 'x.jsx')], { encoding: 'utf8' });
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /console/);
 });

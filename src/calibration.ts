@@ -160,3 +160,25 @@ export function tableDigest(): string {
 export function calibrationRef(assumed: string[]): { file: string; sha256: string; assumed: string[] } {
   return { file: CALIBRATION_FILE, sha256: tableDigest(), assumed: [...new Set(assumed)].sort() };
 }
+
+/**
+ * The build-time rates of section 6.3 (runtime.msPerShapeLayer, msPerTextLayer, msPerPreset, msPerPayloadMB: the
+ * conservative p09 figures with the comp open in the viewer), with the measured 26.5 values where a key is missing. One
+ * source for the bundle's REPORT.md and the importer's LAYER_BUDGET_WARN.
+ */
+export function buildRates(aeTarget: string | number = '26.5', os = 'mac'): { msPerShapeLayer: number; msPerTextLayer: number; msPerPreset: number; msPerPayloadMB: number } {
+  const n = (key: string, fallback: number): number => {
+    try {
+      const v = get(key, aeTarget, os).value;
+      return typeof v === 'number' ? v : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+  return {
+    msPerShapeLayer: n('runtime.msPerShapeLayer', 25),
+    msPerTextLayer: n('runtime.msPerTextLayer', 95),
+    msPerPreset: n('runtime.msPerPreset', 264),
+    msPerPayloadMB: n('runtime.msPerPayloadMB', 1500),
+  };
+}

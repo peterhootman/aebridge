@@ -1,0 +1,443 @@
+{
+  "source": "Figma Plugin API readback via use_figma right after authoring (node.manualKeyframeTracks, node.animationStyles, node.animations, node.timelines), 2026-10-28",
+  "fileKey": "CJPPf3LE3pSL703NxzaEV0",
+  "frameId": "9:4",
+  "timelines": [
+    {
+      "id": "9:4",
+      "duration": 2
+    }
+  ],
+  "animated": [
+    {
+      "id": "9:5",
+      "name": "Motion Card",
+      "manualKeyframeTracks": {
+        "OPACITY": {
+          "id": "KeyframeTrackId:9:14",
+          "baseValue": {
+            "type": "FLOAT",
+            "value": 1
+          },
+          "keyframes": [
+            {
+              "id": "9:15",
+              "easing": {
+                "type": "CUSTOM_CUBIC_BEZIER",
+                "easingFunctionCubicBezier": {
+                  "x1": 0.5,
+                  "y1": 0,
+                  "x2": 0.5,
+                  "y2": 1
+                }
+              },
+              "value": {
+                "type": "FLOAT",
+                "value": 0
+              },
+              "timelinePosition": 0
+            },
+            {
+              "id": "9:16",
+              "easing": {
+                "type": "EASE_OUT",
+                "easingFunctionCubicBezier": {
+                  "x1": 0,
+                  "y1": 0,
+                  "x2": 0.58,
+                  "y2": 1
+                }
+              },
+              "value": {
+                "type": "FLOAT",
+                "value": 1
+              },
+              "timelinePosition": 0.6
+            }
+          ]
+        },
+        "TRANSLATION_Y": {
+          "id": "KeyframeTrackId:9:11",
+          "baseValue": {
+            "type": "FLOAT",
+            "value": 0
+          },
+          "keyframes": [
+            {
+              "id": "9:12",
+              "easing": {
+                "type": "CUSTOM_CUBIC_BEZIER",
+                "easingFunctionCubicBezier": {
+                  "x1": 0.5,
+                  "y1": 0,
+                  "x2": 0.5,
+                  "y2": 1
+                }
+              },
+              "value": {
+                "type": "FLOAT",
+                "value": 48
+              },
+              "timelinePosition": 0
+            },
+            {
+              "id": "9:13",
+              "easing": {
+                "type": "EASE_OUT",
+                "easingFunctionCubicBezier": {
+                  "x1": 0,
+                  "y1": 0,
+                  "x2": 0.58,
+                  "y2": 1
+                }
+              },
+              "value": {
+                "type": "FLOAT",
+                "value": 0
+              },
+              "timelinePosition": 0.6
+            }
+          ]
+        }
+      },
+      "animationStyles": [],
+      "animations": {
+        "OPACITY": {
+          "tracks": [
+            {
+              "id": "KeyframeTrackId:9:14",
+              "keyframes": [
+                {
+                  "id": "9:15",
+                  "easing": {
+                    "type": "CUSTOM_CUBIC_BEZIER",
+                    "easingFunctionCubicBezier": {
+                      "x1": 0.5,
+                      "y1": 0,
+                      "x2": 0.5,
+                      "y2": 1
+                    }
+                  },
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 0
+                  },
+                  "timelinePosition": 0
+                },
+                {
+                  "id": "9:16",
+                  "easing": {
+                    "type": "EASE_OUT",
+                    "easingFunctionCubicBezier": {
+                      "x1": 0,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 1
+                  },
+                  "timelinePosition": 0.6
+                }
+              ],
+              "keyframeOperation": "SET"
+            }
+          ],
+          "timelineDuration": 2,
+          "baseValue": {
+            "type": "FLOAT",
+            "value": 1
+          }
+        },
+        "TRANSLATION_Y": {
+          "tracks": [
+            {
+              "id": "KeyframeTrackId:9:11",
+              "keyframes": [
+                {
+                  "id": "9:12",
+                  "easing": {
+                    "type": "CUSTOM_CUBIC_BEZIER",
+                    "easingFunctionCubicBezier": {
+                      "x1": 0.5,
+                      "y1": 0,
+                      "x2": 0.5,
+                      "y2": 1
+                    }
+                  },
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 48
+                  },
+                  "timelinePosition": 0
+                },
+                {
+                  "id": "9:13",
+                  "easing": {
+                    "type": "EASE_OUT",
+                    "easingFunctionCubicBezier": {
+                      "x1": 0,
+                      "y1": 0,
+                      "x2": 0.58,
+                      "y2": 1
+                    }
+                  },
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 0
+                  },
+                  "timelinePosition": 0.6
+                }
+              ],
+              "keyframeOperation": "SET"
+            }
+          ],
+          "timelineDuration": 2,
+          "baseValue": {
+            "type": "FLOAT",
+            "value": 92
+          }
+        }
+      }
+    },
+    {
+      "id": "9:8",
+      "name": "Spring Badge",
+      "manualKeyframeTracks": {
+        "OPACITY": {
+          "id": "KeyframeTrackId:9:20",
+          "baseValue": {
+            "type": "FLOAT",
+            "value": 1
+          },
+          "keyframes": [
+            {
+              "id": "9:21",
+              "easing": {
+                "type": "CUSTOM_CUBIC_BEZIER",
+                "easingFunctionCubicBezier": {
+                  "x1": 0.5,
+                  "y1": 0,
+                  "x2": 0.5,
+                  "y2": 1
+                }
+              },
+              "value": {
+                "type": "FLOAT",
+                "value": 0
+              },
+              "timelinePosition": 0.5
+            },
+            {
+              "id": "9:22",
+              "easing": {
+                "type": "LINEAR",
+                "easingFunctionCubicBezier": {
+                  "x1": 0,
+                  "y1": 0,
+                  "x2": 1,
+                  "y2": 1
+                }
+              },
+              "value": {
+                "type": "FLOAT",
+                "value": 1
+              },
+              "timelinePosition": 0.7
+            }
+          ]
+        },
+        "SCALE_XY": {
+          "id": "KeyframeTrackId:9:17",
+          "baseValue": {
+            "type": "VECTOR",
+            "value": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "keyframes": [
+            {
+              "id": "9:18",
+              "easing": {
+                "type": "CUSTOM_CUBIC_BEZIER",
+                "easingFunctionCubicBezier": {
+                  "x1": 0.5,
+                  "y1": 0,
+                  "x2": 0.5,
+                  "y2": 1
+                }
+              },
+              "value": {
+                "type": "VECTOR",
+                "value": {
+                  "x": 0.20000000298023224,
+                  "y": 0.20000000298023224
+                }
+              },
+              "timelinePosition": 0.5
+            },
+            {
+              "id": "9:19",
+              "easing": {
+                "type": "CUSTOM_SPRING",
+                "easingFunctionSpring": {
+                  "bounce": 0.44999999999999996
+                }
+              },
+              "value": {
+                "type": "VECTOR",
+                "value": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "timelinePosition": 1.3
+            }
+          ]
+        }
+      },
+      "animationStyles": [],
+      "animations": {
+        "OPACITY": {
+          "tracks": [
+            {
+              "id": "KeyframeTrackId:9:20",
+              "keyframes": [
+                {
+                  "id": "9:21",
+                  "easing": {
+                    "type": "CUSTOM_CUBIC_BEZIER",
+                    "easingFunctionCubicBezier": {
+                      "x1": 0.5,
+                      "y1": 0,
+                      "x2": 0.5,
+                      "y2": 1
+                    }
+                  },
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 0
+                  },
+                  "timelinePosition": 0.5
+                },
+                {
+                  "id": "9:22",
+                  "easing": {
+                    "type": "LINEAR",
+                    "easingFunctionCubicBezier": {
+                      "x1": 0,
+                      "y1": 0,
+                      "x2": 1,
+                      "y2": 1
+                    }
+                  },
+                  "value": {
+                    "type": "FLOAT",
+                    "value": 1
+                  },
+                  "timelinePosition": 0.7
+                }
+              ],
+              "keyframeOperation": "SET"
+            }
+          ],
+          "timelineDuration": 2,
+          "baseValue": {
+            "type": "FLOAT",
+            "value": 1
+          }
+        },
+        "SCALE_XY": {
+          "tracks": [
+            {
+              "id": "KeyframeTrackId:9:17",
+              "keyframes": [
+                {
+                  "id": "9:18",
+                  "easing": {
+                    "type": "CUSTOM_CUBIC_BEZIER",
+                    "easingFunctionCubicBezier": {
+                      "x1": 0.5,
+                      "y1": 0,
+                      "x2": 0.5,
+                      "y2": 1
+                    }
+                  },
+                  "value": {
+                    "type": "VECTOR",
+                    "value": {
+                      "x": 0.20000000298023224,
+                      "y": 0.20000000298023224
+                    }
+                  },
+                  "timelinePosition": 0.5
+                },
+                {
+                  "id": "9:19",
+                  "easing": {
+                    "type": "CUSTOM_SPRING",
+                    "easingFunctionSpring": {
+                      "bounce": 0.44999999999999996
+                    }
+                  },
+                  "value": {
+                    "type": "VECTOR",
+                    "value": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "timelinePosition": 1.3
+                }
+              ],
+              "keyframeOperation": "SET"
+            }
+          ],
+          "timelineDuration": 2,
+          "baseValue": {
+            "type": "VECTOR",
+            "value": {
+              "x": 1,
+              "y": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "9:10",
+      "name": "Fade Caption",
+      "manualKeyframeTracks": {},
+      "animationStyles": [
+        {
+          "type": "FIGMA",
+          "id": "AnimationPresetId:9:24",
+          "styleId": "CodeComponentId:9:23",
+          "name": "motion.preset_name.opacity",
+          "duration": 0.5,
+          "timelineOffset": 1,
+          "props": {
+            "type": "fadeIn",
+            "endFrame": 100,
+            "startFrame": 0,
+            "amount": 0,
+            "delay": 1,
+            "easing": {
+              "type": "EASE_OUT",
+              "easingFunctionCubicBezier": {
+                "x1": 0,
+                "y1": 0,
+                "x2": 0.58,
+                "y2": 1
+              }
+            }
+          }
+        }
+      ],
+      "animations": {}
+    }
+  ]
+}

@@ -163,6 +163,24 @@ AEB.X.compId = function (comp) {
   return 'ae:' + comp.id;
 };
 
+// A solid source: instanceof SolidSource where the class is reachable, else a source with a color (only solids
+// have one), so file and placeholder sources are not asked for a member they lack.
+AEB.X.isSolid = function (ms) {
+  var cls = AEB.X.global('SolidSource');
+  if (cls) {
+    try {
+      return ms instanceof cls;
+    } catch (e) {
+      // fall through to the member test
+    }
+  }
+  try {
+    return typeof ms.color !== 'undefined';
+  } catch (e2) {
+    return false;
+  }
+};
+
 AEB.X.layerSource = function (layer) {
   var src = { kind: 'other' }, s = null;
   try {
@@ -183,7 +201,7 @@ AEB.X.layerSource = function (layer) {
       if (s && AEB.X.isComp(s)) {
         src.kind = 'precomp';
         src.comp = AEB.X.compId(s);
-      } else if (s && s.mainSource && typeof s.mainSource.color !== 'undefined') {
+      } else if (s && s.mainSource && AEB.X.isSolid(s.mainSource)) {
         src.kind = layer.adjustmentLayer === true ? 'adjustment' : 'solid';
         src.color = AEB.X.copy(s.mainSource.color);
         src.width = s.width;

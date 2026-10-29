@@ -4,11 +4,13 @@
 //   - per layer a LIST(Layr) whose first Utf8 is the layer name, then for every ADBE Vector Grad Colors stream a
 //     tdmn record followed by the stream LIST: LIST(GCst){ LIST(tdbs), [LIST(list){ lhd3, ldat x keys }],
 //     LIST(GCky){ Utf8 <prop.map> } } when the stream was written, and no stream at all when it is the untouched
-//     default (measured p02 F0: untouched default streams are not serialized).
+//     default (measured p02 F0: untouched default streams are not serialized); a keyed stream no preset wrote carries
+//     the default white-to-black blob (measured p02 L_probe0).
 // Nothing else of AE's format is reproduced; the fake reopens its own saves from an in-memory snapshot.
 import type { FakeAe } from './host.ts';
 import type { ProjectApi } from './model/items.ts';
 import { CompItemApi } from './model/items.ts';
+import { propMapXml } from './model/presets.ts';
 import type { PropNode } from './model/props.ts';
 
 function chunk(id: string, payload: Buffer): Buffer {
@@ -30,9 +32,16 @@ function tdmn(mn: string): Buffer {
   return chunk('tdmn', b);
 }
 
+// AE's default gradient (white to black, both alphas 1): what a keyed stream that no preset touched carries (measured
+// p02, L_probe0: addKey(0.5) on a fresh G-Fill saved this blob).
+const DEFAULT_STOPS_XML = propMapXml({
+  color: [{ pos: 0, mid: 0.5, rgb: [1, 1, 1] }, { pos: 1, mid: 0.5, rgb: [0, 0, 0] }],
+  alpha: [{ pos: 0, mid: 0.5, a: 1 }, { pos: 1, mid: 0.5, a: 1 }],
+});
+
 function gradStream(host: FakeAe, p: PropNode): Buffer[] {
   const out: Buffer[] = [tdmn('ADBE Vector Grad Colors')];
-  const xml = p.grad?.xml ?? null;
+  const xml = p.grad?.xml ?? (p.keys.length > 0 ? DEFAULT_STOPS_XML : null);
   if (xml === null && p.keys.length === 0) {
     host._trap('grad-colors-untouched-absent', p.path(), 'untouched Grad Colors stream not serialized');
     return out;

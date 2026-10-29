@@ -6,7 +6,10 @@
 //   - the error classes whose codes the CLI reports: new BuildError('CODE'), new LaunchError('CODE'), RifxError
 //     codes (their *ErrorCode unions), code unions on error fields, `export const CODE = 'CODE'` constants and the
 //     CLI_CODES table;
-//   - the runtime's run.json warnings: AEB.warn(ctx, '<type>', 'CODE', ...) in runtime/src and runtime/lib.
+//   - the runtime's run.json warnings: AEB.warn(ctx, '<type>', 'CODE', ...) in runtime/src and runtime/lib, and its fatal
+//     codes, AEB.error('CODE', ...), which prefix the palette and run.json failure messages.
+// Levels: a code emitted at a literal level must list that level in its row, every runtime warning's ingest level
+// (src/ae/evidence.ts RUNTIME_WARNING_LEVELS) must be one its row lists, and no table row may have an empty Level cell.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -46,6 +49,8 @@ export function emittedCodes(): Map<string, Set<string>> {
   };
   const patterns = [
     new RegExp(`\\b[A-Za-z_.]+\\(\\s*${LEVEL}\\s*,\\s*${CODE}`, 'g'),
+    // report(ctx, level, code, ...) and reportOnce(ctx, key, level, code, ...): up to two arguments before the level
+    new RegExp(`\\b[A-Za-z_.]+\\(\\s*(?:[^,()'"]+,\\s*){1,2}${LEVEL}\\s*,\\s*${CODE}`, 'g'),
     new RegExp(`\\bcode:\\s*${CODE}`, 'g'),
     new RegExp(`new (?:BuildError|LaunchError|RifxError)\\(\\s*${CODE}`, 'g'),
   ];
@@ -62,6 +67,7 @@ export function emittedCodes(): Map<string, Set<string>> {
   for (const f of [...files('runtime/src', /\.jsx$/), ...files('runtime/lib', /\.jsx$/)]) {
     const text = readFileSync(f, 'latin1');
     for (const m of text.matchAll(new RegExp(`AEB\\.warn\\(\\s*ctx\\s*,\\s*'[a-z]+'\\s*,\\s*${CODE}`, 'g'))) add(m[1] as string, f);
+    for (const m of text.matchAll(new RegExp(`AEB\\.error\\(\\s*${CODE}`, 'g'))) add(m[1] as string, f);
   }
   return found;
 }
@@ -90,4 +96,65 @@ test('every row of an emitted code has its level, stage and meaning filled in', 
     return !cells || !cells[0] || !cells[1] || !cells[2];
   });
   assert.deepEqual(blank, [], `rows with a blank Level, Stage or Meaning:\n${blank.join('\n')}`);
+});
+
+test('every documented row names only real levels and keeps merge notes out of its cells', () => {
+  const allowed = new Set(['info', 'warn', 'loss', 'needs-human', 'conflict', 'error']);
+  const bad: string[] = [];
+  const rows = documented();
+  for (const code of emittedCodes().keys()) {
+    const cells = rows.get(code) ?? [];
+    const levels = (cells[0] ?? '').split(/,|\bor\b/).map((l) => l.trim()).filter((l) => l.length > 0);
+    if (levels.length === 0 || levels.some((l) => !allowed.has(l))) bad.push(`${code}: level cell ${JSON.stringify(cells[0])}`);
+    if (/add to the existing row|\(and plan\)|level becomes/.test(cells[1] ?? '')) bad.push(`${code}: stage cell holds a merge note`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+/** Every (level, code) pair emitted with a literal level in src/. */
+function emittedLevels(): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  const res = [new RegExp(`\\b[A-Za-z_.]+\\(\\s*'(info|warn|loss|needs-human|conflict|error)'\\s*,\\s*${CODE}`, 'g'), new RegExp(`\\b[A-Za-z_.]+\\(\\s*(?:[^,()'"]+,\\s*){1,2}'(info|warn|loss|needs-human|conflict|error)'\\s*,\\s*${CODE}`, 'g')];
+  for (const f of files('src', /\.ts$/)) {
+    const text = readFileSync(f, 'utf8');
+    for (const re of res) for (const m of text.matchAll(re)) {
+      const code = m[2] as string;
+      if (!out.has(code)) out.set(code, new Set());
+      (out.get(code) as Set<string>).add(m[1] as string);
+    }
+  }
+  return out;
+}
+
+const levelsOf = (cell: string | undefined): string[] => (cell ?? '').split(/,|\bor\b/).map((l) => l.trim()).filter((l) => l.length > 0);
+
+test('an emitted level is one the code\'s row lists', () => {
+  const rows = documented();
+  const bad: string[] = [];
+  for (const [code, levels] of emittedLevels()) {
+    const cell = levelsOf(rows.get(code)?.[0]);
+    for (const l of levels) if (!cell.includes(l)) bad.push(`${code}: emitted at ${l}, the row lists ${cell.join(', ') || 'nothing'}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('evidence ingest reports every runtime warning at a level its row lists', async () => {
+  const { RUNTIME_WARNING_LEVELS } = await import('../src/ae/evidence.ts');
+  const rows = documented();
+  const runtimeCodes = new Set<string>();
+  for (const f of [...files('runtime/src', /\.jsx$/), ...files('runtime/lib', /\.jsx$/)]) {
+    for (const m of readFileSync(f, 'latin1').matchAll(new RegExp(`AEB\\.warn\\(\\s*ctx\\s*,\\s*'[a-z]+'\\s*,\\s*${CODE}`, 'g'))) runtimeCodes.add(m[1] as string);
+  }
+  const bad: string[] = [];
+  for (const c of runtimeCodes) {
+    const level = RUNTIME_WARNING_LEVELS[c];
+    if (!level) bad.push(`${c}: no entry in RUNTIME_WARNING_LEVELS`);
+    else if (!levelsOf(rows.get(c)?.[0]).includes(level)) bad.push(`${c}: ingested at ${level}, the row lists ${rows.get(c)?.[0]}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('no table row has an empty Level cell (later-phase codes live in the Reserved list)', () => {
+  const empty = [...documented()].filter(([, cells]) => !cells[0]).map(([c]) => c);
+  assert.deepEqual(empty, []);
 });

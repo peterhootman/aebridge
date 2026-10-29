@@ -1,7 +1,9 @@
 // 40-project: the project, its color settings, folders, comps and comp markers.
 //
-// Mode 'new' (the Phase 0 subset; 'update' is refused until the update ops of section 11.4 land):
-//   - options.anyProject: build into the open project as it is.
+// Mode 'new' ('update' is refused until the update ops of section 11.4 land):
+//   - options.anyProject: build into the open project as it is; a folder whose name and parent match one the
+//     project already holds is reused (re-importing a frame reuses its folder, 10.1), and nothing reused is ever
+//     removed by --rollback.
 //   - otherwise an empty open project is used as it is; an open project that is saved and clean is closed
 //     (nothing is lost) and a new one is created; an open project with unsaved changes, or one whose state
 //     AE cannot report (Project.dirty is undocumented, 17.5+), stops the run before anything is touched.
@@ -133,12 +135,39 @@ AEB.projectFileOf = function (proj) {
   }
 };
 
+// A folder named `name` directly inside `parent` (null: the project root), or null. Used only when building into
+// the open project (options.anyProject), where re-importing a frame reuses its folder (10.1).
+AEB.findFolder = function (name, parent) {
+  var p = app.project, i, it, pf, want = parent ? parent.id : p.rootFolder.id;
+  for (i = 1; i <= p.numItems; i++) {
+    it = p.item(i);
+    try {
+      if (String(it.typeName) !== 'Folder' && !(typeof FolderItem !== 'undefined' && it instanceof FolderItem)) {
+        continue;
+      }
+      pf = it.parentFolder;
+      if (String(it.name) === String(name) && (pf ? pf.id : p.rootFolder.id) === want) {
+        return it;
+      }
+    } catch (e) {
+      // an item that cannot be read is not the folder
+    }
+  }
+  return null;
+};
+
 AEB.buildFolders = function (ctx) {
-  var list = ctx.data.folders || [], i, f, item;
+  var list = ctx.data.folders || [], reuse = !!(ctx.manifest.options && ctx.manifest.options.anyProject === true), i, f, item;
   ctx.folders = {};
   for (i = 0; i < list.length; i++) {
     f = list[i];
     ctx.step = 'folder ' + f.id;
+    item = (reuse && (!f.parent || ctx.folders[f.parent])) ? AEB.findFolder(f.name, f.parent ? ctx.folders[f.parent] : null) : null;
+    if (item) {
+      AEB.log(ctx, 'reusing the folder ' + f.name + ' of the open project');
+      ctx.folders[f.id] = item;
+      continue;
+    }
     item = app.project.items.addFolder(String(f.name));
     ctx.created.push(item);
     ctx.folders[f.id] = item;

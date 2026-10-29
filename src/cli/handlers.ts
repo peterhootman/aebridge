@@ -7,9 +7,12 @@ import type { CommandContext, Handler } from './context.ts';
 import { runDiff } from './diff.ts';
 import { runDoctor } from './doctor.ts';
 import { runAeIngest, runEvidenceIngest } from './evidence.ts';
-import { extractorPresent, runFigmaMcp } from './figma-mcp.ts';
+import { extractorPresent, runFigmaFetch, runFigmaLedger, runFigmaMcp } from './figma.ts';
+import { runFontsDoctor } from './fonts.ts';
+import { runImportFigma, runImportLottie, runImportPng, runImportSvg } from './import.ts';
 import { runLs } from './ls.ts';
 import { CLI_CODES, CliError } from './report.ts';
+import { runPreview, runRender, runVerify } from './render.ts';
 import { runValidate } from './validate.ts';
 
 export interface Registration {
@@ -34,26 +37,26 @@ function missing(needs: string, phase: string): Registration {
 const ready = (handler: Handler, status = 'available', available: () => boolean = () => true): Registration => ({ handler, status, available });
 
 export const REGISTRY: Readonly<Record<string, Registration>> = {
-  'figma fetch': missing('the Figma REST client (src/figma fetch)', 'Phase 1'),
-  'figma ledger': missing('the budget ledger (src/figma)', 'Phase 1'),
-  'figma mcp': ready(runFigmaMcp, 'prints the paste text once src/figma/extract.plugin.js is committed (Phase 1); --next needs src/figma (Phase 1)', extractorPresent),
-  'import figma': missing('normalize and importFigma (src/figma)', 'Phase 1'),
+  'figma fetch': ready(runFigmaFetch, 'available (src/figma fetch: REST with the ledgered Tier 1 budget; needs FIGMA_TOKEN or ~/.aeb/token)'),
+  'figma ledger': ready(runFigmaLedger, 'available (src/figma ledger, ~/.aeb/figma-ledger.json)'),
+  'figma mcp': ready(runFigmaMcp, 'available (src/figma/mcp.ts: mcpScript, nextStep, recordReply over src/figma/extract.plugin.js)', extractorPresent),
+  'import figma': ready(runImportFigma, 'available (src/figma normalize and importFigma; --outline-missing, --rasters and --hard-wrap report FLAG_NOT_SUPPORTED or HARD_WRAP_SKIPPED, and --fallback svg works on MCP dumps only)'),
   'import figma-motion': missing('importMotion (src/figma)', 'Phase 3'),
-  'import svg': missing('importSvg (src/svg)', 'Phase 1'),
-  'import lottie': missing('importLottie (src/lottie)', 'Phase 1'),
-  'import png': missing('the PNG importer (src/figma reference plate)', 'Phase 1'),
-  'fonts doctor': missing('doctor (src/fonts)', 'Phase 1'),
+  'import svg': ready(runImportSvg, 'available (src/svg importSvg)'),
+  'import lottie': ready(runImportLottie, 'available (src/lottie importLottieWithFiles)'),
+  'import png': ready(runImportPng, 'available (one footage layer plus the reference plate, through src/svg importSvg)'),
+  'fonts doctor': ready(runFontsDoctor, 'available (src/fonts doctor)'),
   validate: ready(runValidate),
   ls: ready(runLs, 'available (the CLI listing; motion.ls takes over the selector grammar in Phase 2)'),
   'motion run': missing('runScript (src/motion)', 'Phase 2'),
   'motion unbake': missing('unbake (src/motion)', 'Phase 2'),
-  render: missing('the Lottie projection (src/lottie) and renderFrames (src/render)', 'Phase 1'),
-  preview: missing('previewHtml and serve (src/render)', 'Phase 1'),
-  verify: missing('compare (src/render)', 'Phase 1 for figma, Phase 2 for ae'),
+  render: ready(runRender, 'available (src/lottie project, src/render renderFrames, sheet, gif, mp4 and compare; --tint-substituted is not implemented and says so)'),
+  preview: ready(runPreview, 'available (src/render previewHtml and serve)'),
+  verify: ready(runVerify, 'available (src/render compare against a Figma PNG or AE evidence frames)'),
   'build ae': ready(runBuildAe, 'available (src/build buildAe; --update, --keyed, --single-file and --allow-raw are not supported yet)'),
   'ae run': ready(runAeRun, 'available on a Mac with After Effects (src/ae run: parse gate, one script at a time, section 6.10)'),
   'ae ingest': ready(runAeIngest, 'partial: decodes the .aep folder channel through src/ae/rifx.ts; typing into an IR needs roundtrip.readExport (Phase 3)'),
-  'evidence ingest': ready(runEvidenceIngest, 'available (src/ae readEvidence; the frame compare against the preview needs src/render, Phase 1)'),
+  'evidence ingest': ready(runEvidenceIngest, 'available (src/ae readEvidence, frames compared with the preview through src/render compare)'),
   merge: missing('merge (src/roundtrip)', 'Phase 3'),
   diff: ready(runDiff),
   'probe run': ready(runProbeRun, 'available on a Mac with After Effects (src/ae probe)'),

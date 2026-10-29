@@ -6,8 +6,9 @@
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, copyFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
 const entry = path.join(root, 'src', 'cli', 'index.ts');
 if (!existsSync(entry)) {
@@ -66,4 +67,20 @@ if (existsSync(builtRuntime)) {
     for (const f of readdirSync(from)) if (f.endsWith('.jsx')) copyFileSync(path.join(from, f), path.join(to, f));
   }
 }
+// A dist/ copied outside the repo must still import Figma frames: the Plugin-API extractor that aeb figma mcp prints,
+// and the vendored fallback faces (the common weights of Inter and Roboto, OFL) that stand in for a missing font.
+const extractor = path.join(root, 'src', 'figma', 'extract.plugin.js');
+if (existsSync(extractor)) copyFileSync(extractor, path.join(root, 'dist', 'extract.plugin.js'));
+const FALLBACK_FACES = {
+  inter: ['Inter-Regular.ttf', 'Inter-Italic.ttf', 'Inter-Medium.ttf', 'Inter-SemiBold.ttf', 'Inter-Bold.ttf', 'Inter-BoldItalic.ttf', 'OFL.txt'],
+  roboto: ['Roboto-Regular.ttf', 'Roboto-Italic.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf', 'Roboto-BoldItalic.ttf', 'OFL.txt'],
+};
+for (const [family, files] of Object.entries(FALLBACK_FACES)) {
+  const from = path.join(root, 'fonts', 'vendor', family);
+  if (!existsSync(from)) continue;
+  const to = path.join(root, 'dist', 'fonts', 'vendor', family);
+  mkdirSync(to, { recursive: true });
+  for (const f of files) if (existsSync(path.join(from, f))) copyFileSync(path.join(from, f), path.join(to, f));
+}
+if (existsSync(path.join(root, 'fonts', 'vendor', 'SOURCES.md'))) copyFileSync(path.join(root, 'fonts', 'vendor', 'SOURCES.md'), path.join(root, 'dist', 'fonts', 'vendor', 'SOURCES.md'));
 console.log('build-dist: wrote dist/aeb.cjs');

@@ -26,13 +26,11 @@ test('the Phase 0 fixture validates and lints clean', () => {
   const items = lint(doc);
   const problems = items.filter((item) => item.level !== 'info');
   assert.deepEqual(problems, []);
-  // The two static layers are checked against their Figma boxes; the keyed card is reported unchecked.
+  // The static layers are checked against their Figma boxes (the point text by its pivot and top edge); the keyed card is
+  // reported unchecked.
   assert.deepEqual(
     items.map((item) => [item.code, item.at]),
-    [
-      ['AABB_UNCHECKED', '/comps/0/layers/0'],
-      ['AABB_UNCHECKED', '/comps/0/layers/1'],
-    ],
+    [['AABB_UNCHECKED', '/comps/0/layers/1']],
   );
 });
 

@@ -1,9 +1,12 @@
 // 45-layer: one layer from the BuildDoc, with its flags, timing, transform, masks, effects and markers.
 //
 // layers[0] is AE layer 1 (top) in the IR; every add* call puts the new layer on top, so 99-main builds a
-// comp's layers from the last to the first. The layer kinds of the Phase 0 subset are shape and text (50 and
-// 60); null, solid, adjustment and precomp layers are created too because they need nothing beyond an add
-// call; footage (70-footage) is skipped with a needs-human marker until that section lands.
+// comp's layers from the last to the first. Shape and text contents come from 50 and 60, footage, solid and
+// adjustment sources from 70-footage (items imported or created once, then added by reference), precomp layers
+// from the comps 40-project created up front (a precomp may be added before its own layers exist). A layer kind
+// the runtime does not know is skipped with LAYER_SKIPPED and a needs-human marker.
+// After every layer of a comp exists: parents (setParentWithJump), track mattes, Set Matte sources (a layer
+// index, so it waits until the stack is final), then locks.
 // Identity (section 10.5): the first comment line is the token aeb:fig:... / aeb:cl:... / aeb:ae:...,
 // taken from the IR comment or made from the layer id; run.json.layers is keyed by it.
 // Timing (section 3.1): whether setValuesAtTimes takes layer or composition time on a layer with a non-zero
@@ -64,7 +67,7 @@ AEB.compDuration = function (cIR) {
 
 // Creates the AE layer for L on top of the comp. Returns null for a layer kind this runtime skips.
 AEB.createLayer = function (ctx, comp, cIR, L) {
-  var layer = null, src, color, w, h, dur = AEB.compDuration(cIR);
+  var layer = null, dur = AEB.compDuration(cIR);
   if (L.kind === 'shape') {
     layer = comp.layers.addShape();
   } else if (L.kind === 'text') {
@@ -72,22 +75,9 @@ AEB.createLayer = function (ctx, comp, cIR, L) {
   } else if (L.kind === 'null') {
     layer = comp.layers.addNull(dur);
   } else if (L.kind === 'solid' || L.kind === 'adjustment') {
-    src = ctx.footageById[L.footage];
-    color = [1, 1, 1];
-    w = comp.width;
-    h = comp.height;
-    if (src && src.source && src.source.kind === 'solid') {
-      color = AEB.rgb3(src.source.color);
-      w = Math.max(1, Math.round(src.source.width));
-      h = Math.max(1, Math.round(src.source.height));
-    } else if (src && src.source) {
-      w = Math.max(1, Math.round(src.source.width || comp.width));
-      h = Math.max(1, Math.round(src.source.height || comp.height));
-    }
-    layer = comp.layers.addSolid(color, String(L.name), w, h, 1, dur);
-    if (L.kind === 'adjustment') {
-      layer.adjustmentLayer = true;
-    }
+    layer = AEB.solidLayer(ctx, comp, cIR, L);
+  } else if (L.kind === 'footage') {
+    layer = AEB.footageLayer(ctx, comp, cIR, L);
   } else if (L.kind === 'precomp') {
     if (!ctx.comps[L.comp]) {
       throw AEB.error('PRECOMP_MISSING', 'layer ' + L.id + ' references comp ' + L.comp + ', which the payload does not hold');
@@ -180,11 +170,11 @@ AEB.writeTransform = function (ctx, layer, L, info, anchorOverride) {
 AEB.layerInfo = function (ctx, comp, cIR, L, token, rec) {
   var shift = typeof L.startTime === 'number' ? L.startTime : 0;
   var rate = (typeof L.stretch === 'number' && L.stretch !== 100 && L.stretch !== 0) ? 100 / L.stretch : 1;
-  return { fps: Number(cIR.fps) || 30, rec: rec, token: token, layer: L, comp: comp, path: [], shift: shift, rate: rate };
+  return { fps: Number(cIR.fps) || 30, rec: rec, token: token, layer: L, comp: comp, cIR: cIR, path: [], shift: shift, rate: rate };
 };
 
 AEB.propInfo = function (info, path, extra) {
-  var o = { fps: info.fps, rec: info.rec, token: info.token, layer: info.layer, comp: info.comp, path: path, shift: info.shift, rate: info.rate }, k;
+  var o = { fps: info.fps, rec: info.rec, token: info.token, layer: info.layer, comp: info.comp, cIR: info.cIR, path: path, shift: info.shift, rate: info.rate }, k;
   if (extra) {
     for (k in extra) {
       if (AEB.has(extra, k)) {
@@ -231,9 +221,17 @@ AEB.buildLayer = function (ctx, comp, cIR, L, token, rec) {
     ctx.step = 'masks';
     AEB.buildMasks(ctx, layer, L, info);
   }
+  if (L.kind === 'footage' && L.crop) {
+    ctx.step = 'crop';
+    AEB.footageCrop(ctx, layer, L, info);
+  }
   if ((L.effects && L.effects.length) || (L.styles && L.styles.length)) {
     ctx.step = 'effects';
     AEB.buildEffects(ctx, comp, cIR, layer, L, info);
+  }
+  if (L.extra && L.extra.length) {
+    ctx.step = 'extra';
+    AEB.buildExtra(ctx, layer, L, info);
   }
   if (L.markers && L.markers.length) {
     ctx.step = 'markers';
@@ -358,6 +356,8 @@ AEB.buildCompLayers = function (ctx, cIR) {
     AEB.applyParents(ctx, comp, cIR);
     ctx.step = 'mattes';
     AEB.applyMattes(ctx, comp, cIR);
+    ctx.step = 'set matte sources';
+    AEB.applySetMattes(ctx, comp, cIR);
     ctx.step = 'locks';
     AEB.applyLocks(ctx, comp, cIR);
   } finally {

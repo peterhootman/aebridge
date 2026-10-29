@@ -46,12 +46,18 @@ export interface BundleOptions {
   options?: Record<string, unknown>;
   calibrationKey?: string;
   exportConfig?: Record<string, unknown> | null;
+  /** Bundle files to leave out (assets/..., presets/...), to exercise the missing-file paths. */
+  omit?: string[];
+  /** The text written for an image asset (the mock reads 'PNG <w> <h>'); default from the asset's w and h. */
+  assetText?: (asset: { path: string; w?: number; h?: number }) => string;
 }
 
 export interface Bundle {
   dir: string;
   name: string;
   manifestLiteral: string;
+  /** The BuildDoc the chunks hold (asset and preset paths are bundle-relative). */
+  doc: Record<string, Json>;
 }
 
 export function calibrationEntry(measured: boolean): Record<string, unknown> {
@@ -89,6 +95,15 @@ export function installBundle(ae: MockAE, ir: Record<string, Json>, opts: Bundle
     ae.vfs.write(`${dir}/aeb-export.config.jsx`, `var AEB_EXPORT = ${asciiLiteral(cfg)};\n`);
   }
   ae.vfs.addDir(`${dir}/EVIDENCE`);
+  // the files buildAe copies into the bundle: images under assets/, generated presets under presets/
+  const omit = new Set(opts.omit ?? []);
+  const assets = (doc['assets'] as { id: string; kind: string; path: string; sha256: string; w?: number; h?: number }[]) ?? [];
+  const presets = (doc['presets'] as { sha: string; file: string; kind: string }[]) ?? [];
+  for (const a of assets) {
+    if (a.kind !== 'image' || omit.has(a.path)) continue;
+    ae.vfs.write(`${dir}/${a.path}`, opts.assetText ? opts.assetText(a) : `PNG ${a.w ?? 100} ${a.h ?? 100} alpha`);
+  }
+  for (const p of presets) if (!omit.has(p.file)) ae.vfs.write(`${dir}/${p.file}`, `RIFX FaFX ${p.kind} ${p.sha}`);
   const calibration: Record<string, unknown> = { default: calibrationEntry(false) };
   calibration[opts.calibrationKey ?? '26.5-mac'] = calibrationEntry(true);
   const manifest = {
@@ -97,14 +112,14 @@ export function installBundle(ae: MockAE, ir: Record<string, Json>, opts: Bundle
     mode: 'new',
     name,
     chunks: files.map((f) => ({ file: f.file, bytes: f.text.length, sha8: '00000000' })),
-    assets: [],
-    presets: [],
+    assets: assets.filter((a) => a.kind === 'image').map((a) => ({ id: 'img_' + a.sha256.slice(0, 16), file: a.path, sha16: a.sha256.slice(0, 16), bytes: 0, w: a.w ?? 0, h: a.h ?? 0, alpha: 'STRAIGHT' })),
+    presets: presets.map((p) => ({ sha: p.sha, file: p.file, kind: p.kind })),
     options: { rollback: false, stopOnError: false, assumeDefaults: false, evidenceAep: true, channel: 'auto', anyProject: false, ...(opts.options ?? {}) },
     calibration,
   };
   const manifestLiteral = `var AEB_MANIFEST = ${asciiLiteral(manifest)};\n`;
   ae.vfs.write(`${dir}/${name}.manifest.jsx`, manifestLiteral);
-  return { dir, name, manifestLiteral };
+  return { dir, name, manifestLiteral, doc };
 }
 
 // What the entry script does: include the libs (not the shim, to prove the runtime does not need it), the

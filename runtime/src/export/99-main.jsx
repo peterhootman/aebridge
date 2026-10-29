@@ -18,7 +18,7 @@ AEB.X.newContext = function () {
   return {
     t0: AEB.X.now(), notes: [], minted: 0, compCount: 0, layerCount: 0, propCount: 0, keyCount: 0, fatal: null,
     step: 'start', channel: 'none', limits: limits, maxDepth: limits.maxDepth, caps: null, pref: null,
-    bundle: null, evidenceDir: null, currentTokens: null
+    bundle: null, evidenceDir: null, currentTokens: null, groupAttrs: false
   };
 };
 
@@ -53,6 +53,7 @@ AEB.X.main = function () {
       }
       ctx.maxDepth = ctx.limits.maxDepth;
     }
+    ctx.groupAttrs = cfg.groupAttrs === true;
     if (cfg.scope === 'delta' && cfg.full !== true) {
       ctx.notes.push('delta export is not implemented in this exporter; the export is full');
     }

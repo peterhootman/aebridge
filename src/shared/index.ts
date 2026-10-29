@@ -4,7 +4,7 @@ export { compileAe } from './compile.ts';
 export { cubicLength } from './cubic.ts';
 export { decompose } from './matrix.ts';
 export { springSample, springSettle } from './spring.ts';
-export { bounds, toComp, fromComp } from './bounds.ts';
+export { bounds, toComp, fromComp, layerMatrix } from './bounds.ts';
 export { squirclePath } from './squircle.ts';
 export type {
   Mat2x3, Rect, Decomposition, EaseKind, EaseValue, HandleSegment, HandleSegmentSide, AeSegment,
@@ -12,3 +12,5 @@ export type {
 } from './types.ts';
 export type { TrackInfo } from './kinds.ts';
 export type { CompileOptions } from './compile.ts';
+export { aebHome } from './home.ts';
+export { mergePathShapes, mergePathShapesDetail, MERGE_MAX_POINTS, type MergeResult } from './merge-paths.ts';

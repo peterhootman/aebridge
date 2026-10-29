@@ -12,11 +12,18 @@
 // - booleans to 0/1 (Star Type: star 1, polygon 2), gradient type linear 1 / radial 2, shape-item blend names to the
 //   ADBE Vector Blend Mode integer of src/ir/enums.json;
 // - a Set Matte source (LayerIndex) is the source layer's identity token; Grad Colors (NO_VALUE) reads back as null;
-// - static path refs resolve through defs; text documents keep the IR fields with `font` (and run fonts) replaced by
-//   the PostScript name AE reports (FontRef.resolved.psName, else postScriptName, else 'Family-Style').
+// - static path refs resolve through defs; text documents in the form runtime/src/export/50-text.jsx reads them back
+//   (nativeTextDoc): `font` as the PostScript name the runtime sets (the first of its candidate list), caps and
+//   paragraph spacing from 24.0, `runs` as AE's partition of the text into uniform ranges from 24.3 ([] below, and when
+//   the text has one style), the box with the 24.6 members only where the runtime writes them;
+// - keyed values that the emitter rescales carry rescaled ease speeds too (time remap: frames to seconds; the
+//   emitter-applied calibration scales), because the runtime scales the speeds with the values.
+// Runtime predictions (LeafContext.target, expectedExport only): a box text layer's anchor is the one 60-text computes
+// ([jx, -h/2 + pin] when the first baseline is pinned, else readback-dependent and left out); layer styles whose
+// command id is not measured for the target are left out (the runtime skips them, 6.7).
 // Typed fields AE has no property for (the repeater's skew, skewAxis and opacity; blend on items other than groups and
 // paints, measured p06) do not map through typed-map and are listed in `skipped`, never guessed.
-import type { AeKeyData, BezierPath, BuildDoc, FontRef, Layer, Marker, PropertyGroup, RawProperty, TextDocument } from '../ir/types.ts';
+import type { AeEase, AeKeyData, BezierPath, BuildDoc, FontRef, Layer, Marker, PropertyGroup, RawProperty, TextDocument, TextLayer, Vec2 } from '../ir/types.ts';
 import { lookup, type MatchRow, type ValueType } from '../ae/matchnames.ts';
 import { toMatchPath } from '../ae/typed-map.ts';
 import enums from '../ir/enums.json' with { type: 'json' };
@@ -45,6 +52,13 @@ export interface LeafContext {
   tokens: Map<string, string>; // layer id -> identity token, same comp
   fonts: Map<string, FontRef>;
   scale: (calibrationKey: string) => number;
+  version?: number; // parseFloat of the AE target (default 26.5): version-gated text members
+  boxMembers?: boolean; // the runtime writes the 24.6 box members (a measured target, or assumeDefaults); default true
+  target?: TargetView; // expectedExport only: what the runtime decides at run time for the target
+}
+
+export interface TargetView {
+  styleCommand: (name: string) => boolean; // a measured layer-style command id for the target (6.6, 6.7)
 }
 
 export interface LayerLeaves {
@@ -72,16 +86,132 @@ function isAnimated(v: unknown): v is { k: unknown; expression?: string } | { ke
   return 'k' in o || Array.isArray(o['keys']);
 }
 
-function fontName(id: string | undefined, fonts: Map<string, FontRef>): string | undefined {
+/**
+ * The PostScript name the runtime sets for a FontRef: the first of its candidate list (60-text fontCandidates:
+ * resolved.candidates, resolved.psName, postScriptName, then Family-Style), which is also the name it keeps when the
+ * face is missing in AE (FONT_SUBSTITUTED).
+ */
+export function fontName(id: string | undefined, fonts: Map<string, FontRef>): string | undefined {
   if (id === undefined) return undefined;
   const f = fonts.get(id);
   if (!f) return id;
-  return f.resolved?.psName ?? f.postScriptName ?? `${f.family}-${f.style}`.replace(/\s+/g, '');
+  const first = f.resolved?.candidates.find((c) => typeof c === 'string' && c.length > 0);
+  if (first) return first;
+  if (f.resolved?.psName) return f.resolved.psName;
+  if (f.postScriptName) return f.postScriptName;
+  return `${String(f.family).replace(/\s+/g, '')}-${String(f.style || 'Regular').replace(/\s+/g, '')}`;
 }
 
-function nativeTextDoc(d: TextDocument, fonts: Map<string, FontRef>): unknown {
-  const out: Record<string, unknown> = { ...d, font: fontName(d.font, fonts) };
-  out['runs'] = d.runs.map((r) => (r.font === undefined ? { ...r } : { ...r, font: fontName(r.font, fonts) }));
+/** The first-baseline pin the runtime writes for a box (60-text textPinValue), or null when it does not pin. */
+export function textPin(d: TextDocument, place: TextLayer['place'], ctx: Pick<LeafContext, 'version' | 'boxMembers'>): number | null {
+  const box = d.box;
+  if (!box || (ctx.version ?? 26.5) < 24.6 || ctx.boxMembers === false) return null;
+  if (box.vAlign && box.vAlign !== 'TOP') return null;
+  if (typeof box.firstBaselineFromTop === 'number') return box.firstBaselineFromTop;
+  if (place && typeof place.predicted?.firstBaselineFromTop === 'number') return place.predicted.firstBaselineFromTop;
+  return null;
+}
+
+/** The box-text anchor the runtime computes (10.13): [jx, -h/2 + pin]; null when it is readback-dependent or point text. */
+export function textAnchor(d: TextDocument, place: TextLayer['place'], ctx: Pick<LeafContext, 'version' | 'boxMembers'>): Vec2 | null {
+  if (!d.box || !place) return null;
+  const pin = textPin(d, place, ctx);
+  if (pin === null) return null;
+  const [w, h] = d.box.size;
+  const j = d.justification;
+  const jx = j === 1 || j === 4 ? w / 2 : j === 2 || j === 5 ? 0 : -w / 2;
+  return [jx, -h / 2 + pin];
+}
+
+interface RunStyle {
+  font?: string | undefined;
+  size?: number | undefined;
+  fill?: number[] | undefined;
+  tracking?: number | undefined;
+}
+
+const sameRunStyle = (a: RunStyle, b: RunStyle): boolean =>
+  a.font === b.font && a.size === b.size && a.tracking === b.tracking && (a.fill ?? []).join(',') === (b.fill ?? []).join(',');
+
+/**
+ * AE's runs of a document as the exporter scans them (50-text textRuns): the text up to its final '\r' cut into
+ * maximal ranges of one style over font, size, fill and tracking (IR runs applied in order, a later run winning), [] when
+ * one range covers it all.
+ */
+export function aeRuns(d: TextDocument, fonts: Map<string, FontRef>): Record<string, unknown>[] {
+  let end = d.text.length;
+  if (end && d.text.charAt(end - 1) === '\r') end--;
+  if (end <= 0 || d.runs.length === 0) return [];
+  const base: RunStyle = { font: fontName(d.font, fonts), size: d.size, tracking: d.tracking };
+  if (d.fill) base.fill = d.fill.slice();
+  const styles: RunStyle[] = [];
+  for (let i = 0; i < end; i++) styles.push({ ...base });
+  for (const r of d.runs) {
+    for (let i = Math.max(0, r.start); i < Math.min(end, r.end); i++) {
+      const st = styles[i] as RunStyle;
+      if (r.font !== undefined) st.font = fontName(r.font, fonts);
+      if (r.size !== undefined) st.size = r.size;
+      if (r.fill !== undefined) st.fill = r.fill.slice();
+      if (r.tracking !== undefined) st.tracking = r.tracking;
+    }
+  }
+  const merged: { start: number; end: number; style: RunStyle }[] = [];
+  styles.forEach((st, i) => {
+    const last = merged[merged.length - 1];
+    if (last && sameRunStyle(last.style, st)) last.end = i + 1;
+    else merged.push({ start: i, end: i + 1, style: st });
+  });
+  if (merged.length < 2) return [];
+  return merged.map((m) => {
+    const r: Record<string, unknown> = { start: m.start, end: m.end };
+    if (m.style.font !== undefined) r['font'] = m.style.font;
+    if (m.style.size !== undefined) r['size'] = m.style.size;
+    if (m.style.fill !== undefined) r['fill'] = m.style.fill;
+    if (m.style.tracking !== undefined) r['tracking'] = m.style.tracking;
+    return r;
+  });
+}
+
+/**
+ * A TextDocument in the form the exporter reads it back (50-text textOut), for the target version. Document-level
+ * attributes that a run overrides at the first character are left out: AE reports a mixed document's attribute from its
+ * first character on some versions and the document default on others.
+ */
+export function nativeTextDoc(d: TextDocument, ctx: Pick<LeafContext, 'fonts' | 'version' | 'boxMembers'>, place?: TextLayer['place']): Record<string, unknown> {
+  const version = ctx.version ?? 26.5;
+  const first: RunStyle = {};
+  for (const r of d.runs) {
+    if (r.start > 0 || r.end <= 0) continue;
+    if (r.font !== undefined) first.font = 'x';
+    if (r.size !== undefined) first.size = 1;
+    if (r.fill !== undefined) first.fill = [];
+    if (r.tracking !== undefined) first.tracking = 1;
+  }
+  const out: Record<string, unknown> = { text: d.text };
+  if (first.font === undefined) out['font'] = fontName(d.font, ctx.fonts);
+  if (first.size === undefined) out['size'] = d.size;
+  if (d.fill && first.fill === undefined) out['fill'] = d.fill.slice();
+  if (d.stroke) out['stroke'] = { color: d.stroke.color.slice(), width: d.stroke.width, overFill: d.stroke.overFill };
+  if (first.tracking === undefined) out['tracking'] = d.tracking;
+  out['leading'] = d.leading;
+  if (d.baselineShift !== undefined) out['baselineShift'] = d.baselineShift;
+  out['justification'] = d.justification;
+  if (version >= 24.0) {
+    if (d.caps !== undefined) out['caps'] = d.caps;
+    if (d.spaceAfter !== undefined) out['spaceAfter'] = d.spaceAfter;
+    if (d.spaceBefore !== undefined) out['spaceBefore'] = d.spaceBefore;
+  }
+  if (d.box) {
+    // the runtime clamps a box to at least 1 x 1 (60-text.jsx)
+    const box: Record<string, unknown> = { size: d.box.size.map((v) => Math.max(1, v)) };
+    const members = version >= 24.6 && ctx.boxMembers !== false;
+    box['vAlign'] = members ? (d.box.vAlign ?? 'TOP') : 'TOP';
+    const pin = textPin(d, place, ctx);
+    if (members && pin !== null) box['firstBaselineFromTop'] = pin;
+    if (members && d.box.autoFit !== undefined) box['autoFit'] = d.box.autoFit;
+    out['box'] = box;
+  }
+  out['runs'] = version >= 24.3 ? aeRuns(d, ctx.fonts) : [];
   return out;
 }
 
@@ -92,7 +222,7 @@ function pad(v: unknown[], dims: number, fill: number): unknown[] {
 }
 
 /** One IR value (static or a key's) in AE-native units for a matchnames row; undefined when it has no AE form. */
-export function toNative(row: MatchRow, v: unknown, ctx: LeafContext): unknown {
+export function toNative(row: MatchRow, v: unknown, ctx: LeafContext, place?: TextLayer['place']): unknown {
   const type = row.type as ValueType;
   if (type === 'Shape') {
     if (v && typeof v === 'object' && typeof (v as { ref?: unknown }).ref === 'string') {
@@ -102,7 +232,7 @@ export function toNative(row: MatchRow, v: unknown, ctx: LeafContext): unknown {
     }
     return isBezierPath(v) ? v : undefined;
   }
-  if (type === 'TextDocument') return v && typeof v === 'object' ? nativeTextDoc(v as TextDocument, ctx.fonts) : undefined;
+  if (type === 'TextDocument') return v && typeof v === 'object' ? nativeTextDoc(v as TextDocument, ctx, place) : undefined;
   if (type === 'NoValue') return null;
   if (type === 'LayerIndex') return typeof v === 'string' ? (ctx.tokens.get(v) ?? null) : null;
   if (row.mn === 'ADBE Time Remapping' && typeof v === 'number') return v / ctx.fps;
@@ -129,9 +259,9 @@ export function toNative(row: MatchRow, v: unknown, ctx: LeafContext): unknown {
   return undefined;
 }
 
-/** Markers as AE reads them: times and durations in seconds. */
+/** Markers as AE reads them: in time order, times and durations in seconds. */
 export function nativeMarkers(markers: readonly Marker[], fps: number): Marker[] {
-  return markers.map((m) => {
+  return [...markers].sort((a, b) => a.t - b.t).map((m) => {
     const out: Marker = { ...m, t: m.t / fps };
     if (m.duration !== undefined) out.duration = m.duration / fps;
     return out;
@@ -145,11 +275,30 @@ interface Visit {
   field: string;
 }
 
+/** The factor the emitter applies to a row's values (and so to its ease speeds): 1 for most rows. */
+export function valueScale(row: MatchRow, ctx: LeafContext): number {
+  if (row.mn === 'ADBE Time Remapping') return 1 / ctx.fps;
+  const cal = row.calibration;
+  if (cal && cal.appliedBy === 'emitter' && !cal.key.startsWith('commands.')) return ctx.scale(cal.key);
+  return 1;
+}
+
+function scaleEases(list: AeEase[], f: number): AeEase[] {
+  return list.map((e) => ({ ...e, speed: e.speed * f }));
+}
+
+/** An ae block with its ease speeds multiplied by f (the emitter rescales the values the speeds are measured in). */
+export function scaleAeBlock(ae: AeKeyData, f: number): AeKeyData {
+  if (f === 1) return ae;
+  return { ...ae, easeIn: scaleEases(ae.easeIn, f), easeOut: scaleEases(ae.easeOut, f) };
+}
+
 /** Every typed leaf of one BuildDoc layer, in document order. */
 export function layerLeaves(layer: Layer, ctx: LeafContext): LayerLeaves {
   const leaves: Leaf[] = [];
   const raw: PropertyGroup[] = [];
   const skipped: string[] = [];
+  const place = layer.kind === 'text' ? layer.place : undefined;
 
   const addLeaf = (pointer: string, value: unknown, owners: Visit['owners']): void => {
     let matchPath: string[];
@@ -168,13 +317,14 @@ export function layerLeaves(layer: Layer, ctx: LeafContext): LayerLeaves {
     const leaf: Leaf = { pointer, matchPath, mn, type: row.type, owners };
     if (isAnimated(value)) {
       if ('keys' in value && Array.isArray(value.keys)) {
+        const f = valueScale(row, ctx);
         leaf.keys = value.keys.map((k) => {
-          const nk: NativeKey = { t: k.t / ctx.fps, v: toNative(row, k.v, ctx) };
-          if (k.ae) nk.ae = k.ae;
+          const nk: NativeKey = { t: k.t / ctx.fps, v: toNative(row, k.v, ctx, place) };
+          if (k.ae) nk.ae = scaleAeBlock(k.ae, f);
           return nk;
         });
       } else {
-        const native = toNative(row, (value as { k: unknown }).k, ctx);
+        const native = toNative(row, (value as { k: unknown }).k, ctx, place);
         if (native === undefined) {
           skipped.push(pointer);
           return;
@@ -183,7 +333,7 @@ export function layerLeaves(layer: Layer, ctx: LeafContext): LayerLeaves {
       }
       if (typeof value.expression === 'string') leaf.expression = value.expression;
     } else {
-      const native = toNative(row, value, ctx);
+      const native = toNative(row, value, ctx, place);
       if (native === undefined) {
         skipped.push(pointer);
         return;
@@ -193,11 +343,28 @@ export function layerLeaves(layer: Layer, ctx: LeafContext): LayerLeaves {
     leaves.push(leaf);
   };
 
+  // A box text layer's static anchor is the runtime's (10.13): the computed one when the first baseline is pinned; with
+  // the readback solve it is only known after the run, so expectedExport leaves it out.
+  let anchorOverride: { k: Vec2 } | null = null;
+  let anchorUnknown = false;
+  if (layer.kind === 'text' && layer.place && 'k' in layer.doc && layer.doc.k.box && 'k' in layer.transform.anchor) {
+    const a = textAnchor(layer.doc.k, layer.place, ctx);
+    if (a) anchorOverride = { k: a };
+    else anchorUnknown = ctx.target !== undefined;
+  }
+
   const stack: Visit[] = [];
   const top = layer as unknown as Record<string, unknown>;
   for (const key of Object.keys(top).reverse()) {
     if (NOT_PROPERTIES.has(key)) continue;
-    stack.push({ node: top[key], pointer: '/' + key, owners: [], field: key });
+    let node = top[key];
+    if (key === 'transform' && (anchorOverride || anchorUnknown)) {
+      const t: Record<string, unknown> = { ...(node as Record<string, unknown>) };
+      if (anchorOverride) t['anchor'] = anchorOverride;
+      else delete t['anchor'];
+      node = t;
+    }
+    stack.push({ node, pointer: '/' + key, owners: [], field: key });
   }
   while (stack.length) {
     const { node, pointer, owners, field } = stack.pop() as Visit;
@@ -251,6 +418,7 @@ export function layerLeaves(layer: Layer, ctx: LeafContext): LayerLeaves {
   // layer styles: typed kinds by kind (AE holds one group per style), raw ones as their own groups
   const rawStyles: PropertyGroup[] = [];
   for (const style of layer.styles) {
+    if (ctx.target && !ctx.target.styleCommand(styleName(style))) continue;
     if (style.kind === 'raw') {
       rawStyles.push({ mn: style.group, children: style.params.map((p) => ({ mn: p.matchName, type: rawType(p.matchName, p.value), value: p.value }) satisfies RawProperty) });
       continue;
@@ -280,6 +448,13 @@ export function layerLeaves(layer: Layer, ctx: LeafContext): LayerLeaves {
 
   for (const g of layer.extra ?? []) raw.push(nativeExtra(g, ctx.fps));
   return { leaves, raw, skipped };
+}
+
+/** The style name of a LayerStyle: its kind, or for a raw style the prefix of its group matchName (outerGlow/enabled). */
+export function styleName(style: Layer['styles'][number]): string {
+  if (style.kind !== 'raw') return style.kind;
+  const g = String(style.group);
+  return g.includes('/') ? g.slice(0, g.indexOf('/')) : g;
 }
 
 function rawType(mn: string, v: unknown): RawProperty['type'] {

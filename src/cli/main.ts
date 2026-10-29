@@ -1,6 +1,7 @@
 // The dispatcher: argv to a command definition (commands.ts), node:util parseArgs over its flags, the handler
 // (handlers.ts), then the uniform contract of ARCHITECTURE.md section 3.4: report.json and report.md beside the
 // output, the payload on stdout under --json, one degradation banner line on stderr.
+import { NODE_TOO_OLD, nodeTooOldForFigma, reexecWithSystemCa, systemCaPlan } from './system-ca.ts';
 import { parseArgs } from 'node:util';
 import { COMMANDS, GLOBAL_FLAGS, commandName, findCommand, groups, type CommandSpec, type FlagSpec } from './commands.ts';
 import type { CommandContext, CommandResult, FlagValues, Io } from './context.ts';
@@ -114,8 +115,14 @@ function oneLine(s: string): string {
  * Runs one aeb invocation. Returns the exit status: 0 without error-level items, 1 with one, 2 for a usage
  * error, an unimplemented command or a failure before the command could report.
  */
-export async function main(argv: readonly string[], io: Io = defaultIo()): Promise<number> {
+export async function main(argv: readonly string[], ioIn?: Io): Promise<number> {
+  const io = ioIn ?? defaultIo();
   const args = [...argv];
+  // only the real process (bin/aeb.js passes no Io) re-executes itself; tests and library callers never do
+  if (ioIn === undefined && systemCaPlan(args, io.env, process.execArgv, process.allowedNodeEnvironmentFlags) === 'reexec') {
+    const code = reexecWithSystemCa(args);
+    if (code !== null) return code;
+  }
   if (args.length === 0 || args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
     io.stdout(globalHelp());
     return args.length === 0 ? 2 : 0;
@@ -123,6 +130,11 @@ export async function main(argv: readonly string[], io: Io = defaultIo()): Promi
   if (args[0] === '--version' || args[0] === '-v') {
     io.stdout(`${packageVersion()}\n`);
     return 0;
+  }
+  const tooOld = nodeTooOldForFigma(args, io.env['AEB_NODE_VERSION'] ?? process.versions.node);
+  if (tooOld) {
+    io.stderr(`aeb: ${NODE_TOO_OLD}: ${tooOld}\n`);
+    return 2;
   }
   const found = findCommand(args);
   const json = args.includes('--json');

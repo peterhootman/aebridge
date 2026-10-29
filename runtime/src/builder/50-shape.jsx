@@ -11,9 +11,17 @@
 // on a hidden one throws, so each Dash n, Gap n and the Offset is added with addProperty first and set
 // through the returned object. Dash n and Gap n come from the flat list [dash1, gap1, dash2, gap2, ...] with
 // an explicit (j - 1) % 2 (section 6.9: google's `j-1 % 2` mis-assigned every entry).
-// Gradient paints get Type, Start, End and the rest by setValue; their stops need the preset protocol of
-// section 6.6, which this runtime does not run yet, so the paint keeps AE's default stops and the comp gets
-// a needs-human marker naming the preset file.
+// Gradient paints (section 6.6, measured p02): Type, Start and End by setValue before the apply (measured to
+// survive it, G2), then Deselect All (47-select), n0 = comp.numLayers and g0 = Root Vectors numProperties, only
+// the G-Fill or G-Stroke group selected, layer.applyPreset(presets/<sha>.ffx), Deselect All again, and both
+// failure signatures checked: numLayers grew (nothing was selected, a new Shape Layer received the gradient) or
+// numProperties grew (only the layer was selected, a new Group was appended). Everything else on the paint
+// (blend, fill rule, Highlight Length and Angle, Opacity, width, caps, dashes) is set after the apply, since its
+// survival was never measured. run.json.presets records n0, n1, g0, g1 and the time of every apply.
+// A failure removes the stray layer or group, disables the paint (its Type, Start and End stay set, so applying
+// the file by hand is all that is left), appends a solid Fill or Stroke of the first stop at the end of the
+// paint's own group (after the group's IR items, so their indexes stay those of the IR), reports
+// GRADIENT_PRESET_FAILED and adds the marker `needs-human: apply presets/<sha>.ffx ...` (section 6.4).
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.ROOT_VECTORS = 'ADBE Root Vectors Group';
@@ -64,12 +72,14 @@ AEB.SHAPE_ITEMS = {
     props: [['blend', 'ADBE Vector Blend Mode', 'blend'], ['fillRule', 'ADBE Vector Fill Rule'],
       ['color', 'ADBE Vector Fill Color'], ['opacity', 'ADBE Vector Fill Opacity']]
   },
+  // Miter Limit is written before Line Join: AE hides Miter Limit once the join is Round or Bevel, and setValue on a
+  // hidden property throws (measured on AE 26.5, Phase 1 Feature Grid run). A new stroke starts at Miter.
   stroke: {
     mn: 'ADBE Vector Graphic - Stroke',
     props: [['blend', 'ADBE Vector Blend Mode', 'blend'], ['color', 'ADBE Vector Stroke Color'],
       ['opacity', 'ADBE Vector Stroke Opacity'], ['width', 'ADBE Vector Stroke Width'],
-      ['cap', 'ADBE Vector Stroke Line Cap'], ['join', 'ADBE Vector Stroke Line Join'],
-      ['miterLimit', 'ADBE Vector Stroke Miter Limit']],
+      ['cap', 'ADBE Vector Stroke Line Cap'], ['miterLimit', 'ADBE Vector Stroke Miter Limit'],
+      ['join', 'ADBE Vector Stroke Line Join']],
     dashes: true
   },
   gradientFill: {
@@ -86,8 +96,8 @@ AEB.SHAPE_ITEMS = {
       ['start', 'ADBE Vector Grad Start Pt'], ['end', 'ADBE Vector Grad End Pt'],
       ['highlightLength', 'ADBE Vector Grad HiLite Length'], ['highlightAngle', 'ADBE Vector Grad HiLite Angle'],
       ['opacity', 'ADBE Vector Stroke Opacity'], ['width', 'ADBE Vector Stroke Width'],
-      ['cap', 'ADBE Vector Stroke Line Cap'], ['join', 'ADBE Vector Stroke Line Join'],
-      ['miterLimit', 'ADBE Vector Stroke Miter Limit']],
+      ['cap', 'ADBE Vector Stroke Line Cap'], ['miterLimit', 'ADBE Vector Stroke Miter Limit'],
+      ['join', 'ADBE Vector Stroke Line Join']],
     gradient: true,
     dashes: true
   },
@@ -100,8 +110,8 @@ AEB.SHAPE_ITEMS = {
   roundCorners: { mn: 'ADBE Vector Filter - RC', props: [['radius', 'ADBE Vector RoundCorner Radius']] },
   offset: {
     mn: 'ADBE Vector Filter - Offset',
-    props: [['amount', 'ADBE Vector Offset Amount'], ['join', 'ADBE Vector Offset Line Join'],
-      ['miterLimit', 'ADBE Vector Offset Miter Limit']]
+    props: [['amount', 'ADBE Vector Offset Amount'], ['miterLimit', 'ADBE Vector Offset Miter Limit'],
+      ['join', 'ADBE Vector Offset Line Join']]
   },
   repeater: {
     mn: 'ADBE Vector Filter - Repeater',
@@ -157,13 +167,15 @@ AEB.makeShape = function (ctx, v) {
   return s;
 };
 
-AEB.writeItemProps = function (ctx, layer, ipath, item, props, info, mpath) {
+// only: when given, a function(field) that says whether a field is written in this pass (the gradient paints
+// write Type, Start and End before the preset and the rest after it).
+AEB.writeItemProps = function (ctx, layer, ipath, item, props, info, mpath, only) {
   var i, field, mn, conv, val;
   for (i = 0; i < props.length; i++) {
     field = props[i][0];
     mn = props[i][1];
     conv = props[i][2] ? AEB.SHAPE_CONVERT[props[i][2]] : null;
-    if (!AEB.has(item, field)) {
+    if (!AEB.has(item, field) || (only && !only(field))) {
       continue;
     }
     val = item[field];
@@ -216,20 +228,175 @@ AEB.heldGetter = function (prop) {
   };
 };
 
-AEB.gradientNote = function (ctx, item, info) {
-  var asset = item.preset ? ctx.assetById[item.preset] : null, file = asset ? asset.path : (item.preset || 'a generated preset');
+// Type, Start and End are written before the preset (measured to survive it); every other field after.
+AEB.GRAD_PRE = { type: true, start: true, end: true };
+
+AEB.gradPre = function (field) {
+  return AEB.has(AEB.GRAD_PRE, field);
+};
+
+AEB.gradPost = function (field) {
+  return !AEB.has(AEB.GRAD_PRE, field);
+};
+
+// The bundle-relative .ffx path of a preset sha: the BuildDoc's presets list, else the manifest's, else the
+// asset list (an IR that names the preset by asset id), else null.
+AEB.presetPath = function (ctx, ref) {
+  var lists = [ctx.data && ctx.data.presets ? ctx.data.presets : [], ctx.manifest.presets || []], i, j, a;
+  if (!ref) {
+    return null;
+  }
+  for (j = 0; j < lists.length; j++) {
+    for (i = 0; i < lists[j].length; i++) {
+      if (lists[j][i] && lists[j][i].sha === ref && lists[j][i].file) {
+        return String(lists[j][i].file);
+      }
+    }
+  }
+  a = ctx.assetById[ref];
+  return a && a.path ? String(a.path) : null;
+};
+
+// Removes layers of comp that the build did not make (the stray Shape Layer of the nothing-selected signature),
+// at most n of them. Returns the number removed.
+AEB.removeStrayLayers = function (ctx, comp, cIR, layer, n) {
+  var known = {}, map = ctx.layerMap[cIR.id] || {}, k, i, l, removed = 0;
+  for (k in map) {
+    if (AEB.has(map, k) && map[k]) {
+      known[String(AEB.layerIdOf(map[k]))] = true;
+    }
+  }
+  known[String(AEB.layerIdOf(layer))] = true;
+  for (i = comp.numLayers; i >= 1 && removed < n; i--) {
+    l = comp.layer(i);
+    if (!AEB.has(known, String(AEB.layerIdOf(l)))) {
+      l.remove();
+      removed++;
+    }
+  }
+  return removed;
+};
+
+// Steps 2 to 5 of the preset protocol for one gradient paint whose Type, Start and End are set. Returns null on
+// success, else the reason (the caller runs the fallback).
+AEB.applyGradientPreset = function (ctx, layer, ipath, item, info) {
+  var comp = info.comp, rel = AEB.presetPath(ctx, item.preset), f, root, n0, g0, n1, g1, t0, why = null, applyErr = null, i;
+  ctx.run.summary.presets++;
+  if (!rel) {
+    return 'the BuildDoc names no preset file for this paint';
+  }
+  try {
+    f = AEB.childFile(ctx.bundle, rel);
+  } catch (e0) {
+    return AEB.errText(e0);
+  }
+  if (!f.exists) {
+    return rel + ' is missing from the handoff folder';
+  }
+  t0 = AEB.now();
+  if (!AEB.deselectAll(ctx, comp, info.token)) {
+    return 'the selection of ' + comp.name + ' could not be cleared before the apply';
+  }
+  root = function () {
+    return AEB.resolve(layer, [AEB.ROOT_VECTORS]).numProperties;
+  };
+  n0 = comp.numLayers;
+  g0 = root();
+  ctx.step = 'shape ' + item.id + ' preset';
+  AEB.resolve(layer, ipath).selected = true;
+  try {
+    layer.applyPreset(f);
+  } catch (e1) {
+    applyErr = AEB.errText(e1);
+  }
+  AEB.deselectAll(ctx, comp, info.token);
+  n1 = comp.numLayers;
+  g1 = root();
+  ctx.run.presets.push({ token: info.token, item: String(item.id), n0: n0, n1: n1, g0: g0, g1: g1, ms: AEB.now() - t0 });
+  if (n1 > n0) {
+    AEB.removeStrayLayers(ctx, comp, info.cIR, layer, n1 - n0);
+    why = 'nothing was selected at the apply: a new shape layer received the gradient (numLayers ' + n0 + ' -> ' + n1 + '; removed)';
+  } else if (g1 > g0) {
+    for (i = g1; i > g0; i--) {
+      AEB.resolve(layer, [AEB.ROOT_VECTORS, i]).remove();
+    }
+    why = 'only the layer was selected at the apply: a new group was appended to its contents (numProperties ' + g0 + ' -> ' + g1 + '; removed)';
+  } else if (applyErr !== null) {
+    why = 'applyPreset threw: ' + applyErr;
+  }
+  return why;
+};
+
+// The fallback of section 6.4 for one paint, run when its group is complete: the paint is disabled and a solid
+// paint of the first stop is appended to the same group.
+AEB.gradientFallback = function (ctx, layer, groupPath, fb, info) {
+  var item = fb.item, stroke = item.kind === 'gradientStroke', st = item.stops || {}, c0 = null, a0 = 1, i, added, idx, base, op, mpath;
+  var paintMn = stroke ? 'ADBE Vector Graphic - Stroke' : 'ADBE Vector Graphic - Fill';
+  var colorMn = stroke ? 'ADBE Vector Stroke Color' : 'ADBE Vector Fill Color', opacityMn = stroke ? 'ADBE Vector Stroke Opacity' : 'ADBE Vector Fill Opacity';
+  ctx.step = 'shape ' + item.id + ' fallback';
+  AEB.resolve(layer, fb.ipath).enabled = false;
+  for (i = 0; st.color && i < st.color.length; i++) {
+    if (c0 === null || st.color[i].pos < c0.pos) {
+      c0 = st.color[i];
+    }
+  }
+  for (i = 0, op = null; st.alpha && i < st.alpha.length; i++) {
+    if (op === null || st.alpha[i].pos < op.pos) {
+      op = st.alpha[i];
+    }
+  }
+  if (op !== null && typeof op.a === 'number') {
+    a0 = op.a;
+  }
+  added = AEB.resolve(layer, groupPath).addProperty(paintMn);
+  idx = added.propertyIndex;
+  added.name = String(item.name) + ' (first stop)';
+  base = groupPath.concat([idx]);
+  mpath = fb.mpath.slice(0, fb.mpath.length - 1).concat([paintMn + ':' + idx]);
+  AEB.writeAnimated(ctx, AEB.locator(layer, base.concat([colorMn])), { k: c0 && c0.rgb ? c0.rgb : [0.5, 0.5, 0.5] },
+    AEB.propInfo(info, mpath.concat([colorMn])));
+  op = AEB.staticOf(item.opacity);
+  AEB.writeAnimated(ctx, AEB.locator(layer, base.concat([opacityMn])), typeof op === 'number' ? { k: op * a0 } : item.opacity,
+    AEB.propInfo(info, mpath.concat([opacityMn])));
+  if (stroke) {
+    AEB.writeItemProps(ctx, layer, base, item, [['width', 'ADBE Vector Stroke Width'], ['cap', 'ADBE Vector Stroke Line Cap'],
+      ['miterLimit', 'ADBE Vector Stroke Miter Limit'], ['join', 'ADBE Vector Stroke Line Join']], info, mpath);
+  } else if (item.fillRule !== undefined) {
+    AEB.writeItemProps(ctx, layer, base, item, [['fillRule', 'ADBE Vector Fill Rule']], info, mpath);
+  }
+};
+
+// Records a failed preset: summary, warning, marker, and the fallback queued on the group frame.
+AEB.gradientFailed = function (ctx, item, info, why, frame, ipath, mpath) {
+  var rel = AEB.presetPath(ctx, item.preset) || ('presets/' + (item.preset || 'unknown') + '.ffx');
   ctx.run.summary.presetFailures++;
-  AEB.warn(ctx, 'preset', 'GRADIENT_PRESET_FAILED', info.layer,
-    'gradient ' + item.id + ' keeps the default stops: the preset protocol of section 6.6 is not run by this runtime; apply ' + file + ' by hand');
-  AEB.noteMarker(ctx, info.comp, info.fps, 'needs-human: apply ' + file + ' to ' + info.layer.name + ' / ' + item.name);
+  AEB.warn(ctx, 'preset', 'GRADIENT_PRESET_FAILED', info.layer, 'gradient ' + item.id + ' (' + item.name + '): ' + why +
+    '; the paint is disabled and a solid paint of its first stop stands in; apply ' + rel + ' by hand');
+  AEB.noteMarker(ctx, info.comp, info.fps, 'needs-human: apply ' + rel + ' to ' + info.layer.name + ' / ' + item.name +
+    ', enable it and delete ' + item.name + ' (first stop)');
+  frame.fallbacks.push({ item: item, ipath: ipath, mpath: mpath });
+};
+
+// A group frame is complete: run its queued gradient fallbacks (after the IR items, so their indexes hold).
+AEB.closeFrame = function (ctx, layer, fr, info) {
+  var i;
+  for (i = 0; i < fr.fallbacks.length; i++) {
+    try {
+      AEB.gradientFallback(ctx, layer, fr.path, fr.fallbacks[i], info);
+    } catch (e) {
+      AEB.warn(ctx, 'preset', 'GRADIENT_PRESET_FAILED', info.layer, 'the stand-in paint for ' + fr.fallbacks[i].item.id + ' failed: ' + AEB.errText(e));
+    }
+  }
+  fr.fallbacks = [];
 };
 
 AEB.buildContents = function (ctx, layer, L, info) {
-  var stack = [{ path: [AEB.ROOT_VECTORS], mpath: [AEB.ROOT_VECTORS], items: L.contents || [], i: 0 }];
-  var fr, item, spec, added, idx, ipath, mpath, xf;
+  var stack = [{ path: [AEB.ROOT_VECTORS], mpath: [AEB.ROOT_VECTORS], items: L.contents || [], i: 0, fallbacks: [] }];
+  var fr, item, spec, added, idx, ipath, mpath, xf, why;
   while (stack.length) {
     fr = stack[stack.length - 1];
     if (fr.i >= fr.items.length) {
+      AEB.closeFrame(ctx, layer, fr, info);
       stack.pop();
       continue;
     }
@@ -249,7 +416,16 @@ AEB.buildContents = function (ctx, layer, L, info) {
     added.name = String(item.name);
     ipath = fr.path.concat([idx]);
     mpath = fr.mpath.concat([spec.mn + ':' + idx]);
-    AEB.writeItemProps(ctx, layer, ipath, item, spec.props, info, mpath);
+    if (spec.gradient) {
+      AEB.writeItemProps(ctx, layer, ipath, item, spec.props, info, mpath, AEB.gradPre);
+      why = AEB.applyGradientPreset(ctx, layer, ipath, item, info);
+      if (why !== null) {
+        AEB.gradientFailed(ctx, item, info, why, fr, ipath, mpath);
+      }
+      AEB.writeItemProps(ctx, layer, ipath, item, spec.props, info, mpath, AEB.gradPost);
+    } else {
+      AEB.writeItemProps(ctx, layer, ipath, item, spec.props, info, mpath);
+    }
     if (spec.dashes && item.dashes && item.dashes.length) {
       AEB.writeDashes(ctx, layer, ipath, item, info, mpath);
     }
@@ -262,14 +438,11 @@ AEB.buildContents = function (ctx, layer, L, info) {
     if (item.kind === 'group' && item.blend && item.blend !== 'NORMAL') {
       AEB.writeItemProps(ctx, layer, ipath, item, [['blend', 'ADBE Vector Blend Mode', 'blend']], info, mpath);
     }
-    if (spec.gradient) {
-      AEB.gradientNote(ctx, item, info);
-    }
     if (item.enabled === false) {
       AEB.resolve(layer, ipath).enabled = false;
     }
     if (item.kind === 'group') {
-      stack.push({ path: ipath.concat([AEB.VECTORS]), mpath: mpath.concat([AEB.VECTORS]), items: item.items || [], i: 0 });
+      stack.push({ path: ipath.concat([AEB.VECTORS]), mpath: mpath.concat([AEB.VECTORS]), items: item.items || [], i: 0, fallbacks: [] });
     }
   }
 };

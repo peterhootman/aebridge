@@ -6,8 +6,10 @@ import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { BuildError, buildAe, bundleName, type BuildOptions } from '../build/index.ts';
 import type { AeirProject, ReportItem } from '../ir/index.ts';
+import { applyPlan, planIsolation } from '../plan/index.ts';
 import { type CommandContext, type CommandResult, flag, readJson, resolvePath, str } from './context.ts';
 import { CLI_CODES, CliError, item } from './report.ts';
+import { assetRootFor } from './files.ts';
 import { display } from './paths.ts';
 
 /** handoff/<name>-<nn> with nn the next free two-digit number under <cwd>/handoff. */
@@ -76,6 +78,11 @@ export function runBuildAe(ctx: CommandContext): CommandResult {
     throw new CliError(CLI_CODES.inputUnreadable, `${file} is not an aeir document; run aeb validate on it`);
   }
   const opts = buildOptions(ctx, doc);
+  // importers write Asset.path relative to the IR's folder (files.ts); older documents used the working directory
+  opts.assetRoot = assetRootFor(doc, file, ctx.io.cwd);
+  // the planner is passed in, not found by buildAe's createRequire probe: inside dist/aeb.cjs there is no src/plan
+  // folder beside the bundle, so the probe found nothing and every bundled build reported PLAN_SKIPPED
+  if (opts.planner === undefined) opts.planner = { planIsolation, applyPlan };
   try {
     const result = buildAe(doc, opts);
     const rel = (p: string): string => display(p, ctx.io.cwd);

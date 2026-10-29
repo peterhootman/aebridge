@@ -171,8 +171,33 @@
               "enum": [
                 "SRGB",
                 "DISPLAY_P3",
+                "LEGACY",
                 "UNKNOWN"
               ]
+            },
+            "renderBounds": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                },
+                "width": {
+                  "type": "number"
+                },
+                "height": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -620,6 +645,25 @@
               "items": {
                 "$ref": "#/$defs/BezierPath"
               }
+            },
+            "name": {
+              "type": "string"
+            },
+            "cornerClip": {
+              "type": "boolean",
+              "const": true
+            },
+            "geometryBaked": {
+              "type": "string",
+              "enum": [
+                "strokeGeometry",
+                "arc",
+                "polystar",
+                "line"
+              ]
+            },
+            "strokeWeight": {
+              "type": "number"
             },
             "unknownFields": {
               "$ref": "#/$defs/Record%3Cstring%2Cunknown%3E"
@@ -4140,6 +4184,9 @@
               "type": "number"
             },
             "boxSafetyPx": {
+              "type": "number"
+            },
+            "boxWidenPx": {
               "type": "number"
             }
           },

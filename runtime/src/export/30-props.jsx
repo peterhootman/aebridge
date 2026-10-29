@@ -12,6 +12,10 @@
 // TEXT_DOCUMENT as an object of TextDocument attributes (50-text), LAYER_INDEX as the referenced layer's
 // token, MASK_INDEX as the mask's name. ADBE Vector Grad Colors is NO_VALUE (measured p02): it is exported
 // with its keys' times only, and its stops are recovered from the saved .aep in Node.
+// Mask Atom attributes (maskMode, inverted, locked) are not properties, and ExportDoc's PropertyGroup has no field
+// for them yet (docs/dev-notes/phase1-requests-runtime.md asks for `attrs`). They are written as
+// `attrs: { maskMode, inverted, locked }` on the Mask Atom group only when the config sets groupAttrs: true, so a
+// default export stays inside the committed schema.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.X.TOP = {
@@ -82,12 +86,30 @@ AEB.X.keep = function (fr, p, separated) {
   return true;
 };
 
-AEB.X.group = function (p) {
+AEB.X.group = function (ctx, p) {
   var g = { mn: String(p.matchName), name: String(p.name), children: [] };
   try {
     g.enabled = p.enabled === true;
   } catch (e) {
     // groups without a switch
+  }
+  if (ctx.groupAttrs === true && g.mn === 'ADBE Mask Atom') {
+    g.attrs = {};
+    try {
+      g.attrs.maskMode = AEB.X.enumName('MaskMode', p.maskMode);
+    } catch (e1) {
+      // unreadable
+    }
+    try {
+      g.attrs.inverted = p.inverted === true;
+    } catch (e2) {
+      // unreadable
+    }
+    try {
+      g.attrs.locked = p.locked === true;
+    } catch (e3) {
+      // unreadable
+    }
   }
   return g;
 };
@@ -143,7 +165,7 @@ AEB.X.readProps = function (ctx, layer) {
         continue;
       }
     }
-    g = AEB.X.group(p);
+    g = AEB.X.group(ctx, p);
     root.children.push(g);
     stack.push({ src: p, out: g, i: 1, mode: mode, depth: 1 });
   }
@@ -165,7 +187,7 @@ AEB.X.readProps = function (ctx, layer) {
         ctx.notes.push('property tree of ' + layer.name + ' deeper than ' + max + '; truncated at ' + p.matchName);
         continue;
       }
-      g = AEB.X.group(p);
+      g = AEB.X.group(ctx, p);
       fr.out.children.push(g);
       stack.push({ src: p, out: g, i: 1, mode: fr.mode, depth: fr.depth + 1 });
     }
@@ -228,6 +250,9 @@ AEB.X.readProp = function (ctx, p, layer) {
       for (k = 1; k <= nk; k++) {
         out.keys.push({ t: p.keyTime(k), v: null });
       }
+    } else if (pvtName === 'NO_VALUE') {
+      // no readable value (Grad Colors, measured p02): written as null, the form 11.1 names (`stops: null`)
+      out.value = null;
     }
     return out;
   }

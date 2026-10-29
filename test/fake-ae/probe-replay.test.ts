@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { readAepBuffer } from '../../src/ae/rifx.ts';
+import { readAepBuffer, readGradients, walkRifx } from '../../src/ae/rifx.ts';
 import { FakeAe } from './host.ts';
 import { REPO } from './test-helpers.ts';
 import { normalizeVirtual, realToVirtual } from './vfs.ts';
@@ -40,6 +40,7 @@ const KNOWN: Record<string, [RegExp, string][]> = {
     [/\.convertExpression\./, 'Convert Expression to Keyframes (2639) needs expression evaluation, which the fake does not do'],
   ],
   p10_trackmatte: [],
+  p11_svg: [],
   p12_misc: [],
 };
 
@@ -91,4 +92,33 @@ test('the replays exercise the measured behaviors of 12.2 (stale references, pre
   assert.equal(p02['case_H2']?.['numLayers_after'], 3);
   const p12 = replay('p12_misc').got as Record<string, unknown>;
   assert.equal(((p12['b_dash_rows'] as Record<string, unknown>[])[3] as { set: string }).set.startsWith('ERR'), true);
+});
+
+test('p02: the stops applyPreset recorded from each probe .ffx are the Grad Colors blobs AE 26.5 saved, layer by layer', () => {
+  const { fake } = replay('p02_gradients');
+  const aep = fake._vfs.files().find((f) => f.path.endsWith('/p02_gradients.aep'));
+  assert.ok(aep);
+  const r4 = (x: number): number => Math.round(x * 1e4) / 1e4;
+  const norm = (color: { pos: number; mid: number; rgb: number[] }[], alpha: { pos: number; mid: number; a: number }[]): unknown => ({
+    color: color.map((c) => [r4(c.pos), r4(c.mid), ...c.rgb.map(r4)]),
+    alpha: alpha.map((a) => [r4(a.pos), r4(a.mid), r4(a.a)]),
+  });
+  const got = new Map<string, unknown[]>();
+  for (const g of readGradients(walkRifx(aep.data))) {
+    if (g.stops === null || g.layer === null) continue;
+    got.set(g.layer, [...(got.get(g.layer) ?? []), norm(g.stops.color, g.stops.alpha)]);
+  }
+  const want = JSON.parse(readFileSync(path.join(PROBES, 'results', 'p02_gradients.gradients.json'), 'utf8')) as {
+    layer: string; colorStops: { pos: number; mid: number; rgb: number[] }[]; alphaStops: { pos: number; mid: number; a: number }[];
+  }[];
+  assert.equal(want.length, 23);
+  const missing: string[] = [];
+  for (const w of want) {
+    const list = got.get(w.layer) ?? [];
+    const exp = norm(w.colorStops, w.alphaStops);
+    if (!list.some((x) => JSON.stringify(x) === JSON.stringify(exp))) missing.push(`${w.layer}: AE ${JSON.stringify(exp)}, fake ${JSON.stringify(list)}`);
+  }
+  assert.deepEqual(missing, []);
+  // and nothing beyond what AE wrote: F0's placeholder stream and every untouched default stay unserialized
+  assert.equal([...got.values()].reduce((n, l) => n + l.length, 0), want.length);
 });

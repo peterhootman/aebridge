@@ -5,17 +5,25 @@
 // reads back as a float32 (29.97 reads 29.9700012207031, p04); a new project's workingSpace reads "None" and
 // linearizeWorkingSpace false (p12); app.project.save(File) works with the write preference off (p01);
 // comp.saveFrameToPng writes asynchronously, File.exists false right after the call and true a few hundred ms
-// later (p01), 8 and 16 bpc exact and 32 bpc far too dark (p12).
+// later (p01), 8 and 16 bpc exact and 32 bpc far too dark (p12). Imports (p11): ImportOptions defaults to FOOTAGE; an
+// SVG imports as a 200 x 120 still FileSource footage item whose alphaMode reads 5412 (STRAIGHT), or with
+// COMP_CROPPED_LAYERS importFile returns null and adds one Composition named after the file (" 2" when that name is
+// taken) holding one ShapeLayer of the same name, the SVG converted to shapes. PNG footage takes its size and alpha
+// channel from the file header (media.ts). Likely (not measured): a null layer's source is a 100 x 100 white solid
+// filed like every new solid in a root "Solids" folder; a composition can not be added inside itself or inside any
+// composition it contains.
 import { deflateSync } from 'node:zlib';
 import { ApiObject } from '../api.ts';
 import type { FakeAe } from '../host.ts';
 import { aeError, paramError } from '../types.ts';
-import { AlphaMode, enumName } from './enums.ts';
+import { AlphaMode, enumName, ImportAsType } from './enums.ts';
 import { FileApi, resolveScriptPath } from './files.ts';
 import { AVLayerApi, CameraLayerApi, LayerApi, LightLayerApi, ShapeLayerApi, TextLayerApi } from './layers.ts';
-import { buildProp, GroupNode, handleFor, PropNode, type Owner, type PropertyBaseApi } from './props.ts';
+import { fileKindOf, importTypesFor, pngInfo, svgShapes, svgSize, type SvgShapes } from './media.ts';
+import { addPropertyTo, buildProp, GroupNode, handleFor, PropNode, type Owner, type PropertyBaseApi } from './props.ts';
 import { defaultTextState, type TextState } from './text.ts';
 import { TextDocumentApi } from './text.ts';
+import { ImportOptionsApi, ShapeApi } from './values.ts';
 import { MATCHNAMES } from '../../../src/ae/matchnames.ts';
 
 export abstract class ItemApi extends ApiObject {
@@ -176,6 +184,7 @@ export class ItemCollectionApi extends ApiObject {
 abstract class SourceApi extends ApiObject {
   _alpha = 'STRAIGHT';
   _still: boolean;
+  _hasAlpha = true;
   constructor(host: FakeAe, still: boolean) {
     super(host);
     this._still = still;
@@ -195,7 +204,7 @@ abstract class SourceApi extends ApiObject {
     return this._still;
   }
   get hasAlpha(): boolean {
-    return true;
+    return this._hasAlpha;
   }
   get invertAlpha(): boolean {
     return false;
@@ -234,9 +243,13 @@ export class SolidSourceApi extends SourceApi {
 
 export class FileSourceApi extends SourceApi {
   readonly _vpath: string;
-  constructor(host: FakeAe, vpath: string, still: boolean) {
+  constructor(host: FakeAe, vpath: string, still: boolean, hasAlpha = true) {
     super(host, still);
     this._vpath = vpath;
+    this._hasAlpha = hasAlpha;
+    // what a still reads before the script sets it: STRAIGHT with an alpha channel (5412 measured on an SVG, p11),
+    // IGNORE without one (likely)
+    this._alpha = hasAlpha ? 'STRAIGHT' : 'IGNORE';
   }
   _className(): string {
     return 'FileSource';
@@ -608,8 +621,12 @@ export class LayerCollectionApi extends ApiObject {
     l._label = 8;
     return this._insert(l) as ShapeLayerApi;
   }
+  /** Likely (not measured): the null's source is a 100 x 100 white solid named like the layer, filed in "Solids". */
   addNull(duration?: unknown): AVLayerApi {
-    const l = new AVLayerApi(this._host, this._comp, 'null', this._freeName('Null'), this._dur(duration), null, [100, 100]);
+    const name = this._freeName('Null');
+    const item = this._comp._project._solidItem(name, [1, 1, 1], 100, 100);
+    const l = new AVLayerApi(this._host, this._comp, 'null', name, this._dur(duration), item, [100, 100]);
+    this._host._trap('null-solid-source', `item#${item._id}`, `the null's source is the solid ${name} in the Solids folder`);
     return this._insert(l) as AVLayerApi;
   }
   addSolid(color: unknown, name: unknown, width: unknown, height: unknown, _pixelAspect: unknown, duration?: unknown): AVLayerApi {
@@ -622,16 +639,25 @@ export class LayerCollectionApi extends ApiObject {
     const l = new AVLayerApi(this._host, this._comp, 'solid', String(name), this._dur(duration), item, [w, h]);
     return this._insert(l) as AVLayerApi;
   }
+  /**
+   * A precomp layer spans its composition (the duration argument applies to still footage only, scripting guide); a
+   * composition is refused inside itself or inside any composition it already contains (likely: AE refuses circular
+   * nesting, the wording is not measured). Still footage takes the duration argument, else the comp's duration.
+   */
   add(item: unknown, duration?: unknown): AVLayerApi {
     if (item instanceof CompItemApi) {
-      if (item === this._comp) throw paramError('add', 1, 'A composition can not contain itself.');
-      const l = new AVLayerApi(this._host, this._comp, 'precomp', item._name, this._dur(duration ?? item._duration), item, [item._width, item._height]);
+      if (item === this._comp) throw paramError('add', 1, 'A composition can not contain itself.', 'precomp-cycle');
+      if (compReaches(item, this._comp)) {
+        throw aeError(`Can not add ${LQQ(item._name)} to ${LQQ(this._comp._name)}: it already contains that composition (circular nesting).`, 'precomp-cycle');
+      }
+      const l = new AVLayerApi(this._host, this._comp, 'precomp', item._name, item._duration, item, [item._width, item._height]);
       l._collapse = false;
       return this._insert(l) as AVLayerApi;
     }
     if (item instanceof FootageItemApi) {
       const kind = item._source instanceof SolidSourceApi ? 'solid' : 'footage';
-      const l = new AVLayerApi(this._host, this._comp, kind, item._name, this._dur(duration), item, [item._width, item._height]);
+      const d = item._isStill ? this._dur(duration) : item._duration;
+      const l = new AVLayerApi(this._host, this._comp, kind, item._name, d, item, [item._width, item._height]);
       return this._insert(l) as AVLayerApi;
     }
     throw paramError('add', 1, 'Value is not an AVItem.');
@@ -977,26 +1003,72 @@ export class ProjectApi extends ApiObject {
     this._host._closeProject(this);
     return true;
   }
-  importFile(opts: unknown): FootageItemApi {
-    const file = (opts as { _file?: unknown } | null)?._file;
+  importFile(opts: unknown): FootageItemApi | null {
+    if (!(opts instanceof ImportOptionsApi)) throw paramError('importFile', 1, 'Value is not an ImportOptions object.');
+    const file = opts._file;
     if (!(file instanceof FileApi)) throw paramError('importFile', 1, 'ImportOptions.file is not a File.');
     const data = this._host._vfs.readFile(file._vpath);
     if (data === null) throw aeError(`Unable to import file ${LQQ(file.displayName)}: the file does not exist.`);
+    const kind = fileKindOf(file._vpath);
+    const as = enumName(ImportAsType, opts._importAs) ?? 'FOOTAGE';
+    if (!importTypesFor(kind).includes(as)) throw aeError(`ImportOptions: the file can not be imported as ${as}.`, 'import-as-refused');
+    if (as === 'COMP_CROPPED_LAYERS') return this._importAsShapeComp(file, data);
+    if (as === 'PROJECT') {
+      this._host._unmodeled('Project', 'importFile(PROJECT)');
+      throw aeError(`The fake does not import projects (${LQQ(file.displayName)}).`);
+    }
     let w = 100;
     let h = 100;
-    if (data.length > 24 && data.toString('latin1', 1, 4) === 'PNG') {
-      w = data.readUInt32BE(16);
-      h = data.readUInt32BE(20);
-    } else {
-      const m = /<svg[^>]*\bwidth="([\d.]+)[^"]*"[^>]*\bheight="([\d.]+)/.exec(data.toString('utf8'));
-      if (m) {
-        w = Math.round(Number(m[1]));
-        h = Math.round(Number(m[2]));
-      }
+    let hasAlpha = true;
+    if (kind === 'raster') {
+      const png = pngInfo(data);
+      if (png) {
+        w = png.width;
+        h = png.height;
+        hasAlpha = png.hasAlpha;
+        this._host._trap('footage-from-header', `project`, `${file.displayName}: ${w} x ${h}, ${hasAlpha ? 'alpha, STRAIGHT' : 'no alpha, IGNORE'}`);
+      } else if (/\.png$/i.test(file._vpath)) {
+        throw aeError(`Unable to import file ${LQQ(file.displayName)}: the file is damaged or is not a PNG.`);
+      } else this._host._unmodeled('importFile', `raster header of ${fileKindOf(file._vpath)} ${/\.([^.]+)$/.exec(file._vpath)?.[1] ?? ''}`);
+    } else if (kind === 'vector') {
+      const size = /\.svg$/i.test(file._vpath) ? svgSize(data.toString('utf8')) : null;
+      if (size) [w, h] = size;
+      else this._host._unmodeled('importFile', 'size of a vector file other than SVG');
     }
-    const f = new FootageItemApi(this._host, this, file.displayName, new FileSourceApi(this._host, file._vpath, true), w, h, 0, 0);
+    const f = new FootageItemApi(this._host, this, file.displayName, new FileSourceApi(this._host, file._vpath, true, hasAlpha), w, h, 0, 0);
     this._items.push(f);
     return f;
+  }
+  /** The first free '<name>', '<name> 2', '<name> 3' among the project's item names (p11: 'test.svg 2'). */
+  _freeItemName(base: string): string {
+    const taken = new Set(this._items.map((i) => i._name));
+    if (!taken.has(base)) return base;
+    for (let n = 2; ; n++) if (!taken.has(`${base} ${n}`)) return `${base} ${n}`;
+  }
+  /**
+   * COMP_CROPPED_LAYERS (measured p11): importFile returns null, adds no footage item, and adds one Composition at the
+   * file's size holding one ShapeLayer with the same name, the SVG converted to shapes. The comp's frame rate and
+   * duration are not measured (30 fps, 5 s here); the layer's anchor is the comp centre so the shapes sit where the
+   * SVG draws them.
+   */
+  _importAsShapeComp(file: FileApi, data: Buffer): null {
+    if (!/\.svg$/i.test(file._vpath)) {
+      this._host._unmodeled('importFile', 'COMP_CROPPED_LAYERS of a vector file other than SVG');
+      throw aeError(`The fake converts only SVG files to shape layers (${LQQ(file.displayName)}).`);
+    }
+    const text = data.toString('utf8');
+    const [w, h] = svgSize(text) ?? [100, 100];
+    const name = this._freeItemName(file.displayName);
+    const comp = new CompItemApi(this._host, this, name, Math.max(4, w), Math.max(4, h), 1, 5, 30);
+    this._items.push(comp);
+    const layer = new ShapeLayerApi(this._host, comp, 'shape', name, comp._duration, null, [comp._width, comp._height]);
+    layer._label = 8;
+    layer._buildTop();
+    comp._layers.push(layer);
+    setAnchorAndPosition(layer, [comp._width / 2, comp._height / 2], [comp._width / 2, comp._height / 2]);
+    fillFromSvg(this._host, layer, svgShapes(text));
+    this._host._trap('import-comp-cropped-null', 'project', `importFile returned null and added the comp ${name} with one shape layer`);
+    return null;
   }
   importPlaceholder(name: unknown, w: unknown, h: unknown, fr: unknown, d: unknown): FootageItemApi {
     const f = new FootageItemApi(this._host, this, String(name), new PlaceholderSourceApi(this._host, false), Number(w), Number(h), Number(d), Number(fr));
@@ -1016,6 +1088,93 @@ export class ProjectApi extends ApiObject {
 }
 
 const LQQ = (s: string): string => `“${s}”`;
+
+/** True when `from` contains `target` at any depth through its precomp layers (iterative). */
+function compReaches(from: CompItemApi, target: CompItemApi): boolean {
+  const seen = new Set<CompItemApi>();
+  const stack: CompItemApi[] = [from];
+  while (stack.length > 0) {
+    const c = stack.pop() as CompItemApi;
+    if (c === target) return true;
+    if (seen.has(c)) continue;
+    seen.add(c);
+    for (const l of c._layers) if (l instanceof AVLayerApi && l._source instanceof CompItemApi && !l._removed) stack.push(l._source);
+  }
+  return false;
+}
+
+/** Sets a layer's static anchor (layer space) and position (comp space). */
+function setAnchorAndPosition(layer: LayerApi, anchor: [number, number], position: [number, number]): void {
+  const t = layer._transform();
+  (t.prop('ADBE Anchor Point') as PropNode).value = [anchor[0], anchor[1], 0];
+  (t.prop('ADBE Position') as PropNode).value = [position[0], position[1], 0];
+}
+
+/**
+ * Builds the SVG's elements into a shape layer the way AE converts them (measured p11): one flat 'Group N' per
+ * drawable element in document order holding its Path(s), then a Stroke when the element strokes, then a Fill when it
+ * fills; groups and ids are not kept. What the reader ignores (transforms, rounded rect corners, paint servers) is
+ * listed as unmodeled.
+ */
+export function fillFromSvg(host: FakeAe, layer: LayerApi, shapes: SvgShapes): void {
+  const root = layer._root.group('ADBE Root Vectors Group');
+  if (!root) return;
+  for (const el of shapes.elements) {
+    const g = addPropertyTo(host, root, 'ADBE Vector Group') as GroupNode;
+    const contents = g.group('ADBE Vectors Group') as GroupNode;
+    for (const p of el.paths) {
+      const pg = addPropertyTo(host, contents, 'ADBE Vector Shape - Group') as GroupNode;
+      const s = new ShapeApi(host);
+      s._vertices = p.v.map((x) => [x[0], x[1]]);
+      s._inTangents = p.i.map((x) => [x[0], x[1]]);
+      s._outTangents = p.o.map((x) => [x[0], x[1]]);
+      s._closed = p.closed;
+      (pg.prop('ADBE Vector Shape') as PropNode).value = s;
+    }
+    if (el.stroke) {
+      const st = addPropertyTo(host, contents, 'ADBE Vector Graphic - Stroke') as GroupNode;
+      (st.prop('ADBE Vector Stroke Color') as PropNode).value = [...el.stroke.color, 1];
+      (st.prop('ADBE Vector Stroke Width') as PropNode).value = el.stroke.width;
+    }
+    if (el.fill) {
+      const f = addPropertyTo(host, contents, 'ADBE Vector Graphic - Fill') as GroupNode;
+      (f.prop('ADBE Vector Fill Color') as PropNode).value = [...el.fill, 1];
+      if (el.fillRule === 'evenodd') (f.prop('ADBE Vector Fill Rule') as PropNode).value = 2;
+    }
+  }
+  for (const what of shapes.ignored) host._unmodeled('SVG import', what);
+}
+
+/**
+ * "Create Shapes from Vector Layer" (3973, measured p11 with AE in the background): for a selected footage layer whose
+ * source is an SVG, a new ShapeLayer '<file name without extension> Outlines' appears directly above it with the SVG's
+ * elements as flat groups, and the footage layer's video is switched off. Its transform copies the footage layer's
+ * anchor and position (not measured; it makes the shapes sit on the footage). Returns false for any other layer.
+ */
+export function createShapesFromVectorLayer(host: FakeAe, comp: CompItemApi, layer: LayerApi): boolean {
+  if (!(layer instanceof AVLayerApi) || layer._kind !== 'footage') return false;
+  const src = layer._source instanceof FootageItemApi ? layer._source._source : null;
+  if (!(src instanceof FileSourceApi) || !/\.svg$/i.test(src._vpath)) return false;
+  const data = host._vfs.readFile(src._vpath);
+  if (data === null) return false;
+  const name = `${layer.name.replace(/\.[^.]*$/, '')} Outlines`;
+  const sl = new ShapeLayerApi(host, comp, 'shape', name, layer._outPoint, null, [comp._width, comp._height]);
+  sl._label = 8;
+  sl._inPoint = layer._inPoint;
+  sl._buildTop();
+  comp._layers.splice(comp._layers.indexOf(layer), 0, sl);
+  const from = layer._transform();
+  const to = sl._transform();
+  for (const mn of ['ADBE Anchor Point', 'ADBE Position', 'ADBE Scale', 'ADBE Rotate Z', 'ADBE Opacity']) {
+    const a = from.prop(mn) as PropNode | undefined;
+    const b = to.prop(mn) as PropNode | undefined;
+    if (a && b && a.keys.length === 0) b.value = Array.isArray(a.value) ? [...(a.value as number[])] : a.value;
+  }
+  fillFromSvg(host, sl, svgShapes(data.toString('utf8')));
+  layer._enabled = false;
+  host._trap('shapes-from-vector-layer', layer._path(), `${name} added above with ${(sl._root.group('ADBE Root Vectors Group') as GroupNode).children.length} groups; the footage layer was switched off`);
+  return true;
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // A minimal PNG writer for saveFrameToPng (the fake does not render; the frame is the comp background color).

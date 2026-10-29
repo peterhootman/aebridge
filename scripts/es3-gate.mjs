@@ -17,8 +17,9 @@
 import { parse, tokenizer } from 'acorn';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 // probes/ is not gated by default: the probe scripts are research artifacts that already ran on AE 26.5
 // (they mention JSON and Object.keys inside strings); pass `probes` explicitly to check them.
@@ -40,11 +41,32 @@ function* walk(dir) {
 }
 
 const files = [];
+const missing = [];
+// lib-ness is decided relative to the gated target (the folder passed, or the file's own folder), never by a folder named
+// lib above it: a clone under ~/lib/ must not exempt every file from the console and JSON guards
+const gatedRoot = new Map();
 for (const t of targets) {
   const p = path.resolve(root, t);
   try {
-    if (statSync(p).isDirectory()) files.push(...walk(p)); else files.push(p);
-  } catch { /* missing target is fine before the module exists */ }
+    if (statSync(p).isDirectory()) {
+      for (const f of walk(p)) {
+        files.push(f);
+        gatedRoot.set(f, p);
+      }
+    } else {
+      files.push(p);
+      gatedRoot.set(p, path.dirname(p));
+    }
+  } catch { missing.push(t); }
+}
+// a wrong root (a file URL read as a path on Windows) or a missing runtime must never pass as '0 files, 0 problems'
+if (!args.length && missing.includes('runtime')) {
+  console.error(`es3-gate: the default target runtime/ is missing under ${root}`);
+  process.exit(1);
+}
+if (files.length === 0) {
+  console.error(`es3-gate: no .jsx file found under ${targets.join(', ')} (root ${root}); nothing was checked`);
+  process.exit(1);
 }
 
 let failures = 0;
@@ -60,7 +82,8 @@ for (const file of files) {
   if (/\\u202[89]/i.test(text)) report(file, 'escaped U+2028/U+2029 is a line terminator in ExtendScript');
   const lines = text.split('\n');
   lines.forEach((l, i) => { if (l.length > 2000) report(file, `line ${i + 1} is ${l.length} characters (limit 2000)`); });
-  const isLib = /[\\/]lib[\\/]/.test(file);
+  const relDirs = path.relative(gatedRoot.get(file) ?? root, file).split(/[\\/]/).slice(0, -1);
+  const isLib = !relDirs.includes('..') && relDirs.includes('lib');
   if (!isLib) {
     // String.prototype.indexOf is ES3, so indexOf is not in this list; Array.prototype.indexOf must come from the shim.
     for (const re of [/\bJSON\s*\./, /\bObject\s*\.\s*keys\b/, /\.\s*(map|forEach|filter|reduce|some|every)\s*\(/, /\bconsole\b/]) {

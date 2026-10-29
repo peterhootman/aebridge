@@ -2,8 +2,8 @@
 //
 // aeb evidence ingest is readEvidence from src/ae/evidence.ts (the ingestEvidence contract of ARCHITECTURE.md
 // section 4 with its detail): run.json from the file or the folder channel, frames, the manifest and the
-// expected tree; it writes EVIDENCE/summary.md. The frame comparison against the preview is a hook that
-// src/render fills in Phase 1.
+// expected tree; it writes EVIDENCE/summary.md. The frame comparison against the preview runs through the
+// compareFrames hook, which src/cli/render.ts fills with render.compare.
 //
 // aeb ae ingest reads what the exporter left: a saved .aep whose project folders carry the folder channel of
 // section 6.8 (reassembled through src/ae/rifx.ts; payloads above runtime.evidenceMaxBytes are split across
@@ -18,6 +18,7 @@ import type { ExportDoc, ReportItem } from '../ir/index.ts';
 import { type CommandContext, type CommandResult, numberFlag, resolvePath, str } from './context.ts';
 import { CLI_CODES, CliError, item } from './report.ts';
 import { display } from './paths.ts';
+import { evidenceCompareHook, previewDirFor } from './render.ts';
 
 /** A payload that is not JSON or not the expected shape: the code src/ae/evidence.ts uses for run.json too. */
 export const EVIDENCE_JSON_INVALID = 'EVIDENCE_JSON_INVALID';
@@ -73,23 +74,37 @@ function rifxItem(err: unknown, stage: string, file: string): ReportItem {
   throw err;
 }
 
-/** aeb evidence ingest <bundle-dir> [--preview dir] [--timeout s]. */
-export function runEvidenceIngest(ctx: CommandContext): CommandResult {
+/**
+ * aeb evidence ingest <bundle-dir> [--preview dir] [--figma png [--compare-frame n|last]] [--timeout s]. With a preview
+ * folder (--preview, ./preview or preview/<bundle name> holding frames from aeb render) every AE evidence frame is
+ * compared with the preview frame of the same number through render.compare (EVIDENCE/compare-<n>/compare.json); with
+ * --figma the chosen AE frame is also compared with the Figma export (EVIDENCE/verify-figma/compare.json), the link
+ * that checks what the preview cannot show. EVIDENCE/compare-index.json lists every compare.
+ */
+export async function runEvidenceIngest(ctx: CommandContext): Promise<CommandResult> {
   const dir = resolvePath(ctx, ctx.positionals[0] as string);
   if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new CliError(CLI_CODES.inputUnreadable, `${dir} is not a bundle directory`);
   const opts: EvidenceOptions = { frameWaitMs: numberFlag(ctx, 'timeout', 30) * 1000 };
-  const preview = str(ctx, 'preview');
-  if (preview !== undefined) opts.preview = resolvePath(ctx, preview);
+  const preview = previewDirFor(ctx);
+  const figmaArg = str(ctx, 'figma');
+  const cf = str(ctx, 'compare-frame');
+  if (cf !== undefined && cf !== 'last' && !/^\d+$/.test(cf)) throw new CliError(CLI_CODES.usage, `--compare-frame expects a frame number or last, got ${JSON.stringify(cf)}`);
+  if (cf !== undefined && figmaArg === undefined) throw new CliError(CLI_CODES.usage, '--compare-frame names the AE frame compared with --figma; pass --figma <png>');
+  const figma = figmaArg !== undefined ? { file: resolvePath(ctx, figmaArg), ...(cf !== undefined ? { frame: cf === 'last' ? ('last' as const) : Number(cf) } : {}) } : undefined;
+  if (figma && !existsSync(figma.file)) throw new CliError(CLI_CODES.inputUnreadable, `${display(figma.file, ctx.io.cwd)} does not exist`);
+  if (preview !== null) opts.preview = preview;
+  if (preview !== null || figma) opts.compareFrames = await evidenceCompareHook(preview, ctx.spec.stage, figma ? { figma } : {});
   const res = readEvidence(dir, opts);
   const lines: string[] = [];
   if (res.summaryFile) lines.push(`summary: ${display(res.summaryFile, ctx.io.cwd)}`);
   for (const i of res.items) if (i.level !== 'info') lines.push(`${i.level} ${i.code}${i.at ? ` ${i.at}` : ''}: ${i.message}`);
+  const frames = res.frames.filter((f) => f.exists).length;
   return {
     items: res.items,
     payload: res.items,
     text: lines.join('\n'),
     reportDir: existsSync(res.evidenceDir) ? res.evidenceDir : res.bundleDir,
-    degraded: res.run && res.frames.length > 0 ? ['frame compare against the preview (src/render, Phase 1)'] : [],
+    degraded: res.run && frames > 0 && preview === null ? [`frame compare against the preview (no preview folder: aeb render <ir> -o preview/<name> --frames <n> first, or pass --preview dir)${figma ? '' : '; no --figma export either'}`] : [],
   };
 }
 

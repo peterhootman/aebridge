@@ -318,6 +318,24 @@ test('expressions are dropped unless allowed from a motion or ae source', () => 
   assert.ok(!readFileSync(path.join(d.out, 'phase0.data.01.jsx'), 'latin1').includes('callSystem'));
 });
 
+test('an extra-tree RawProperty expression gets the same source gate and globals check as a typed track', () => {
+  for (const kind of ['figma', 'motion', 'ae'] as const) {
+    const doc = phase0();
+    if (kind === 'motion') doc.meta.source = { kind: 'motion', script: 'motion/phase0.ts', base: 'fig' };
+    if (kind === 'ae') doc.meta.source = { kind: 'ae', appVersion: '26.5x89', exportedAt: '2026-10-28T00:00:00Z' };
+    const card = doc.comps[0]?.layers.find((l) => l.id === 'fig:1:3') as ShapeLayer;
+    card.extra = [{ mn: 'ADBE Effect Parade', children: [{ mn: 'ADBE Slider Control', children: [{ mn: 'ADBE Slider Control-0001', type: 'OneD', value: 5, expression: 'system.callSystem("touch /tmp/pwned")' }] }] }];
+    const d = dirs();
+    const r = buildAe(doc, { out: d.out, stateDir: d.state, buildId: BUILD_ID, runtimeDir: fakeRuntime(), allowExpressions: true });
+    const dropped = r.report.filter((i) => i.code === 'EXPRESSION_DROPPED');
+    assert.equal(dropped.length, 1, `${kind}: ${JSON.stringify(r.report.map((i) => i.code))}`);
+    assert.match(dropped[0]?.message ?? '', kind === 'figma' ? /motion or ae source/ : /system/);
+    const data = readdirSync(d.out).filter((f) => /\.data\.\d+\.jsx$/.test(f)).map((f) => readFileSync(path.join(d.out, f), 'latin1')).join('');
+    assert.ok(data.includes('ADBE Slider Control-0001'), `${kind}: the extra tree itself is built`);
+    assert.ok(!data.includes('callSystem'), `${kind}: the expression reached the bundle`);
+  }
+});
+
 test('hostile names survive: gate words, HTML closers and line separators never break the bundle', () => {
   const doc = phase0();
   const layers = doc.comps[0]?.layers ?? [];
@@ -369,7 +387,7 @@ test('a missing runtime is refused before writing, the injected planner runs wit
     (e: unknown) => e instanceof BuildError && e.code === 'RUNTIME_MISSING' && /aeb-export\.jsx/.test(e.message),
   );
   const ok = dirs();
-  const r = buildAe(phase0(), { out: ok.out, stateDir: ok.state, buildId: BUILD_ID, runtimeDir: fakeRuntime() });
+  const r = buildAe(phase0(), { out: ok.out, stateDir: ok.state, buildId: BUILD_ID, runtimeDir: fakeRuntime(), planner: null });
   assert.ok(r.report.some((i) => i.code === 'PLAN_SKIPPED' && i.level === 'warn'));
   assert.equal(es3Gate(ok.out).status, 0);
   assert.ok(existsSync(path.join(ok.out, 'EVIDENCE', 'README.txt')), 'EVIDENCE/ carries a placeholder so it survives transport');
@@ -381,15 +399,45 @@ test('a missing runtime is refused before writing, the injected planner runs wit
   assert.ok(!text.includes(tmpdir()) && !text.includes(ROOT), 'manifest.json holds no absolute builder path');
   assert.equal(mj['probeResults'], 'probes/results/26.5-mac');
 
-  // at stage build only ctOff is applied; any other kind is refused with BUILD_PLAN_DRIFT
-  const drifting = {
-    planIsolation: (): PlanDecision[] => [{ id: 'p1', target: 'fig:1:2', reason: 'CLIP_PRECOMP', kind: 'clipPrecomp', params: {} } as unknown as PlanDecision],
-    applyPlan: (doc: AeirProject): AeirProject => doc,
-  };
+  // every known PlanDecision kind is applied through the planner's applyPlan; an unknown kind, or a two-phase decision
+  // whose asset was never made, is BUILD_PLAN_DRIFT; an applyPlan that throws is PLAN_APPLY_FAILED
+  const decide = (d: Record<string, unknown>): PlanDecision => ({ id: 'p1', target: 'fig:1:3', reason: 'CLIP_PRECOMP', params: {}, ...d }) as unknown as PlanDecision;
+  const plannerOf = (d: PlanDecision, apply?: (doc: AeirProject) => AeirProject): { planIsolation: () => PlanDecision[]; applyPlan: (doc: AeirProject) => AeirProject } => ({
+    planIsolation: (): PlanDecision[] => [d],
+    applyPlan: apply ?? ((doc: AeirProject): AeirProject => doc),
+  });
   assert.throws(
-    () => buildAe(phase0(), { out: dirs().out, buildId: BUILD_ID, runtimeDir: fakeRuntime(), planner: drifting }),
-    (e: unknown) => e instanceof BuildError && e.code === 'BUILD_PLAN_DRIFT' && /clipPrecomp/.test(e.message),
+    () => buildAe(phase0(), { out: dirs().out, buildId: BUILD_ID, runtimeDir: fakeRuntime(), planner: plannerOf(decide({ kind: 'teleport' })) }),
+    (e: unknown) => e instanceof BuildError && e.code === 'BUILD_PLAN_DRIFT' && /teleport/.test(e.message),
   );
+  assert.throws(
+    () => buildAe(phase0(), { out: dirs().out, buildId: BUILD_ID, runtimeDir: fakeRuntime(), planner: plannerOf(decide({ kind: 'rasterize', params: { paint: null, path: [], size: [1, 1], scale: 1 } })) }),
+    (e: unknown) => e instanceof BuildError && e.code === 'BUILD_PLAN_DRIFT' && e.report.some((i) => /assetId/.test(i.message)),
+  );
+  assert.throws(
+    () =>
+      buildAe(phase0(), {
+        out: dirs().out,
+        buildId: BUILD_ID,
+        runtimeDir: fakeRuntime(),
+        planner: plannerOf(decide({ kind: 'guide' }), () => {
+          throw new Error('guide target is not a group');
+        }),
+      }),
+    (e: unknown) => e instanceof BuildError && e.code === 'PLAN_APPLY_FAILED' && /not a group/.test(e.message),
+  );
+  const appliedKinds: string[] = [];
+  const known = plannerOf(decide({ kind: 'clipPrecomp' }), (doc: AeirProject): AeirProject => {
+    const out = structuredClone(doc);
+    out.report.push({ level: 'info', code: 'CLIP_PRECOMP', stage: 'plan', message: 'clip precomp made' });
+    appliedKinds.push('clipPrecomp');
+    return out;
+  });
+  const kd = dirs();
+  const rk = buildAe(phase0(), { out: kd.out, stateDir: kd.state, buildId: BUILD_ID, runtimeDir: fakeRuntime(), planner: known });
+  assert.deepEqual(appliedKinds, ['clipPrecomp']);
+  assert.ok(rk.report.some((i) => i.code === 'PLAN_APPLIED' && /1 clipPrecomp/.test(i.message)));
+  assert.ok(rk.report.some((i) => i.code === 'CLIP_PRECOMP' && i.stage === 'plan'), 'the planner report lines reach the build report');
 
   const seen: PlanOptions[] = [];
   const planner = {
@@ -437,4 +485,33 @@ test('findRuntimeDir skips a runtime folder without lib/ (dist/runtime beside th
     if (saved === undefined) delete process.env['AEB_RUNTIME_DIR'];
     else process.env['AEB_RUNTIME_DIR'] = saved;
   }
+});
+
+test('a value outside the AE range (a negative stroke width) is refused at build with IR_VALUE_RANGE, not left to fail in AE', () => {
+  const doc = phase0();
+  const card = doc.comps[0]?.layers.find((l) => l.id === 'fig:1:3') as ShapeLayer;
+  const stack: unknown[] = [card.contents];
+  let set = false;
+  while (stack.length && !set) {
+    const n = stack.pop();
+    if (Array.isArray(n)) stack.push(...n);
+    else if (n && typeof n === 'object') {
+      const o = n as Record<string, unknown>;
+      if (o['kind'] === 'stroke' && o['width']) {
+        o['width'] = { k: -5 };
+        set = true;
+      } else stack.push(...Object.values(o));
+    }
+  }
+  if (!set) {
+    const g = card.contents[0] as unknown as { items: unknown[] };
+    g.items.push({ kind: 'stroke', id: 'x#stroke', name: 'Stroke 1', enabled: true, color: { k: [0, 0, 0] }, opacity: { k: 100 }, width: { k: -5 }, lineCap: 1, lineJoin: 1, miterLimit: 4 });
+  }
+  const d = dirs();
+  assert.throws(() => buildAe(doc, { out: d.out, stateDir: d.state, buildId: BUILD_ID, runtimeDir: fakeRuntime() }), (e: unknown) => {
+    assert.ok(e instanceof BuildError);
+    assert.equal(e.code, 'IR_VALUE_RANGE');
+    assert.match(e.message, /ADBE Vector Stroke Width = -5/);
+    return true;
+  });
 });

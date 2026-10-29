@@ -3,7 +3,11 @@
 // path (indexed children by propertyIndex, the form src/ae/typed-map.ts reads) and named by their typed-map
 // pointer in the report; values are compared under the 11.3 readback tolerances. The expected document lists
 // only what the build wrote, so every expected leaf must be present and equal while the export may carry more
-// (the full tree, extra ae-block flags, layer ids AE assigned).
+// (the full tree, extra ae-block flags, layer ids AE assigned). Two Phase 1 rules: comp markers the runtime adds on
+// its own (a comment starting with `needs-human:` or `AEB FAILED AT`, sections 6.4 and 10.17) are notes, not build
+// output, and are left out unless expected lists the same comment; and text documents compare their styled runs per
+// character (font, size, fill, tracking with the document's own style filled in), because the exporter writes a run
+// at every style boundary while expected keeps the IR's sparse overrides (11.1).
 import { lookup } from '../../src/ae/matchnames.ts';
 import { fromMatchPath } from '../../src/ae/typed-map.ts';
 import type { ExportDoc, PropertyGroup, RawProperty } from '../../src/ir/types.ts';
@@ -91,6 +95,53 @@ function contains(actual: unknown, expected: unknown, kind: 'time' | 'color' | '
   if (actual !== expected) diffs.push(`${at}: ${JSON.stringify(actual)} vs ${JSON.stringify(expected)}`);
 }
 
+const RUNTIME_NOTE = /^(needs-human:|AEB FAILED AT)/;
+
+type RunStyle = { font?: unknown; size?: unknown; fill?: unknown; tracking?: unknown };
+const RUN_FIELDS: (keyof RunStyle)[] = ['font', 'size', 'fill', 'tracking'];
+
+/** Per-character style of a text document value: the document's font, size, fill and tracking, then each run over it. */
+function perChar(doc: Record<string, unknown>, length: number): RunStyle[] {
+  const base: RunStyle = {};
+  for (const f of RUN_FIELDS) if (doc[f] !== undefined) base[f] = doc[f];
+  const out: RunStyle[] = [];
+  for (let i = 0; i < length; i++) out.push({ ...base });
+  const runs = Array.isArray(doc['runs']) ? (doc['runs'] as Record<string, unknown>[]) : [];
+  for (const r of runs) {
+    const a = Math.max(0, Number(r['start']));
+    const b = Math.min(length, Number(r['end']));
+    for (let i = a; i < b; i++) for (const f of RUN_FIELDS) if (r[f] !== undefined) (out[i] as RunStyle)[f] = r[f];
+  }
+  return out;
+}
+
+/** A text document value: everything but runs as usual, runs per character (first differing character per field). */
+function containsText(actual: unknown, expected: Record<string, unknown>, at: string, diffs: string[]): void {
+  if (actual === null || typeof actual !== 'object') {
+    diffs.push(`${at}: ${JSON.stringify(actual)} vs a text document`);
+    return;
+  }
+  const { runs: _er, ...rest } = expected;
+  contains(actual, rest, 'scalar', at, diffs);
+  if (!Array.isArray(expected['runs'])) return;
+  const text = String(expected['text'] ?? '');
+  const length = text.endsWith('\r') ? text.length - 1 : text.length;
+  const want = perChar(expected, length);
+  const got = perChar(actual as Record<string, unknown>, length);
+  for (const f of RUN_FIELDS) {
+    for (let i = 0; i < length; i++) {
+      const e = (want[i] as RunStyle)[f];
+      if (e === undefined) continue;
+      const d: string[] = [];
+      contains((got[i] as RunStyle)[f], e, f === 'fill' ? 'color' : 'scalar', `${at}.runs[char ${i}].${f}`, d);
+      if (d.length) {
+        diffs.push(d[0] as string);
+        break;
+      }
+    }
+  }
+}
+
 function leafKind(leaf: Leaf): 'color' | 'path' | 'scalar' {
   if (leaf.type === 'Color') return 'color';
   if (leaf.type === 'Shape') return 'path';
@@ -119,7 +170,9 @@ export function compareExports(actual: ExportDoc, expected: ExportDoc): ExportDi
     const d: string[] = [];
     if (ac.name !== ec.name) d.push(`name: ${ac.name} vs ${ec.name}`);
     contains(ac.settings, ec.settings, 'scalar', 'settings', d);
-    contains(ac.markers, ec.markers, 'scalar', 'markers', d);
+    const notes = new Set(ec.markers.map((m) => m.comment));
+    const markers = ac.markers.filter((m) => !RUNTIME_NOTE.test(m.comment) || notes.has(m.comment));
+    contains(markers, ec.markers, 'scalar', 'markers', d);
     for (const m of d) out.push({ at: ec.id, why: m });
     for (const el of ec.layers) {
       const al = ac.layers.find((l) => l.identity.token === el.identity.token);
@@ -162,7 +215,18 @@ export function compareExports(actual: ExportDoc, expected: ExportDoc): ExportDi
         const ld2: string[] = [];
         if (a.leaf.type !== leaf.type) ld2.push(`type ${a.leaf.type} vs ${leaf.type}`);
         const kind = leafKind(leaf);
-        if (leaf.keys !== undefined) contains(a.leaf.keys, leaf.keys, kind, 'keys', ld2);
+        if (leaf.type === 'TextDocument' && leaf.keys === undefined && leaf.value !== null && typeof leaf.value === 'object') {
+          containsText(a.leaf.value, leaf.value as Record<string, unknown>, 'value', ld2);
+        } else if (leaf.type === 'TextDocument' && Array.isArray(leaf.keys)) {
+          const ak = Array.isArray(a.leaf.keys) ? a.leaf.keys : [];
+          if (ak.length !== leaf.keys.length) ld2.push(`keys: ${ak.length} vs ${leaf.keys.length}`);
+          leaf.keys.forEach((k, i) => {
+            const got = ak[i] as { t?: unknown; v?: unknown } | undefined;
+            const { v, ...rest } = k as { v?: unknown };
+            contains(got, rest, kind, `keys[${i}]`, ld2);
+            if (v !== null && typeof v === 'object') containsText(got?.v, v as Record<string, unknown>, `keys[${i}].v`, ld2);
+          });
+        } else if (leaf.keys !== undefined) contains(a.leaf.keys, leaf.keys, kind, 'keys', ld2);
         else if (leaf.value !== undefined) contains(a.leaf.value, leaf.value, kind, 'value', ld2);
         if (leaf.expression !== undefined && a.leaf.expression !== leaf.expression) ld2.push(`expression ${JSON.stringify(a.leaf.expression)} vs ${JSON.stringify(leaf.expression)}`);
         for (const m of ld2) out.push({ ...base, why: m });

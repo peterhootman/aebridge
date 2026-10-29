@@ -2,6 +2,7 @@
 // ranges, defaults, minimum versions), handles that go stale, and every Property method the runtime and the
 // exporter call. The measured behaviors each carry their traps.json id where the fake raises or records them.
 import { MATCHNAMES, compareVersions, type MatchRow } from '../../../src/ae/matchnames.ts';
+import type { GradientStops } from '../../../src/ir/types.ts';
 import { ApiObject } from '../api.ts';
 import type { FakeAe } from '../host.ts';
 import { AeError, aeError, LQ, paramError, RQ } from '../types.ts';
@@ -280,6 +281,10 @@ export class GroupNode extends TreeNode {
 export interface GradState {
   /** null = the untouched default stream, which a saved project does not serialize (measured p02 F0). */
   xml: string | null;
+  /** The stops applyPreset parsed from the .ffx and wrote here (sorted by position); null while untouched. */
+  stops: GradientStops | null;
+  /** The display name of the preset file that wrote the stops. */
+  preset?: string;
 }
 
 export class PropNode extends TreeNode {
@@ -371,7 +376,7 @@ export function buildProp(owner: Owner, row: MatchRow, parent: GroupNode | null)
   node.defaultValue = defaultFor(owner, row, pvt);
   node.value = cloneValue(node.defaultValue);
   if (row.container === 'dashes') node.hidden = true;
-  if (row.mn === 'ADBE Vector Grad Colors') node.grad = { xml: null };
+  if (row.mn === 'ADBE Vector Grad Colors') node.grad = { xml: null, stops: null };
   return node;
 }
 
@@ -1121,6 +1126,11 @@ export class PropertyApi extends PropertyBaseApi {
     const p = this._p;
     if (p.pvt === 'NO_VALUE') throw noValue(p);
     if (p.hidden) throw aeError(HIDDEN, 'dash-hidden');
+    if (p.mn === 'ADBE Vector Stroke Miter Limit') {
+      const join = p.parent?.prop('ADBE Vector Stroke Line Join');
+      const jv = join ? (join.value !== undefined ? join.value : join.defaultValue) : 1;
+      if (jv !== undefined && Number(jv) !== 1) throw aeError(HIDDEN, 'miter-hidden-without-miter-join');
+    }
     if (p.mn === 'ADBE Position' && p.separated) throw aeError(HIDDEN, 'position-hidden-when-joined');
     if (/^ADBE Position_[012]$/.test(p.mn) && !(p.parent?.prop('ADBE Position')?.separated ?? false)) throw aeError(HIDDEN, 'position-hidden-when-joined');
     if (p.pvt === 'CUSTOM_VALUE') throw aeError(`Can not ${method} on a custom-value property.`);

@@ -2,7 +2,8 @@
 import { ApiObject } from '../api.ts';
 import type { FakeAe } from '../host.ts';
 import { aeError, paramError } from '../types.ts';
-import { ImportAsType } from './enums.ts';
+import { enumName, ImportAsType } from './enums.ts';
+import { fileKindOf, importTypesFor } from './media.ts';
 
 export type Vec = number[];
 
@@ -285,7 +286,12 @@ export class MarkerValueApi extends ApiObject {
   }
 }
 
-/** `new ImportOptions(file)`. */
+/**
+ * `new ImportOptions(file)`. importAs defaults to FOOTAGE (3813, measured p11). canImportAs answers by the file's
+ * importer family (SVG measured p11: FOOTAGE and COMP_CROPPED_LAYERS; raster stills FOOTAGE only; projects PROJECT),
+ * and setting importAs to a type the file cannot take throws (likely: the scripting guide says a type canImportAs
+ * accepts can be set, not measured otherwise).
+ */
 export class ImportOptionsApi extends ApiObject {
   _file: unknown = null;
   _importAs = ImportAsType['FOOTAGE'] as number;
@@ -301,6 +307,11 @@ export class ImportOptionsApi extends ApiObject {
   _className(): string {
     return 'ImportOptions';
   }
+  /** The import types the current file offers, by name; null when no file is set. */
+  _types(): string[] | null {
+    const v = (this._file as { _vpath?: unknown } | null)?._vpath;
+    return typeof v === 'string' ? importTypesFor(fileKindOf(v)) : null;
+  }
   get file(): unknown {
     return this._file;
   }
@@ -311,7 +322,11 @@ export class ImportOptionsApi extends ApiObject {
     return this._importAs;
   }
   set importAs(v: unknown) {
-    this._importAs = Number(v);
+    const n = enumName(ImportAsType, v);
+    if (n === null) throw paramError('importAs', 1, `Value ${String(v)} is not an ImportAsType.`);
+    const types = this._types();
+    if (types !== null && !types.includes(n)) throw aeError(`ImportOptions: the file can not be imported as ${n}.`, 'import-as-refused');
+    this._importAs = v as number;
   }
   get sequence(): boolean {
     return this._sequence;
@@ -326,7 +341,8 @@ export class ImportOptionsApi extends ApiObject {
     this._forceAlphabetical = Boolean(v);
   }
   canImportAs(type: unknown): boolean {
-    // measured p11 for an SVG: FOOTAGE true, COMP false, COMP_CROPPED_LAYERS true, PROJECT false; raster files: FOOTAGE only.
-    return type === ImportAsType['FOOTAGE'];
+    const n = enumName(ImportAsType, type);
+    const types = this._types();
+    return n !== null && types !== null && types.includes(n);
   }
 }

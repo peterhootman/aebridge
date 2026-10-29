@@ -1,33 +1,37 @@
 // buildAe: IR to the handoff bundle of ARCHITECTURE.md section 6.1.
 //
 // Order: validate the input (refuse on errors unless force), compileAe (every key gets its exact `ae` block; the track
-// kinds come from matchnames.json through typed-map), planIsolation with stage 'build' when src/plan exists (only ctOff
-// decisions are applied; any other kind is BUILD_PLAN_DRIFT, section 3.2; without a planner PLAN_SKIPPED is a warning),
-// lint the compiled document, apply the expression policy of section 15 to the build copy only (Snapshot.doc keeps every
-// expression), read and hash image assets, toBuildDoc, generate one .ffx per distinct stop list and paint kind, chunk,
-// write the manifest literal, the exporter config and the entry, copy the runtime from runtime/dist (refused with
+// kinds come from matchnames.json through typed-map), planIsolation with stage 'build' when src/plan exists (every
+// known PlanDecision kind is applied through the planner's applyPlan, features.ts planAtBuild; an unknown kind, or a
+// rasterize or frameFootage decision without its asset, is BUILD_PLAN_DRIFT; without a planner PLAN_SKIPPED is a
+// warning), lint the compiled document, check the calibration the document needs on the target (conservative-mode skips
+// are reported, and refused under --strict-probes), predict substituted fonts and unreachable comps, apply the
+// expression policy of section 15 to the build copy only (Snapshot.doc keeps every expression), read, hash and size the
+// image assets (one bundle file per content hash), toBuildDoc, generate one .ffx per distinct stop list and paint kind,
+// chunk, write the manifest literal, the exporter config and the entry, copy the runtime from runtime/dist (refused with
 // RUNTIME_MISSING when a file is absent), gate every .jsx and the entry's resolved include concatenation (nothing is
 // written when one fails), write the folder, then the snapshot and expected.export.json under .aeb/builds/<buildId>/.
 // Update builds (opts.update) are Phase 3 and refused here; updatePlan is the stub of update.ts.
 import { createRequire } from 'node:module';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'acorn';
 import { ulid } from 'ulid';
-import type { AeirProject, BuildDoc, BuildResult, GradientStops, Layer, PlanDecision, PlanOptions, ReportItem, Snapshot } from '../ir/types.ts';
+import type { AeirProject, BuildDoc, BuildResult, GradientStops, Layer, PlanOptions, ReportItem, Snapshot } from '../ir/types.ts';
 import { lint, validate } from '../ir/index.ts';
 import { compileAe, type TrackInfo } from '../shared/index.ts';
 import { lookup } from '../ae/matchnames.ts';
 import { qualifyPointer, toMatchPath } from '../ae/typed-map.ts';
-import { get as calibrationGet, targets as calibrationTargets, targetKey } from '../calibration.ts';
+import { buildRates, get as calibrationGet, targets as calibrationTargets, targetKey } from '../calibration.ts';
 import { astGate, resolveIncludes, type GateResult } from './ast-gate.ts';
 import { toBuildDoc } from './build-doc.ts';
 import { chunk, DEFAULT_CHUNK_BYTES, DEFAULT_LINE_CHARS } from './chunk.ts';
 import { lineSeparatorCount } from './escape.ts';
 import { BuildError } from './errors.ts';
-import { expectedExport, fingerprints } from './expected.ts';
+import { expectedExport, valueRangeIssues, fingerprints } from './expected.ts';
 import { findPlaceholders, genFfx } from './ffx.ts';
+import { calibrationCheck, compReport, fontReport, imageSize, planAtBuild, type Planner } from './features.ts';
 import {
   calibrationEntries,
   ENTRY_LIBS,
@@ -43,10 +47,7 @@ import {
 import { predict, readmeRun, reportMd } from './report.ts';
 import { assetExt, bundleName, lintPath, nameFromDir, slugFromSha } from './slug.ts';
 
-export interface Planner {
-  planIsolation: (doc: AeirProject, opts: PlanOptions) => PlanDecision[];
-  applyPlan: (doc: AeirProject, decisions: PlanDecision[]) => AeirProject;
-}
+export type { Planner } from './features.ts';
 
 export interface BuildOptions {
   out: string; // handoff/<name>-<nn>
@@ -74,7 +75,8 @@ export interface BuildOptions {
   exportChannel?: 'file' | 'folders' | 'pages';
   chunkBytes?: number; // default runtime.chunkBytes for the target
   lineChars?: number; // default runtime.lineChars for the target
-  planner?: Planner; // inject the isolation planner (tests, or the CLI once src/plan exists)
+  planner?: Planner | null; // inject the isolation planner (tests); null skips planning (PLAN_SKIPPED); default src/plan
+  components?: PlanOptions['components']; // the planner's component policy at build time (default 'shared')
 }
 
 const STAGE = 'build';
@@ -260,7 +262,10 @@ function expressionPolicy(doc: AeirProject, allow: boolean): ReportItem[] {
         continue;
       }
       const o = node as Record<string, unknown>;
-      if (typeof o['expression'] === 'string' && ('k' in o || Array.isArray(o['keys']))) {
+      // every object with a string expression is an expression site: a typed track ({ k } or { keys }), and also an
+      // extra-tree RawProperty ({ mn, type, value }) or a raw effect parameter, which the runtime writes all the same
+      // (marker params are free key-value data a human wrote, never a property: an `expression` key there is text)
+      if (typeof o['expression'] === 'string' && !/\/markers\/\d+\/params$/.test(at)) {
         let reason = '';
         if (!allow) reason = 'expressions are emitted only with --allow-expressions';
         else if (!sourceOk) reason = `expressions are emitted only from a motion or ae source, not ${doc.meta.source.kind}`;
@@ -297,13 +302,6 @@ function separatorReports(build: BuildDoc): ReportItem[] {
     for (const [k, v] of Object.entries(node)) stack.push({ node: v, at: `${at}/${k.replace(/~/g, '~0').replace(/\//g, '~1')}` });
   }
   return out;
-}
-
-function pngSize(bytes: Buffer): { w: number; h: number } | null {
-  if (bytes.length >= 24 && bytes.readUInt32BE(0) === 0x89504e47 && bytes.toString('latin1', 12, 16) === 'IHDR') {
-    return { w: bytes.readUInt32BE(16), h: bytes.readUInt32BE(20) };
-  }
-  return null;
 }
 
 function numberCal(key: string, aeTarget: string, os: string, fallback: number): number {
@@ -347,6 +345,15 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   if (invalid.length && !opts.force) throw new BuildError('IR_INVALID', `the document does not match the IR schema (${invalid.length} problem(s)); run aeb validate`, invalid);
   report.push(...invalid);
 
+  // ---- an import that never reached its plan (10.18 refusal, applyPlan threw): the stage-build planner only re-checks
+  // CT, so clip precomps, bg layers and the layer budget would silently be skipped
+  const planFailed = doc.report.some((r) => r.code === 'PLAN_FAILED' && r.level === 'error');
+  const unplannedFigma = doc.meta.source.kind === 'figma' && doc.plan.length === 0 && doc.comps.some((c) => c.layers.some((l) => l.role === 'group' && l.origin?.figma !== undefined));
+  if ((planFailed || unplannedFigma) && !opts.force) {
+    throw new BuildError('BUILD_UNPLANNED', `the document ${planFailed ? 'carries PLAN_FAILED from its import' : 'is a Figma import whose containers were never planned (doc.plan is empty)'}: re-import it (aeb import figma; past the layer budget, aeb import figma --force) or split the frame into smaller imports. aeb build ae has no --force: only an API caller (BuildOptions.force) builds an unplanned document as it is`);
+  }
+  if (planFailed || unplannedFigma) report.push(item('warn', 'BUILD_UNPLANNED', 'built with BuildOptions.force (API only) although the import never reached its plan: clip precomps, bg layers and the layer budget were not applied'));
+
   // ---- calibration target (6.7)
   const target = targetKey(aeTarget, os);
   const measuredTarget = calibrationTargets().includes(target);
@@ -357,21 +364,11 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
 
   // ---- compile, plan, compile
   let work = compileAe(doc, { kindOf: (pointer, layer) => kindOf(pointer, layer) });
-  const planner = opts.planner ?? loadPlanner();
+  const planner = opts.planner === null ? null : (opts.planner ?? loadPlanner());
   if (planner) {
-    const decisions = planner.planIsolation(work, { components: 'shared', flattenPlainGroups: false, layerBudget: { warn: 150, combine: 400, refuse: 1000 }, force: opts.force ?? false, stage: 'build' });
-    // Section 3.2: at stage 'build' only ctOff may come back; anything else means the importer's or motion pass's plan
-    // is stale, and the build refuses rather than restructure the document behind the human's back.
-    const drift = decisions.filter((d) => d.kind !== 'ctOff');
-    if (drift.length) {
-      const kinds = [...new Set(drift.map((d) => d.kind))].sort();
-      throw new BuildError(
-        'BUILD_PLAN_DRIFT',
-        `planIsolation (stage build) returned ${drift.length} decision(s) of kind ${kinds.join(', ')}; only ctOff is applied at build time. Re-run the import or motion pass so the plan is materialized in the IR`,
-        drift.map((d) => item('error', 'BUILD_PLAN_DRIFT', `plan decision ${d.id} (${d.kind}) on ${d.target} at build time`, d.target, { data: { id: d.id, kind: d.kind, reason: d.reason } })),
-      );
-    }
-    if (decisions.length) work = compileAe(planner.applyPlan(work, decisions), { kindOf: (pointer, layer) => kindOf(pointer, layer) });
+    const planned = planAtBuild(work, planner, { force: opts.force ?? false, ...(opts.components ? { components: opts.components } : {}) });
+    report.push(...planned.report);
+    if (planned.applied.length) work = compileAe(planned.doc, { kindOf: (pointer, layer) => kindOf(pointer, layer) });
   } else {
     report.push(item('warn', 'PLAN_SKIPPED', 'src/plan is not available, so planIsolation (stage build) did not run: CT and isolation are not re-checked and the document is emitted as imported'));
   }
@@ -379,6 +376,13 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   const lintErrors = lintItems.filter((r) => r.level === 'error');
   if (lintErrors.length && !opts.force) throw new BuildError('IR_INVALID', `lint found ${lintErrors.length} error(s); run aeb validate`, lintItems);
   report.push(...lintItems.filter((r) => r.level !== 'info'));
+
+  // ---- conservative mode (6.7), fonts, comps
+  const cal = calibrationCheck(work, aeTarget, os, opts.assumeDefaults === true);
+  if (opts.strictProbes && cal.skips.length) {
+    throw new BuildError('STRICT_PROBES', `${cal.skips.length} feature(s) would be skipped on ${target} (conservative mode); run the probes on that machine or drop --strict-probes`, cal.skips);
+  }
+  report.push(...cal.report, ...fontReport(work), ...compReport(work));
   work.meta.buildId = buildId;
   work.meta.aeTarget = aeTarget as NonNullable<AeirProject['meta']['aeTarget']>;
   // The expression policy edits a copy: Snapshot.doc (the merge base) keeps every expression the IR had.
@@ -393,11 +397,22 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   const assetRoot = path.resolve(opts.assetRoot ?? process.cwd());
   const assetFiles = new Map<string, Buffer>();
   const manifestAssets: ManifestAsset[] = [];
+  const missingAssets: string[] = [];
+  const rootReal = realOr(assetRoot);
   for (const a of emit.assets) {
     if (a.kind !== 'image') continue;
     const src = path.resolve(assetRoot, a.path);
+    // section 15: the bundle travels to the animator, so an asset is read only from inside the asset root (the IR's own
+    // folder tree); a path that climbs out of it (an untrusted Lottie or SVG naming ../secret) is refused
+    const real = realOr(src);
+    if (real !== rootReal && !real.startsWith(rootReal + path.sep)) {
+      report.push(item('error', 'ASSET_PATH_UNSAFE', `image asset ${a.id} names ${a.path}, which lies outside the asset root ${assetRoot}; it is not read and the runtime imports a placeholder`, a.id));
+      missingAssets.push(a.id);
+      continue;
+    }
     if (!existsSync(src)) {
       report.push(item('error', 'ASSET_MISSING', `image asset file not found: ${src}; the runtime will import a placeholder`, a.id));
+      missingAssets.push(a.id);
       continue;
     }
     const bytes = readFileSync(src);
@@ -406,10 +421,15 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
       report.push(item('warn', 'ASSET_SHA_MISMATCH', `the file's sha256 is ${sha}, the IR says ${a.sha256}; the file's own hash names it`, a.id));
       a.sha256 = sha;
     }
-    const size = pngSize(bytes);
+    const size = imageSize(bytes);
     const footage = emit.footage.find((f) => f.source.kind === 'file' && f.source.asset === a.id);
     const alpha = footage && footage.source.kind === 'file' ? footage.source.alpha : 'STRAIGHT';
     const file = 'assets/' + slugFromSha(sha, assetExt(a.mime, a.path));
+    if (size && a.w !== undefined && a.h !== undefined && (size.w !== a.w || size.h !== a.h)) {
+      report.push(item('warn', 'ASSET_SIZE_MISMATCH', `the file is ${size.w}x${size.h} px, the IR says ${a.w}x${a.h}; the footage layer's Scale (100 * pixelScale / exportScale) assumes the IR size`, a.id, { data: { file: size, ir: { w: a.w, h: a.h }, exportScale: a.exportScale ?? 1 } }));
+    }
+    // two assets with the same content share one bundle file and one manifest entry
+    if (assetFiles.has(file)) continue;
     assetFiles.set(file, bytes);
     manifestAssets.push({ id: 'img_' + sha.slice(0, 16), file, sha16: sha.slice(0, 16), bytes: bytes.length, w: a.w ?? size?.w ?? 0, h: a.h ?? size?.h ?? 0, alpha });
   }
@@ -419,8 +439,13 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
     const w = work.assets.find((x) => x.id === a.id);
     if (w) w.sha256 = a.sha256;
   }
-  const build = toBuildDoc(emit, { buildId, allowExpressions: opts.allowExpressions === true });
-  report.push(...separatorReports(build));
+  const notes: ReportItem[] = [];
+  const build = toBuildDoc(emit, { buildId, allowExpressions: opts.allowExpressions === true, notes });
+  report.push(...notes, ...separatorReports(build));
+  // values AE refuses (matchnames.json ranges) fail here, not as a FAILED layer inside the run
+  const outOfRange = valueRangeIssues(build, { os, aeTarget });
+  if (outOfRange.length && !opts.force) throw new BuildError('IR_VALUE_RANGE', `${outOfRange.length} value(s) lie outside the range After Effects accepts (first: ${outOfRange[0]?.message}); fix the document or its importer`, outOfRange);
+  report.push(...outOfRange);
   const files: OutFile[] = [];
   // regenerate each listed preset from the BuildDoc's own paints (the sha already identifies stops and kind)
   for (const p of build.presets) {
@@ -433,7 +458,10 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   }
   const chunks = chunk(build, { name, chunkBytes, lineChars });
   for (const c of chunks) {
-    if (c.text.length > chunkBytes) report.push(item('warn', 'CHUNK_OVERSIZE', `${c.file} is ${c.text.length} bytes, above runtime.chunkBytes ${chunkBytes}: one layer alone exceeds the budget`, c.file));
+    if (c.text.length > chunkBytes) {
+      const why = c === chunks[0] ? 'the chunk 00 header (meta, folders, footage, fonts, assets, presets) alone exceeds the budget' : 'one layer (or one path definition) alone exceeds the budget';
+      report.push(item('warn', 'CHUNK_OVERSIZE', `${c.file} is ${c.text.length} bytes, above runtime.chunkBytes ${chunkBytes}: ${why}`, c.file));
+    }
     files.push({ rel: c.file, data: c.text, ascii: true });
   }
 
@@ -523,7 +551,7 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   }
 
   // ---- expected export, fingerprints, snapshot
-  const expected = expectedExport(build, { os, aeTarget });
+  const expected = expectedExport(build, { os, aeTarget, assumeDefaults: opts.assumeDefaults === true, missingAssets });
   const fp = fingerprints(build, { os, aeTarget });
   if (fp.skipped.length) {
     report.push(item('info', 'PROPERTY_NOT_EMITTED', `${fp.skipped.length} typed field(s) have no After Effects property (for example ${fp.skipped[0]?.pointer}) and were not emitted`, fp.skipped[0]?.token, { data: fp.skipped }));
@@ -535,12 +563,7 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
 
   // ---- REPORT.md, README-RUN.txt, manifest.json
   const payloadBytes = chunks.reduce((n, c) => n + c.text.length, 0);
-  const rates = {
-    msPerShapeLayer: numberCal('runtime.msPerShapeLayer', aeTarget, os, 25),
-    msPerTextLayer: numberCal('runtime.msPerTextLayer', aeTarget, os, 95),
-    msPerPreset: numberCal('runtime.msPerPreset', aeTarget, os, 264),
-    msPerPayloadMB: numberCal('runtime.msPerPayloadMB', aeTarget, os, 1500),
-  };
+  const rates = buildRates(aeTarget, os);
   const prediction = predict(build, payloadBytes, rates);
   const reportText = reportMd({
     build,
@@ -550,8 +573,9 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
     prediction,
     report,
     fingerprintCount: Object.values(fp.fingerprints).reduce((n, m) => n + Object.keys(m).length, 0),
-    snapshotDir: snapDir,
+    snapshotDir: portable(snapDir),
     skippedProps: fp.skipped.length,
+    plan: work.plan,
   });
   const readme = readmeRun({ name, buildId, aeTarget, frames, fps: firstComp?.fps ?? 30, compName: firstComp?.name ?? '', evidenceAep: opts.evidenceAep ?? true });
   const manifestJson = {
@@ -643,4 +667,21 @@ function findPaint(build: BuildDoc, sha: string): { stops: GradientStops } | nul
     }
   }
   return null;
+}
+
+/** realpathSync of the deepest existing ancestor, with the rest of the path appended (a missing file still resolves). */
+function realOr(p: string): string {
+  let cur = path.resolve(p);
+  const rest: string[] = [];
+  for (let i = 0; i < 256; i++) {
+    try {
+      return path.join(realpathSync(cur), ...rest.reverse());
+    } catch {
+      const parent = path.dirname(cur);
+      if (parent === cur) return path.resolve(p);
+      rest.push(path.basename(cur));
+      cur = parent;
+    }
+  }
+  return path.resolve(p);
 }

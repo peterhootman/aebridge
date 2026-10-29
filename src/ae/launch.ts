@@ -34,6 +34,7 @@ import { execFileSync, spawn as nodeSpawn, type SpawnOptions } from 'node:child_
 import { closeSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { aebHome } from '../shared/home.ts';
 import type { ReportItem } from '../ir/types.ts';
 import { formatProblems, gateScript, gateText, type GateProblem, type GateWarning } from './gate.ts';
 import { astGate, gateKind } from '../build/ast-gate.ts';
@@ -163,14 +164,33 @@ export function defaultDeps(): LaunchDeps {
     now: () => performance.now(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     env: process.env,
-    homedir: () => os.homedir(),
+    homedir: () => launchLockHome(),
     pid: process.pid,
     installs: () => macInstalls(),
   };
 }
 
-export function defaultLockFile(home: string = os.homedir()): string {
+/**
+ * The home of the machine-wide launch lock: the account's own home directory (os.userInfo), which neither AEB_HOME nor a
+ * redirected HOME moves. AEB_HOME relocates the token, ledger and font index, never the AE lock: two launchers with
+ * different AEB_HOME values must still see each other, or the second DoScriptFile pops AE's second-script modal (6.10).
+ */
+export function launchLockHome(): string {
+  try {
+    return os.userInfo().homedir || os.homedir();
+  } catch {
+    return os.homedir();
+  }
+}
+
+export function defaultLockFile(home: string = launchLockHome()): string {
   return path.join(home, '.aeb', 'launch.lock');
+}
+
+/** The lock where earlier builds kept it (under AEB_HOME), read during the transition so an older launcher is seen. */
+export function legacyLockFile(env: Record<string, string | undefined> = process.env): string | null {
+  const old = path.join(aebHome(env), '.aeb', 'launch.lock');
+  return path.resolve(old) === path.resolve(defaultLockFile()) ? null : old;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -659,7 +679,7 @@ export async function run(entry: string, opts: RunOptions = {}): Promise<RunResu
   if (opts.reserved !== 'es3') {
     const problems: GateProblem[] = [];
     for (const file of gate.files) {
-      const g = astGate(file, { kind: gateKind(file) });
+      const g = astGate(file, { kind: gateKind(file, path.dirname(script)) });
       for (const issue of g.issues) {
         // outside a bundle an ES5 API call throws a catchable error at run time rather than a modal: a warning there
         if (issue.rule === 'es5-guard' && !bundle) {
@@ -687,6 +707,12 @@ export async function run(entry: string, opts: RunOptions = {}): Promise<RunResu
   }
   const state = checkBusy(lockFile, deps);
   if (state.busy) throw busyError(state, lockFile);
+  // an older launcher may still hold the lock under AEB_HOME
+  const legacy = opts.lockFile === undefined ? legacyLockFile(deps.env) : null;
+  if (legacy) {
+    const ls = lockState(legacy, deps.isAlive);
+    if (ls.held) throw busyError({ busy: true, reason: 'lock', pids: ls.pids, ...(ls.lock ? { lock: ls.lock } : {}) }, legacy);
+  }
   const info: LockInfo = { tool: 'aeb', pid: deps.pid, osascriptPid: null, script, startedAt: new Date().toISOString(), host: os.hostname() };
   acquireLock(lockFile, info, deps.isAlive);
 

@@ -410,6 +410,8 @@ export class FakeAe {
       if (key === 'canSetValue') this._trap('can-set-value-undefined', t._path(), 'typeof canSetValue is undefined (measured p06)');
       return undefined;
     }
+    // obj.constructor is the AE class (p11 read item.mainSource.constructor.name as "FileSource"), never the model's
+    if (key === 'constructor') return this.ctorNames.get(t._className()) ?? (Object.prototype as unknown as Record<string, unknown>)[key];
     const d = this.findMember(t, key);
     if (d) {
       if (d.get) {
@@ -434,7 +436,6 @@ export class FakeAe {
     }
     if (a !== undefined) return this._toScript(a);
     if (key in Object.prototype) return (Object.prototype as unknown as Record<string, unknown>)[key];
-    if (key === 'constructor') return this.ctorNames.get(t._className());
     this._unmodeled(t._className(), key);
     return undefined;
   }
