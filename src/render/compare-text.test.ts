@@ -30,6 +30,10 @@ interface TextOpts {
   // extra stem width of the second half of each line (a heavier run beside a lighter one)
   heavierRun?: number;
   scale?: number;
+  // px the line grows by, spread evenly over the glyph advances (the last glyph moves this far): a wider face's setting
+  stretch?: number;
+  // the glyph pitch (default 8); a fractional pitch puts the glyphs at varied sub-pixel phases, as real text sets them
+  pitch?: number;
 }
 
 /** A text-like block at (30, 20) comp px: lines of 12 glyphs (a stem, a bar and a short stem), 9 px tall, 14 px leading. */
@@ -40,7 +44,7 @@ function textScene(o: TextOpts = {}): Bitmap {
   for (let line = 0; line < (o.lines ?? 1); line++) {
     for (let g = 0; g < 12; g++) {
       const heavy = g >= 6 ? (o.heavierRun ?? 0) : 0;
-      const x = 30 + g * 8 + (o.dx ?? 0);
+      const x = 30 + g * (o.pitch ?? 8) + ((o.stretch ?? 0) * g) / 11 + (o.dx ?? 0);
       const y = 20 + line * 14 + (o.dy ?? 0);
       paint(b, x * k, y * k, (x + 1.4 + heavy) * k, (y + 9) * k, ink);
       paint(b, x * k, (y + 4) * k, (x + 4.5) * k, (y + 5.3 + heavy) * k, ink);
@@ -126,7 +130,7 @@ test('the text gates are in comp pixels: a 1.2 frame px shift passes at 2x and f
   assert.equal(verdict(at2).pass, true, JSON.stringify(verdict(at2)));
   const at1 = run(textScene({ dx: 1.2 }));
   assert.equal(verdict(at1).pass, false, JSON.stringify(verdict(at1)));
-  assert.match(verdict(at1).note ?? '', /ink centroid moved 1\.\d+/);
+  assert.match(verdict(at1).note ?? '', /ink centroid moved 1(\.\d+)?, /);
 });
 
 test('a masked or empty text leaf is not measured and never fails', () => {
@@ -243,4 +247,80 @@ test('a neighbouring text whose glyphs reach into this leaf\'s box is not counte
     ],
   });
   for (const t of r.text?.layers ?? []) assert.deepEqual(t.lines, [1, 1], JSON.stringify(t));
+});
+
+// Decision R3: a width the importer predicted before After Effects ran (FONT_METRICS_DIFFER, TextPlacement.predicted
+// .fontWidthDeltaPx) is allowed on the edge away from the justification point, exactly that much plus the 1 px gate, and
+// nowhere else; without a prediction the gate stays strict. The glyphs sit at a fractional pitch: the R1 footprint centroid
+// counts the pixels over the ink threshold, so a line whose glyphs all sit on whole pixels draws fewer of them than the same
+// line shifted, and a pitch of whole pixels would make the reference an outlier.
+const P = 8.13;
+const sceneP = (o: TextOpts = {}): Bitmap => textScene({ pitch: P, ...o });
+const runFont = (cand: Bitmap, leafExtra: { fontDelta?: number; justify?: number }) =>
+  compare(encodePng(sceneP()), encodePng(cand), layers, [], { threshold: 0.1, scale: 1, leaves: [{ id: 'label', rect: RECT, text: true, ...leafExtra }] });
+
+test('R3: a predicted 2 px wider face passes with a 2 px wider right edge, explained by FONT_METRICS_DIFFER, and fails at 4 px', () => {
+  const r = runFont(sceneP({ stretch: 2 }), { fontDelta: 2, justify: 0 });
+  const t = verdict(r);
+  assert.equal(t.pass, true, JSON.stringify(t));
+  assert.deepEqual(t.bbox, [0, 0, 2, 0]);
+  assert.equal(t.fontDelta, 2);
+  assert.equal(t.explained, true);
+  assert.equal(t.note, 'explained by FONT_METRICS_DIFFER (delta 2 px)');
+  assert.ok(t.excluded > 0);
+  assert.equal(r.pass, true, JSON.stringify({ window: r.windowDiff, layers: r.layers }));
+  // the window gate leaves out only the glyphs and the predicted strip: the backdrop elsewhere in the box stays scored
+  assert.ok(r.layers[0]!.maskedRatio < 0.2, String(r.layers[0]!.maskedRatio));
+  // 4 px is past the predicted 2 plus the 1 px gate
+  const t4 = verdict(runFont(sceneP({ stretch: 4 }), { fontDelta: 2, justify: 0 }));
+  assert.equal(t4.pass, false);
+  assert.match(t4.note ?? '', /ink bbox moved 0, 0, 4, 0 px .*plus the predicted 2 px of FONT_METRICS_DIFFER on the right edge/);
+  assert.equal(t4.excluded, 0, 'a failing text keeps its pixels');
+});
+
+test('R3: the same 2 px on the anchor edge fails, and so does a text that only moved', () => {
+  // grown to the left: the left (anchor) edge of a left-aligned text is never relaxed
+  const left = verdict(runFont(sceneP({ stretch: 2, dx: -2 }), { fontDelta: 2, justify: 0 }));
+  assert.equal(left.pass, false, JSON.stringify(left));
+  assert.match(left.note ?? '', /ink bbox moved -2, 0, 0, 0 px/);
+  // moved 2 px right (not wider): the left edge moved
+  const moved = verdict(runFont(sceneP({ dx: 2 }), { fontDelta: 2, justify: 0 }));
+  assert.equal(moved.pass, false);
+  // right-aligned: the left edge is the free one, the right edge the anchor
+  const rightAligned = verdict(runFont(sceneP({ stretch: 2, dx: -2 }), { fontDelta: 2, justify: 1 }));
+  assert.equal(rightAligned.pass, true, JSON.stringify(rightAligned));
+  assert.equal(verdict(runFont(sceneP({ stretch: 2 }), { fontDelta: 2, justify: 1 })).pass, false);
+  // centred: half on each side; the centroid gets no allowance (a centred text that grows does not move its centre)
+  const centred = verdict(runFont(sceneP({ stretch: 2, dx: -1 }), { fontDelta: 2, justify: 2 }));
+  assert.equal(centred.pass, true, JSON.stringify(centred));
+  assert.equal(verdict(runFont(sceneP({ stretch: 2 }), { fontDelta: 2, justify: 2 })).pass, false, 'all of it on one side of a centred text');
+  // a narrower face: the right edge may come in by the predicted amount
+  const narrower = verdict(runFont(sceneP({ stretch: -2 }), { fontDelta: -2, justify: 0 }));
+  assert.equal(narrower.pass, true, JSON.stringify(narrower));
+  assert.equal(verdict(runFont(sceneP({ stretch: 2 }), { fontDelta: -2, justify: 0 })).pass, false, 'a narrower prediction does not allow a wider text');
+});
+
+test('R3: without a prediction the bbox gate stays strict', () => {
+  const t = verdict(runFont(sceneP({ stretch: 2 }), {}));
+  assert.equal(t.pass, false);
+  assert.equal(t.fontDelta, undefined);
+  assert.match(t.note ?? '', /ink bbox moved 0, 0, 2, 0 px \(left, top, right, bottom; gate 1 px\)/);
+  assert.equal(verdict(runFont(sceneP({ stretch: 2 }), { fontDelta: 0 })).pass, false);
+});
+
+test('R3: a wrong tracking still fails, and the prediction never relaxes the line count or the colour', () => {
+  // tracking off by 0.5 px per glyph spreads 11 advances by 5.5 px: past the predicted 2 plus 1
+  const t = verdict(runFont(sceneP({ stretch: 5.5 }), { fontDelta: 2, justify: 0 }));
+  assert.equal(t.pass, false);
+  assert.match(t.note ?? '', /ink bbox moved/);
+  // an extra line under a prediction
+  const lines = verdict(runFont(sceneP({ stretch: 2, lines: 2 }), { fontDelta: 2, justify: 0 }));
+  assert.equal(lines.pass, false);
+  assert.match(lines.note ?? '', /2 line\(s\) drawn where the reference has 1/);
+  // a recoloured text under a prediction
+  const recol = sceneP({ stretch: 2 });
+  for (let i = 0; i < recol.data.length; i += 4) if ((recol.data[i] as number) < 250) recol.data[i] = Math.min(255, (recol.data[i] as number) + 90);
+  const colour = verdict(compare(encodePng(sceneP()), encodePng(recol), layers, [], { threshold: 0.1, scale: 1, leaves: [{ id: 'label', rect: RECT, text: true, fills: [[30 / 255, 30 / 255, 40 / 255]], fontDelta: 2, justify: 0 }] }));
+  assert.equal(colour.pass, false);
+  assert.equal(colour.colorFail, true);
 });

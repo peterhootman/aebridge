@@ -126,8 +126,13 @@ test('the text style readback: run.json carries what AE resolved per span, and e
   run.layers['aeb:fig:6:23']!.style![0]!.font = 'Inter-SemiBold';
   run.layers['aeb:fig:6:20']!.style![1]!.fill = [0.427451, 0.290196, 1];
   run.layers['aeb:fig:6:29']!.style![0]!.size = 17;
+  // decision R3: a text whose face the importer predicted wider than Figma's (FONT_METRICS_DIFFER, 6:19 "Maya Okafor" with
+  // the installed Inter 4.001) gets a width allowance in the pixel compare only; a wrong tracking is still an error here
+  run.layers['aeb:fig:6:19']!.font = { name: 'Inter-Bold', status: 'found', isSubstitute: false, candidates: ['Inter-Bold'] };
+  run.layers['aeb:fig:6:19']!.style![0]!.tracking = 20;
   const items = textStyleItems(run, build);
-  assert.deepEqual(items.map((i) => `${i.at} ${i.level}`).sort(), ['aeb:fig:6:20 error', 'aeb:fig:6:23 error', 'aeb:fig:6:29 error']);
+  assert.deepEqual(items.map((i) => `${i.at} ${i.level}`).sort(), ['aeb:fig:6:19 error', 'aeb:fig:6:20 error', 'aeb:fig:6:23 error', 'aeb:fig:6:29 error']);
+  assert.match(items.find((i) => i.at === 'aeb:fig:6:19')!.message, /tracking 20 where the IR asks for 0/);
   assert.match(items.find((i) => i.at === 'aeb:fig:6:23')!.message, /font Inter-SemiBold where the IR asks for Inter-Bold/);
   assert.match(items.find((i) => i.at === 'aeb:fig:6:20')!.message, /characters 16 to 29 \(a run\).*fill 109,74,255 where the IR asks for 107,104,128/);
   assert.match(items.find((i) => i.at === 'aeb:fig:6:29')!.message, /size 17 where the IR asks for 18/);

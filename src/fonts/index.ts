@@ -4,6 +4,8 @@
 //   - openFace: a fontkit face with its variation applied, for the lottie module's chars[] generation
 //   - predictLines: the fontkit line-wrap prediction the figma importer compares with Figma's line count
 //     (TEXT_REFLOW_RISK) and feeds to figmaBaselines for fixed boxes
+//   - lineInk / fontVersion: the ink extent of a laid-out line and the face's version string, for the importer's
+//     prediction of a face that sets a text wider or narrower than Figma did (FONT_METRICS_DIFFER, 10.13)
 //   - matchDetail, toQuery, candidatesFor: the matcher's explanation, for `aeb fonts doctor` and the importer
 //   - defaultIndex: this machine's index, built once per process
 export { buildIndex, defaultIndex, resetDefaultIndex, defaultCacheFile, describeFaces } from './scan.ts';
@@ -14,6 +16,8 @@ export { match, matchDetail, fallback, fallbackFace, toQuery, candidatesFor, sty
 export type { FontQuery, TypeStyleLike, MatchInput, MatchDetail } from './match.ts';
 export { metrics, refMetrics, faceMetrics, openFace, openResolved, instanceCoords, aeFirstBaseline } from './metrics.ts';
 export type { FaceMetrics, FaceSelector, ResolvedFont, AeFirstBaseline } from './metrics.ts';
+export { lineInk, fontVersion } from './ink.ts';
+export type { InkRun, LineInk } from './ink.ts';
 export { figmaBaselines, predictLines, roundHalfUp, hardLines } from './baseline.ts';
 export type { FigmaTextLike, FigmaBaselineOptions, FigmaBaselines, WrapOptions, WrapResult } from './baseline.ts';
 export { styleKey, normalizeStyle, normalizeFamily, styleTokens, tn5902Named, tn5902Arbitrary, psStyleSuffix, sfProCandidates } from './names.ts';

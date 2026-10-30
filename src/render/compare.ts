@@ -13,7 +13,9 @@
 // Text is gated geometrically before any pixel score (decision D1): Figma, Skia and After Effects rasterize glyphs
 // differently, so pixel-identical 1x text is impossible. Ink is coverage toward the text's fills over a backdrop estimated
 // per pixel from the reference (the glyphs inpainted), so a gradient or glass backdrop is not ink. Each text leaf is judged
-// on its ink bounding box (TEXT_GATES.bbox comp px per edge), its footprint centroid (TEXT_GATES.centroid), its line count
+// on its ink bounding box (TEXT_GATES.bbox comp px per edge, plus a width the importer predicted with FONT_METRICS_DIFFER
+// on the edge away from the justification point, decision R3), its footprint centroid (TEXT_GATES.centroid; decision R1:
+// the mean position of the pixels over the ink threshold, unweighted), its line count
 // (ink bands, equal in both images) and each fill's ink-core colour (TEXT_GATES.color levels); a text leaf that passes has
 // its glyph pixels (only those) taken out of the scoring mask, so the per-layer ratio, the global score and the window gate
 // see only what is not glyph rasterization, the backdrop inside the text box included. A text leaf that fails keeps its
@@ -328,9 +330,11 @@ export function compare(
 }
 
 /**
- * Text gates (decision D1, comp pixels): every ink-bbox edge within 1 px (2 frame px at 2x), the ink footprint's centroid
- * within 0.75 px on each axis, and the same number of lines in both images; plus the colour condition: each fill's ink
- * core within `color` levels (worst channel, 0..255) of the reference's. AE against Figma measures 2 to 12 levels on the
+ * Text gates (decision D1, comp pixels): every ink-bbox edge within 1 px (2 frame px at 2x; decision R3 adds a predicted
+ * FONT_METRICS_DIFFER width on the edge away from the justification point), the ink footprint's centroid (decision R1: the
+ * mean position of the pixels over the ink threshold, unweighted) within 0.75 px on each axis, and the same number of lines
+ * in both images; plus the colour condition (decision R2: it stays, COMPARE_TEXT_COLOR): each fill's ink core within
+ * `color` levels (worst channel, 0..255) of the reference's. AE against Figma measures 2 to 12 levels on the
  * Phase 1 frames (the 12 is UI Card 6:52, stem thickness at 12 px Medium), so 16 passes them and fails a recoloured text.
  */
 export const TEXT_GATES = { bbox: 1, centroid: 0.75, color: 16 } as const;
@@ -497,6 +501,10 @@ export interface TextLeaf {
   rect: Rect;
   gate?: boolean;
   fills?: [number, number, number][];
+  /** Decision R3: the importer's predicted ink-width delta of the installed face, comp px, signed (FONT_METRICS_DIFFER). */
+  fontDelta?: number;
+  /** The IR justification the predicted width grows away from: 0 left, 1 right, 2 centre, 3 justified (as left). */
+  justify?: number;
 }
 
 // Text ink is measured as coverage, not as distance from the colour around the rect: every pixel is read as a blend of
@@ -758,7 +766,7 @@ function coverageOf(img: Bitmap, f: TextField): Coverage {
 interface TextInk {
   bbox: [number, number, number, number] | null; // x0, y0, x1, y1 (exclusive), frame pixels
   mass: [number, number] | null; // coverage-weighted centroid, frame pixels
-  footprint: [number, number] | null; // each column and row weighted by its strongest coverage, frame pixels
+  footprint: [number, number] | null; // R1: the mean position of the owned pixels whose coverage passes TEXT_INK, frame pixels
   lines: number; // bands of rows inside the leaf's own rect whose strongest coverage reaches LINE_ROW of the strongest
 }
 
@@ -770,8 +778,10 @@ function textInkOf(f: TextField, cov: Coverage, owned: Uint8Array, own: IntRect)
   let m = 0;
   let mx = 0;
   let my = 0;
-  const colMax = new Float64Array(f.w);
-  const rowMax = new Float64Array(f.h);
+  // the footprint (decision R1): every pixel whose coverage passes the ink threshold counts once, however dark
+  let fn = 0;
+  let fx = 0;
+  let fy = 0;
   const lineRow = new Float64Array(f.h);
   let top = 0;
   for (let j = 0; j < f.h; j++) {
@@ -781,8 +791,6 @@ function textInkOf(f: TextField, cov: Coverage, owned: Uint8Array, own: IntRect)
       if (!owned[i] || a <= TEXT_FLOOR) continue;
       const xx = f.x + k;
       const yy = f.y + j;
-      if (a > (colMax[k] as number)) colMax[k] = a;
-      if (a > (rowMax[j] as number)) rowMax[j] = a;
       if (xx >= own[0] && xx < own[0] + own[2] && yy >= own[1] && yy < own[1] + own[3]) {
         if (a > (lineRow[j] as number)) lineRow[j] = a;
         if (a > top) top = a;
@@ -791,6 +799,9 @@ function textInkOf(f: TextField, cov: Coverage, owned: Uint8Array, own: IntRect)
       mx += a * (xx + 0.5);
       my += a * (yy + 0.5);
       if (a > TEXT_INK) {
+        fn++;
+        fx += xx + 0.5;
+        fy += yy + 0.5;
         if (xx < x0) x0 = xx;
         if (yy < y0) y0 = yy;
         if (xx + 1 > x1) x1 = xx + 1;
@@ -798,15 +809,6 @@ function textInkOf(f: TextField, cov: Coverage, owned: Uint8Array, own: IntRect)
       }
     }
   }
-  const centre = (p: Float64Array, origin: number): number => {
-    let s = 0;
-    let sx = 0;
-    for (let i = 0; i < p.length; i++) {
-      s += p[i] as number;
-      sx += (p[i] as number) * (origin + i + 0.5);
-    }
-    return sx / s;
-  };
   let lines = 0;
   if (top > TEXT_INK) {
     const on = Math.max(TEXT_INK, LINE_ROW * top);
@@ -820,7 +822,7 @@ function textInkOf(f: TextField, cov: Coverage, owned: Uint8Array, own: IntRect)
   return {
     bbox: x1 > x0 ? [x0, y0, x1, y1] : null,
     mass: m > 0 ? [mx / m, my / m] : null,
-    footprint: m > 0 ? [centre(colMax, f.x), centre(rowMax, f.y)] : null,
+    footprint: fn > 0 ? [fx / fn, fy / fn] : null,
     lines,
   };
 }
@@ -899,10 +901,9 @@ export function textVerdict(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scori
   }
   const r3 = (v: number): number => Math.round(v * 1000) / 1000;
   out.lines = [a.lines, b.lines];
-  // the gated centroid is the footprint's (glyph placement), not the ink mass's: renderers draw stems with different
-  // weight, and in a text of several runs (Bold beside Regular) a heavier Regular run pulls the mass centroid toward it
-  // with no glyph moved (UI Card 6:20 in AE: 1.35 px). The mass centroid is kept for reading. Whether D1's "ink centroid"
-  // is this footprint centroid is the spec owner's ruling (ARCHITECTURE section 20).
+  // the gated centroid is the footprint's (decision R1: the mean position of the pixels whose coverage passes TEXT_INK,
+  // unweighted), not the ink mass's: renderers draw stems with different darkness, and in a text of several runs a darker
+  // run pulls the mass centroid toward it with no glyph moved. The mass centroid is kept for reading.
   if (a.footprint && b.footprint) out.centroid = [r3((b.footprint[0] - a.footprint[0]) / scale), r3((b.footprint[1] - a.footprint[1]) / scale)];
   if (a.mass && b.mass) out.massCentroid = [r3((b.mass[0] - a.mass[0]) / scale), r3((b.mass[1] - a.mass[1]) / scale)];
   if (a.bbox && b.bbox) out.bbox = [0, 1, 2, 3].map((k) => r3((((b.bbox as number[])[k] as number) - ((a.bbox as number[])[k] as number)) / scale)) as [number, number, number, number];
@@ -916,8 +917,17 @@ export function textVerdict(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scori
   });
   const why: string[] = [];
   if (!a.bbox || !b.bbox) why.push(a.bbox ? 'the candidate draws no ink where the reference does' : 'the candidate draws ink where the reference has none');
-  if (out.bbox && !out.bbox.every((d) => Math.abs(d) <= TEXT_GATES.bbox * unit + 1e-9)) why.push(`ink bbox moved ${out.bbox.join(', ')} px (left, top, right, bottom; gate ${TEXT_GATES.bbox * unit} px)`);
-  if (out.centroid && !out.centroid.every((d) => Math.abs(d) <= TEXT_GATES.centroid * unit + 1e-9)) why.push(`ink centroid moved ${out.centroid.join(', ')} px (gate ${TEXT_GATES.centroid * unit} px)`);
+  // decision R3: a width the importer predicted (FONT_METRICS_DIFFER) is allowed on the edge away from the justification
+  // point only, and the horizontal centroid by up to half of it in that direction; without a prediction both stay strict
+  const allow = fontAllowance(leaf);
+  if (allow) out.fontDelta = r3(allow.delta);
+  const within = (d: number, gate: number, shift: number): boolean => d >= Math.min(0, shift) - gate - 1e-9 && d <= Math.max(0, shift) + gate + 1e-9;
+  const bboxOk = (relax: boolean): boolean => !out.bbox || out.bbox.every((d, k) => within(d, TEXT_GATES.bbox * unit, relax && allow ? (allow.edges[k] as number) : 0));
+  const centroidOk = (relax: boolean): boolean => !out.centroid || out.centroid.every((d, k) => within(d, TEXT_GATES.centroid * unit, relax && allow && k === 0 ? allow.centroidX : 0));
+  const strictOk = bboxOk(false) && centroidOk(false);
+  const relaxedOk = bboxOk(true) && centroidOk(true);
+  if (out.bbox && !bboxOk(true)) why.push(`ink bbox moved ${out.bbox.join(', ')} px (left, top, right, bottom; gate ${TEXT_GATES.bbox * unit} px${allow ? `, plus the predicted ${r3(allow.delta)} px of FONT_METRICS_DIFFER on the ${allow.side}` : ''})`);
+  if (out.centroid && !centroidOk(true)) why.push(`ink centroid moved ${out.centroid.join(', ')} px (gate ${TEXT_GATES.centroid * unit} px${allow && allow.centroidX !== 0 ? `, plus ${r3(allow.centroidX)} px across for FONT_METRICS_DIFFER` : ''})`);
   if (out.lines[0] !== out.lines[1]) why.push(`${out.lines[1]} line(s) drawn where the reference has ${out.lines[0]}`);
   const colorWhy: string[] = [];
   for (const c of out.colors) {
@@ -929,6 +939,8 @@ export function textVerdict(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scori
     why.push(`colour: ${colorWhy.join('; ')}`);
   }
   const ok = why.length === 0;
+  const explained = ok && allow !== null && relaxedOk && !strictOk;
+  if (explained) out.explained = true;
   const core = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) {
     if ((oa[i] && (ca.a[i] as number) > TEXT_CORE && (ca.res[i] as number) <= TEXT_RESIDUAL) || (ob[i] && (cb.a[i] as number) > TEXT_CORE && (cb.res[i] as number) <= TEXT_RESIDUAL)) core[i] = 1;
@@ -958,11 +970,49 @@ export function textVerdict(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scori
       n++;
     }
   }
+  // the window gate leaves out the predicted extra strip too, and only it: beyond the reference's ink edge on each allowed
+  // side, as wide as the allowance, over the rows either image inks
+  if (ok && allow && a.bbox && b.bbox) {
+    const ry0 = Math.max(y, Math.min(a.bbox[1], b.bbox[1]) - r);
+    const ry1 = Math.min(y + h, Math.max(a.bbox[3], b.bbox[3]) + r);
+    const strips: [number, number][] = [];
+    const reach = (e: number): number => Math.ceil((Math.abs(e) + TEXT_GATES.bbox * unit) * scale);
+    if (allow.edges[2] !== 0) strips.push(allow.edges[2] > 0 ? [a.bbox[2], a.bbox[2] + reach(allow.edges[2])] : [a.bbox[2] - reach(allow.edges[2]), a.bbox[2]]);
+    if (allow.edges[0] !== 0) strips.push(allow.edges[0] < 0 ? [a.bbox[0] - reach(allow.edges[0]), a.bbox[0]] : [a.bbox[0], a.bbox[0] + reach(allow.edges[0])]);
+    for (const [sx0, sx1] of strips) {
+      for (let yy = ry0; yy < ry1; yy++) {
+        for (let xx = Math.max(x, sx0); xx < Math.min(x + w, sx1); xx++) {
+          if (!field.mine[(yy - y) * w + (xx - x)]) continue;
+          const i = yy * ref.width + xx;
+          if (scoring[i]) continue;
+          scoring[i] = 255;
+          n++;
+        }
+      }
+    }
+  }
   out.excluded = n;
   if (leaf.gate === false) return { ...out, pass: null, note: `measured, not gated: the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)${ok ? '' : `; it would fail: ${why.join('; ')}`}` };
   out.pass = ok;
   if (!ok) out.note = why.join('; ');
+  else if (explained && allow) out.note = `explained by FONT_METRICS_DIFFER (delta ${r3(allow.delta)} px)`;
   return out;
+}
+
+/**
+ * Decision R3: what a predicted ink-width delta (comp px, installed face minus Figma) allows. `edges` is the expected move
+ * of each ink-bbox edge (left, top, right, bottom): the whole delta on the edge away from the justification point (right
+ * for left and justified text, left for right-aligned), half on each side for centred text, never on the anchor edge;
+ * `centroidX` the expected horizontal centroid move (half the delta away from the anchor, 0 for centred text). The gate is
+ * then the strict one widened from 0 to that expected move. null without a prediction.
+ */
+export function fontAllowance(leaf: Pick<TextLeaf, 'fontDelta' | 'justify'>): { delta: number; edges: [number, number, number, number]; centroidX: number; side: string } | null {
+  const d = leaf.fontDelta;
+  if (typeof d !== 'number' || !Number.isFinite(d) || d === 0) return null;
+  const j = leaf.justify ?? 0;
+  if (j === 1) return { delta: d, edges: [-d, 0, 0, 0], centroidX: -d / 2, side: 'left edge' };
+  if (j === 2) return { delta: d, edges: [-d / 2, 0, d / 2, 0], centroidX: 0, side: 'left and right edges (half each)' };
+  return { delta: d, edges: [0, 0, d, 0], centroidX: d / 2, side: 'right edge' };
 }
 
 /** diff.png (the mask over a 25 percent copy of the reference), compare.json and one crop per failing layer. */
@@ -1028,9 +1078,10 @@ export function compareReport(result: CompareResult, stage = 'render'): ReportIt
     const passed = texts.filter((t) => t.pass === true);
     const excluded = texts.reduce((n, t) => n + t.excluded, 0);
     const g = result.text.gates;
+    const explained = passed.filter((t) => t.explained);
     out.push(
-      item('info', 'COMPARE_TEXT_GEOMETRY', stage, `${passed.length} of ${texts.length} text layer(s) pass on geometry (ink bbox ${g.bbox} px, centroid ${g.centroid} px, equal line count${g.color !== undefined ? `, ink-core colour ${g.color} levels` : ''})${failText.length ? `, ${failText.length} fail` : ''}; the glyph pixels of the passing ones (${excluded} frame px) are excluded from the per-layer ratio and the window gate`, {
-        data: { gates: g, pass: passed.map((t) => t.id), fail: failText.map((t) => t.id), unchecked: texts.filter((t) => t.pass === null).map((t) => t.id), excluded },
+      item('info', 'COMPARE_TEXT_GEOMETRY', stage, `${passed.length} of ${texts.length} text layer(s) pass on geometry (ink bbox ${g.bbox} px, centroid ${g.centroid} px, equal line count${g.color !== undefined ? `, ink-core colour ${g.color} levels` : ''})${explained.length ? ` (${explained.map((t) => `${t.id} explained by FONT_METRICS_DIFFER (delta ${t.fontDelta} px)`).join(', ')})` : ''}${failText.length ? `, ${failText.length} fail` : ''}; the glyph pixels of the passing ones (${excluded} frame px) are excluded from the per-layer ratio and the window gate`, {
+        data: { gates: g, pass: passed.map((t) => t.id), fail: failText.map((t) => t.id), unchecked: texts.filter((t) => t.pass === null).map((t) => t.id), excluded, ...(explained.length ? { explained: explained.map((t) => ({ id: t.id, fontDelta: t.fontDelta })) } : {}) },
       }),
     );
   }

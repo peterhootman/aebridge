@@ -12550,6 +12550,9 @@ var init_schema = __esm({
                 },
                 boxWidenPx: {
                   type: "number"
+                },
+                fontWidthDeltaPx: {
+                  type: "number"
                 }
               },
               required: [
@@ -15514,7 +15517,7 @@ var init_run_schema = __esm({
               }
             },
             layers: {
-              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-60828-61798-src_ir_types.ts-60808-61802-src_ir_types.ts-60656-61803-src_ir_types.ts-60174-63446-src_ir_types.ts-0-69730%3E"
+              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-61221-62191-src_ir_types.ts-61201-62195-src_ir_types.ts-61049-62196-src_ir_types.ts-60567-63839-src_ir_types.ts-0-70548%3E"
             },
             warnings: {
               type: "array",
@@ -15828,7 +15831,7 @@ var init_run_schema = __esm({
           ],
           additionalProperties: false
         },
-        "Record<string,structure-src_ir_types.ts-60828-61798-src_ir_types.ts-60808-61802-src_ir_types.ts-60656-61803-src_ir_types.ts-60174-63446-src_ir_types.ts-0-69730>": {
+        "Record<string,structure-src_ir_types.ts-61221-62191-src_ir_types.ts-61201-62195-src_ir_types.ts-61049-62196-src_ir_types.ts-60567-63839-src_ir_types.ts-0-70548>": {
           type: "object",
           additionalProperties: {
             type: "object",
@@ -56113,6 +56116,12 @@ function segmentStyle(seg, base2) {
   if (typeof td === "string" && td !== "MIXED") style.textDecoration = td;
   const fills = paints(seg?.fills);
   if (fills) style.fills = fills;
+  const otf = seg?.openTypeFeatures;
+  if (isRecord3(otf)) {
+    const flags = {};
+    for (const [tag, on] of Object.entries(otf)) if (typeof on === "boolean" || typeof on === "number") flags[tag] = on ? 1 : 0;
+    if (Object.keys(flags).length) style.opentypeFlags = flags;
+  }
   return style;
 }
 function sameStyle(a, b) {
@@ -56487,6 +56496,10 @@ async function loadDeps() {
   if (aeFirst) deps.aeFirstBaseline = aeFirst;
   const predict2 = fn(fonts, "predictLines");
   if (predict2) deps.predictLines = predict2;
+  const ink = fn(fonts, "lineInk");
+  if (ink) deps.lineInk = ink;
+  const version2 = fn(fonts, "fontVersion");
+  if (version2) deps.fontVersion = version2;
   if (!match2 || !baselines) missing3.push("fonts");
   const rasterizePaint2 = fn(raster, "rasterizePaint");
   if (rasterizePaint2) deps.rasterizePaint = rasterizePaint2;
@@ -59809,6 +59822,8 @@ function textLayer(ctx, cc, node, o) {
     hardWrapped: false
   };
   if (widen > 0) placeOut.predicted.boxWidenPx = round6(widen * s);
+  const fontDelta = fontInkDelta(ctx, node, built, base2, { at: o.id, size, w: w2, widen, point, just: doc.justification, lines: place2.lines, stroked: doc.stroke !== void 0 });
+  if (fontDelta !== null) placeOut.predicted.fontWidthDeltaPx = round6(fontDelta * s);
   if (!point) {
     const tl = apply2(o.M, [just === 1 ? -widen : just === 2 ? -widen / 2 : 0, 0]);
     placeOut.boxTopLeft = r6v([tl[0] * s, tl[1] * s]);
@@ -59827,15 +59842,114 @@ function textLayer(ctx, cc, node, o) {
   layer2.origin = origin(ctx, node);
   return layer2;
 }
+function figmaInkX(node) {
+  const bb = node.absoluteBoundingBox;
+  const rb = node.absoluteRenderBounds;
+  const w2 = node.size?.x;
+  const h = node.size?.y;
+  if (!bb || !rb || typeof w2 !== "number" || typeof h !== "number" || !(rb.width > 0)) return null;
+  const T2 = node.absoluteTransform;
+  if (T2) {
+    const [[a, c], [b, d]] = [T2[0], T2[1]];
+    if (!(Math.abs(a - 1) < 1e-4 && Math.abs(b) < 1e-4 && Math.abs(c) < 1e-4 && Math.abs(d - 1) < 1e-4)) return null;
+  } else if (!(Math.abs(bb.width - w2) < 0.01 && Math.abs(bb.height - h) < 0.01)) return null;
+  if ((node.effects ?? []).some((e) => e && e.visible !== false)) return null;
+  if (visiblePaints(node.strokes).length > 0 && (node.strokeWeight ?? 0) > 0) return null;
+  return { left: rb.x - bb.x, right: rb.x + rb.width - bb.x };
+}
+function fontInkDelta(ctx, node, built, base2, o) {
+  const lineInk2 = ctx.deps.lineInk;
+  if (!lineInk2 || !base2.resolved || base2.resolved.stage === "unresolved" || built.listed || o.stroked) return null;
+  const fig = figmaInkX(node);
+  if (!fig) return null;
+  const text = built.text.replace(/\r/g, "\n").replace(/\u0003/g, "\u2028").replace(/\n$/, "");
+  const style = node.style ?? {};
+  let lines;
+  try {
+    if (o.point || !ctx.deps.predictLines) lines = text.split(/[\n\u2028]/);
+    else lines = ctx.deps.predictLines(text, base2.resolved, o.size, { width: o.w + o.widen, letterSpacing: typeof style.letterSpacing === "number" ? style.letterSpacing : 0 }).lines;
+  } catch {
+    return null;
+  }
+  if (o.just === 3 && lines.length > 1) return null;
+  let pos = 0;
+  let left = Infinity;
+  let right = -Infinity;
+  const faces = /* @__PURE__ */ new Map([[base2.resolved.psName, base2.resolved]]);
+  for (const line of lines) {
+    if (text.slice(pos, pos + line.length) !== line) return null;
+    const start = pos;
+    pos += line.length;
+    if (text[pos] === "\n" || text[pos] === "\u2028") pos++;
+    const runs = [];
+    let k = start;
+    while (k < start + line.length) {
+      const id = built.ids[k] ?? 0;
+      let j = k;
+      while (j < start + line.length && (built.ids[j] ?? 0) === id) j++;
+      const st = overrideStyle(node, id);
+      const f = id === 0 ? base2 : fontRef(ctx, st, o.at);
+      if (!f.resolved || f.resolved.stage === "unresolved") return null;
+      if (st.textDecoration === "UNDERLINE" || st.textDecoration === "STRIKETHROUGH") return null;
+      const cp = caps(st.textCase);
+      if (cp === "SMALL") return null;
+      let chunk3 = text.slice(k, j);
+      if (cp === "ALL") chunk3 = chunk3.toUpperCase();
+      const features = {};
+      const flags = st.opentypeFlags;
+      if (flags && typeof flags === "object") for (const [tag, on] of Object.entries(flags)) features[tag] = Boolean(on);
+      runs.push({ text: chunk3, font: f.resolved, size: typeof st.fontSize === "number" ? st.fontSize : o.size, letterSpacing: typeof st.letterSpacing === "number" ? st.letterSpacing : 0, ...Object.keys(features).length ? { features } : {} });
+      faces.set(f.resolved.psName, f.resolved);
+      k = j;
+    }
+    let ink;
+    try {
+      ink = lineInk2(runs);
+    } catch {
+      return null;
+    }
+    if (ink.left === null || ink.right === null) continue;
+    const x0 = o.just === 1 ? o.w - ink.advance : o.just === 2 ? (o.w - ink.advance) / 2 : 0;
+    left = Math.min(left, x0 + ink.left);
+    right = Math.max(right, x0 + ink.right);
+  }
+  if (!Number.isFinite(left) || !Number.isFinite(right)) return null;
+  const predicted = right - left;
+  const figma = fig.right - fig.left;
+  const delta = predicted - figma;
+  if (Math.abs(delta) <= FONT_METRICS_TOLERANCE_PX) return null;
+  const version2 = (f) => {
+    try {
+      return ctx.deps.fontVersion ? ctx.deps.fontVersion(f) : null;
+    } catch {
+      return null;
+    }
+  };
+  const used = [...faces.values()].map((f) => ({ psName: f.psName, file: f.file, version: version2(f) }));
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const edge = o.just === 1 ? "left edge" : o.just === 2 ? "both edges (half each)" : "right edge";
+  ctx.report.push(
+    item5(
+      "warn",
+      "FONT_METRICS_DIFFER",
+      `node ${node.id} "${node.name}": the installed ${used.map((f) => `${f.psName} (${f.file}, ${f.version ?? "no version string"})`).join(" and ")} sets this text ${r2(predicted)} px wide in ink where Figma drew ${r2(figma)} px (${delta > 0 ? "+" : ""}${r2(delta)} px at 1x, ${lines.length} line(s)); After Effects follows the installed face, so the compare allows that much on the ${edge} and no more`,
+      o.at,
+      { layer: o.at, node: node.id, figmaInkPx: round6(figma), predictedInkPx: round6(predicted), deltaPx: round6(delta), lines: lines.length, file: base2.resolved.file, version: used[0]?.version ?? null, faces: used, justification: o.just },
+      "figma"
+    )
+  );
+  return delta;
+}
 function mergeRuns(runs) {
   return runs.filter((r) => r.end > r.start);
 }
-var import_node_path20, DEFAULT_METRICS, DEFAULT_AE_HANG, WIDEN_STEP_PX, WIDEN_MAX_PX, WEIGHT_NAMES;
+var import_node_path20, DEFAULT_METRICS, DEFAULT_AE_HANG, WIDEN_STEP_PX, WIDEN_MAX_PX, WEIGHT_NAMES, FONT_METRICS_TOLERANCE_PX;
 var init_text = __esm({
   "src/figma/text.ts"() {
     "use strict";
     import_node_path20 = __toESM(require("node:path"), 1);
     init_matrix();
+    init_errors();
     init_ids2();
     init_import_ctx();
     init_paint();
@@ -59853,6 +59967,7 @@ var init_text = __esm({
       [/black|heavy/i, 900],
       [/bold/i, 700]
     ];
+    FONT_METRICS_TOLERANCE_PX = 0.5;
   }
 });
 
@@ -202356,6 +202471,56 @@ var init_match = __esm({
   }
 });
 
+// src/fonts/ink.ts
+function lineInk(runs) {
+  let pen = 0;
+  let left = Infinity;
+  let right = -Infinity;
+  let advance3 = 0;
+  for (const r of runs) {
+    if (!r.text) continue;
+    const f = openResolved(r.font);
+    const k = r.size / (f.unitsPerEm || 1e3);
+    const ls = r.letterSpacing ?? 0;
+    const glyphRun = r.features && Object.keys(r.features).length ? f.layout(r.text, r.features) : f.layout(r.text);
+    for (let i2 = 0; i2 < glyphRun.glyphs.length; i2++) {
+      const g = glyphRun.glyphs[i2];
+      const p = glyphRun.positions[i2];
+      if (!g || !p) continue;
+      let bb = null;
+      try {
+        bb = g.bbox;
+      } catch {
+        bb = null;
+      }
+      const drawn = bb !== null && Number.isFinite(bb.minX) && Number.isFinite(bb.maxX) && bb.maxX > bb.minX;
+      if (drawn && bb) {
+        const x = pen + p.xOffset * k;
+        left = Math.min(left, x + bb.minX * k);
+        right = Math.max(right, x + bb.maxX * k);
+      }
+      pen += p.xAdvance * k;
+      if (drawn) advance3 = pen;
+      pen += ls;
+    }
+  }
+  return { left: Number.isFinite(left) ? left : null, right: Number.isFinite(right) ? right : null, advance: advance3 };
+}
+function fontVersion(font) {
+  try {
+    return nameById(openResolved(font), 5);
+  } catch {
+    return null;
+  }
+}
+var init_ink = __esm({
+  "src/fonts/ink.ts"() {
+    "use strict";
+    init_metrics();
+    init_scan();
+  }
+});
+
 // src/fonts/baseline.ts
 function roundHalfUp2(v) {
   return Math.floor(v + 0.5 + 1e-7);
@@ -202810,8 +202975,10 @@ __export(fonts_exports, {
   fallbackFace: () => fallbackFace,
   figmaBaselines: () => figmaBaselines,
   fontDirs: () => fontDirs,
+  fontVersion: () => fontVersion,
   hardLines: () => hardLines,
   instanceCoords: () => instanceCoords,
+  lineInk: () => lineInk,
   match: () => match,
   matchDetail: () => matchDetail,
   metrics: () => metrics,
@@ -202846,6 +203013,7 @@ var init_fonts = __esm({
     init_dirs();
     init_match();
     init_metrics();
+    init_ink();
     init_baseline();
     init_names();
     init_doctor();
@@ -210990,8 +211158,9 @@ function textInkOf(f, cov, owned, own) {
   let m = 0;
   let mx = 0;
   let my = 0;
-  const colMax = new Float64Array(f.w);
-  const rowMax = new Float64Array(f.h);
+  let fn2 = 0;
+  let fx = 0;
+  let fy = 0;
   const lineRow = new Float64Array(f.h);
   let top = 0;
   for (let j = 0; j < f.h; j++) {
@@ -211001,8 +211170,6 @@ function textInkOf(f, cov, owned, own) {
       if (!owned[i2] || a <= TEXT_FLOOR) continue;
       const xx = f.x + k;
       const yy = f.y + j;
-      if (a > colMax[k]) colMax[k] = a;
-      if (a > rowMax[j]) rowMax[j] = a;
       if (xx >= own[0] && xx < own[0] + own[2] && yy >= own[1] && yy < own[1] + own[3]) {
         if (a > lineRow[j]) lineRow[j] = a;
         if (a > top) top = a;
@@ -211011,6 +211178,9 @@ function textInkOf(f, cov, owned, own) {
       mx += a * (xx + 0.5);
       my += a * (yy + 0.5);
       if (a > TEXT_INK) {
+        fn2++;
+        fx += xx + 0.5;
+        fy += yy + 0.5;
         if (xx < x0) x0 = xx;
         if (yy < y0) y0 = yy;
         if (xx + 1 > x1) x1 = xx + 1;
@@ -211018,15 +211188,6 @@ function textInkOf(f, cov, owned, own) {
       }
     }
   }
-  const centre = (p, origin2) => {
-    let s = 0;
-    let sx = 0;
-    for (let i2 = 0; i2 < p.length; i2++) {
-      s += p[i2];
-      sx += p[i2] * (origin2 + i2 + 0.5);
-    }
-    return sx / s;
-  };
   let lines = 0;
   if (top > TEXT_INK) {
     const on = Math.max(TEXT_INK, LINE_ROW * top);
@@ -211040,7 +211201,7 @@ function textInkOf(f, cov, owned, own) {
   return {
     bbox: x1 > x0 ? [x0, y0, x1, y1] : null,
     mass: m > 0 ? [mx / m, my / m] : null,
-    footprint: m > 0 ? [centre(colMax, f.x), centre(rowMax, f.y)] : null,
+    footprint: fn2 > 0 ? [fx / fn2, fy / fn2] : null,
     lines
   };
 }
@@ -211113,8 +211274,15 @@ function textVerdict(ref3, cand, ignore, scoring, leaf, scale, others = [], glyp
   });
   const why = [];
   if (!a.bbox || !b.bbox) why.push(a.bbox ? "the candidate draws no ink where the reference does" : "the candidate draws ink where the reference has none");
-  if (out2.bbox && !out2.bbox.every((d) => Math.abs(d) <= TEXT_GATES.bbox * unit + 1e-9)) why.push(`ink bbox moved ${out2.bbox.join(", ")} px (left, top, right, bottom; gate ${TEXT_GATES.bbox * unit} px)`);
-  if (out2.centroid && !out2.centroid.every((d) => Math.abs(d) <= TEXT_GATES.centroid * unit + 1e-9)) why.push(`ink centroid moved ${out2.centroid.join(", ")} px (gate ${TEXT_GATES.centroid * unit} px)`);
+  const allow = fontAllowance(leaf);
+  if (allow) out2.fontDelta = r36(allow.delta);
+  const within = (d, gate, shift2) => d >= Math.min(0, shift2) - gate - 1e-9 && d <= Math.max(0, shift2) + gate + 1e-9;
+  const bboxOk = (relax) => !out2.bbox || out2.bbox.every((d, k) => within(d, TEXT_GATES.bbox * unit, relax && allow ? allow.edges[k] : 0));
+  const centroidOk = (relax) => !out2.centroid || out2.centroid.every((d, k) => within(d, TEXT_GATES.centroid * unit, relax && allow && k === 0 ? allow.centroidX : 0));
+  const strictOk = bboxOk(false) && centroidOk(false);
+  const relaxedOk = bboxOk(true) && centroidOk(true);
+  if (out2.bbox && !bboxOk(true)) why.push(`ink bbox moved ${out2.bbox.join(", ")} px (left, top, right, bottom; gate ${TEXT_GATES.bbox * unit} px${allow ? `, plus the predicted ${r36(allow.delta)} px of FONT_METRICS_DIFFER on the ${allow.side}` : ""})`);
+  if (out2.centroid && !centroidOk(true)) why.push(`ink centroid moved ${out2.centroid.join(", ")} px (gate ${TEXT_GATES.centroid * unit} px${allow && allow.centroidX !== 0 ? `, plus ${r36(allow.centroidX)} px across for FONT_METRICS_DIFFER` : ""})`);
   if (out2.lines[0] !== out2.lines[1]) why.push(`${out2.lines[1]} line(s) drawn where the reference has ${out2.lines[0]}`);
   const colorWhy = [];
   for (const c of out2.colors) {
@@ -211126,6 +211294,8 @@ function textVerdict(ref3, cand, ignore, scoring, leaf, scale, others = [], glyp
     why.push(`colour: ${colorWhy.join("; ")}`);
   }
   const ok = why.length === 0;
+  const explained = ok && allow !== null && relaxedOk && !strictOk;
+  if (explained) out2.explained = true;
   const core = new Uint8Array(w2 * h);
   for (let i2 = 0; i2 < w2 * h; i2++) {
     if (oa[i2] && ca.a[i2] > TEXT_CORE && ca.res[i2] <= TEXT_RESIDUAL || ob[i2] && cb.a[i2] > TEXT_CORE && cb.res[i2] <= TEXT_RESIDUAL) core[i2] = 1;
@@ -211155,11 +211325,39 @@ function textVerdict(ref3, cand, ignore, scoring, leaf, scale, others = [], glyp
       n++;
     }
   }
+  if (ok && allow && a.bbox && b.bbox) {
+    const ry0 = Math.max(y, Math.min(a.bbox[1], b.bbox[1]) - r);
+    const ry1 = Math.min(y + h, Math.max(a.bbox[3], b.bbox[3]) + r);
+    const strips = [];
+    const reach = (e) => Math.ceil((Math.abs(e) + TEXT_GATES.bbox * unit) * scale);
+    if (allow.edges[2] !== 0) strips.push(allow.edges[2] > 0 ? [a.bbox[2], a.bbox[2] + reach(allow.edges[2])] : [a.bbox[2] - reach(allow.edges[2]), a.bbox[2]]);
+    if (allow.edges[0] !== 0) strips.push(allow.edges[0] < 0 ? [a.bbox[0] - reach(allow.edges[0]), a.bbox[0]] : [a.bbox[0], a.bbox[0] + reach(allow.edges[0])]);
+    for (const [sx0, sx1] of strips) {
+      for (let yy = ry0; yy < ry1; yy++) {
+        for (let xx = Math.max(x, sx0); xx < Math.min(x + w2, sx1); xx++) {
+          if (!field.mine[(yy - y) * w2 + (xx - x)]) continue;
+          const i2 = yy * ref3.width + xx;
+          if (scoring[i2]) continue;
+          scoring[i2] = 255;
+          n++;
+        }
+      }
+    }
+  }
   out2.excluded = n;
   if (leaf.gate === false) return { ...out2, pass: null, note: `measured, not gated: the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)${ok ? "" : `; it would fail: ${why.join("; ")}`}` };
   out2.pass = ok;
   if (!ok) out2.note = why.join("; ");
+  else if (explained && allow) out2.note = `explained by FONT_METRICS_DIFFER (delta ${r36(allow.delta)} px)`;
   return out2;
+}
+function fontAllowance(leaf) {
+  const d = leaf.fontDelta;
+  if (typeof d !== "number" || !Number.isFinite(d) || d === 0) return null;
+  const j = leaf.justify ?? 0;
+  if (j === 1) return { delta: d, edges: [-d, 0, 0, 0], centroidX: -d / 2, side: "left edge" };
+  if (j === 2) return { delta: d, edges: [-d / 2, 0, d / 2, 0], centroidX: 0, side: "left and right edges (half each)" };
+  return { delta: d, edges: [0, 0, d, 0], centroidX: d / 2, side: "right edge" };
 }
 function writeOutputs(outDir, ref3, cand, diffRgba, result, scale) {
   (0, import_node_fs33.mkdirSync)(outDir, { recursive: true });
@@ -211216,9 +211414,10 @@ function compareReport(result, stage = "render") {
     const passed = texts.filter((t) => t.pass === true);
     const excluded = texts.reduce((n, t) => n + t.excluded, 0);
     const g = result.text.gates;
+    const explained = passed.filter((t) => t.explained);
     out2.push(
-      item8("info", "COMPARE_TEXT_GEOMETRY", stage, `${passed.length} of ${texts.length} text layer(s) pass on geometry (ink bbox ${g.bbox} px, centroid ${g.centroid} px, equal line count${g.color !== void 0 ? `, ink-core colour ${g.color} levels` : ""})${failText.length ? `, ${failText.length} fail` : ""}; the glyph pixels of the passing ones (${excluded} frame px) are excluded from the per-layer ratio and the window gate`, {
-        data: { gates: g, pass: passed.map((t) => t.id), fail: failText.map((t) => t.id), unchecked: texts.filter((t) => t.pass === null).map((t) => t.id), excluded }
+      item8("info", "COMPARE_TEXT_GEOMETRY", stage, `${passed.length} of ${texts.length} text layer(s) pass on geometry (ink bbox ${g.bbox} px, centroid ${g.centroid} px, equal line count${g.color !== void 0 ? `, ink-core colour ${g.color} levels` : ""})${explained.length ? ` (${explained.map((t) => `${t.id} explained by FONT_METRICS_DIFFER (delta ${t.fontDelta} px)`).join(", ")})` : ""}${failText.length ? `, ${failText.length} fail` : ""}; the glyph pixels of the passing ones (${excluded} frame px) are excluded from the per-layer ratio and the window gate`, {
+        data: { gates: g, pass: passed.map((t) => t.id), fail: failText.map((t) => t.id), unchecked: texts.filter((t) => t.pass === null).map((t) => t.id), excluded, ...explained.length ? { explained: explained.map((t) => ({ id: t.id, fontDelta: t.fontDelta })) } : {} }
       })
     );
   }
@@ -238302,7 +238501,8 @@ function compareRectsWith(shared, doc, prepared, ignore, at2 = 0) {
         }
         if (ok && layer2.kind !== "adjustment" && layer2.kind !== "null") {
           const fills = layer2.kind === "text" ? textFills(layer2) : [];
-          leaves.push({ id: layer2.id, rect: rect2, text: layer2.kind === "text", ...ungated ? { gate: false } : {}, ...fills.length ? { fills } : {} });
+          const font = layer2.kind === "text" ? fontPrediction(layer2) : null;
+          leaves.push({ id: layer2.id, rect: rect2, text: layer2.kind === "text", ...ungated ? { gate: false } : {}, ...fills.length ? { fills } : {}, ...font ?? {} });
           if (layer2.kind === "text" || seeThrough(layer2)) seeThroughIds.add(layer2.id);
         }
       }
@@ -238330,6 +238530,16 @@ function textFills(layer2) {
   add(d?.fill);
   for (const r of d?.runs ?? []) add(r.fill);
   return out2;
+}
+function fontPrediction(layer2) {
+  if (layer2.kind !== "text") return null;
+  const d = layer2.place?.predicted.fontWidthDeltaPx;
+  if (typeof d !== "number" || !Number.isFinite(d) || d === 0) return null;
+  const rot = layer2.transform.rotation;
+  if (!("k" in rot) || rot.k !== 0) return null;
+  const raw = layer2.doc;
+  const doc = raw && "k" in raw ? raw.k : raw?.keys?.[0]?.v;
+  return { fontDelta: d, justify: typeof doc?.justification === "number" ? doc.justification : 0 };
 }
 function staticNumber(a) {
   const k = a?.k;
@@ -239345,6 +239555,8 @@ async function figmaDeps() {
     figmaBaselines: fonts.figmaBaselines,
     aeFirstBaseline: fonts.aeFirstBaseline,
     predictLines: fonts.predictLines,
+    lineInk: fonts.lineInk,
+    fontVersion: fonts.fontVersion,
     rasterizePaint: raster.rasterizePaint,
     missing: []
   };

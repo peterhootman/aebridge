@@ -310,7 +310,7 @@ export interface CompareRects {
   /** The ignoreMask sources: substituted text, BACKEND_CANNOT_SHOW layers (owned pixels only), --ignore. */
   masked: { rect: Rect; code: string; layer?: string; holes?: Rect[] }[];
   /** Every drawn leaf layer, nested ones mapped into the main comp, for the geometric check (text scored apart, against its fills). */
-  leaves: { id: string; rect: Rect; text: boolean; gate?: boolean; fills?: [number, number, number][] }[];
+  leaves: { id: string; rect: Rect; text: boolean; gate?: boolean; fills?: [number, number, number][]; fontDelta?: number; justify?: number }[];
 }
 
 /**
@@ -398,7 +398,8 @@ export function compareRectsWith(shared: typeof import('../shared/index.ts'), do
         }
         if (ok && layer.kind !== 'adjustment' && layer.kind !== 'null') {
           const fills = layer.kind === 'text' ? textFills(layer) : [];
-          leaves.push({ id: layer.id, rect, text: layer.kind === 'text', ...(ungated ? { gate: false } : {}), ...(fills.length ? { fills } : {}) });
+          const font = layer.kind === 'text' ? fontPrediction(layer) : null;
+          leaves.push({ id: layer.id, rect, text: layer.kind === 'text', ...(ungated ? { gate: false } : {}), ...(fills.length ? { fills } : {}), ...(font ?? {}) });
           // a text leaf is see-through between its glyphs (the backdrop shows there; D1 scores only glyph pixels as text)
           if (layer.kind === 'text' || seeThrough(layer)) seeThroughIds.add(layer.id);
         }
@@ -432,6 +433,23 @@ export function textFills(layer: AeirProject['comps'][number]['layers'][number])
   add(d?.fill);
   for (const r of d?.runs ?? []) add(r.fill);
   return out;
+}
+
+/**
+ * The importer's FONT_METRICS_DIFFER prediction of a text layer (decision R3): the signed ink-width delta in comp px and the
+ * justification it grows away from, from TextPlacement.predicted.fontWidthDeltaPx and the static document (or its first
+ * key); null without a prediction, so the D1 bbox gate stays strict.
+ */
+export function fontPrediction(layer: AeirProject['comps'][number]['layers'][number]): { fontDelta: number; justify: number } | null {
+  if (layer.kind !== 'text') return null;
+  const d = layer.place?.predicted.fontWidthDeltaPx;
+  if (typeof d !== 'number' || !Number.isFinite(d) || d === 0) return null;
+  // the edges are comp-axis edges: a rotated (or keyed-rotation) text layer keeps the strict gate
+  const rot = layer.transform.rotation as { k?: unknown };
+  if (!('k' in rot) || rot.k !== 0) return null;
+  const raw = layer.doc as unknown as { k?: unknown; keys?: { v?: unknown }[] };
+  const doc = (raw && 'k' in raw ? raw.k : raw?.keys?.[0]?.v) as { justification?: number } | undefined;
+  return { fontDelta: d, justify: typeof doc?.justification === 'number' ? doc.justification : 0 };
 }
 
 type Vec2 = [number, number];

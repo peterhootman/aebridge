@@ -54,12 +54,23 @@ test('a symmetric grow or shrink by 1.5 px fails on the ink span, though the cen
   assert.equal(geo(run(rectScene(28, 18, 72, 52))).pass, false);
 });
 
+/** Six glyph-like stems 1.5 px wide inside the leaf's rect (text ink is thin: a solid block reads as its own backdrop). */
+function stemScene(dx: number): Bitmap {
+  const b = blank(W, H, [255, 255, 255, 255]);
+  for (let i = 0; i < 6; i++) {
+    const s = rectScene(32 + 6 * i + dx, 24, 33.5 + 6 * i + dx, 44);
+    for (let p = 0; p < b.data.length; p += 4) if ((s.data[p] as number) < 255) for (let k = 0; k < 3; k++) b.data[p + k] = s.data[p + k] as number;
+  }
+  return b;
+}
+
 test('a text leaf is judged in CompareResult.text with the D1 gates, not in geometry: 0.6 px passes for text and fails for a shape', () => {
-  const moved = rectScene(30.6, 20, 70.6, 50);
-  const t = run(moved, { text: true });
+  const moved = stemScene(0.6);
+  const t = compare(encodePng(stemScene(0)), encodePng(moved), [{ id: 'box', rect: { x: 30, y: 20, width: 40, height: 30 } }], [], { threshold: 0.1, scale: 1, leaves: leaf(true) });
   assert.equal((t.geometry ?? []).length, 0);
   assert.equal(t.text?.layers[0]?.pass, true, JSON.stringify(t.text));
-  assert.equal(geo(run(moved)).pass, false);
+  // the same 0.6 px on a shape leaf (the solid block) fails the shape gate
+  assert.equal(geo(run(rectScene(30.6, 20, 70.6, 50))).pass, false);
 });
 
 test('an unmeasurable leaf and a fully masked layer are pass null, listed by COMPARE_UNCHECKED, and never fail', () => {

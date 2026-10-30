@@ -52,6 +52,10 @@ export async function loadDeps(): Promise<FigmaDeps> {
   if (aeFirst) deps.aeFirstBaseline = aeFirst;
   const predict = fn<FigmaDeps['predictLines']>(fonts, 'predictLines');
   if (predict) deps.predictLines = predict;
+  const ink = fn<FigmaDeps['lineInk']>(fonts, 'lineInk');
+  if (ink) deps.lineInk = ink;
+  const version = fn<FigmaDeps['fontVersion']>(fonts, 'fontVersion');
+  if (version) deps.fontVersion = version;
   if (!match || !baselines) missing.push('fonts');
   const rasterizePaint = fn<FigmaDeps['rasterizePaint']>(raster, 'rasterizePaint');
   if (rasterizePaint) deps.rasterizePaint = rasterizePaint;

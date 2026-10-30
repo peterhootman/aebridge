@@ -553,7 +553,10 @@ export interface TextPlacement {
   boxTopLeft?: Vec2;
   // aeFirstBaselineFromTop = fonts.aeFirstBaseline (AE's own hang, the seed below 24.6 and under CENTER and BOTTOM);
   // boxSafetyPx = the fixed-box extension of 10.13, 0 when none; boxWidenPx = how much wider box.size[0] is than the source
-  // box because the resolved face lays a line out a little wider than the source did (absent when not widened)
+  // box because the resolved face lays a line out a little wider than the source did (absent when not widened);
+  // fontWidthDeltaPx = the installed face's predicted ink width minus Figma's own ink width for this text, comp px, signed
+  // (positive: the installed face sets it wider), written by the importer only with FONT_METRICS_DIFFER (over 0.5 source px);
+  // the compare allows that much on the edge away from the justification point (decision R3, 10.13 and 12.7)
   predicted: {
     firstBaselineFromTop: number;
     lineCount: number;
@@ -562,6 +565,7 @@ export interface TextPlacement {
     contentHeight: number;
     boxSafetyPx: number;
     boxWidenPx?: number;
+    fontWidthDeltaPx?: number;
   };
   hardWrapped: boolean;
   dropped?: ('TEXT_LIST_DROPPED' | 'TEXT_TRUNCATION_DROPPED' | 'TEXT_ASTRAL_REPLACED' | 'TEXT_LINE_SEPARATOR_REPLACED')[];
@@ -1532,8 +1536,8 @@ export interface CompareResult {
       lines: [number, number] | null;
       // left, top, right, bottom ink-bbox edge deltas, candidate minus reference, comp px
       bbox: [number, number, number, number] | null;
-      // the gated centroid: of the ink footprint (each column and row weighted by its strongest ink), so stem weight,
-      // which differs between rasterizers and between the runs of one text, does not move it; comp px
+      // the gated centroid: of the ink footprint (decision R1: the mean position of the pixels whose coverage passes the
+      // ink threshold, unweighted by intensity), so how dark a stem is drawn does not move it; comp px
       centroid: [number, number] | null;
       // the ink-mass centroid delta, for reading only (not gated); comp px
       massCentroid?: [number, number] | null;
@@ -1542,6 +1546,11 @@ export interface CompareResult {
       colors?: { fill: string; ref: string | null; cand: string | null; diff: number | null }[];
       // true when the colour condition failed (the reason is in note)
       colorFail?: boolean;
+      // decision R3: the importer's predicted ink-width delta of the installed face (FONT_METRICS_DIFFER), comp px; the bbox
+      // gate allowed it on the edge away from the justification point (and the centroid up to half of it on that axis)
+      fontDelta?: number;
+      // true when the text passed only because of that allowance (note: 'explained by FONT_METRICS_DIFFER (delta X px)')
+      explained?: boolean;
       // null: not measured ('outside the frame', 'covers most of the frame', 'mostly masked', 'no ink in either
       // image', a backdrop that cannot be separated from the text or is too close to its fill) or measured and not
       // gated (BACKEND_CANNOT_SHOW at warn); only false fails the compare

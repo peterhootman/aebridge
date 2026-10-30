@@ -666,6 +666,13 @@ function segmentStyle(seg: Segment | undefined, base: NonNullable<DumpNode['text
   if (typeof td === 'string' && td !== 'MIXED') style.textDecoration = td;
   const fills = paints(seg?.fills);
   if (fills) style.fills = fills;
+  // OpenType switches the user set (REST's opentypeFlags shape, 1 on and 0 off); an empty table is Figma's defaults
+  const otf = (seg as { openTypeFeatures?: unknown } | undefined)?.openTypeFeatures;
+  if (isRecord(otf)) {
+    const flags: Record<string, number> = {};
+    for (const [tag, on] of Object.entries(otf)) if (typeof on === 'boolean' || typeof on === 'number') flags[tag] = on ? 1 : 0;
+    if (Object.keys(flags).length) style.opentypeFlags = flags;
+  }
   return style;
 }
 

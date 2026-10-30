@@ -202,6 +202,10 @@ export interface FigmaDeps {
   aeFirstBaseline?: (font: ResolvedFont, size: number) => { fromBoxTop: number };
   /** the fonts module's line-wrap prediction, used for TEXT_REFLOW_RISK (optional) */
   predictLines?: (text: string, font: ResolvedFont, size: number, opts: { width: number; letterSpacing?: number }) => { lines: string[] };
+  /** the fonts module's ink extent of one laid-out line (runs in order), for FONT_METRICS_DIFFER (optional) */
+  lineInk?: (runs: { text: string; font: ResolvedFont; size: number; letterSpacing?: number; features?: Record<string, boolean> }[]) => { left: number | null; right: number | null; advance: number };
+  /** the face's version string (name ID 5), for FONT_METRICS_DIFFER (optional) */
+  fontVersion?: (font: ResolvedFont) => string | null;
   /** src/svg importSvg, for the --fallback svg path */
   importSvg?: (text: string, opts: { name?: string; pixelScale?: 1 | 2 | 3 }) => AeirProject;
   /** which modules could not be loaded (reported once as MODULE_UNAVAILABLE) */

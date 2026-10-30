@@ -81,6 +81,9 @@ function geometryFailing(res: CompareResult): string[] {
  * than Figma's Inter, so a failing text starts where Figma's does (left and top ink edges equal) and differs only in width.
  */
 function textFailingOnWidthOnly(res: CompareResult): string[] {
+  // (decision R1 made the gated centroid the unweighted footprint: Skia's anti-aliasing against Figma's can move it past
+  // 0.75 px with no ink edge moved, as on Feature Grid 7:10 and Motion 9:6 in the preview; such a text still starts where
+  // Figma's does, so it is counted here with the width-only failures)
   const fail = (res.text?.layers ?? []).filter((t) => t.pass === false);
   for (const t of fail) {
     assert.ok(t.bbox && t.bbox[0] === 0 && Math.abs(t.bbox[1]) <= 1 && Math.abs(t.bbox[3]) <= 1 && t.lines && t.lines[0] === t.lines[1], `text ${t.id} fails on more than its width: ${JSON.stringify(t)}`);
@@ -187,9 +190,11 @@ test('Feature Grid: imports, validates and matches Figma at 2x on every layer', 
   // the tile body 7:23 keeps one line in the preview (the box is widened for Skottie, TEXT_REFLOW_RISK info)
   assert.deepEqual(geometryFailing(res), [], JSON.stringify((res.geometry ?? []).filter((g) => !g.pass)));
   if (!missing) {
-    // D1: the text that fails differs from Figma only in width (Inter 4.1 is wider than Figma's Inter)
-    assert.ok(textFailingOnWidthOnly(res).length <= 1, JSON.stringify(res.text));
-    assert.ok((res.text?.layers ?? []).filter((x) => x.pass === true).length >= 7, JSON.stringify(res.text));
+    // D1: the text that fails differs from Figma only in width (Inter 4.1 is wider than Figma's Inter) or, under the R1
+    // footprint centroid, in the preview's rasterization (7:10: centroid 0.92 px, no edge moved); 7:23 is wider in the
+    // preview (1.5 px) than FONT_METRICS_DIFFER predicts for AE (0.53 px), so its allowance does not cover the preview
+    assert.ok(textFailingOnWidthOnly(res).length <= 2, JSON.stringify(res.text));
+    assert.ok((res.text?.layers ?? []).filter((x) => x.pass === true).length >= 6, JSON.stringify(res.text));
     const fidelityMd = readFileSync(path.join(dir, 'r2', 'fidelity.md'), 'utf8');
     assert.match(fidelityMd, /TEXT_REFLOW_RISK.*fig:7:23/);
   } else assert.ok((res.text?.layers ?? []).every((x) => x.pass === null), JSON.stringify(res.text));
@@ -239,7 +244,10 @@ test('Motion: the card fades with its texts, and the resting frame matches Figma
     // text is judged in CompareResult.text (D1): the body starts where Figma's does; only its width differs
     const body = (cres.text?.layers ?? []).find((g) => g.id === 'fig:9:7');
     assert.ok(body?.bbox && body.bbox[0] === 0 && body.bbox[1] === 0 && body.bbox[3] === 0, `the body text starts where Figma's does; only its width differs: ${JSON.stringify(body)}`);
-    assert.ok(textFailingOnWidthOnly(cres).every((id) => id === 'fig:9:7'), JSON.stringify(cres.text));
+    // the preview draws 9:7 2.3 px wider than Figma, past the 1.56 px FONT_METRICS_DIFFER predicts for the installed face
+    // (and AE draws); 9:6 fails the R1 footprint centroid in the preview's rasterization with no edge moved
+    assert.ok(textFailingOnWidthOnly(cres).every((id) => id === 'fig:9:7' || id === 'fig:9:6'), JSON.stringify(cres.text));
+    assert.equal(body.fontDelta, 1.557, 'the compare carries the importer\'s prediction for 9:7');
   }
   assert.deepEqual(failing(cres), []);
   assert.match(cli.stdout, new RegExp(`compare frame ${last}:`));

@@ -12,10 +12,11 @@ import path from 'node:path';
 import type { FontRef, TextDocument, TextLayer, TextPlacement, Vec2 } from '../ir/types.ts';
 import { apply, decompose } from '../shared/matrix.ts';
 import type { Mat2x3 } from '../shared/types.ts';
+import { item } from './errors.ts';
 import { fontId } from './ids.ts';
 import { LABEL, newLayerBase, origin, report, rgb, round6, r6v, setTransform, type CompCtx, type ImportCtx } from './import-ctx.ts';
 import { visiblePaints, firstStop } from './paint.ts';
-import type { FigmaBaselines, FNode, FontStyleQuery, FTypeStyle, ResolvedFont } from './types.ts';
+import type { FigmaBaselines, FigmaDeps, FNode, FontStyleQuery, FTypeStyle, ResolvedFont } from './types.ts';
 
 // Inter's hhea metrics per em (research followup-3, figma_fit.mjs): the fallback when no font file resolved
 export const DEFAULT_METRICS = { asc: 0.96875, desc: 0.24121, gap: 0 };
@@ -468,6 +469,8 @@ export function textLayer(ctx: ImportCtx, cc: CompCtx, node: FNode, o: TextOpts)
     hardWrapped: false,
   };
   if (widen > 0) placeOut.predicted.boxWidenPx = round6(widen * s);
+  const fontDelta = fontInkDelta(ctx, node, built, base, { at: o.id, size, w, widen, point, just: doc.justification, lines: place.lines, stroked: doc.stroke !== undefined });
+  if (fontDelta !== null) placeOut.predicted.fontWidthDeltaPx = round6(fontDelta * s);
   if (!point) {
     // the widened box grows away from the justification point: right for left text, both sides for centred, left for right
     const tl = apply(o.M, [just === 1 ? -widen : just === 2 ? -widen / 2 : 0, 0]);
@@ -486,6 +489,130 @@ export function textLayer(ctx: ImportCtx, cc: CompCtx, node: FNode, o: TextOpts)
   layer.opacity = { k: round6(opacity * 100) };
   layer.origin = origin(ctx, node);
   return layer;
+}
+
+/** The predicted ink width may differ from Figma's by this much (source px at 1x) before FONT_METRICS_DIFFER is reported. */
+export const FONT_METRICS_TOLERANCE_PX = 0.5;
+
+/**
+ * Figma's own ink extent of an unrotated text node, in its own px from the node box's left edge: absoluteRenderBounds
+ * against absoluteBoundingBox, only when the node is not rotated, flipped or skewed in page space (the render bounds are
+ * axis-aligned), and only when nothing but the glyphs can widen them (no stroke, no visible effect, no decoration).
+ */
+export function figmaInkX(node: FNode): { left: number; right: number } | null {
+  const bb = node.absoluteBoundingBox;
+  const rb = node.absoluteRenderBounds;
+  const w = node.size?.x;
+  const h = node.size?.y;
+  if (!bb || !rb || typeof w !== 'number' || typeof h !== 'number' || !(rb.width > 0)) return null;
+  const T = node.absoluteTransform;
+  if (T) {
+    const [[a, c], [b, d]] = [T[0] as number[], T[1] as number[]];
+    if (!(Math.abs((a as number) - 1) < 1e-4 && Math.abs(b as number) < 1e-4 && Math.abs(c as number) < 1e-4 && Math.abs((d as number) - 1) < 1e-4)) return null;
+  } else if (!(Math.abs(bb.width - w) < 0.01 && Math.abs(bb.height - h) < 0.01)) return null;
+  if ((node.effects ?? []).some((e) => e && e.visible !== false)) return null;
+  if (visiblePaints(node.strokes).length > 0 && (node.strokeWeight ?? 0) > 0) return null;
+  return { left: rb.x - bb.x, right: rb.x + rb.width - bb.x };
+}
+
+/**
+ * Decision R3 (10.13): lays every line out with the installed face (each run at its size, tracking and OpenType features)
+ * and compares the text's predicted ink width with Figma's own (`figmaInkX`; the dump has no per-line widths, so the
+ * node's ink width and its line count are what is compared). Over FONT_METRICS_TOLERANCE_PX it reports FONT_METRICS_DIFFER
+ * (warn) and returns the signed delta in source px (installed minus Figma), which the importer stores as
+ * TextPlacement.predicted.fontWidthDeltaPx; null when it is within tolerance or cannot be predicted (a face that did not
+ * resolve to an installed file, a rotated node, list markers, small caps, a justified paragraph of several lines).
+ */
+function fontInkDelta(
+  ctx: ImportCtx,
+  node: FNode,
+  built: BuiltString,
+  base: FontRef,
+  o: { at: string; size: number; w: number; widen: number; point: boolean; just: TextDocument['justification']; lines: number; stroked: boolean },
+): number | null {
+  const lineInk = ctx.deps.lineInk;
+  if (!lineInk || !base.resolved || base.resolved.stage === 'unresolved' || built.listed || o.stroked) return null;
+  const fig = figmaInkX(node);
+  if (!fig) return null;
+  const text = built.text.replace(/\r/g, '\n').replace(/\u0003/g, '\u2028').replace(/\n$/, '');
+  const style = node.style ?? {};
+  // the lines AE composes: the hard lines of point text, the wrap prediction at the (widened) box width otherwise
+  let lines: string[];
+  try {
+    if (o.point || !ctx.deps.predictLines) lines = text.split(/[\n\u2028]/);
+    else lines = ctx.deps.predictLines(text, base.resolved, o.size, { width: o.w + o.widen, letterSpacing: typeof style.letterSpacing === 'number' ? style.letterSpacing : 0 }).lines;
+  } catch {
+    return null;
+  }
+  if (o.just === 3 && lines.length > 1) return null;
+  let pos = 0;
+  let left = Infinity;
+  let right = -Infinity;
+  const faces = new Map<string, NonNullable<FontRef['resolved']>>([[base.resolved.psName, base.resolved]]);
+  for (const line of lines) {
+    if (text.slice(pos, pos + line.length) !== line) return null;
+    const start = pos;
+    pos += line.length;
+    if (text[pos] === '\n' || text[pos] === '\u2028') pos++;
+    const runs: Parameters<NonNullable<FigmaDeps['lineInk']>>[0] = [];
+    let k = start;
+    while (k < start + line.length) {
+      const id = built.ids[k] ?? 0;
+      let j = k;
+      while (j < start + line.length && (built.ids[j] ?? 0) === id) j++;
+      const st = overrideStyle(node, id);
+      const f = id === 0 ? base : fontRef(ctx, st, o.at);
+      if (!f.resolved || f.resolved.stage === 'unresolved') return null;
+      if (st.textDecoration === 'UNDERLINE' || st.textDecoration === 'STRIKETHROUGH') return null;
+      const cp = caps(st.textCase);
+      if (cp === 'SMALL') return null;
+      let chunk = text.slice(k, j);
+      if (cp === 'ALL') chunk = chunk.toUpperCase();
+      const features: Record<string, boolean> = {};
+      const flags = st.opentypeFlags;
+      if (flags && typeof flags === 'object') for (const [tag, on] of Object.entries(flags as Record<string, unknown>)) features[tag] = Boolean(on);
+      runs.push({ text: chunk, font: f.resolved, size: typeof st.fontSize === 'number' ? st.fontSize : o.size, letterSpacing: typeof st.letterSpacing === 'number' ? st.letterSpacing : 0, ...(Object.keys(features).length ? { features } : {}) });
+      faces.set(f.resolved.psName, f.resolved);
+      k = j;
+    }
+    let ink: ReturnType<NonNullable<FigmaDeps['lineInk']>>;
+    try {
+      ink = lineInk(runs);
+    } catch {
+      return null;
+    }
+    if (ink.left === null || ink.right === null) continue;
+    // the line's pen origin under AE's justification: the anchor is Figma's (left edge, centre or right edge of the box)
+    const x0 = o.just === 1 ? o.w - ink.advance : o.just === 2 ? (o.w - ink.advance) / 2 : 0;
+    left = Math.min(left, x0 + ink.left);
+    right = Math.max(right, x0 + ink.right);
+  }
+  if (!Number.isFinite(left) || !Number.isFinite(right)) return null;
+  const predicted = right - left;
+  const figma = fig.right - fig.left;
+  const delta = predicted - figma;
+  if (Math.abs(delta) <= FONT_METRICS_TOLERANCE_PX) return null;
+  const version = (f: NonNullable<FontRef['resolved']>): string | null => {
+    try {
+      return ctx.deps.fontVersion ? ctx.deps.fontVersion(f) : null;
+    } catch {
+      return null;
+    }
+  };
+  const used = [...faces.values()].map((f) => ({ psName: f.psName, file: f.file, version: version(f) }));
+  const r2 = (v: number): number => Math.round(v * 100) / 100;
+  const edge = o.just === 1 ? 'left edge' : o.just === 2 ? 'both edges (half each)' : 'right edge';
+  ctx.report.push(
+    item(
+      'warn',
+      'FONT_METRICS_DIFFER',
+      `node ${node.id} "${node.name}": the installed ${used.map((f) => `${f.psName} (${f.file}, ${f.version ?? 'no version string'})`).join(' and ')} sets this text ${r2(predicted)} px wide in ink where Figma drew ${r2(figma)} px (${delta > 0 ? '+' : ''}${r2(delta)} px at 1x, ${lines.length} line(s)); After Effects follows the installed face, so the compare allows that much on the ${edge} and no more`,
+      o.at,
+      { layer: o.at, node: node.id, figmaInkPx: round6(figma), predictedInkPx: round6(predicted), deltaPx: round6(delta), lines: lines.length, file: base.resolved.file, version: used[0]?.version ?? null, faces: used, justification: o.just },
+      'figma',
+    ),
+  );
+  return delta;
 }
 
 function mergeRuns(runs: TextDocument['runs']): TextDocument['runs'] {

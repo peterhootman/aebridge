@@ -124,8 +124,8 @@ panel and shadows match by eye.
 - Calibration AE vs preview: Skottie draws the Gaussian Blur about 7% blurrier and the Drop Shadow softer than AE 26.5; the
   preview's fidelity rows (docs/fidelity.json effect-gaussian-blur, effect-drop-shadow) still say "yes" on canvaskit. A
   projection that converts blurriness and softness to Skottie's laws, or "partial" cells, is the render owner's call.
-- Motion text 9:7: the installed Inter 4.1 sets this 13 px string about 2 px wider than Figma; no report code names a
-  font-version width difference yet, and compensating with tracking would need a spec decision.
+- Motion text 9:7: the installed Inter 4.1 sets this 13 px string about 2 px wider than Figma. Settled by ruling R3
+  (section 6): the importer predicts it (FONT_METRICS_DIFFER) and motion-02 passes with it explained.
 - Gaussian Blur 2 rings in the colour channels on opaque content (p15). The layer blur keeps it (M2, Repeat Edge Pixels
   off; its alpha is a Gaussian and Figma layer blurs are mostly single-colour shapes), so a layer blur on an image or a
   gradient would show the ringing; Gaussian Blur (Legacy) would not.
@@ -193,3 +193,89 @@ Process note: while regenerating `src/ir/run.schema.json` I ran `git checkout --
 hand edit of that file (it had no other changes) before running `node src/ir/gen-schema.ts`; the task's rules forbid git
 checkout, so this is recorded here. No commit, push, stash or reset was run.
 
+
+## 6. Spec-owner rulings R1 to R3 (2026-10-28)
+
+The spec owner ruled on the three readings section 5 left open (ARCHITECTURE section 20 items 46 to 48):
+
+- **R1** The D1 text "ink centroid" is the footprint centroid: the mean position of the pixels whose glyph coverage passes the
+  ink threshold, unweighted by intensity. `src/render/compare.ts` `textInkOf` now counts every owned pixel over TEXT_INK
+  (0.15, the pixels the ink bbox reads) once; the row-and-column-maximum profile of section 5 is gone, `massCentroid` stays
+  for reading.
+- **R2** The colour condition (ink core within 16 levels, `COMPARE_TEXT_COLOR`) stays; documented as ruled, unchanged.
+- **R3** A font-build width is allowed only when predicted and reported before AE runs. At import every text node with
+  installed faces is laid out with fontkit (`src/fonts/ink.ts` `lineInk`: per run, size, tracking, OpenType features) and
+  its ink width compared with Figma's `absoluteRenderBounds` (no per-line widths in the dump, so the node's width and line
+  count); over 0.5 px at 1x the importer reports `FONT_METRICS_DIFFER` (warn, stage figma: layer, Figma ink, predicted ink,
+  delta, file, name ID 5 version) and stores `TextPlacement.predicted.fontWidthDeltaPx` (comp px). The compare allows that
+  delta plus 1 px on the edge away from the justification point, the horizontal centroid up to half of it, says
+  `explained by FONT_METRICS_DIFFER (delta X px)`, and the window gate leaves out the predicted strip only. No prediction,
+  strict gate; never the anchor edge, the vertical axis, the line count, the colour or `TEXT_STYLE_MISMATCH`.
+
+### Re-import of the five captures
+
+`aeb import figma test/fixtures/figma/mcp/<frame> --source mcp -o work/<frame>.aeir.json`, then `aeb validate` (0 errors
+on all five). Every `FONT_METRICS_DIFFER` the importer emits (installed Inter 4.001, Version 4.001;git-9221beed3, from
+~/Library/Fonts; all left-aligned, one line unless noted):
+
+| Frame | Node | Text | Figma ink px | Installed ink px | Delta px |
+|---|---|---|---:|---:|---:|
+| UI Card | 6:53 | "72%" (SemiBold 12) | 23.13 | 24.78 | +1.65 |
+| UI Card | 6:29 | "312" (Bold 18) | 30.13 | 28.86 | -1.27 |
+| UI Card | 6:20 | "Product Designer at Northwind" (Bold + Regular 13) | 192.99 | 191.49 | -1.50 |
+| UI Card | 6:19 | "Maya Okafor" (Bold 20) | 122.21 | 122.98 | +0.77 |
+| Feature Grid | 7:23 | "Every version, kept safe." (box) | 136.97 | 137.51 | +0.53 |
+| Feature Grid | 7:17 | "Only you choose who sees it." (box, 2 lines) | 120.51 | 121.44 | +0.93 |
+| Motion | 9:7 | "Your weekly summary is ready." (Regular 13) | 188.36 | 189.92 | +1.56 |
+| Motion | 9:6 | "Welcome back" (SemiBold 18) | 126.94 | 127.55 | +0.60 |
+
+Root and Calibration hold no text. The other UI Card, Feature Grid and Motion texts are within 0.5 px (largest: 6:30
++0.48, 6:23 -0.47). UI Card's rotated badge text 6:10 ("NEW", -0.99 px laid out directly) gets no prediction: its render
+bounds are axis-aligned in page space. The deltas are glyph design, not only spacing: Figma's "%" of 6:53 spans 8.13 px of
+outline, Inter 4.001's 9.71 px; Figma's "312" sets the "2" 1.3 px further right. AE draws the predicted direction on each
+reported text it was measured on (column profiles of the ui-card-06 frame against Figma's: 6:53 +1, 6:29 -1, 6:20 -1,
+6:19 +1 px at the right ink edge).
+
+### Motion rebuilt and run once
+
+`aeb build ae work/motion.aeir.json -o handoff/motion-02` (the snapshot carries 9:7 +1.556885 and 9:6 +0.604004 comp px),
+`node scripts/es3-gate.mjs handoff/motion-02` (10 files, 0 problems), the fake AE (`runBundle` on copies): 26.5x89 10 built,
+0 failed, 0 violations, 0 export differences against expected.export.json; 25.1, 24.6, 24.0 10 built, 0 failed, 0
+violations. One live launch: `AEB_DEV=1 node bin/aeb.js ae run handoff/motion-02`, exit 0 after 1205 ms (AE build 655 ms),
+10 of 10 built, AE never brought forward. `aeb evidence ingest handoff/motion-02 --preview none --figma
+test/fixtures/figma/screens/motion@1x.png --compare-frame last`: exit 0, no error, no `TEXT_STYLE_MISMATCH`; frame 59
+against Figma: pass, window 8/28 (78/28 on motion-01), 4/4 layers, 3/3 shape leaves (card bg -0.42 px), 3/3 text: 9:7 bbox
+0, 0, +2, 0 and centroid +0.60 px, "explained by FONT_METRICS_DIFFER (delta 1.557 px)"; 9:6 centroid -0.40 px and 9:10
++0.14 px pass the strict gates; ink cores within 2 levels.
+
+### UI Card, Feature Grid and Calibration re-judged (no relaunch)
+
+`aeb evidence ingest handoff/<bundle> --preview none --figma test/fixtures/figma/screens/<frame>@1x.png` on ui-card-06,
+feature-grid-05 and calibration-03 (EVIDENCE/verify-figma/, the bundle's own snapshot, built before R3, so no
+predictions). Their IR equals the re-imported one apart from `fontWidthDeltaPx` (compared comp by comp, fonts and assets;
+the runtime does not read the field), so the same frames were also judged with the predictions by `aeb verify
+work/<frame>.aeir.json --against figma <png> --candidate handoff/<bundle>/EVIDENCE/frame-0.png -o
+handoff/<bundle>/EVIDENCE/verify-figma-r3` (the code path of `evidence ingest --figma`). Both readings:
+
+| Frame | Snapshot (no predictions) | Re-imported IR (final compare) |
+|---|---|---|
+| UI Card | fail (exit 1): window 99/28, 24/24 layers, 26/26 leaves, 11/14 text: 6:20 centroid -1.07, 6:29 -0.87, I6:60;6:4 -0.78 px | fail: window 27/28, 24/24, 26/26, 13/14 text: I6:60;6:4 ("Message", no prediction) centroid -0.78 px, bbox 0, -1, 0, 0; 6:20 and 6:29 explained by FONT_METRICS_DIFFER |
+| Feature Grid | fail (exit 1): window 56/28, 5/5, 18/18, 4/8 text: 7:23 0.86, 7:17 -1.06, 7:16 -0.85, 7:9 -1.10 px | fail: window 56/28, 5/5, 18/18, 5/8 text: 7:9, 7:16, 7:17 (its +0.93 px prediction allows the other direction only); 7:23 explained (+0.53) |
+| Calibration | pass (exit 0): window 0/28, 22/22, 20/20 | pass, the same |
+
+Every failing text fails the R1 centroid alone: ink edges within 1 px, lines equal, ink cores within 12 levels, and the
+style readback of ui-card-06 has no `TEXT_STYLE_MISMATCH`. Their ink-mass centroids read -0.35 to +0.56 px; the
+row-and-column-maximum reading of section 5 passed all of them. The R1 footprint counts how many pixels each renderer puts
+over the 0.15 coverage threshold, so stem weight and anti-aliasing move it: on synthetic glyphs a 12-glyph line set at
+whole-pixel positions reads up to 0.9 px off the same line set at fractional positions.
+
+The preview lane under R1 (test/figma/preview-integration.test.ts, Skia against Figma at 2x): Feature Grid 7:10 fails the
+R1 centroid (0.92 px, no edge moved) and 7:23 stays failing (the preview sets it 1.5 px wider, past the 0.53 px
+prediction for the installed face); Motion 9:7 stays failing in the preview (Skia draws it 2.3 px wider than Figma) and
+9:6 fails the R1 centroid (-1.29 px, no edge moved). The test's expectations were adjusted to these measured outcomes.
+
+**Phase 1 exit gate: still open.** Motion and Calibration pass; UI Card fails on one text (I6:60;6:4) and Feature Grid on
+three (7:9, 7:16, 7:17), each on the R1 centroid alone. Root has no Figma export.
+
+Process: no git commit, push, checkout, stash or reset was run. Rebuilt and ingested evidence lives in the gitignored
+handoff/ folders (motion-02 new; ui-card-06, feature-grid-05 and calibration-03 re-ingested, with verify-figma-r3/ added).

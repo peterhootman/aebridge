@@ -148,9 +148,12 @@ export interface CompareOptions {
    * Drawn leaf layers (comp pixels) for the geometric check; text leaves get the looser text gates. `gate: false`
    * measures the leaf without letting it fail the compare (a layer the backend shows differently). A text leaf's `fills`
    * (0..1, the document's fill and each run's) are the colours its coverage is read against (D1); without them the
-   * reference pixel farthest from the colour around the rect stands in.
+   * reference pixel farthest from the colour around the rect stands in. A text leaf's `fontDelta` (comp px, signed:
+   * TextPlacement.predicted.fontWidthDeltaPx, the importer's FONT_METRICS_DIFFER prediction) and `justify` (the IR
+   * justification, 0 left, 1 right, 2 centre, 3 justified) let the D1 bbox gate allow that predicted width on the edge away
+   * from the justification point, and nothing else (decision R3, 12.7).
    */
-  leaves?: { id: string; rect: Rect; text: boolean; gate?: boolean; fills?: [number, number, number][] }[];
+  leaves?: { id: string; rect: Rect; text: boolean; gate?: boolean; fills?: [number, number, number][]; fontDelta?: number; justify?: number }[];
   /**
    * Images already composited over a solid colour by their writer, such as AE's saveFrameToPng (every transparent
    * pixel carries the comp background, and a partly transparent pixel is S = C x a + bg x (1 - a)). They are unmatted
