@@ -14,6 +14,9 @@ if (typeof AEB !== 'object' || AEB === null) {
 
 AEB.X = {};
 
+// The window slots live on AEB, shared with the builder, because AE's engine keeps them between runs.
+AEB.ui = AEB.ui || {};
+
 AEB.X.VERSION = '0.1.0';
 
 // The exporter's own path while it loads (it sits at the root of the handoff folder).

@@ -56,6 +56,10 @@ export async function loadDeps(): Promise<FigmaDeps> {
   if (ink) deps.lineInk = ink;
   const version = fn<FigmaDeps['fontVersion']>(fonts, 'fontVersion');
   if (version) deps.fontVersion = version;
+  const mismatch = fn<FigmaDeps['buildMismatch']>(fonts, 'buildMismatch');
+  if (mismatch) deps.buildMismatch = mismatch;
+  const figmaBuild = fn<FigmaDeps['isFigmaBuild']>(fonts, 'isFigmaBuild');
+  if (figmaBuild) deps.isFigmaBuild = figmaBuild;
   if (!match || !baselines) missing.push('fonts');
   const rasterizePaint = fn<FigmaDeps['rasterizePaint']>(raster, 'rasterizePaint');
   if (rasterizePaint) deps.rasterizePaint = rasterizePaint;

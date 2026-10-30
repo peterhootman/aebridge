@@ -27,6 +27,8 @@ Ported algorithms and data (no files copied unless stated):
   raster export policy and warning catalogues.
 - extendscript-es5-shim (MIT): a trimmed subset of Array and Object polyfills in runtime/lib/.
 - lottie-docs JSON Schema (MIT): used for Lottie validation in tests.
-- Inter 4.1 (rsms/inter) and Roboto 3.016 (googlefonts/roboto-3-classic) fonts (SIL Open Font License 1.1), vendored
-  under fonts/vendor/ with their OFL.txt and copied to dist/fonts/vendor/ by the build: test fixtures and the text
-  fallback face.
+- Inter 3.19 (rsms/inter, the build Figma uses) and Roboto 3.016 (googlefonts/roboto-3-classic) fonts (SIL Open Font
+  License 1.1), vendored under fonts/vendor/ with their OFL.txt and copied to dist/fonts/vendor/ by the build: test
+  fixtures and the text fallback face.
+- The Inter 4.1 variable fonts (rsms/inter, SIL Open Font License 1.1), vendored under fonts/vendor/inter-variable-4.1/
+  with their OFL.txt: test fixtures only, not copied to dist/.

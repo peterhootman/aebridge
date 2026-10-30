@@ -153,7 +153,12 @@ export interface CompareOptions {
    * justification, 0 left, 1 right, 2 centre, 3 justified) let the D1 bbox gate allow that predicted width on the edge away
    * from the justification point, and nothing else (decision R3, 12.7).
    */
-  leaves?: { id: string; rect: Rect; text: boolean; gate?: boolean; fills?: [number, number, number][]; fontDelta?: number; justify?: number }[];
+  leaves?: { id: string; rect: Rect; text: boolean; gate?: boolean; fills?: [number, number, number][]; fontDelta?: number; justify?: number; em?: number }[];
+  /**
+   * The identity gates of a text leaf (whole-text shift, ink ratio, local ink, colour position, 12.7): on unless false. False
+   * for a preview candidate: Skia sets the line with its own spacing, so those readings are kept and not gated.
+   */
+  textIdentity?: boolean;
   /**
    * Images already composited over a solid colour by their writer, such as AE's saveFrameToPng (every transparent
    * pixel carries the comp background, and a partly transparent pixel is S = C x a + bg x (1 - a)). They are unmatted

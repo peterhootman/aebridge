@@ -104,6 +104,8 @@ async function figmaDeps(): Promise<Deps> {
     predictLines: fonts.predictLines as unknown as NonNullable<Deps['predictLines']>,
     lineInk: fonts.lineInk as unknown as NonNullable<Deps['lineInk']>,
     fontVersion: fonts.fontVersion as unknown as NonNullable<Deps['fontVersion']>,
+    buildMismatch: fonts.buildMismatch as unknown as NonNullable<Deps['buildMismatch']>,
+    isFigmaBuild: fonts.isFigmaBuild as unknown as NonNullable<Deps['isFigmaBuild']>,
     rasterizePaint: raster.rasterizePaint as unknown as NonNullable<Deps['rasterizePaint']>,
     missing: [],
   };

@@ -321,13 +321,26 @@ export interface MockOptions {
 
 export interface SaveRecord { path: string; folders: string[]; comps: string[] }
 
+export interface WindowRecord {
+  type: string;
+  title: string;
+  texts: string[];
+  closed: boolean;
+  closes: number;
+  /** The window itself: `win.close()` is the title bar's close button, `button('Close').onClick()` the Close button. */
+  win: { close(): boolean; controls: Dict[] };
+}
+
 export class MockAE {
   vfs = new Vfs();
   calls: string[] = [];
   violations: string[] = [];
   saves: SaveRecord[] = [];
   frames: { comp: string; time: number; path: string; bpc: number; afterViewer: boolean }[] = [];
-  windows: { type: string; title: string; texts: string[] }[] = [];
+  /** Every Window created; `closed` turns true on close(), or when a modal show() returns. */
+  windows: WindowRecord[] = [];
+  /** $.gc() calls. */
+  gcCalls = 0;
   alerts: string[] = [];
   /** Preset applies: the preset file and where its stream went ('paint' = a selected G-Fill or G-Stroke). */
   presetLog: { file: string; landed: 'paint' | 'newLayer' | 'newGroup' }[] = [];
@@ -395,6 +408,7 @@ export class MockAE {
       global: ctxGlobal,
       evalFile: (f: { path: string }) => ae.runFile(f.path),
       writeln: () => undefined,
+      gc: () => { ae.gcCalls++; },
     };
   }
 
@@ -994,10 +1008,11 @@ function makeWindowClass(ae: MockAE) {
     controls: Dict[] = [];
     orientation = 'column';
     alignChildren: unknown = null;
-    rec: { type: string; title: string; texts: string[] };
+    onClose: (() => unknown) | null = null;
+    rec: WindowRecord;
     constructor(type: string, title: string) {
       this.type = type; this.title = title;
-      this.rec = { type, title, texts: [] };
+      this.rec = { type, title, texts: [], closed: false, closes: 0, win: this };
       ae.windows.push(this.rec);
     }
     add(kind: string, bounds: unknown, text?: unknown) {
@@ -1012,8 +1027,17 @@ function makeWindowClass(ae: MockAE) {
       this.controls.push(c);
       return c;
     }
-    show() { return 1; }
-    close() { return true; }
+    show() {
+      if (this.type === 'dialog') this.rec.closed = true;
+      return 1;
+    }
+    close() {
+      this.rec.closes++;
+      if (this.rec.closed) return true;
+      if (typeof this.onClose === 'function') this.onClose();
+      this.rec.closed = true;
+      return true;
+    }
     update() { return true; }
   };
 }

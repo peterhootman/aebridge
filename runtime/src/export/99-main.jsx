@@ -18,12 +18,13 @@ AEB.X.newContext = function () {
   return {
     t0: AEB.X.now(), notes: [], minted: 0, compCount: 0, layerCount: 0, propCount: 0, keyCount: 0, fatal: null,
     step: 'start', channel: 'none', limits: limits, maxDepth: limits.maxDepth, caps: null, pref: null,
-    bundle: null, evidenceDir: null, currentTokens: null, groupAttrs: false
+    bundle: null, evidenceDir: null, currentTokens: null, groupAttrs: false, unattended: AEB.X.isUnattended()
   };
 };
 
 AEB.X.main = function () {
   var ctx = AEB.X.newContext(), cfg = null, doc = null, text = null, roots, k, ok, buildId = null, params, suppressed = false;
+  AEB.X.resetWindows(ctx);
   try {
     app.beginSuppressDialogs();
     suppressed = true;

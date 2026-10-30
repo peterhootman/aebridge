@@ -13782,6 +13782,26 @@ var init_schema = __esm({
                     "xHeight"
                   ],
                   additionalProperties: false
+                },
+                approximate: {
+                  type: "object",
+                  properties: {
+                    weight: {
+                      type: "number"
+                    },
+                    italic: {
+                      type: "boolean"
+                    },
+                    remainder: {
+                      type: "string"
+                    }
+                  },
+                  required: [
+                    "weight",
+                    "italic",
+                    "remainder"
+                  ],
+                  additionalProperties: false
                 }
               },
               required: [
@@ -15517,7 +15537,7 @@ var init_run_schema = __esm({
               }
             },
             layers: {
-              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-61221-62191-src_ir_types.ts-61201-62195-src_ir_types.ts-61049-62196-src_ir_types.ts-60567-63839-src_ir_types.ts-0-70548%3E"
+              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-61423-62710-src_ir_types.ts-61403-62714-src_ir_types.ts-61251-62715-src_ir_types.ts-60769-64358-src_ir_types.ts-0-71791%3E"
             },
             warnings: {
               type: "array",
@@ -15831,7 +15851,7 @@ var init_run_schema = __esm({
           ],
           additionalProperties: false
         },
-        "Record<string,structure-src_ir_types.ts-61221-62191-src_ir_types.ts-61201-62195-src_ir_types.ts-61049-62196-src_ir_types.ts-60567-63839-src_ir_types.ts-0-70548>": {
+        "Record<string,structure-src_ir_types.ts-61423-62710-src_ir_types.ts-61403-62714-src_ir_types.ts-61251-62715-src_ir_types.ts-60769-64358-src_ir_types.ts-0-71791>": {
           type: "object",
           additionalProperties: {
             type: "object",
@@ -15888,6 +15908,9 @@ var init_run_schema = __esm({
                   },
                   chosen: {
                     type: "string"
+                  },
+                  location: {
+                    type: "string"
                   }
                 },
                 required: [
@@ -15897,6 +15920,9 @@ var init_run_schema = __esm({
                   "candidates"
                 ],
                 additionalProperties: false
+              },
+              textSum: {
+                type: "string"
               },
               composedLineCount: {
                 type: "number"
@@ -20793,9 +20819,9 @@ function precompose(doc, spec) {
   if (container) {
     for (const plate of comp.layers.filter((l) => set.has(l.id) && l.role === "bgblur" && l.kind === "adjustment" && l.helperOf === tgt.id && l.parent === tgt.id)) {
       if (transformKeyed(plate) && (spec.offset[0] !== 0 || spec.offset[1] !== 0)) continue;
-      const shifted = clone(plate);
-      translateLayer(shifted, [-spec.offset[0], -spec.offset[1]]);
-      plateMoves.set(plate.id, shifted.transform);
+      const shifted2 = clone(plate);
+      translateLayer(shifted2, [-spec.offset[0], -spec.offset[1]]);
+      plateMoves.set(plate.id, shifted2.transform);
       set.delete(plate.id);
     }
   } else {
@@ -56500,6 +56526,10 @@ async function loadDeps() {
   if (ink) deps.lineInk = ink;
   const version2 = fn(fonts, "fontVersion");
   if (version2) deps.fontVersion = version2;
+  const mismatch = fn(fonts, "buildMismatch");
+  if (mismatch) deps.buildMismatch = mismatch;
+  const figmaBuild = fn(fonts, "isFigmaBuild");
+  if (figmaBuild) deps.isFigmaBuild = figmaBuild;
   if (!match2 || !baselines) missing3.push("fonts");
   const rasterizePaint2 = fn(raster, "rasterizePaint");
   if (rasterizePaint2) deps.rasterizePaint = rasterizePaint2;
@@ -58419,8 +58449,8 @@ function planEffects(ctx, cc, node, primaryId, paths, fillRule, anchor) {
       layer2.helperOf = primaryId;
       layer2.transform = { anchor: { k: [w2 / 2, h / 2] }, scale: { k: [100, 100] }, rotation: { k: 0 }, position: { k: [anchor[0], anchor[1]] } };
       layer2.effects = [backgroundBlurEffect(blurriness, "Gaussian Blur (Legacy)")];
-      const shifted = margin > 0 ? paths.map((p) => transformPath2(p, [[1, 0, margin], [0, 1, margin]])) : paths;
-      const masks = insideMasks2(id, shifted, fillRule, "Region");
+      const shifted2 = margin > 0 ? paths.map((p) => transformPath2(p, [[1, 0, margin], [0, 1, margin]])) : paths;
+      const masks = insideMasks2(id, shifted2, fillRule, "Region");
       if (masks) layer2.masks = masks;
       layer2.ae.comment = `background blur ${radius}px approximated by an adjustment layer (Gaussian Blur (Legacy), ${blurriness} blurriness); the backdrop is sampled ${margin} px past the node`;
       layer2.origin = origin(ctx, node);
@@ -59506,6 +59536,10 @@ function fontRef(ctx, style, at2) {
     report2(ctx, "warn", "FONT_SUBSTITUTED", `font ${q.fontFamily} ${q.fontStyle}${q.fontPostScriptName ? ` (${q.fontPostScriptName})` : ""} did not resolve to a local file${why ? ` (${why})` : ""}; ${drawn ? `the preview draws ${drawn} (vendored)` : fb ? "no vendored fallback face was found (set AEB_FONTS_VENDOR_DIR), so the default metrics stand in" : "the default metrics stand in"}, and AE is asked for ${fb?.psName ?? q.fontPostScriptName ?? q.fontFamily}, which it substitutes unless the font is installed`, at2, { font: q, ...drawn ? { previewFace: drawn } : {} });
     if (fb && !fb.file) report2(ctx, "warn", "FONT_FALLBACK_MISSING", `no vendored fallback font (fonts/vendor/inter, fonts/vendor/roboto) was found; set AEB_FONTS_VENDOR_DIR to the folder holding inter/ and roboto/`, at2);
   }
+  if (resolved?.approximate) {
+    const a = resolved.approximate;
+    report2(ctx, "warn", "FONT_MATCH_APPROXIMATE", `font ${q.fontFamily} ${q.fontStyle}: no exact face is installed, the nearest one is ${resolved.psName} (weight ${a.weight}${a.italic !== q.italic ? `, ${a.italic ? "italic" : "upright"}` : ""}${a.remainder ? `, ${a.remainder}` : ""}); After Effects is asked for the requested face first`, at2, { font: q, approximate: a, psName: resolved.psName });
+  }
   if (resolved) ref3.resolved = resolved;
   ctx.fonts.set(id, ref3);
   return ref3;
@@ -59631,6 +59665,27 @@ function caps(tc) {
   if (tc === "SMALL_CAPS" || tc === "SMALL_CAPS_FORCED") return "SMALL";
   return void 0;
 }
+function paragraphIndentOf(style) {
+  return typeof style.paragraphIndent === "number" && Number.isFinite(style.paragraphIndent) ? style.paragraphIndent : 0;
+}
+function usedStyles(node, ids) {
+  const seen = /* @__PURE__ */ new Set([0]);
+  for (const id of ids) seen.add(id);
+  return [...seen].sort((a, b) => a - b).map((id) => overrideStyle(node, id));
+}
+function openTypeOn(node, ids) {
+  const out2 = /* @__PURE__ */ new Set();
+  for (const st of usedStyles(node, ids)) {
+    const flags = st.opentypeFlags;
+    if (flags && typeof flags === "object") for (const tag of Object.keys(flags)) out2.add(tag.toUpperCase());
+  }
+  return [...out2].sort();
+}
+function decorationsOf(node, ids) {
+  const out2 = /* @__PURE__ */ new Set();
+  for (const st of usedStyles(node, ids)) if (st.textDecoration === "UNDERLINE" || st.textDecoration === "STRIKETHROUGH") out2.add(st.textDecoration);
+  return [...out2].sort();
+}
 function unrotatedRenderHeight(node) {
   const bb = node.absoluteBoundingBox;
   const rb = node.absoluteRenderBounds;
@@ -59694,6 +59749,12 @@ function textLayer(ctx, cc, node, o) {
   if (built.astral > 0) report2(ctx, "warn", "TEXT_ASTRAL_REPLACED", `node ${node.id} "${node.name}": ${built.astral} character(s) outside the BMP replaced by U+FFFD (runs re-indexed)`, o.id);
   if (built.listed) report2(ctx, "info", "TEXT_LIST_SYNTHESIZED", `node ${node.id} "${node.name}": list markers written into the string from lineTypes and lineIndentations`, o.id);
   if (style.textTruncation === "ENDING") report2(ctx, "loss", "TEXT_TRUNCATION_DROPPED", `node ${node.id} "${node.name}": Figma truncates this text with an ellipsis; AE shows the full string`, o.id);
+  const indent = paragraphIndentOf(style);
+  if (indent !== 0) report2(ctx, "loss", "TEXT_INDENT_DROPPED", `node ${node.id} "${node.name}": Figma indents each paragraph's first line by ${round6(indent)} px; AE draws it at the margin`, o.id, { paragraphIndent: indent });
+  const features = openTypeOn(node, built.ids);
+  if (features.length) report2(ctx, "loss", "TEXT_OPENTYPE_DROPPED", `node ${node.id} "${node.name}": the OpenType switches ${features.join(", ")} do not reach After Effects, which sets its defaults`, o.id, { features });
+  const decorations = decorationsOf(node, built.ids);
+  if (decorations.length) report2(ctx, "loss", "TEXT_DECORATION_DROPPED", `node ${node.id} "${node.name}": the ${decorations.join(" and ").toLowerCase()} is not built in After Effects`, o.id, { decorations });
   const fill2 = solidFill(style, node);
   if (fill2?.approx) report2(ctx, "loss", "TEXT_PAINT_APPROX", `node ${node.id} "${node.name}": the text fill is drawn with one solid color (gradient, image or stacked fills are not represented)`, o.id);
   const place2 = figmaPlacement(ctx, node, base2, o.id);
@@ -59859,11 +59920,12 @@ function figmaInkX(node) {
 }
 function fontInkDelta(ctx, node, built, base2, o) {
   const lineInk2 = ctx.deps.lineInk;
-  if (!lineInk2 || !base2.resolved || base2.resolved.stage === "unresolved" || built.listed || o.stroked) return null;
+  if (!lineInk2 || !base2.resolved || !exactFace(base2) || built.listed || built.astral > 0 || o.stroked) return null;
   const fig = figmaInkX(node);
   if (!fig) return null;
   const text = built.text.replace(/\r/g, "\n").replace(/\u0003/g, "\u2028").replace(/\n$/, "");
   const style = node.style ?? {};
+  if (paragraphIndentOf(style) !== 0) return null;
   let lines;
   try {
     if (o.point || !ctx.deps.predictLines) lines = text.split(/[\n\u2028]/);
@@ -59872,10 +59934,12 @@ function fontInkDelta(ctx, node, built, base2, o) {
     return null;
   }
   if (o.just === 3 && lines.length > 1) return null;
+  if (lines.length !== o.lines) return null;
+  if (!o.point && lines.length > hardLineCount(text) && !sameMetrics(node, built, base2, o.size)) return null;
   let pos = 0;
   let left = Infinity;
   let right = -Infinity;
-  const faces = /* @__PURE__ */ new Map([[base2.resolved.psName, base2.resolved]]);
+  const faces = /* @__PURE__ */ new Map([[base2.resolved.psName, { font: base2.resolved, family: base2.family }]]);
   for (const line of lines) {
     if (text.slice(pos, pos + line.length) !== line) return null;
     const start = pos;
@@ -59889,7 +59953,7 @@ function fontInkDelta(ctx, node, built, base2, o) {
       while (j < start + line.length && (built.ids[j] ?? 0) === id) j++;
       const st = overrideStyle(node, id);
       const f = id === 0 ? base2 : fontRef(ctx, st, o.at);
-      if (!f.resolved || f.resolved.stage === "unresolved") return null;
+      if (!f.resolved || !exactFace(f)) return null;
       if (st.textDecoration === "UNDERLINE" || st.textDecoration === "STRIKETHROUGH") return null;
       const cp = caps(st.textCase);
       if (cp === "SMALL") return null;
@@ -59897,9 +59961,9 @@ function fontInkDelta(ctx, node, built, base2, o) {
       if (cp === "ALL") chunk3 = chunk3.toUpperCase();
       const features = {};
       const flags = st.opentypeFlags;
-      if (flags && typeof flags === "object") for (const [tag, on] of Object.entries(flags)) features[tag] = Boolean(on);
+      if (flags && typeof flags === "object") for (const [tag, on] of Object.entries(flags)) features[tag.toLowerCase()] = Boolean(on);
       runs.push({ text: chunk3, font: f.resolved, size: typeof st.fontSize === "number" ? st.fontSize : o.size, letterSpacing: typeof st.letterSpacing === "number" ? st.letterSpacing : 0, ...Object.keys(features).length ? { features } : {} });
-      faces.set(f.resolved.psName, f.resolved);
+      faces.set(f.resolved.psName, { font: f.resolved, family: f.family });
       k = j;
     }
     let ink;
@@ -59908,6 +59972,7 @@ function fontInkDelta(ctx, node, built, base2, o) {
     } catch {
       return null;
     }
+    if (ink.notdef) return null;
     if (ink.left === null || ink.right === null) continue;
     const x0 = o.just === 1 ? o.w - ink.advance : o.just === 2 ? (o.w - ink.advance) / 2 : 0;
     left = Math.min(left, x0 + ink.left);
@@ -59925,25 +59990,43 @@ function fontInkDelta(ctx, node, built, base2, o) {
       return null;
     }
   };
-  const used = [...faces.values()].map((f) => ({ psName: f.psName, file: f.file, version: version2(f) }));
+  const used = [...faces.values()].map((f) => ({ psName: f.font.psName, file: f.font.file, version: version2(f.font), family: f.family }));
   const r2 = (v) => Math.round(v * 100) / 100;
   const edge = o.just === 1 ? "left edge" : o.just === 2 ? "both edges (half each)" : "right edge";
-  ctx.report.push(
-    item5(
-      "warn",
-      "FONT_METRICS_DIFFER",
-      `node ${node.id} "${node.name}": the installed ${used.map((f) => `${f.psName} (${f.file}, ${f.version ?? "no version string"})`).join(" and ")} sets this text ${r2(predicted)} px wide in ink where Figma drew ${r2(figma)} px (${delta > 0 ? "+" : ""}${r2(delta)} px at 1x, ${lines.length} line(s)); After Effects follows the installed face, so the compare allows that much on the ${edge} and no more`,
-      o.at,
-      { layer: o.at, node: node.id, figmaInkPx: round6(figma), predictedInkPx: round6(predicted), deltaPx: round6(delta), lines: lines.length, file: base2.resolved.file, version: used[0]?.version ?? null, faces: used, justification: o.just },
-      "figma"
-    )
+  const mismatch = used.map((f) => ctx.deps.buildMismatch?.(f.family, f.version) ?? null).find((m) => m !== null) ?? null;
+  const ceiling = Math.max(FONT_METRICS_CEILING_PX, FONT_METRICS_CEILING_SHARE * figma);
+  const figmaBuild = used.length > 0 && used.every((f) => ctx.deps.isFigmaBuild?.(f.family, f.version) === true);
+  const overCeiling = Math.abs(delta) > ceiling;
+  const allowed = !overCeiling && !figmaBuild;
+  const verdict = allowed ? `After Effects follows the installed face, so the compare allows that much on the ${edge} and no more` : overCeiling ? `that is past what a font build explains (${r2(ceiling)} px), so the compare allows nothing` : `the installed face is Figma's own build, so no font explains it and the compare allows nothing`;
+  const reported = item5(
+    "warn",
+    "FONT_METRICS_DIFFER",
+    `node ${node.id} "${node.name}": the installed ${used.map((f) => `${f.psName} (${f.file}, ${f.version ?? "no version string"})`).join(" and ")} sets this text ${r2(predicted)} px wide in ink where Figma drew ${r2(figma)} px (${delta > 0 ? "+" : ""}${r2(delta)} px at 1x, ${lines.length} line(s)); ${verdict}${mismatch ? `. ${mismatch.fix}` : ""}`,
+    o.at,
+    { layer: o.at, node: node.id, figmaInkPx: round6(figma), predictedInkPx: round6(predicted), deltaPx: round6(delta), lines: lines.length, file: base2.resolved.file, version: used[0]?.version ?? null, faces: used, justification: o.just, allowed, ...mismatch ? { knownBuild: { build: mismatch.build, release: mismatch.release, releaseUrl: mismatch.releaseUrl, installed: mismatch.installed } } : {} },
+    "figma"
   );
-  return delta;
+  ctx.report.push(mismatch ? { ...reported, fallback: `${mismatch.fix}, restart After Effects and import again: the installed ${mismatch.installed} is another build, and with Figma's the text needs no allowance` } : reported);
+  return allowed ? delta : null;
+}
+function exactFace(f) {
+  return !!f.resolved && f.resolved.stage !== "unresolved" && !f.resolved.approximate;
+}
+function sameMetrics(node, built, base2, size) {
+  const spacing = node.style?.letterSpacing ?? 0;
+  for (const id of new Set(built.ids)) {
+    if (id === 0) continue;
+    const st = overrideStyle(node, id);
+    if (fontId(fontQuery(st).fontFamily, fontQuery(st).fontStyle, fontQuery(st).fontPostScriptName) !== base2.id) return false;
+    if ((st.fontSize ?? size) !== size || (st.letterSpacing ?? 0) !== spacing) return false;
+  }
+  return true;
 }
 function mergeRuns(runs) {
   return runs.filter((r) => r.end > r.start);
 }
-var import_node_path20, DEFAULT_METRICS, DEFAULT_AE_HANG, WIDEN_STEP_PX, WIDEN_MAX_PX, WEIGHT_NAMES, FONT_METRICS_TOLERANCE_PX;
+var import_node_path20, DEFAULT_METRICS, DEFAULT_AE_HANG, WIDEN_STEP_PX, WIDEN_MAX_PX, WEIGHT_NAMES, FONT_METRICS_TOLERANCE_PX, FONT_METRICS_CEILING_PX, FONT_METRICS_CEILING_SHARE;
 var init_text = __esm({
   "src/figma/text.ts"() {
     "use strict";
@@ -59953,7 +60036,7 @@ var init_text = __esm({
     init_ids2();
     init_import_ctx();
     init_paint();
-    DEFAULT_METRICS = { asc: 0.96875, desc: 0.24121, gap: 0 };
+    DEFAULT_METRICS = { asc: 2728 / 2816, desc: 680 / 2816, gap: 0 };
     DEFAULT_AE_HANG = 0.719;
     WIDEN_STEP_PX = 0.25;
     WIDEN_MAX_PX = 2;
@@ -59968,6 +60051,8 @@ var init_text = __esm({
       [/bold/i, 700]
     ];
     FONT_METRICS_TOLERANCE_PX = 0.5;
+    FONT_METRICS_CEILING_PX = 3;
+    FONT_METRICS_CEILING_SHARE = 0.02;
   }
 });
 
@@ -202389,7 +202474,10 @@ function matchDetail(input, index = defaultIndex()) {
     return fb;
   }
   const out2 = { resolved: resolvedFrom(q, hit), face: hit.face };
-  if (hit.approximate) out2.approximate = hit.approximate;
+  if (hit.approximate) {
+    out2.approximate = hit.approximate;
+    out2.resolved.approximate = hit.approximate;
+  }
   if (hit.instance) out2.instance = { name: hit.instance.named?.name ?? null, coords: hit.instance.coords };
   return out2;
 }
@@ -202465,7 +202553,7 @@ var init_match = __esm({
     };
     existsMemo = /* @__PURE__ */ new Map();
     VENDORED_REFERENCE_METRICS = {
-      inter: { upm: 2048, asc: 1984, desc: 494, lineGap: 0, capHeight: 1490, xHeight: 1118 },
+      inter: { upm: 2816, asc: 2728, desc: 680, lineGap: 0, capHeight: 2048, xHeight: 1536 },
       roboto: { upm: 2048, asc: 1900, desc: 500, lineGap: 0, capHeight: 1456, xHeight: 1082 }
     };
   }
@@ -202477,6 +202565,7 @@ function lineInk(runs) {
   let left = Infinity;
   let right = -Infinity;
   let advance3 = 0;
+  let notdef = 0;
   for (const r of runs) {
     if (!r.text) continue;
     const f = openResolved(r.font);
@@ -202487,6 +202576,7 @@ function lineInk(runs) {
       const g = glyphRun.glyphs[i2];
       const p = glyphRun.positions[i2];
       if (!g || !p) continue;
+      if (g.id === 0) notdef++;
       let bb = null;
       try {
         bb = g.bbox;
@@ -202504,7 +202594,7 @@ function lineInk(runs) {
       pen += ls;
     }
   }
-  return { left: Number.isFinite(left) ? left : null, right: Number.isFinite(right) ? right : null, advance: advance3 };
+  return { left: Number.isFinite(left) ? left : null, right: Number.isFinite(right) ? right : null, advance: advance3, notdef };
 }
 function fontVersion(font) {
   try {
@@ -202518,6 +202608,48 @@ var init_ink = __esm({
     "use strict";
     init_metrics();
     init_scan();
+  }
+});
+
+// src/fonts/known-builds.ts
+function knownBuild(family, table = KNOWN_BUILDS) {
+  const key = normalizeFamily(family);
+  return table.find((b) => normalizeFamily(b.family) === key) ?? null;
+}
+function buildFix(known) {
+  return `Figma's ${known.family} is ${known.build}, install it from ${known.release} (${known.releaseUrl})`;
+}
+function parseFontVersion(version2) {
+  const m = /(\d+)\.(\d+)/.exec(version2 ?? "");
+  return m ? { major: Number(m[1]), text: `${m[1]}.${m[2]}` } : null;
+}
+function buildMismatch(family, version2, table = KNOWN_BUILDS) {
+  const known = knownBuild(family, table);
+  const parsed = parseFontVersion(version2);
+  if (!known || !parsed || parsed.major === known.major) return null;
+  return { family: known.family, build: known.build, release: known.release, releaseUrl: known.releaseUrl, measurement: known.measurement, installed: parsed.text, fix: buildFix(known) };
+}
+function isFigmaBuild(family, version2, table = KNOWN_BUILDS) {
+  const known = knownBuild(family, table);
+  const parsed = parseFontVersion(version2);
+  return !!known && !!parsed && parsed.major === known.major;
+}
+var KNOWN_BUILDS;
+var init_known_builds = __esm({
+  "src/fonts/known-builds.ts"() {
+    "use strict";
+    init_names();
+    KNOWN_BUILDS = [
+      {
+        family: "Inter",
+        build: "3.19",
+        major: 3,
+        release: "rsms/inter v3.19",
+        releaseUrl: "https://github.com/rsms/inter/releases/tag/v3.19",
+        measurement: "21 text nodes laid out against Figma's own ink width: Inter 3.19 within 0.04 px (mean 0.013), Inter 4.0 and 4.1 up to 1.65 px off (mean 0.56 and 0.57)",
+        record: "docs/research/figma-inter-build.md"
+      }
+    ];
   }
 });
 
@@ -202714,7 +202846,7 @@ function usage(doc) {
 function label(f) {
   return `${f.family} ${f.style}`.trim();
 }
-function sameMetrics(a, b) {
+function sameMetrics2(a, b) {
   return a.upm === b.upm && a.asc === b.asc && a.desc === b.desc && a.lineGap === b.lineGap;
 }
 function doctor(doc, run2, opts = {}) {
@@ -202722,6 +202854,7 @@ function doctor(doc, run2, opts = {}) {
   const used = usage(doc);
   const fonts = doc.fonts ?? [];
   const finalStage = /* @__PURE__ */ new Map();
+  const builds = /* @__PURE__ */ new Map();
   let index = opts.index ?? null;
   const getIndex = () => {
     if (!index) index = defaultIndex();
@@ -202750,7 +202883,7 @@ function doctor(doc, run2, opts = {}) {
     } else if (resolved.stage !== "unresolved") {
       try {
         const now = refMetrics(metrics(resolved.file, resolved.faceIndex));
-        if (!sameMetrics(now, resolved.metrics)) {
+        if (!sameMetrics2(now, resolved.metrics)) {
           out2.push(
             item6("warn", "FONT_METRICS_CHANGED", `${label(f)}: ${import_node_path26.default.basename(resolved.file)} has different vertical metrics than when the IR was made; baselines were predicted with the old ones`, {
               at: at2,
@@ -202766,10 +202899,11 @@ function doctor(doc, run2, opts = {}) {
     const base2 = { id: f.id, family: f.family, style: f.style, stage: resolved.stage, file: resolved.file, faceIndex: resolved.faceIndex, psName: resolved.psName, candidates: resolved.candidates, layers, advisory: true };
     if (resolved.stage === "unresolved") {
       const fb = detail?.fallback ?? safeFallbackFace(f);
+      const known = knownBuild(f.family);
       out2.push(
         item6("warn", "FONT_SUBSTITUTED", `${label(f)} is not installed on this machine${note}; After Effects will substitute it unless it has one of ${resolved.candidates.join(", ")}; the preview draws ${fb ? `${fb.psName} (${import_node_path26.default.basename(fb.file)})` : "the vendored fallback"}`, {
           at: at2,
-          fallback: fb ? `Install ${label(f)} (for ${f.family === "Inter" || f.family === "Roboto" ? `the vendored copy: ${fb.file}` : "example from Adobe Fonts"}) on the machine that runs After Effects, or accept the substitute` : "Install the font on the machine that runs After Effects",
+          fallback: known ? `${buildFix(known)}${fb ? ` (or the vendored copy: ${fb.file})` : ""} on the machine that runs After Effects, or accept the substitute` : fb ? `Install ${label(f)} (for ${f.family === "Roboto" ? `the vendored copy: ${fb.file}` : "example from Adobe Fonts"}) on the machine that runs After Effects, or accept the substitute` : "Install the font on the machine that runs After Effects",
           evidence: "verified",
           data: { ...base2, fallbackFile: fb?.file, fallbackPsName: fb?.psName, source: "index" }
         })
@@ -202794,6 +202928,24 @@ function doctor(doc, run2, opts = {}) {
           data: { ...base2, instance: detail?.instance }
         })
       );
+    }
+    const version2 = fontVersion(resolved);
+    const mismatch = buildMismatch(f.family, version2);
+    if (mismatch) {
+      const key = `${mismatch.family}\0${version2}`;
+      const seen = builds.get(key);
+      if (seen) seen.push(f.id);
+      else {
+        const ids = [f.id];
+        builds.set(key, ids);
+        out2.push(
+          item6("warn", "FONT_BUILD_MISMATCH", `${f.family} resolves to ${import_node_path26.default.basename(resolved.file)}, version ${mismatch.installed}, which is not the build Figma uses, so After Effects will lay text out differently from Figma. ${mismatch.fix}`, {
+            at: at2,
+            fallback: `${mismatch.fix}, remove the ${mismatch.installed} faces, restart After Effects and import again`,
+            data: { family: mismatch.family, build: mismatch.build, release: mismatch.release, releaseUrl: mismatch.releaseUrl, measurement: mismatch.measurement, installed: mismatch.installed, version: version2, file: resolved.file, fonts: ids }
+          })
+        );
+      }
     }
   });
   if (run2) reconcile(out2, fonts, finalStage, run2);
@@ -202861,6 +203013,8 @@ var init_doctor = __esm({
     "use strict";
     import_node_fs28 = require("node:fs");
     import_node_path26 = __toESM(require("node:path"), 1);
+    init_ink();
+    init_known_builds();
     init_match();
     init_metrics();
     init_scan();
@@ -202962,8 +203116,11 @@ var init_render = __esm({
 // src/fonts/index.ts
 var fonts_exports = {};
 __export(fonts_exports, {
+  KNOWN_BUILDS: () => KNOWN_BUILDS,
   aeFirstBaseline: () => aeFirstBaseline,
+  buildFix: () => buildFix,
   buildIndex: () => buildIndex,
+  buildMismatch: () => buildMismatch,
   candidatesFor: () => candidatesFor,
   defaultCacheFile: () => defaultCacheFile,
   defaultIndex: () => defaultIndex,
@@ -202978,6 +203135,8 @@ __export(fonts_exports, {
   fontVersion: () => fontVersion,
   hardLines: () => hardLines,
   instanceCoords: () => instanceCoords,
+  isFigmaBuild: () => isFigmaBuild,
+  knownBuild: () => knownBuild,
   lineInk: () => lineInk,
   match: () => match,
   matchDetail: () => matchDetail,
@@ -202986,6 +203145,7 @@ __export(fonts_exports, {
   normalizeStyle: () => normalizeStyle,
   openFace: () => openFace,
   openResolved: () => openResolved,
+  parseFontVersion: () => parseFontVersion,
   parseRegistryOutput: () => parseRegistryOutput,
   predictLines: () => predictLines,
   psStyleSuffix: () => psStyleSuffix,
@@ -203014,6 +203174,7 @@ var init_fonts = __esm({
     init_match();
     init_metrics();
     init_ink();
+    init_known_builds();
     init_baseline();
     init_names();
     init_doctor();
@@ -210719,7 +210880,7 @@ function compare(a, b, layers, masked, opts) {
   const glyphs2 = new Uint8Array(ignore.length);
   if (textLeaves.length > 0) {
     text = {
-      gates: { bbox: TEXT_GATES.bbox, centroid: TEXT_GATES.centroid, lines: "equal", color: TEXT_GATES.color, ...opts.textPixels ? { pixelsScored: true } : {} },
+      gates: { bbox: TEXT_GATES.bbox, centroid: TEXT_GATES.centroid, lines: "equal", color: TEXT_GATES.color, ...opts.textIdentity !== false ? { shift: TEXT_GATES.shift, inkRatio: TEXT_GATES.inkRatio, localInk: TEXT_GATES.localInk, colorOff: TEXT_GATES.colorOff, strayInk: TEXT_GATES.strayInk } : {}, ...opts.textPixels ? { pixelsScored: true } : {} },
       // --text-pixels keeps the passing text in the scores: the verdicts mark a throwaway copy instead
       layers: textLeaves.map(
         (leaf) => textVerdict(
@@ -210731,7 +210892,8 @@ function compare(a, b, layers, masked, opts) {
           scale,
           textLeaves.filter((o) => o !== leaf).map((o) => o.rect),
           glyphs2,
-          unit
+          unit,
+          { identity: opts.textIdentity !== false }
         )
       )
     };
@@ -211205,6 +211367,199 @@ function textInkOf(f, cov, owned, own) {
     lines
   };
 }
+function blurred(a, w2, h, sigma) {
+  const R = Math.max(1, Math.ceil(3 * sigma));
+  const k = [];
+  let sum = 0;
+  for (let i2 = -R; i2 <= R; i2++) {
+    const v = Math.exp(-(i2 * i2) / (2 * sigma * sigma));
+    k.push(v);
+    sum += v;
+  }
+  const t = new Float32Array(a.length);
+  const out2 = new Float32Array(a.length);
+  for (let j = 0; j < h; j++) {
+    for (let i2 = 0; i2 < w2; i2++) {
+      let v = 0;
+      for (let d = -R; d <= R; d++) v += a[j * w2 + Math.min(w2 - 1, Math.max(0, i2 + d))] * k[d + R];
+      t[j * w2 + i2] = v / sum;
+    }
+  }
+  for (let j = 0; j < h; j++) {
+    for (let i2 = 0; i2 < w2; i2++) {
+      let v = 0;
+      for (let d = -R; d <= R; d++) v += t[Math.min(h - 1, Math.max(0, j + d)) * w2 + i2] * k[d + R];
+      out2[j * w2 + i2] = v / sum;
+    }
+  }
+  return out2;
+}
+function bestOffset(p, q, reach) {
+  const n = p.length;
+  let best = 0;
+  let bestCost = Infinity;
+  const steps = Math.round(reach / TEXT_SHIFT_STEP);
+  for (let s = -steps; s <= steps; s++) {
+    const d = s * TEXT_SHIFT_STEP;
+    let cost = 0;
+    for (let i2 = 0; i2 < n; i2++) {
+      const x = i2 - d;
+      const x0 = Math.floor(x);
+      const f = x - x0;
+      const e = p[i2] - ((1 - f) * (q[x0] ?? 0) + f * (q[x0 + 1] ?? 0));
+      cost += e * e;
+    }
+    if (cost < bestCost - 1e-9 || Math.abs(cost - bestCost) <= 1e-9 && Math.abs(d) < Math.abs(best)) {
+      bestCost = cost;
+      best = d;
+    }
+  }
+  return best;
+}
+function shifted(a, w2, h, dx, dy) {
+  const out2 = new Float32Array(a.length);
+  for (let j = 0; j < h; j++) {
+    for (let i2 = 0; i2 < w2; i2++) {
+      const x = i2 - dx;
+      const y = j - dy;
+      const x0 = Math.floor(x);
+      const y0 = Math.floor(y);
+      if (x0 < -1 || y0 < -1 || x0 >= w2 || y0 >= h) continue;
+      const fx = x - x0;
+      const fy = y - y0;
+      const at2 = (yy, xx) => yy >= 0 && yy < h && xx >= 0 && xx < w2 ? a[yy * w2 + xx] : 0;
+      out2[j * w2 + i2] = (1 - fy) * ((1 - fx) * at2(y0, x0) + fx * at2(y0, x0 + 1)) + fy * ((1 - fx) * at2(y0 + 1, x0) + fx * at2(y0 + 1, x0 + 1));
+    }
+  }
+  return out2;
+}
+function integral(a, w2, h) {
+  const t = new Float64Array((w2 + 1) * (h + 1));
+  for (let j = 0; j < h; j++) {
+    let row = 0;
+    for (let i2 = 0; i2 < w2; i2++) {
+      row += a[j * w2 + i2];
+      t[(j + 1) * (w2 + 1) + i2 + 1] = t[j * (w2 + 1) + i2 + 1] + row;
+    }
+  }
+  return t;
+}
+function textAgreement(f, ca, cb, oa, ob, em, sigma, reach) {
+  const { w: w2, h } = f;
+  const n = w2 * h;
+  const rawA = new Float32Array(n);
+  const rawB = new Float32Array(n);
+  let sa = 0;
+  let sb = 0;
+  for (let i2 = 0; i2 < n; i2++) {
+    const u2 = oa[i2] && ca.a[i2] > TEXT_FLOOR ? ca.a[i2] : 0;
+    const v = ob[i2] && cb.a[i2] > TEXT_FLOOR ? cb.a[i2] : 0;
+    rawA[i2] = u2;
+    rawB[i2] = v;
+    sa += u2;
+    sb += v;
+  }
+  if (sa <= 0 || sb <= 0) return { shift: [0, 0], inkRatio: sa > 0 ? 0 : Infinity, localInk: 1, colorOff: 0 };
+  const A = blurred(rawA, w2, h, sigma);
+  const B0 = blurred(rawB, w2, h, sigma);
+  const col = (a) => {
+    const p = new Float64Array(w2);
+    for (let i2 = 0; i2 < n; i2++) p[i2 % w2] = p[i2 % w2] + a[i2];
+    return p;
+  };
+  const row = (a) => {
+    const p = new Float64Array(h);
+    for (let i2 = 0; i2 < n; i2++) p[Math.floor(i2 / w2)] = p[Math.floor(i2 / w2)] + a[i2];
+    return p;
+  };
+  const k = sa / sb;
+  const scaled = (p) => p.map((v) => v * k);
+  const dx = bestOffset(col(A), scaled(col(B0)), reach);
+  const dy = bestOffset(row(A), scaled(row(B0)), reach);
+  const S = Math.max(4, Math.round(em));
+  const bw = Math.min(S, w2);
+  const bh = Math.min(S, h);
+  const least = 0.02 * bw * bh;
+  const movedA = shifted(A, w2, h, -dx / 2, -dy / 2);
+  const movedB = shifted(B0, w2, h, dx / 2, dy / 2);
+  const worstOver = () => {
+    const d = new Float32Array(n);
+    const m = new Float32Array(n);
+    for (let i2 = 0; i2 < n; i2++) {
+      const u2 = movedA[i2];
+      const v = k * movedB[i2];
+      d[i2] = Math.abs(u2 - v);
+      m[i2] = Math.max(u2, v);
+    }
+    const td = integral(d, w2, h);
+    const tm = integral(m, w2, h);
+    let worst = 0;
+    for (let y = 0; y + bh <= h; y++) {
+      for (let x = 0; x + bw <= w2; x++) {
+        const mm = boxSum(tm, w2, x, y, bw, bh);
+        if (mm < least) continue;
+        const r = boxSum(td, w2, x, y, bw, bh) / mm;
+        if (r > worst) worst = r;
+      }
+    }
+    return worst;
+  };
+  const localInk = worstOver();
+  const core = new Uint8Array(n);
+  const off = new Uint8Array(n);
+  const rx = Math.round(dx);
+  const ry = Math.round(dy);
+  for (let j = 0; j < h; j++) {
+    for (let i2 = 0; i2 < w2; i2++) {
+      const q = j * w2 + i2;
+      if (!ob[q] || cb.a[q] <= TEXT_CORE) continue;
+      core[q] = 1;
+      if (cb.res[q] > 2 * TEXT_RESIDUAL) {
+        off[q] = 1;
+        continue;
+      }
+      const jj = j - ry;
+      const ii = i2 - rx;
+      if (jj < 0 || jj >= h || ii < 0 || ii >= w2) continue;
+      const p = jj * w2 + ii;
+      if (oa[p] && ca.a[p] > TEXT_CORE && ca.k[p] !== cb.k[q]) off[q] = 1;
+    }
+  }
+  const tc = integral(core, w2, h);
+  const to = integral(off, w2, h);
+  let colorOff = 0;
+  const fewest = Math.max(3, 0.04 * bw * bh);
+  for (let y = 0; y + bh <= h; y++) {
+    for (let x = 0; x + bw <= w2; x++) {
+      const c = boxSum(tc, w2, x, y, bw, bh);
+      if (c < fewest) continue;
+      const r = boxSum(to, w2, x, y, bw, bh) / c;
+      if (r > colorOff) colorOff = r;
+    }
+  }
+  return { shift: [dx, dy], inkRatio: sb / sa, localInk, colorOff };
+}
+function strayInk(ref3, cand, ignore, region, reach, fills, others) {
+  const W2 = ref3.width;
+  const x0 = Math.max(0, region[0] - reach);
+  const y0 = Math.max(0, region[1] - reach);
+  const x1 = Math.min(W2, region[0] + region[2] + reach);
+  const y1 = Math.min(ref3.height, region[1] + region[3] + reach);
+  const inside = (r, xx, yy) => xx >= r[0] && yy >= r[1] && xx < r[0] + r[2] && yy < r[1] + r[3];
+  let n = 0;
+  for (let yy = y0; yy < y1; yy++) {
+    for (let xx = x0; xx < x1; xx++) {
+      const i2 = yy * W2 + xx;
+      if (ignore[i2] || inside(region, xx, yy) || others.some((o) => inside(o, xx, yy))) continue;
+      const p = px(ref3, i2);
+      const q = px(cand, i2);
+      const added = blendOf2(q, p, fills);
+      const lost = blendOf2(p, q, fills);
+      if (added.k >= 0 && added.a > TEXT_STRAY && added.res <= TEXT_RESIDUAL || lost.k >= 0 && lost.a > TEXT_STRAY && lost.res <= TEXT_RESIDUAL) n++;
+    }
+  }
+  return n;
+}
 function coreColors(img, f, cov, owned) {
   const groups2 = f.fills.map(() => []);
   for (let i2 = 0; i2 < f.w * f.h; i2++) {
@@ -211221,7 +211576,7 @@ function coreColors(img, f, cov, owned) {
     return [0, 1, 2].map((ch) => core.reduce((s, p) => s + p.c[ch], 0) / core.length);
   });
 }
-function textVerdict(ref3, cand, ignore, scoring, leaf, scale, others = [], glyphs2, unit = 1) {
+function textVerdict(ref3, cand, ignore, scoring, leaf, scale, others = [], glyphs2, unit = 1, opts = {}) {
   const grow = 2 * unit;
   const region = scaleRect({ x: leaf.rect.x - grow, y: leaf.rect.y - grow, width: leaf.rect.width + 2 * grow, height: leaf.rect.height + 2 * grow }, scale, ref3.width, ref3.height);
   const [x, y, w2, h] = region;
@@ -211274,6 +211629,16 @@ function textVerdict(ref3, cand, ignore, scoring, leaf, scale, others = [], glyp
   });
   const why = [];
   if (!a.bbox || !b.bbox) why.push(a.bbox ? "the candidate draws no ink where the reference does" : "the candidate draws ink where the reference has none");
+  const source = scale * unit;
+  const em = leaf.em && leaf.em > 0 ? leaf.em * scale : own[3] / Math.max(1, a.lines) / 1.2;
+  const agreement = a.bbox && b.bbox ? textAgreement(field, ca, cb, oa, ob, em, TEXT_SIGMA * source, 3 * source) : null;
+  if (agreement) {
+    out2.shift = [r36(-agreement.shift[0] / scale) + 0, r36(-agreement.shift[1] / scale) + 0];
+    out2.inkRatio = r36(agreement.inkRatio);
+    out2.localInk = r36(agreement.localInk);
+    out2.colorOff = r36(agreement.colorOff);
+    out2.strayInk = strayInk(ref3, cand, ignore, region, Math.max(1, Math.round(em)), field.fills, near3);
+  }
   const allow = fontAllowance(leaf);
   if (allow) out2.fontDelta = r36(allow.delta);
   const within = (d, gate, shift2) => d >= Math.min(0, shift2) - gate - 1e-9 && d <= Math.max(0, shift2) + gate + 1e-9;
@@ -211284,11 +211649,21 @@ function textVerdict(ref3, cand, ignore, scoring, leaf, scale, others = [], glyp
   if (out2.bbox && !bboxOk(true)) why.push(`ink bbox moved ${out2.bbox.join(", ")} px (left, top, right, bottom; gate ${TEXT_GATES.bbox * unit} px${allow ? `, plus the predicted ${r36(allow.delta)} px of FONT_METRICS_DIFFER on the ${allow.side}` : ""})`);
   if (out2.centroid && !centroidOk(true)) why.push(`ink centroid moved ${out2.centroid.join(", ")} px (gate ${TEXT_GATES.centroid * unit} px${allow && allow.centroidX !== 0 ? `, plus ${r36(allow.centroidX)} px across for FONT_METRICS_DIFFER` : ""})`);
   if (out2.lines[0] !== out2.lines[1]) why.push(`${out2.lines[1]} line(s) drawn where the reference has ${out2.lines[0]}`);
+  const identity2 = opts.identity !== false;
+  if (identity2 && agreement) {
+    const across = allow ? allow.centroidX : 0;
+    const shift2 = out2.shift;
+    if (!within(shift2[0], TEXT_GATES.shift * unit, across) || Math.abs(shift2[1]) > TEXT_GATES.shift * unit + 1e-9) why.push(`the ink moved ${shift2.join(", ")} px as a whole (gate ${TEXT_GATES.shift * unit} px${across !== 0 ? `, plus ${r36(across)} px across for FONT_METRICS_DIFFER` : ""})`);
+    if (!allow && Math.abs(agreement.inkRatio - 1) > TEXT_GATES.inkRatio) why.push(`${out2.inkRatio} of the reference's ink (gate ${r36(1 - TEXT_GATES.inkRatio)} to ${r36(1 + TEXT_GATES.inkRatio)}: another weight or something added)`);
+    if (out2.strayInk > TEXT_GATES.strayInk) why.push(`${out2.strayInk} pixel(s) of ink just outside the text's box (gate ${TEXT_GATES.strayInk})`);
+    if (!allow && agreement.localInk > TEXT_GATES.localInk) why.push(`the ink differs by ${out2.localInk} in its worst em window (gate ${TEXT_GATES.localInk}: other glyphs, or glyphs or lines moved inside the text)`);
+  }
   const colorWhy = [];
   for (const c of out2.colors) {
     if (c.ref && !c.cand) colorWhy.push(`no ink in fill ${c.fill} where the reference has ${c.ref}`);
     else if (c.ref && c.cand && c.diff > TEXT_GATES.color) colorWhy.push(`fill ${c.fill} drawn ${c.cand} where the reference has ${c.ref} (${c.diff} levels; gate ${TEXT_GATES.color})`);
   }
+  if (identity2 && agreement && agreement.colorOff > TEXT_GATES.colorOff) colorWhy.push(`${out2.colorOff} of the core pixels in the worst em window are in another colour than the reference's there (gate ${TEXT_GATES.colorOff})`);
   if (colorWhy.length) {
     out2.colorFail = true;
     why.push(`colour: ${colorWhy.join("; ")}`);
@@ -211416,7 +211791,7 @@ function compareReport(result, stage = "render") {
     const g = result.text.gates;
     const explained = passed.filter((t) => t.explained);
     out2.push(
-      item8("info", "COMPARE_TEXT_GEOMETRY", stage, `${passed.length} of ${texts.length} text layer(s) pass on geometry (ink bbox ${g.bbox} px, centroid ${g.centroid} px, equal line count${g.color !== void 0 ? `, ink-core colour ${g.color} levels` : ""})${explained.length ? ` (${explained.map((t) => `${t.id} explained by FONT_METRICS_DIFFER (delta ${t.fontDelta} px)`).join(", ")})` : ""}${failText.length ? `, ${failText.length} fail` : ""}; the glyph pixels of the passing ones (${excluded} frame px) are excluded from the per-layer ratio and the window gate`, {
+      item8("info", "COMPARE_TEXT_GEOMETRY", stage, `${passed.length} of ${texts.length} text layer(s) pass on geometry (ink bbox ${g.bbox} px, centroid ${g.centroid} px, equal line count${g.color !== void 0 ? `, ink-core colour ${g.color} levels` : ""}${g.localInk !== void 0 ? `, whole-text shift ${g.shift} px, ink ratio ${g.inkRatio}, local ink ${g.localInk}, colour position ${g.colorOff}, stray ink ${g.strayInk} px` : ""})${explained.length ? ` (${explained.map((t) => `${t.id} explained by FONT_METRICS_DIFFER (delta ${t.fontDelta} px)`).join(", ")})` : ""}${failText.length ? `, ${failText.length} fail` : ""}; the glyph pixels of the passing ones (${excluded} frame px) are excluded from the per-layer ratio and the window gate`, {
         data: { gates: g, pass: passed.map((t) => t.id), fail: failText.map((t) => t.id), unchecked: texts.filter((t) => t.pass === null).map((t) => t.id), excluded, ...explained.length ? { explained: explained.map((t) => ({ id: t.id, fontDelta: t.fontDelta })) } : {} }
       })
     );
@@ -211451,9 +211826,10 @@ function compareReport(result, stage = "render") {
   for (const t of failText) {
     if (t.colorFail) {
       const bad = (t.colors ?? []).filter((c) => c.ref && (!c.cand || c.diff > TEXT_GATES.color));
-      out2.push(item8("warn", "COMPARE_TEXT_COLOR", stage, `text ${t.id}: ${bad.map((c) => c.cand ? `fill ${c.fill} drawn ${c.cand}, the reference ${c.ref} (${c.diff} levels)` : `no ink in fill ${c.fill}, the reference draws ${c.ref}`).join("; ")} (gate ${TEXT_GATES.color} levels on the ink core)`, { at: t.id, data: { colors: t.colors, gate: TEXT_GATES.color } }));
+      const place2 = (t.colorOff ?? 0) > TEXT_GATES.colorOff ? [`${t.colorOff} of the core pixels in the worst em window in another colour than the reference's there (gate ${TEXT_GATES.colorOff})`] : [];
+      out2.push(item8("warn", "COMPARE_TEXT_COLOR", stage, `text ${t.id}: ${[...bad.map((c) => c.cand ? `fill ${c.fill} drawn ${c.cand}, the reference ${c.ref} (${c.diff} levels)` : `no ink in fill ${c.fill}, the reference draws ${c.ref}`), ...place2].join("; ")} (gate ${TEXT_GATES.color} levels on the ink core)`, { at: t.id, data: { colors: t.colors, colorOff: t.colorOff, gate: TEXT_GATES.color } }));
     }
-    out2.push(item8("warn", "COMPARE_GEOMETRY", stage, `text ${t.id}: ${t.note ?? "geometry failed"} (text gates: ink bbox ${TEXT_GATES.bbox} px, centroid ${TEXT_GATES.centroid} px, equal line count, ink-core colour ${TEXT_GATES.color} levels; its pixels stay in the scores)`, { at: t.id, data: { ...t, text: true } }));
+    out2.push(item8("warn", "COMPARE_GEOMETRY", stage, `text ${t.id}: ${t.note ?? "geometry failed"} (text gates: ink bbox ${TEXT_GATES.bbox} px, centroid ${TEXT_GATES.centroid} px, equal line count, ink-core colour ${TEXT_GATES.color} levels, and against an AE frame whole-text shift ${TEXT_GATES.shift} px, ink ratio ${TEXT_GATES.inkRatio}, local ink ${TEXT_GATES.localInk}, colour position ${TEXT_GATES.colorOff}, stray ink ${TEXT_GATES.strayInk} px; its pixels stay in the scores)`, { at: t.id, data: { ...t, text: true } }));
   }
   for (const l of result.layers) {
     if (l.pass !== false) continue;
@@ -211464,7 +211840,7 @@ function compareReport(result, stage = "render") {
   }
   return out2;
 }
-var import_node_child_process4, import_node_fs33, import_node_os6, import_node_path30, PIXELMATCH_VERSION, ODIFF_VERSION, DEFAULT_WINDOW, DEFAULT_MAX_WINDOW_DIFF, DEFAULT_LAYER_RATIO, TEXT_GATES, GEOMETRY_GATES, INK, LINE_ROW, TEXT_INK, TEXT_FLOOR, TEXT_CORE, TEXT_RESIDUAL, TEXT_CONTRAST, TEXT_COLOR_CORE, px, hex2;
+var import_node_child_process4, import_node_fs33, import_node_os6, import_node_path30, PIXELMATCH_VERSION, ODIFF_VERSION, DEFAULT_WINDOW, DEFAULT_MAX_WINDOW_DIFF, DEFAULT_LAYER_RATIO, TEXT_GATES, GEOMETRY_GATES, INK, LINE_ROW, TEXT_INK, TEXT_FLOOR, TEXT_CORE, TEXT_RESIDUAL, TEXT_CONTRAST, TEXT_COLOR_CORE, TEXT_SIGMA, TEXT_STRAY, TEXT_SHIFT_STEP, px, boxSum, hex2;
 var init_compare = __esm({
   "src/render/compare.ts"() {
     "use strict";
@@ -211481,7 +211857,7 @@ var init_compare = __esm({
     DEFAULT_WINDOW = 16;
     DEFAULT_MAX_WINDOW_DIFF = 28;
     DEFAULT_LAYER_RATIO = 0.02;
-    TEXT_GATES = { bbox: 1, centroid: 0.75, color: 16 };
+    TEXT_GATES = { bbox: 1, centroid: 1, color: 16, shift: 0.75, inkRatio: 0.1, localInk: 0.15, colorOff: 0.25, strayInk: 6 };
     GEOMETRY_GATES = { shape: { centroid: 0.5, edge: 1 }, text: { centroid: TEXT_GATES.centroid, edge: TEXT_GATES.bbox } };
     INK = 0.1;
     LINE_ROW = 0.35;
@@ -211491,7 +211867,11 @@ var init_compare = __esm({
     TEXT_RESIDUAL = 0.1;
     TEXT_CONTRAST = 0.12;
     TEXT_COLOR_CORE = 0.85;
+    TEXT_SIGMA = 0.8;
+    TEXT_STRAY = 0.5;
+    TEXT_SHIFT_STEP = 0.05;
     px = (img, i2) => [img.data[i2 * 4], img.data[i2 * 4 + 1], img.data[i2 * 4 + 2]];
+    boxSum = (t, w2, x, y, bw, bh) => t[(y + bh) * (w2 + 1) + x + bw] - t[y * (w2 + 1) + x + bw] - t[(y + bh) * (w2 + 1) + x] + t[y * (w2 + 1) + x];
     hex2 = (c) => `#${c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("")}`;
   }
 });
@@ -226316,7 +226696,7 @@ var COMMANDS = [
       str("ae-path", "app", "After Effects application to use"),
       bool("clear-lock", "remove the launch lock a timed-out run left, once AE shows that script has finished")
     ],
-    writes: "`EVIDENCE/` via the runtime",
+    writes: "`EVIDENCE/` via the runtime (`EVIDENCE/.unattended` exists for the length of the launch, so the run shows no window)",
     json: "`{ exit, ms, path }`"
   },
   {
@@ -233342,6 +233722,30 @@ function textStyleItems(run2, build) {
   }
   return items;
 }
+function textSum(text) {
+  const last = text.charCodeAt(text.length - 1);
+  const n = text.length > 0 && (last === 13 || last === 10) ? text.length - 1 : text.length;
+  let a = 1;
+  let b = 0;
+  for (let i2 = 0; i2 < n; i2++) {
+    const c = text.charCodeAt(i2);
+    a = (a + (c === 10 || c === 3 ? 13 : c)) % 65521;
+    b = (b + a) % 65521;
+  }
+  return `${n}:${b * 65536 + a}`;
+}
+function textContentItems(run2, build) {
+  const items = [];
+  const text = buildTextLayers(build);
+  for (const [token, rec] of Object.entries(run2.layers)) {
+    const L = text.get(token);
+    if (!L || rec.failed || typeof rec.textSum !== "string" || L.kind !== "text" || !("k" in L.doc)) continue;
+    const want = textSum(L.doc.k.text);
+    if (rec.textSum === want) continue;
+    items.push(item("error", "TEXT_CONTENT_MISMATCH", `layer ${JSON.stringify(L.name)}: After Effects holds another string than the IR's (${rec.textSum} where the IR gives ${want}, as length:sum)`, { at: token, data: { read: rec.textSum, want } }));
+  }
+  return items;
+}
 function runJsonProblems(v) {
   const p = [];
   if (v === null || typeof v !== "object" || Array.isArray(v)) return ["not a JSON object"];
@@ -233544,7 +233948,7 @@ function readEvidence(dir, opts = {}) {
   } else if (Object.values(run2.layers).some((l) => typeof l.composedLineCount === "number")) {
     items.push(item("warn", "SNAPSHOT_MISSING", `no snapshot.json for build ${run2.buildId || manifest?.buildId || "?"}; composedLineCount and baselineLocs are listed but not compared with the prediction`));
   }
-  if (snapshot?.build) items.push(...textReadbackItems(run2, snapshot.build), ...textStyleItems(run2, snapshot.build));
+  if (snapshot?.build) items.push(...textReadbackItems(run2, snapshot.build), ...textStyleItems(run2, snapshot.build), ...textContentItems(run2, snapshot.build));
   res.snapshot = snapshot && snapFile ? { file: snapFile, doc: snapshot } : null;
   const exportGroup = [...groups2].reverse().find((g) => g.kind === "export") ?? null;
   let exportDoc = null;
@@ -234148,6 +234552,24 @@ ${formatProblems(problems)}`,
     `${first.file}:${first.line}:${first.column}`
   );
 }
+var UNATTENDED_SIDECAR = "EVIDENCE/.unattended";
+function unattendedSidecar(script) {
+  return import_node_path4.default.join(import_node_path4.default.dirname(script), ...UNATTENDED_SIDECAR.split("/"));
+}
+function writeSidecar(file) {
+  try {
+    (0, import_node_fs5.mkdirSync)(import_node_path4.default.dirname(file), { recursive: true });
+    (0, import_node_fs5.writeFileSync)(file, "");
+  } catch (e) {
+    throw new LaunchError("LAUNCH_FAILED", `cannot write ${file}, so the run would not know it is unattended: ${e.message}`, { file, error: String(e) });
+  }
+}
+function removeSidecar(file) {
+  try {
+    (0, import_node_fs5.rmSync)(file, { force: true });
+  } catch {
+  }
+}
 function collect(stream, sink) {
   if (!stream) return;
   stream.on("data", (d) => {
@@ -234205,8 +234627,10 @@ async function run(entry, opts = {}) {
   }
   const info = { tool: "aeb", pid: deps.pid, osascriptPid: null, script, startedAt: (/* @__PURE__ */ new Date()).toISOString(), host: import_node_os2.default.hostname() };
   acquireLock(lockFile, info, deps.isAlive);
+  const sidecar = bundle ? unattendedSidecar(script) : null;
   let keepLock = false;
   try {
+    if (sidecar !== null) writeSidecar(sidecar);
     if (deps.platform === "darwin") {
       const app = chooseMacApp(opts.aePath, opts.aePath === void 0 ? deps.installs() : []);
       const args = osascriptArgs(script, timeout, app.name ?? void 0);
@@ -234238,6 +234662,7 @@ async function run(entry, opts = {}) {
     }
     return await runWindows(script, opts, deps, lockFile, info, gate.warnings);
   } finally {
+    if (sidecar !== null) removeSidecar(sidecar);
     if (!keepLock) releaseLock(lockFile, deps.pid);
   }
 }
@@ -238376,7 +238801,7 @@ async function compareReference(r, args) {
   const { doc, prepared, cmp, stage } = args;
   if (args.aeFrame) {
     if (!args.cand1x) return { result: null, items: [] };
-    return figmaCompareSync(r, await Promise.resolve().then(() => (init_shared(), shared_exports)), { doc, prepared, ref: args.ref, cand: args.cand1x, frame: args.frame, cmp, outDir: args.outDir, stage, ...args.aeFrame.substitutedLayers ? { substitutedLayers: args.aeFrame.substitutedLayers } : {} });
+    return figmaCompareSync(r, await Promise.resolve().then(() => (init_shared(), shared_exports)), { doc, prepared, ref: args.ref, cand: args.cand1x, frame: args.frame, cmp, outDir: args.outDir, stage });
   }
   const items = [];
   let ref3 = args.ref;
@@ -238407,7 +238832,8 @@ async function compareReference(r, args) {
     resample: cmp.resample,
     outDir: args.outDir,
     background,
-    leaves,
+    leaves: args.againstAe ? withoutPrediction(leaves) : leaves,
+    textIdentity: false,
     ...cmp.textPixels ? { textPixels: true } : {}
   });
   items.push(...r.compareReport(result, stage));
@@ -238502,7 +238928,8 @@ function compareRectsWith(shared, doc, prepared, ignore, at2 = 0) {
         if (ok && layer2.kind !== "adjustment" && layer2.kind !== "null") {
           const fills = layer2.kind === "text" ? textFills(layer2) : [];
           const font = layer2.kind === "text" ? fontPrediction(layer2) : null;
-          leaves.push({ id: layer2.id, rect: rect2, text: layer2.kind === "text", ...ungated ? { gate: false } : {}, ...fills.length ? { fills } : {}, ...font ?? {} });
+          const em = layer2.kind === "text" ? textEm(layer2) : null;
+          leaves.push({ id: layer2.id, rect: rect2, text: layer2.kind === "text", ...ungated ? { gate: false } : {}, ...fills.length ? { fills } : {}, ...font ?? {}, ...em ? { em } : {} });
           if (layer2.kind === "text" || seeThrough(layer2)) seeThroughIds.add(layer2.id);
         }
       }
@@ -238530,6 +238957,15 @@ function textFills(layer2) {
   add(d?.fill);
   for (const r of d?.runs ?? []) add(r.fill);
   return out2;
+}
+function textEm(layer2) {
+  if (layer2.kind !== "text") return null;
+  const raw = layer2.doc;
+  const d = raw && "k" in raw ? raw.k : raw?.keys?.[0]?.v;
+  return typeof d?.size === "number" && d.size > 0 ? d.size : null;
+}
+function withoutPrediction(leaves) {
+  return leaves.map(({ fontDelta: _delta, justify: _justify, ...leaf }) => leaf);
 }
 function fontPrediction(layer2) {
   if (layer2.kind !== "text") return null;
@@ -238801,7 +239237,7 @@ async function runVerify(ctx) {
       const candFile = resolvePath(ctx, candidateArg);
       const m = /frame-(\d+)\.png$/i.exec(candFile);
       if (cmp.compareFrame === void 0 && m) frame = Number(m[1]);
-      const got = await compareReference(r, { doc, prepared, ref: readPng(ctx, targetPath), frame, cand1x: readPng(ctx, candFile), cmp, outDir, stage, backend, losses: [], aeFrame: {} });
+      const got = await compareReference(r, { doc, prepared, ref: readPng(ctx, targetPath), frame, cand1x: readPng(ctx, candFile), cmp, outDir, stage, backend, losses: [], aeFrame: true });
       (0, import_node_fs36.mkdirSync)(outDir, { recursive: true });
       const items2 = [...prepared.report.filter((i2) => i2.code === "FONT_SUBSTITUTED"), ...got.items];
       if (!got.result) return { items: items2, payload: null, text: "nothing was compared", reportDir: outDir, exitCode: 1 };
@@ -238829,7 +239265,7 @@ async function runVerify(ctx) {
     const dir = refs.length === 1 ? outDir : import_node_path33.default.join(outDir, `frame-${ref3.frame}`);
     const refPng = readPng(ctx, ref3.file);
     try {
-      const got = await compareReference(r, { doc, prepared, ref: refPng, frame: ref3.frame, cand1x: cand, cmp, outDir: dir, stage, backend, losses: rendered.losses });
+      const got = await compareReference(r, { doc, prepared, ref: refPng, frame: ref3.frame, cand1x: cand, cmp, outDir: dir, stage, backend, losses: rendered.losses, ...against === "ae" ? { againstAe: true } : {} });
       items.push(...got.items.filter((i2) => !items.some((j) => j.code === i2.code && j.message === i2.message)).map((i2) => refs.length === 1 ? i2 : { ...i2, message: `frame ${ref3.frame}: ${i2.message}` }));
       if (got.result) results.push({ frame: ref3.frame, result: got.result });
     } catch (err) {
@@ -238865,6 +239301,23 @@ function aeSubstituted(run2) {
     if (f && (f.isSubstitute || f.status === "substitute" || f.status === "missing")) out2.add(token.replace(/^aeb:/, ""));
   }
   return out2;
+}
+function stalePredictions(doc, run2, stage) {
+  const ids = /* @__PURE__ */ new Set();
+  const items = [];
+  const files = new Map(doc.fonts.map((f) => [f.id, f.resolved?.file]));
+  for (const comp of doc.comps) {
+    for (const layer2 of comp.layers) {
+      if (layer2.kind !== "text" || fontPrediction(layer2) === null) continue;
+      const raw = layer2.doc;
+      const want = files.get((raw.k ?? raw.keys?.[0]?.v)?.font ?? "");
+      const got = run2?.layers?.[`aeb:${layer2.id}`]?.font?.location;
+      if (!want || !got || import_node_path33.default.normalize(want).toLowerCase() === import_node_path33.default.normalize(got).toLowerCase()) continue;
+      ids.add(layer2.id);
+      items.push(item2("warn", "FONT_PREDICTION_STALE", stage, `layer ${layer2.id}: the import predicted its width with ${want}, After Effects drew ${got}, so the compare allows nothing for it; import again on the machine that runs After Effects`, { at: layer2.id, data: { predicted: want, drew: got } }));
+    }
+  }
+  return { ids, items };
 }
 function alphaHoles(r, shared, doc, png, stage, frame) {
   const comp = doc.comps[0];
@@ -238947,7 +239400,8 @@ async function evidenceCompareHook(previewDir, stage, opts = {}) {
           const res = r.compare(new Uint8Array((0, import_node_fs36.readFileSync)(f.path)), new Uint8Array((0, import_node_fs36.readFileSync)(cand)), rects.layers, rects.masked, {
             threshold: 0.1,
             scale: 1,
-            ...doc ? { pixelScale: doc.meta.pixelScale, maxWindowDiff: 28 * doc.meta.pixelScale, background: compBackground(doc), leaves: rects.leaves, matte: { reference: compBackground(doc) } } : {},
+            ...doc ? { pixelScale: doc.meta.pixelScale, maxWindowDiff: 28 * doc.meta.pixelScale, background: compBackground(doc), leaves: withoutPrediction(rects.leaves), matte: { reference: compBackground(doc) } } : {},
+            textIdentity: false,
             ...opts.textPixels ? { textPixels: true } : {},
             outDir
           });
@@ -238969,17 +239423,19 @@ async function evidenceCompareHook(previewDir, stage, opts = {}) {
     }
     if (opts.figma) {
       if (!doc || !prepared) {
-        items.push(item2("warn", "EVIDENCE_COMPARE_SKIPPED", stage, "the AE frames were not compared with the Figma export: no build snapshot (or its projection failed), so there are no layer rects"));
+        items.push(item2("error", "EVIDENCE_COMPARE_SKIPPED", stage, "the AE frames were not compared with the Figma export: no build snapshot (or its projection failed), so there are no layer rects; the gate did not run. Ingest with the .aeb/ folder of the build reachable from the bundle or the working directory"));
       } else {
         const cmp = { threshold: 0.1, engine: "pixelmatch", resample: false, ...opts.textPixels ? { textPixels: true } : {}, ...opts.figma.cmp ?? {} };
         const want = opts.figma.frame === "last" ? compareFrameOf({ ...cmp, compareFrame: "last" }, prepared.lottie) : opts.figma.frame ?? 0;
         const f = frames2.find((x) => x.n === want);
+        const stale = stalePredictions(doc, hookCtx?.run, stage);
+        items.push(...stale.items);
         if (!f) {
-          items.push(item2("warn", "EVIDENCE_COMPARE_SKIPPED", stage, `the AE frames were not compared with the Figma export: no evidence frame ${want} (the run saved ${frames2.map((x) => x.n).join(", ") || "none"})`));
+          items.push(item2("error", "EVIDENCE_COMPARE_SKIPPED", stage, `the AE frames were not compared with the Figma export: no evidence frame ${want} (the run saved ${frames2.map((x) => x.n).join(", ") || "none"}); the gate did not run`));
         } else {
           try {
             const outDir = import_node_path33.default.join(import_node_path33.default.dirname(f.path), "verify-figma");
-            const got = figmaCompareSync(r, shared, { doc, prepared, ref: new Uint8Array((0, import_node_fs36.readFileSync)(opts.figma.file)), cand: new Uint8Array((0, import_node_fs36.readFileSync)(f.path)), frame: f.n, cmp, outDir, stage, substitutedLayers: substitutedAe });
+            const got = figmaCompareSync(r, shared, { doc, prepared, ref: new Uint8Array((0, import_node_fs36.readFileSync)(opts.figma.file)), cand: new Uint8Array((0, import_node_fs36.readFileSync)(f.path)), frame: f.n, cmp, outDir, stage, stale: stale.ids });
             items.push(...got.items.map((i2) => ({ ...i2, message: `frame ${f.n} against Figma: ${i2.message}` })));
             if (got.result) {
               index.push({ frame: f.n, against: "figma", pass: got.result.pass, ...got.result.checked ? { checked: got.result.checked } : {}, compare: rel(import_node_path33.default.join(outDir, "compare.json")) });
@@ -239004,8 +239460,7 @@ function figmaCompareSync(r, shared, args) {
     items.push(croppedItem(fit.crop, stage));
   }
   if (fit.k > 1) throw new CliError(CLI_CODES.usage, `the Figma reference is ${fit.k}x the comp, but an After Effects frame is comp-sized and cannot be rendered again; pass the 1x export, or --resample to box-filter the AE frame up (recorded as resampled)`);
-  const sources = { substituted: prepared.substituted, ...args.substitutedLayers && args.substitutedLayers.size ? { maskLayers: new Map([...args.substitutedLayers].map((id) => [id, "FONT_SUBSTITUTED"])) } : {} };
-  const { layers, masked, leaves } = compareRectsWith(shared, doc, sources, cmp.ignore, args.frame);
+  const { layers, masked, leaves } = compareRectsWith(shared, doc, { substituted: /* @__PURE__ */ new Set() }, cmp.ignore, args.frame);
   const result = r.compare(ref3, args.cand, layers, masked, {
     threshold: cmp.threshold,
     scale: 1,
@@ -239016,7 +239471,7 @@ function figmaCompareSync(r, shared, args) {
     resample: cmp.resample,
     outDir: args.outDir,
     background: cmp.referenceBg ?? compBackground(doc),
-    leaves,
+    leaves: args.stale?.size ? leaves.map((l) => args.stale?.has(l.id) ? withoutPrediction([l])[0] : l) : leaves,
     matte: { candidate: compBackground(doc) },
     ...cmp.textPixels ? { textPixels: true } : {}
   });
@@ -239557,6 +240012,8 @@ async function figmaDeps() {
     predictLines: fonts.predictLines,
     lineInk: fonts.lineInk,
     fontVersion: fonts.fontVersion,
+    buildMismatch: fonts.buildMismatch,
+    isFigmaBuild: fonts.isFigmaBuild,
     rasterizePaint: raster.rasterizePaint,
     missing: []
   };

@@ -210,8 +210,11 @@ function cropPngBytes(r: RenderModule, bytes: Uint8Array, c: { x: number; y: num
  *
  * With `aeFrame` the candidate is an After Effects evidence frame instead of a preview render (verify --candidate,
  * evidence ingest --figma): it is never re-rendered, it is unmatted from the comp background saveFrameToPng composited
- * it over, and BACKEND_CANNOT_SHOW masks are not applied (AE draws those features; only text whose font AE
- * substituted and --ignore are masked).
+ * it over, and only --ignore is masked: AE draws what the preview cannot show, and a face AE substituted is the first
+ * defect this compare exists for, so text judged against Figma is never masked for its font.
+ *
+ * With `againstAe` the reference is an AE frame and the candidate the preview (verify --against ae): both draw the installed
+ * face, so a prediction, which is that face against Figma's, allows nothing (decision R3).
  */
 export async function compareReference(
   r: RenderModule,
@@ -226,13 +229,14 @@ export async function compareReference(
     stage: string;
     backend: BackendPref;
     losses: readonly ReportItem[];
-    aeFrame?: { substitutedLayers?: ReadonlySet<string> };
+    aeFrame?: boolean;
+    againstAe?: boolean;
   },
 ): Promise<{ result: CompareResult | null; items: ReportItem[]; scaled?: Uint8Array }> {
   const { doc, prepared, cmp, stage } = args;
   if (args.aeFrame) {
     if (!args.cand1x) return { result: null, items: [] };
-    return figmaCompareSync(r, await import('../shared/index.ts'), { doc, prepared, ref: args.ref, cand: args.cand1x, frame: args.frame, cmp, outDir: args.outDir, stage, ...(args.aeFrame.substitutedLayers ? { substitutedLayers: args.aeFrame.substitutedLayers } : {}) });
+    return figmaCompareSync(r, await import('../shared/index.ts'), { doc, prepared, ref: args.ref, cand: args.cand1x, frame: args.frame, cmp, outDir: args.outDir, stage });
   }
   const items: ReportItem[] = [];
   let ref = args.ref;
@@ -263,7 +267,8 @@ export async function compareReference(
     resample: cmp.resample,
     outDir: args.outDir,
     background,
-    leaves,
+    leaves: args.againstAe ? withoutPrediction(leaves) : leaves,
+    textIdentity: false,
     ...(cmp.textPixels ? { textPixels: true } : {}),
   });
   items.push(...r.compareReport(result, stage));
@@ -310,7 +315,7 @@ export interface CompareRects {
   /** The ignoreMask sources: substituted text, BACKEND_CANNOT_SHOW layers (owned pixels only), --ignore. */
   masked: { rect: Rect; code: string; layer?: string; holes?: Rect[] }[];
   /** Every drawn leaf layer, nested ones mapped into the main comp, for the geometric check (text scored apart, against its fills). */
-  leaves: { id: string; rect: Rect; text: boolean; gate?: boolean; fills?: [number, number, number][]; fontDelta?: number; justify?: number }[];
+  leaves: { id: string; rect: Rect; text: boolean; gate?: boolean; fills?: [number, number, number][]; fontDelta?: number; justify?: number; em?: number }[];
 }
 
 /**
@@ -399,7 +404,8 @@ export function compareRectsWith(shared: typeof import('../shared/index.ts'), do
         if (ok && layer.kind !== 'adjustment' && layer.kind !== 'null') {
           const fills = layer.kind === 'text' ? textFills(layer) : [];
           const font = layer.kind === 'text' ? fontPrediction(layer) : null;
-          leaves.push({ id: layer.id, rect, text: layer.kind === 'text', ...(ungated ? { gate: false } : {}), ...(fills.length ? { fills } : {}), ...(font ?? {}) });
+          const em = layer.kind === 'text' ? textEm(layer) : null;
+          leaves.push({ id: layer.id, rect, text: layer.kind === 'text', ...(ungated ? { gate: false } : {}), ...(fills.length ? { fills } : {}), ...(font ?? {}), ...(em ? { em } : {}) });
           // a text leaf is see-through between its glyphs (the backdrop shows there; D1 scores only glyph pixels as text)
           if (layer.kind === 'text' || seeThrough(layer)) seeThroughIds.add(layer.id);
         }
@@ -433,6 +439,22 @@ export function textFills(layer: AeirProject['comps'][number]['layers'][number])
   add(d?.fill);
   for (const r of d?.runs ?? []) add(r.fill);
   return out;
+}
+
+/** The font size of a text layer in comp px (the static document or its first key); null when it has none. */
+export function textEm(layer: AeirProject['comps'][number]['layers'][number]): number | null {
+  if (layer.kind !== 'text') return null;
+  const raw = layer.doc as unknown as { k?: unknown; keys?: { v?: unknown }[] };
+  const d = (raw && 'k' in raw ? raw.k : raw?.keys?.[0]?.v) as { size?: number } | undefined;
+  return typeof d?.size === 'number' && d.size > 0 ? d.size : null;
+}
+
+/**
+ * The compare leaves with no R3 prediction: the delta is the installed face against Figma's, so it means nothing between
+ * two renders of the installed face (AE against the preview).
+ */
+export function withoutPrediction(leaves: CompareRects['leaves']): CompareRects['leaves'] {
+  return leaves.map(({ fontDelta: _delta, justify: _justify, ...leaf }) => leaf);
 }
 
 /**
@@ -768,7 +790,7 @@ export async function runVerify(ctx: CommandContext): Promise<CommandResult> {
       const candFile = resolvePath(ctx, candidateArg);
       const m = /frame-(\d+)\.png$/i.exec(candFile);
       if (cmp.compareFrame === undefined && m) frame = Number(m[1]);
-      const got = await compareReference(r, { doc, prepared, ref: readPng(ctx, targetPath), frame, cand1x: readPng(ctx, candFile), cmp, outDir, stage, backend, losses: [], aeFrame: {} });
+      const got = await compareReference(r, { doc, prepared, ref: readPng(ctx, targetPath), frame, cand1x: readPng(ctx, candFile), cmp, outDir, stage, backend, losses: [], aeFrame: true });
       mkdirSync(outDir, { recursive: true });
       const items: ReportItem[] = [...prepared.report.filter((i) => i.code === 'FONT_SUBSTITUTED'), ...got.items];
       if (!got.result) return { items, payload: null, text: 'nothing was compared', reportDir: outDir, exitCode: 1 };
@@ -798,7 +820,7 @@ export async function runVerify(ctx: CommandContext): Promise<CommandResult> {
     try {
       // a Figma export at 2x (or any integer multiple, or covering the frame's render bounds) is compared against a
       // re-render at that multiple (section 8); AE frames are comp-sized
-      const got = await compareReference(r, { doc, prepared, ref: refPng, frame: ref.frame, cand1x: cand, cmp, outDir: dir, stage, backend, losses: rendered.losses });
+      const got = await compareReference(r, { doc, prepared, ref: refPng, frame: ref.frame, cand1x: cand, cmp, outDir: dir, stage, backend, losses: rendered.losses, ...(against === 'ae' ? { againstAe: true } : {}) });
       items.push(...got.items.filter((i) => !items.some((j) => j.code === i.code && j.message === i.message)).map((i) => (refs.length === 1 ? i : { ...i, message: `frame ${ref.frame}: ${i.message}` })));
       if (got.result) results.push({ frame: ref.frame, result: got.result });
     } catch (err) {
@@ -838,7 +860,7 @@ export function previewDirFor(ctx: CommandContext): string | null {
   return null;
 }
 
-type HookContext = { snapshot?: { doc?: AeirProject } | null; snapshotFile?: string; evidenceDir?: string; run?: { layers?: Record<string, { font?: { status?: string; isSubstitute?: boolean } }> } };
+type HookContext = { snapshot?: { doc?: AeirProject } | null; snapshotFile?: string; evidenceDir?: string; run?: { layers?: Record<string, { font?: { status?: string; isSubstitute?: boolean; location?: string } }> } };
 
 /** Layer ids whose font AE substituted (run.json is keyed by identity token aeb:<id>). */
 function aeSubstituted(run: HookContext['run']): Set<string> {
@@ -848,6 +870,29 @@ function aeSubstituted(run: HookContext['run']): Set<string> {
     if (f && (f.isSubstitute || f.status === 'substitute' || f.status === 'missing')) out.add(token.replace(/^aeb:/, ''));
   }
   return out;
+}
+
+/**
+ * The text layers whose R3 prediction is not about the face AE drew: the import read one file, run.json names another. A
+ * prediction allows for that file only, so these are judged strictly (FONT_PREDICTION_STALE). A run that names no file
+ * (an older bundle, AE below 24.0) binds nothing.
+ */
+export function stalePredictions(doc: AeirProject, run: HookContext['run'], stage: string): { ids: Set<string>; items: ReportItem[] } {
+  const ids = new Set<string>();
+  const items: ReportItem[] = [];
+  const files = new Map(doc.fonts.map((f) => [f.id, f.resolved?.file]));
+  for (const comp of doc.comps) {
+    for (const layer of comp.layers) {
+      if (layer.kind !== 'text' || fontPrediction(layer) === null) continue;
+      const raw = layer.doc as unknown as { k?: { font?: string }; keys?: { v?: { font?: string } }[] };
+      const want = files.get((raw.k ?? raw.keys?.[0]?.v)?.font ?? '');
+      const got = run?.layers?.[`aeb:${layer.id}`]?.font?.location;
+      if (!want || !got || path.normalize(want).toLowerCase() === path.normalize(got).toLowerCase()) continue;
+      ids.add(layer.id);
+      items.push(item('warn', 'FONT_PREDICTION_STALE', stage, `layer ${layer.id}: the import predicted its width with ${want}, After Effects drew ${got}, so the compare allows nothing for it; import again on the machine that runs After Effects`, { at: layer.id, data: { predicted: want, drew: got } }));
+    }
+  }
+  return { ids, items };
 }
 
 /**
@@ -955,7 +1000,8 @@ export async function evidenceCompareHook(
           const res = r.compare(new Uint8Array(readFileSync(f.path)), new Uint8Array(readFileSync(cand)), rects.layers, rects.masked, {
             threshold: 0.1,
             scale: 1,
-            ...(doc ? { pixelScale: doc.meta.pixelScale, maxWindowDiff: 28 * doc.meta.pixelScale, background: compBackground(doc), leaves: rects.leaves, matte: { reference: compBackground(doc) } } : {}),
+            ...(doc ? { pixelScale: doc.meta.pixelScale, maxWindowDiff: 28 * doc.meta.pixelScale, background: compBackground(doc), leaves: withoutPrediction(rects.leaves), matte: { reference: compBackground(doc) } } : {}),
+            textIdentity: false,
             ...(opts.textPixels ? { textPixels: true } : {}),
             outDir,
           });
@@ -978,17 +1024,19 @@ export async function evidenceCompareHook(
     }
     if (opts.figma) {
       if (!doc || !prepared) {
-        items.push(item('warn', 'EVIDENCE_COMPARE_SKIPPED', stage, 'the AE frames were not compared with the Figma export: no build snapshot (or its projection failed), so there are no layer rects'));
+        items.push(item('error', 'EVIDENCE_COMPARE_SKIPPED', stage, 'the AE frames were not compared with the Figma export: no build snapshot (or its projection failed), so there are no layer rects; the gate did not run. Ingest with the .aeb/ folder of the build reachable from the bundle or the working directory'));
       } else {
         const cmp: CompareFlags = { threshold: 0.1, engine: 'pixelmatch', resample: false, ...(opts.textPixels ? { textPixels: true } : {}), ...(opts.figma.cmp ?? {}) };
         const want = opts.figma.frame === 'last' ? compareFrameOf({ ...cmp, compareFrame: 'last' }, prepared.lottie) : (opts.figma.frame ?? 0);
         const f = frames.find((x) => x.n === want);
+        const stale = stalePredictions(doc, hookCtx?.run, stage);
+        items.push(...stale.items);
         if (!f) {
-          items.push(item('warn', 'EVIDENCE_COMPARE_SKIPPED', stage, `the AE frames were not compared with the Figma export: no evidence frame ${want} (the run saved ${frames.map((x) => x.n).join(', ') || 'none'})`));
+          items.push(item('error', 'EVIDENCE_COMPARE_SKIPPED', stage, `the AE frames were not compared with the Figma export: no evidence frame ${want} (the run saved ${frames.map((x) => x.n).join(', ') || 'none'}); the gate did not run`));
         } else {
           try {
             const outDir = path.join(path.dirname(f.path), 'verify-figma');
-            const got = figmaCompareSync(r, shared, { doc, prepared, ref: new Uint8Array(readFileSync(opts.figma.file)), cand: new Uint8Array(readFileSync(f.path)), frame: f.n, cmp, outDir, stage, substitutedLayers: substitutedAe });
+            const got = figmaCompareSync(r, shared, { doc, prepared, ref: new Uint8Array(readFileSync(opts.figma.file)), cand: new Uint8Array(readFileSync(f.path)), frame: f.n, cmp, outDir, stage, stale: stale.ids });
             items.push(...got.items.map((i) => ({ ...i, message: `frame ${f.n} against Figma: ${i.message}` })));
             if (got.result) {
               index.push({ frame: f.n, against: 'figma', pass: got.result.pass, ...(got.result.checked ? { checked: got.result.checked } : {}), compare: rel(path.join(outDir, 'compare.json')) });
@@ -1006,12 +1054,13 @@ export async function evidenceCompareHook(
 
 /**
  * An After Effects frame against the Figma export, synchronously (no re-render: the AE frame is comp-sized). Masks only
- * text whose font was substituted and --ignore; the AE frame is unmatted from the comp background.
+ * --ignore: a face AE substituted is judged by D1 like any other text, and a face this machine lacks says nothing about
+ * an AE frame. The AE frame is unmatted from the comp background.
  */
 export function figmaCompareSync(
   r: RenderModule,
   shared: typeof import('../shared/index.ts'),
-  args: { doc: AeirProject; prepared: Prepared; ref: Uint8Array; cand: Uint8Array; frame: number; cmp: CompareFlags; outDir: string; stage: string; substitutedLayers?: ReadonlySet<string> },
+  args: { doc: AeirProject; prepared: Prepared; ref: Uint8Array; cand: Uint8Array; frame: number; cmp: CompareFlags; outDir: string; stage: string; stale?: ReadonlySet<string> },
 ): { result: CompareResult | null; items: ReportItem[] } {
   const { doc, prepared, cmp, stage } = args;
   const items: ReportItem[] = [];
@@ -1022,8 +1071,7 @@ export function figmaCompareSync(
     items.push(croppedItem(fit.crop, stage));
   }
   if (fit.k > 1) throw new CliError(CLI_CODES.usage, `the Figma reference is ${fit.k}x the comp, but an After Effects frame is comp-sized and cannot be rendered again; pass the 1x export, or --resample to box-filter the AE frame up (recorded as resampled)`);
-  const sources: RectSources = { substituted: prepared.substituted, ...(args.substitutedLayers && args.substitutedLayers.size ? { maskLayers: new Map([...args.substitutedLayers].map((id) => [id, 'FONT_SUBSTITUTED'])) } : {}) };
-  const { layers, masked, leaves } = compareRectsWith(shared, doc, sources, cmp.ignore, args.frame);
+  const { layers, masked, leaves } = compareRectsWith(shared, doc, { substituted: new Set() }, cmp.ignore, args.frame);
   const result = r.compare(ref, args.cand, layers, masked, {
     threshold: cmp.threshold,
     scale: 1,
@@ -1034,7 +1082,7 @@ export function figmaCompareSync(
     resample: cmp.resample,
     outDir: args.outDir,
     background: cmp.referenceBg ?? compBackground(doc),
-    leaves,
+    leaves: args.stale?.size ? leaves.map((l) => (args.stale?.has(l.id) ? withoutPrediction([l])[0] as typeof l : l)) : leaves,
     matte: { candidate: compBackground(doc) },
     ...(cmp.textPixels ? { textPixels: true } : {}),
   });

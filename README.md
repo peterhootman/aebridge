@@ -26,12 +26,19 @@ SVG or PNG export.
   faster backends.
 - Adobe After Effects 2024 or newer on the machine that opens the generated project (26.5 is the version
   every live probe was measured on; see `probes/`).
+- Inter 3.19, not 4.x, on any machine that opens the generated After Effects project, when the Figma file uses
+  Inter: [rsms/inter v3.19](https://github.com/rsms/inter/releases/tag/v3.19), the static faces in `Inter Desktop/`
+  (the same files are in `fonts/vendor/inter/`). Figma's server-side Inter is 3.19, measured in
+  `docs/research/figma-inter-build.md`, and After Effects sets text with the installed face. With Inter 4.x the
+  project still builds, but a short string comes out up to 1.65 px wider or narrower than in Figma
+  (`FONT_BUILD_MISMATCH`, `FONT_METRICS_DIFFER`); with no Inter, After Effects substitutes another font
+  (`FONT_SUBSTITUTED`). `aeb fonts doctor` reports all three.
 - For Figma: Claude Code with the Figma MCP server connected, or a personal access token with
   `file_content:read` and `file_metadata:read`, or a manual export from the Figma UI.
 
 ## Status
 
-Phase 0 (contracts, runtime skeleton, fake After Effects, probes) is under construction. The build
+Phases 0 and 1 are built: a Figma frame becomes an editable After Effects project. Phase 1's exit gate is open on two text layers that await a spec-owner ruling (`docs/ARCHITECTURE.md` section 13). The build
 specification is `docs/ARCHITECTURE.md`; the research behind it is under `docs/research/`; the live
 After Effects measurements are under `probes/ae-26.5-macos/`.
 

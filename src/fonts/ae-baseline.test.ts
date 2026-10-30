@@ -77,18 +77,19 @@ test('independent of everything but size: linear in size, the instance of a vari
   const vendor = buildIndex({ dirs: [vendorFontDir() as string], cacheFile: null, registry: false });
   const inter = match({ family: 'Inter', style: 'Regular', postScriptName: 'Inter-Regular' }, vendor);
   const a = aeFirstBaseline(inter, 100);
-  assert.deepEqual([a.yMax, a.upm, a.glyph], [1490, 2048, 'd']);
-  assert.ok(Math.abs(a.fromBoxTop - 72.754) < 0.001);
-  assert.ok(Math.abs(aeFirstBaseline(inter, 37).fromBoxTop - (37 * 1490) / 2048) < 1e-9);
+  // the vendored Inter 3.19: "d" tops out at 2048 of 2816 units, 72.727 px at 100 px, Figma's own measured glyph top
+  assert.deepEqual([a.yMax, a.upm, a.glyph], [2048, 2816, 'd']);
+  assert.ok(Math.abs(a.fromBoxTop - 72.727) < 0.001);
+  assert.ok(Math.abs(aeFirstBaseline(inter, 37).fromBoxTop - (37 * 2048) / 2816) < 1e-9);
   const roboto = match({ family: 'Roboto', style: 'Bold', postScriptName: 'Roboto-Bold' }, vendor);
   assert.equal(aeFirstBaseline(roboto, 100).fromBoxTop, 75);
   const variable = match({ family: 'Inter', style: 'Black', postScriptName: 'InterVariable-Black' }, vendor);
   assert.equal(variable.stage, 'ps');
-  assert.equal(aeFirstBaseline(variable, 100).yMax, 1490);
+  assert.equal(aeFirstBaseline(variable, 100).yMax, 1490, 'the variable font fixture is Inter 4.1');
   // an unresolved font predicts from the fallback face the preview draws (After Effects will substitute anyway)
   const missing = match({ family: 'Nonexistent Sans', style: 'Bold', weight: 700 }, vendor);
   assert.equal(missing.stage, 'unresolved');
-  assert.equal(aeFirstBaseline(missing, 100).yMax, 1490);
+  assert.equal(aeFirstBaseline(missing, 100).yMax, 2048);
 });
 
 test('a face without a "d" glyph falls back to capHeight, then the hhea ascender', { skip: !(MAC && existsSync('/System/Library/Fonts/ZapfDingbats.ttf')) && 'macOS ZapfDingbats only' }, () => {

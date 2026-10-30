@@ -99,6 +99,8 @@ export interface CallLog {
   uncaught: { run: string; message: string; line: number | null; file: string | null }[];
   /** alert, confirm, prompt, $.writeln and ScriptUI windows shown, in order. */
   dialogs: { run: string; kind: string; text: string }[];
+  /** Every ScriptUI Window created, in order. A palette closes through close(); a modal dialog when show() returns. */
+  windows: { run: string; type: string; title: string; shown: boolean; closed: boolean }[];
   saves: SaveRecord[];
   /** Deepest script call depth reached. */
   maxDepthSeen: number;
@@ -107,6 +109,8 @@ export interface CallLog {
 export interface RunJsxOptions extends FakeAeOptions {
   /** The entry script; default the single <name>.jsx in bundleDir that is not aeb-export*.jsx or *.manifest.jsx or *.data.NN.jsx. */
   entry?: string;
+  /** Run as `aeb ae run` does: EVIDENCE/.unattended exists during both runs, and a run that leaves a window open is a violation. */
+  unattended?: boolean;
 }
 
 export interface RunJsxResult {

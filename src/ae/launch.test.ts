@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { execFileSync, type SpawnOptions } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -18,6 +18,7 @@ import {
   macInstalls,
   statusLine,
   takeOverStaleLock,
+  unattendedSidecar,
   doScriptFileProcesses,
   esStringLiteral,
   findAfterFx,
@@ -513,4 +514,130 @@ test('app choice: one install keeps the measured bundle-id form, two or more add
   assert.deepEqual(chooseMacApp(undefined, installs), { by: 'newest-install', name: 'Adobe After Effects 2026' });
   assert.deepEqual(chooseMacApp(undefined, installs.slice(1)), { by: 'bundle-id', name: null });
   assert.equal(macAppName(path.join(dir, 'Adobe After Effects 2026')), 'Adobe After Effects 2026', 'the Render Engine app is never picked');
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// the unattended sidecar (rule 7 at the top of launch.ts)
+
+function bundleDir(root: string): string {
+  const bundle = path.join(root, 'card-03');
+  mkdirSync(path.join(bundle, 'EVIDENCE'), { recursive: true });
+  writeFileSync(path.join(bundle, 'manifest.json'), JSON.stringify({ buildId: 'b', name: 'card', chunks: [{ file: 'card.data.00.jsx', bytes: 10 }] }));
+  writeFileSync(path.join(bundle, 'card.jsx'), '#include "card.manifest.jsx"\nvar go = 1;\n');
+  writeFileSync(path.join(bundle, 'card.manifest.jsx'), 'var AEB_MANIFEST = { "buildId": "b" };\n');
+  writeFileSync(path.join(bundle, 'card.data.00.jsx'), 'var AEB_DATA_00 = { "a": 1 };\n');
+  return bundle;
+}
+
+test('the sidecar exists while the script runs and is gone afterwards, for a bundle and for the exporter', async () => {
+  const dir = tmp();
+  const bundle = bundleDir(dir);
+  const sidecar = path.join(bundle, 'EVIDENCE', '.unattended');
+  assert.equal(unattendedSidecar(path.join(bundle, 'card.jsx')), sidecar);
+  const seen: boolean[] = [];
+  const { deps, calls } = mockDeps({ onSpawn: (call) => { seen.push(existsSync(sidecar)); call.child.finish(0); } });
+  assert.equal((await run(bundle, { deps, lockFile: path.join(dir, 'ae.lock') })).exit, 0);
+  assert.deepEqual(seen, [true], 'written before osascript starts');
+  assert.equal(calls.length, 1);
+  assert.equal(existsSync(sidecar), false, 'removed after');
+
+  mkdirSync(path.join(bundle, 'lib'));
+  writeFileSync(path.join(bundle, 'lib', 'aeb-stringify.jsx'), 'var a = 1;\n');
+  writeFileSync(path.join(bundle, 'lib', 'aeb-evidence.jsx'), 'var b = 1;\n');
+  writeFileSync(path.join(bundle, 'aeb-export.config.jsx'), 'var AEB_EXPORT = { "scope": "full" };\n');
+  writeFileSync(path.join(bundle, 'aeb-export.jsx'), 'var x = 1;\n');
+  seen.length = 0;
+  await run(path.join(bundle, 'aeb-export.jsx'), { deps, lockFile: path.join(dir, 'ae.lock') });
+  assert.deepEqual(seen, [true]);
+  assert.equal(existsSync(sidecar), false);
+});
+
+test('a sidecar a crashed launcher left behind is replaced and removed', async () => {
+  const dir = tmp();
+  const bundle = bundleDir(dir);
+  const sidecar = path.join(bundle, 'EVIDENCE', '.unattended');
+  writeFileSync(sidecar, 'left behind');
+  const { deps } = mockDeps();
+  await run(bundle, { deps, lockFile: path.join(dir, 'ae.lock') });
+  assert.equal(existsSync(sidecar), false);
+});
+
+test('the sidecar is removed after every way a launch can fail', async () => {
+  const dir = tmp();
+  const bundle = bundleDir(dir);
+  const sidecar = path.join(bundle, 'EVIDENCE', '.unattended');
+  const lockFile = path.join(dir, 'ae.lock');
+  // a nonzero exit comes back as a result
+  const nonzero = mockDeps({ onSpawn: (call) => call.child.finish(1) });
+  assert.equal((await run(bundle, { deps: nonzero.deps, lockFile })).exit, 1);
+  assert.equal(existsSync(sidecar), false);
+  // spawn itself throws
+  await assert.rejects(
+    run(bundle, { deps: { ...mockDeps().deps, spawn: () => { assert.equal(existsSync(sidecar), true); throw new Error('no osascript'); } }, lockFile }),
+    (e: unknown) => e instanceof LaunchError && e.code === 'LAUNCH_FAILED',
+  );
+  assert.equal(existsSync(sidecar), false);
+  assert.equal(existsSync(lockFile), false);
+  // the child reports an error instead of closing
+  const broken = mockDeps({ onSpawn: (call) => { setImmediate(() => call.child.emit('error', new Error('ENOENT'))); } });
+  await assert.rejects(run(bundle, { deps: broken.deps, lockFile }), (e: unknown) => e instanceof LaunchError && e.code === 'LAUNCH_FAILED');
+  assert.equal(existsSync(sidecar), false);
+  // the AppleEvent times out: the lock stays while AE works, the sidecar goes (the runtime read it when it started)
+  const timedOut = mockDeps({ onSpawn: (call) => { call.child.stderr.write('(-1712)'); call.child.finish(1); } });
+  await assert.rejects(run(bundle, { deps: timedOut.deps, lockFile, timeout: 5 }), (e: unknown) => e instanceof LaunchError && e.code === 'LAUNCH_TIMEOUT');
+  assert.equal(existsSync(lockFile), true);
+  assert.equal(existsSync(sidecar), false);
+});
+
+test('a refused launch writes no sidecar, and a loose script never gets one', async () => {
+  const dir = tmp();
+  const bundle = bundleDir(dir);
+  const sidecar = path.join(bundle, 'EVIDENCE', '.unattended');
+  const lockFile = path.join(dir, 'ae.lock');
+  writeFileSync(lockFile, JSON.stringify({ tool: 'aeb', pid: 1234, osascriptPid: null, script: 'x', startedAt: new Date().toISOString(), host: 'h' }));
+  const busy = mockDeps({ isAlive: () => true });
+  let seen = false;
+  await assert.rejects(run(bundle, { deps: { ...busy.deps, spawn: () => { seen = existsSync(sidecar); throw new Error('never'); } }, lockFile }), (e: unknown) => e instanceof LaunchError && e.code === 'LAUNCH_BUSY');
+  assert.equal(seen, false);
+  assert.equal(existsSync(sidecar), false);
+
+  const loose = tmp();
+  const entry = script(loose, 'probe.jsx', 'var a = 1;\n');
+  const { deps } = mockDeps({ onSpawn: (call) => { assert.equal(existsSync(path.join(loose, 'EVIDENCE')), false); call.child.finish(0); } });
+  await run(entry, { deps, lockFile: path.join(loose, 'ae.lock') });
+  assert.equal(existsSync(path.join(loose, 'EVIDENCE')), false);
+});
+
+test('EVIDENCE/ is created when the bundle lost it; a folder that takes no file is LAUNCH_FAILED before anything starts', async () => {
+  const dir = tmp();
+  const bundle = bundleDir(dir);
+  rmSync(path.join(bundle, 'EVIDENCE'), { recursive: true });
+  const seen: boolean[] = [];
+  const ok = mockDeps({ onSpawn: (call) => { seen.push(existsSync(path.join(bundle, 'EVIDENCE', '.unattended'))); call.child.finish(0); } });
+  await run(bundle, { deps: ok.deps, lockFile: path.join(dir, 'ae.lock') });
+  assert.deepEqual(seen, [true]);
+
+  rmSync(path.join(bundle, 'EVIDENCE'), { recursive: true });
+  writeFileSync(path.join(bundle, 'EVIDENCE'), 'a file where the folder belongs');
+  const bad = mockDeps();
+  await assert.rejects(run(bundle, { deps: bad.deps, lockFile: path.join(dir, 'ae.lock') }), (e: unknown) => e instanceof LaunchError && e.code === 'LAUNCH_FAILED' && /unattended/.test(e.message));
+  assert.equal(bad.calls.length, 0);
+  assert.equal(existsSync(path.join(dir, 'ae.lock')), false, 'the lock is released');
+});
+
+test('Windows (mocked): the sidecar follows the same rule', async () => {
+  const dir = tmp();
+  const bundle = bundleDir(dir);
+  const sidecar = path.join(bundle, 'EVIDENCE', '.unattended');
+  const exe = path.join(dir, 'AfterFX.exe');
+  writeFileSync(exe, '');
+  const seen: boolean[] = [];
+  const { deps } = mockDeps({
+    platform: 'win32',
+    exec: () => '"AfterFX.exe","1","Console","1","1 K","Running","u","0:00:01","Adobe After Effects"\r\n',
+    onSpawn: (call) => { seen.push(existsSync(sidecar)); call.child.finish(0); },
+  });
+  await run(bundle, { deps, lockFile: path.join(dir, 'ae.lock'), aePath: exe });
+  assert.deepEqual(seen, [true]);
+  assert.equal(existsSync(sidecar), false);
 });

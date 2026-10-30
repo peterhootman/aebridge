@@ -170,7 +170,7 @@ export class FakeAe {
     this._writePref = this._opts.writePref;
     this._vfs = new Vfs(this._opts.pathMap);
     this._fonts = new FontRegistry(this._opts.fonts);
-    this._log = { entries: [], traps: {}, violations: [], unmodeled: [], internalErrors: [], uncaught: [], dialogs: [], saves: [], maxDepthSeen: 0 };
+    this._log = { entries: [], traps: {}, violations: [], unmodeled: [], internalErrors: [], uncaught: [], dialogs: [], windows: [], saves: [], maxDepthSeen: 0 };
     this.rng = mulberry32(this._opts.seed);
     this._currentFolder = realToVirtual(os.homedir());
     this.displayRoots = [];
@@ -694,6 +694,7 @@ export class FakeAe {
   run(opts: RunOptions): RunOutcome {
     this._runLabel = opts.label;
     this._scriptFileName = opts.file;
+    const firstWindow = this._log.windows.length;
     const realm = this.makeRealm(opts.label);
     let loaded: { text: string; filename: string };
     try {
@@ -724,9 +725,23 @@ export class FakeAe {
     this._log.maxDepthSeen = Math.max(this._log.maxDepthSeen, Number(d?.seen ?? 0));
     // every PNG existed by the end of the run (measured p01)
     this._vfs.flush(Number.POSITIVE_INFINITY);
+    this.checkWindows(opts.file, firstWindow);
     const plain = this.plainValue(value);
     this.realm = null;
     return { value: plain, error };
+  }
+
+  /**
+   * An unattended run (EVIDENCE/.unattended beside the script, what `aeb ae run` writes) ends with no window of its own
+   * open: nobody is there to close it, and AE 26.5 kept such windows until it quit (2026-10-30). Windows of earlier
+   * runs are not judged here, because each fake run has a fresh realm and cannot reach them; test/runtime does.
+   */
+  private checkWindows(file: string, firstWindow: number): void {
+    const dir = virtualParent(file);
+    if (dir === null || this._vfs.stat(`${dir}/EVIDENCE/.unattended`) !== 'file') return;
+    for (const w of this._log.windows.slice(firstWindow)) {
+      if (!w.closed) this._violation('WINDOW_LEFT_OPEN', `an unattended run left the ${w.type} "${w.title}" open`, 'script');
+    }
   }
 
   /** $.evalFile in the current realm. */

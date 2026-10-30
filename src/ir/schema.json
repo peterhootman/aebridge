@@ -5420,6 +5420,26 @@
                 "xHeight"
               ],
               "additionalProperties": false
+            },
+            "approximate": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "type": "number"
+                },
+                "italic": {
+                  "type": "boolean"
+                },
+                "remainder": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "weight",
+                "italic",
+                "remainder"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [

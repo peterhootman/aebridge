@@ -122,7 +122,7 @@ export function phase1Fixture(): Phase1Fixture {
   ];
   const fonts = [
     { id: 'font:inter', family: 'Inter', style: 'Regular', weight: 400, italic: false, postScriptName: 'Inter-Regular',
-      resolved: { file: '', faceIndex: 0, psName: 'Inter-Regular', stage: 'unresolved', candidates: ['Inter-Regular', 'Inter-Regular'], metrics: { upm: 2048, asc: 1984, desc: -494, lineGap: 0, capHeight: 1490, xHeight: 1118 } } },
+      resolved: { file: '', faceIndex: 0, psName: 'Inter-Regular', stage: 'unresolved', candidates: ['Inter-Regular', 'Inter-Regular'], metrics: { upm: 2816, asc: 2728, desc: -680, lineGap: 0, capHeight: 2048, xHeight: 1536 } } },
     { id: 'font:inter-bold', family: 'Inter', style: 'Bold', weight: 700, italic: false, postScriptName: 'Inter-Bold' },
     { id: 'font:helvetica', family: 'Helvetica', style: 'Regular', weight: 400, italic: false, postScriptName: 'Helvetica',
       resolved: { file: '/System/Library/Fonts/Helvetica.ttc', faceIndex: 0, psName: 'Helvetica', stage: 'ps', candidates: ['Helvetica'], metrics: { upm: 2048, asc: 1577, desc: -471, lineGap: 0, capHeight: 1469, xHeight: 1071 } } },

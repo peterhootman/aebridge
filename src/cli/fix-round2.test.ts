@@ -3,7 +3,7 @@
 // with the Figma export, evidence ingest --figma does the same per bundle (a built bundle, so the snapshot gives the
 // layer rects), --reference-bg is parsed, and the preview payload URL is a real file URL.
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import type { CompareResult, ReportItem, RunJson } from '../ir/index.ts';
@@ -129,6 +129,16 @@ test('evidence ingest --figma compares the AE frame with the export using the bu
   const onlyItems = json<ReportItem[]>(only.stdout);
   assert.deepEqual(onlyItems.filter((i) => i.code === 'EVIDENCE_FRAME_COMPARED').map((i) => (i.data as { against: string }).against), ['figma']);
   assert.ok(!onlyItems.some((i) => i.code === 'EVIDENCE_PREVIEW_MISSING'));
+  // a compare the caller asked for and did not get is a failed gate, whatever else the bundle holds: no such frame, or a
+  // bundle moved away from its .aeb/ folder (a fresh clone is the same case)
+  const noFrame = await run(['evidence', 'ingest', 'handoff/min-01', '--timeout', '0', '--preview', 'none', '--figma', 'preview/min/frames/frame-0000.png', '--compare-frame', '7', '--json'], dir, env(dir));
+  assert.equal(noFrame.code, 1);
+  assert.equal(json<ReportItem[]>(noFrame.stdout).find((i) => i.code === 'EVIDENCE_COMPARE_SKIPPED')?.level, 'error');
+  const away = tempDir();
+  cpSync(path.join(dir, 'handoff', 'min-01'), path.join(away, 'min-01'), { recursive: true });
+  const moved = await run(['evidence', 'ingest', 'min-01', '--timeout', '0', '--preview', 'none', '--figma', path.join(dir, 'preview', 'min', 'frames', 'frame-0000.png'), '--json'], away, env(away));
+  assert.equal(moved.code, 1);
+  assert.equal(json<ReportItem[]>(moved.stdout).find((i) => i.code === 'EVIDENCE_COMPARE_SKIPPED')?.level, 'error');
 });
 
 test('aeb preview hands out a file URL that survives spaces in the path', async () => {

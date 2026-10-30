@@ -421,6 +421,38 @@ export function textStyleItems(run: RunJson, build: BuildDoc): ItemList {
   return items;
 }
 
+/** The string as length:adler over its UTF-16 code units, as AEB.textSum writes it into run.json: line breaks read as CR, a closing one left out. */
+export function textSum(text: string): string {
+  const last = text.charCodeAt(text.length - 1);
+  const n = text.length > 0 && (last === 13 || last === 10) ? text.length - 1 : text.length;
+  let a = 1;
+  let b = 0;
+  for (let i = 0; i < n; i++) {
+    const c = text.charCodeAt(i);
+    a = (a + (c === 10 || c === 3 ? 13 : c)) % 65521;
+    b = (b + a) % 65521;
+  }
+  return `${n}:${b * 65536 + a}`;
+}
+
+/**
+ * The string readback of 60-text against the IR: the pixels of a text at 1x cannot tell every look-alike letter apart, so the
+ * string itself is compared (TEXT_CONTENT_MISMATCH, error). Static text documents only (a keyed document is read at time 0,
+ * which need not be its first key).
+ */
+export function textContentItems(run: RunJson, build: BuildDoc): ItemList {
+  const items: ReportItem[] = [];
+  const text = buildTextLayers(build);
+  for (const [token, rec] of Object.entries(run.layers)) {
+    const L = text.get(token);
+    if (!L || rec.failed || typeof rec.textSum !== 'string' || L.kind !== 'text' || !('k' in L.doc)) continue;
+    const want = textSum(L.doc.k.text);
+    if (rec.textSum === want) continue;
+    items.push(item('error', 'TEXT_CONTENT_MISMATCH', `layer ${JSON.stringify(L.name)}: After Effects holds another string than the IR's (${rec.textSum} where the IR gives ${want}, as length:sum)`, { at: token, data: { read: rec.textSum, want } }));
+  }
+  return items;
+}
+
 type ItemList = ReportItem[];
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -667,7 +699,7 @@ export function readEvidence(dir: string, opts: EvidenceOptions = {}): EvidenceR
   } else if (Object.values(run.layers).some((l) => typeof l.composedLineCount === 'number')) {
     items.push(item('warn', 'SNAPSHOT_MISSING', `no snapshot.json for build ${run.buildId || manifest?.buildId || '?'}; composedLineCount and baselineLocs are listed but not compared with the prediction`));
   }
-  if (snapshot?.build) items.push(...textReadbackItems(run, snapshot.build), ...textStyleItems(run, snapshot.build));
+  if (snapshot?.build) items.push(...textReadbackItems(run, snapshot.build), ...textStyleItems(run, snapshot.build), ...textContentItems(run, snapshot.build));
   res.snapshot = snapshot && snapFile ? { file: snapFile, doc: snapshot } : null;
 
   // 5. a full export in the evidence: names and order per comp

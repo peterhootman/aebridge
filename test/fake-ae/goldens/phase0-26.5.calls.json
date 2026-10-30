@@ -25,6 +25,29 @@
    "text": "aebridge export report"
   }
  ],
+ "windows": [
+  {
+   "run": "build",
+   "type": "palette",
+   "title": "aebridge build: phase0",
+   "shown": true,
+   "closed": true
+  },
+  {
+   "run": "build",
+   "type": "palette",
+   "title": "aebridge report: phase0",
+   "shown": true,
+   "closed": false
+  },
+  {
+   "run": "export",
+   "type": "palette",
+   "title": "aebridge export report",
+   "shown": true,
+   "closed": false
+  }
+ ],
  "saves": [
   {
    "run": "build",
@@ -53,6 +76,14 @@
  ],
  "maxDepthSeen": 12,
  "entries": [
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "$",
+   "member": "gc",
+   "args": [],
+   "result": null
+  },
   {
    "run": "build",
    "kind": "set",
@@ -1831,7 +1862,7 @@
    "member": "channel-folders",
    "value": {
     "channel": "run",
-    "folders": 9
+    "folders": 10
    }
   },
   {
@@ -1878,9 +1909,24 @@
   },
   {
    "run": "build",
+   "kind": "set",
+   "target": "ui#1:palette",
+   "member": "onClose",
+   "value": null
+  },
+  {
+   "run": "build",
    "kind": "call",
    "target": "ui#1:palette",
    "member": "close",
+   "args": [],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "$",
+   "member": "gc",
    "args": [],
    "result": null
   },
@@ -1909,7 +1955,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge 0.1.0 build 01JBPHASE0FAKEAE0000000000\rlayers 3, built 3, failed 0, skipped 0, text 1, substituted fonts 0\rpresets 0, preset failures 0, 69 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference o...(1860 chars)",
+    "aebridge 0.1.0 build 01JBPHASE0FAKEAE0000000000\rlayers 3, built 3, failed 0, skipped 0, text 1, substituted fonts 0\rpresets 0, preset failures 0, 70 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference o...(1934 chars)",
     {
      "multiline": true,
      "readonly": true,
@@ -1953,6 +1999,13 @@
   },
   {
    "run": "build",
+   "kind": "set",
+   "target": "ui#4:palette",
+   "member": "onClose",
+   "value": "<function>"
+  },
+  {
+   "run": "build",
    "kind": "note",
    "target": "dialog",
    "member": "window:palette",
@@ -1965,6 +2018,14 @@
    "member": "show",
    "args": [],
    "result": 0
+  },
+  {
+   "run": "export",
+   "kind": "call",
+   "target": "$",
+   "member": "gc",
+   "args": [],
+   "result": null
   },
   {
    "run": "export",
@@ -2032,7 +2093,7 @@
     "AEB evidence (safe to delete)"
    ],
    "result": {
-    "ref": "item#14"
+    "ref": "item#15"
    }
   },
   {
@@ -2060,7 +2121,7 @@
   {
    "run": "export",
    "kind": "call",
-   "target": "item#14",
+   "target": "item#15",
    "member": "remove",
    "args": [],
    "result": null
@@ -2152,6 +2213,13 @@
    "kind": "set",
    "target": "ui#9:button",
    "member": "onClick",
+   "value": "<function>"
+  },
+  {
+   "run": "export",
+   "kind": "set",
+   "target": "ui#7:palette",
+   "member": "onClose",
    "value": "<function>"
   },
   {

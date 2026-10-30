@@ -25,6 +25,8 @@ export interface LineInk {
   right: number | null;
   /** advance width without trailing whitespace, px (letter spacing after the last drawn character excluded) */
   advance: number;
+  /** glyphs the face does not have (glyph 0, .notdef): After Effects draws those from another font */
+  notdef: number;
 }
 
 /**
@@ -37,6 +39,7 @@ export function lineInk(runs: InkRun[]): LineInk {
   let left = Infinity;
   let right = -Infinity;
   let advance = 0;
+  let notdef = 0;
   for (const r of runs) {
     if (!r.text) continue;
     const f = openResolved(r.font);
@@ -47,6 +50,7 @@ export function lineInk(runs: InkRun[]): LineInk {
       const g = glyphRun.glyphs[i];
       const p = glyphRun.positions[i];
       if (!g || !p) continue;
+      if (g.id === 0) notdef++;
       let bb: { minX: number; maxX: number } | null = null;
       try {
         bb = g.bbox;
@@ -64,7 +68,7 @@ export function lineInk(runs: InkRun[]): LineInk {
       pen += ls;
     }
   }
-  return { left: Number.isFinite(left) ? left : null, right: Number.isFinite(right) ? right : null, advance };
+  return { left: Number.isFinite(left) ? left : null, right: Number.isFinite(right) ? right : null, advance, notdef };
 }
 
 /** The face's version string (name ID 5), for the report; null when the name table has none. */

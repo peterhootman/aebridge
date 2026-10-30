@@ -633,6 +633,8 @@ export interface FontRef {
     stage: 'ps' | 'family-style' | 'normalized' | 'weight' | 'variable' | 'unresolved';
     candidates: string[];
     metrics: { upm: number; asc: number; desc: number; lineGap: number; capHeight: number; xHeight: number };
+    /** No installed face is the requested one: the nearest weight, italic and width that stood in (FONT_MATCH_APPROXIMATE). */
+    approximate?: { weight: number; italic: boolean; remainder: string };
   };
 }
 
@@ -1435,7 +1437,10 @@ export interface RunJson {
       failed?: { step: string; error: string; line: number };
       // status from app.fonts.getFontsByPostScriptName over the ordered candidates (24.0+, guarded) and fontObject.isSubstitute
       // (6.2 60-text); 'unknown' below 24.0
-      font?: { name: string; status: 'found' | 'missing' | 'substitute' | 'unknown'; isSubstitute: boolean; candidates: string[]; chosen?: string };
+      // location: the file AE drew the base face from (fontObject.location); a prediction is about one face (R3, FONT_PREDICTION_STALE)
+      font?: { name: string; status: 'found' | 'missing' | 'substitute' | 'unknown'; isSubstitute: boolean; candidates: string[]; chosen?: string; location?: string };
+      // the string AE holds, as length:adler (code units, AEB.textSum); evidence ingest compares it with the IR (TEXT_CONTENT_MISMATCH)
+      textSum?: string;
       composedLineCount?: number;
       baselineLocs?: number[];
       // the style AE resolved per span (the document's own characters, then each run's range; null below 24.3 for text
@@ -1528,7 +1533,8 @@ export interface CompareResult {
   // scored and fails the compare. Absent when no text leaves were given.
   text?: {
     // pixelsScored: --text-pixels kept the passing text in the pixel scores (`excluded` then counts what would have left)
-    gates: { bbox: number; centroid: number; lines: 'equal'; color?: number; pixelsScored?: boolean };
+    // shift to strayInk: the identity gates, absent when the compare only reads them (a preview candidate)
+    gates: { bbox: number; centroid: number; lines: 'equal'; color?: number; shift?: number; inkRatio?: number; localInk?: number; colorOff?: number; strayInk?: number; pixelsScored?: boolean };
     layers: {
       id: string;
       // ink bands inside the leaf's own rect in the reference and the candidate (pixels a neighbouring text leaf owns
@@ -1537,10 +1543,18 @@ export interface CompareResult {
       // left, top, right, bottom ink-bbox edge deltas, candidate minus reference, comp px
       bbox: [number, number, number, number] | null;
       // the gated centroid: of the ink footprint (decision R1: the mean position of the pixels whose coverage passes the
-      // ink threshold, unweighted by intensity), so how dark a stem is drawn does not move it; comp px
+      // ink threshold, unweighted by intensity); fringe weight and raster phase move it, so it is not a position; comp px
       centroid: [number, number] | null;
       // the ink-mass centroid delta, for reading only (not gated); comp px
       massCentroid?: [number, number] | null;
+      // the identity readings (12.7): the whole-text move that registers the candidate on the reference, comp px; its total
+      // ink over the reference's; the worst em window of what still differs (0 equal, 1 nothing shared); the share of core
+      // pixels in another colour than the reference's in the worst em window; pixels of ink just outside the text's region
+      shift?: [number, number];
+      inkRatio?: number;
+      localInk?: number;
+      colorOff?: number;
+      strayInk?: number;
       // per fill (#rrggbb): the ink-core colour in the reference and the candidate (null: no core drawn) and the worst
       // channel difference in levels; gated at gates.color (COMPARE_TEXT_COLOR when it fails)
       colors?: { fill: string; ref: string | null; cand: string | null; diff: number | null }[];

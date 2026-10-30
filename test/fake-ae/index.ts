@@ -112,6 +112,9 @@ export function runBundle(bundleDir: string, opts: RunJsxOptions = {}): RunBundl
   const bundleV = realToVirtual(bundleReal);
   fake._currentFolder = bundleV;
   fake._bundleRoot = bundleV;
+  // as `aeb ae run` does: the sidecar exists for the length of the launch and is gone afterwards
+  const sidecar = `${bundleV}/EVIDENCE/.unattended`;
+  if (opts.unattended) fake._vfs.writeFile(sidecar, Buffer.alloc(0));
   const entry = opts.entry ? path.resolve(bundleReal, opts.entry) : findEntry(bundleReal);
   fake.run({ file: realToVirtual(entry), label: 'build' });
 
@@ -127,6 +130,7 @@ export function runBundle(bundleDir: string, opts: RunJsxOptions = {}): RunBundl
   if (hasConfig) runOpts.injectAfter = { file: 'aeb-export.config.jsx', text: FULL_OVERRIDE };
   else runOpts.prelude = FULL_PRELUDE;
   fake.run(runOpts);
+  if (opts.unattended) fake._vfs.remove(sidecar);
 
   const channels = readSavedChannels(fake);
   const calls: CallLog = fake.log;

@@ -3,7 +3,8 @@
 // text keeps the strict D1 bbox gate.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fontPrediction } from './render.ts';
+import type { AeirProject } from '../ir/types.ts';
+import { fontPrediction, stalePredictions, withoutPrediction } from './render.ts';
 import type { Layer } from '../ir/types.ts';
 
 function textLayer(predicted: Record<string, number>, justification = 0, rotation = 0): Layer {
@@ -22,4 +23,21 @@ test('fontPrediction: the stored delta and the justification, or null', () => {
   assert.equal(fontPrediction(textLayer({})), null, 'no prediction: strict gate');
   assert.equal(fontPrediction(textLayer({ fontWidthDeltaPx: 1.5 }, 0, 90)), null, 'a rotated text keeps the strict gate');
   assert.equal(fontPrediction({ ...textLayer({ fontWidthDeltaPx: 1.5 }), kind: 'shape' } as unknown as Layer), null);
+});
+
+test('the prediction is dropped where both images draw the installed face (AE against the preview)', () => {
+  const leaves = [{ id: 'a', rect: { x: 0, y: 0, width: 9, height: 9 }, text: true, fontDelta: 1.5, justify: 2, em: 13 }, { id: 'b', rect: { x: 0, y: 0, width: 9, height: 9 }, text: false }];
+  assert.deepEqual(withoutPrediction(leaves), [{ id: 'a', rect: { x: 0, y: 0, width: 9, height: 9 }, text: true, em: 13 }, leaves[1]]);
+});
+
+test('a prediction is bound to the file it was made with: another file in run.json is FONT_PREDICTION_STALE, none binds nothing', () => {
+  const layer = { ...textLayer({ fontWidthDeltaPx: 1.557 }), id: 'fig:9:7', doc: { k: { justification: 0, font: 'font:a' } } };
+  const doc = { fonts: [{ id: 'font:a', resolved: { file: '/fonts/Inter-Regular.otf' } }], comps: [{ layers: [layer] }] } as unknown as AeirProject;
+  const run = (location?: string) => ({ layers: { 'aeb:fig:9:7': { font: { status: 'found', ...(location ? { location } : {}) } } } });
+  assert.deepEqual(stalePredictions(doc, run('/fonts/Inter-Regular.otf'), 'evidence').items, []);
+  assert.deepEqual(stalePredictions(doc, run(), 'evidence').items, []);
+  const stale = stalePredictions(doc, run('/other/Inter-Regular.ttf'), 'evidence');
+  assert.deepEqual([...stale.ids], ['fig:9:7']);
+  assert.equal(stale.items[0]?.code, 'FONT_PREDICTION_STALE');
+  assert.equal(stale.items[0]?.level, 'warn');
 });

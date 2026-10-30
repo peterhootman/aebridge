@@ -10,7 +10,7 @@
 // is not the active item it does nothing; the runtime's readback-and-retry with openInViewer (6.6) exercises it.
 import { ApiObject } from '../api.ts';
 import type { FakeAe } from '../host.ts';
-import { aeError } from '../types.ts';
+import { aeError, type CallLog } from '../types.ts';
 import { FileApi, resolveScriptPath } from './files.ts';
 import { CompItemApi, createShapesFromVectorLayer, ProjectApi } from './items.ts';
 import type { GroupNode } from './props.ts';
@@ -406,12 +406,14 @@ export class DollarApi extends ApiObject {
   }
 }
 
-/** ScriptUI controls: a property bag with the methods the runtime's palettes call. */
+/** ScriptUI controls: a property bag with the methods the runtime's palettes call. A Window is entered in CallLog.windows. */
 export class ControlApi extends ApiObject {
   readonly _type: string;
   readonly _props = new Map<string, unknown>();
   readonly _children: ControlApi[] = [];
   readonly _id: number;
+  /** The CallLog.windows row of a Window; null for a control. */
+  _ledger: CallLog['windows'][number] | null = null;
   constructor(host: FakeAe, type: string, text?: unknown) {
     super(host);
     this._type = type;
@@ -460,16 +462,35 @@ export class ControlApi extends ApiObject {
   remove(_c: unknown): void {}
   show(): number {
     this._host._dialog(`window:${this._type}`, this.text);
-    return this._type === 'dialog' ? 2 : 0;
+    if (this._ledger) this._ledger.shown = true;
+    if (this._type !== 'dialog') return 0;
+    // a modal show() returns only once the dialog has closed
+    if (this._ledger) this._ledger.closed = true;
+    return 2;
   }
   hide(): void {}
-  close(_r?: unknown): void {}
+  /** Calls onClose first, as ScriptUI does; a window closed once stays closed. */
+  close(_r?: unknown): void {
+    if (!this._ledger || this._ledger.closed) return;
+    this._callback('onClose');
+    this._ledger.closed = true;
+  }
   update(): void {}
   center(): void {}
-  notify(_ev?: unknown): void {}
+  /** Runs the control's callback, as a click does ('onClick' by default). */
+  notify(ev?: unknown): void {
+    this._callback(ev === undefined ? 'onClick' : String(ev));
+  }
+  private _callback(name: string): void {
+    const fn = this._props.get(name);
+    if (typeof fn === 'function') (fn as () => unknown).call(undefined);
+  }
 }
 
 export function newWindow(host: FakeAe, type: unknown, title?: unknown): ControlApi {
-  return new ControlApi(host, String(type ?? 'palette'), title);
+  const w = new ControlApi(host, String(type ?? 'palette'), title);
+  w._ledger = { run: host._runLabel, type: w._type, title: w.text, shown: false, closed: false };
+  host._log.windows.push(w._ledger);
+  return w;
 }
 

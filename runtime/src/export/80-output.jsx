@@ -10,14 +10,69 @@
 //            most pageChars characters, then a line `#aeb-page <n>/<N> <crc32>` (the crc32 covers the JSON
 //            line only). After et.text = page the dialog asserts et.text.length === page.length; on a
 //            mismatch the page size is halved and the text re-paged, and the final size is reported.
-// The channel is chosen before serialization, because ExportDoc.channel names it.
+// The channel is chosen before serialization, because ExportDoc.channel names it. An unattended run (aeb ae run) has
+// no one to page through a modal dialog, so it takes the folder channel instead of pages, and it shows no report
+// palette: the same window rules as the builder's 20-log, which holds the reasons.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.X.DEFAULT_PAGE_CHARS = 30720;
 
+// Lets go of the window in one AEB.ui slot; false when the slot was empty. Never throws.
+AEB.X.dropWindow = function (slot) {
+  var w = AEB.ui[slot];
+  AEB.ui[slot] = null;
+  if (!w) {
+    return false;
+  }
+  try {
+    w.onClose = null;
+  } catch (e0) {
+    // a dead window
+  }
+  try {
+    w.close();
+  } catch (e1) {
+    // already closed
+  }
+  return true;
+};
+
+AEB.X.collectWindows = function () {
+  try {
+    $.gc();
+  } catch (e) {
+    // the next collection the engine runs by itself does the same
+  }
+};
+
+// A modal dialog that failed before its show() returned; one that showed is gone already.
+AEB.X.closeModal = function (w) {
+  try {
+    if (w) {
+      w.close();
+    }
+  } catch (e) {
+    // never shown
+  }
+};
+
+// The start of a run: the exporter's last report goes; an unattended run must end with no window at all, so the
+// builder's slots go too.
+AEB.X.resetWindows = function (ctx) {
+  var slots = ctx.unattended ? ['exportReport', 'progress', 'report'] : ['exportReport'], i;
+  for (i = 0; i < slots.length; i++) {
+    AEB.X.dropWindow(slots[i]);
+  }
+  AEB.X.collectWindows();
+};
+
 AEB.X.chooseChannel = function (ctx, cfg) {
   var want = cfg && cfg.channel ? String(cfg.channel) : 'auto', pref = ctx.pref ? ctx.pref.state : 'unknown';
   if (want === 'pages') {
+    if (ctx.unattended) {
+      ctx.notes.push('the pages channel needs a human at a dialog; an unattended run uses the folder channel');
+      return 'folders';
+    }
     return 'pages';
   }
   if (want === 'file') {
@@ -126,13 +181,43 @@ AEB.X.showPages = function (ctx, text) {
     w.show();
     return size;
   } catch (e) {
+    AEB.X.closeModal(w);
     ctx.notes.push('pages channel unavailable: ' + AEB.X.errText(e));
     return 0;
   }
 };
 
+// The report palette, in its slot so it outlives the script until a human closes it or the next run replaces it. A
+// separate function so the Close button's closure does not keep ctx alive; onClose covers the title bar's close button.
+AEB.X.reportWindow = function (text) {
+  var w, et, btn;
+  AEB.X.dropWindow('exportReport');
+  try {
+    w = new Window('palette', 'aebridge export report', undefined, { resizeable: true });
+    AEB.ui.exportReport = w;
+    w.orientation = 'column';
+    w.alignChildren = ['fill', 'fill'];
+    et = w.add('edittext', undefined, text, { multiline: true, readonly: true, scrolling: true });
+    et.preferredSize = [560, 260];
+    btn = w.add('button', undefined, 'Close');
+    btn.onClick = function () {
+      AEB.X.dropWindow('exportReport');
+    };
+    w.onClose = function () {
+      if (AEB.ui.exportReport === w) {
+        AEB.ui.exportReport = null;
+      }
+      return true;
+    };
+    w.show();
+  } catch (e) {
+    // no palette
+    AEB.X.dropWindow('exportReport');
+  }
+};
+
 AEB.X.report = function (ctx, json) {
-  var lines = [], w, et, btn, i;
+  var lines = [], i;
   lines.push('aebridge export ' + AEB.X.VERSION + (ctx.fatal ? ' STOPPED: ' + ctx.fatal : ''));
   lines.push('comps ' + ctx.compCount + ', layers ' + ctx.layerCount + ', properties ' + ctx.propCount + ', keys ' + ctx.keyCount +
     ', new tokens ' + ctx.minted + ', channel ' + ctx.channel + ', ' + (AEB.X.now() - ctx.t0) + ' ms');
@@ -142,30 +227,8 @@ AEB.X.report = function (ctx, json) {
   if (json) {
     lines.push('#aeb-crc32 ' + AEB.crc32(json) + ' ' + json.length);
   }
-  try {
-    if (AEB.ui && AEB.ui.exportReport) {
-      try {
-        AEB.ui.exportReport.close();
-      } catch (e0) {
-        // stale
-      }
-    }
-    w = new Window('palette', 'aebridge export report', undefined, { resizeable: true });
-    w.orientation = 'column';
-    w.alignChildren = ['fill', 'fill'];
-    et = w.add('edittext', undefined, lines.join('\r'), { multiline: true, readonly: true, scrolling: true });
-    et.preferredSize = [560, 260];
-    btn = w.add('button', undefined, 'Close');
-    btn.onClick = function () {
-      w.close();
-    };
-    w.show();
-    if (!AEB.ui) {
-      AEB.ui = {};
-    }
-    AEB.ui.exportReport = w;
-  } catch (e) {
-    // no palette
+  if (!ctx.unattended) {
+    AEB.X.reportWindow(lines.join('\r'));
   }
   return lines;
 };

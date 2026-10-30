@@ -36,7 +36,8 @@ every warning the tools emit.
    call `aeb figma mcp --next` until it reports the dump complete; then `aeb import figma <dir> --source mcp
    -o work/<name>.aeir.json`, `aeb fonts doctor`, `aeb validate`, `aeb render --frames 0 --compare <png>`
    (the Figma screenshot from `get_screenshot`), `aeb build ae -o handoff/<name>-01`, then the human runs
-   `handoff/<name>-01/<name>.jsx` (or `aeb ae run` on a Mac with AE) and `aeb evidence ingest handoff/<name>-01`.
+   `handoff/<name>-01/<name>.jsx` (or `aeb ae run` on a Mac with AE) and `aeb evidence ingest handoff/<name>-01
+   --preview none --figma <png>`, whose exit status is the Phase 1 gate (without `--figma` the AE frame is not judged against Figma).
    REST (`aeb figma fetch`) needs `FIGMA_TOKEN` and spends a monthly Tier 1 budget that can be as low as
    6 requests; `aeb figma ledger` shows it. Manual SVG or PNG exports go through `aeb import svg` / `png`.
 2. **Claude animates in code.** `aeb ls <ir>` to see selectors, write `motion/<name>.ts` against the API in
@@ -45,6 +46,16 @@ every warning the tools emit.
 3. **Round trip.** The animator runs `aeb-export.jsx` from the newest handoff folder; `aeb ae ingest` reads
    the saved `.aep` (or JSON, or pasted pages), `aeb merge --base <build-dir> --ae <ir> --next <ir>`, then
    `aeb build ae --update <build-dir>` writes an update script that never deletes the human's work.
+
+## Install Inter 3.19, not 4.x
+
+Any machine that opens the After Effects project needs Inter 3.19 (https://github.com/rsms/inter/releases/tag/v3.19, the
+static faces in `Inter Desktop/`, also in `fonts/vendor/inter/`): Figma's server-side Inter is 3.19
+(`docs/research/figma-inter-build.md`) and After Effects sets text with the installed face. Inter 4.x still builds, but a
+short string lands up to 1.65 px wider or narrower than in Figma, which `aeb fonts doctor` flags as `FONT_BUILD_MISMATCH` and
+the importer as `FONT_METRICS_DIFFER`; with no Inter, After Effects substitutes another font (`FONT_SUBSTITUTED`). After
+changing the faces, restart After Effects and import again. Never install `fonts/vendor/inter-variable-4.1/`: those two files
+are test fixtures.
 
 ## Before trusting a build on a new After Effects version
 

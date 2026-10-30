@@ -24,6 +24,29 @@
    "text": "aebridge export report"
   }
  ],
+ "windows": [
+  {
+   "run": "build",
+   "type": "palette",
+   "title": "aebridge build: group-opacity",
+   "shown": true,
+   "closed": true
+  },
+  {
+   "run": "build",
+   "type": "palette",
+   "title": "aebridge report: group-opacity",
+   "shown": true,
+   "closed": false
+  },
+  {
+   "run": "export",
+   "type": "palette",
+   "title": "aebridge export report",
+   "shown": true,
+   "closed": false
+  }
+ ],
  "saves": [
   {
    "run": "build",
@@ -52,6 +75,14 @@
  ],
  "maxDepthSeen": 10,
  "entries": [
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "$",
+   "member": "gc",
+   "args": [],
+   "result": null
+  },
   {
    "run": "build",
    "kind": "set",
@@ -2449,9 +2480,24 @@
   },
   {
    "run": "build",
+   "kind": "set",
+   "target": "ui#1:palette",
+   "member": "onClose",
+   "value": null
+  },
+  {
+   "run": "build",
    "kind": "call",
    "target": "ui#1:palette",
    "member": "close",
+   "args": [],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "$",
+   "member": "gc",
    "args": [],
    "result": null
   },
@@ -2480,7 +2526,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge 0.1.0 build 01JBPH1G0LDEN000000000000A\rlayers 5, built 5, failed 0, skipped 0, text 0, substituted fonts 0\rpresets 0, preset failures 0, 100 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference ...(1480 chars)",
+    "aebridge 0.1.0 build 01JBPH1G0LDEN000000000000A\rlayers 5, built 5, failed 0, skipped 0, text 0, substituted fonts 0\rpresets 0, preset failures 0, 101 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference ...(1480 chars)",
     {
      "multiline": true,
      "readonly": true,
@@ -2524,6 +2570,13 @@
   },
   {
    "run": "build",
+   "kind": "set",
+   "target": "ui#4:palette",
+   "member": "onClose",
+   "value": "<function>"
+  },
+  {
+   "run": "build",
    "kind": "note",
    "target": "dialog",
    "member": "window:palette",
@@ -2536,6 +2589,14 @@
    "member": "show",
    "args": [],
    "result": 0
+  },
+  {
+   "run": "export",
+   "kind": "call",
+   "target": "$",
+   "member": "gc",
+   "args": [],
+   "result": null
   },
   {
    "run": "export",
@@ -2723,6 +2784,13 @@
    "kind": "set",
    "target": "ui#9:button",
    "member": "onClick",
+   "value": "<function>"
+  },
+  {
+   "run": "export",
+   "kind": "set",
+   "target": "ui#7:palette",
+   "member": "onClose",
    "value": "<function>"
   },
   {

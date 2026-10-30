@@ -307,6 +307,14 @@ AEB.calMeasured = function (ctx, name) {
 // shown unless AEB_MANIFEST.options.finalAlert is true: a modal alert would block `aeb ae run`, whose
 // osascript call cannot dismiss it (probes/ae-26.5-macos/REPORT.md, launcher requirements).
 //
+// AE's engine keeps globals between runs, and AE 26.5 held 35 empty transparent windows after about 18 bundle runs, in
+// the sizes of these two palettes, until it quit (2026-10-30), although each had been close()d: close() alone does not
+// release a palette. Why is unmeasured, so everything a script can do is done: every window sits in one AEB.ui slot,
+// AEB.dropWindow is the one way out of it (slot cleared, callback cleared, close), no window keeps a closure over ctx,
+// and $.gc() runs at the start of a run and after the progress palette goes. An unattended run (EVIDENCE/.unattended,
+// written by aeb ae run; 30-locate) creates no window at all, which holds whatever close() does: nobody is there to read
+// one, and the report text still reaches run.json and the folder channel.
+//
 // Non-fatal findings use scottlaren's record shape: { type, code, layerName, token, detail } pushed to
 // run.json.warnings through AEB.warn. Every code is a docs/report-codes.md code.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
@@ -317,21 +325,58 @@ AEB.log = function (ctx, line) {
   ctx.logBuf.push(String(line));
 };
 
+// Lets go of the window in one AEB.ui slot; false when the slot was empty. Never throws: a window a script can no
+// longer reach is exactly what this is for.
+AEB.dropWindow = function (slot) {
+  var w = AEB.ui[slot];
+  AEB.ui[slot] = null;
+  if (!w) {
+    return false;
+  }
+  try {
+    w.onClose = null;
+  } catch (e0) {
+    // a dead window
+  }
+  try {
+    w.close();
+  } catch (e1) {
+    // already closed
+  }
+  return true;
+};
+
+AEB.collectWindows = function () {
+  try {
+    $.gc();
+  } catch (e) {
+    // the next collection the engine runs by itself does the same
+  }
+};
+
+// The start of a run: nothing an earlier run left stays up. That run's own slots always go; an unattended run also
+// clears the exporter's, because it must end with no window at all.
+AEB.logReset = function (ctx) {
+  var slots = ctx.unattended ? ['progress', 'report', 'exportReport'] : ['progress', 'report'], i;
+  for (i = 0; i < slots.length; i++) {
+    AEB.dropWindow(slots[i]);
+  }
+  AEB.collectWindows();
+};
+
 AEB.logCreate = function (ctx) {
   var w, title = 'aebridge build';
   ctx.ui = null;
+  AEB.logReset(ctx);
+  if (ctx.unattended) {
+    return;
+  }
   try {
     if (ctx.manifest && ctx.manifest.name) {
       title = 'aebridge build: ' + ctx.manifest.name;
     }
-    if (AEB.ui.progress) {
-      try {
-        AEB.ui.progress.close();
-      } catch (e0) {
-        // a stale palette from an earlier run
-      }
-    }
     w = new Window('palette', title);
+    AEB.ui.progress = w;
     w.orientation = 'column';
     w.alignChildren = ['fill', 'top'];
     ctx.ui = { win: w };
@@ -340,9 +385,17 @@ AEB.logCreate = function (ctx) {
     ctx.ui.bar = w.add('progressbar', undefined, 0, 100);
     ctx.ui.bar.preferredSize = [360, 12];
     w.show();
-    AEB.ui.progress = w;
   } catch (e) {
     ctx.ui = null;
+    AEB.dropWindow('progress');
+  }
+};
+
+// The end of a run: the progress palette goes, whatever happened. Safe to call twice.
+AEB.logClose = function (ctx) {
+  ctx.ui = null;
+  if (AEB.dropWindow('progress')) {
+    AEB.collectWindows();
   }
 };
 
@@ -404,9 +457,42 @@ AEB.summaryLines = function (ctx) {
   return lines;
 };
 
-// The report palette: summary lines, the log, the JSON and its checksum line. Returns the text shown.
+// The report palette, in its slot so it outlives the script until a human closes it or the next run replaces it. A
+// separate function because a closure keeps its whole activation: the Close button must not keep ctx (and the run's
+// data) alive. onClose covers the title bar's close button, which skips onClick.
+AEB.reportWindow = function (title, text) {
+  var w, et, btn;
+  AEB.dropWindow('report');
+  try {
+    w = new Window('palette', title, undefined, { resizeable: true });
+    AEB.ui.report = w;
+    w.orientation = 'column';
+    w.alignChildren = ['fill', 'fill'];
+    et = w.add('edittext', undefined, text, { multiline: true, readonly: true, scrolling: true });
+    et.preferredSize = [640, 420];
+    btn = w.add('button', undefined, 'Close');
+    btn.onClick = function () {
+      AEB.dropWindow('report');
+    };
+    w.onClose = function () {
+      if (AEB.ui.report === w) {
+        AEB.ui.report = null;
+      }
+      return true;
+    };
+    w.show();
+  } catch (e) {
+    // no palette: the text still reaches run.json and the folder channel
+    AEB.dropWindow('report');
+  }
+};
+
+// Summary lines, the log, the JSON and its checksum line. Returns the text; a human gets it in the report palette,
+// an unattended run gets neither the palette nor the final alert, which would hold the launch until someone answers.
 AEB.logReport = function (ctx, json) {
-  var lines = AEB.summaryLines(ctx), text, w, et, btn, i;
+  var lines, text, i;
+  AEB.logClose(ctx);
+  lines = AEB.summaryLines(ctx);
   for (i = 0; i < ctx.evidenceNotes.length; i++) {
     lines.push(ctx.evidenceNotes[i]);
   }
@@ -421,35 +507,10 @@ AEB.logReport = function (ctx, json) {
     lines.push('#aeb-crc32 ' + (typeof AEB.crc32 === 'function' ? AEB.crc32(json) : 'unavailable') + ' ' + json.length);
   }
   text = lines.join('\r');
-  if (ctx.ui && ctx.ui.win) {
-    try {
-      ctx.ui.win.close();
-    } catch (e0) {
-      // already closed
-    }
+  if (ctx.unattended) {
+    return text;
   }
-  try {
-    if (AEB.ui.report) {
-      try {
-        AEB.ui.report.close();
-      } catch (e1) {
-        // a stale palette from an earlier run
-      }
-    }
-    w = new Window('palette', 'aebridge report: ' + (ctx.manifest && ctx.manifest.name ? ctx.manifest.name : ''), undefined, { resizeable: true });
-    w.orientation = 'column';
-    w.alignChildren = ['fill', 'fill'];
-    et = w.add('edittext', undefined, text, { multiline: true, readonly: true, scrolling: true });
-    et.preferredSize = [640, 420];
-    btn = w.add('button', undefined, 'Close');
-    btn.onClick = function () {
-      w.close();
-    };
-    w.show();
-    AEB.ui.report = w;
-  } catch (e) {
-    // no palette: the text still reaches run.json and the folder channel
-  }
+  AEB.reportWindow('aebridge report: ' + (ctx.manifest && ctx.manifest.name ? ctx.manifest.name : ''), text);
   if (ctx.manifest && ctx.manifest.options && ctx.manifest.options.finalAlert === true) {
     try {
       alert(lines.slice(0, 6).join('\r'));
@@ -469,7 +530,8 @@ AEB.logReport = function (ctx, json) {
 // folder, the folder of the script ExtendScript reports now, and their parents. Every join uses the URI form
 // new File(folder.absoluteURI + '/' + encoded relative path), never fsName concatenation, and the
 // containment check compares absoluteURI strings: a relative path from the manifest may not leave the bundle.
-// File.openDialog is the fallback when a chunk is missing (section 6.2).
+// File.openDialog is the fallback when a chunk is missing (section 6.2), except in an unattended run: nobody could
+// answer it, so the run stops with the error instead.
 //
 // Chunks (section 6.3) are `var AEB_DATA_NN = {...};` object literals, at most runtime.chunkBytes each. Each
 // is size-checked against AEB_MANIFEST before eval, evaluated with $.hiresTimer around it (the times go to
@@ -544,9 +606,9 @@ AEB.childFolder = function (folder, rel) {
   return f;
 };
 
-AEB.locateBundle = function (ctx) {
-  var m = ctx.manifest, probe, starts = [AEB.runtimeFile, AEB.currentFileName()], cands = [], i, f, d, picked;
-  probe = (m.chunks && m.chunks.length && m.chunks[0].file) ? m.chunks[0].file : (m.name + '.manifest.jsx');
+// The folders the bundle can be: where this file and the running script are, and their parents.
+AEB.bundleCandidates = function () {
+  var starts = [AEB.runtimeFile, AEB.currentFileName()], cands = [], i, f, d;
   for (i = 0; i < starts.length; i++) {
     if (!starts[i]) {
       continue;
@@ -564,6 +626,31 @@ AEB.locateBundle = function (ctx) {
       // an unusable path; try the next
     }
   }
+  return cands;
+};
+
+// Whether aeb ae run launched this script: src/ae/launch.ts writes this file into the bundle before it starts
+// osascript and removes it afterwards. Read once, before the first window, so a launcher that gives up on a long run
+// changes nothing; the runtime only asks whether the file exists, which needs no write preference. Never throws.
+AEB.UNATTENDED_SIDECAR = 'EVIDENCE/.unattended';
+
+AEB.isUnattended = function () {
+  var cands = AEB.bundleCandidates(), i;
+  for (i = 0; i < cands.length; i++) {
+    try {
+      if (new File(cands[i].absoluteURI + '/' + AEB.UNATTENDED_SIDECAR).exists) {
+        return true;
+      }
+    } catch (e) {
+      // keep looking
+    }
+  }
+  return false;
+};
+
+AEB.locateBundle = function (ctx) {
+  var m = ctx.manifest, probe, cands = AEB.bundleCandidates(), i, picked;
+  probe = (m.chunks && m.chunks.length && m.chunks[0].file) ? m.chunks[0].file : (m.name + '.manifest.jsx');
   for (i = 0; i < cands.length; i++) {
     try {
       if (AEB.safeRel(probe) && AEB.childFile(cands[i], probe).exists) {
@@ -573,7 +660,7 @@ AEB.locateBundle = function (ctx) {
       // keep looking
     }
   }
-  picked = File.openDialog('aebridge: locate ' + probe + ' (the build folder)');
+  picked = ctx.unattended ? null : File.openDialog('aebridge: locate ' + probe + ' (the build folder)');
   if (picked) {
     AEB.warn(ctx, 'evidence', 'BUNDLE_LOCATED_BY_HAND', null, 'bundle folder chosen by hand: ' + picked.parent.fsName);
     return picked.parent;
@@ -673,7 +760,7 @@ AEB.loadChunks = function (ctx) {
     ctx.step = 'chunk ' + c.file;
     f = AEB.childFile(ctx.bundle, c.file);
     if (!f.exists) {
-      picked = File.openDialog('aebridge: locate ' + c.file);
+      picked = ctx.unattended ? null : File.openDialog('aebridge: locate ' + c.file);
       if (!picked) {
         throw AEB.error('CHUNK_MISSING', c.file + ' is not in ' + ctx.bundle.fsName);
       }
@@ -2506,6 +2593,10 @@ AEB.textApply = function (ctx, comp, cIR, L, layer, info) {
       if (fontRec.isSubstitute && fontRec.status === 'found') {
         fontRec.status = 'substitute';
       }
+      // the file AE drew the face from (measured p03): an R3 prediction holds for that file only
+      if (typeof td.fontObject.location === 'string' && td.fontObject.location !== '') {
+        fontRec.location = td.fontObject.location;
+      }
     }
   } catch (e) {
     AEB.log(ctx, 'font readback failed on ' + L.name + ': ' + AEB.errText(e));
@@ -2634,12 +2725,31 @@ AEB.textStyleReadback = function (ctx, td, d) {
   return out;
 };
 
+// The string as length:adler over its UTF-16 code units: run.json stays small and a one-letter change shows. Every line
+// break counts as CR and a closing one not at all, since AE reads \n back as \r. Mirrored by textSum in src/ae/evidence.ts.
+AEB.textSum = function (text) {
+  var a = 1, b = 0, i, c, n = text.length;
+  if (n > 0 && (text.charCodeAt(n - 1) === 13 || text.charCodeAt(n - 1) === 10)) {
+    n--;
+  }
+  for (i = 0; i < n; i++) {
+    c = text.charCodeAt(i);
+    if (c === 10 || c === 3) {
+      c = 13;
+    }
+    a = (a + c) % 65521;
+    b = (b + a) % 65521;
+  }
+  return n + ':' + (b * 65536 + a);
+};
+
 // Reads composedLineCount, baselineLocs and the resolved style into run.json and, for box text that is not pinned,
 // moves the anchor's y onto the composed first baseline (x stays at the justification point, position is untouched).
 AEB.textReadback = function (ctx, layer, L, info, anchor) {
   var td, locs, d = AEB.textFirstDoc(L), pinned, y, rec = info.rec;
   try {
     td = AEB.textDocProp(layer).value;
+    rec.textSum = AEB.textSum(String(td.text));
     rec.composedLineCount = td.composedLineCount;
     locs = td.baselineLocs;
     rec.baselineLocs = AEB.copyArray(locs);
@@ -4098,6 +4208,7 @@ AEB.newContext = function (manifest) {
     run: AEB.newRun(manifest),
     t0: AEB.now(),
     step: 'start',
+    unattended: AEB.isUnattended(),
     logBuf: [],
     evidenceNotes: [],
     created: [],
@@ -4209,8 +4320,13 @@ AEB.main = function (manifest) {
     } catch (e3) {
       // nothing to restore
     }
-    AEB.logReport(ctx, null);
+    try {
+      AEB.logReport(ctx, null);
+    } catch (e4) {
+      // the status line still reports the run
+    }
   }
+  AEB.logClose(ctx);
   AEB.lastRun = ctx.run;
   return AEB.statusLine(ctx);
 };

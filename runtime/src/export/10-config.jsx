@@ -71,6 +71,19 @@ AEB.X.readText = function (f) {
   return text;
 };
 
+// Whether aeb ae run launched this script (src/ae/launch.ts writes the file into the bundle before it starts osascript
+// and removes it afterwards; 30-locate of the builder has the same check). Only its existence is read, which needs no
+// write preference. Never throws.
+AEB.X.UNATTENDED_SIDECAR = 'EVIDENCE/.unattended';
+
+AEB.X.isUnattended = function () {
+  try {
+    return new File(AEB.X.bundleDir().absoluteURI + '/' + AEB.X.UNATTENDED_SIDECAR).exists;
+  } catch (e) {
+    return false;
+  }
+};
+
 AEB.X.defaultConfig = function () {
   return { buildId: null, manifest: null, scope: 'full', full: true, channel: 'folders', fromDialog: true };
 };
@@ -95,6 +108,7 @@ AEB.X.configDialog = function () {
     cfg.channel = dd.selection && dd.selection.index === 1 ? 'file' : (dd.selection && dd.selection.index === 2 ? 'pages' : 'folders');
   } catch (e) {
     // no ScriptUI: export with the defaults
+    AEB.X.closeModal(w);
   }
   return cfg;
 };
@@ -108,6 +122,10 @@ AEB.X.readConfig = function (ctx, dir) {
     if (g && typeof g === 'object' && g.harness === true) {
       ctx.notes.push('aeb-export.config.jsx not found; using the AEB_EXPORT already defined');
       return g;
+    }
+    if (ctx.unattended) {
+      ctx.notes.push('aeb-export.config.jsx not found; an unattended run shows no dialog, so the defaults apply');
+      return AEB.X.defaultConfig();
     }
     ctx.notes.push('aeb-export.config.jsx not found; settings from the dialog');
     return AEB.X.configDialog();

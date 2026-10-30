@@ -356,7 +356,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       str('ae-path', 'app', 'After Effects application to use'),
       bool('clear-lock', 'remove the launch lock a timed-out run left, once AE shows that script has finished'),
     ],
-    writes: '`EVIDENCE/` via the runtime',
+    writes: '`EVIDENCE/` via the runtime (`EVIDENCE/.unattended` exists for the length of the launch, so the run shows no window)',
     json: '`{ exit, ms, path }`',
   },
   {

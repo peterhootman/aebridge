@@ -4,7 +4,7 @@
 // Also writes dist/THIRD_PARTY_LICENSES.txt from the bundled packages' license files and copies the
 // built runtime (runtime/dist/*.jsx) to dist/runtime/.
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, copyFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -68,13 +68,16 @@ if (existsSync(builtRuntime)) {
   }
 }
 // A dist/ copied outside the repo must still import Figma frames: the Plugin-API extractor that aeb figma mcp prints,
-// and the vendored fallback faces (the common weights of Inter and Roboto, OFL) that stand in for a missing font.
+// and the vendored fallback faces (the common weights of Inter 3.19, the build Figma uses, and Roboto, OFL) that stand
+// in for a missing font. The Inter 4.1 variable fonts under fonts/vendor are test fixtures and stay out of dist.
 const extractor = path.join(root, 'src', 'figma', 'extract.plugin.js');
 if (existsSync(extractor)) copyFileSync(extractor, path.join(root, 'dist', 'extract.plugin.js'));
 const FALLBACK_FACES = {
-  inter: ['Inter-Regular.ttf', 'Inter-Italic.ttf', 'Inter-Medium.ttf', 'Inter-SemiBold.ttf', 'Inter-Bold.ttf', 'Inter-BoldItalic.ttf', 'OFL.txt'],
+  inter: ['Inter-Regular.otf', 'Inter-Italic.otf', 'Inter-Medium.otf', 'Inter-SemiBold.otf', 'Inter-Bold.otf', 'Inter-BoldItalic.otf', 'OFL.txt'],
   roboto: ['Roboto-Regular.ttf', 'Roboto-Italic.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf', 'Roboto-BoldItalic.ttf', 'OFL.txt'],
 };
+// rebuilt from nothing, so a face dropped from the list does not linger in dist/ (CI asserts byte-identical rebuilds)
+rmSync(path.join(root, 'dist', 'fonts', 'vendor'), { recursive: true, force: true });
 for (const [family, files] of Object.entries(FALLBACK_FACES)) {
   const from = path.join(root, 'fonts', 'vendor', family);
   if (!existsSync(from)) continue;

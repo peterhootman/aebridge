@@ -5,14 +5,17 @@
 // checks that the runtime warns and `evidence ingest` reports TEXT_REFLOW_RISK as an error (10.13).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { buildAe } from '../../src/build/index.ts';
 import { phase1Fixture } from '../../src/build/fixture-phase1.ts';
 import { applyPlan, planIsolation } from '../../src/plan/index.ts';
 import { readEvidence } from '../../src/ae/index.ts';
-import { textStyleItems } from '../../src/ae/evidence.ts';
+import { textContentItems, textStyleItems, textSum } from '../../src/ae/evidence.ts';
+import { compareRectsWith } from '../../src/cli/render.ts';
+import { decodePng, encodePng } from '../../src/render/pixels.ts';
+import * as shared from '../../src/shared/index.ts';
 import { run as cli, tempDir } from '../../src/cli/test-util.ts';
 import type { AeirProject, Layer } from '../../src/ir/types.ts';
 import { compareExports, runBundle } from './index.ts';
@@ -126,8 +129,8 @@ test('the text style readback: run.json carries what AE resolved per span, and e
   run.layers['aeb:fig:6:23']!.style![0]!.font = 'Inter-SemiBold';
   run.layers['aeb:fig:6:20']!.style![1]!.fill = [0.427451, 0.290196, 1];
   run.layers['aeb:fig:6:29']!.style![0]!.size = 17;
-  // decision R3: a text whose face the importer predicted wider than Figma's (FONT_METRICS_DIFFER, 6:19 "Maya Okafor" with
-  // the installed Inter 4.001) gets a width allowance in the pixel compare only; a wrong tracking is still an error here
+  // decision R3: a text whose face the importer predicted wider than Figma's (FONT_METRICS_DIFFER, as 6:19 "Maya Okafor" was
+  // with Inter 4.001 installed) gets a width allowance in the pixel compare only; a wrong tracking is still an error here
   run.layers['aeb:fig:6:19']!.font = { name: 'Inter-Bold', status: 'found', isSubstitute: false, candidates: ['Inter-Bold'] };
   run.layers['aeb:fig:6:19']!.style![0]!.tracking = 20;
   const items = textStyleItems(run, build);
@@ -136,4 +139,55 @@ test('the text style readback: run.json carries what AE resolved per span, and e
   assert.match(items.find((i) => i.at === 'aeb:fig:6:23')!.message, /font Inter-SemiBold where the IR asks for Inter-Bold/);
   assert.match(items.find((i) => i.at === 'aeb:fig:6:20')!.message, /characters 16 to 29 \(a run\).*fill 109,74,255 where the IR asks for 107,104,128/);
   assert.match(items.find((i) => i.at === 'aeb:fig:6:29')!.message, /size 17 where the IR asks for 18/);
+});
+
+test('the string readback: run.json carries what AE holds, and evidence ingest compares it with the IR', async () => {
+  const { bundle } = await importBuild('ui-card');
+  const r = runBundle(bundle, { appVersion: APP, outDir: bundle });
+  assert.equal(r.run.layers['aeb:fig:6:19']?.textSum, textSum('Maya Okafor'));
+  const ev = readEvidence(bundle, { frameWaitMs: 0 });
+  assert.deepEqual(ev.items.filter((i) => i.code === 'TEXT_CONTENT_MISMATCH'), []);
+  const build = ev.snapshot?.doc.build;
+  assert.ok(build);
+  const run = JSON.parse(JSON.stringify(r.run)) as typeof r.run;
+  run.layers['aeb:fig:6:19']!.textSum = textSum('Maya Okafon');
+  delete run.layers['aeb:fig:6:23']!.textSum;
+  const items = textContentItems(run, build);
+  assert.deepEqual(items.map((i) => `${i.code} ${i.level} ${i.at}`), ['TEXT_CONTENT_MISMATCH error aeb:fig:6:19']);
+});
+
+test('textSum reads every line break as AE does and leaves a closing one out; a one-letter change shows', () => {
+  assert.equal(textSum('a\nb'), textSum('a\rb'));
+  assert.equal(textSum('a\u0003b'), textSum('a\rb'));
+  assert.equal(textSum('ab\r'), textSum('ab'));
+  assert.notEqual(textSum('Following'), textSum('Followlng'));
+  assert.notEqual(textSum('ab'), textSum('ba'));
+});
+
+test('against Figma a face AE substituted is judged like any other text: no mask, so moved glyphs fail the compare', async () => {
+  const { dir, bundle, doc } = await importBuild('motion');
+  const r = runBundle(bundle, { appVersion: APP, outDir: bundle });
+  const ev = path.join(bundle, 'EVIDENCE');
+  mkdirSync(ev, { recursive: true });
+  const figma = path.join(REPO, 'test', 'fixtures', 'figma', 'screens', 'motion@1x.png');
+  const run = JSON.parse(JSON.stringify(r.run)) as typeof r.run;
+  run.layers['aeb:fig:9:7']!.font = { name: 'Inter-Regular', status: 'substitute', isSubstitute: true, candidates: ['Inter-Regular'], chosen: 'Times New Roman' };
+  writeFileSync(path.join(ev, 'run.json'), JSON.stringify(run));
+  // the export's own pixels pass that text; the export with the text of 9:7 moved 3 px right does not
+  copyFileSync(figma, path.join(ev, 'frame-59.png'));
+  const ingest = async (): Promise<{ pass: boolean; masked: unknown[]; text: { layers: { id: string; pass: boolean | null }[] } }> => {
+    await cli(['evidence', 'ingest', bundle, '--timeout', '0', '--preview', 'none', '--figma', figma, '--compare-frame', 'last'], dir);
+    return JSON.parse(readFileSync(path.join(ev, 'verify-figma', 'compare.json'), 'utf8'));
+  };
+  const same = await ingest();
+  assert.equal(same.pass, true);
+  const rect = compareRectsWith(shared, doc, null, undefined, 59).leaves.find((l) => l.id === 'fig:9:7')?.rect;
+  assert.ok(rect);
+  const frame = decodePng(new Uint8Array(readFileSync(figma)));
+  for (let yy = Math.floor(rect.y); yy < Math.ceil(rect.y + rect.height); yy++) frame.data.copyWithin((yy * frame.width + Math.floor(rect.x) + 3) * 4, (yy * frame.width + Math.floor(rect.x)) * 4, (yy * frame.width + Math.ceil(rect.x + rect.width)) * 4);
+  writeFileSync(path.join(ev, 'frame-59.png'), encodePng(frame));
+  const res = await ingest();
+  assert.deepEqual(res.masked, [], 'nothing is masked for its font');
+  assert.equal(res.text.layers.find((t) => t.id === 'fig:9:7')?.pass, false);
+  assert.equal(res.pass, false);
 });

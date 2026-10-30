@@ -313,7 +313,10 @@ export function matchDetail(input: MatchInput, index: FontIndexEx = defaultIndex
     return fb;
   }
   const out: MatchDetail = { resolved: resolvedFrom(q, hit), face: hit.face };
-  if (hit.approximate) out.approximate = hit.approximate;
+  if (hit.approximate) {
+    out.approximate = hit.approximate;
+    out.resolved.approximate = hit.approximate;
+  }
   if (hit.instance) out.instance = { name: hit.instance.named?.name ?? null, coords: hit.instance.coords };
   return out;
 }
@@ -338,9 +341,9 @@ function wantsRoboto(q: Query): boolean {
   return /roboto/i.test(q.family);
 }
 
-/** Reference metrics of the vendored Regular faces (Inter 4.1, Roboto), for when the vendored files are not found. */
+/** Reference metrics of the vendored Regular faces (Inter 3.19, Roboto), for when the vendored files are not found. */
 export const VENDORED_REFERENCE_METRICS = {
-  inter: { upm: 2048, asc: 1984, desc: 494, lineGap: 0, capHeight: 1490, xHeight: 1118 },
+  inter: { upm: 2816, asc: 2728, desc: 680, lineGap: 0, capHeight: 2048, xHeight: 1536 },
   roboto: { upm: 2048, asc: 1900, desc: 500, lineGap: 0, capHeight: 1456, xHeight: 1082 },
 } as const;
 

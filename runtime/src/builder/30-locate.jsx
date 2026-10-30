@@ -5,7 +5,8 @@
 // folder, the folder of the script ExtendScript reports now, and their parents. Every join uses the URI form
 // new File(folder.absoluteURI + '/' + encoded relative path), never fsName concatenation, and the
 // containment check compares absoluteURI strings: a relative path from the manifest may not leave the bundle.
-// File.openDialog is the fallback when a chunk is missing (section 6.2).
+// File.openDialog is the fallback when a chunk is missing (section 6.2), except in an unattended run: nobody could
+// answer it, so the run stops with the error instead.
 //
 // Chunks (section 6.3) are `var AEB_DATA_NN = {...};` object literals, at most runtime.chunkBytes each. Each
 // is size-checked against AEB_MANIFEST before eval, evaluated with $.hiresTimer around it (the times go to
@@ -80,9 +81,9 @@ AEB.childFolder = function (folder, rel) {
   return f;
 };
 
-AEB.locateBundle = function (ctx) {
-  var m = ctx.manifest, probe, starts = [AEB.runtimeFile, AEB.currentFileName()], cands = [], i, f, d, picked;
-  probe = (m.chunks && m.chunks.length && m.chunks[0].file) ? m.chunks[0].file : (m.name + '.manifest.jsx');
+// The folders the bundle can be: where this file and the running script are, and their parents.
+AEB.bundleCandidates = function () {
+  var starts = [AEB.runtimeFile, AEB.currentFileName()], cands = [], i, f, d;
   for (i = 0; i < starts.length; i++) {
     if (!starts[i]) {
       continue;
@@ -100,6 +101,31 @@ AEB.locateBundle = function (ctx) {
       // an unusable path; try the next
     }
   }
+  return cands;
+};
+
+// Whether aeb ae run launched this script: src/ae/launch.ts writes this file into the bundle before it starts
+// osascript and removes it afterwards. Read once, before the first window, so a launcher that gives up on a long run
+// changes nothing; the runtime only asks whether the file exists, which needs no write preference. Never throws.
+AEB.UNATTENDED_SIDECAR = 'EVIDENCE/.unattended';
+
+AEB.isUnattended = function () {
+  var cands = AEB.bundleCandidates(), i;
+  for (i = 0; i < cands.length; i++) {
+    try {
+      if (new File(cands[i].absoluteURI + '/' + AEB.UNATTENDED_SIDECAR).exists) {
+        return true;
+      }
+    } catch (e) {
+      // keep looking
+    }
+  }
+  return false;
+};
+
+AEB.locateBundle = function (ctx) {
+  var m = ctx.manifest, probe, cands = AEB.bundleCandidates(), i, picked;
+  probe = (m.chunks && m.chunks.length && m.chunks[0].file) ? m.chunks[0].file : (m.name + '.manifest.jsx');
   for (i = 0; i < cands.length; i++) {
     try {
       if (AEB.safeRel(probe) && AEB.childFile(cands[i], probe).exists) {
@@ -109,7 +135,7 @@ AEB.locateBundle = function (ctx) {
       // keep looking
     }
   }
-  picked = File.openDialog('aebridge: locate ' + probe + ' (the build folder)');
+  picked = ctx.unattended ? null : File.openDialog('aebridge: locate ' + probe + ' (the build folder)');
   if (picked) {
     AEB.warn(ctx, 'evidence', 'BUNDLE_LOCATED_BY_HAND', null, 'bundle folder chosen by hand: ' + picked.parent.fsName);
     return picked.parent;
@@ -209,7 +235,7 @@ AEB.loadChunks = function (ctx) {
     ctx.step = 'chunk ' + c.file;
     f = AEB.childFile(ctx.bundle, c.file);
     if (!f.exists) {
-      picked = File.openDialog('aebridge: locate ' + c.file);
+      picked = ctx.unattended ? null : File.openDialog('aebridge: locate ' + c.file);
       if (!picked) {
         throw AEB.error('CHUNK_MISSING', c.file + ' is not in ' + ctx.bundle.fsName);
       }

@@ -24,6 +24,29 @@
    "text": "aebridge export report"
   }
  ],
+ "windows": [
+  {
+   "run": "build",
+   "type": "palette",
+   "title": "aebridge build: frame-paints-split",
+   "shown": true,
+   "closed": true
+  },
+  {
+   "run": "build",
+   "type": "palette",
+   "title": "aebridge report: frame-paints-split",
+   "shown": true,
+   "closed": false
+  },
+  {
+   "run": "export",
+   "type": "palette",
+   "title": "aebridge export report",
+   "shown": true,
+   "closed": false
+  }
+ ],
  "saves": [
   {
    "run": "build",
@@ -52,6 +75,14 @@
  ],
  "maxDepthSeen": 10,
  "entries": [
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "$",
+   "member": "gc",
+   "args": [],
+   "result": null
+  },
   {
    "run": "build",
    "kind": "set",
@@ -2807,9 +2838,24 @@
   },
   {
    "run": "build",
+   "kind": "set",
+   "target": "ui#1:palette",
+   "member": "onClose",
+   "value": null
+  },
+  {
+   "run": "build",
    "kind": "call",
    "target": "ui#1:palette",
    "member": "close",
+   "args": [],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "$",
+   "member": "gc",
    "args": [],
    "result": null
   },
@@ -2838,7 +2884,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge 0.1.0 build 01JBPH1G0LDEN000000000000A\rlayers 5, built 5, failed 0, skipped 0, text 0, substituted fonts 0\rpresets 0, preset failures 0, 124 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference ...(1541 chars)",
+    "aebridge 0.1.0 build 01JBPH1G0LDEN000000000000A\rlayers 5, built 5, failed 0, skipped 0, text 0, substituted fonts 0\rpresets 0, preset failures 0, 125 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference ...(1541 chars)",
     {
      "multiline": true,
      "readonly": true,
@@ -2882,6 +2928,13 @@
   },
   {
    "run": "build",
+   "kind": "set",
+   "target": "ui#4:palette",
+   "member": "onClose",
+   "value": "<function>"
+  },
+  {
+   "run": "build",
    "kind": "note",
    "target": "dialog",
    "member": "window:palette",
@@ -2894,6 +2947,14 @@
    "member": "show",
    "args": [],
    "result": 0
+  },
+  {
+   "run": "export",
+   "kind": "call",
+   "target": "$",
+   "member": "gc",
+   "args": [],
+   "result": null
   },
   {
    "run": "export",
@@ -3041,7 +3102,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 1, layers 5, properties 138, keys 0, new tokens 0, channel folders, 261 ms\rdelta export is not implemented in this exporter; the export is full\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to ...(297 chars)",
+    "aebridge export 0.1.0\rcomps 1, layers 5, properties 138, keys 0, new tokens 0, channel folders, 262 ms\rdelta export is not implemented in this exporter; the export is full\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to ...(297 chars)",
     {
      "multiline": true,
      "readonly": true,
@@ -3081,6 +3142,13 @@
    "kind": "set",
    "target": "ui#9:button",
    "member": "onClick",
+   "value": "<function>"
+  },
+  {
+   "run": "export",
+   "kind": "set",
+   "target": "ui#7:palette",
+   "member": "onClose",
    "value": "<function>"
   },
   {

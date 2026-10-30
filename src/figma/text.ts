@@ -18,8 +18,8 @@ import { LABEL, newLayerBase, origin, report, rgb, round6, r6v, setTransform, ty
 import { visiblePaints, firstStop } from './paint.ts';
 import type { FigmaBaselines, FigmaDeps, FNode, FontStyleQuery, FTypeStyle, ResolvedFont } from './types.ts';
 
-// Inter's hhea metrics per em (research followup-3, figma_fit.mjs): the fallback when no font file resolved
-export const DEFAULT_METRICS = { asc: 0.96875, desc: 0.24121, gap: 0 };
+// the hhea metrics per em of Inter 3.19, the build Figma uses (fonts/vendor/SOURCES.md): the fallback when no font file resolved
+export const DEFAULT_METRICS = { asc: 2728 / 2816, desc: 680 / 2816, gap: 0 };
 // AE's own first-baseline hang for box text, per em, when no face resolved (Helvetica measured 0.719 em on 26.5, p03)
 export const DEFAULT_AE_HANG = 0.719;
 /** The box widening that restores Figma's line count under a slightly wider face: tried in steps, never past the cap. */
@@ -98,6 +98,10 @@ export function fontRef(ctx: ImportCtx, style: FTypeStyle, at: string): FontRef 
     const drawn = fb && fb.file ? path.basename(fb.file).replace(/\.(ttf|otf|ttc|otc)$/i, '') : null;
     report(ctx, 'warn', 'FONT_SUBSTITUTED', `font ${q.fontFamily} ${q.fontStyle}${q.fontPostScriptName ? ` (${q.fontPostScriptName})` : ''} did not resolve to a local file${why ? ` (${why})` : ''}; ${drawn ? `the preview draws ${drawn} (vendored)` : fb ? 'no vendored fallback face was found (set AEB_FONTS_VENDOR_DIR), so the default metrics stand in' : 'the default metrics stand in'}, and AE is asked for ${fb?.psName ?? q.fontPostScriptName ?? q.fontFamily}, which it substitutes unless the font is installed`, at, { font: q, ...(drawn ? { previewFace: drawn } : {}) });
     if (fb && !fb.file) report(ctx, 'warn', 'FONT_FALLBACK_MISSING', `no vendored fallback font (fonts/vendor/inter, fonts/vendor/roboto) was found; set AEB_FONTS_VENDOR_DIR to the folder holding inter/ and roboto/`, at);
+  }
+  if (resolved?.approximate) {
+    const a = resolved.approximate;
+    report(ctx, 'warn', 'FONT_MATCH_APPROXIMATE', `font ${q.fontFamily} ${q.fontStyle}: no exact face is installed, the nearest one is ${resolved.psName} (weight ${a.weight}${a.italic !== q.italic ? `, ${a.italic ? 'italic' : 'upright'}` : ''}${a.remainder ? `, ${a.remainder}` : ''}); After Effects is asked for the requested face first`, at, { font: q, approximate: a, psName: resolved.psName });
   }
   if (resolved) ref.resolved = resolved;
   ctx.fonts.set(id, ref);
@@ -247,6 +251,34 @@ function caps(tc: string | undefined): TextDocument['caps'] | undefined {
   return undefined;
 }
 
+function paragraphIndentOf(style: FTypeStyle): number {
+  return typeof style.paragraphIndent === 'number' && Number.isFinite(style.paragraphIndent) ? style.paragraphIndent : 0;
+}
+
+/** The style overrides a string actually uses, the base style first. */
+function usedStyles(node: FNode, ids: number[]): FTypeStyle[] {
+  const seen = new Set<number>([0]);
+  for (const id of ids) seen.add(id);
+  return [...seen].sort((a, b) => a - b).map((id) => overrideStyle(node, id));
+}
+
+/** The OpenType switches the text sets, upper-case tags as Figma writes them; nothing carries them to After Effects. */
+function openTypeOn(node: FNode, ids: number[]): string[] {
+  const out = new Set<string>();
+  for (const st of usedStyles(node, ids)) {
+    const flags = st.opentypeFlags;
+    if (flags && typeof flags === 'object') for (const tag of Object.keys(flags as Record<string, unknown>)) out.add(tag.toUpperCase());
+  }
+  return [...out].sort();
+}
+
+/** The decorations a text draws: `decoration` stays on the runs for a later build step, nothing reads it yet. */
+function decorationsOf(node: FNode, ids: number[]): string[] {
+  const out = new Set<string>();
+  for (const st of usedStyles(node, ids)) if (st.textDecoration === 'UNDERLINE' || st.textDecoration === 'STRIKETHROUGH') out.add(st.textDecoration);
+  return [...out].sort();
+}
+
 export interface TextOpts {
   id: string;
   parent?: string;
@@ -328,6 +360,12 @@ export function textLayer(ctx: ImportCtx, cc: CompCtx, node: FNode, o: TextOpts)
   if (built.astral > 0) report(ctx, 'warn', 'TEXT_ASTRAL_REPLACED', `node ${node.id} "${node.name}": ${built.astral} character(s) outside the BMP replaced by U+FFFD (runs re-indexed)`, o.id);
   if (built.listed) report(ctx, 'info', 'TEXT_LIST_SYNTHESIZED', `node ${node.id} "${node.name}": list markers written into the string from lineTypes and lineIndentations`, o.id);
   if (style.textTruncation === 'ENDING') report(ctx, 'loss', 'TEXT_TRUNCATION_DROPPED', `node ${node.id} "${node.name}": Figma truncates this text with an ellipsis; AE shows the full string`, o.id);
+  const indent = paragraphIndentOf(style);
+  if (indent !== 0) report(ctx, 'loss', 'TEXT_INDENT_DROPPED', `node ${node.id} "${node.name}": Figma indents each paragraph's first line by ${round6(indent)} px; AE draws it at the margin`, o.id, { paragraphIndent: indent });
+  const features = openTypeOn(node, built.ids);
+  if (features.length) report(ctx, 'loss', 'TEXT_OPENTYPE_DROPPED', `node ${node.id} "${node.name}": the OpenType switches ${features.join(', ')} do not reach After Effects, which sets its defaults`, o.id, { features });
+  const decorations = decorationsOf(node, built.ids);
+  if (decorations.length) report(ctx, 'loss', 'TEXT_DECORATION_DROPPED', `node ${node.id} "${node.name}": the ${decorations.join(' and ').toLowerCase()} is not built in After Effects`, o.id, { decorations });
   const fill = solidFill(style, node);
   if (fill?.approx) report(ctx, 'loss', 'TEXT_PAINT_APPROX', `node ${node.id} "${node.name}": the text fill is drawn with one solid color (gradient, image or stacked fills are not represented)`, o.id);
   const place = figmaPlacement(ctx, node, base, o.id);
@@ -413,7 +451,7 @@ export function textLayer(ctx: ImportCtx, cc: CompCtx, node: FNode, o: TextOpts)
       const ls = typeof style.letterSpacing === 'number' ? style.letterSpacing : 0;
       const predicted = ctx.deps.predictLines(built.text.replace(/\r/g, '\n').replace(/\n$/, ''), base.resolved, size, { width: w, letterSpacing: ls });
       const n = predicted.lines.length;
-      // a face a little wider than Figma's (Inter 4.1 against Figma's Inter: up to 1.6 px per short string) breaks a line
+      // a face a little wider than Figma's (Inter 4.1 against Figma's Inter 3.19: up to 1.65 px per short string) breaks a line
       // Figma did not: widen the box by the smallest step up to WIDEN_MAX_PX that restores Figma's line count, away from
       // the justification side, so AE's composer and the preview keep Figma's lines (lint subtracts boxWidenPx)
       if (n > place.lines && !ctx.opts.noBoxSafety) {
@@ -493,6 +531,13 @@ export function textLayer(ctx: ImportCtx, cc: CompCtx, node: FNode, o: TextOpts)
 
 /** The predicted ink width may differ from Figma's by this much (source px at 1x) before FONT_METRICS_DIFFER is reported. */
 export const FONT_METRICS_TOLERANCE_PX = 0.5;
+/**
+ * The most a font build explains (source px at 1x), or FONT_METRICS_CEILING_SHARE of the ink width when that is more: Inter
+ * 4.0 and 4.1 against Figma's 3.19 measure at most 1.65 px on 21 strings. Past it FONT_METRICS_DIFFER is still reported, with
+ * no allowance: a cause that large is not a font build.
+ */
+export const FONT_METRICS_CEILING_PX = 3;
+export const FONT_METRICS_CEILING_SHARE = 0.02;
 
 /**
  * Figma's own ink extent of an unrotated text node, in its own px from the node box's left edge: absoluteRenderBounds
@@ -520,8 +565,12 @@ export function figmaInkX(node: FNode): { left: number; right: number } | null {
  * and compares the text's predicted ink width with Figma's own (`figmaInkX`; the dump has no per-line widths, so the
  * node's ink width and its line count are what is compared). Over FONT_METRICS_TOLERANCE_PX it reports FONT_METRICS_DIFFER
  * (warn) and returns the signed delta in source px (installed minus Figma), which the importer stores as
- * TextPlacement.predicted.fontWidthDeltaPx; null when it is within tolerance or cannot be predicted (a face that did not
- * resolve to an installed file, a rotated node, list markers, small caps, a justified paragraph of several lines).
+ * TextPlacement.predicted.fontWidthDeltaPx. Only a font build is allowed for, so a delta needs a face that can differ by
+ * build and nothing else that could widen the text. Null when it is within tolerance or cannot be predicted: a face that
+ * is not the requested one (unresolved, or the nearest weight or italic: FONT_MATCH_APPROXIMATE), a rotated node, list
+ * markers, small caps, a justified paragraph of several lines, a paragraph indent, a replaced astral character, a glyph
+ * the face does not have, another line count than Figma's, a wrap through runs of different metrics. Reported with no
+ * allowance (null too): a delta over the ceiling, or a face that is Figma's own build, where no build difference exists.
  */
 function fontInkDelta(
   ctx: ImportCtx,
@@ -531,11 +580,12 @@ function fontInkDelta(
   o: { at: string; size: number; w: number; widen: number; point: boolean; just: TextDocument['justification']; lines: number; stroked: boolean },
 ): number | null {
   const lineInk = ctx.deps.lineInk;
-  if (!lineInk || !base.resolved || base.resolved.stage === 'unresolved' || built.listed || o.stroked) return null;
+  if (!lineInk || !base.resolved || !exactFace(base) || built.listed || built.astral > 0 || o.stroked) return null;
   const fig = figmaInkX(node);
   if (!fig) return null;
   const text = built.text.replace(/\r/g, '\n').replace(/\u0003/g, '\u2028').replace(/\n$/, '');
   const style = node.style ?? {};
+  if (paragraphIndentOf(style) !== 0) return null;
   // the lines AE composes: the hard lines of point text, the wrap prediction at the (widened) box width otherwise
   let lines: string[];
   try {
@@ -545,10 +595,13 @@ function fontInkDelta(
     return null;
   }
   if (o.just === 3 && lines.length > 1) return null;
+  // the width of another wrap says nothing about a build, and predictLines wraps with the base face only
+  if (lines.length !== o.lines) return null;
+  if (!o.point && lines.length > hardLineCount(text) && !sameMetrics(node, built, base, o.size)) return null;
   let pos = 0;
   let left = Infinity;
   let right = -Infinity;
-  const faces = new Map<string, NonNullable<FontRef['resolved']>>([[base.resolved.psName, base.resolved]]);
+  const faces = new Map<string, { font: NonNullable<FontRef['resolved']>; family: string }>([[base.resolved.psName, { font: base.resolved, family: base.family }]]);
   for (const line of lines) {
     if (text.slice(pos, pos + line.length) !== line) return null;
     const start = pos;
@@ -562,7 +615,7 @@ function fontInkDelta(
       while (j < start + line.length && (built.ids[j] ?? 0) === id) j++;
       const st = overrideStyle(node, id);
       const f = id === 0 ? base : fontRef(ctx, st, o.at);
-      if (!f.resolved || f.resolved.stage === 'unresolved') return null;
+      if (!f.resolved || !exactFace(f)) return null;
       if (st.textDecoration === 'UNDERLINE' || st.textDecoration === 'STRIKETHROUGH') return null;
       const cp = caps(st.textCase);
       if (cp === 'SMALL') return null;
@@ -570,9 +623,10 @@ function fontInkDelta(
       if (cp === 'ALL') chunk = chunk.toUpperCase();
       const features: Record<string, boolean> = {};
       const flags = st.opentypeFlags;
-      if (flags && typeof flags === 'object') for (const [tag, on] of Object.entries(flags as Record<string, unknown>)) features[tag] = Boolean(on);
+      // Figma writes the tags in upper case, fontkit reads them in lower case and ignores any other spelling
+      if (flags && typeof flags === 'object') for (const [tag, on] of Object.entries(flags as Record<string, unknown>)) features[tag.toLowerCase()] = Boolean(on);
       runs.push({ text: chunk, font: f.resolved, size: typeof st.fontSize === 'number' ? st.fontSize : o.size, letterSpacing: typeof st.letterSpacing === 'number' ? st.letterSpacing : 0, ...(Object.keys(features).length ? { features } : {}) });
-      faces.set(f.resolved.psName, f.resolved);
+      faces.set(f.resolved.psName, { font: f.resolved, family: f.family });
       k = j;
     }
     let ink: ReturnType<NonNullable<FigmaDeps['lineInk']>>;
@@ -581,6 +635,7 @@ function fontInkDelta(
     } catch {
       return null;
     }
+    if (ink.notdef) return null;
     if (ink.left === null || ink.right === null) continue;
     // the line's pen origin under AE's justification: the anchor is Figma's (left edge, centre or right edge of the box)
     const x0 = o.just === 1 ? o.w - ink.advance : o.just === 2 ? (o.w - ink.advance) / 2 : 0;
@@ -599,20 +654,43 @@ function fontInkDelta(
       return null;
     }
   };
-  const used = [...faces.values()].map((f) => ({ psName: f.psName, file: f.file, version: version(f) }));
+  const used = [...faces.values()].map((f) => ({ psName: f.font.psName, file: f.font.file, version: version(f.font), family: f.family }));
   const r2 = (v: number): number => Math.round(v * 100) / 100;
   const edge = o.just === 1 ? 'left edge' : o.just === 2 ? 'both edges (half each)' : 'right edge';
-  ctx.report.push(
-    item(
-      'warn',
-      'FONT_METRICS_DIFFER',
-      `node ${node.id} "${node.name}": the installed ${used.map((f) => `${f.psName} (${f.file}, ${f.version ?? 'no version string'})`).join(' and ')} sets this text ${r2(predicted)} px wide in ink where Figma drew ${r2(figma)} px (${delta > 0 ? '+' : ''}${r2(delta)} px at 1x, ${lines.length} line(s)); After Effects follows the installed face, so the compare allows that much on the ${edge} and no more`,
-      o.at,
-      { layer: o.at, node: node.id, figmaInkPx: round6(figma), predictedInkPx: round6(predicted), deltaPx: round6(delta), lines: lines.length, file: base.resolved.file, version: used[0]?.version ?? null, faces: used, justification: o.just },
-      'figma',
-    ),
+  // a face of a family whose Figma build is known and which is another build names the fix; any other delta has no known cause
+  const mismatch = used.map((f) => ctx.deps.buildMismatch?.(f.family, f.version) ?? null).find((m) => m !== null) ?? null;
+  const ceiling = Math.max(FONT_METRICS_CEILING_PX, FONT_METRICS_CEILING_SHARE * figma);
+  const figmaBuild = used.length > 0 && used.every((f) => ctx.deps.isFigmaBuild?.(f.family, f.version) === true);
+  const overCeiling = Math.abs(delta) > ceiling;
+  const allowed = !overCeiling && !figmaBuild;
+  const verdict = allowed ? `After Effects follows the installed face, so the compare allows that much on the ${edge} and no more` : overCeiling ? `that is past what a font build explains (${r2(ceiling)} px), so the compare allows nothing` : `the installed face is Figma's own build, so no font explains it and the compare allows nothing`;
+  const reported = item(
+    'warn',
+    'FONT_METRICS_DIFFER',
+    `node ${node.id} "${node.name}": the installed ${used.map((f) => `${f.psName} (${f.file}, ${f.version ?? 'no version string'})`).join(' and ')} sets this text ${r2(predicted)} px wide in ink where Figma drew ${r2(figma)} px (${delta > 0 ? '+' : ''}${r2(delta)} px at 1x, ${lines.length} line(s)); ${verdict}${mismatch ? `. ${mismatch.fix}` : ''}`,
+    o.at,
+    { layer: o.at, node: node.id, figmaInkPx: round6(figma), predictedInkPx: round6(predicted), deltaPx: round6(delta), lines: lines.length, file: base.resolved.file, version: used[0]?.version ?? null, faces: used, justification: o.just, allowed, ...(mismatch ? { knownBuild: { build: mismatch.build, release: mismatch.release, releaseUrl: mismatch.releaseUrl, installed: mismatch.installed } } : {}) },
+    'figma',
   );
-  return delta;
+  ctx.report.push(mismatch ? { ...reported, fallback: `${mismatch.fix}, restart After Effects and import again: the installed ${mismatch.installed} is another build, and with Figma's the text needs no allowance` } : reported);
+  return allowed ? delta : null;
+}
+
+/** The requested face itself: resolved to an installed file, with no nearest-weight or nearest-italic stand-in. */
+function exactFace(f: FontRef): boolean {
+  return !!f.resolved && f.resolved.stage !== 'unresolved' && !f.resolved.approximate;
+}
+
+/** True when every run of the string has the base face, size and tracking, so a wrap computed with the base face holds. */
+function sameMetrics(node: FNode, built: BuiltString, base: FontRef, size: number): boolean {
+  const spacing = node.style?.letterSpacing ?? 0;
+  for (const id of new Set(built.ids)) {
+    if (id === 0) continue;
+    const st = overrideStyle(node, id);
+    if (fontId(fontQuery(st).fontFamily, fontQuery(st).fontStyle, fontQuery(st).fontPostScriptName) !== base.id) return false;
+    if ((st.fontSize ?? size) !== size || (st.letterSpacing ?? 0) !== spacing) return false;
+  }
+  return true;
 }
 
 function mergeRuns(runs: TextDocument['runs']): TextDocument['runs'] {

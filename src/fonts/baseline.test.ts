@@ -161,7 +161,7 @@ test('a REST fixture node: Inter Bold 24 in a fixed box, Figma AUTO lineHeightPx
   // the research's cross-check: predicted ink top of line 1 = baseline - max glyph yMax, against absoluteRenderBounds
   const f = openResolved(interBold);
   const maxY = Math.max(...[...t.characters].map((c) => f.glyphForCodePoint(c.codePointAt(0) as number).bbox.maxY));
-  const inkTop = b.firstBaseline - (maxY * 24) / 2048;
+  const inkTop = b.firstBaseline - (maxY * 24) / f.unitsPerEm;
   const figmaInkTop = t.absoluteRenderBounds.y - t.absoluteBoundingBox.y;
   assert.ok(Math.abs(inkTop - figmaInkTop) < 0.15, `ink top ${inkTop} vs Figma ${figmaInkTop}`);
 });

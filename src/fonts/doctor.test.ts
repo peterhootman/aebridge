@@ -102,6 +102,46 @@ test('doctor with run.json: substitutes reported by AE, a font AE found that the
   );
 });
 
+const FIX = /Figma's Inter is 3\.19, install it from rsms\/inter v3\.19 \(https:\/\/github\.com\/rsms\/inter\/releases\/tag\/v3\.19\)/;
+const buildItems = (items: ReportItem[]): ReportItem[] => items.filter((i) => i.code === 'FONT_BUILD_MISMATCH');
+
+test('doctor flags an installed Inter 4.x before any text differs, once per version, with the fix', () => {
+  // the Inter 4.1 variable fixture stands in for an installed 4.x Inter: a real file with a real name ID 5 string
+  const installed = { ...vendor, faces: vendor.faces.filter((f) => f.family === 'Inter Variable') };
+  const doc = docWith([ref('font:r', 'Inter', 'Regular', 400, false, null), ref('font:b', 'Inter', 'Semi Bold', 600, false, null)]);
+  const flags = buildItems(doctor(doc, undefined, { index: installed }));
+  assert.equal(flags.length, 1, JSON.stringify(flags));
+  const it = flags[0] as ReportItem;
+  assert.equal(it.level, 'warn');
+  assert.equal(it.stage, 'fonts');
+  assert.equal(it.at, '/fonts/0');
+  assert.match(it.message, /version 4\.001/);
+  assert.match(it.message, FIX);
+  assert.match(it.fallback ?? '', FIX);
+  const data = it.data as { build: string; installed: string; version: string; fonts: string[]; file: string; releaseUrl: string; measurement: string };
+  assert.deepEqual([data.build, data.installed, data.fonts], ['3.19', '4.001', ['font:r', 'font:b']]);
+  assert.match(data.version, /^Version 4\.001/);
+  assert.match(data.measurement, /21 text nodes/);
+  assert.equal(path.basename(data.file), 'InterVariable.ttf');
+});
+
+test('doctor is silent on the build Figma uses, and on a family outside the table', () => {
+  const doc = docWith([ref('font:i', 'Inter', 'Semi Bold', 600, false, null), ref('font:r', 'Roboto', 'Bold', 700, false, 'Roboto-Bold')]);
+  const items = doctor(doc, undefined, { index: { ...vendor, faces: vendor.faces.filter((f) => f.family === 'Inter' || f.family === 'Roboto') } });
+  assert.deepEqual(buildItems(items), []);
+  assert.deepEqual(codes(items), ['info FONT_RESOLVED', 'info FONT_RESOLVED']);
+});
+
+test('doctor: Inter not installed names Figma\'s build as the fix, and a substitute is not a build mismatch', () => {
+  const items = doctor(docWith([ref('font:i', 'Inter', 'Bold', 700, false, 'Inter-Bold')]), undefined, { index: { ...vendor, faces: [] } });
+  assert.deepEqual(codes(items), ['warn FONT_SUBSTITUTED']);
+  const it = items[0] as ReportItem;
+  assert.match(it.fallback ?? '', FIX);
+  assert.match(it.fallback ?? '', /Inter-Bold\.otf/, 'the vendored copy is the same build');
+  const other = doctor(docWith([ref('font:n', 'Brand Sans', 'Bold', 700, false, 'BrandSans-Bold')]), undefined, { index: { ...vendor, faces: [] } });
+  assert.doesNotMatch((other[0] as ReportItem).fallback ?? '', /install it from/);
+});
+
 test('doctor on the Phase 0 fixture (Helvetica) on this Mac', { skip: !MAC && 'macOS only' }, () => {
   const doc = JSON.parse(readFileSync(path.join(import.meta.dirname, '..', '..', 'test', 'fixtures', 'ir', 'phase0.aeir.json'), 'utf8')) as AeirProject;
   const items = doctor(doc, undefined, { index: buildIndex({ cacheFile: null }) });

@@ -203,9 +203,13 @@ export interface FigmaDeps {
   /** the fonts module's line-wrap prediction, used for TEXT_REFLOW_RISK (optional) */
   predictLines?: (text: string, font: ResolvedFont, size: number, opts: { width: number; letterSpacing?: number }) => { lines: string[] };
   /** the fonts module's ink extent of one laid-out line (runs in order), for FONT_METRICS_DIFFER (optional) */
-  lineInk?: (runs: { text: string; font: ResolvedFont; size: number; letterSpacing?: number; features?: Record<string, boolean> }[]) => { left: number | null; right: number | null; advance: number };
+  lineInk?: (runs: { text: string; font: ResolvedFont; size: number; letterSpacing?: number; features?: Record<string, boolean> }[]) => { left: number | null; right: number | null; advance: number; notdef?: number };
   /** the face's version string (name ID 5), for FONT_METRICS_DIFFER (optional) */
   fontVersion?: (font: ResolvedFont) => string | null;
+  /** the fonts module's table of the builds Figma uses: non-null when this face of the family is another build (optional) */
+  buildMismatch?: (family: string, version: string | null) => { fix: string; build: string; release: string; releaseUrl: string; installed: string } | null;
+  /** True when the version of a family with a measured Figma build is that build: no build difference can exist. */
+  isFigmaBuild?: (family: string, version: string | null) => boolean;
   /** src/svg importSvg, for the --fallback svg path */
   importSvg?: (text: string, opts: { name?: string; pixelScale?: 1 | 2 | 3 }) => AeirProject;
   /** which modules could not be loaded (reported once as MODULE_UNAVAILABLE) */

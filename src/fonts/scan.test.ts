@@ -20,7 +20,7 @@ function tmp(): string {
 
 test('the vendored folder is found', () => {
   assert.ok(VENDOR, 'fonts/vendor not found');
-  assert.ok(existsSync(path.join(VENDOR, 'inter', 'Inter-Regular.ttf')));
+  assert.ok(existsSync(path.join(VENDOR, 'inter', 'Inter-Regular.otf')));
   assert.ok(existsSync(path.join(VENDOR, 'roboto', 'Roboto-Regular.ttf')));
 });
 
@@ -74,7 +74,7 @@ test('the vendored fonts index: static faces, variable instances with their fvar
   assert.equal(inter.length, 18);
   assert.equal(ix.faces.filter((f) => f.family === 'Roboto').length, 12);
   const semi = ix.faces.find((f) => f.psName === 'Inter-SemiBold');
-  assert.deepEqual([semi?.family, semi?.style, semi?.weight, semi?.italic], ['Inter', 'SemiBold', 600, false]);
+  assert.deepEqual([semi?.family, semi?.style, semi?.weight, semi?.italic, semi?.format], ['Inter', 'Semi Bold', 600, false, 'otf']);
   const v = ix.faces.find((f) => f.psName === 'InterVariable');
   assert.ok(v?.variable);
   assert.equal(v.family, 'Inter Variable');
@@ -100,7 +100,7 @@ test('the cache is keyed by path, mtime and size', () => {
     const fonts = path.join(dir, 'fonts');
     const cacheFile = path.join(dir, 'cache.json');
     mkdirSync(fonts);
-    copyFileSync(path.join(VENDOR, 'inter', 'Inter-Bold.ttf'), path.join(fonts, 'A.ttf'));
+    copyFileSync(path.join(VENDOR, 'inter', 'Inter-Bold.otf'), path.join(fonts, 'A.otf'));
     copyFileSync(path.join(VENDOR, 'roboto', 'Roboto-Bold.ttf'), path.join(fonts, 'B.ttf'));
     writeFileSync(path.join(fonts, 'broken.ttf'), 'not a font at all');
     const first = buildIndex({ dirs: [fonts], cacheFile, registry: false });
@@ -111,7 +111,7 @@ test('the cache is keyed by path, mtime and size', () => {
     assert.equal(second.stats.parsed, 0);
     assert.equal(second.errors.length, 1, 'cached errors are reported again');
     const t = new Date(Date.now() + 5000);
-    utimesSync(path.join(fonts, 'A.ttf'), t, t);
+    utimesSync(path.join(fonts, 'A.otf'), t, t);
     const third = buildIndex({ dirs: [fonts], cacheFile, registry: false });
     assert.equal(third.stats.parsed, 1);
     assert.equal(third.stats.cached, 2);
@@ -128,12 +128,13 @@ test('Adobe Fonts caches: dotfiles are scanned and sniffed whatever their extens
   try {
     const r = path.join(dir, '.r');
     mkdirSync(r);
-    copyFileSync(path.join(VENDOR, 'inter', 'Inter-Medium.ttf'), path.join(r, '.41004.otf'));
+    // a TrueType file under Adobe's .otf name: the format comes from the bytes
+    copyFileSync(path.join(VENDOR, 'roboto', 'Roboto-Medium.ttf'), path.join(r, '.41004.otf'));
     writeFileSync(path.join(r, '.41005.otf'), Buffer.from('encrypted payload'));
     const ix = buildIndex({ dirs: [{ dir: r, source: 'adobe-fonts', recursive: false, dotfiles: true }], cacheFile: null, registry: false });
     assert.deepEqual(
       ix.faces.map((f) => [f.psName, f.source, f.format]),
-      [['Inter-Medium', 'adobe-fonts', 'ttf']],
+      [['Roboto-Medium', 'adobe-fonts', 'ttf']],
     );
     assert.equal(ix.errors.length, 1);
     // a normal folder skips dotfiles

@@ -48,6 +48,8 @@ export interface BundleOptions {
   exportConfig?: Record<string, unknown> | null;
   /** Bundle files to leave out (assets/..., presets/...), to exercise the missing-file paths. */
   omit?: string[];
+  /** Writes EVIDENCE/.unattended into the bundle, as `aeb ae run` does before it launches. */
+  unattended?: boolean;
   /** The text written for an image asset (the mock reads 'PNG <w> <h>'); default from the asset's w and h. */
   assetText?: (asset: { path: string; w?: number; h?: number }) => string;
 }
@@ -95,6 +97,7 @@ export function installBundle(ae: MockAE, ir: Record<string, Json>, opts: Bundle
     ae.vfs.write(`${dir}/aeb-export.config.jsx`, `var AEB_EXPORT = ${asciiLiteral(cfg)};\n`);
   }
   ae.vfs.addDir(`${dir}/EVIDENCE`);
+  if (opts.unattended) ae.vfs.write(`${dir}/EVIDENCE/.unattended`, '');
   // the files buildAe copies into the bundle: images under assets/, generated presets under presets/
   const omit = new Set(opts.omit ?? []);
   const assets = (doc['assets'] as { id: string; kind: string; path: string; sha256: string; w?: number; h?: number }[]) ?? [];

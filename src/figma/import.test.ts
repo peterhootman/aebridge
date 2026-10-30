@@ -468,7 +468,7 @@ test('text: box text anchors on the first baseline at the justification point; p
   const root = node('FRAME', 'Root', 400, 400, rot(0), { children: [box, pt] });
   const doc = await importFigma(finishScene(root), { created: CREATED, noBoxSafety: true }, stubDeps());
   const b = byNode(doc, box.id) as TextLayer;
-  // Inter hhea (followup-3): first baseline = roundHalfUp((121 - (96.875 + 24.121)) / 2 + 96.875) = 97 (measured 124.27 + 72.73 - 100)
+  // Inter 3.19 hhea: first baseline = roundHalfUp((121 - (96.875 + 24.148)) / 2 + 96.875) = 97 (measured 124.27 + 72.73 - 100)
   assert.equal(b.place?.predicted.firstBaselineFromTop, 97);
   assert.deepEqual(b.place?.target.baseline, [10 + 150, 20 + 97]);
   assert.deepEqual((b.transform.position as { k: Vec2 }).k, [160, 117]);
@@ -492,7 +492,7 @@ const MEASURED: [string, string, number, number, number, number, number | null][
 ];
 // hhea per 100 px and the 'H' yMin correction (figma_fit.mjs)
 const METRICS: Record<string, { asc: number; desc: number; hymin: number }> = {
-  Inter: { asc: 96.875, desc: 24.121, hymin: 0 },
+  Inter: { asc: 96.875, desc: 24.148, hymin: 0 },
   Roboto: { asc: 92.773, desc: 24.414, hymin: 0 },
   'Open Sans': { asc: 106.885, desc: 29.297, hymin: 0 },
   'Playfair Display': { asc: 108.2, desc: 25.1, hymin: 0 },

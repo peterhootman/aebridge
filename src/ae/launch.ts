@@ -27,11 +27,16 @@
 //      program as argv items of `on run argv`; nothing derived from data is ever spliced into program text.
 //      The only interpolated value is the validated integer timeout.
 //   6. Background is fine: nothing here brings AE forward.
+//   7. Nobody watches a launched run: for a bundle script the launcher writes UNATTENDED_SIDECAR beside it before
+//      anything starts and removes it however the launch ends. The runtime and the exporter read only whether the
+//      file exists (no write preference needed), once, at their start, and then create no window at all: no progress
+//      palette, no report palette, no final alert, no dialog (AE 26.5 kept every closed palette as an empty window
+//      until it quit, 2026-10-30). A human's File > Scripts > Run Script File finds no sidecar and gets the palettes.
 // macOS is the measured path ('applescript'). The Windows branch (AfterFX.exe -r, with -s "$.evalFile(...)" as
 // the documented fallback) is written to the 4 ae row but has never been run against a real After Effects:
 // UNTESTED, see the notes on runWindows.
 import { execFileSync, spawn as nodeSpawn, type SpawnOptions } from 'node:child_process';
-import { closeSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { aebHome } from '../shared/home.ts';
@@ -641,6 +646,38 @@ function parseError(problems: GateProblem[]): LaunchError {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// the unattended sidecar (rule 7 at the top of this file)
+
+/** Relative to the bundle folder, written with / because the runtime joins it onto an ExtendScript URI. */
+export const UNATTENDED_SIDECAR = 'EVIDENCE/.unattended';
+
+export function unattendedSidecar(script: string): string {
+  return path.join(path.dirname(script), ...UNATTENDED_SIDECAR.split('/'));
+}
+
+/**
+ * Writes the sidecar, creating EVIDENCE/ when the bundle lost it. A bundle folder that takes no file is LAUNCH_FAILED before
+ * launch: the run could not save its evidence there either, and it would leave a report palette behind.
+ */
+function writeSidecar(file: string): void {
+  try {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, '');
+  } catch (e) {
+    throw new LaunchError('LAUNCH_FAILED', `cannot write ${file}, so the run would not know it is unattended: ${(e as Error).message}`, { file, error: String(e) });
+  }
+}
+
+/** Never throws: a sidecar left behind costs a human one report palette, and the next launch replaces it anyway. */
+function removeSidecar(file: string): void {
+  try {
+    rmSync(file, { force: true });
+  } catch {
+    /* left behind */
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // running
 
 function collect(stream: NodeJS.ReadableStream | null | undefined, sink: { text: string }): void {
@@ -716,8 +753,13 @@ export async function run(entry: string, opts: RunOptions = {}): Promise<RunResu
   const info: LockInfo = { tool: 'aeb', pid: deps.pid, osascriptPid: null, script, startedAt: new Date().toISOString(), host: os.hostname() };
   acquireLock(lockFile, info, deps.isAlive);
 
+  // Removed in the finally below however this ends, a timeout included: the runtime read it when it started. On
+  // Windows, if `AfterFX.exe -r` returns at the hand-off (see runWindows), the file can go before the script reads it;
+  // the run then shows the palettes a human would see, which is the safe side.
+  const sidecar = bundle ? unattendedSidecar(script) : null;
   let keepLock = false;
   try {
+    if (sidecar !== null) writeSidecar(sidecar);
     if (deps.platform === 'darwin') {
       const app = chooseMacApp(opts.aePath, opts.aePath === undefined ? deps.installs() : []);
       const args = osascriptArgs(script, timeout, app.name ?? undefined);
@@ -750,6 +792,7 @@ export async function run(entry: string, opts: RunOptions = {}): Promise<RunResu
     }
     return await runWindows(script, opts, deps, lockFile, info, gate.warnings);
   } finally {
+    if (sidecar !== null) removeSidecar(sidecar);
     if (!keepLock) releaseLock(lockFile, deps.pid);
   }
 }

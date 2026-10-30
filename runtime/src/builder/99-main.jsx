@@ -35,6 +35,7 @@ AEB.newContext = function (manifest) {
     run: AEB.newRun(manifest),
     t0: AEB.now(),
     step: 'start',
+    unattended: AEB.isUnattended(),
     logBuf: [],
     evidenceNotes: [],
     created: [],
@@ -146,8 +147,13 @@ AEB.main = function (manifest) {
     } catch (e3) {
       // nothing to restore
     }
-    AEB.logReport(ctx, null);
+    try {
+      AEB.logReport(ctx, null);
+    } catch (e4) {
+      // the status line still reports the run
+    }
   }
+  AEB.logClose(ctx);
   AEB.lastRun = ctx.run;
   return AEB.statusLine(ctx);
 };

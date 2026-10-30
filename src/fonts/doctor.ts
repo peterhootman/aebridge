@@ -6,6 +6,8 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { AeirProject, FontRef, ReportItem, RunJson } from '../ir/types.ts';
+import { fontVersion } from './ink.ts';
+import { buildFix, buildMismatch, knownBuild } from './known-builds.ts';
 import { fallbackFace, matchDetail } from './match.ts';
 import type { MatchDetail } from './match.ts';
 import { metrics, refMetrics } from './metrics.ts';
@@ -55,8 +57,9 @@ function sameMetrics(a: ResolvedFont['metrics'], b: ResolvedFont['metrics']): bo
 /**
  * Section 4 contract `doctor(doc, run?)`: ReportItems at stage `fonts`. Codes: FONT_RESOLVED (info, one per font),
  * FONT_SUBSTITUTED (warn: unresolved here, or substitute/missing in run.json), FONT_MATCH_APPROXIMATE (warn: the
- * nearest face differs in weight, italic or width), FONT_VARIABLE_INSTANCE (info), FONT_FILE_MISSING (warn: the
- * IR names a file this machine lacks), FONT_METRICS_CHANGED (warn: the file's metrics differ from the IR's),
+ * nearest face differs in weight, italic or width), FONT_BUILD_MISMATCH (warn: a family whose Figma build is known,
+ * installed in another build; one per family and version, before any text differs), FONT_VARIABLE_INSTANCE (info),
+ * FONT_FILE_MISSING (warn: the IR names a file this machine lacks), FONT_METRICS_CHANGED (warn: the file's metrics differ from the IR's),
  * FONT_FOUND_IN_AE (info: After Effects found a font this machine's index did not), FONT_STATUS_UNKNOWN (info: the
  * run was below AE 24.0, no font status).
  */
@@ -65,6 +68,7 @@ export function doctor(doc: Pick<AeirProject, 'fonts' | 'comps'>, run?: RunJson,
   const used = usage(doc);
   const fonts = doc.fonts ?? [];
   const finalStage = new Map<string, ResolvedFont>();
+  const builds = new Map<string, string[]>();
   let index: FontIndexEx | null = opts.index ?? null;
   const getIndex = (): FontIndexEx => {
     if (!index) index = defaultIndex();
@@ -112,10 +116,11 @@ export function doctor(doc: Pick<AeirProject, 'fonts' | 'comps'>, run?: RunJson,
 
     if (resolved.stage === 'unresolved') {
       const fb = detail?.fallback ?? safeFallbackFace(f);
+      const known = knownBuild(f.family);
       out.push(
         item('warn', 'FONT_SUBSTITUTED', `${label(f)} is not installed on this machine${note}; After Effects will substitute it unless it has one of ${resolved.candidates.join(', ')}; the preview draws ${fb ? `${fb.psName} (${path.basename(fb.file)})` : 'the vendored fallback'}`, {
           at,
-          fallback: fb ? `Install ${label(f)} (for ${f.family === 'Inter' || f.family === 'Roboto' ? `the vendored copy: ${fb.file}` : 'example from Adobe Fonts'}) on the machine that runs After Effects, or accept the substitute` : 'Install the font on the machine that runs After Effects',
+          fallback: known ? `${buildFix(known)}${fb ? ` (or the vendored copy: ${fb.file})` : ''} on the machine that runs After Effects, or accept the substitute` : fb ? `Install ${label(f)} (for ${f.family === 'Roboto' ? `the vendored copy: ${fb.file}` : 'example from Adobe Fonts'}) on the machine that runs After Effects, or accept the substitute` : 'Install the font on the machine that runs After Effects',
           evidence: 'verified',
           data: { ...base, fallbackFile: fb?.file, fallbackPsName: fb?.psName, source: 'index' },
         }),
@@ -140,6 +145,25 @@ export function doctor(doc: Pick<AeirProject, 'fonts' | 'comps'>, run?: RunJson,
           data: { ...base, instance: detail?.instance },
         }),
       );
+    }
+    const version = fontVersion(resolved);
+    const mismatch = buildMismatch(f.family, version);
+    if (mismatch) {
+      // one line per family and installed version, however many of its styles the document uses
+      const key = `${mismatch.family}\u0000${version}`;
+      const seen = builds.get(key);
+      if (seen) seen.push(f.id);
+      else {
+        const ids = [f.id];
+        builds.set(key, ids);
+        out.push(
+          item('warn', 'FONT_BUILD_MISMATCH', `${f.family} resolves to ${path.basename(resolved.file)}, version ${mismatch.installed}, which is not the build Figma uses, so After Effects will lay text out differently from Figma. ${mismatch.fix}`, {
+            at,
+            fallback: `${mismatch.fix}, remove the ${mismatch.installed} faces, restart After Effects and import again`,
+            data: { family: mismatch.family, build: mismatch.build, release: mismatch.release, releaseUrl: mismatch.releaseUrl, measurement: mismatch.measurement, installed: mismatch.installed, version, file: resolved.file, fonts: ids },
+          }),
+        );
+      }
     }
   });
 

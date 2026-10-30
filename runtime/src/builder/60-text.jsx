@@ -390,6 +390,10 @@ AEB.textApply = function (ctx, comp, cIR, L, layer, info) {
       if (fontRec.isSubstitute && fontRec.status === 'found') {
         fontRec.status = 'substitute';
       }
+      // the file AE drew the face from (measured p03): an R3 prediction holds for that file only
+      if (typeof td.fontObject.location === 'string' && td.fontObject.location !== '') {
+        fontRec.location = td.fontObject.location;
+      }
     }
   } catch (e) {
     AEB.log(ctx, 'font readback failed on ' + L.name + ': ' + AEB.errText(e));
@@ -518,12 +522,31 @@ AEB.textStyleReadback = function (ctx, td, d) {
   return out;
 };
 
+// The string as length:adler over its UTF-16 code units: run.json stays small and a one-letter change shows. Every line
+// break counts as CR and a closing one not at all, since AE reads \n back as \r. Mirrored by textSum in src/ae/evidence.ts.
+AEB.textSum = function (text) {
+  var a = 1, b = 0, i, c, n = text.length;
+  if (n > 0 && (text.charCodeAt(n - 1) === 13 || text.charCodeAt(n - 1) === 10)) {
+    n--;
+  }
+  for (i = 0; i < n; i++) {
+    c = text.charCodeAt(i);
+    if (c === 10 || c === 3) {
+      c = 13;
+    }
+    a = (a + c) % 65521;
+    b = (b + a) % 65521;
+  }
+  return n + ':' + (b * 65536 + a);
+};
+
 // Reads composedLineCount, baselineLocs and the resolved style into run.json and, for box text that is not pinned,
 // moves the anchor's y onto the composed first baseline (x stays at the justification point, position is untouched).
 AEB.textReadback = function (ctx, layer, L, info, anchor) {
   var td, locs, d = AEB.textFirstDoc(L), pinned, y, rec = info.rec;
   try {
     td = AEB.textDocProp(layer).value;
+    rec.textSum = AEB.textSum(String(td.text));
     rec.composedLineCount = td.composedLineCount;
     locs = td.baselineLocs;
     rec.baselineLocs = AEB.copyArray(locs);

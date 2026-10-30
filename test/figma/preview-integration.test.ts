@@ -15,6 +15,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT, run, tempDir } from '../../src/cli/test-util.ts';
 import { compareRects, compBackground, prepare, referenceFit } from '../../src/cli/render.ts';
+import { buildMismatch, fontVersion } from '../../src/fonts/index.ts';
 import type { AeirProject, CompareResult } from '../../src/ir/index.ts';
 import * as render from '../../src/render/index.ts';
 
@@ -50,6 +51,11 @@ function fontsMissing(doc: AeirProject): string | null {
   return missing.length ? `${missing.join(', ')} not installed on this machine (the preview masks the vendored fallback as FONT_SUBSTITUTED; the text gates measured here need the installed face)` : null;
 }
 
+/** True when every resolved face is the build Figma uses (Inter 3.19 installed), so the importer predicts no width. */
+function figmaBuildInstalled(doc: AeirProject): boolean {
+  return doc.fonts.every((f) => !f.resolved || !buildMismatch(f.family, fontVersion(f.resolved)));
+}
+
 /**
  * The CLI exit status follows the compare: 0 when every gate passes; otherwise 1 with one COMPARE_FAILED that names no
  * failing layer ratio and no failing shape leaf (only text whose face differs from Figma's, and the window it keeps scored).
@@ -77,12 +83,13 @@ function geometryFailing(res: CompareResult): string[] {
 }
 
 /**
- * Text layers that fail their D1 geometry. On the preview the only expected cause is the font version: Inter 4.1 is wider
- * than Figma's Inter, so a failing text starts where Figma's does (left and top ink edges equal) and differs only in width.
+ * Text layers that fail their D1 geometry. On the preview the expected cause is the rasterization (Skia against Figma, with
+ * Inter 3.19, Figma's own build) or, with another Inter installed, the font build: either way a failing text starts where
+ * Figma's does (left and top ink edges equal) and differs only in width or footprint.
  */
 function textFailingOnWidthOnly(res: CompareResult): string[] {
   // (decision R1 made the gated centroid the unweighted footprint: Skia's anti-aliasing against Figma's can move it past
-  // 0.75 px with no ink edge moved, as on Feature Grid 7:10 and Motion 9:6 in the preview; such a text still starts where
+  // the 1 px gate with no ink edge moved, as on Motion 9:6 in the preview; such a text still starts where
   // Figma's does, so it is counted here with the width-only failures)
   const fail = (res.text?.layers ?? []).filter((t) => t.pass === false);
   for (const t of fail) {
@@ -131,7 +138,8 @@ test('UI Card: imports, validates and matches Figma at 2x on every layer and eve
     assert.ok(res.masked.some((m) => /FONT_SUBSTITUTED/.test(m.code)), JSON.stringify(res.masked));
   } else {
     assert.ok((res.text?.layers ?? []).filter((t) => t.pass === true).length >= 10, JSON.stringify(res.text));
-    assert.ok(textFailingOnWidthOnly(res).length <= 2, JSON.stringify(res.text));
+    // with Figma's build no UI Card text fails the D1 gates in the preview; another Inter build may fail up to two on width
+    assert.ok(textFailingOnWidthOnly(res).length <= (figmaBuildInstalled(doc) ? 0 : 2), JSON.stringify(res.text));
   }
   assert.ok(res.global < 0.01, `global ${res.global}`);
   assert.deepEqual(failing(res), [], JSON.stringify(res.layers.filter((l) => !l.pass)));
@@ -180,20 +188,19 @@ test('Feature Grid: imports, validates and matches Figma at 2x on every layer', 
   if (missing) t.diagnostic(`text assertions skipped: ${missing}`);
   const r = await run(['render', 'feature-grid.aeir.json', '-o', 'r2', '--frames', '0', '--compare', path.join(SCREENS, 'feature-grid@2x.png')], dir);
   const res = JSON.parse(readFileSync(path.join(dir, 'r2', 'compare.json'), 'utf8')) as CompareResult;
-  // the tile body 7:23 is 1.5 px wider in the preview (the installed Inter 4.1 against Figma's build), so it fails D1
-  // and keeps the window scored; no layer ratio and no shape leaf fails
+  // a text that fails D1 in the preview keeps the window scored; no layer ratio and no shape leaf fails
   assertExitFollowsGates(r, dir, 'r2', res);
   assert.equal(res.scale, 2);
   assert.equal(res.layers.length, 5);
   assert.ok(res.global < 0.01, `global ${res.global}`);
   assert.deepEqual(failing(res), [], JSON.stringify(res.layers.filter((l) => !l.pass)));
-  // the tile body 7:23 keeps one line in the preview (the box is widened for Skottie, TEXT_REFLOW_RISK info)
+  // the tile body 7:23 keeps one line in the preview (TEXT_REFLOW_RISK info: its box grows by a line in AE)
   assert.deepEqual(geometryFailing(res), [], JSON.stringify((res.geometry ?? []).filter((g) => !g.pass)));
   if (!missing) {
-    // D1: the text that fails differs from Figma only in width (Inter 4.1 is wider than Figma's Inter) or, under the R1
-    // footprint centroid, in the preview's rasterization (7:10: centroid 0.92 px, no edge moved); 7:23 is wider in the
-    // preview (1.5 px) than FONT_METRICS_DIFFER predicts for AE (0.53 px), so its allowance does not cover the preview
-    assert.ok(textFailingOnWidthOnly(res).length <= 2, JSON.stringify(res.text));
+    // D1: with Inter 3.19, Figma's build, the importer predicts no width (no FONT_METRICS_DIFFER) and every text passes the
+    // preview's gates at 1 px (7:30 reads -0.92 px); another Inter build may fail up to two on width
+    const fgDoc = JSON.parse(readFileSync(path.join(dir, 'feature-grid.aeir.json'), 'utf8')) as AeirProject;
+    assert.ok(textFailingOnWidthOnly(res).length <= (figmaBuildInstalled(fgDoc) ? 0 : 2), JSON.stringify(res.text));
     assert.ok((res.text?.layers ?? []).filter((x) => x.pass === true).length >= 6, JSON.stringify(res.text));
     const fidelityMd = readFileSync(path.join(dir, 'r2', 'fidelity.md'), 'utf8');
     assert.match(fidelityMd, /TEXT_REFLOW_RISK.*fig:7:23/);
@@ -227,9 +234,8 @@ test('Motion: the card fades with its texts, and the resting frame matches Figma
   const res = render.compare(ref, frames.find((f) => f.frame === last)?.png as Uint8Array, rest, masked, { threshold: 0.1, scale: 2, maxWindowDiff: 56 });
   assert.deepEqual(failing(res), [], JSON.stringify(res.layers.filter((l) => !l.pass)));
   // the CLI does the same with --compare-frame last, with the rects on the card at rest (they sat on its shadow when they
-  // were taken at frame 0). No layer ratio and no shape leaf fails (the card bg's r24 shadow included); the one measured
-  // difference is the body text 9:7, wider in the preview: the installed Inter 4.001 lays this string out 1.6 px wider
-  // than Figma's absoluteRenderBounds (fontkit 189.92 px against 188.36), and AE draws it the same width as the preview
+  // were taken at frame 0). No layer ratio and no shape leaf fails (the card bg's r24 shadow included). With Inter 3.19,
+  // Figma's build, fontkit lays the body text 9:7 out at Figma's absoluteRenderBounds (188.36 px); Inter 4.001 was 1.56 px wider
   const cli = await run(['render', 'motion.aeir.json', '-o', 'rl', '--frames', '0', '--compare', path.join(SCREENS, 'motion@2x.png'), '--compare-frame', 'last'], dir);
   const cres = JSON.parse(readFileSync(path.join(dir, 'rl', 'compare.json'), 'utf8')) as CompareResult;
   if (missing) {
@@ -244,10 +250,14 @@ test('Motion: the card fades with its texts, and the resting frame matches Figma
     // text is judged in CompareResult.text (D1): the body starts where Figma's does; only its width differs
     const body = (cres.text?.layers ?? []).find((g) => g.id === 'fig:9:7');
     assert.ok(body?.bbox && body.bbox[0] === 0 && body.bbox[1] === 0 && body.bbox[3] === 0, `the body text starts where Figma's does; only its width differs: ${JSON.stringify(body)}`);
-    // the preview draws 9:7 2.3 px wider than Figma, past the 1.56 px FONT_METRICS_DIFFER predicts for the installed face
-    // (and AE draws); 9:6 fails the R1 footprint centroid in the preview's rasterization with no edge moved
+    // what is left is the preview's own drawing, not the font's width: Skia draws 9:7 1.5 px wider than Figma, and 9:6 fails
+    // the R1 footprint centroid in its rasterization with no edge moved
     assert.ok(textFailingOnWidthOnly(cres).every((id) => id === 'fig:9:7' || id === 'fig:9:6'), JSON.stringify(cres.text));
-    assert.equal(body.fontDelta, 1.557, 'the compare carries the importer\'s prediction for 9:7');
+    const differ = doc.report.filter((i) => i.code === 'FONT_METRICS_DIFFER' && (i.data as { node: string }).node === '9:7');
+    if (figmaBuildInstalled(doc)) {
+      assert.deepEqual(differ, [], 'Figma\'s own build needs no prediction');
+      assert.equal(body.fontDelta, undefined);
+    } else assert.equal(body.fontDelta, Math.round((differ[0]?.data as { deltaPx: number }).deltaPx * 1000) / 1000, 'the compare carries the importer\'s prediction for 9:7');
   }
   assert.deepEqual(failing(cres), []);
   assert.match(cli.stdout, new RegExp(`compare frame ${last}:`));

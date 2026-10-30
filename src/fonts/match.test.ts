@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { buildIndex } from './scan.ts';
 import type { FontIndexEx } from './scan.ts';
-import { candidatesFor, fallback, fallbackFace, match, matchDetail, toQuery } from './match.ts';
+import { candidatesFor, fallback, fallbackFace, match, matchDetail, toQuery, VENDORED_REFERENCE_METRICS } from './match.ts';
+import { openResolved } from './metrics.ts';
 import { vendorFontDir } from './vendor.ts';
 
 const MAC = process.platform === 'darwin';
@@ -19,14 +20,19 @@ test('stage ps: the PostScript name wins', () => {
   const r = match({ family: 'Inter', style: 'Semi Bold', postScriptName: 'Inter-SemiBold', weight: 600, italic: false }, interStatic);
   assert.equal(r.stage, 'ps');
   assert.equal(r.psName, 'Inter-SemiBold');
-  assert.equal(base(r.file), 'Inter-SemiBold.ttf');
-  assert.deepEqual(r.metrics, { upm: 2048, asc: 1984, desc: 494, lineGap: 0, capHeight: 1490, xHeight: 1118 });
+  assert.equal(base(r.file), 'Inter-SemiBold.otf');
+  assert.deepEqual(r.metrics, VENDORED_REFERENCE_METRICS.inter, 'the vendored Inter 3.19, as the reference metrics say');
+  const f = openResolved(r);
+  assert.deepEqual([f.unitsPerEm, f.hhea.ascent, f.hhea.descent, f.hhea.lineGap, f.capHeight, f.xHeight], [2816, 2728, -680, 0, 2048, 1536], 'read from the file');
 });
 
-test('Semi Bold (Figma) against SemiBold (the file) matches at the normalized stage', () => {
+test('Semi Bold (Figma, and the Inter 3.19 file) matches exactly, another spelling at the normalized stage', () => {
   const r = match({ family: 'Inter', style: 'Semi Bold', postScriptName: null, weight: 600, italic: false }, interStatic);
-  assert.equal(r.stage, 'normalized');
+  assert.equal(r.stage, 'family-style');
   assert.equal(r.psName, 'Inter-SemiBold');
+  const spelled = match({ family: 'Inter', style: 'SemiBold', postScriptName: null, weight: 600, italic: false }, interStatic);
+  assert.equal(spelled.stage, 'normalized');
+  assert.equal(spelled.psName, 'Inter-SemiBold');
   // a Figma PostScript name that does not exist falls through to the name stages
   const r2 = match({ family: 'Inter', style: 'Semibold', postScriptName: 'Inter-Semibold' }, interStatic);
   assert.equal(r2.stage, 'normalized');
@@ -103,15 +109,15 @@ test('statics beat a variable font, and an exact instance beats an approximate s
 test('unresolved: the vendored Inter or Roboto by weight and italic, AE still asked for the original names', () => {
   const r = match({ family: 'Proxima Nova', style: 'Semibold', postScriptName: 'ProximaNova-Semibold', weight: 600, italic: false }, interStatic);
   assert.equal(r.stage, 'unresolved');
-  assert.equal(base(r.file), 'Inter-SemiBold.ttf');
+  assert.equal(base(r.file), 'Inter-SemiBold.otf');
   assert.equal(r.psName, 'ProximaNova-Semibold');
   assert.deepEqual(r.candidates, ['ProximaNova-Semibold']);
-  assert.equal(r.metrics.asc, 1984);
+  assert.equal(r.metrics.asc, 2728);
   const rb = fallback({ family: 'Roboto Condensed', style: 'Bold Italic', weight: 700, italic: true });
   assert.equal(base(rb.file), 'Roboto-BoldItalic.ttf');
   assert.equal(rb.stage, 'unresolved');
-  assert.equal(base(fallback({ family: 'Helvetica Now', style: 'Black Italic' }).file), 'Inter-BlackItalic.ttf');
-  assert.equal(base(fallback({ family: 'Georgia Pro', style: 'Light' }).file), 'Inter-Light.ttf');
+  assert.equal(base(fallback({ family: 'Helvetica Now', style: 'Black Italic' }).file), 'Inter-BlackItalic.otf');
+  assert.equal(base(fallback({ family: 'Georgia Pro', style: 'Light' }).file), 'Inter-Light.otf');
   // 600 falls to SemiBold in Inter (which has it) and to Bold in Roboto (which does not)
   assert.equal(base(fallback({ family: 'Roboto Flex', style: 'SemiBold', weight: 600 }).file), 'Roboto-Bold.ttf');
   assert.equal(fallbackFace({ family: 'Nope', style: 'Regular' })?.psName, 'Inter-Regular');

@@ -1,5 +1,5 @@
 // Decision D1 on synthetic text: a text leaf is gated on its geometry (ink bbox 1 px at 1x, ink footprint centroid
-// 0.75 px, equal line count), its ink leaves the pixel scores once that passes, and a failure is COMPARE_FAILED with the
+// 1 px, equal line count), its ink leaves the pixel scores once that passes, and a failure is COMPARE_FAILED with the
 // reason. The "glyphs" are anti-aliased stems and bars drawn with exact box coverage, so sub-pixel shifts render as a
 // rasterizer would draw them.
 import { test } from 'node:test';
@@ -125,12 +125,31 @@ test('a heavier run beside a lighter one moves the ink mass but not the gated fo
   assert.equal(t.pass, true, JSON.stringify(t));
 });
 
-test('the text gates are in comp pixels: a 1.2 frame px shift passes at 2x and fails at 1x', () => {
-  const at2 = run(textScene({ dx: 0.6, scale: 2 }), { scale: 2 });
+test('the text gates are in comp pixels: a 1.4 frame px shift passes at 2x and fails at 1x', () => {
+  const at2 = run(textScene({ dx: 0.7, scale: 2 }), { scale: 2 });
   assert.equal(verdict(at2).pass, true, JSON.stringify(verdict(at2)));
-  const at1 = run(textScene({ dx: 1.2 }));
+  const at1 = run(textScene({ dx: 1.4 }));
   assert.equal(verdict(at1).pass, false, JSON.stringify(verdict(at1)));
-  assert.match(verdict(at1).note ?? '', /ink centroid moved 1(\.\d+)?, /);
+  assert.match(verdict(at1).note ?? '', /the ink moved 1\.\d+, 0 px as a whole/);
+});
+
+test('a uniform shift of 1 px passes the capped centroid gate and the bbox gate, and fails the whole-text shift', () => {
+  // the centroid gate equals the bbox gate at the ruling's cap, and a passing text leaves the pixel scores, so nothing but
+  // the registered shift sees this move
+  assert.equal(TEXT_GATES.centroid, TEXT_GATES.bbox);
+  const r = run(textScene({ dx: 1 }));
+  const t = verdict(r);
+  assert.equal(t.pass, false, JSON.stringify(t));
+  assert.deepEqual(t.bbox, [1, 0, 1, 0]);
+  assert.deepEqual(t.centroid, [1, 0]);
+  assert.deepEqual(t.shift, [1, 0]);
+  assert.match(t.note ?? '', /the ink moved 1, 0 px as a whole \(gate 0\.75 px\)/);
+  assert.ok(!/centroid/.test(t.note ?? ''), 'the centroid gate alone would pass it');
+  // the preview is only read: the same move passes there, and the reading stays
+  const preview = compare(encodePng(textScene()), encodePng(textScene({ dx: 1 })), layers, [], { threshold: 0.1, scale: 1, leaves: [{ id: 'label', rect: RECT, text: true }], textIdentity: false });
+  assert.equal(verdict(preview).pass, true, JSON.stringify(verdict(preview)));
+  assert.deepEqual(verdict(preview).shift, [1, 0]);
+  assert.equal(preview.text?.gates.localInk, undefined);
 });
 
 test('a masked or empty text leaf is not measured and never fails', () => {

@@ -6,6 +6,14 @@
 // shown unless AEB_MANIFEST.options.finalAlert is true: a modal alert would block `aeb ae run`, whose
 // osascript call cannot dismiss it (probes/ae-26.5-macos/REPORT.md, launcher requirements).
 //
+// AE's engine keeps globals between runs, and AE 26.5 held 35 empty transparent windows after about 18 bundle runs, in
+// the sizes of these two palettes, until it quit (2026-10-30), although each had been close()d: close() alone does not
+// release a palette. Why is unmeasured, so everything a script can do is done: every window sits in one AEB.ui slot,
+// AEB.dropWindow is the one way out of it (slot cleared, callback cleared, close), no window keeps a closure over ctx,
+// and $.gc() runs at the start of a run and after the progress palette goes. An unattended run (EVIDENCE/.unattended,
+// written by aeb ae run; 30-locate) creates no window at all, which holds whatever close() does: nobody is there to read
+// one, and the report text still reaches run.json and the folder channel.
+//
 // Non-fatal findings use scottlaren's record shape: { type, code, layerName, token, detail } pushed to
 // run.json.warnings through AEB.warn. Every code is a docs/report-codes.md code.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
@@ -16,21 +24,58 @@ AEB.log = function (ctx, line) {
   ctx.logBuf.push(String(line));
 };
 
+// Lets go of the window in one AEB.ui slot; false when the slot was empty. Never throws: a window a script can no
+// longer reach is exactly what this is for.
+AEB.dropWindow = function (slot) {
+  var w = AEB.ui[slot];
+  AEB.ui[slot] = null;
+  if (!w) {
+    return false;
+  }
+  try {
+    w.onClose = null;
+  } catch (e0) {
+    // a dead window
+  }
+  try {
+    w.close();
+  } catch (e1) {
+    // already closed
+  }
+  return true;
+};
+
+AEB.collectWindows = function () {
+  try {
+    $.gc();
+  } catch (e) {
+    // the next collection the engine runs by itself does the same
+  }
+};
+
+// The start of a run: nothing an earlier run left stays up. That run's own slots always go; an unattended run also
+// clears the exporter's, because it must end with no window at all.
+AEB.logReset = function (ctx) {
+  var slots = ctx.unattended ? ['progress', 'report', 'exportReport'] : ['progress', 'report'], i;
+  for (i = 0; i < slots.length; i++) {
+    AEB.dropWindow(slots[i]);
+  }
+  AEB.collectWindows();
+};
+
 AEB.logCreate = function (ctx) {
   var w, title = 'aebridge build';
   ctx.ui = null;
+  AEB.logReset(ctx);
+  if (ctx.unattended) {
+    return;
+  }
   try {
     if (ctx.manifest && ctx.manifest.name) {
       title = 'aebridge build: ' + ctx.manifest.name;
     }
-    if (AEB.ui.progress) {
-      try {
-        AEB.ui.progress.close();
-      } catch (e0) {
-        // a stale palette from an earlier run
-      }
-    }
     w = new Window('palette', title);
+    AEB.ui.progress = w;
     w.orientation = 'column';
     w.alignChildren = ['fill', 'top'];
     ctx.ui = { win: w };
@@ -39,9 +84,17 @@ AEB.logCreate = function (ctx) {
     ctx.ui.bar = w.add('progressbar', undefined, 0, 100);
     ctx.ui.bar.preferredSize = [360, 12];
     w.show();
-    AEB.ui.progress = w;
   } catch (e) {
     ctx.ui = null;
+    AEB.dropWindow('progress');
+  }
+};
+
+// The end of a run: the progress palette goes, whatever happened. Safe to call twice.
+AEB.logClose = function (ctx) {
+  ctx.ui = null;
+  if (AEB.dropWindow('progress')) {
+    AEB.collectWindows();
   }
 };
 
@@ -103,9 +156,42 @@ AEB.summaryLines = function (ctx) {
   return lines;
 };
 
-// The report palette: summary lines, the log, the JSON and its checksum line. Returns the text shown.
+// The report palette, in its slot so it outlives the script until a human closes it or the next run replaces it. A
+// separate function because a closure keeps its whole activation: the Close button must not keep ctx (and the run's
+// data) alive. onClose covers the title bar's close button, which skips onClick.
+AEB.reportWindow = function (title, text) {
+  var w, et, btn;
+  AEB.dropWindow('report');
+  try {
+    w = new Window('palette', title, undefined, { resizeable: true });
+    AEB.ui.report = w;
+    w.orientation = 'column';
+    w.alignChildren = ['fill', 'fill'];
+    et = w.add('edittext', undefined, text, { multiline: true, readonly: true, scrolling: true });
+    et.preferredSize = [640, 420];
+    btn = w.add('button', undefined, 'Close');
+    btn.onClick = function () {
+      AEB.dropWindow('report');
+    };
+    w.onClose = function () {
+      if (AEB.ui.report === w) {
+        AEB.ui.report = null;
+      }
+      return true;
+    };
+    w.show();
+  } catch (e) {
+    // no palette: the text still reaches run.json and the folder channel
+    AEB.dropWindow('report');
+  }
+};
+
+// Summary lines, the log, the JSON and its checksum line. Returns the text; a human gets it in the report palette,
+// an unattended run gets neither the palette nor the final alert, which would hold the launch until someone answers.
 AEB.logReport = function (ctx, json) {
-  var lines = AEB.summaryLines(ctx), text, w, et, btn, i;
+  var lines, text, i;
+  AEB.logClose(ctx);
+  lines = AEB.summaryLines(ctx);
   for (i = 0; i < ctx.evidenceNotes.length; i++) {
     lines.push(ctx.evidenceNotes[i]);
   }
@@ -120,35 +206,10 @@ AEB.logReport = function (ctx, json) {
     lines.push('#aeb-crc32 ' + (typeof AEB.crc32 === 'function' ? AEB.crc32(json) : 'unavailable') + ' ' + json.length);
   }
   text = lines.join('\r');
-  if (ctx.ui && ctx.ui.win) {
-    try {
-      ctx.ui.win.close();
-    } catch (e0) {
-      // already closed
-    }
+  if (ctx.unattended) {
+    return text;
   }
-  try {
-    if (AEB.ui.report) {
-      try {
-        AEB.ui.report.close();
-      } catch (e1) {
-        // a stale palette from an earlier run
-      }
-    }
-    w = new Window('palette', 'aebridge report: ' + (ctx.manifest && ctx.manifest.name ? ctx.manifest.name : ''), undefined, { resizeable: true });
-    w.orientation = 'column';
-    w.alignChildren = ['fill', 'fill'];
-    et = w.add('edittext', undefined, text, { multiline: true, readonly: true, scrolling: true });
-    et.preferredSize = [640, 420];
-    btn = w.add('button', undefined, 'Close');
-    btn.onClick = function () {
-      w.close();
-    };
-    w.show();
-    AEB.ui.report = w;
-  } catch (e) {
-    // no palette: the text still reaches run.json and the folder channel
-  }
+  AEB.reportWindow('aebridge report: ' + (ctx.manifest && ctx.manifest.name ? ctx.manifest.name : ''), text);
   if (ctx.manifest && ctx.manifest.options && ctx.manifest.options.finalAlert === true) {
     try {
       alert(lines.slice(0, 6).join('\r'));
