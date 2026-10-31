@@ -33,10 +33,12 @@ export interface FakeAeOptions {
   seed?: number;
   /** Virtual-path prefix rewrites for disk reads, e.g. a probe's hard-coded data folder to the repo copy. */
   pathMap?: Record<string, string>;
-  /** Wall-clock bound per script evaluation (node:vm timeout). Default 120000 ms. */
+  /** Wall-clock bound per script evaluation (node:vm timeout). Default SCRIPT_GUARD_MS. */
   timeoutMs?: number;
   /** Virtual milliseconds each host call costs; drives $.hiresTimer, Date and the async PNG writes. Default 0.05. */
   msPerCall?: number;
+  /** Virtual milliseconds on top of msPerCall that each project folder costs, to bill the folder channel alone. Default 0. */
+  msPerFolder?: number;
   /** The exporter runJsx runs after the build; default <bundleDir>/aeb-export.jsx, then runtime/dist/aeb-export.jsx. */
   exporter?: string;
   /** Throw after the run when a violation (a behavior AE tolerates but the bridge must never rely on) was seen. Default true. */

@@ -94,8 +94,7 @@ export function lottieWebLines(doc: LottieDoc, s: Rec, width: number): number | 
   }
   const size = typeof s['s'] === 'number' ? s['s'] : 12;
   const tracking = ((typeof s['tr'] === 'number' ? s['tr'] : 0) / 1000) * size;
-  const raw = typeof s['t'] === 'string' ? s['t'] : '';
-  const text = Array.from(s['ca'] === 1 ? raw.toUpperCase() : raw);
+  const text = Array.from(typeof s['t'] === 'string' ? s['t'] : ''); // no `ca`: lottie-web reads none, and the projection has applied it
   let lines = 1;
   let lineWidth = 0;
   let lastSpace = -1;

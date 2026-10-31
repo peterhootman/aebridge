@@ -174,6 +174,7 @@ export class ItemCollectionApi extends ApiObject {
     return c;
   }
   addFolder(name: unknown): FolderItemApi {
+    this._host._advance(this._host._opts.msPerFolder);
     const f = new FolderItemApi(this._host, this._project, String(name));
     if (this._folder && !this._folder._isRoot) f._parentFolder = this._folder;
     this._project._items.push(f);

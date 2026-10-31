@@ -16,9 +16,9 @@ import { morphPaths } from '../morph.ts';
 import type { MotionState } from '../types.ts';
 import { labelApi } from './boundary.ts';
 import { itemAt, listHandles, type ContentEntry, type ItemFamily } from './contents.ts';
-import { keyContext, propertyHandle, refusedHandle, reportOnce, type Target } from './property.ts';
+import { keyContext, noteLine, propertyHandle, refusedHandle, reportOnce, type Target } from './property.ts';
 import { squircleTarget } from './squircle.ts';
-import { bezier, invalid, notAnimatable, num, show, vec2 } from './values.ts';
+import { bezier, checkOptions, invalid, notAnimatable, num, show, vec2 } from './values.ts';
 
 export type Radii = [number, number, number, number];
 
@@ -120,7 +120,7 @@ function staticStrokeClip(comp: Comp, layer: Layer): boolean {
   });
 }
 
-function groupChain(layer: Layer, pointer: string): Mat2x3 {
+function groupChain(layer: Layer, pointer: string, frame: number, fps: number): Mat2x3 {
   let m: Mat2x3 = [[1, 0, 0], [0, 1, 0]];
   if (layer.kind !== 'shape') return m;
   const segs = pointer.split('/').slice(1);
@@ -129,7 +129,7 @@ function groupChain(layer: Layer, pointer: string): Mat2x3 {
     const item = list[Number(segs[i])];
     if (item === undefined || item.kind !== 'group') break;
     const g = item as ShapeGroup;
-    const at = <T extends number | number[]>(track: Animated<T>): T => sampleTrack(track, 0);
+    const at = <T extends number | number[]>(track: Animated<T>): T => sampleTrack(track, frame, fps);
     m = multiply(m, fromTransform({ anchor: at(g.transform.anchor), position: at(g.transform.position), scale: at(g.transform.scale), rotation: at(g.transform.rotation) }));
     list = g.items;
   }
@@ -141,10 +141,14 @@ function mapPath(p: BezierPath, m: Mat2x3): BezierPath {
   return { closed: p.closed, v: p.v.map((q) => apply(m, q)), i: p.i.map(tangent), o: p.o.map(tangent) };
 }
 
-/** Item space to comp space through the static parent chain (7.4 step 1); an animated ancestor is the spec's error. */
-function pathSpace(ref: PathRef): Mat2x3 {
+/**
+ * Item space to comp space at a frame (7.4 step 1, ruling L-12): through the static parent chain, an animated ancestor being the
+ * spec's error, and the layer's own transform as it stands at that frame, its keys included, because a morph is judged by where it
+ * lands and an entrance on the same icon is the ordinary case.
+ */
+function pathSpace(ref: PathRef, frame: number): Mat2x3 {
   const chain = parentMatrix(ref.comp, ref.layer);
-  return multiply(multiply(chain, layerMatrix(ref.layer, 0, ref.comp.fps)), groupChain(ref.layer, ref.pointer));
+  return multiply(multiply(chain, layerMatrix(ref.layer, frame, ref.comp.fps)), groupChain(ref.layer, ref.pointer, frame, ref.comp.fps));
 }
 
 /** The middle of a path's vertices: tangents stay out of it, this only has to say where a shape sits. */
@@ -203,13 +207,16 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
   const coerceVec = (label: string) => (v: unknown): Vec2 => vec2(v, label);
   const coerceNum = (label: string) => (v: unknown): number => num(v, label);
 
-  const scaleTarget = (magnitudes: boolean): Target<Vec2> =>
-    transformTarget<Vec2>('scale', 'vector', (v) => {
+  const scaleTarget = (magnitudes: boolean): Target<Vec2> => {
+    const target = transformTarget<Vec2>('scale', 'vector', (v) => {
       const [x, y] = vec2(v, `${name} scale`);
       if (!magnitudes) return [x, y];
       const [sx, sy] = flipSigns(layer);
       return [x * sx, y * sy];
     });
+    if (magnitudes) target.flip = () => flipSigns(layer);
+    return target;
+  };
 
   const toParent = (v: Vec2): Vec2 => {
     try {
@@ -266,7 +273,7 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
         return { to } as ReturnType<PropertyHandle<Vec2>['from']>;
       },
       to: (v, o) => {
-        if (!separated()) return joint.to(v, o);
+        if (!separated() || o === undefined || o === null) return joint.to(v, o);
         const inParent = comped(vec2(v, `${name} position`), o);
         const { space: _space, ...rest } = o;
         axes((h, i) => h.to(inParent[i], rest));
@@ -294,7 +301,8 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
   const opacityTarget = (): Target<number> => {
     const container = isContainer(layer);
     const fades = comp.layers.some((l) => l.parent === layer.id || l.helperOf === layer.id);
-    const helpers = container ? [] : helpersOf(comp, layer.id).filter((h) => !isMatteRole(h) && h.role !== 'bgblur');
+    // a background-blur plate stays outside a container's isolation precomp, so nothing else can fade it (ruling L-14)
+    const helpers = helpersOf(comp, layer.id).filter((h) => (container ? h.role === 'bgblur' : !isMatteRole(h)));
     return {
       comp, layer, pointer: '/opacity', label: `${name} opacity`, family: 'number',
       coerce: coerceNum(`${name} opacity`),
@@ -454,6 +462,7 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
     const ref: PathRef = { comp: compOf(holder), layer: holder, pointer: `${entry.pointer}/path` };
     const morphTo: PathHandle['morphTo'] = (to, o) => {
       if (o === undefined || o === null || typeof o !== 'object') throw invalid(`${label}: morphTo(target, { at, dur, ease? }), got ${show(o)}`);
+      checkOptions(o, ['at', 'dur', 'ease', 'correspondence', 'inPlace', 'force'], `${label} morphTo()`);
       const t = target();
       const track = t.read();
       if ('keys' in track && track.owner === 'human' && o.force !== true) {
@@ -469,17 +478,21 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
       const ctx = keyContext(state, t, track);
       const other = to !== null && typeof to === 'object' ? PATHS.get(to) : undefined;
       let targetPath: BezierPath;
+      const landing = at + dur;
+      const landingOf = (r: PathRef): number => (landing * r.comp.fps) / ref.comp.fps;
+      let raw: BezierPath | undefined;
       if (other !== undefined) {
-        // 7.4 step 1: read both in their own layer space and carry the target into the source's
+        // 7.4 step 1: read both in their own layer space and carry the target into the source's, where the morph lands
         const value = other.layer.kind === 'shape' ? itemPath(other) : undefined;
         if (value === undefined) throw invalid(`${label}: the morph target is not a path`);
-        targetPath = mapPath(value, multiply(invert(morphSpace(ref, label)), morphSpace(other, label)));
+        raw = value;
+        targetPath = mapPath(value, multiply(invert(morphSpace(ref, label, landingOf(ref))), morphSpace(other, label, landingOf(other))));
       } else {
         targetPath = bezier(to, `${label} morphTo target`);
       }
       const source = valueAt(track, at, ctx);
-      // `inPlace` waits on the field in PathHandle (src/ir/types.ts, phase2-requests-live.md); a script is never type-checked
-      const inPlace = (o as { inPlace?: unknown }).inPlace;
+      // a script is never type-checked
+      const inPlace: unknown = o.inPlace;
       if (inPlace !== undefined && typeof inPlace !== 'boolean') throw invalid(`${label}: inPlace is true or false, got ${show(inPlace)}`);
       const [cx, cy] = centreOf(source);
       const [tx, ty] = centreOf(targetPath);
@@ -495,6 +508,24 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
       if ('keys' in next) next.authored = { kind: 'morph', from: holder.id, to: other !== undefined ? other.layer.id : 'path', correspondence };
       t.touched?.();
       t.write(next);
+      noteLine(state, t);
+      if (raw === undefined || inPlace === true) return;
+      // read as the two layers stood at this line, so a transform keyed further down moves the landing with no other sign of it
+      const landed = centreOf(targetPath);
+      const wanted = centreOf(raw);
+      state.afterScript?.push(() => {
+        const at2 = `${holder.id}${t.pointer}`;
+        const warn = (message: string): void => void state.report.push(motionItem('warn', 'MORPH_LANDING_MOVED', `${label}: ${message}`, at2));
+        try {
+          const a = apply(morphSpace(ref, label, landingOf(ref)), landed);
+          const b = apply(morphSpace(other as PathRef, label, landingOf(other as PathRef)), wanted);
+          const off = Math.hypot(a[0] - b[0], a[1] - b[1]);
+          if (off > 0.05) warn(`a layer it reads was keyed after this morphTo, so it lands ${Math.round(off * 10) / 10} px from the target at frame ${landing}; write morphTo below those keys`);
+        } catch (e) {
+          if (!(e instanceof MotionError)) throw e;
+          warn(e.message.replace(/^MOTION_ANIMATED_ANCESTOR: /, ''));
+        }
+      });
     };
     const handle: PathHandle = { ...propertyHandle(state, target), morphTo };
     PATHS.set(handle, ref);
@@ -666,7 +697,13 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
       const t = toFrames(frame, comp.fps, (code, message) => void state.report.push(motionItem('info', code, `${name} marker: ${message}`, layer.id)));
       layer.markers.push({ t, comment: text });
     },
-    parentTo: (h) => reparent(state, layer, h === null ? null : boundOf(h, `${name}: parentTo()`).layer),
+    parentTo: (h, o) => {
+      if (o !== undefined && (o === null || typeof o !== 'object')) throw invalid(`${name}: parentTo(handle, { at }), got ${show(o)}`);
+      checkOptions(o, ['at'], `${name} parentTo()`);
+      const report = (code: string, message: string): void => void state.report.push(motionItem('info', code, `${name} parentTo: ${message}`, layer.id));
+      const at = o?.at === undefined ? undefined : toFrames(o.at, comp.fps, report);
+      reparent(state, layer, h === null ? null : boundOf(h, `${name}: parentTo()`).layer, at);
+    },
     moveAbove: (h) => moveLayer(bound, boundOf(h, `${name}: moveAbove()`), 'above'),
     moveBelow: (h) => moveLayer(bound, boundOf(h, `${name}: moveBelow()`), 'below'),
     duplicate: (newName) => duplicateLayer(state, bound, newName),
@@ -685,14 +722,14 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
   return handle;
 }
 
-/** pathSpace, with what to do when a chain is animated: the order of the lines is the script's to change. */
-function morphSpace(ref: PathRef, label: string): Mat2x3 {
+/** pathSpace, with what to do when a chain is animated. */
+function morphSpace(ref: PathRef, label: string, frame: number): Mat2x3 {
   try {
-    return pathSpace(ref);
+    return pathSpace(ref, frame);
   } catch (e) {
     if (!(e instanceof MotionError) || e.code !== 'MOTION_ANIMATED_ANCESTOR') throw e;
     const why = e.message.replace(/^MOTION_ANIMATED_ANCESTOR: /, '');
-    throw new MotionError(e.code, `${label} morphTo: ${why}. A morph reads both paths when this line runs, so write it above the line that keys that layer, or pass a value from path('M...') as the target`, { at: ref.layer.id });
+    throw new MotionError(e.code, `${label} morphTo: ${why}. Key the layers themselves rather than a parent, or pass a value from path('M...') as the target`, { at: ref.layer.id });
   }
 }
 

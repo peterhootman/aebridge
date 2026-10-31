@@ -1,7 +1,7 @@
 // Which command runs what. Commands whose module is not in this build are registered with their flags (so
 // --help and the docs table are complete) and fail with NOT_IMPLEMENTED naming the module and its phase
 // (ARCHITECTURE.md section 13).
-import { runAeRun, runProbeIngest, runProbeRun } from './ae.ts';
+import { runAeClearLock, runAeRun, runProbeIngest, runProbeRun } from './ae.ts';
 import { runBuildAe } from './build.ts';
 import type { CommandContext, Handler } from './context.ts';
 import { runDiff } from './diff.ts';
@@ -11,7 +11,7 @@ import { extractorPresent, runFigmaFetch, runFigmaLedger, runFigmaMcp } from './
 import { runFontsDoctor } from './fonts.ts';
 import { runImportFigma, runImportLottie, runImportPng, runImportSvg } from './import.ts';
 import { runLs } from './ls.ts';
-import { runMotionRun, runMotionUnbake, runMotionVerify } from './motion.ts';
+import { runMotionBake, runMotionRun, runMotionUnbake, runMotionVerify } from './motion.ts';
 import { CLI_CODES, CliError } from './report.ts';
 import { runPreview, runRender, runVerify } from './render.ts';
 import { runValidate } from './validate.ts';
@@ -51,12 +51,14 @@ export const REGISTRY: Readonly<Record<string, Registration>> = {
   ls: ready(runLs, 'available (src/motion ls: selector paths, contents indexes and keyed tracks)'),
   'motion run': ready(runMotionRun, 'available (src/motion runScript; a .ts script needs Node 22.13, a .js one does not)'),
   'motion unbake': ready(runMotionUnbake, 'available (src/motion unbake)'),
+  'motion bake': ready(runMotionBake, 'available (src/motion bake)'),
   'motion verify': ready(runMotionVerify, 'available (src/motion checkEases over the export a run of aeb-export.jsx left)'),
   render: ready(runRender, 'available (src/lottie project, src/render renderFrames on skottie-native, canvaskit or the browser, sheet, gif, mp4 and compare; --tint-substituted is not implemented and says so)'),
   preview: ready(runPreview, 'available (src/render previewHtml and serve)'),
   verify: ready(runVerify, 'available (src/render compare against a Figma PNG or AE evidence frames)'),
   'build ae': ready(runBuildAe, 'available (src/build buildAe; --update, --keyed, --single-file and --allow-raw are not supported yet)'),
   'ae run': ready(runAeRun, 'available on a Mac with After Effects (src/ae run: parse gate, one script at a time, section 6.10)'),
+  'ae clear-lock': ready(runAeClearLock, 'available (src/ae clearLaunchLock: launches nothing)'),
   'ae ingest': ready(runAeIngest, 'partial: decodes the .aep folder channel through src/ae/rifx.ts; typing into an IR needs roundtrip.readExport (Phase 3)'),
   'evidence ingest': ready(runEvidenceIngest, 'available (src/ae readEvidence, frames compared with the preview through src/render compare)'),
   merge: missing('merge (src/roundtrip)', 'Phase 3'),

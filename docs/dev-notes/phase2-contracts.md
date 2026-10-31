@@ -149,7 +149,7 @@ State: **exists** (usable as is), **partial**, **missing**. Skeletons do not cou
 
 **P2-9. Guide handles.** The example treats `card` as a paint holder, but a non-clipping FRAME imports as a `▽ Card` guide whose own contents are an invisible `Guide` group, with the paint on `» Card bg` and `» Card stroke`. Ruling: on a guide, `fill(n)` and `path(n)` and `rect(n)` address the `bg` helper, and `stroke(n)` the `framestroke` helper, never the guide's own group. No such helper: `PROPERTY_NOT_ANIMATABLE` naming what is missing. Transform handles stay on the guide, opacity sets `isolate: 'auto'`. Stroke values are IR values: an INSIDE stroke holds twice the Figma weight (`aeb ls` shows it), so no conversion. Reason: the real import is what Claude will meet.
 
-**P2-10. Which key an ease belongs to.** 7.2 does not say, and Figma's importer uses the opposite side. Ruling: the third tuple element and `KeyOpts.ease` shape the segment **leaving** the key (Lottie `o`), so `[frame, value, ease]` on the last key is ignored with `MOTION_EASE_IGNORED`. No ease anywhere is LINEAR. `ease.ae(speedIn, influenceIn, speedOut, influenceOut)` on segment k: `Out` goes on key k, `In` on key k+1, repeated to the track's arity, the literal numbers in the `ae` block with no handles, in AE units for that track (P2-30). A key whose other side is not an `ae` ease gets that side from `handlesToAe`, so the block is whole. `Authored { kind: 'ae' }` is set only when one `ae` ease covers the track.
+**P2-10. Which key an ease belongs to.** 7.2 does not say, and Figma's importer uses the opposite side. Ruling: the third tuple element and `KeyOpts.ease` shape the segment **leaving** the key (Lottie `o`), so `[frame, value, ease]` on the last key is ignored with `MOTION_EASE_IGNORED`. No ease anywhere is LINEAR. `ease.ae(speedIn, influenceIn, speedOut, influenceOut)` on segment k: `Out` goes on key k, `In` on key k+1, repeated to the track's arity (L-13 says where it is not), the literal numbers in the `ae` block with no handles, in AE units for that track (P2-30). A key whose other side is not an `ae` ease gets that side from `handlesToAe`, so the block is whole. `Authored { kind: 'ae' }` is set only when one `ae` ease covers the track.
 
 **P2-11. Morph on one contour.** 7.4 step 2 matches subpaths and raises on a count mismatch, and its fixture is "12-vertex hamburger to 8-vertex X". Three 4-vertex bars and two 4-vertex bars would raise on the spec's own fixture, and `PathItem.path` is one `BezierPath`, one contour. Ruling: a morph is one contour to one contour. The fixture is one contour each: the hamburger as a 12-vertex comb whose spine edges are zero-width, and the X as an 8-vertex polygon of four tips and four notches. `MORPH_SUBPATH_MISMATCH` stays for `path(d)` given a second contour and for closed against open. A multi-contour icon is one `morphTo` per PathItem. Step 3 "until counts match": take the other path's vertex arc-length fraction farthest from any vertex already on the shorter path (circular when closed, ties to the lowest index), insert, repeat `n - m` times, so the count lands exactly. `Authored.to` is the layer id, or `'path'` for a raw `BezierPath`.
 
@@ -176,7 +176,7 @@ role  := text | image | group | shape | precomp
 
 **P2-16. Interleaved members.** `precompose` puts the precomp at the top member's index (`apply.ts:1093`). In the example the items leave Card for `List ctrl` but keep their stack place, so the promoted Card lands above them and its opaque bg hides them: seen in the seam run. Ruling: for reason `ISOLATE_AUTO`, the precomp goes at the **bottom** member's index, plus `ISOLATE_INTERLEAVED` (warn) naming the non-members. Reason: the interleaved layers were painted above the frame's bg, which is always the bottom member. Other reasons keep the current index, so import goldens do not move.
 
-**P2-17. `parentTo` through an animated chain.** 7.5 says the layer does not move; `toComp` refuses an animated ancestor in `space: 'comp'`; the example animates Card and then reparents its items. Ruling: rebase at frame 0, sampling the chains. Old-to-new translation: add it to the static position or every position key. Anything else on a static transform: recompose through `decompose`. Anything else on keyed position, rotation or scale: `PARENT_REBASE_KEYED`. An animated ancestor in either chain: `PARENT_REBASE_ANIMATED` (warn). In the example the items then stop following Card, which is what the script asked for and the warning says.
+**P2-17. `parentTo` through an animated chain.** 7.5 says the layer does not move; `toComp` refuses an animated ancestor in `space: 'comp'`; the example animates Card and then reparents its items. Ruling: rebase at frame 0, sampling the chains. Old-to-new translation: add it to the static position or every position key. Anything else on a static transform: recompose through `decompose`. Anything else on keyed position, rotation or scale: `PARENT_REBASE_KEYED`. An animated ancestor in either chain: `PARENT_REBASE_ANIMATED` (warn). In the example the items then stop following Card, which is what the script asked for and the warning says. The frame is replaced by L-10.
 
 **P2-18. New layer ids.** 7.5 says `cl:<ulid>`; `newId` is random, so re-running a script would mint new identities and Phase 3 would read every rerun as delete plus add. Ruling: `derivedId('motion', <script base name>, <comp id>, <layer name>, <occurrence>)` from `src/plan/util.ts:42`, the same 26-character grammar. Reason: same script, same scene, same ids.
 
@@ -186,11 +186,11 @@ role  := text | image | group | shape | precomp
 2. `import { stripTypeScriptTypes } from 'node:module'` is a load-time SyntaxError on 22.12, which CI runs. Ruling: default-import `node:module` and test the member at call time.
 3. A top-level `await` parses as a module and fails in the wrapper. Ruling: `MOTION_SCRIPT_INVALID`, along with `import.meta`.
 
-`node:vm` is not a security boundary (`ease.constructor.constructor` reaches the host), and section 15 does not claim one: scripts are Claude's or the user's own code. The identifier check catches mistakes.
+`node:vm` is not a security boundary, and section 15 says so: a script is code run with the user's rights, Claude's or the user's own. `handles/boundary.ts` has since closed the obvious chains, `ease.constructor.constructor` and a thenable's reject handler among them, which stops accidents and nothing deliberate. The identifier check catches mistakes.
 
 **P2-20. Type-checking the example.** `tsconfig.json` includes `test/**/*.ts`, cannot be edited, and has no path for `aeb/motion`. Ruling: `test/motion/aeb-motion.d.ts` declares the module through `typeof import(...)`. It must stay a non-module file, and its basename must differ from any `.ts`.
 
-**P2-21. A key at the comp's end.** The example keys frame 60 of a 60-frame comp, which is `t = 2 s`, past the last frame. Ruling: allowed; a key after `durationFrames` is `MOTION_KEY_PAST_END` (warn). The fake passes it with 0 diffs. Unverified on AE: p16 e.
+**P2-21. A key at the comp's end.** The example keys frame 60 of a 60-frame comp, which is `t = 2 s`, past the last frame. Ruling: allowed; a key after `durationFrames` is `MOTION_KEY_PAST_END` (warn). The fake passes it with 0 diffs. Measured since: a key at the end lands (p16 e).
 
 **P2-22. `meta.source`.** 3.2 gives `{ kind: 'motion', script, base }`, but `build-doc.ts:247` reads the file key and version only from a `figma` source and `src/cli/render.ts:172` reads `renderBounds` from it, so a motion pass would blank the comp marker. Ruling: additive `from?: SourceInfo`, `base` is the scene's `doc.id`; build-motion reads through `from`.
 
@@ -213,7 +213,7 @@ role  := text | image | group | shape | precomp
 - The runtime writes animators after the `text placement` step (`45-layer.jsx:217`), so keyed tracking cannot disturb the baseline readback.
 - It writes Units before Start and End, and only the triple `units` names.
 
-Keys on animator properties are unmeasured: p06 proved they can be added, not keyed. p16 f.
+Keys on animator properties: p06 proved they can be added, and p16 f and p17 keyed them. Measured.
 
 **P2-26. A large key payload.** Measured on the seam run: 114,667 chars, 574 folders at 200 chars each, for 159 keys; the keyed leaves alone are 65,680 chars, about 410 per key. Ruling: the exit uses the existing full export, split at 512 KB by the existing part files, with no keys-only filter. A filter would save only 43 percent and would be a second code path. Unverified: the live channel has only carried 36 KB in 182 folders. p16 i.
 
@@ -225,7 +225,7 @@ Keys on animator properties are unmeasured: p06 proved they can be added, not ke
 
 **P2-30. Scaled tracks.** Ruling: `ease.ae` speeds and every compiled speed are in IR units per second (time remap frames per second, effect opacity 0..1 per second). The emitter multiplies values and speeds together (`leaves.ts:279`, `80-keys.jsx:217`). The check reads `expected.export.json`, which is already scaled.
 
-**P2-31. Comp timing.** Ruling: `comp.fps(n)` with the same rate is a no-op. Otherwise every comp's keys, in and out points and markers rescale. Before an `ae` block is dropped (3.2), its handles are derived with `aeToHandles`, or the key would be `KEY_NO_EASE`. `--no-rescale` is `MOTION_RESCALE_REFUSED`. `comp.duration(x)` touches the bound comp only, and reports `COMP_CUT` with the layers it cut.
+**P2-31. Comp timing.** Ruling: `comp.fps(n)` with the same rate is a no-op. Otherwise every comp's keys, in and out points and markers rescale. Before an `ae` block is dropped (3.2), its handles are derived with `aeToHandles`, or the key would be `KEY_NO_EASE`. `--no-rescale` is `MOTION_RESCALE_REFUSED`. `comp.duration(x)` touches the bound comp only (when it lengthens, L-15 replaces this), and reports `COMP_CUT` with the layers it cut.
 
 **P2-32. One code, two meanings.** `MOTION_IMPORT_REJECTED` is Figma Motion at stage `import`, and 7.1 reuses it for scripts. Ruling: keep the spec's code, add stage `motion` to its row, and say both meanings.
 
@@ -237,7 +237,7 @@ Keys on animator properties are unmeasured: p06 proved they can be added, not ke
 
 **P2-36. `space: 'comp'`.** Ruling: `fromComp` at frame 0; any animated ancestor is `MOTION_ANIMATED_ANCESTOR`. Unlike `parentTo` this is the spec's hard error, since the target would mean a different place at every frame.
 
-**Rulings of the live stage (2026-10-31).** Measured on AE 26.5 by p16 to p25, `probes/ae-26.5-macos/REPORT.md` sections 15 and 16. These win over the P2 rulings they name.
+**Rulings of the live stage (2026-10-31).** L-1 to L-9 measured on AE 26.5 by p16 to p25; L-10 and L-11 are decisions the live frames forced, `probes/ae-26.5-macos/REPORT.md` sections 15 and 16. These win over the P2 rulings they name.
 
 **L-1. The bit tier on a speed or an influence is equality of doubles, and the channel carries them whole.** P2-3 and `eq15` are replaced for these two fields. Measured: AE stores doubles (120 values on 6 properties at 3 rates), the exporter's `String(number)` stops at 15 digits and so does every native formatter (`toPrecision(17)` prints `0.33333333333333000`), so nothing short of arithmetic prints them. `AEB.exact` marks them, `AEB.exactText` writes 17 significant digits from the bits (64 of 64 against Node on 26.5). No tolerance: `eqAeNumber` is `a === b || a === b * 0.01 * 100`, the second term being the one thing AE does to them, keeping an influence or a percent property's speed as a fraction, which moves 19 of 120 influences and 20 of 120 Scale speeds by one ulp and is reproduced count for count by that expression. A mutation of one ulp the trip does not explain fails (`test/motion/check.test.ts`). The handle tier 1e-3 is untouched.
 
@@ -262,11 +262,39 @@ Keys on animator properties are unmeasured: p06 proved they can be added, not ke
 
 The fake models both, measured row for row (`test/fake-ae/es-number.test.ts`). Neither failure could reach the fake before, because V8 is correctly rounded and its `Number` is the identity.
 
+**L-10. `parentTo` rebases at the frame the chains land on, replacing P2-17's frame 0.** An entrance is judged by where it lands. Rebased at frame 0, the section 7 example's items took Card's 40 px offset for the whole comp: `aeb ls` put Item 1 at comp 200,424 against the design's 200,384, and from frame 20 Item 4 hung 20 px under the card (548..588 against a card ending at 568), though every number was as P2-17 said. Ruling: `parentTo(h, { at? })`. The default is the last key frame of any animated transform in the old or the new parent chain, read as the chains stand at that line of the script, clamped to `[0, durationFrames]`; an explicit `at` takes a frame or a time string and is clamped the same way. `{ at: 0 }` is the old rule, for an exit, whose judge is where it starts. The rest of P2-17 stands: a translation goes on the static position or every position key, a static transform recomposes through `decompose`, keyed position, rotation or scale under a turn or a scale is `PARENT_REBASE_KEYED`. `PARENT_REBASE_ANIMATED` stays a warn and states the frame and how far in px the layer sits at frame 0 from where the old chain held it, and, when `at` is not the landing frame, how far it sits from the old chain there. The chain moved 40 px, so the example's rows read 40 px. This is a decision, not a measurement: AE has no part in it, and the items keep following only their new parent.
+
+**L-11. When only a plate's centroid fails, the plate is read again without what is drawn above it.** No gate number moved: `GEOMETRY_GATES` stands at centroid 0.5 and edge 1 comp px, and the pixel scores, the edge gate and the span gate read as they did. What changed is what the centroid gate means: it stops holding a shape leaf to ink that belongs to the layers on top of it. Measured on the real AE frames of `handoff/motion-example-03` against the preview: `Header bar` (`fig:12:11`, 400 x 64) failed `ink centroid moved` on 8 of 14 frames, 0.609 to 2.796 px, with its edges at 0 (one edge at 1 on frame 24) and its picture right. On frame 12 it read 2.796, 0.524 px with the glyphs masked, which `shapeIgnore` already did, 2.796, 0.524 with the text's rect masked, -3.159, -0.947 with Menu's rect masked, and 0, 0 with the glyphs and Menu's rect masked together; frames 0 and 20 read the same way. The cause is the plate's shape: the bar is cut by the frame on three sides, so `ringColor` reads the bar's own colour as the colour around it, the plate has no ink of its own, and the centroid weighs Menu, the text and the two rows of backdrop under the bar. AE's and the preview's anti-aliasing on those layers is all it measures. Ruling: `leafGeometry` takes `above`, and when the edges and the span pass and only the centroid fails, it reads the leaf again with `above` masked: `ignore`, the text leaves' glyph pixels, all the ink the text leaves own in either image (coverage over `TEXT_FLOOR`, since a fading text stays under `TEXT_CORE` and frame 24 failed on the core mask, where Home is at about 20 percent), and the rects of the shape leaves above it that have a verdict. It passes only if that reading passes with all four edges at exactly 0. The first reading stays in the row and the note gives both. A leaf with no verdict, ungated or unmeasured, masks nothing, because only a leaf that was judged can answer for its rect. So `opts.leaves` running top of the stack first is now load-bearing; `compareRects` has always built it that way.
+
+This masks shape leaves' rects, which goes further than "the text's own pixels": the mask applies to this second reading only, never to a pixel score, and what sits under an icon is the icon's own gate (a defect there fails the icon and the compare, `src/render/compare-gates.test.ts`). The hole check, on real frames: `fig:12:11` moved in the IR by y+1, y+3, x+1, x+3 and x-3 still exits 1 on all five, the bar failing on each of frames 0, 12 and 20 (`work/parity/notes.md`, `mut.mjs`). A moved plate does not always show in its edges: on frame 20 the bar has nearly faded and they read 0 anyway, and the second reading's centroid is what holds it (x+1 reads -1.072 px). Six tests in `src/render/compare-gates.test.ts` hold the passing case, a moved plate, a defect outside the icon, a defect under it, a leaf out of order or ungated, and a fading text. With this and the kerning of section 21 item 49, `aeb verify --against ae` on that bundle exits 0 on 14 of 14 frames on the default backend. `ringColor` is unchanged: reading the ring only outside the leaf's rect would make such a plate measurable at all, and it would move other verdicts, so it wants its own look.
+
 The exporter writes only added animator properties: `ADBE Text Animator Properties` lists all 103 from the start and `canSetExpression` is the one attribute that tells (p17). Tracking Amount is px added between characters at any size, as P2-25 says (p17: 100 px a gap at sizes 100 and 50), so `animatorReach` stands. Keys on a shifted or stretched layer read composition time (p17), so the open P12 item of `45-layer` is closed and the runtime's order stands.
+
+**Rulings of the review of the combined tree (2026-10-31).** Five reviews of the working tree, none of which launched After Effects, so L-12 to L-19 and L-21 are decisions on what the scripts and the IR do. L-20 rests on the live exports already on disk. These win over the P2 rulings they name.
+
+**L-12. A morph is judged by where it lands, so `pathSpace` reads the two layers' own transforms at `at + dur`.** 7.4 step 1 says a morph ends where the target sits, and `MOTION_ANIMATED_ANCESTOR` covers the ancestors only, so the layer's own keys were sampled at frame 0: Menu with position and scale keys landing on its design values at frame 10 ended 144, 338 px from where the same morph lands on a static Menu, ok with no code. An entrance plus a morph on one icon is the ordinary case, so refusing it was the wrong way out. Both layers are read as they stand at that line of the script, as L-10 reads a chain. One keyed further down warns `MORPH_LANDING_MOVED` with the distance; `{ inPlace: true }` asked to stay where it stands, so it says nothing. An animated ancestor stays the spec's error.
+
+**L-13. `ease.ae` repeats to every dimension that moves.** P2-10's "repeated to the track's arity" stands, with three exceptions, all of which keep the block and the preview telling the same story. A dimension that does not move takes speed 0 and `EASE_AE_FLAT_DIMENSION` (warn): Scale `[100, 100]` to `[100, 150]` with `ease.ae(0, 33, 300, 50)` wrote 300 on x, which asks AE to leave 100 and come back, while `commonHandles` holds x, and the gate compared the block with itself. The zero speed is measured (the matrix's Zero-delta dimension row); what AE does with a typed speed on a flat dimension never was, and now nothing asks. No warn on Scale's third element, which the IR does not hold. A flipped axis of a scale handle multiplies the speed by its sign, since 7.2 makes those values magnitudes: at scale -100, `[50, 50]` to `[100, 100]` ran x backwards through -16.32 before -100. A negative speed is 0 on COLOR and SHAPE with `EASE_HANDLE_CLAMPED`, as on spatial, because L-3 measured it and the literal path skipped the bake that protected them: the block held -120, and the gate failed at the AE run.
+
+**L-14. A fade reaches the background-blur plate, and `duplicate` carries it.** 7.2's fan-out was narrowed in `opacityTarget` and `duplicateLayer` with no ruling, and a container fanned out to nothing. The plate stays outside an isolation precomp (`src/plan/apply.ts`), so on the committed UI Card script Glass Chip faded in while its plate stayed at 100, blurring a chip-shaped patch of the banner before the chip existed. Opacity keys now go to the plate on a primary and on a container. Unmeasured: the plate's keys are plain layer opacity and pass the gate like any other, and that AE fades an adjustment layer's result by it is how AE documents it, not a reading of 26.5. No preview shows it (`adjustment-layer` row).
+
+**L-15. A longer comp takes what it nests along, replacing "the bound comp only" of P2-31.** Both fixtures import at 60 frames, so `comp.duration('3s')` left every nested comp ending at 60 and everything inside a precomp blank from frame 60 to 89, with every command reporting ok: Feature Grid lost all four tiles. The way out was one more script per nested comp, 12 for Feature Grid and 13 for UI Card. Ruling: a precomp layer with no time remap and no stretch that ran to the old end, over a comp that ended there too, takes that comp along with its layers and work area, all the way down (`COMP_NESTED_LENGTHENED`, info). A time remap chooses its own frames, and a comp that ended elsewhere was cut that way on purpose; `PRECOMP_RUNS_OUT` (warn, lint) names a layer that outruns its comp. A shorter comp still touches the bound comp alone, because nothing shows past its end.
+
+**L-16. An option object is as strict as an API object.** 7.2's reason, that a misspelt name must not pass in silence, did not reach them: `keys(..., { easing: ... })` wrote a straight line and `spring({ frmo: ... })` sprang from the wrong value, exit 0. Every verb checks its options against what it reads, with the closest name. `from().to()` refuses `space`, which it silently ignored: Item 1 landed 40,364 away from the comp point asked for, and converting only the target would leave the start in the other space. `every` and `smooth` work on `keys`, `to`, `from().to` and `spring`, as 7.2 and 7.3 say, and reach what that verb baked, nothing else; on a verb that baked nothing they warn `MOTION_EASE_IGNORED`. `.spring()` then `.bake()` gives the same keys, though `.bake()` also bakes the track's other segments.
+
+**L-17. `spring`'s `from` defaults to the value at `at`, sampled through the keys.** 7.3 said the last key at or before `at`, and P2-5's `rest` already meant this: on a track keyed 0 to 100 over frames 0 to 20, a spring at frame 10 starts at 50, where the layer is, and 7.3's reading would jump it to 0.
+
+**L-18. A rebase and a rescale are not key writes.** 7.2's `HUMAN_TRACK` guards a verb that replaces what an animator made. `parentTo` moves every key by one offset and `comp.fps` retimes them, and the picture and the ease stay, so neither takes `force` and `owner` stays. Only a document with human owners reaches this, which is Phase 3.
+
+**L-19. What the gate never looked at fails it.** A gate that did not run never reads as passed, and four holes let it: (1) `interpIn`, `interpOut` and every speed are judged against `expected.export.json`, which the same compile wrote, so a compile that lost an ease agreed with itself: with `segment()` losing its handles the matrix cells passed, handle tier 0. A segment whose IR handles are not diagonal and whose build is not BEZIER on both sides fails, unless it holds. (2) A keyed comp the export never reaches, and an `extra` tree, went to `skipped` and read 'every ease round-tripped': they are `uncompared` now, `EASE_TRACK_UNCOMPARED`, and fail. (3) A raw effect's param is compared by its own matchNames, which the API can key. (4) A leaf AE holds keys on and the build keyed nowhere fails, field `unbuilt keys`. And an export with no `buildId`, which an unmarked comp gives, is `BUILD_ID_MISMATCH`, because the check only ran when the id was there. On this tree `aeb motion verify` on `handoff/ease-matrix-04` and `handoff/motion-example-02` still reads 389 tracks, 3,500 keys, 47,358 comparisons, 0 failures, 83 skipped and 18, 169, 2,922, 0, 1: no tier moved, and nothing live was compared differently.
+
+**L-20. The percent trip stays on every speed, which widens L-1.** L-1 limited the second term of `eqAeNumber` to an influence or a percent property's speed, and the code never did. Asked to narrow it, the live export said no: on `handoff/ease-matrix-04`, 2 of 22 BEZIER speeds on `ADBE Anchor Point` equal the IR only through `x * 0.01 * 100`, along with 2 of 54 on `ADBE Opacity` and 5 of 90 on `ADBE Scale`. Anchor Point is no percent property, so that term would fail a correct build. `ADBE Text Scale 3D`, a percent property, reads it 0 times in 84, so the unit is not what decides. 12 of the 15 properties keyed there read 0, and nothing here says which others could. The cost of keeping it is one value per number that a one-ulp error would have to land on.
+
+**L-21. `aeb motion unbake` has a way back.** P2-24's `bake` had no caller, so a user who unbaked and built shipped a spring as its two end keys and a straight line, with nothing said. `aeb motion bake` is new, `aeb motion run` bakes what an unbake left on its way out and the script did not touch, and a track that reaches a build unbaked warns `TRACK_UNBAKED`.
 
 ## 3. Interfaces
 
-The code is the contract. `src/ir/types.ts` holds what a script sees; `src/motion/types.ts` holds what the modules pass each other. Additive edits made there: `SourceInfo` motion `from`, `FromChain`, `ColorValue`, `PennerName`, `Ease` kind `penner`, `gradient(n).colors`, `LayerHandle.isolate`. Schemas are regenerated.
+The code is the contract. `src/ir/types.ts` holds what a script sees; `src/motion/types.ts` holds what the modules pass each other. Additive edits made there: `SourceInfo` motion `from`, `FromChain`, `ColorValue`, `PennerName`, `Ease` kind `penner`, `gradient(n).colors`, `LayerHandle.isolate`, `parentTo`'s `{ at }` (L-10), `morphTo`'s `inPlace`. Schemas are regenerated.
 
 | File | Exports | Status |
 |---|---|---|
@@ -275,21 +303,23 @@ The code is the contract. `src/ir/types.ts` holds what a script sees; `src/motio
 | `src/motion/penner.ts` | `PENNER_CUBIC`, `PENNER_BAKED`, `PENNER_OVERSHOOT`, `PENNER_NAMES` | complete |
 | `src/ae/track-info.ts` | `trackInfoOf(pointer, layer)` | complete |
 | `src/motion/public.ts`, `index.ts` | what `aeb/motion` and the module export | complete |
-| `src/motion/ease.ts` | `ease` (complete), `resolveEase`, `pennerValue` | skeleton |
-| `src/motion/spring.ts` | `spring` (complete), `spring.bounce`, `spring.figma` | skeleton |
-| `src/motion/keys.ts` | `keysFromList`, `insertSegment`, `insertKey`, `insertHold`, `valueAt`, `springTrack`, `bakeTrack` | skeleton |
-| `src/motion/morph.ts` | `morphPaths` | skeleton |
-| `src/motion/bake.ts` | `bake`, `unbake` | skeleton |
-| `src/motion/compile.ts` | `compileKeys` (complete), `bakeOvershoot` | skeleton |
-| `src/motion/finish.ts` | `finishMotion` | skeleton |
-| `src/motion/api.ts` | `motion` (complete), `createApi` | skeleton |
-| `src/motion/run.ts` | `runScript` | skeleton |
-| `src/motion/loader.ts` | `loadScript`, `LoadedScript` | skeleton |
-| `src/motion/helpers.ts` | `bindHelpers`, `MotionHelpers` | skeleton |
-| `src/motion/selectors.ts` | `select`, `selectorPath` | skeleton |
-| `src/motion/ls.ts` | `ls` | skeleton |
-| `src/motion/layers.ts` | `compHandle`, `motionLayerId`, `reparent` | skeleton |
-| `src/motion/check.ts` | `eq15`, `channelPrecision`, `clampHandle` (complete), `checkEases` | skeleton |
+| `src/motion/ease.ts` | `ease` (complete), `resolveEase`, `pennerValue` | skeleton at base |
+| `src/motion/spring.ts` | `spring` (complete), `spring.bounce`, `spring.figma` | skeleton at base |
+| `src/motion/keys.ts` | `keysFromList`, `insertSegment`, `insertKey`, `insertHold`, `valueAt`, `springTrack`, `bakeTrack` | skeleton at base |
+| `src/motion/morph.ts` | `morphPaths` | skeleton at base |
+| `src/motion/bake.ts` | `bake`, `unbake` | skeleton at base |
+| `src/motion/compile.ts` | `compileKeys` (complete), `bakeOvershoot` | skeleton at base |
+| `src/motion/finish.ts` | `finishMotion` | skeleton at base |
+| `src/motion/api.ts` | `motion` (complete), `createApi` | skeleton at base |
+| `src/motion/run.ts` | `runScript` | skeleton at base |
+| `src/motion/loader.ts` | `loadScript`, `LoadedScript` | skeleton at base |
+| `src/motion/helpers.ts` | `bindHelpers`, `MotionHelpers` | skeleton at base |
+| `src/motion/selectors.ts` | `select`, `selectorPath` | skeleton at base |
+| `src/motion/ls.ts` | `ls` | skeleton at base |
+| `src/motion/layers.ts` | `compHandle`, `motionLayerId`, `reparent` | skeleton at base |
+| `src/motion/check.ts` | `eq15`, `channelPrecision`, `clampHandle` (complete), `checkEases` | skeleton at base |
+
+The Status column is the state at the base commit, kept as the record of what each module started from; every row is built.
 
 ### New exports outside `src/motion`
 
@@ -379,12 +409,14 @@ For every keyed track in `snapshot.doc`, by layer token and `toMatchPath(qualify
 | `v` | `expected` | 11.3: scalars 1e-3 x max(1, abs), colors 1/255, paths 1e-3 per vertex, text exact | readback |
 | `interpIn`, `interpOut` | `expected` | equal strings | exact |
 | ease list length | property arity (1, 2 or 3) | equal | exact |
-| speed and influence on a BEZIER side, every entry | `expected` `ae`; speed 0 past an end key (L-5) | `eqAeNumber`: equal doubles, or the percent trip (L-1) | **bit** |
+| speed and influence on a BEZIER side, every entry | `expected` `ae`; speed 0 past an end key (L-5) | `eqAeNumber`: equal doubles, or the percent trip (L-1, L-20) | **bit** |
 | speed and influence on a LINEAR or HOLD side | `expected` `ae` | 1e-3 x max(1, abs): AE derives these, nobody wrote them; a speed also gets `derivedNoise` (L-4) | readback |
 | `tanIn`, `tanOut` | `expected` `ae` | `eqTangent`: equal as float32 (L-2) | bit |
 | `temporalContinuous`, `temporalAutoBezier`, `spatialContinuous`, `spatialAutoBezier`, `roving` | `expected`, only flags the block names | equal | exact |
 | Handles, each BEZIER segment, each dimension | `clampHandle(IR handle)` against `aeToHandles` of the exported pair | absolute 1e-3 on x and y | **handle** |
 | `hold: true` | IR | `interpOut` is `HOLD` | exact |
+
+A keyed track none of whose keys could be looked at is not a skip: it is listed in `uncompared` and fails the gate (L-19), which is a comp the export never reaches or an `extra` tree. A raw effect's param is compared by its own matchNames. A segment whose IR handles are not diagonal and whose build is not BEZIER on both sides, unless it holds, fails with field `handle`, since `expected` comes from the same compile and only the IR can tell. A leaf AE holds keys on and the build keyed nowhere fails with field `unbuilt keys`.
 
 Skipped, each row listed in `skipped` with its reason: the handle compare on a zero-delta dimension, on a key with no handles (an authored `ae` key, whose tier is `bit`), and on a diagonal handle (compared as LINEAR); `t` and eases on a roving key (AE assigns both, checked against `run.json.layers[token].rovingTimes` when a run is given); a LINEAR side facing a roving key (L-6); all eases on TEXT_DOCUMENT.
 
@@ -450,7 +482,7 @@ node --experimental-strip-types --no-warnings test/fixtures/ir/build-motion-exam
 | `Fab` | `fig:12:40` | ellipse, center [348, 748] |
 | `Menu` | `fig:12:20` | one contour, 12 vertices, position [28, 32], anchor [12, 9] |
 | `Close` | `fig:12:21` | one contour, 8 vertices, same winding, same center, hidden |
-| `Spinner:precomp` | `fig:12:60` | component precomp, nested comp `Spinner` with 2 layers |
+| `Spinner:precomp` | `fig:12:60` | component precomp, nested comp `Spinner` with 2 layers. `Spinner dot` pivots on the ring's center and turns 0 to 360 over nested frames 0 to 30 (`keySpinnerDot`), the range the example's remap plays, so inOutSine shows on a frame: half a turn at comp frame 30. The only keyed track of the scene |
 | `Header` | `fig:12:10`, `▽ Header` guide | `Header bar`, `Header title` |
 
 `test/motion/example.ts` is section 7 verbatim and `example.js` is the same bytes. `test/motion/fixture.test.ts` pins all of this.

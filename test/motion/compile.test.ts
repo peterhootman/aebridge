@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { trackInfoOf } from '../../src/ae/track-info.ts';
 import type { AeEase, AeirProject, Animated, BezierPath, Effect, Keyframe, Layer, ReportItem, ShapeGroup, ShapeItem, ShapeLayer, TextLayer, Vec2 } from '../../src/ir/types.ts';
-import { walkTracks } from '../../src/shared/compile.ts';
+import { curvesLost, walkTracks } from '../../src/shared/compile.ts';
 import { DEFAULT_INFLUENCE } from '../../src/shared/ease.ts';
 import { comp, fill, group, layerBase, project, rect, shapeLayer, textDoc, textLayer } from '../../src/shared/test-helpers.ts';
 import { bakeOvershoot, compileKeys } from '../../src/motion/compile.ts';
@@ -231,4 +231,33 @@ test('compileKeys: the arity of the build\'s table, COLOR at 255 x the norm, SHA
 
 test('layerBase is what the rows above stand on: a default layer has no keys to bake', () => {
   assert.equal(JSON.stringify(bakeOvershoot(project([comp('c', [{ ...layerBase('n'), kind: 'null' }])]), { noSeparate: true }).comps[0]?.layers[0]?.transform.position), '{"k":[0,0]}');
+});
+
+test('a Position with tangents never separates: tangents cannot live on OneD, so the overshoot bakes and the curve stays (P2-8)', () => {
+  const layer = shapeLayer('curved', []);
+  const c = ctx('/transform/position', layer);
+  const base = keysFromList<Vec2>([{ t: 0, v: [0, 0] }, { t: 30, v: [100, 0], ease: ease.outBack }, { t: 60, v: [200, 0] }], undefined, c) as { keys: Keyframe<Vec2>[] };
+  (base.keys[0] as Keyframe<Vec2>).to = [50, 40];
+  (base.keys[1] as Keyframe<Vec2>).ti = [-50, 40];
+  layer.transform.position = base as Animated<Vec2>;
+  const report: ReportItem[] = [];
+  const out = compileKeys(bakeOvershoot(doc(layer), { noSeparate: false, report }));
+  const pos = (out.comps[0] as { layers: Layer[] }).layers[0]?.transform.position as { keys: Keyframe<Vec2>[]; baked?: { kind: string } };
+  assert.equal('separated' in pos, false);
+  assert.equal(pos.baked?.kind, 'overshoot');
+  assert.deepEqual(pos.keys[0]?.to, [50, 40], 'the curved segment keeps its tangents');
+  assert.ok(pos.keys.length > 3, 'the Back segment went dense');
+  assert.deepEqual(report.map((i) => i.code), ['EASE_BAKED']);
+
+  // straight from an import to a build there is no script to bake it: the compile separates, and says what that cost
+  const direct = doc(layer);
+  const lost = curvesLost(direct, compileKeys(direct));
+  assert.deepEqual(lost.map((l) => l.id), ['curved']);
+
+  // the same ease on a plain Position still separates: nothing is lost there
+  const plain = shapeLayer('plain', []);
+  plain.transform.position = backOver<Vec2>([0, 0], [100, 50], ctx('/transform/position', plain));
+  const sep = compileKeys(bakeOvershoot(doc(plain), { noSeparate: false }));
+  assert.equal('separated' in ((sep.comps[0] as { layers: Layer[] }).layers[0] as Layer).transform.position, true);
+  assert.deepEqual(curvesLost(doc(plain), sep), []);
 });

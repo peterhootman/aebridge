@@ -54,6 +54,28 @@ test('an unattended build and export create no window and lose no evidence', () 
   });
 });
 
+test('a long export shows a progress palette and takes it down; a short one, or an unattended one, never opens it', () => {
+  withBundle((dir) => {
+    const slow = runBundle(dir, { appVersion: '26.5', msPerCall: 20 });
+    const progress = slow.calls.windows.filter((w) => w.title === 'aebridge export');
+    assert.deepEqual(progress.map((w) => [w.run, w.type, w.shown, w.closed]), [['export', 'palette', true, true]]);
+    assert.deepEqual(slow.calls.violations, []);
+    const quick = runBundle(dir, { appVersion: '26.5' });
+    assert.deepEqual(quick.calls.windows.filter((w) => w.title === 'aebridge export'), []);
+    const unattended = runBundle(dir, { appVersion: '26.5', unattended: true, msPerCall: 20 });
+    assert.deepEqual(unattended.calls.windows, []);
+  });
+});
+
+test('an export whose read and write are quick and whose folder channel is slow still shows the palette: the channel is most of a long export', () => {
+  withBundle((dir) => {
+    const r = runBundle(dir, { appVersion: '26.5', msPerFolder: 100 });
+    assert.ok((r.export.timing?.walkMs ?? 9999) + (r.export.timing?.stringifyMs ?? 9999) < 2000, 'under the bar until the channel starts');
+    assert.deepEqual(r.calls.windows.filter((w) => w.title === 'aebridge export').map((w) => [w.shown, w.closed]), [[true, true]]);
+    assert.deepEqual(runBundle(dir, { appVersion: '26.5', unattended: true, msPerFolder: 100 }).calls.windows, []);
+  });
+});
+
 test('an unattended run that leaves a window open fails, whatever else went right', () => {
   withBundle((dir) => {
     appendFileSync(findEntry(dir), "\nvar leaked = new Window('palette', 'left behind');\nleaked.show();\n");

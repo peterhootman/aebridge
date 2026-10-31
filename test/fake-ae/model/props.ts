@@ -43,7 +43,7 @@ const ADD_RULES: Record<string, (r: MatchRow) => boolean> = {
   'ADBE Text Animators': (r) => r.mn === 'ADBE Text Animator',
   'ADBE Text Selectors': (r) => r.container === 'selectors',
   // all 103 exist from the start (ANIMATOR_PROPS); addProperty un-hides one. Tracking Type comes with Tracking Amount (measured p06)
-  'ADBE Text Animator Properties': (r) => r.container === 'animatorProp' && r.mn !== 'ADBE Text Tracking Type',
+  'ADBE Text Animator Properties': (r) => r.container === 'animatorProp' && r.mn !== 'ADBE Text Track Type',
   // the seven Dashes children always exist but stay hidden until addProperty names them (measured p12)
   'ADBE Vector Stroke Dashes': (r) => r.container === 'dashes',
 };
@@ -375,8 +375,6 @@ function defaultFor(owner: Owner, row: MatchRow, pvt: Pvt): unknown {
       return 120;
     case 'ADBE Global Altitude2':
       return 30;
-    case 'ADBE Text Tracking Type':
-      return 1;
     default:
   }
   if (pvt === 'SHAPE') return new ShapeApi(owner._host);

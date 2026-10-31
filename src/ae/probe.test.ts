@@ -21,7 +21,7 @@ function tmp(): string {
 }
 
 function okRun(script: string): RunResult {
-  return { exit: 0, ms: 5, path: 'applescript', script, stdout: '', stderr: '', signal: null, warnings: [], status: null, app: { by: 'bundle-id', name: null } };
+  return { exit: 0, ms: 5, launchedAt: 0, path: 'applescript', script, stdout: '', stderr: '', signal: null, warnings: [], status: null, app: { by: 'bundle-id', name: null } };
 }
 
 /** Where the staged evidence.jsx tells AE to save: the PROBE.outDir literal, decoded. */
@@ -170,7 +170,7 @@ test('ingest --dry-run confirms the committed tables without touching them and w
   assert.equal(report.matchnames.checked, 364);
   assert.equal(report.matchnames.counts.contradicted, 0);
   assert.ok(report.matchnames.counts.confirmed >= 350);
-  assert.deepEqual(report.matchnames.notConfirmed.filter((c) => c.status === 'unconfirmed').map((c) => c.mn).sort(), ['ADBE Text Animator', 'ADBE Text Properties', 'ADBE Text Tracking Type']);
+  assert.deepEqual(report.matchnames.notConfirmed.filter((c) => c.status === 'unconfirmed').map((c) => c.mn).sort(), ['ADBE Text Animator', 'ADBE Text Properties']);
   assert.equal(items[0]?.code, 'PROBE_INGEST');
   assert.deepEqual(items.filter((i) => i.code === 'PROBE_ROW_CONTRADICTED').map((i) => i.at), ['gradients.applyPresetMs@26.5-mac']);
   assert.ok(Object.keys(CALIBRATION_CHECKS).length >= 52);

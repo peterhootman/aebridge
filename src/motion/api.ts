@@ -4,7 +4,7 @@ import type {
 } from '../ir/types.ts';
 import { bounds } from '../shared/index.ts';
 import { boundOf, layerHandle, type Bound } from './handles/layer.ts';
-import { invalid, show } from './handles/values.ts';
+import { checkOptions, invalid, show } from './handles/values.ts';
 import { MotionError, motionItem } from './errors.ts';
 import { toFrames } from './helpers.ts';
 import { compHandle } from './layers.ts';
@@ -72,6 +72,7 @@ function layerSet(state: MotionState, bound: Bound[]): LayerSet {
 /** The MotionApi bound to one run's state. */
 export function createApi(state: MotionState): MotionApi {
   const options = (opts: { within?: LayerHandle } | undefined): SelectOptions => {
+    checkOptions(opts, ['within'], 'sel() and selAll()');
     const out: SelectOptions = { comp: state.comp };
     if (opts?.within !== undefined) out.within = boundOf(opts.within, 'within').layer;
     return out;

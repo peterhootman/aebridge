@@ -7,6 +7,7 @@ import path from 'node:path';
 import { BuildError, buildAe, bundleName, type BuildOptions } from '../build/index.ts';
 import type { AeirProject, ReportItem } from '../ir/index.ts';
 import { applyPlan, planIsolation } from '../plan/index.ts';
+import { holdsKeys } from '../shared/compile.ts';
 import { type CommandContext, type CommandResult, flag, readJson, resolvePath, str } from './context.ts';
 import { CLI_CODES, CliError, item } from './report.ts';
 import { assetRootFor, frameList } from './files.ts';
@@ -99,6 +100,7 @@ export function runBuildAe(ctx: CommandContext): CommandResult {
       `entry ${rel(result.entry)}`,
       `snapshot ${rel(result.snapshot)}`,
       `next: run ${rel(result.entry)} in After Effects (File > Scripts > Run Script File) or aeb ae run ${rel(result.dir)}, then aeb evidence ingest ${rel(result.dir)}`,
+      ...(holdsKeys(doc) ? [`then the ease gate: aeb ae run ${rel(path.join(result.dir, 'aeb-export.jsx'))}, then aeb motion verify ${rel(result.dir)}`] : []),
     ].join('\n');
     return { items: result.report, payload: result, text, reportDir: result.dir };
   } catch (err) {

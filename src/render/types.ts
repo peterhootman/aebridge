@@ -155,6 +155,7 @@ export interface CompareOptions {
    * justification, 0 left, 1 right, 2 centre, 3 justified) let the D1 bbox gate allow that predicted width on the edge away
    * from the justification point and the shift gate half of it in that direction, and nothing else (decision R3, 12.7).
    * `gateNote` says why a leaf with `gate: false` is not gated when the reason is not a backend's (see motion-rects.ts).
+   * Leaves run top of the stack first: a shape leaf whose centroid alone fails is read again without the leaves before it.
    */
   leaves?: { id: string; rect: Rect; text: boolean; gate?: boolean; gateNote?: string; fills?: [number, number, number][]; fontDelta?: number; justify?: number; em?: number }[];
   /**

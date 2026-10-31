@@ -154,6 +154,20 @@ test('evidence ingest reports every runtime warning at a level its row lists', a
   assert.deepEqual(bad, []);
 });
 
+test('a code the motion API raises lists stage motion in its row', () => {
+  const rows = documented();
+  const bad: string[] = [];
+  const res = [new RegExp(`new MotionError\\(\\s*${CODE}`, 'g'), new RegExp(`\\bmotionItem\\(\\s*${LEVEL}\\s*,\\s*${CODE}`, 'g')];
+  for (const f of files('src/motion', /\.ts$/)) {
+    const text = readFileSync(f, 'utf8');
+    for (const re of res) for (const m of text.matchAll(re)) {
+      const code = m[1] as string;
+      if (!(rows.get(code)?.[1] ?? '').split(/,\s*/).some((s) => s.trim() === 'motion')) bad.push(`${code} (${path.relative(REPO, f)}): the row lists ${rows.get(code)?.[1]}`);
+    }
+  }
+  assert.deepEqual([...new Set(bad)], []);
+});
+
 test('no table row has an empty Level cell (later-phase codes live in the Reserved list)', () => {
   const empty = [...documented()].filter(([, cells]) => !cells[0]).map(([c]) => c);
   assert.deepEqual(empty, []);

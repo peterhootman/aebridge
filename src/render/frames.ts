@@ -125,10 +125,10 @@ export function renderManifest(stream: RenderStream, doc: LottieDoc, frames: num
 }
 
 /**
- * Comp frames to render, always including the first: `every` n-th, `fps` frames per second of comp time whatever the comp's
- * rate (the 10 fps of motion.gif), else `count` evenly over [ip, op) (default 16).
+ * Comp frames to render, always including the first: `every` n-th, and the last frame too with `last`, `fps` frames per second
+ * of comp time whatever the comp's rate (the 10 fps of motion.gif), else `count` evenly over [ip, op) (default 16).
  */
-export function sampleFrames(doc: Pick<LottieDoc, 'ip' | 'op'> & Partial<Pick<LottieDoc, 'fr'>>, opts: { count?: number; every?: number; fps?: number } = {}): number[] {
+export function sampleFrames(doc: Pick<LottieDoc, 'ip' | 'op'> & Partial<Pick<LottieDoc, 'fr'>>, opts: { count?: number; every?: number; fps?: number; last?: boolean } = {}): number[] {
   const total = Math.max(1, Math.round(doc.op - doc.ip));
   if (opts.fps && opts.fps > 0 && doc.fr && doc.fr > 0) {
     const out = new Set<number>();
@@ -142,6 +142,7 @@ export function sampleFrames(doc: Pick<LottieDoc, 'ip' | 'op'> & Partial<Pick<Lo
   if (opts.every && opts.every > 0) {
     const out: number[] = [];
     for (let f = 0; f < total; f += Math.round(opts.every)) out.push(f);
+    if (opts.last && out[out.length - 1] !== total - 1) out.push(total - 1);
     return out;
   }
   const n = Math.max(1, Math.min(total, Math.round(opts.count ?? 16)));

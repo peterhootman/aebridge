@@ -329,8 +329,8 @@ AEB.writeKeys = function (ctx, getProp, keys, info, pvtName, mn) {
     setOut[i] = AEB.easeList(ctx, ae.easeOut, arity, info, state);
     p.setTemporalEaseAtKey(k, setIn[i], setOut[i]);
     if (ae.temporalContinuous === true) {
-      // A new key reads false (p04), so true must be written. p04 set the flag on a BEZIER key and then an ease, and
-      // both held; whether the flag alone leaves unequal speeds is unmeasured, so the ease goes on again after it.
+      // A new key reads false (p04), so true must be written. The flag alone copies the in speed over the out speed (p16 g), so
+      // the ease goes on again after it, with the flag still true.
       p.setTemporalContinuousAtKey(k, true);
       p.setTemporalEaseAtKey(k, setIn[i], setOut[i]);
     } else if (ae.temporalContinuous === false) {

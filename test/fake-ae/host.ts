@@ -12,7 +12,7 @@ import { parse } from 'acorn';
 import { MATCHNAMES } from '../../src/ae/matchnames.ts';
 import { get as calibration } from '../../src/calibration.ts';
 import { ApiObject, READ_MEMBERS } from './api.ts';
-import { createRealm, toInner, toOuter, type Realm } from './realm.ts';
+import { createRealm, LONG_ARRAY, toInner, toOuter, type Realm } from './realm.ts';
 import { cloneGraph, serializeProject } from './save.ts';
 import { flatten, gate, instrument, mapLine, ScriptLoadError, type Flattened } from './script.ts';
 import { AeError, aeError, FakeAeError, type CallEntry, type CallLog, type FakeAeOptions, type FontSpec } from './types.ts';
@@ -32,6 +32,9 @@ import { CharacterRangeApi, DEFAULT_FONTS, FontObjectApi, FontRegistry, layoutTe
 import { ImportOptionsApi, KeyframeEaseApi, MarkerValueApi, ShapeApi } from './model/values.ts';
 
 const EPOCH = Date.UTC(2026, 9, 28, 12, 0, 0);
+// A guard against a script that never ends, not a claim about speed: node:vm's timeout is wall clock, so load stretches it, and the
+// matrix's 19 s ran past 120 s on this machine at a load of 400 to 800 with nothing wrong. A real endless loop still fails here.
+export const SCRIPT_GUARD_MS = 1_800_000;
 
 export interface ResolvedOptions {
   appVersion: string;
@@ -45,6 +48,7 @@ export interface ResolvedOptions {
   pathMap: Record<string, string>;
   timeoutMs: number;
   msPerCall: number;
+  msPerFolder: number;
   failOnViolation: boolean;
   confirm: boolean;
   outDir: string | null;
@@ -106,8 +110,9 @@ function resolveOptions(o: FakeAeOptions): ResolvedOptions {
     logReads: o.logReads ?? false,
     seed: o.seed ?? 20261028,
     pathMap: o.pathMap ?? {},
-    timeoutMs: o.timeoutMs ?? 120000,
+    timeoutMs: o.timeoutMs ?? SCRIPT_GUARD_MS,
     msPerCall: o.msPerCall ?? 0.05,
+    msPerFolder: o.msPerFolder ?? 0,
     failOnViolation: o.failOnViolation ?? true,
     confirm: o.confirm ?? true,
     outDir: o.outDir ?? null,
@@ -152,6 +157,7 @@ export class FakeAe {
   private readonly lineMaps = new Map<string, Flattened>();
   private readonly savedProjects = new Map<string, ProjectApi>();
   private readonly unmodeledSet = new Set<string>();
+  private readonly longArrayRuns = new Set<string>();
   private readonly scriptReads = new Set<string>();
   private readonly displayRoots: [string, string][];
   private readonly rng: () => number;
@@ -234,6 +240,16 @@ export class FakeAe {
   _trap(id: string, target: string, detail: string): void {
     this._log.traps[id] = (this._log.traps[id] ?? 0) + 1;
     this.entry({ kind: 'trap', target: this.displayText(target), member: id, value: this.displayText(detail), trap: id });
+  }
+  // Past LONG_ARRAY an element costs in proportion to the array's length and join in proportion to its square: fitted to p26 and p28
+  // (a push at 40,000 members 0.4 ms, 40,000 pushes 8 s, a join of 40,000 short strings 15 s). Billed to the virtual clock, so a
+  // run's timings show what the real one would, and a violation once a run, since no script of this repo may grow one.
+  _longArray(op: 'push' | 'join', n: number): void {
+    this._advance(op === 'push' ? n * 1e-5 : n * n * 9.4e-6);
+    if (this.longArrayRuns.has(this._runLabel)) return;
+    this.longArrayRuns.add(this._runLabel);
+    this._trap('long-array-quadratic', 'script', `${op} at ${n} members`);
+    this._violation('ARRAY_TOO_LONG', `${op} on an array of ${n} members; on AE 26.5 every operation past about ${LONG_ARRAY} members pays for all of them (p26, p28: 100,000 pushes took 66 s), so build text in a short string and flush it`, 'script');
   }
   _violation(code: string, detail: string, target?: string): void {
     const v: CallLog['violations'][number] = { code, detail: this.displayText(detail), run: this._runLabel };
@@ -538,7 +554,7 @@ export class FakeAe {
   }
 
   private makeRealm(label: string): Realm {
-    const realm = createRealm(`fake-ae:${label}`, () => EPOCH + this._now, this.rng, (stack) => this.lineOf(stack)?.line ?? null, (from, to) => this._trap('number-call-snaps', 'script', `Number(${from}) reads ${to}`));
+    const realm = createRealm(`fake-ae:${label}`, () => EPOCH + this._now, this.rng, (stack) => this.lineOf(stack)?.line ?? null, (from, to) => this._trap('number-call-snaps', 'script', `Number(${from}) reads ${to}`), (op, n) => this._longArray(op, n));
     this.realm = realm;
     this.ctorNames = new Map();
     this.installGlobals(realm);

@@ -307,13 +307,14 @@ AEB.calMeasured = function (ctx, name) {
 // shown unless AEB_MANIFEST.options.finalAlert is true: a modal alert would block `aeb ae run`, whose
 // osascript call cannot dismiss it (probes/ae-26.5-macos/REPORT.md, launcher requirements).
 //
-// AE's engine keeps globals between runs, and AE 26.5 held 35 empty transparent windows after about 18 bundle runs, in
-// the sizes of these two palettes, until it quit (2026-10-30), although each had been close()d: close() alone does not
-// release a palette. Why is unmeasured, so everything a script can do is done: every window sits in one AEB.ui slot,
-// AEB.dropWindow is the one way out of it (slot cleared, callback cleared, close), no window keeps a closure over ctx,
-// and $.gc() runs at the start of a run and after the progress palette goes. An unattended run (EVIDENCE/.unattended,
-// written by aeb ae run; 30-locate) creates no window at all, which holds whatever close() does: nobody is there to read
-// one, and the report text still reaches run.json and the folder channel.
+// The transparent windows AE 26.5 holds until it quits are its own, not these palettes: after unattended runs that opened
+// no palette it held 49 native `Save Project` and 18 native `Executing Script <file>...` windows, one per save and one per
+// script (2026-10-31, probes/ae-26.5-macos/REPORT.md section 17), and the channel's one save per part adds to the pile. No
+// script reaches those. AE's engine keeps globals between runs and whether close() alone releases a palette was never
+// measured, so a palette stays on a short lead: every window sits in one AEB.ui slot, AEB.dropWindow is the one way out of
+// it (slot cleared, callback cleared, close), no window keeps a closure over ctx, and $.gc() runs at the start of a run and
+// after the progress palette goes. An unattended run (EVIDENCE/.unattended, written by aeb ae run; 30-locate) creates no
+// window at all: nobody is there to read one, and the report text still reaches run.json and the folder channel.
 //
 // Non-fatal findings use scottlaren's record shape: { type, code, layerName, token, detail } pushed to
 // run.json.warnings through AEB.warn. Every code is a docs/report-codes.md code.
@@ -357,7 +358,7 @@ AEB.collectWindows = function () {
 // The start of a run: nothing an earlier run left stays up. That run's own slots always go; an unattended run also
 // clears the exporter's, because it must end with no window at all.
 AEB.logReset = function (ctx) {
-  var slots = ctx.unattended ? ['progress', 'report', 'exportReport'] : ['progress', 'report'], i;
+  var slots = ctx.unattended ? ['progress', 'report', 'exportProgress', 'exportReport'] : ['progress', 'report'], i;
   for (i = 0; i < slots.length; i++) {
     AEB.dropWindow(slots[i]);
   }
@@ -1175,11 +1176,10 @@ AEB.noteMarker = function (ctx, comp, fps, text) {
 // index, so it waits until the stack is final), then locks.
 // Identity (section 10.5): the first comment line is the token aeb:fig:... / aeb:cl:... / aeb:ae:...,
 // taken from the IR comment or made from the layer id; run.json.layers is keyed by it.
-// Timing (section 3.1): whether setValuesAtTimes takes layer or composition time on a layer with a non-zero
-// startTime is unmeasured (probe P12), so every key and layer marker is written while the layer still has
-// startTime 0 and stretch 100, at the layer time that lands on composition frame t once the layer is shifted:
-// (t - startTime) x 100 / stretch frames. setTiming then sets stretch, startTime, inPoint and outPoint, in that
-// order, after the keys exist; keys move with the layer, which is unambiguous either way.
+// Timing (section 3.1): setValuesAtTimes speaks composition time on a shifted, stretched layer (p17 closed probe P12). Every key
+// and layer marker is still written while the layer has startTime 0 and stretch 100, at the layer time that lands on composition
+// frame t once the layer is shifted: (t - startTime) x 100 / stretch frames. setTiming then sets stretch, startTime, inPoint and
+// outPoint, in that order, after the keys exist; keys move with the layer.
 // Locked layers cannot be changed, so `locked` is applied in a last pass per comp, after parenting and
 // mattes. Parenting uses setParentWithJump, which keeps the transform values: IR positions are already in
 // the parent's space (section 3.1).
@@ -2807,7 +2807,7 @@ AEB.textReadback = function (ctx, layer, L, info, anchor) {
 // are re-fetched by propertyIndex through a lazy locator after their addProperty (6.2). ADBE Text Animator Properties is a
 // named group that lists all 103 properties from the start, in AE's own order: addProperty only un-hides the one it names,
 // in any order, twice without complaint, and a held reference survives it (measured p16 f, p17 e_props). Until then
-// setValue on one throws the hidden-property error. Tracking Type is not addable, it arrives with Tracking Amount (p06).
+// setValue on one throws the hidden-property error. Tracking Type arrives with Tracking Amount (p06).
 // A selector writes its Advanced values first and Units before the triple: only the triple Units names is written, ADBE
 // Text Percent Start, End, Offset for units 1 and ADBE Text Index Start, End, Offset for units 2, the other one throwing the
 // hidden-property error (measured p16 f). A static value equal to the default p06 measured is left alone, so the
@@ -3476,8 +3476,8 @@ AEB.writeKeys = function (ctx, getProp, keys, info, pvtName, mn) {
     setOut[i] = AEB.easeList(ctx, ae.easeOut, arity, info, state);
     p.setTemporalEaseAtKey(k, setIn[i], setOut[i]);
     if (ae.temporalContinuous === true) {
-      // A new key reads false (p04), so true must be written. p04 set the flag on a BEZIER key and then an ease, and
-      // both held; whether the flag alone leaves unequal speeds is unmeasured, so the ease goes on again after it.
+      // A new key reads false (p04), so true must be written. The flag alone copies the in speed over the out speed (p16 g), so
+      // the ease goes on again after it, with the flag still true.
       p.setTemporalContinuousAtKey(k, true);
       p.setTemporalEaseAtKey(k, setIn[i], setOut[i]);
     } else if (ae.temporalContinuous === false) {

@@ -599,7 +599,7 @@ export interface TextPlacement {
 // 'ADBE Text Selector' (Percent or Index Start/End/Offset, 'ADBE Text Range Advanced' with Units, 'ADBE Text Range Type2', Mode,
 // Amount, Shape, Smoothness, Ease High/Low, Randomize Order, Random Seed), 'ADBE Text Animator Properties' > 'ADBE Text Opacity',
 // 'ADBE Text Position 3D' (ThreeD_SPATIAL), 'ADBE Text Scale 3D' (ThreeD), 'ADBE Text Rotation', 'ADBE Text Tracking Amount'
-// (Tracking Type is not addable; it arrives with Amount), 'ADBE Text Fill Color', 'ADBE Text Stroke Width',
+// (with 'ADBE Text Track Type', AE's sibling that nothing writes, p17), 'ADBE Text Fill Color', 'ADBE Text Stroke Width',
 // 'ADBE Text Line Spacing' (TwoD) }. The same ease-arity rule as layer properties applies (section 6.5).
 export interface TextAnimator {
   name: string;
@@ -707,6 +707,9 @@ export interface Origin {
     componentSetId?: string;
     // REST shape, Figma px; the AABB cross-check of 3.5 and bounds() read them
     absoluteBoundingBox?: { x: number; y: number; width: number; height: number } | null;
+    // set by parentTo through an animated chain: the layer now sits where that chain lands, so the Figma box no longer says where
+    // it belongs and lint reports AABB_UNCHECKED (L-10)
+    boxRebased?: true;
     // TEXT_REFLOW_RISK uses round(renderBounds.h / L)
     absoluteRenderBounds?: { x: number; y: number; width: number; height: number } | null;
     size?: { x: number; y: number }; // text only: the node's own size, Figma px; bounds() tells a turned node by it
@@ -1260,6 +1263,16 @@ export interface ExportDoc {
   scope: 'full' | 'delta';
   channel: 'file' | 'folders' | 'pages';
   comps: { id: string; name: string; settings: ExportSettings; markers: ExportMarker[]; layers: ExportLayer[] }[];
+  // where the export's time went, in milliseconds; absent on an export older than this field
+  timing?: ExportTiming;
+}
+
+export interface ExportTiming {
+  // epoch milliseconds at the top of the script; the mtime of the last saved file less this is what the human waited
+  startedAt: number;
+  walkMs: number;
+  stringifyMs: number;
+  slowLayer: { name: string; ms: number } | null;
 }
 
 // a marker as AE reports it: t and duration in seconds (keyTime and MarkerValue.duration), not the IR's frames; comp markers sit in
@@ -1395,7 +1408,8 @@ export interface LayerHandle {
   style(kind: string): Record<string, PropertyHandle<unknown>>;
   timeRemap: PropertyHandle<number>;
   marker(frame: number | string, name: string): void;
-  parentTo(h: LayerHandle | null): void;
+  /** Re-parents without moving the layer at one frame: by default where the chains land, `at` to choose (L-10). */
+  parentTo(h: LayerHandle | null, o?: { at?: number | string }): void;
   moveAbove(h: LayerHandle): void;
   moveBelow(h: LayerHandle): void;
   duplicate(name: string): LayerHandle;
@@ -1433,13 +1447,16 @@ export type ColorValue = RGB | string;
 export interface PathHandle extends PropertyHandle<BezierPath> {
   morphTo(
     target: PathHandle | BezierPath,
-    o: { at: number | string; dur: number | string; ease?: Ease; correspondence?: 'arclength' | 'index'; force?: boolean },
+    o: { at: number | string; dur: number | string; ease?: Ease; correspondence?: 'arclength' | 'index'; inPlace?: boolean; force?: boolean },
   ): void;
 }
 
 export interface KeyOpts {
   ease?: Ease;
   force?: boolean;
+  // the bake an ease that is no single cubic goes through (7.2, 7.3): every second frame, with auto-Bezier handles when smooth
+  every?: 1 | 2;
+  smooth?: boolean;
 }
 
 // The names of the easings.net table without the `ease` prefix (src/motion/penner.ts holds the numbers, ruling P2-7)
@@ -1469,6 +1486,8 @@ export interface SpringCall<T> {
   damping: number;
   velocity?: number;
   force?: boolean;
+  every?: 1 | 2;
+  smooth?: boolean;
 }
 
 // written by the runtime (6.8), emitted by the fake AE, parsed by ingestEvidence and fonts.doctor

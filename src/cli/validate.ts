@@ -100,7 +100,8 @@ export function runValidate(ctx: CommandContext): CommandResult {
     items,
     payload: items,
     text: lines.length > 0 ? lines.join('\n') : `${path.basename(file)}: valid`,
-    reportDir: path.dirname(file),
+    // read-only with no -o: every finding is on stdout above, and the IR's folder may be a committed one
+    reportDir: null,
     degraded,
   };
 }

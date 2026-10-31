@@ -69,6 +69,32 @@ test('aeb-stringify: 5000 levels of nesting without recursion, and the depth cap
   assert.throws(() => ae.run('AEB.stringify([[[[1]]]], 3)'), /AEB_STRINGIFY_DEPTH/);
 });
 
+test('aeb-stringify: the same text as JSON.stringify across its flush, and no array in it grows with the document', () => {
+  const { ae, b } = build();
+  ae.runFile(`${b.dir}/lib/aeb-stringify.jsx`);
+  const long = `${'q"\\'.repeat(3000)}\u00e9`;
+  const doc = { a: [1, -2.5, null, true, 'x'], long, keys: Array.from({ length: 3000 }, (_, i) => ({ t: i / 30, v: [i, i * 0.25], name: `key ${i}`, on: i % 2 === 0, empty: [], none: {} })) };
+  (ae as unknown as { run(s: string): unknown }).run(`var __d = ${JSON.stringify(doc).replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)}; 0`);
+  const text = ae.run(`(function () {
+    var P = Array.prototype, push = P.push, top = 0, out;
+    P.push = function () { var n = push.apply(this, arguments); if (n > top) { top = n; } return n; };
+    try { out = AEB.stringify(__d); } finally { P.push = push; }
+    return out + '#' + top;
+  }())`) as string;
+  const cut = text.lastIndexOf('#');
+  assert.ok(text.length > 100000);
+  assert.deepEqual(JSON.parse(text.slice(0, cut)), doc);
+  const plain = JSON.stringify(doc).replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  assert.equal(text.slice(0, cut), plain, 'byte for byte');
+  assert.ok(Number(text.slice(cut + 1)) <= 3000 / 5, `the longest array stringify pushed to held ${text.slice(cut + 1)} members`);
+});
+
+test('aeb-stringify: AEB.rawJson goes through as it is, inside arrays and objects', () => {
+  const { ae, b } = build();
+  ae.runFile(`${b.dir}/lib/aeb-stringify.jsx`);
+  assert.equal(ae.run(`AEB.stringify({ a: [AEB.rawJson('{"x":1}'), 2], b: AEB.rawJson('[3]') })`), '{"a":[{"x":1},2],"b":[3]}');
+});
+
 test('aeb-stringify: crc32 matches zlib', () => {
   const { ae, b } = build();
   ae.runFile(`${b.dir}/lib/aeb-stringify.jsx`);

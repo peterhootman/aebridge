@@ -34,6 +34,10 @@ test('the virtual clock and the seeded Math.random make runs reproducible; $.hir
   assert.notDeepEqual(snippet(src, { seed: 7 }).value, one);
 });
 
+test('a script that never ends fails on the guard: SCRIPT_TIMEOUT, not a hung test', () => {
+  assert.throws(() => snippet('while (true) {}', { timeoutMs: 50 }), (e: unknown) => (e as { code?: string }).code === 'SCRIPT_TIMEOUT');
+});
+
 test('#include resolves relative to the including file, then #includepath; $.fileName is the running script', () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'fake-ae-inc-'));
   try {

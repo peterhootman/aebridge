@@ -23,7 +23,7 @@ export type { DecodedPng } from './png.ts';
 // Launcher, probe runner and evidence ingest (Phase 0, ae owner). The section 4 contract is run, probe, readAep and
 // ingestEvidence; the rest are the pieces the CLI needs (busy check, gate, probe ingest, the evidence detail).
 export {
-  run, checkBusy, resolveEntry, defaultLockFile, appleScriptProgram, osascriptArgs, LaunchError,
+  run, checkBusy, clearLaunchLock, resolveEntry, defaultLockFile, appleScriptProgram, osascriptArgs, LaunchError,
   AE_BUNDLE_ID, DEFAULT_TIMEOUT_S,
 } from './launch.ts';
 export type { RunOptions, RunResult, RunPath, LaunchErrorCode, LaunchDeps, BusyState, LockInfo } from './launch.ts';

@@ -512,3 +512,39 @@ test('squircle regeneration: keys on the union of the frames, 16 vertices each, 
   assert.equal(zero.keys[0]?.v.v.length, 16, 'a size of 0 is a path too');
   assert.ok(zero.keys[0]?.v.v.every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1])));
 });
+
+test('ease.ae on a dimension that does not move writes speed 0 and says so: the preview holds it, and AE would be told to leave (L-13)', () => {
+  const report: ReportItem[] = [];
+  const t = keysFromList<Vec2>([{ t: 0, v: [100, 100], ease: ease.ae(0, 33, 300, 50) }, { t: 30, v: [100, 150] }], undefined, ctx(SCALE, report));
+  assert.ok(isKeyed(t));
+  assert.deepEqual(t.keys[0]?.ae?.easeOut, [{ speed: 0, influence: 50 }, { speed: 300, influence: 50 }, { speed: 0, influence: 50 }]);
+  assert.deepEqual(report.map((i) => [i.code, i.level]), [['EASE_AE_FLAT_DIMENSION', 'warn']], 'x only: the IR holds no z, so nobody typed a speed for it');
+  // a one-dimensional value that does not move: the same rule
+  const r2: ReportItem[] = [];
+  const flat = keysFromList([{ t: 0, v: 10, ease: ease.ae(100, 33, 100, 33) }, { t: 30, v: 10 }], undefined, ctx(ONE_D, r2));
+  assert.ok(isKeyed(flat));
+  assert.deepEqual(flat.keys[0]?.ae?.easeOut, [{ speed: 0, influence: 33 }]);
+  assert.deepEqual(flat.keys[1]?.ae?.easeIn, [{ speed: 0, influence: 33 }]);
+});
+
+test('ease.ae on a flipped Scale runs with the axis: the value is a magnitude, so its speed is too (7.2, L-13)', () => {
+  const t = keysFromList<Vec2>([{ t: 0, v: [-50, 50], ease: ease.ae(0, 50, 200, 50) }, { t: 30, v: [-100, 100] }], undefined, ctx(SCALE, [], { flip: [-1, 1] }));
+  assert.ok(isKeyed(t));
+  assert.deepEqual(t.keys[0]?.ae?.easeOut.slice(0, 2), [{ speed: -200, influence: 50 }, { speed: 200, influence: 50 }]);
+});
+
+test('a negative ease.ae speed is 0 on COLOR and SHAPE as on spatial, with the warning (L-3)', () => {
+  const square = (k: number): BezierPath => ({ closed: true, v: [[0, 0], [k, 0], [k, k], [0, k]], i: [[0, 0], [0, 0], [0, 0], [0, 0]], o: [[0, 0], [0, 0], [0, 0], [0, 0]] });
+  for (const [info, a, b] of [[COLOR, [0, 0, 0], [1, 1, 1]], [SHAPE, square(1), square(2)], [POSITION, [0, 0], [10, 10]]] as [TrackInfo, unknown, unknown][]) {
+    const report: ReportItem[] = [];
+    const t = keysFromList<unknown>([{ t: 0, v: a, ease: ease.ae(-10, 33, -120, 50) }, { t: 30, v: b }], undefined, ctx(info, report));
+    assert.ok(isKeyed(t));
+    assert.deepEqual(t.keys[0]?.ae?.easeOut, [{ speed: 0, influence: 50 }], info.kind);
+    assert.deepEqual(t.keys[1]?.ae?.easeIn, [{ speed: 0, influence: 33 }], info.kind);
+    assert.ok(report.every((i) => i.code === 'EASE_HANDLE_CLAMPED' && i.level === 'warn'));
+    assert.equal(report.length, 2, info.kind);
+  }
+  const kept = keysFromList([{ t: 0, v: 0, ease: ease.ae(-10, 33, -120, 50) }, { t: 30, v: 90 }], undefined, ctx(ONE_D));
+  assert.ok(isKeyed(kept));
+  assert.equal(kept.keys[0]?.ae?.easeOut[0]?.speed, -120, 'OneD keeps a negative speed (L-3)');
+});

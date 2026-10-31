@@ -23,8 +23,9 @@ const external = [
   'canvaskit-wasm', 'lottie-web',
 ];
 
-await build({
+const bundled = await build({
   entryPoints: [entry],
+  metafile: true,
   outfile: path.join(root, 'dist', 'aeb.cjs'),
   bundle: true,
   platform: 'node',
@@ -39,18 +40,40 @@ await build({
   logLevel: 'info',
 });
 
-// Third-party license roll-up for the bundled dependencies.
+// Third-party license roll-up: every package the bundle really holds, transitive ones too, which esbuild's metafile names. A
+// clone is the deliverable on a locked-down machine, so this file is what travels. A package that ships no license file (fontkit)
+// gets the terms its package.json declares, with its author, and never a pointer to npm, which that machine may not reach.
+const MIT_TERMS = `Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify,
+merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished
+to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE
+FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
+const packageDirs = new Set();
+for (const input of Object.keys(bundled.metafile.inputs)) {
+  const m = /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(input);
+  if (m) packageDirs.add(m[1]);
+}
 const parts = [];
-for (const name of Object.keys(pkg.dependencies ?? {})) {
-  const dir = path.join(root, 'node_modules', ...name.split('/'));
+for (const rel of [...packageDirs].sort()) {
+  const dir = path.join(root, rel);
   let text = '';
-  for (const f of ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'license', 'LICENSE-MIT', 'LICENCE']) {
+  for (const f of ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'license', 'LICENSE-MIT', 'LICENCE', 'LICENSE.markdown']) {
     const p = path.join(dir, f);
-    if (existsSync(p)) { text = readFileSync(p, 'utf8'); break; }
+    if (existsSync(p)) { text = readFileSync(p, 'utf8').replace(/\r\n?/g, '\n'); break; }
   }
-  let version = '';
-  try { version = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')).version; } catch {}
-  parts.push(`==== ${name}@${version} ====\n${text || '(license file not found in package; see npm)'}\n`);
+  const info = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  if (text === '') {
+    if (info.license !== 'MIT') throw new Error(`build-dist: ${info.name} ships no license file and declares ${info.license}; add its text here`);
+    const author = typeof info.author === 'string' ? info.author : info.author?.name;
+    text = `MIT License (as package.json declares; the package ships no license file)\n\nCopyright (c) ${author ?? `the authors of ${info.name}`}\n\n${MIT_TERMS}\n`;
+  }
+  parts.push(`==== ${info.name}@${info.version} ====\n${text}\n`);
 }
 writeFileSync(path.join(root, 'dist', 'THIRD_PARTY_LICENSES.txt'), parts.join('\n'));
 

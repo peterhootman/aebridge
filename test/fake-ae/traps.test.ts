@@ -940,6 +940,16 @@ test('literal-parser-misreads: a long literal in a data chunk reaches the script
   assert.deepEqual(value, { long: 0.0294900000001519, short: 0.25, text: '0.029490000000151895' });
 });
 
+test('long-array-quadratic: a push past 10,000 members is a violation and costs the clock what 26.5 charges (p26, p28)', () => {
+  const short = snippet(`var a = [], i; for (i = 0; i < 10000; i++) { a.push('x'); } a.join('').length`);
+  assert.equal(short.value, 10000);
+  assert.deepEqual(short.fake.log.violations, [], '10,000 is the cheap end of the curve');
+  const long = snippet(`var a = [], i, t0 = new Date().getTime(); for (i = 0; i < 40000; i++) { a.push('x'); } a.join(''); new Date().getTime() - t0`);
+  assert.deepEqual(long.fake.log.violations.map((v) => v.code), ['ARRAY_TOO_LONG'], 'once a run, however many pushes');
+  const ms = long.value as number;
+  assert.ok(ms > 20000 && ms < 28000, `measured 8 s for the pushes and 15 s for the join, the fake bills ${ms} ms`);
+});
+
 test('every trap in traps.json was exercised above, and traps.json lists exactly the ids the fake raises', () => {
   const ids = TRAPS.traps.map((t) => t.id);
   assert.equal(new Set(ids).size, ids.length, 'duplicate trap ids');

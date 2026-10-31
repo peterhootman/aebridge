@@ -97,7 +97,7 @@ export function frameList(value: string, flagName = 'frames'): number[] {
 export function irOutPath(ctx: CommandContext, input: string): string {
   const out = str(ctx, 'out');
   if (out !== undefined) return resolvePath(ctx, out);
-  const stem = path.basename(input).replace(/\.(aeir\.json|json|svg|png)$/i, '') || 'scene';
+  const stem = path.basename(input).replace(/\.(aeir\.json|json|svg|png|ts|js)$/i, '') || 'scene';
   return path.join(ctx.io.cwd, 'work', `${stem}.aeir.json`);
 }
 

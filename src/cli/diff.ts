@@ -27,5 +27,6 @@ export function runDiff(ctx: CommandContext): CommandResult {
   const a = resolvePath(ctx, ctx.positionals[0] as string);
   const b = resolvePath(ctx, ctx.positionals[1] as string);
   const changes = diff(readJson(a, 'diff'), readJson(b, 'diff'));
-  return { items: [], payload: changes, text: formatChanges(changes), reportDir: path.dirname(a) };
+  // a compare of two inputs has no output folder, and report.* beside the first one would litter it (as aeb ls, section 21 item 44)
+  return { items: [], payload: changes, text: formatChanges(changes), reportDir: null };
 }

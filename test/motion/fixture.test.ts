@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { lint, validate } from '../../src/ir/index.ts';
 import type { AeirProject, BezierPath, Layer, PathItem, PrecompLayer, ShapeGroup, ShapeLayer } from '../../src/ir/types.ts';
 import { applyPlan, planIsolation } from '../../src/plan/index.ts';
-import { compileAe } from '../../src/shared/index.ts';
+import { bounds, compileAe, toComp } from '../../src/shared/index.ts';
 import { buildMotionExample, FIXTURE_PATH, sameFixture } from '../fixtures/ir/build-motion-example.ts';
 
 const REPO = path.resolve(import.meta.dirname, '..', '..');
@@ -63,6 +63,17 @@ test('Card is a guide with bg and stroke helpers, two text layers and a four-ite
   // Figma child order is the AE stack bottom-up
   assert.deepEqual(childrenOf(list.id).reverse().map((l) => l.name), ['Item 1', 'Item 2', 'Item 3', 'Item 4']);
   assert.deepEqual(childrenOf(card.id).filter((l) => l.kind === 'text').map((l) => l.name).sort(), ['Card price', 'Card title']);
+});
+
+test('the Spinner dot is keyed once round the ring, so the example\'s time remap shows on a frame, and rests where the design has it', () => {
+  const spinner = doc.comps.find((c) => c.name === 'Spinner') as AeirProject['comps'][number];
+  const dot = spinner.layers.find((l) => l.name === 'Spinner dot') as Layer;
+  const rotation = dot.transform.rotation as { keys: { t: number; v: number }[] };
+  assert.deepEqual(rotation.keys.map((k) => [k.t, k.v]), [[0, 0], [30, 360]], 'the range timeRemap.keys([[0, 0], [60, 30]]) plays');
+  assert.deepEqual((dot.transform.position as { k: number[] }).k, [20, 20], 'it turns on the ring\'s center');
+  assert.deepEqual(toComp(doc, spinner.id, dot.id, (dot.transform.position as { k: [number, number] }).k), [20, 20]);
+  const b = bounds(doc, spinner.id, dot.id, { space: 'comp', at: 0 });
+  assert.deepEqual([b.x, b.y, b.width, b.height], [16, 2, 8, 8], 'the node of the Figma tree, at rest');
 });
 
 test('the Figma id, the ellipse, the spinner precomp with its nested comp and the two-layer Header are there', () => {

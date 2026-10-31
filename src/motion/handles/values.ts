@@ -2,6 +2,7 @@
 // (boundary.ts) has already copied a value into the host realm; these functions only decide whether it is the right shape.
 import type { BezierPath, Vec2 } from '../../ir/types.ts';
 import { MotionError } from '../errors.ts';
+import { closestName } from '../selectors.ts';
 
 export function invalid(message: string): MotionError {
   return new MotionError('MOTION_SCRIPT_INVALID', message);
@@ -9,6 +10,20 @@ export function invalid(message: string): MotionError {
 
 export function notAnimatable(message: string): MotionError {
   return new MotionError('PROPERTY_NOT_ANIMATABLE', message);
+}
+
+/**
+ * An option object is as strict as an API object (7.2): a script is never type-checked, and a name no verb reads would otherwise
+ * pass in silence, so `easing:` would be a straight line and `frmo:` a spring from the wrong value.
+ */
+export function checkOptions(o: unknown, known: readonly string[], what: string): void {
+  if (o === null || typeof o !== 'object') return;
+  for (const name of Object.keys(o)) {
+    if (known.includes(name)) continue;
+    // `easing` is three edits from `ease`, which is as far as a name goes, and the likeliest slip of all
+    const near = closestName(name, known) ?? known.find((k) => name.toLowerCase().startsWith(k.slice(0, 3).toLowerCase())) ?? null;
+    throw invalid(`${what} has no option ${JSON.stringify(name)}.${near === null ? '' : ` Did you mean ${near}?`} It takes ${known.join(', ')}`);
+  }
 }
 
 export function isFiniteNumber(v: unknown): v is number {

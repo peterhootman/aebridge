@@ -6,7 +6,7 @@
 // sha256 of what they are for, shaped like a ULID so isClId accepts them.
 
 import { createHash } from 'node:crypto';
-import type { AeKeyData, Animated, Keyframe, Layer, PlanDecision, TextLayer, Vec2 } from '../ir/types.ts';
+import type { AeKeyData, Animated, Authored, BakeInfo, Keyframe, Layer, PlanDecision, TextLayer, Vec2 } from '../ir/types.ts';
 
 export function clone<T>(value: T): T {
   return structuredClone(value);
@@ -77,7 +77,8 @@ export function opacityActive(a: Animated<number>): boolean {
 /**
  * Maps every value of a track. `speedScale` is the factor the value change applies to AE speeds: 1 for a translation (the
  * speeds and spatial tangents of an `ae` block are unchanged), k for a multiplication by k. Spatial tangents are kept. A
- * spring's authored from and to are values of the same track, so they map with it: `aeb motion unbake` restores them.
+ * spring's authored from and to, and the anchors a bake record keeps, are values of the same track, so they map with it: the
+ * next verb on the track and `aeb motion unbake` rebuild it from them, and a record left in the old space puts keys back there.
  */
 export function mapAnimated<T>(a: Animated<T>, fn: (v: T) => T, speedScale = 1): Animated<T> {
   if (!isKeyed(a)) {
@@ -91,12 +92,26 @@ export function mapAnimated<T>(a: Animated<T>, fn: (v: T) => T, speedScale = 1):
     if (key.ae !== undefined && speedScale !== 1) next.ae = scaleAeSpeeds(key.ae, speedScale);
     return next;
   });
-  if (out.authored?.kind === 'spring') {
-    const authored = out.authored;
-    if (authored.from !== undefined && authored.from !== null) authored.from = fn(authored.from as T);
-    if (authored.to !== undefined && authored.to !== null) authored.to = fn(authored.to as T);
-  }
+  mapAuthored(out.authored, fn);
+  if (out.baked !== undefined) mapBakeRecord(out.baked, fn, speedScale);
+  if (out.unbaked !== undefined) mapBakeRecord(out.unbaked, fn, speedScale);
   return out;
+}
+
+function mapAuthored<T>(authored: Authored | undefined, fn: (v: T) => T): void {
+  if (authored?.kind !== 'spring') return;
+  if (authored.from !== undefined && authored.from !== null) authored.from = fn(authored.from as T);
+  if (authored.to !== undefined && authored.to !== null) authored.to = fn(authored.to as T);
+}
+
+/** The anchors and runs a bake keeps in BakeInfo.source, on a record the caller already owns. */
+function mapBakeRecord<T>(info: BakeInfo, fn: (v: T) => T, speedScale: number): void {
+  if (info.source === undefined) return;
+  for (const key of info.source.keys) {
+    key.v = fn(key.v as T);
+    if (key.ae !== undefined && speedScale !== 1) key.ae = scaleAeSpeeds(key.ae, speedScale);
+  }
+  for (const run of info.source.runs) mapAuthored(run.authored, fn);
 }
 
 function scaleAeSpeeds(ae: AeKeyData, factor: number): AeKeyData {

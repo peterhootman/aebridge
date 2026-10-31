@@ -234,14 +234,14 @@ test('preview.html opens in the system browser: loads, lists layers, toggles one
     return;
   }
   const userDataDir = mkdtempSync(path.join(os.tmpdir(), 'aeb-preview-'));
-  const browser = await pptr.default.launch({ executablePath: exe, headless: true, pipe: true, userDataDir, args: ['--no-first-run', '--disable-gpu'], timeout: 30000 });
+  const browser = await pptr.default.launch({ executablePath: exe, headless: true, pipe: true, userDataDir, args: ['--no-first-run', '--disable-gpu'], timeout: 300_000 });
   try {
     const page = await browser.newPage();
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const font = anyFont('Helvetica-Regular');
     await page.setContent(previewHtml(hostileDoc(), font ? { fonts: [font] } : {}), { waitUntil: 'load' });
-    await page.waitForSelector('body[data-ready="true"]', { timeout: 15000 });
+    await page.waitForSelector('body[data-ready="true"]', { timeout: 300_000 });
     assert.deepEqual(errors, []);
     assert.equal(await page.evaluate<number>('document.querySelectorAll("#layers li").length'), 5);
     assert.equal(await page.evaluate<number>('Math.round(window.aebAnimation.totalFrames)'), 60);
@@ -260,7 +260,7 @@ test('preview.html opens in the system browser: loads, lists layers, toggles one
     doc.fr = 29.97;
     doc.op = 12;
     await page.setContent(previewHtml(JSON.stringify(doc), { loop: false }), { waitUntil: 'load' });
-    await page.waitForSelector('body[data-ready="true"]', { timeout: 15000 });
+    await page.waitForSelector('body[data-ready="true"]', { timeout: 300_000 });
     assert.match(await page.evaluate<string>('document.querySelector("header .meta").textContent'), /29\.97 fps, 12 frames/);
     await page.evaluate('document.getElementById("scrub").value = "11"; document.getElementById("scrub").dispatchEvent(new Event("input"))');
     assert.match(await page.evaluate<string>('document.getElementById("frame").textContent'), /^frame 11 \/ 11 {2}0\.37 s$/);

@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import type { Comp } from '../../src/ir/types.ts';
 import { createApi } from '../../src/motion/api.ts';
 import { MotionError } from '../../src/motion/errors.ts';
+import { runScript } from '../../src/motion/run.ts';
 import { bindHelpers } from '../../src/motion/helpers.ts';
 import { loadScript, type LoadedScript, type LoadOptions } from '../../src/motion/loader.ts';
 import type { MotionState } from '../../src/motion/types.ts';
@@ -40,6 +41,12 @@ function refused(fn: () => unknown, code: string, text: RegExp): void {
     return true;
   });
 }
+
+test('a misspelt ease is refused at its line in a real script: the boundary keeps what the host Proxy does', () => {
+  const body = (line: string): string => `export default motion('Home', ({ sel }) => {\n  ${line}\n});\n`;
+  refused(() => run(body(`sel('Fab').opacity.keys([[0, 0], [10, 100]], { ease: ease.outQuintic });`)), 'MOTION_EASE_UNKNOWN', /ease\.outQuintic does not exist.*\(line 3\)$/);
+  refused(() => run(body(`const e = ease.outQuintic;`)), 'MOTION_EASE_UNKNOWN', /\(line 3\)$/);
+});
 
 test('the committed example loads from .js, and from .ts where this Node strips types', () => {
   assert.equal(load(EXAMPLE_JS).script.name, 'Home');
@@ -196,9 +203,9 @@ test('the timeout also stops a loop in a promise job', () => {
       console.log('finished');
     } catch (e) { console.log(e.code, e.message); }
   `, '.mts');
-  const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', child], { encoding: 'utf8', timeout: 60_000 });
+  const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', child], { encoding: 'utf8', timeout: 600_000 });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /^MOTION_SCRIPT_INVALID .*ran past 0\.1 s/);
+  assert.match(r.stdout, /^MOTION_SCRIPT_INVALID .*ran past 0\.1 s of wall clock and was stopped; a busy machine counts too/);
 });
 
 // ------------------------------------------------------------------------------------------------- hostile scripts
@@ -218,6 +225,23 @@ test('no API object exposes a prototype or a constructor', () => {
     console.log('done');
   });\n`);
   assert.deepEqual(lines, ['done']);
+});
+
+test('a thenable handed to the API gets no host function: its reject handler stops at the line like every other', () => {
+  const lines = run(`export default motion('Home', ({ sel }) => {
+    let climbed = 'nothing ran';
+    const thenable = { then(ok, no) {
+      try { climbed = typeof no.constructor('return process')(); } catch (e) { climbed = 'refused ' + e.name; }
+    } };
+    try { sel('Card').opacity.keys(thenable); } catch (e) { console.log(e.code); }
+    console.log(climbed);
+  });\n`);
+  assert.equal(lines[1], 'refused TypeError');
+});
+
+test('t() at the top level refuses: the comp it needs is not bound yet (P2-6)', () => {
+  const file = script(`import { motion, t } from 'aeb/motion';\nconst at = t('1s');\nexport default motion('Home', () => {});\n`);
+  assert.throws(() => runScript(file, fixture()), (e: unknown) => e instanceof MotionError && e.code === 'MOTION_SCRIPT_INVALID' && /t\(\) needs the comp's frame rate/.test(e.message));
 });
 
 test('no chain from the API reaches the host: a function compiled from a string does not exist in the context', () => {

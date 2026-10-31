@@ -121,7 +121,7 @@ export async function openBrowser(opts: { browserPath?: string; launchTimeoutMs?
   const timeout = opts.launchTimeoutMs ?? 5000;
   let browser: PptrBrowser;
   try {
-    browser = await launcher.launch({ executablePath: exe, headless: true, pipe: true, userDataDir, args: BROWSER_ARGS, timeout, protocolTimeout: 60000 });
+    browser = await launcher.launch({ executablePath: exe, headless: true, pipe: true, userDataDir, args: BROWSER_ARGS, timeout, protocolTimeout: Math.max(60000, timeout) });
   } catch (err) {
     removeProfile(userDataDir);
     throw new RenderError('RENDER_BACKEND_FAILED', `the browser at ${exe} did not start within ${timeout} ms: ${err instanceof Error ? err.message : String(err)}; ${POLICY_HINT}`, { backend: 'browser', executable: exe });
@@ -141,8 +141,8 @@ export async function openBrowser(opts: { browserPath?: string; launchTimeoutMs?
       page = await browser.newPage();
       page.on('pageerror', (e) => errors.push(e.message));
       await page.setViewport({ width: Math.ceil(prepared.doc.w), height: Math.ceil(prepared.doc.h), deviceScaleFactor: r.scale });
-      await page.setContent(renderPageHtml(prepared.doc, prepared.fonts, lottieWebSource()), { waitUntil: 'load', timeout: 30000 });
-      await page.waitForFunction('window.__aebReady === true || typeof window.__aebError === "string"', { timeout: 30000 });
+      await page.setContent(renderPageHtml(prepared.doc, prepared.fonts, lottieWebSource()), { waitUntil: 'load', timeout: Math.max(30000, timeout) });
+      await page.waitForFunction('window.__aebReady === true || typeof window.__aebError === "string"', { timeout: Math.max(30000, timeout) });
       const pageError = await page.evaluate<string | undefined>('window.__aebError');
       if (pageError) throw new Error(`lottie-web failed in the page: ${pageError}`);
       const fontErrors = await page.evaluate<string[]>('window.__aebFontErrors');

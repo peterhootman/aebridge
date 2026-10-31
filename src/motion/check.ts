@@ -3,7 +3,8 @@
 //
 // The tiers: 'exact' is equality, 'readback' the 11.3 tolerances (what AE derives or stores with rounding), 'bit' the number
 // rules below for what the bridge wrote literally (rulings L-1 and L-2), 'handle' 1e-3 absolute on the cubic handles the forward
-// formulas recover from the exported speed and influence. Everything left out is listed in `skipped` with the rule that says so.
+// formulas recover from the exported speed and influence. A field left out is listed in `skipped` with the rule that says so; a
+// whole keyed track left out is `uncompared`, and fails the gate, since a gate that did not look must not read as passed (L-19).
 import { lookup } from '../ae/matchnames.ts';
 import { trackInfoOf } from '../ae/track-info.ts';
 import { qualifyPointer, toMatchPath } from '../ae/typed-map.ts';
@@ -34,6 +35,8 @@ export interface EaseCheckResult {
   failures: EaseCheckRow[];
   // what was deliberately not compared, with the rule that says so (section 4): zero-delta dimensions, roving times, TEXT_DOCUMENT eases
   skipped: { pointer: string; key: number; field: string; reason: string }[];
+  // keyed tracks nothing could look at: none of their keys were compared, so `pass` is false while any is here
+  uncompared: { comp: string; layer: string; pointer: string; reason: string }[];
   pass: boolean;
 }
 
@@ -176,13 +179,28 @@ function infoOf(pointer: string, layer: Layer, track: { keys: Keyframe<unknown>[
 
 const ZERO_DELTA = 1e-7;
 
+/** A track's path in the export. A raw effect names its own matchNames, which typed-map has no row for. null: the export holds no such leaf. */
+function matchPathOf(layer: Layer, pointer: string): string[] | null {
+  const raw = /^\/effects\/(\d+)\/params\/(\d+)\/value$/.exec(pointer);
+  if (raw !== null) {
+    const fx = layer.effects[Number(raw[1])];
+    const param = fx?.kind === 'raw' ? fx.params[Number(raw[2])] : undefined;
+    if (fx?.kind === 'raw' && param !== undefined) return ['ADBE Effect Parade', `${fx.matchName}:${Number(raw[1]) + 1}`, param.matchName];
+  }
+  try {
+    return toMatchPath(qualifyPointer(layer as never, pointer));
+  } catch {
+    return null;
+  }
+}
+
 function tokenOf(layer: { ae: { comment?: string } }): string {
   return (layer.ae.comment ?? '').split(/\r\n|\r|\n/)[0] as string;
 }
 
 export function checkEases(input: EaseCheckInput): EaseCheckResult {
   const { snapshot, expected, actual, run } = input;
-  const result: EaseCheckResult = { tracks: 0, keys: 0, compared: 0, byTier: { bit: 0, handle: 0, readback: 0, exact: 0 }, failures: [], skipped: [], pass: false };
+  const result: EaseCheckResult = { tracks: 0, keys: 0, compared: 0, byTier: { bit: 0, handle: 0, readback: 0, exact: 0 }, failures: [], skipped: [], uncompared: [], pass: false };
 
   for (const comp of snapshot.doc.comps) {
     const built = snapshot.build.comps.find((c) => c.id === comp.id);
@@ -197,10 +215,11 @@ export function checkEases(input: EaseCheckInput): EaseCheckResult {
         const l = doc?.layers.find((x) => x.identity.token === token);
         return l ? leavesOf(l.props) : null;
       };
+      const walked = new Set<string>();
       walkTracks(layer, (track, pointer) => {
         if (track.keys.length === 0) return;
         if (!expComp) {
-          result.skipped.push({ pointer, key: -1, field: 'track', reason: `comp ${comp.id} is not reached from comps[0], so the build never exports it back` });
+          result.uncompared.push({ comp: comp.id, layer: layer.name, pointer, reason: `comp ${comp.name} is not reached from comps[0], so the build never exports it back` });
           return;
         }
         expLeaves ??= leaves(expComp);
@@ -210,16 +229,15 @@ export function checkEases(input: EaseCheckInput): EaseCheckResult {
           result.byTier[tier]++;
           if (!ok) result.failures.push({ comp: comp.id, token, pointer, key, field, tier, expected: want, actual: got });
         };
-        let matchPath: string[];
-        try {
-          matchPath = toMatchPath(qualifyPointer(layer as never, pointer));
-        } catch {
-          result.skipped.push({ pointer, key: -1, field: 'track', reason: 'the pointer has no matchName path (a raw effect or an extra tree): typed-map does not name it' });
+        const matchPath = matchPathOf(layer, pointer);
+        if (matchPath === null) {
+          result.uncompared.push({ comp: comp.id, layer: layer.name, pointer, reason: 'the pointer has no matchName path (an extra tree): nothing says where AE holds it' });
           return;
         }
         result.tracks++;
         result.keys += track.keys.length;
         const path = matchPath.join('/');
+        walked.add(path);
         const want = expLeaves?.byPath.get(path);
         const got = actLeaves?.byPath.get(path);
         if (!want?.keys) {
@@ -232,9 +250,19 @@ export function checkEases(input: EaseCheckInput): EaseCheckResult {
         }
         compareTrack(track.keys, want.keys, got.keys, infoOf(pointer, layer, track), pointer, row, result, roving(run, token, path));
       });
+      if (token === '' || !expComp) continue;
+      // the walk above starts from the IR, so a property AE holds keys on and the build never wrote would pass unseen
+      expLeaves ??= leaves(expComp);
+      actLeaves ??= leaves(actComp);
+      for (const [path, leaf] of actLeaves?.byPath ?? []) {
+        if (!leaf.keys || leaf.keys.length === 0 || walked.has(path) || expLeaves?.byPath.get(path)?.keys) continue;
+        result.compared++;
+        result.byTier.exact++;
+        result.failures.push({ comp: comp.id, token, pointer: path, key: -1, field: 'unbuilt keys', tier: 'exact', expected: 'no keys', actual: leaf.keys.length });
+      }
     }
   }
-  result.pass = result.tracks > 0 && result.failures.length === 0;
+  result.pass = result.tracks > 0 && result.failures.length === 0 && result.uncompared.length === 0;
   return result;
 }
 
@@ -325,7 +353,13 @@ function compareHandles(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeK
     const b = ir[k + 1] as Keyframe<unknown>;
     const wa = (want[k] as NativeKey).ae as AeKeyData;
     const wb = (want[k + 1] as NativeKey).ae as AeKeyData;
-    if (wa.interpOut !== 'BEZIER' || wb.interpIn !== 'BEZIER') continue;
+    if (wa.interpOut !== 'BEZIER' || wb.interpIn !== 'BEZIER') {
+      // interp and speeds are judged against `expected`, which comes from the same compile: only the IR can say an ease went missing
+      const held = a.hold === true || wa.interpOut === 'HOLD' || wb.interpIn === 'HOLD';
+      const eased = (a.easeOut !== undefined && !isDiagonal(a.easeOut)) || (b.easeIn !== undefined && !isDiagonal(b.easeIn));
+      if (eased && !held) row(k, 'handle', 'exact', 'BEZIER', `${wa.interpOut} then ${wb.interpIn}`, false);
+      continue;
+    }
     if (wa.roving === true || wb.roving === true) {
       skip(k, 'handle', 'a roving key has no handle of its own (p16 h)');
       continue;
@@ -342,8 +376,10 @@ function compareHandles(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeK
       skip(k, 'handle', 'an auto-Bezier key: AE derives its speed, so the handle is not the IR one (p16 g)');
       continue;
     }
-    const ga = (got[k] as NativeKey).ae as AeKeyData;
-    const gb = (got[k + 1] as NativeKey).ae as AeKeyData;
+    const ga = (got[k] as NativeKey).ae;
+    const gb = (got[k + 1] as NativeKey).ae;
+    // a key with no eases to read: compareTrack has failed its rows, and a hand-edited export must not take the command down
+    if (!Array.isArray(ga?.easeOut) || !Array.isArray(gb?.easeIn)) continue;
     const from = (got[k] as NativeKey).v;
     const to = (got[k + 1] as NativeKey).v;
     const seg = { from, to, tanOut: ga.tanOut, tanIn: gb.tanIn };

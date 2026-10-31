@@ -11,7 +11,8 @@ Vendored binaries and scripts (dist/vendor/):
 
 Bundled npm packages (dist/aeb.cjs): @xmldom/xmldom (MIT), svg-pathdata (MIT), transformation-matrix (MIT),
 fontkit (MIT), ajv (MIT), acorn (MIT), pngjs (MIT), pixelmatch (ISC), gifenc (MIT), ulid (MIT), undici (MIT).
-Their license texts are reproduced in dist/THIRD_PARTY_LICENSES.txt at build time.
+The packages they pull in are bundled too. dist/THIRD_PARTY_LICENSES.txt holds the license text of every package the bundle really
+holds, written at build time from esbuild's own list.
 
 Ported algorithms and data (no files copied unless stated):
 - google/AEUX (Apache-2.0, archived): the gradient animation-preset technique (RIFX FaFX head, beso, tdb4 and

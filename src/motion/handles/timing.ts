@@ -1,25 +1,14 @@
 // comp.fps and comp.duration (section 7.2 Comp timing, ruling P2-31).
 import { trackInfoOf } from '../../ae/track-info.ts';
 import type { AeirProject, Animated, Authored, BakeInfo, Comp, Keyframe, Layer, Marker } from '../../ir/types.ts';
-import { walkTracks } from '../../shared/compile.ts';
+import { holdsKeys, walkTracks } from '../../shared/compile.ts';
 import { aeToHandles } from '../../shared/index.ts';
 import { trackKind } from '../../shared/kinds.ts';
+import { mapAnimated } from '../../plan/util.ts';
 import { MotionError, motionItem } from '../errors.ts';
 import type { MotionState } from '../types.ts';
 
 type KeyedTrack = { keys: Keyframe<unknown>[]; baked?: BakeInfo; unbaked?: BakeInfo; authored?: Authored };
-
-function hasKeys(doc: AeirProject): boolean {
-  let keyed = false;
-  for (const comp of doc.comps) {
-    for (const layer of comp.layers) {
-      walkTracks(layer, (track) => {
-        if (track.keys.length > 0) keyed = true;
-      });
-    }
-  }
-  return keyed;
-}
 
 /** Handles from an `ae` block before it is dropped (3.2), or a key that held only the block would read KEY_NO_EASE (P2-31). */
 function handlesFromAe(keys: Keyframe<unknown>[], pointer: string, layer: Layer, fps: number): void {
@@ -96,24 +85,26 @@ function rescaleMarkers(markers: Marker[], factor: number): void {
   }
 }
 
-/** Time remap values are frames of the nested comp, so they follow that comp's own change of rate. */
-function rescaleRemap(track: Animated<number>, factor: number): void {
-  if ('k' in track) track.k *= factor;
-  else for (const key of track.keys) key.v *= factor;
+/**
+ * Time remap values are frames of the nested comp, so they follow that comp's own change of rate, and so do the speeds of an `ae`
+ * block, in frames per second (P2-30): handlesFromAe reads the two together, and the host's rate may not be changing at all.
+ */
+function rescaleRemap(track: Animated<number>, factor: number): Animated<number> {
+  return factor === 1 ? track : mapAnimated(track, (v) => v * factor, factor);
 }
 
 export function setFps(state: MotionState, fps: number): void {
   if (typeof fps !== 'number' || !Number.isFinite(fps) || fps <= 0) throw new MotionError('MOTION_SCRIPT_INVALID', `comp.fps(n): n must be a positive number, got ${String(fps)}`);
   const doc = state.doc;
   if (doc.comps.every((c) => c.fps === fps)) return;
-  if (state.options.noRescale === true && hasKeys(doc)) {
+  if (state.options.noRescale === true && holdsKeys(doc)) {
     throw new MotionError('MOTION_RESCALE_REFUSED', `comp.fps(${fps}) would rescale the keys of this document, and --no-rescale forbids it`);
   }
   const factors = new Map(doc.comps.map((c) => [c.id, fps / c.fps] as const));
   for (const comp of doc.comps) {
     const factor = factors.get(comp.id) as number;
     for (const layer of comp.layers) {
-      if (layer.kind === 'precomp' && layer.timeRemap !== undefined) rescaleRemap(layer.timeRemap, factors.get(layer.comp) ?? 1);
+      if (layer.kind === 'precomp' && layer.timeRemap !== undefined) layer.timeRemap = rescaleRemap(layer.timeRemap, factors.get(layer.comp) ?? 1);
       if (factor === 1) continue;
       walkTracks(layer, (track, pointer) => rescaleKeys(state, track as KeyedTrack, comp, layer, pointer, factor));
       layer.inPoint = Math.round(layer.inPoint * factor);
@@ -129,16 +120,9 @@ export function setFps(state: MotionState, fps: number): void {
   }
 }
 
-/**
- * comp.duration touches the bound comp only. Shorter: every outPoint and the work area clamp and COMP_CUT names what was cut.
- * Longer: a layer or work area that ran to the old end runs to the new one, or the design would vanish at the old end
- * (7.2 only names the clamp; recorded in phase2-requests-motion-api.md).
- */
-export function setDuration(state: MotionState, frames: number): void {
-  const comp = state.comp;
-  if (frames <= 0) throw new MotionError('MOTION_SCRIPT_INVALID', `comp.duration: a comp lasts at least one frame, got ${frames}`);
+/** One comp to a new length: every outPoint and the work area follow. Returns the layers it cut. */
+function resize(comp: Comp, frames: number): Layer[] {
   const old = comp.durationFrames;
-  if (frames === old) return;
   const cut: Layer[] = [];
   for (const layer of comp.layers) {
     if (layer.outPoint > frames) {
@@ -156,6 +140,49 @@ export function setDuration(state: MotionState, frames: number): void {
     comp.workArea = start < end ? [start, end] : [0, frames];
   }
   comp.durationFrames = frames;
+  return cut;
+}
+
+/**
+ * What a lengthened comp nests has to last as long, or everything inside a precomp goes blank at the old end while the main comp
+ * runs on (ruling L-15). A precomp layer that ran to the old end, over a comp that ended there too, takes that comp along, all the
+ * way down. A time remap decides its own frames, and a comp that ended elsewhere was cut that way on purpose.
+ */
+function lengthenNested(doc: AeirProject, comp: Comp, old: number, seen: Set<Comp>, grown: Comp[]): void {
+  for (const layer of comp.layers) {
+    if (layer.kind !== 'precomp' || layer.timeRemap !== undefined || (layer.stretch ?? 100) !== 100 || layer.outPoint !== comp.durationFrames) continue;
+    const nested = doc.comps.find((c) => c.id === layer.comp);
+    if (nested === undefined || seen.has(nested)) continue;
+    const rate = nested.fps / comp.fps;
+    const ended = Math.round((old - layer.startTime) * rate);
+    const needs = Math.round((comp.durationFrames - layer.startTime) * rate);
+    if (nested.durationFrames !== ended || needs <= ended) continue;
+    seen.add(nested);
+    resize(nested, needs);
+    grown.push(nested);
+    lengthenNested(doc, nested, ended, seen, grown);
+  }
+}
+
+/**
+ * Shorter: the bound comp's outPoints and work area clamp, and COMP_CUT names what was cut. Longer: a layer or work area that ran to
+ * the old end runs to the new one, or the design would vanish at the old end, and so does what the comp nests (L-15). A longer
+ * comp's nested comps are the only others this touches: a shorter one leaves them as they were, since nothing shows past its end.
+ */
+export function setDuration(state: MotionState, frames: number): void {
+  const comp = state.comp;
+  if (frames <= 0) throw new MotionError('MOTION_SCRIPT_INVALID', `comp.duration: a comp lasts at least one frame, got ${frames}`);
+  const old = comp.durationFrames;
+  if (frames === old) return;
+  const cut = resize(comp, frames);
+  if (frames > old) {
+    const grown: Comp[] = [];
+    lengthenNested(state.doc, comp, old, new Set([comp]), grown);
+    if (grown.length > 0) {
+      const shown = grown.slice(0, 8).map((c) => `${c.name} (${c.durationFrames})`).join(', ');
+      state.report.push(motionItem('info', 'COMP_NESTED_LENGTHENED', `comp ${comp.name} went from ${old} to ${frames} frames, and ${grown.length} comp(s) it nests went with it: ${shown}${grown.length > 8 ? `, and ${grown.length - 8} more` : ''}`, comp.id, { comps: grown.map((c) => c.id) }));
+    }
+  }
   if (cut.length > 0) {
     const names = cut.slice(0, 8).map((l) => l.name).join(', ');
     const more = cut.length > 8 ? `, and ${cut.length - 8} more` : '';

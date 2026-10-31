@@ -597,7 +597,7 @@
         "canvaskit": {
           "level": "yes",
           "evidence": "measured",
-          "note": "only with a composition glyph in chars[] (Skottie resolves native typefaces first otherwise); the projection adds one. Outlines are pixel-identical to the native Helvetica render. No kerning, as in lottie-web"
+          "note": "only with a composition glyph in chars[] (Skottie resolves native typefaces first otherwise); the projection adds one. Outlines are pixel-identical to the native Helvetica render. Skottie reads no kerning from chars[], so the projection carries it in the advances: a glyph that kerns gets its own entry under a private-use code point (src/lottie/glyphs.ts), and tracking adds to that advance as it does in AE, measured against AE 26.5 on \"Today\" with keyed tracking. Text in small caps stays unkerned"
         },
         "skottie-native": {
           "level": "yes",
@@ -606,7 +606,7 @@
         "browser": {
           "level": "yes",
           "evidence": "measured",
-          "note": "FontManager.getCharData matches ch, style and fFamily; no kerning"
+          "note": "FontManager.getCharData matches ch, style and fFamily, so a kerned glyph's own chars[] entry is what sets its advance; no kerning of its own. lottie-web reads no `ca` either, so the projection writes all caps into the string (the typed string stays beside it for importLottie), and small caps are drawn as typed and stay unkerned"
         }
       },
       "ir": "TextLayer with a RenderFont for its FontRef (glyphs on by default)",
@@ -1124,6 +1124,77 @@
       },
       "ir": "AdjustmentLayer, from Figma BACKGROUND_BLUR (10.15)",
       "fixture": "test/fixtures/figma/mcp/ui-card (Glass Chip 6:11)"
+    },
+    {
+      "id": "hairline-tip",
+      "title": "the tip of a filled shape thinner than a pixel",
+      "detect": "ir:hairline-tip",
+      "support": {
+        "canvaskit": {
+          "level": "unmeasured",
+          "evidence": "unverified"
+        },
+        "skottie-native": {
+          "level": "partial",
+          "evidence": "unverified",
+          "note": "read once, on the live frames of the section 7 example: the bottom tip of Menu's X reads 130 where After Effects reads 148, over the ink threshold of 123.5, so it passes"
+        },
+        "browser": {
+          "level": "partial",
+          "evidence": "unverified",
+          "note": "read once, on the same frames: the tip reads 120, under the threshold, so the ink span of Menu (fig:12:20) comes out 1.045 to 1.072 px high against the gate of 1, on frames 18 to 59, and `aeb verify --against ae --backend browser` exits 1 there. It is rasterization and not position: the last path is the same numbers in the IR and the Lottie. No gate moved. `auto` picks Skottie for this scene, so the default command does not meet it"
+        }
+      },
+      "ir": "any path that narrows below a pixel, here the X a morph ends on. Nothing detects it, since a row the scan finds is masked and this one must stay failing, so no scene reports it and no committed test renders it",
+      "fixture": "handoff/motion-example-03 frames, read in phase2-requests-live.md (From preview-parity, item 4)"
+    },
+    {
+      "id": "small-caps",
+      "title": "small caps text",
+      "detect": "ir:small-caps",
+      "support": {
+        "canvaskit": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "the document's caps SMALL reaches After Effects as fontCapsOption, and no engine draws it: Skottie and lottie-web take ca 2 and draw the string as typed, and it stays unkerned, so the word comes out about 2 px wider at 20 px"
+        },
+        "skottie-native": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "the document's caps SMALL reaches After Effects as fontCapsOption, and no engine draws it: Skottie and lottie-web take ca 2 and draw the string as typed, and it stays unkerned, so the word comes out about 2 px wider at 20 px"
+        },
+        "browser": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "the document's caps SMALL reaches After Effects as fontCapsOption, and no engine draws it: Skottie and lottie-web take ca 2 and draw the string as typed, and it stays unkerned, so the word comes out about 2 px wider at 20 px"
+        }
+      },
+      "ir": "TextDocument.caps 'SMALL', which Figma SMALL_CAPS reaches too",
+      "fixture": "src/lottie/project.test.ts (small caps are a BACKEND_CANNOT_SHOW row)"
+    },
+    {
+      "id": "ligatures",
+      "title": "ligatures and contextual alternates",
+      "detect": "ir:ligatures",
+      "support": {
+        "canvaskit": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "chars[] holds one outline per code point (glyphForCodePoint), and kerning is read with calt, clig, liga and rclt off, so a ligature or a contextual alternate is never drawn. Width at 20 px, shaped against drawn: Roboto Regular fi 11.084 against 11.816, ffi 17.070 against 18.770; Inter Regular -> 19.091 against 22.386. Whether After Effects forms them by default has not been probed"
+        },
+        "skottie-native": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "chars[] holds one outline per code point (glyphForCodePoint), and kerning is read with calt, clig, liga and rclt off, so a ligature or a contextual alternate is never drawn. Width at 20 px, shaped against drawn: Roboto Regular fi 11.084 against 11.816, ffi 17.070 against 18.770; Inter Regular -> 19.091 against 22.386. Whether After Effects forms them by default has not been probed"
+        },
+        "browser": {
+          "level": "no",
+          "evidence": "verified",
+          "note": "chars[] holds one outline per code point (glyphForCodePoint), and kerning is read with calt, clig, liga and rclt off, so a ligature or a contextual alternate is never drawn. Width at 20 px, shaped against drawn: Roboto Regular fi 11.084 against 11.816, ffi 17.070 against 18.770; Inter Regular -> 19.091 against 22.386. Whether After Effects forms them by default has not been probed"
+        }
+      },
+      "ir": "any text whose face forms one, such as fi in Roboto or -> in Inter. Nothing detects it: a scene's strings are not shaped here",
+      "fixture": "src/lottie/glyphs.ts PLAIN_GLYPHS"
     },
     {
       "id": "text-runs",

@@ -64,6 +64,15 @@ Run it with `aeb probe run p16_motion`, alone, with AE free and Peter's project 
 | `k_dashes`, `l_text_keys`, `m_gradient_keys`, `n_effect_keys` | As assumed | Nothing |
 | `o_marker_stretch` | Inconclusive (0.4 both ways); p17 `i_stretch`: composition time, duration unscaled | Nothing: `AEB.writeMarkers` stands |
 
+## Added by the review of the combined tree (2026-10-31), not yet read on 26.5
+
+| Case | What it settles |
+|---|---|
+| Fade a primary with a background-blur plate (the UI Card entrance) | That a keyed opacity on an adjustment layer fades its blur, L-14. The fake and the gate only see plain layer opacity |
+| Set `fi` in Roboto and `->` in Inter, default shaping | Whether After Effects forms ligatures and contextual alternates by default. The `ligatures` row of `docs/fidelity.json` says the preview never does, and nothing says what AE does. A new probe, not yet written |
+| Watch the export palette on a bundle of about 50 layers run by hand | That the channel's ticks open it at 2 s (section 21 item 63). No person has seen it during a real export |
+| A separated Position with one dimension static | Whether a flat X track could be dropped. It is written today, and the static case was never built on AE |
+
 ## Left as they were, on purpose
 
 - Zero tangents and `spatialAutoBezier: false` are still written on every spatial key, though they equal p04's defaults. p04's defaults come from one machine, and an AE preference may change what a new spatial key gets (unmeasured). Writing them keeps the build deterministic at the cost of per-key calls.

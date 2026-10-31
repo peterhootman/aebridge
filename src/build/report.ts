@@ -148,7 +148,7 @@ function seconds(frame: number, fps: number): string {
   return (frame / fps).toFixed(3);
 }
 
-export function readmeRun(opts: { name: string; buildId: string; aeTarget: string; frames: number[]; fps: number; compName: string; evidenceAep: boolean }): string {
+export function readmeRun(opts: { name: string; buildId: string; aeTarget: string; frames: number[]; fps: number; compName: string; evidenceAep: boolean; keyed?: boolean }): string {
   const lines = [
     `aebridge build ${opts.buildId} (${opts.name})`,
     '',
@@ -169,6 +169,14 @@ export function readmeRun(opts: { name: string; buildId: string; aeTarget: strin
       ? 'The run also saves EVIDENCE/run-<nn>.aep. These evidence copies can contain the whole project; build with --no-evidence-aep where that matters.'
       : 'This build was made with --no-evidence-aep: no evidence project is saved. With the preference "Allow Scripts to Write Files and Access Network" off (the usual case) that means no machine-readable run.json either: copy the report palette text if you need it. Only the frames are saved.',
     '',
+    ...(opts.keyed === true
+      ? [
+          'THE EASE GATE',
+          'This build holds keys. After the script has run, run aeb-export.jsx from this folder, then, where aebridge is installed,',
+          'aeb motion verify <this folder>: its exit status says whether every ease came back as it was built.',
+          '',
+        ]
+      : []),
     'ROUND TRIP',
     'After editing in After Effects, run aeb-export.jsx from the NEWEST handoff folder of this project (it names the build',
     'it belongs to), then give the saved EVIDENCE/export-<nn>.aep to aeb ae ingest.',

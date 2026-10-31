@@ -41,6 +41,19 @@ export function walkTracks(layer: Layer, visit: (track: KeyedTrack, pointer: str
   }
 }
 
+/** Whether any layer of any comp holds a key. */
+export function holdsKeys(doc: { comps: { layers: Layer[] }[] }): boolean {
+  let keyed = false;
+  for (const comp of doc.comps) {
+    for (const layer of comp.layers) {
+      walkTracks(layer, (track) => {
+        if (track.keys.length > 0) keyed = true;
+      });
+    }
+  }
+  return keyed;
+}
+
 function hasYOutside01(h: Handle | undefined): boolean {
   if (!h) return false;
   const ys = Array.isArray(h.y) ? h.y : [h.y];
@@ -114,6 +127,22 @@ export function applySeparatedRule(layer: Layer): void {
   layer.ae.dimensionsSeparated = true;
 }
 
+/**
+ * The layers a compile separated while their Position held tangents, which a OneD track cannot hold: a curve straightened on every
+ * segment. A motion run bakes such a segment first, so this is a document that reached a build straight from an import.
+ */
+export function curvesLost(before: AeirProject, after: AeirProject): Layer[] {
+  const lost: Layer[] = [];
+  after.comps.forEach((comp, c) => {
+    comp.layers.forEach((layer, l) => {
+      const was = before.comps[c]?.layers[l]?.transform.position;
+      if (was === undefined || 'separated' in was || !('keys' in was) || !('separated' in layer.transform.position)) return;
+      if (was.keys.some((k) => k.to !== undefined || k.ti !== undefined)) lost.push(layer);
+    });
+  });
+  return lost;
+}
+
 function pad(v: number[] | undefined, dims: number): number[] {
   const out: number[] = [];
   for (let i = 0; i < dims; i += 1) out.push(v?.[i] ?? 0);
@@ -172,7 +201,7 @@ export function compileTrack(track: KeyedTrack, info: TrackInfo, fps: number): v
     if (!segOut && segIn && interpOut !== 'HOLD') interpOut = interpIn === 'HOLD' ? 'LINEAR' : interpIn;
     // A key cannot stay LINEAR on one side and BEZIER on the other once eased: setTemporalEaseAtKey turns both sides
     // BEZIER, and a LINEAR re-assert discards the ease (section 6.5 steps 5 and 6, measured p04). The linear side's ease
-    // is already the segment's average speed at influence 16.667, which is what AE reports, so naming it BEZIER makes
+    // is already the segment's average speed at influence 100 / 6, which is what AE reports, so naming it BEZIER makes
     // the IR equal the readback.
     if (interpIn === 'LINEAR' && interpOut === 'BEZIER') interpIn = 'BEZIER';
     if (interpOut === 'LINEAR' && interpIn === 'BEZIER') interpOut = 'BEZIER';

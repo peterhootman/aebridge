@@ -91,7 +91,7 @@ export function globalHelp(): string {
   });
   lines.push(
     '',
-    'every command accepts --json and -h/--help, writes report.json and report.md beside its output, and prints one banner line on stderr.',
+    'every command accepts --json and -h/--help, writes report.json and report.md beside its output (aeb ls and aeb validate have none, so they write no report), and prints one banner line on stderr.',
     'docs/commands.md lists every flag; docs/report-codes.md explains every report code.',
   );
   return lines.join('\n') + '\n';

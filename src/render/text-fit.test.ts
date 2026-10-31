@@ -74,7 +74,7 @@ test('lottieWebLines is lottie-web\'s own break loop: at the last space, mid-wor
   assert.equal(lines('aa\raa', 100), 2);
   assert.equal(lines('aa\u0003aa', 100), 2);
   assert.equal(lines('aaaa', 45, { tr: 100 }), 2, 'tracking 2 px per glyph pushes the fourth glyph out');
-  assert.equal(lines('aaaa', 40, { ca: 1 }), 2, 'caps: A is wider than a');
+  assert.equal(lines('aaaa', 40, { ca: 1 }), 1, 'lottie-web reads no ca: a string draws as it stands, so the projection upper-cases it');
   assert.equal(lines('aaaa', 40), 1);
   assert.equal(lines('zz', 100), null, 'a character with no chars[] entry: the page measures it, so no prediction');
   assert.equal(lottieWebLines(doc, { f: 'Other', s: 20, t: 'a' }, 100), null, 'a face not in fonts.list');
@@ -101,7 +101,10 @@ test('lottieWebLines agrees with lottie-web in the page at the widths around a b
   });
   for (const width of [60, 80, 100, 120, 160, 300]) {
     const d = doc(width);
-    const [f] = await collectFrames(renderFrames(d, { frames: [0], scale: 1, fonts: [], assets: {}, backend: 'browser', launchTimeoutMs: CI_LAUNCH_MS }));
+    const stream = renderFrames(d, { frames: [0], scale: 1, fonts: [], assets: {}, backend: 'browser', launchTimeoutMs: CI_LAUNCH_MS });
+    const [f] = await collectFrames(stream);
+    // a launch past the guard falls through to CanvasKit, which draws this document blank: that is not a line count
+    assert.equal(stream.choice?.backend, 'browser', JSON.stringify(stream.report));
     const b = decodePng((f as { png: Uint8Array }).png);
     let bands = 0;
     let inside = false;

@@ -512,6 +512,10 @@
                 }
               ]
             },
+            "boxRebased": {
+              "type": "boolean",
+              "const": true
+            },
             "absoluteRenderBounds": {
               "anyOf": [
                 {

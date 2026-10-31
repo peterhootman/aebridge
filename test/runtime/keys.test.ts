@@ -406,7 +406,7 @@ test('text animators: created after the placement, named, one range selector, th
   assert.deepEqual(animators['children'].map((c: AnyRec) => c['name']), ['aeb', 'by index']);
   const props = nodeAt(layerOf(ae, 'Animated text'), ['ADBE Text Properties', 'ADBE Text Animators', 'ADBE Text Animator:1', 'ADBE Text Animator Properties']);
   assert.deepEqual(props['children'].map((c: AnyRec) => c['mn']), ['ADBE Text Position 3D', 'ADBE Text Scale 3D', 'ADBE Text Rotation', 'ADBE Text Opacity', 'ADBE Text Fill Color',
-    'ADBE Text Stroke Width', 'ADBE Text Tracking Type', 'ADBE Text Tracking Amount', 'ADBE Text Line Spacing']);
+    'ADBE Text Stroke Width', 'ADBE Text Track Type', 'ADBE Text Tracking Amount', 'ADBE Text Line Spacing']);
   const placement = ae.calls.findIndex((c) => c.startsWith('setValue ADBE Anchor Point') || c.startsWith('setValue ADBE Scale'));
   assert.ok(ae.calls.indexOf('addProperty ADBE Text Animators ADBE Text Animator') > placement);
   assert.ok(ae.calls.indexOf('addProperty ADBE Text Animators ADBE Text Animator') > ae.calls.indexOf('setValuesAtTimes ADBE Text Document [0,0.5,1] ["doc","doc","doc"]'));
@@ -539,10 +539,12 @@ test('a dense bake: one setValuesAtTimes for the whole set, no per-key ease or t
   shape['outPoint'] = N;
   shape['transform']['rotation'] = dense((i) => i % 360);
   shape['transform']['position'] = dense((i) => [i % 400, 0], true);
-  const t0 = Date.now();
+  const cpu0 = process.cpuUsage();
   const { ae, run } = build(compile(doc));
   assert.equal(run['summary']['failed'], 0, JSON.stringify(warnings(run)));
-  assert.ok(Date.now() - t0 < 30000, 'the mock build stays quick');
+  // CPU time, not wall time: the claim is the build's cost, and a loaded machine stretched this to 336 s of wall time
+  const cpu = process.cpuUsage(cpu0);
+  assert.ok((cpu.user + cpu.system) / 1e6 < 30, 'the mock build stays quick');
   assert.deepEqual(keysOn(ae, 'ADBE Rotate Z'), ['setValuesAtTimes ADBE Rotate Z']);
   assert.equal(ae.calls.filter((c) => /^setValueAtTime ADBE (Rotate Z|Position)/.test(c)).length, 0);
   assert.equal(ae.calls.filter((c) => c.startsWith('setValuesAtTimes ADBE Position ')).length, 1);

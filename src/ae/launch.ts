@@ -15,10 +15,11 @@
 //      judged the same lock stale cannot both win. It never passes `with override`.
 //   3. Never kill osascript to bound a run: killing it does not stop the AE script. The AppleScript call sits in
 //      `with timeout of N seconds` (default 3600) and the launcher waits for osascript to exit, however long.
-//      When the AppleEvent times out (error -1712) osascript exits but the AE script keeps running, so the lock
-//      is kept (aeStillRunning) and the launch reports LAUNCH_TIMEOUT; the next launch stays refused until the
-//      script's evidence (a newer run-<nn>.aep, export-<nn>.aep or run.json) appears, 24 hours pass, or the user
-//      clears the lock (`aeb ae run --clear-lock`).
+//      When the AppleEvent times out (error -1712) osascript exits and the launcher has only learned that no reply came:
+//      the AE script may be running, or may never have started (REPORT.md section 17 records a state.jsx that never did).
+//      So the lock is kept (aeStillRunning), the launch reports LAUNCH_TIMEOUT, and the next launch stays refused until
+//      the script's evidence (a newer run-<nn>.aep, export-<nn>.aep, export-<nn>.json or run.json; a split export's last
+//      part, which the project's own save follows) appears, 24 hours pass, or the user clears the lock (`aeb ae clear-lock`).
 //      The child is spawned detached so a Ctrl-C delivered to the CLI's process group never reaches it either;
 //      the lock keeps the osascript pid, so a launcher that dies early still leaves the next launch refused
 //      until osascript exits. process.kill(pid, 0) is used only as a liveness probe (signal 0 sends nothing).
@@ -32,6 +33,12 @@
 //      file exists (no write preference needed), once, at their start, and then create no window at all: no progress
 //      palette, no report palette, no final alert, no dialog (AE 26.5 kept every closed palette as an empty window
 //      until it quit, 2026-10-30). A human's File > Scripts > Run Script File finds no sidecar and gets the palettes.
+//      A SIGINT or SIGTERM takes the sidecar with it; only a SIGKILL or a crash can leave one, and then every human run
+//      of that bundle shows no window until the next `aeb ae run` of it ends.
+//   8. Ask before sending: a running After Effects gets one trivial AppleEvent first (`count windows`, bound by its own
+//      `with timeout`, so nothing is killed). A launch into an AE that takes no events would wait out the whole --timeout
+//      and leave a DoScriptFile queued in it, to run whenever it wakes. No answer is LAUNCH_NO_ANSWER: nothing was sent and
+//      the lock is free. Not asked when AE is not running: a launch starts it, as it always did.
 // macOS is the measured path ('applescript'). The Windows branch (AfterFX.exe -r, with -s "$.evalFile(...)" as
 // the documented fallback) is written to the 4 ae row but has never been run against a real After Effects:
 // UNTESTED, see the notes on runWindows.
@@ -48,13 +55,17 @@ import { readBundleManifest } from './evidence.ts';
 export const AE_BUNDLE_ID = 'com.adobe.AfterEffects.application';
 export const DEFAULT_TIMEOUT_S = 3600;
 export const DEFAULT_WINDOWS_LAUNCH_WAIT_S = 300;
+/** Seconds a running After Effects gets to answer `count windows` before a script is sent (rule 8). */
+export const ANSWER_TIMEOUT_S = 30;
 
 export type RunPath = 'applescript' | 'afterfx-r' | 'afterfx-s';
-export type LaunchErrorCode = 'LAUNCH_BUSY' | 'SCRIPT_PARSE_ERROR' | 'LAUNCH_FAILED' | 'LAUNCH_TIMEOUT';
+export type LaunchErrorCode = 'LAUNCH_BUSY' | 'SCRIPT_PARSE_ERROR' | 'LAUNCH_FAILED' | 'LAUNCH_TIMEOUT' | 'LAUNCH_NO_ANSWER';
 
 export interface RunResult {
   exit: number;
   ms: number;
+  /** Epoch milliseconds at the launch `ms` counts from, so it can be set against a time the script took itself (`timing.startedAt`). */
+  launchedAt: number;
   path: RunPath;
   /** Extras beyond the section 4 contract: the resolved entry, what osascript or AfterFX printed, gate warnings. */
   script: string;
@@ -97,6 +108,8 @@ export interface LaunchDeps {
   pid: number;
   /** macOS After Effects installs, newest first (macInstalls of /Applications). */
   installs: () => { folder: string; app: string; version: number }[];
+  /** Ends this process by the signal it just caught, after the launcher has tidied up. */
+  resignal: (signal: NodeJS.Signals) => void;
 }
 
 export interface RunOptions {
@@ -114,6 +127,8 @@ export interface RunOptions {
   windowsForm?: 'r' | 's';
   /** Windows only: seconds to wait for AE's main window after starting it (default 300). */
   launchWait?: number;
+  /** Called once, right before the wait for After Effects starts: nothing else is heard until the run ends. */
+  onLaunch?: (script: string, timeout: number) => void;
   deps?: Partial<LaunchDeps>;
 }
 
@@ -169,6 +184,7 @@ export function defaultDeps(): LaunchDeps {
     now: () => performance.now(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     env: process.env,
+    resignal: (signal) => void process.kill(process.pid, signal),
     homedir: () => launchLockHome(),
     pid: process.pid,
     installs: () => macInstalls(),
@@ -241,6 +257,23 @@ export function osascriptArgs(script: string, timeout: number | undefined, appNa
   args.push(script);
   if (appName !== undefined) args.push(appName);
   return args;
+}
+
+/**
+ * The osascript argv of the question rule 8 asks. `count windows` goes to AE and back; `get version` does not, since
+ * AppleScript answers that from the app's Info.plist, so it succeeds on an AE that takes no events at all.
+ */
+export function answerArgs(appName?: string): string[] {
+  const target = appName === undefined ? `application id "${AE_BUNDLE_ID}"` : 'application (item 1 of argv)';
+  const args: string[] = [];
+  for (const line of ['on run argv', `with timeout of ${ANSWER_TIMEOUT_S} seconds`, `tell ${target} to count windows`, 'end timeout', 'end run']) args.push('-e', line);
+  if (appName !== undefined) args.push(appName);
+  return args;
+}
+
+/** Whether the process list holds a running After Effects: its main binary, not a helper and not the Render Engine. */
+export function aeIsRunning(rows: ProcessRow[]): boolean {
+  return rows.some((r) => /\/Adobe After Effects(?! Render Engine)[^/]*\.app\/Contents\/MacOS\//.test(r.command));
 }
 
 /** The application name for `tell application <name>`: the .app's base name, found inside a folder if needed. */
@@ -317,7 +350,7 @@ export interface LockInfo {
   script: string;
   startedAt: string;
   host: string;
-  /** Set when the AppleEvent timed out: osascript is gone but the AE script is still running. */
+  /** Set when the AppleEvent timed out: osascript is gone, and the AE script may be running or may never have started. */
   aeStillRunning?: boolean;
   timedOutAt?: string;
 }
@@ -405,15 +438,36 @@ export function stillRunningSettled(lock: LockInfo, now: number = Date.now()): b
       continue;
     }
     for (const n of names) {
-      if (!/^(run|export)-\d{2,}(\.\d+)?\.aep$|^run\.json$/.test(n)) continue;
+      const whole = /^(run|export)-\d{2,}\.aep$|^run\.json$|^export-\d{2,}\.json$/.test(n);
+      if (!whole && !/^(run|export)-\d{2,}\.\d+\.aep$/.test(n)) continue;
       try {
-        if (statSync(path.join(d, n)).mtimeMs > since) return true;
+        const m = statSync(path.join(d, n)).mtimeMs;
+        // part 1 of 5 means the script is still saving the rest: a split one is over only once the project's own save follows the part
+        if (m > since && (whole || projectSavedAfter(dir, m))) return true;
       } catch {
         /* vanished */
       }
     }
   }
   return false;
+}
+
+/** The working project sits in the bundle folder, and the channel saves it back after the last part (AEB.evidence.saveChannel). */
+function projectSavedAfter(dir: string, mtimeMs: number): boolean {
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return false;
+  }
+  return names.some((n) => {
+    if (!n.endsWith('.aep') || /^(run|export)-\d{2,}(\.\d+)?\.aep$/.test(n)) return false;
+    try {
+      return statSync(path.join(dir, n)).mtimeMs >= mtimeMs;
+    } catch {
+      return false;
+    }
+  });
 }
 
 /** Whether a launch would be refused now. Reads the lock and the process list; changes nothing. */
@@ -431,12 +485,12 @@ function busyError(state: Extract<BusyState, { busy: true }>, lockFile: string):
   const what =
     state.reason === 'lock'
       ? state.lock?.aeStillRunning
-        ? `${lockFile} records a run whose AppleEvent timed out at ${state.lock.timedOutAt ?? '?'} while After Effects kept running ${state.lock.script}; wait for its evidence, or pass --clear-lock once that script has finished`
+        ? `${lockFile} records a run After Effects did not answer: the AppleEvent timed out at ${state.lock.timedOutAt ?? '?'}, and ${state.lock.script} may be running or may never have started; wait for its evidence, or run aeb ae clear-lock once AE sits idle with no script running`
         : `another aeb launch holds ${lockFile}${state.pids.length ? ` (live pid ${state.pids.join(', ')})` : ' (being written)'}`
       : `an osascript DoScriptFile process is still running (pid ${state.pids.join(', ')})`;
   return new LaunchError(
     'LAUNCH_BUSY',
-    `${what}. After Effects runs one script at a time and a second DoScriptFile pops a modal nothing can dismiss; wait for it to finish (never kill osascript, the AE script keeps running).`,
+    `${what}. After Effects runs one script at a time and a second DoScriptFile pops a modal nothing can dismiss; wait for it to finish (never kill osascript, the AE script keeps running). If AE sits idle and nothing arrives, it never took the script: look for a modal there, or quit After Effects, and osascript exits by itself.`,
     { lockFile, reason: state.reason, pids: state.pids, ...(state.lock ? { lock: state.lock } : {}), ...(state.processes ? { processes: state.processes } : {}) },
   );
 }
@@ -668,7 +722,7 @@ function writeSidecar(file: string): void {
   }
 }
 
-/** Never throws: a sidecar left behind costs a human one report palette, and the next launch replaces it anyway. */
+/** Never throws: a sidecar left behind hides every report palette of that bundle from a human, until the next launch ends. */
 function removeSidecar(file: string): void {
   try {
     rmSync(file, { force: true });
@@ -701,8 +755,29 @@ function waitChild(child: ChildLike, onSpawned: (pid: number | null) => void): P
 }
 
 /**
+ * Rule 8: throws LAUNCH_NO_ANSWER when a running After Effects does not answer. Only a timeout refuses: any other failure
+ * of the question (a refused Automation permission, osascript missing) is the launch's to report, in its own words.
+ */
+async function requireAnswer(deps: LaunchDeps, appName: string | null): Promise<void> {
+  if (!aeIsRunning(deps.listProcesses())) return;
+  let r;
+  try {
+    r = await waitChild(deps.spawn('osascript', answerArgs(appName ?? undefined), { stdio: ['ignore', 'pipe', 'pipe'] }), () => undefined);
+  } catch {
+    return;
+  }
+  if ((r.code ?? -1) !== 0 && /-1712|timed out/i.test(r.stderr)) {
+    throw new LaunchError(
+      'LAUNCH_NO_ANSWER',
+      `After Effects is running but did not answer one trivial AppleEvent in ${ANSWER_TIMEOUT_S} s, so nothing was sent to it and the lock is free. Look at it: a modal, a render, or a display that is off can each hold its events (a Mac left locked held them for hours, and they ran 2 s after the display came back on, 26.5 REPORT.md section 17). Then run this again`,
+      { timeout: ANSWER_TIMEOUT_S, stderr: r.stderr.slice(0, 2000) },
+    );
+  }
+}
+
+/**
  * Runs one .jsx in After Effects and waits for it to finish. Gate first (SCRIPT_PARSE_ERROR), then the busy check
- * (LAUNCH_BUSY), then the lock, then osascript (macOS) or AfterFX.exe (Windows, untested). Throws LaunchError for
+ * (LAUNCH_BUSY), then the lock, then a question to a running AE (LAUNCH_NO_ANSWER, macOS), then osascript (macOS) or AfterFX.exe (Windows, untested). Throws LaunchError for
  * a refusal or a launcher that cannot start; a script that ran and failed comes back as a nonzero `exit`.
  */
 export async function run(entry: string, opts: RunOptions = {}): Promise<RunResult> {
@@ -758,11 +833,21 @@ export async function run(entry: string, opts: RunOptions = {}): Promise<RunResu
   // the run then shows the palettes a human would see, which is the safe side.
   const sidecar = bundle ? unattendedSidecar(script) : null;
   let keepLock = false;
+  // a finally does not run on a signal, and Ctrl-C during the wait is the likely way out of it. osascript is left alone (rule 3).
+  const interrupted = (signal: NodeJS.Signals): void => {
+    if (sidecar !== null) removeSidecar(sidecar);
+    deps.resignal(signal);
+  };
+  process.once('SIGINT', interrupted);
+  process.once('SIGTERM', interrupted);
   try {
     if (sidecar !== null) writeSidecar(sidecar);
     if (deps.platform === 'darwin') {
       const app = chooseMacApp(opts.aePath, opts.aePath === undefined ? deps.installs() : []);
       const args = osascriptArgs(script, timeout, app.name ?? undefined);
+      await requireAnswer(deps, app.name);
+      opts.onLaunch?.(script, timeout);
+      const launchedAt = Date.now();
       const t0 = deps.now();
       let child: ChildLike;
       try {
@@ -784,17 +869,40 @@ export async function run(entry: string, opts: RunOptions = {}): Promise<RunResu
         updateLock(lockFile, { ...info, osascriptPid: null, aeStillRunning: true, timedOutAt });
         throw new LaunchError(
           'LAUNCH_TIMEOUT',
-          `the AppleEvent timed out after ${ms} ms (with timeout of ${timeout} seconds) but After Effects is still running ${path.basename(script)}; the lock is kept so no second script can be sent. Wait for its evidence, then aeb evidence ingest; pass --clear-lock only once AE shows the script has finished`,
+          `After Effects did not answer in ${ms} ms (with timeout of ${timeout} seconds): ${path.basename(script)} may be running, or may never have started, so look for a modal in AE. The lock is kept so no second script can be sent. Wait for its evidence, then aeb evidence ingest; run aeb ae clear-lock only once AE sits idle with no script running`,
           { exit: r.code, ms, timeout, stderr: r.stderr.slice(0, 2000), lockFile, timedOutAt },
         );
       }
-      return { exit: r.code ?? -1, ms, path: 'applescript', script, stdout: r.stdout, stderr: r.stderr, signal: r.signal, warnings: gate.warnings, status: statusLine(r.stdout), app };
+      return { exit: r.code ?? -1, ms, launchedAt, path: 'applescript', script, stdout: r.stdout, stderr: r.stderr, signal: r.signal, warnings: gate.warnings, status: statusLine(r.stdout), app };
     }
-    return await runWindows(script, opts, deps, lockFile, info, gate.warnings);
+    try {
+      return await runWindows(script, opts, deps, lockFile, info, gate.warnings, timeout);
+    } catch (e) {
+      if (e instanceof LaunchError && e.code === 'LAUNCH_TIMEOUT') keepLock = true;
+      throw e;
+    }
   } finally {
+    process.off('SIGINT', interrupted);
+    process.off('SIGTERM', interrupted);
     if (sidecar !== null) removeSidecar(sidecar);
     if (!keepLock) releaseLock(lockFile, deps.pid);
   }
+}
+
+/**
+ * `aeb ae clear-lock`: frees the lock without launching anything, since a launch is the last thing an After Effects that stopped
+ * answering should get. A live launcher or osascript still holds it: killing them is rule 3's mistake, and quitting After Effects
+ * ends them. Returns the lock it removed, or null when there was none.
+ */
+export function clearLaunchLock(opts: { lockFile?: string; deps?: Partial<LaunchDeps> } = {}): LockInfo | 'unparsable' | null {
+  const deps: LaunchDeps = { ...defaultDeps(), ...opts.deps };
+  const lockFile = opts.lockFile ?? defaultLockFile(deps.homedir());
+  const old = readLock(lockFile);
+  if (old !== null && old !== 'unparsable') {
+    const pids = livePids(old, deps.isAlive);
+    if (pids.length > 0) throw busyError({ busy: true, reason: 'lock', pids, lock: old }, lockFile);
+  }
+  return clearLock(lockFile);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -860,7 +968,7 @@ export function parseTasklist(csv: string): { pid: number; title: string }[] {
   return rows;
 }
 
-async function runWindows(script: string, opts: RunOptions, deps: LaunchDeps, lockFile: string, info: LockInfo, warnings: GateWarning[]): Promise<RunResult> {
+async function runWindows(script: string, opts: RunOptions, deps: LaunchDeps, lockFile: string, info: LockInfo, warnings: GateWarning[], timeout: number): Promise<RunResult> {
   const exe = findAfterFx(deps.env, opts.aePath, {
     exists: (p) => existsSync(p),
     list: (d) => readdirSync(d),
@@ -904,6 +1012,8 @@ async function runWindows(script: string, opts: RunOptions, deps: LaunchDeps, lo
     args = ['-r', script];
     runPath = 'afterfx-r';
   }
+  opts.onLaunch?.(script, timeout);
+  const launchedAt = Date.now();
   const t0 = deps.now();
   let child: ChildLike;
   try {
@@ -911,15 +1021,35 @@ async function runWindows(script: string, opts: RunOptions, deps: LaunchDeps, lo
   } catch (e) {
     throw new LaunchError('LAUNCH_FAILED', `cannot start ${exe}: ${(e as Error).message}`, { exe });
   }
+  // AfterFX.exe has no `with timeout`, so the bound is here: the child is left alone, like osascript on a Mac, and the lock stays
+  let timer: NodeJS.Timeout | undefined;
+  const bound = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), timeout * 1000);
+  });
+  let pid: number | null = null;
   let r;
   try {
-    r = await waitChild(child, (pid) => updateLock(lockFile, { ...info, osascriptPid: pid }));
+    r = await Promise.race([
+      waitChild(child, (p) => {
+        pid = p;
+        updateLock(lockFile, { ...info, osascriptPid: p });
+      }),
+      bound,
+    ]);
   } catch (e) {
     throw new LaunchError('LAUNCH_FAILED', `${exe} failed to start: ${(e as Error).message}`, { exe });
+  } finally {
+    clearTimeout(timer);
+  }
+  if (r === null) {
+    const timedOutAt = new Date().toISOString();
+    updateLock(lockFile, { ...info, osascriptPid: pid, aeStillRunning: true, timedOutAt });
+    throw new LaunchError('LAUNCH_TIMEOUT', `AfterFX.exe did not return in ${timeout} seconds: ${path.basename(script)} may be running, or may never have started, so look for a modal in AE. The lock is kept so no second script can be sent; run aeb ae clear-lock only once AE sits idle with no script running`, { timeout, lockFile, timedOutAt });
   }
   return {
     exit: r.code ?? -1,
     ms: Math.round(deps.now() - t0),
+    launchedAt,
     path: runPath,
     script,
     stdout: r.stdout,

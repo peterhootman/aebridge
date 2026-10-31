@@ -2103,7 +2103,7 @@
    "member": "channel-folders",
    "value": {
     "channel": "export",
-    "folders": 56
+    "folders": 57
    }
   },
   {
@@ -2173,7 +2173,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 1, layers 3, properties 79, keys 4, new tokens 0, channel folders, 205 ms\rdelta export is not implemented in this exporter; the export is full\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <...(284 chars)",
+    "aebridge export 0.1.0\rcomps 1, layers 3, properties 79, keys 4, new tokens 0, channel folders, 205 ms (read 90, serialize 0)\rdelta export is not implemented in this exporter; the export is full\rexport saved: <bundle>/EVIDENCE/export-01.aep\r...(307 chars)",
     {
      "multiline": true,
      "readonly": true,

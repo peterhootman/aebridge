@@ -14,16 +14,21 @@ every warning the tools emit.
 - `runtime/` and everything emitted into After Effects is ECMAScript 3 ExtendScript: `var` only, function
   expressions, no `JSON`, no array extras outside `runtime/lib`, quoted keyword keys, no trailing commas, pure
   ASCII with `\uXXXX` escapes, no U+2028/U+2029 even escaped, no `console`. `npm run es3-gate` enforces it.
+- No script in After Effects grows an array, or an object used as a list, past 10,000 members: past that every read
+  and write pays for all of them (p26, p28, `probes/ae-26.5-macos/REPORT.md` section 17), and that shape cost the ease
+  matrix 46 minutes. Build text in a short string and flush it to a list. No gate can see this, since an array's length
+  is not in the source: `ARRAY_TOO_LONG` in the fake (`test/fake-ae/long-array.test.ts`) is the offline guard.
 - Root files (`package.json`, lockfile, `tsconfig*.json`, `eslint.config.js`, CI, `scripts/`, `bin/`) belong
   to the scaffold; module owners work inside their own directory from `docs/ARCHITECTURE.md` section 4.
   The build scripts the spec names as `scripts/build-dist.ts`, `scripts/build-runtime.ts` and
   `scripts/build-extract.ts` are implemented as `scripts/*.mjs` (plain ESM, so they run on Node 22 without
   flags); `npm run build` runs all three.
-- Every CLI command writes `report.json` and `report.md` beside its output and accepts `--json`; a new report
-  code goes into `docs/report-codes.md` in the same change.
+- Every CLI command writes `report.json` and `report.md` beside its output (`aeb ls`, `aeb validate`, `aeb diff` and
+  `aeb ae clear-lock` have no output folder and write none) and accepts `--json`; a new report code goes into `docs/report-codes.md` in the same change.
 - Never launch two After Effects scripts at once, never kill `osascript` to bound a run, never use
   `with override`, always parse a `.jsx` with the ES3 gate before launching it (a parse error pops a modal in
-  AE that no script can suppress). `aeb ae run` does all of this; do not bypass it.
+  AE that no script can suppress). `aeb ae run` does all of this; do not bypass it. When AE does not answer, the script may be
+  running or may never have started: look for a modal and wake the display (a locked Mac held every AppleEvent for hours until its display came on), and `aeb ae clear-lock` frees the lock once AE is idle, launching nothing.
 - The AE preference "Allow Scripts to Write Files and Access Network" is assumed OFF. Evidence comes back as
   saved `.aep` files (text smuggled in item names), PNG frames from `saveFrameToPng`, and `run.json` through
   that channel; never design a step that needs the preference.
@@ -42,10 +47,18 @@ every warning the tools emit.
    6 requests; `aeb figma ledger` shows it. Manual SVG or PNG exports go through `aeb import svg` / `png`.
 2. **Claude animates in code.** `aeb ls <ir>` to see selectors, write `motion/<name>.ts` against the API in
    `docs/ARCHITECTURE.md` section 7, `aeb motion run`, `aeb render --every 5 --sheet --gif` and read
-   `contact.png` together with `fidelity.md` (it lists what the preview cannot show), iterate, `aeb build ae`.
-3. **Round trip.** The animator runs `aeb-export.jsx` from the newest handoff folder; `aeb ae ingest` reads
-   the saved `.aep` (or JSON, or pasted pages), `aeb merge --base <build-dir> --ae <ir> --next <ir>`, then
-   `aeb build ae --update <build-dir>` writes an update script that never deletes the human's work.
+   `contact.png` together with `fidelity.md` (it lists what the preview cannot show), iterate, `aeb build ae`. A script runs
+   from the imported scene each time: `--scene` on its own output stacks on its keys (`MOTION_SCENE_RERUN`). A motion script
+   is code run with the user's rights, `node:vm` contains nothing, so run only a script you would run as Node.
+   Pass `--frames 0,15,30` to save the frames `aeb verify --against ae` will judge. After the animator's AE run,
+   `aeb ae run <bundle>/aeb-export.jsx` then `aeb motion verify <bundle>`: its exit status is the Phase 2 gate, and it
+   fails when nothing was compared.
+3. **Round trip (Phase 3, not built yet).** Only the first step exists. The animator runs `aeb-export.jsx` from the
+   newest handoff folder, and `aeb ae ingest` decodes the saved `.aep` to JSON beside it, then stops at exit 1 with
+   `MODULE_UNAVAILABLE`, because typing an export into an IR is `readExport`. `aeb merge` answers `NOT_IMPLEMENTED` and
+   `aeb build ae --update` answers `UPDATE_UNSUPPORTED`. The plan (`docs/ARCHITECTURE.md` section 11): `aeb ae ingest`
+   types the export (pasted pages too), `aeb merge --base <build-dir> --ae <ir> --next <ir>`, then `aeb build ae --update
+   <build-dir>` writes an update script that never deletes the human's work.
 
 ## Install Inter 3.19, not 4.x
 
@@ -61,13 +74,18 @@ are test fixtures.
 
 Run every probe marked DONE in `docs/ARCHITECTURE.md` section 16 on that machine (`aeb probe run p01 p02 p03 p04 p05
 p06 p07 p08 p10 p11 p12`, then `p13_blur_shadow p14_bgblur_alpha p15_bgblur_kernel` for the blur and shadow calibration P10,
-whose fitting and `calibration.json` steps section 16 lists) and commit the results under `probes/results/<version>-<os>/`
-(26.5 on macOS is already measured). Without results, builds run in
-conservative mode and mark calibrated features `needs-human`; `--strict-probes` refuses instead.
+whose fitting and `calibration.json` steps section 16 lists), then `p16 p17 p19 p20 p30` for what the keyframe code and the
+exporter rely on (with AE free and the open project saved: they close it unsaved). The other probes from p18 to p31 are
+diagnoses of one finding or one cost, and section 16 says which symptom each answers; none of them is needed for a new
+version. Then build the ease matrix and run the six steps of `docs/dev-notes/phase2-contracts.md` section 4 on it: `aeb
+motion verify` is what proves the keys. Commit the results under `probes/results/<version>-<os>/` (26.5 on macOS is already
+measured). Without results, builds run in conservative mode and mark calibrated features `needs-human`; `--strict-probes`
+refuses instead.
 
 ## Verification loop for any change
 
 `npm run check` (typecheck, lint, ES3 gate, tests) then `npm run build` and confirm `git status` is clean
 for `dist/`, `runtime/dist/` and `src/figma/extract.plugin.js` (CI asserts byte-identical rebuilds). For
 AE-side changes, build the Phase 0 fixture (`test/fixtures/ir/phase0.aeir.json`) and run it through
-`test/fake-ae` and, on a Mac with AE, `aeb ae run` followed by `aeb evidence ingest`.
+`test/fake-ae` and, on a Mac with AE, `aeb ae run` followed by `aeb evidence ingest`. For keyframe or exporter changes,
+also `aeb ae run <bundle>/aeb-export.jsx` and `aeb motion verify <bundle>` on the section 7 example and the ease matrix.

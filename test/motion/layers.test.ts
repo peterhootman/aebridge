@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isClId, lint, validate } from '../../src/ir/index.ts';
 import type { Animated, Comp, Layer, PathItem, RGB, ShapeGroup, ShapeItem, ShapeLayer, SolidLayer, TextDocument, TextLayer, Vec2 } from '../../src/ir/types.ts';
+import { unbake } from '../../src/motion/bake.ts';
 import { compHandle, motionLayerId, reparent } from '../../src/motion/layers.ts';
 import { MotionError } from '../../src/motion/errors.ts';
+import { runScript } from '../../src/motion/run.ts';
 import { bounds, toComp } from '../../src/shared/index.ts';
-import { fixture, session, type Session } from './api-util.ts';
+import { EXAMPLE_JS, fixture, script, session, type Session } from './api-util.ts';
 
 function refused(fn: () => unknown, code: string, text?: RegExp): void {
   assert.throws(fn, (e: unknown) => {
@@ -335,21 +337,65 @@ test('PARENT_REBASE_KEYED: keyed position, rotation or scale under a parent that
   refused(() => shear.api.sel('Close').parentTo(null), 'PARENT_REBASE_KEYED', /shear/);
 });
 
-test('PARENT_REBASE_ANIMATED warns for an animated ancestor in either chain', () => {
+test('PARENT_REBASE_ANIMATED warns for an animated ancestor in either chain, and a parentTo lands where the chains land (L-10)', () => {
+  const s = session();
+  s.api.sel('Card').position.from([0, 40], { relative: true }).to({ at: 0, dur: 18 });
+  const item = s.layer('Item 1');
+  const rest = (item.transform.position as { k: Vec2 }).k;
+  const held = toComp(s.doc, s.comp.id, item.id, rest, 18);
+  const ctrl = s.api.comp.add.null('Ctrl');
+  s.report.length = 0;
+  s.api.sel('Item 1').parentTo(ctrl);
+  assert.deepEqual(s.codes(), ['PARENT_REBASE_ANIMATED']);
+  assert.equal(s.report[0]?.level, 'warn');
+  assert.equal(s.report[0]?.message, '"Item 1": re-based at frame 18 while "▽ Card" in the parent chains is animated, so at frame 0 it sits 40 px from where the old chain held it, and it follows only its new parent.');
+  assert.deepEqual(s.report[0]?.data, { at: 18, landing: 18, offset: 40 });
+  const after = compPoint(s, item);
+  assert.deepEqual(after, [held[0], held[1]], 'the design place, the old chain at rest');
+  s.report.length = 0;
+  s.api.sel('Fab').parentTo(s.api.sel('Card'));
+  assert.deepEqual(s.codes(), ['PARENT_REBASE_ANIMATED'], 'the new chain counts too');
+});
+
+test('parentTo { at: 0 } keeps the frame 0 place for an exit, and says where that leaves the landing', () => {
   const s = session();
   s.api.sel('Card').position.from([0, 40], { relative: true }).to({ at: 0, dur: 18 });
   const item = s.layer('Item 1');
   const before = toComp(s.doc, s.comp.id, item.id, (item.transform.position as { k: Vec2 }).k, 0);
-  const ctrl = s.api.comp.add.null('Ctrl');
-  s.api.sel('Item 1').parentTo(ctrl);
-  assert.deepEqual(s.codes(), ['PARENT_REBASE_ANIMATED']);
-  assert.equal(s.report[0]?.level, 'warn');
-  assert.match(s.report[0]?.message ?? '', /from frame 1 it follows only its new parent/);
-  const after = toComp(s.doc, s.comp.id, item.id, (item.transform.position as { k: Vec2 }).k, 0);
-  assert.ok(Math.abs(after[0] - before[0]) < 1e-9 && Math.abs(after[1] - before[1]) < 1e-9, 'the chains are sampled at frame 0, the offset included');
   s.report.length = 0;
-  s.api.sel('Fab').parentTo(s.api.sel('Card'));
-  assert.deepEqual(s.codes(), ['PARENT_REBASE_ANIMATED'], 'the new chain counts too');
+  s.api.sel('Item 1').parentTo(s.api.comp.add.null('Ctrl'), { at: 0 });
+  assert.deepEqual(compPoint(s, item), before);
+  assert.equal(s.report[0]?.message, '"Item 1": re-based at frame 0 while "▽ Card" in the parent chains is animated, so at frame 0 it sits 0 px from where the old chain held it, and it follows only its new parent. At frame 18, where the chains land, it sits 40 px from the old chain.');
+});
+
+test('parentTo picks the last key of either chain, clamps it to the comp, and takes a time string', () => {
+  const s = session();
+  s.api.comp.duration(30);
+  s.api.sel('Card').position.from([0, 40], { relative: true }).to({ at: 0, dur: 18 });
+  const other = s.api.comp.add.null('Other');
+  other.rotation.keys([[0, 0], [40, 90]]);
+  s.api.sel('Item 1').parentTo(other);
+  assert.equal((s.report.at(-1)?.data as { at: number }).at, 30, 'the last key is 40, the comp ends at 30');
+  s.report.length = 0;
+  s.api.sel('Item 2').parentTo(s.api.comp.add.null('Plain'), { at: '200ms' });
+  assert.deepEqual(s.report.at(-1)?.data, { at: 6, landing: 18, offset: 13.3 });
+  assert.throws(() => s.api.sel('Item 3').parentTo(null, 3 as never), /parentTo\(handle, \{ at \}\)/);
+  refused(() => s.api.sel('Item 3').parentTo(null, { at: 1.5 }), 'MOTION_FRAME_NOT_INTEGER');
+});
+
+test('the section 7 example lands its items where the design has them: Item 1 at 200,384, Item 4 inside the card (L-10)', () => {
+  const out = runScript(EXAMPLE_JS, fixture());
+  const home = out.comps.find((c) => c.name === 'Home') as Comp;
+  const item = (n: number): Layer => home.layers.find((l) => (l.figmaName ?? l.name) === `Item ${n}`) as Layer;
+  const at = (l: Layer): Vec2 => toComp(out, home.id, l.id, (l.transform.position as { k: Vec2 }).k, 0);
+  assert.deepEqual(at(item(1)), [200, 384]);
+  const card = bounds(out, home.id, (home.layers.find((l) => (l.figmaName ?? l.name) === 'Card') as Layer).id, { space: 'comp', at: 18 });
+  const four = bounds(out, home.id, item(4).id, { space: 'comp', at: 59 }); // the spring on its scale has settled
+  assert.deepEqual([four.x, four.y, four.width, four.height], [40, 508, 320, 40]);
+  assert.ok(four.y + four.height <= card.y + card.height, `Item 4 ends at ${four.y + four.height}, the card at ${card.y + card.height}`);
+  const rebase = out.report.filter((i) => i.code === 'PARENT_REBASE_ANIMATED');
+  assert.equal(rebase.length, 4);
+  assert.match(rebase[0]?.message ?? '', /re-based at frame 18 .* at frame 0 it sits 40 px from where the old chain held it/);
 });
 
 test('a loop, another comp, a zero-scale parent and a non-handle are refused', () => {
@@ -384,4 +430,108 @@ test('reparent and compHandle stand alone for the contract', () => {
   assert.equal(handle.fps(30), handle);
   reparent(s.state, s.layer('Hero'), s.layer('Fab'));
   assert.equal(s.layer('Hero').parent, 'fig:12:40');
+});
+
+test('a rebase carries what a bake keeps: two springs, parentTo, a later write and unbake all stay in the new space', () => {
+  const s = session();
+  const fab = s.layer('Fab');
+  const spring = { stiffness: 220, damping: 18 };
+  s.api.sel('Fab').position.spring({ to: [320, 640], ...spring, at: 0 });
+  s.api.sel('Fab').position.spring({ to: [100, 640], ...spring, at: 30 });
+  const before = structuredClone(fab.transform.position) as { keys: { t: number; v: Vec2 }[]; baked: { source: { keys: { t: number; v: Vec2 }[]; runs: { authored: { from: Vec2; to: Vec2 } }[] } } };
+  assert.equal(before.baked.source.keys.length, 4);
+  const ctrl = s.api.comp.add.null('Ctrl', {});
+  s.api.sel('Fab').parentTo(ctrl);
+  const moved = (p: Vec2): Vec2 => [p[0] - 200, p[1] - 400];
+  const after = fab.transform.position as typeof before;
+  assert.deepEqual(after.keys.map((k) => k.v), before.keys.map((k) => moved(k.v)));
+  assert.deepEqual(after.baked.source.keys.map((k) => k.v), before.baked.source.keys.map((k) => moved(k.v)), 'the anchors the next verb rebuilds from');
+  assert.deepEqual(after.baked.source.runs.map((r) => r.authored.from), before.baked.source.runs.map((r) => moved(r.authored.from)));
+  assert.deepEqual(after.baked.source.runs.map((r) => r.authored.to), before.baked.source.runs.map((r) => moved(r.authored.to)));
+  s.api.sel('Fab').position.to([100, 100], { at: 58 });
+  const written = fab.transform.position as typeof before;
+  assert.deepEqual(written.keys[0]?.v, moved(before.keys[0]?.v as Vec2), 'a later verb keeps the keys in the new space');
+  assert.deepEqual(written.keys[written.keys.length - 2]?.v, moved([100, 640]));
+  const restored = unbake(s.doc);
+  const back = restored.comps[0]?.layers.find((l) => l.id === fab.id)?.transform.position as typeof before;
+  assert.deepEqual(back.keys.slice(0, 4).map((k) => k.v), before.baked.source.keys.map((k) => moved(k.v)));
+  assert.deepEqual((back as unknown as { unbaked: { source: { keys: { v: Vec2 }[] } } }).unbaked.source.keys.map((k) => k.v), before.baked.source.keys.map((k) => moved(k.v)));
+});
+
+test('a promotion moves the bake record with the keys: a layer of a promoted Card unbakes where it was', () => {
+  const file = script(`
+    import { motion } from 'aeb/motion';
+    export default motion('Home', ({ sel }) => {
+      const price = sel('Card/Card price');
+      price.position.spring({ to: [30, 66], stiffness: 220, damping: 18, at: 0 });
+      price.position.spring({ to: [20, 66], stiffness: 220, damping: 18, at: 30 });
+      sel('Card').opacity.keys([[0, 0], [18, 100]]);
+    });
+  `);
+  const out = runScript(file, fixture(), { script: 'motion/test.js' });
+  const find = (doc: typeof out): Layer => doc.comps.flatMap((c) => c.layers).find((l) => l.name === 'Card price') as Layer;
+  const keys = (l: Layer): Vec2[] => (l.transform.position as { keys: { v: Vec2 }[] }).keys.map((k) => k.v);
+  assert.deepEqual(keys(find(unbake(out)))[0], keys(find(out))[0], 'one pixel off before the record followed');
+});
+
+test('L-10: a chain that lands away from the design leaves the Figma box behind, so a valid parentTo is no AABB_MISMATCH', () => {
+  const file = script(`
+    import { motion, ease } from 'aeb/motion';
+    export default motion('Home', ({ comp, sel }) => {
+      sel('Card').position.to([200, 300], { at: 0, dur: 18, ease: ease.outQuint });
+      sel('Card/List/Item 1').parentTo(comp.add.null('ctrl'));
+    });
+  `);
+  const out = runScript(file, fixture(), { script: 'motion/test.js' });
+  const item = out.report.filter((i) => i.code === 'AABB_UNCHECKED' && /Item 1/.test(i.message));
+  assert.equal(item.length, 1);
+  assert.match(item[0]?.message ?? '', /parentTo re-based it/);
+  assert.equal(out.report.filter((i) => i.code === 'AABB_MISMATCH').length, 0);
+});
+
+test('parentTo reads the chains at its line, and a chain keyed further down says what that cost', () => {
+  const file = script(`
+    import { motion, ease } from 'aeb/motion';
+    export default motion('Home', ({ comp, sel }) => {
+      sel('Card/List/Item 1').parentTo(comp.add.null('ctrl'));
+      sel('Card').position.to([200, 300], { at: 0, dur: 18, ease: ease.outQuint });
+    });
+  `);
+  const out = runScript(file, fixture(), { script: 'motion/test.js' });
+  const rows = out.report.filter((i) => i.code === 'PARENT_REBASE_ANIMATED');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]?.level, 'warn');
+  assert.match(rows[0]?.message ?? '', /keyed further down: at frame 18, where they land now, it sits 124 px from the old chain\. Write parentTo below those keys/);
+  // the same two lines the other way round read the chain, and an { at } says the frame for itself
+  const named = script(`
+    import { motion, ease } from 'aeb/motion';
+    export default motion('Home', ({ comp, sel }) => {
+      sel('Card/List/Item 1').parentTo(comp.add.null('ctrl'), { at: 0 });
+      sel('Card').position.to([200, 300], { at: 0, dur: 18, ease: ease.outQuint });
+    });
+  `);
+  assert.equal(runScript(named, fixture(), { script: 'motion/test.js' }).report.filter((i) => i.code === 'PARENT_REBASE_ANIMATED').length, 0);
+});
+
+test('duplicate carries the background blur plate; a fade reaches it, on a primary and on a container', () => {
+  const s = session();
+  const fab = s.layer('Fab');
+  const plate: Layer = {
+    ...structuredClone(fab), id: 'cl:0PLATE000000000000000000A', name: '» Fab bg blur', role: 'bgblur', kind: 'adjustment', footage: 'solid:x', helperOf: fab.id, parent: fab.id,
+  } as unknown as Layer;
+  s.comp.layers.splice(s.comp.layers.indexOf(fab) + 1, 0, plate);
+  s.api.sel('Fab').opacity.keys([[0, 0], [10, 100]]);
+  assert.deepEqual((plate.opacity as { keys: { t: number; v: number }[] }).keys.map((k) => [k.t, k.v]), [[0, 0], [10, 100]]);
+  const copy = s.api.sel('Fab').duplicate('Fab 2');
+  const plates = s.comp.layers.filter((l) => l.role === 'bgblur' && l.helperOf === copy.id);
+  assert.equal(plates.length, 1, 'a duplicate that lost its blur would be a silent loss');
+
+  const c = session();
+  const card = c.layer('Card');
+  const held = { ...structuredClone(c.layer('Fab')), id: 'cl:0PLATE000000000000000000B', name: '» Card bg blur', role: 'bgblur', kind: 'adjustment', footage: 'solid:x', helperOf: card.id, parent: card.id } as unknown as Layer;
+  c.comp.layers.splice(c.comp.layers.indexOf(card) + 1, 0, held);
+  c.api.sel('Card').opacity.keys([[0, 0], [18, 100]]);
+  assert.equal(card.isolate, 'auto');
+  assert.deepEqual((held.opacity as { keys: { t: number }[] }).keys.map((k) => k.t), [0, 18], 'the plate stays outside the precomp, so nothing else fades it');
+  assert.deepEqual(c.report.filter((i) => i.level === 'warn'), []);
 });

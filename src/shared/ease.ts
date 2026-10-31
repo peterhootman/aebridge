@@ -8,7 +8,8 @@ import type { AeEase, Handle } from '../ir/types.ts';
 import type { AeSegment, EaseKind, EaseValue, HandleSegment, HandleSegmentSide } from './types.ts';
 import { cubicLength } from './cubic.ts';
 
-// AE reports 16.667 on a default LINEAR key (measured p04): 100 / 6.
+// AE reports 16.666666666999998 on a default LINEAR key (measured p17 b_values; p04 rounded it to 16.667). 100 / 6 is written, and
+// a LINEAR side compares at the readback tier, so the two need not be equal.
 export const DEFAULT_INFLUENCE = 100 / 6;
 export const MIN_INFLUENCE = 0.1;
 export const MAX_INFLUENCE = 100;
@@ -103,7 +104,7 @@ export function defaultEase(arity: number, speed: number = 0): AeEase[] {
 
 // Handles to AE speed and influence for one side of a segment (the Bodymovin importer, inverse of
 // keyframeHelper.jsx). Returns `arity` entries. A LINEAR segment (both handles absent or diagonal)
-// returns what AE reports for a linear key: the average speed with influence 16.667. On a BEZIER
+// returns what AE reports for a linear key: the average speed with influence 100 / 6. On a BEZIER
 // segment a missing handle is taken at the diagonal default (1/6 out, 5/6 in), handle x is clamped to
 // [0.01, 0.99], influence to [0.1, 100], a zero delta yields speed 0, and spatial speeds are never
 // negative (AE clamps them to 0).

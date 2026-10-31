@@ -166,7 +166,8 @@ export function createBoundary(intrinsics: ContextIntrinsics): Boundary {
     const then = (v as { then?: unknown }).then;
     if (typeof then === 'function') {
       // nothing will ever wait for it, so a rejection must not surface later as an unhandled rejection in the host
-      (then as (ok: undefined, no: () => void) => unknown).call(v, undefined, () => undefined);
+      // the handler crosses like any other host function: a bare host arrow would hand a script its constructor, the host's Function
+      (then as (ok: undefined, no: unknown) => unknown).call(v, undefined, toScript(() => undefined));
       throw new MotionError('MOTION_SCRIPT_INVALID', 'a promise reached the API: motion scripts run synchronously, so an async callback or an await cannot work');
     }
     const out: Record<string, unknown> = {};

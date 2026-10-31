@@ -201,7 +201,7 @@ export function unchunk(chunks: readonly (string | ChunkFile)[]): BuildDoc {
   chunks.forEach((c, n) => {
     const text = typeof c === 'string' ? c : c.text;
     const ctx = vm.createContext({});
-    new vm.Script(text, { filename: typeof c === 'string' ? `chunk-${n}` : c.file }).runInContext(ctx, { timeout: 10000 });
+    new vm.Script(text, { filename: typeof c === 'string' ? `chunk-${n}` : c.file }).runInContext(ctx, { timeout: 600_000 }); // a hang guard on data, and only the tests call this
     const data = (ctx as Record<string, unknown>)[chunkVarName(n)] as Record<string, unknown> | undefined;
     if (!data || typeof data !== 'object') throw new Error(`unchunk: chunk ${n} does not declare ${chunkVarName(n)}`);
     const plain = JSON.parse(JSON.stringify(data)) as Record<string, unknown>;

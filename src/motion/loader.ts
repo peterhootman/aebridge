@@ -51,7 +51,7 @@ const isNode = (v: unknown): v is AnyNode => typeof v === 'object' && v !== null
 const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
 
 function rejected(file: string, line: number, what: string): MotionError {
-  return new MotionError('MOTION_IMPORT_REJECTED', `${path.basename(file)} line ${line}: ${what}. A script imports from 'aeb/motion' only and sees nothing else of Node (7.1)`);
+  return new MotionError('MOTION_IMPORT_REJECTED', `${path.basename(file)} line ${line}: ${what}. A script imports from 'aeb/motion' only (7.1): this check catches mistakes, it contains nothing`);
 }
 
 function invalidScript(file: string, what: string): MotionError {
@@ -187,6 +187,15 @@ function scriptLine(stack: unknown, file: string): number | null {
   return m === null ? null : Number(m[1]);
 }
 
+/** The script line calling right now, for a check that can only run at the end of the script and has to name the verb. */
+export function callerLine(file: string): number | null {
+  const limit = Error.stackTraceLimit;
+  Error.stackTraceLimit = 50; // a host verb sits a few frames under the boundary, and the default keeps 10
+  const stack = new Error().stack;
+  Error.stackTraceLimit = limit;
+  return scriptLine(stack, file);
+}
+
 function describe(e: unknown): string {
   try {
     if (e !== null && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message);
@@ -233,7 +242,7 @@ export function loadScript(file: string, helpers: MotionHelpers, o: LoadOptions 
   sandbox['console'] = boundary.toScript(makeConsole(lines));
 
   const translate = (e: unknown): unknown => {
-    if ((e as { code?: unknown } | null)?.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT') return invalidScript(file, `ran past ${budget / 1000} s and was stopped`);
+    if ((e as { code?: unknown } | null)?.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT') return invalidScript(file, `ran past ${budget / 1000} s of wall clock and was stopped; a busy machine counts too, so run it again when the machine is free before changing the script`);
     const host = boundary.original(e) ?? (e instanceof Error ? e : undefined);
     if (host instanceof MotionError) {
       const line = scriptLine(host.stack, file);

@@ -140,16 +140,16 @@ test('--comp lists one comp; an unknown id is a usage error', () => {
   assert.throws(() => lsRows(doc, { comp: 'nope' }), /no comp with that id/);
 });
 
-test('aeb ls --json prints { layers } and writes the report beside the IR', async () => {
+test('aeb ls --json prints { layers } and writes nothing beside the IR', async () => {
   const dir = fixtureDir();
   const r = await run(['ls', 'phase0.aeir.json', '--json', '--keys'], dir);
   assert.equal(r.code, 0, r.stderr);
   const payload = JSON.parse(r.stdout) as { layers: LsRow[] };
   assert.equal(payload.layers.length, 3);
   assert.equal(payload.layers[1]?.keys?.length, 2);
-  assert.ok(existsSync(path.join(dir, 'report.json')));
-  assert.deepEqual(JSON.parse(readFileSync(path.join(dir, 'report.json'), 'utf8')), []);
-  assert.match(r.stderr, /^aeb ls: ok \| no findings \| report: report\.md\n$/);
+  assert.ok(!existsSync(path.join(dir, 'report.json')));
+  assert.ok(!existsSync(path.join(dir, 'report.md')));
+  assert.match(r.stderr, /^aeb ls: ok \| no findings\n$/);
   const human = await run(['ls', 'phase0.aeir.json'], dir);
   assert.equal(human.code, 0);
   assert.ok(human.stdout.includes('Hello bridge'));

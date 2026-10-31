@@ -3,11 +3,69 @@
 // (parse gate, one script at a time, the lock file, never kill osascript) live in run().
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { LaunchError, probe, probeIngestAll, run } from '../ae/index.ts';
+import { clearLaunchLock, LaunchError, probe, probeIngestAll, run, type RunResult } from '../ae/index.ts';
 import type { ReportItem } from '../ir/index.ts';
 import { type CommandContext, type CommandResult, flag, numberFlag, resolvePath, str } from './context.ts';
+import { exportTimingLine } from './evidence.ts';
+import { newestExportTiming } from './motion.ts';
 import { CLI_CODES, CliError, item } from './report.ts';
 import { display, repoRoot } from './paths.ts';
+
+/**
+ * What an exporter's run says about its own time. The launcher's number starts when osascript does, so it holds the wait for After
+ * Effects to reach the script: 23 s of a 42 s launch on a project just built (REPORT.md section 17). `timing.startedAt` is the
+ * script's first line. A start outside the launch is an older export, left there by a run that wrote none, so nothing is split.
+ */
+export function exportRunTiming(r: Pick<RunResult, 'script' | 'ms' | 'launchedAt'>): { waitMs: number; runMs: number; line: string } | null {
+  if (path.basename(r.script) !== 'aeb-export.jsx') return null;
+  const timing = newestExportTiming(path.dirname(r.script));
+  if (!timing) return null;
+  const waitMs = Math.round(timing.startedAt - r.launchedAt);
+  if (waitMs < 0 || waitMs > r.ms) return null;
+  return { waitMs, runMs: r.ms - waitMs, line: exportTimingLine(timing) };
+}
+
+/** The first line of what the launcher printed on stderr: the only line that names why, and report.md shows no `data`. */
+function firstLine(text: string): string {
+  return text.split(/\r?\n/).map((l) => l.trim()).find((l) => l !== '') ?? '';
+}
+
+/**
+ * What a finished launch says went wrong. The 0 rule is the AppleEvent's reply, so it holds for osascript only: AfterFX.exe prints
+ * nothing of the kind, and an empty stdout there is a run that worked.
+ */
+export function runProblems(result: Pick<RunResult, 'exit' | 'ms' | 'path' | 'stdout' | 'stderr' | 'status'>, stage: string): ReportItem[] {
+  if (result.exit !== 0) {
+    const why = firstLine(result.stderr);
+    return [item('error', CLI_CODES.failed, stage, `the launcher returned ${result.exit} after ${result.ms} ms (${result.path})${why === '' ? '' : `: ${why}`}`, { data: { exit: result.exit, stderr: result.stderr.slice(0, 2000) } })];
+  }
+  if (result.path === 'applescript' && result.status === null && result.stdout.trim() !== '0') {
+    return [
+      item('error', 'SCRIPT_NOT_RUN', stage, `After Effects answered DoScriptFile with ${JSON.stringify(result.stdout.trim().slice(0, 200))} instead of 0: the script did not run (a modal may be open in AE, such as the second-script or a parse-error dialog)`, {
+        data: { stdout: result.stdout.slice(0, 2000), stderr: result.stderr.slice(0, 2000) },
+      }),
+    ];
+  }
+  if (result.status !== null && /\bSTOPPED\b/.test(result.status)) return [item('error', 'BUILD_FAILED_AT', stage, result.status, { data: { status: result.status } })];
+  return [];
+}
+
+/** The step after a launch that worked: an exporter's run goes to the gate, a build's to its evidence. */
+export function nextStep(script: string, reportDir: string, cwd: string): string {
+  return `next: aeb ${path.basename(script) === 'aeb-export.jsx' ? 'motion verify' : 'evidence ingest'} ${display(reportDir, cwd)}`;
+}
+
+/** aeb ae clear-lock: frees a lock with nothing launched. It writes no report: there is no output folder, as with aeb ls. */
+export function runAeClearLock(ctx: CommandContext): CommandResult {
+  try {
+    const old = clearLaunchLock();
+    const script = old !== null && old !== 'unparsable' ? ` it held ${old.script}` : '';
+    return { items: [], payload: { cleared: old !== null }, text: old === null ? 'no launch lock to clear' : `cleared the launch lock;${script}`, reportDir: null };
+  } catch (err) {
+    if (err instanceof LaunchError) return { items: [err.item], payload: null, text: err.message, reportDir: null, exitCode: 1 };
+    throw err;
+  }
+}
 
 /**
  * aeb ae run <bundle-dir|entry.jsx>: hands the path to run() unchanged, because run() resolves a bundle folder or an
@@ -17,7 +75,7 @@ import { display, repoRoot } from './paths.ts';
  * after a script that ran (measured 2026-10-28 on 26.5x89, the Phase 0 bundle) and 1 when AE refused it (a
  * second-script or parse-error modal on screen, measured during the probe suite). Anything but 0 (or a runtime status
  * line, should a host ever pass the script's result through) is SCRIPT_NOT_RUN; a status line that says STOPPED is
- * BUILD_FAILED_AT. Whether the build itself succeeded is read from the evidence by `aeb evidence ingest`.
+ * BUILD_FAILED_AT (runProblems). Whether the build itself succeeded is read from the evidence by `aeb evidence ingest`.
  */
 export async function runAeRun(ctx: CommandContext): Promise<CommandResult> {
   const target = resolvePath(ctx, ctx.positionals[0] as string);
@@ -25,7 +83,9 @@ export async function runAeRun(ctx: CommandContext): Promise<CommandResult> {
   const isDir = statSync(target).isDirectory();
   if (!isDir && !target.toLowerCase().endsWith('.jsx')) throw new CliError(CLI_CODES.usage, `${target} is neither a bundle folder nor a .jsx script`);
   const reportDir = isDir ? target : path.dirname(target);
-  const opts: { timeout: number; aePath?: string; clearLock?: boolean } = { timeout: numberFlag(ctx, 'timeout', 3600) };
+  // on stderr, so --json stays one document: nothing else is heard until After Effects answers, however long that takes
+  const onLaunch = (script: string, timeout: number): void => ctx.io.stderr(`launching ${display(script, ctx.io.cwd)}; waiting up to ${timeout} s for After Effects. If nothing happens, look for a modal in AE.\n`);
+  const opts: { timeout: number; aePath?: string; clearLock?: boolean; onLaunch: typeof onLaunch } = { timeout: numberFlag(ctx, 'timeout', 3600), onLaunch };
   const aePath = str(ctx, 'ae-path');
   if (aePath !== undefined) opts.aePath = aePath;
   if (flag(ctx, 'clear-lock')) opts.clearLock = true;
@@ -36,25 +96,17 @@ export async function runAeRun(ctx: CommandContext): Promise<CommandResult> {
     if (err instanceof LaunchError) return { items: [err.item], payload: null, text: err.message, reportDir, exitCode: 1 };
     throw err;
   }
-  const items: ReportItem[] = [];
-  if (result.exit !== 0) {
-    items.push(item('error', CLI_CODES.failed, ctx.spec.stage, `the launcher returned ${result.exit} after ${result.ms} ms (${result.path})`, { data: { exit: result.exit, stderr: result.stderr.slice(0, 2000) } }));
-  } else if (result.status === null && result.stdout.trim() !== '0') {
-    items.push(
-      item('error', 'SCRIPT_NOT_RUN', ctx.spec.stage, `After Effects answered DoScriptFile with ${JSON.stringify(result.stdout.trim().slice(0, 200))} instead of 0: the script did not run (a modal may be open in AE, such as the second-script or a parse-error dialog)`, {
-        data: { stdout: result.stdout.slice(0, 2000), stderr: result.stderr.slice(0, 2000) },
-      }),
-    );
-  } else if (result.status !== null && /\bSTOPPED\b/.test(result.status)) {
-    items.push(item('error', 'BUILD_FAILED_AT', ctx.spec.stage, result.status, { data: { status: result.status } }));
-  }
+  const items = runProblems(result, ctx.spec.stage);
   const ok = items.length === 0;
-  const lines = [`ran ${display(result.script, ctx.io.cwd)} via ${result.path}${result.app.name ? ` (${result.app.name}, ${result.app.by})` : ''}: exit ${result.exit} after ${result.ms} ms`];
+  const spent = ok ? exportRunTiming(result) : null;
+  const split = spent ? ` (${spent.waitMs} ms until After Effects reached the script, ${spent.runMs} ms running it)` : '';
+  const lines = [`ran ${display(result.script, ctx.io.cwd)} via ${result.path}${result.app.name ? ` (${result.app.name}, ${result.app.by})` : ''}: exit ${result.exit} after ${result.ms} ms${split}`];
+  if (spent) lines.push(spent.line);
   if (result.status) lines.push(result.status);
-  lines.push(ok ? `next: aeb evidence ingest ${display(reportDir, ctx.io.cwd)}` : 'the run did not complete; see the report');
+  lines.push(ok ? nextStep(result.script, reportDir, ctx.io.cwd) : `the run did not complete: ${items[0]?.message ?? 'see the report'}`);
   return {
     items,
-    payload: { exit: result.exit, ms: result.ms, path: result.path },
+    payload: { exit: result.exit, ms: result.ms, path: result.path, ...(spent ? { waitMs: spent.waitMs, runMs: spent.runMs } : {}) },
     text: lines.join('\n'),
     reportDir,
     ...(ok ? {} : { exitCode: 1 }),

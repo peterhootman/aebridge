@@ -13,9 +13,15 @@
 // The channel is chosen before serialization, because ExportDoc.channel names it. An unattended run (aeb ae run) has
 // no one to page through a modal dialog, so it takes the folder channel instead of pages, and it shows no report
 // palette: the same window rules as the builder's 20-log, which holds the reasons.
+// A long export shows a small progress palette, from PROGRESS_AFTER_MS on: After Effects takes no input while a script runs, and
+// the ease matrix's export is about a minute. A short one never opens it, so it does not flash. Unattended it does not exist either.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.X.DEFAULT_PAGE_CHARS = 30720;
+AEB.X.PROGRESS_AFTER_MS = 2000;
+AEB.X.PROGRESS_EVERY_MS = 250;
+// At 5 us a character (p28) the report's checksum line costs 11 s on the ease matrix; a text this size stays under 1.5 s.
+AEB.X.REPORT_CRC_MAX = 262144;
 
 // Lets go of the window in one AEB.ui slot; false when the slot was empty. Never throws.
 AEB.X.dropWindow = function (slot) {
@@ -59,11 +65,51 @@ AEB.X.closeModal = function (w) {
 // The start of a run: the exporter's last report goes; an unattended run must end with no window at all, so the
 // builder's slots go too.
 AEB.X.resetWindows = function (ctx) {
-  var slots = ctx.unattended ? ['exportReport', 'progress', 'report'] : ['exportReport'], i;
+  var slots = ctx.unattended ? ['exportProgress', 'exportReport', 'progress', 'report'] : ['exportProgress', 'exportReport'], i;
   for (i = 0; i < slots.length; i++) {
     AEB.X.dropWindow(slots[i]);
   }
   AEB.X.collectWindows();
+};
+
+// One line of progress; a no-op until the export has run PROGRESS_AFTER_MS, and at most every PROGRESS_EVERY_MS after that. The
+// palette is a convenience: anything that goes wrong with it stops it and never fails the export.
+AEB.X.progress = function (ctx, text) {
+  var now, w;
+  if (ctx.unattended || ctx.progressAt < 0) {
+    return;
+  }
+  now = AEB.X.now();
+  if (now - ctx.t0 < AEB.X.PROGRESS_AFTER_MS || now - ctx.progressAt < AEB.X.PROGRESS_EVERY_MS) {
+    return;
+  }
+  ctx.progressAt = now;
+  try {
+    if (!ctx.progressLine) {
+      w = new Window('palette', 'aebridge export');
+      AEB.ui.exportProgress = w;
+      ctx.progressLine = w.add('statictext', undefined, String(text));
+      ctx.progressLine.characters = 60;
+      w.show();
+    }
+    ctx.progressLine.text = String(text);
+    w = AEB.ui.exportProgress;
+    if (w && typeof w.update === 'function') {
+      w.update();
+    }
+  } catch (e) {
+    ctx.progressAt = -1;
+    ctx.progressLine = null;
+    AEB.X.dropWindow('exportProgress');
+  }
+};
+
+AEB.X.progressClose = function (ctx) {
+  ctx.progressAt = -1;
+  ctx.progressLine = null;
+  if (AEB.X.dropWindow('exportProgress')) {
+    AEB.X.collectWindows();
+  }
 };
 
 AEB.X.chooseChannel = function (ctx, cfg) {
@@ -105,7 +151,10 @@ AEB.X.writeFolders = function (ctx, text) {
     maxChars: ctx.limits.folderChunkChars,
     maxBytes: ctx.limits.evidenceMaxBytes,
     workingFile: null,
-    fallbackFile: new File(ctx.bundle.absoluteURI + '/export-working.aep')
+    fallbackFile: new File(ctx.bundle.absoluteURI + '/export-working.aep'),
+    onPart: function (k, n) {
+      AEB.X.progress(ctx, 'Saving part ' + k + ' of ' + n);
+    }
   }), i;
   for (i = 0; i < res.files.length; i++) {
     ctx.notes.push('export saved: ' + res.files[i]);
@@ -220,11 +269,12 @@ AEB.X.report = function (ctx, json) {
   var lines = [], i;
   lines.push('aebridge export ' + AEB.X.VERSION + (ctx.fatal ? ' STOPPED: ' + ctx.fatal : ''));
   lines.push('comps ' + ctx.compCount + ', layers ' + ctx.layerCount + ', properties ' + ctx.propCount + ', keys ' + ctx.keyCount +
-    ', new tokens ' + ctx.minted + ', channel ' + ctx.channel + ', ' + (AEB.X.now() - ctx.t0) + ' ms');
+    ', new tokens ' + ctx.minted + ', channel ' + ctx.channel + ', ' + (AEB.X.now() - ctx.t0) + ' ms (read ' + ctx.timing.walkMs +
+    ', serialize ' + ctx.timing.stringifyMs + ')');
   for (i = 0; i < ctx.notes.length; i++) {
     lines.push(ctx.notes[i]);
   }
-  if (json) {
+  if (json && !ctx.unattended && json.length <= AEB.X.REPORT_CRC_MAX) {
     lines.push('#aeb-crc32 ' + AEB.crc32(json) + ' ' + json.length);
   }
   if (!ctx.unattended) {

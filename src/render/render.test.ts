@@ -194,6 +194,8 @@ test('manifest and frame sampling', async () => {
   const doc = parseLottie(minimalJson());
   assert.deepEqual(sampleFrames(doc, { count: 4 }), [0, 20, 39, 59]);
   assert.deepEqual(sampleFrames(doc, { every: 20 }), [0, 20, 40]);
+  assert.deepEqual(sampleFrames(doc, { every: 20, last: true }), [0, 20, 40, 59]);
+  assert.deepEqual(sampleFrames({ ip: 0, op: 61 }, { every: 20, last: true }), [0, 20, 40, 60]);
   assert.deepEqual(sampleFrames({ ip: 0, op: 12, fr: 30 }, { fps: 10 }), [0, 3, 6, 9]);
   assert.deepEqual(sampleFrames({ ip: 0, op: 12, fr: 29.97 }, { fps: 10 }), [0, 3, 6, 9]);
   assert.deepEqual(sampleFrames({ ip: 0, op: 12, fr: 12.5 }, { fps: 10 }), [0, 1, 3, 4, 5, 6, 8, 9, 10, 11]);
@@ -208,8 +210,8 @@ test('manifest and frame sampling', async () => {
 });
 
 // A cold Chrome on a CI runner (Windows above all, a fresh profile per launch) can take longer than the 5 s product
-// default to start; these tests check the backend's pixels, not its start-up time, so they allow 30 s.
-const CI_LAUNCH_MS = 30000;
+// default to start; these tests check the backend's pixels, not its start-up time, so this is only a hang guard.
+const CI_LAUNCH_MS = 300_000;
 
 for (const backend of ['skottie-native', 'browser'] as const) {
   test(`${backend} backend agrees with the scene model outside the text box`, async (t) => {

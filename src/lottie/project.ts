@@ -18,7 +18,7 @@ import { apply as applyMat, fromTransform, multiply } from '../shared/matrix.ts'
 import type { Mat2x3 } from '../shared/types.ts';
 import type { EaseKind } from '../shared/index.ts';
 import { encodeColor, encodePath, firstValue, isKeyed, round6, toLottieProp, type WriteOptions } from './keys.ts';
-import { buildGlyphs, lottieFontNames, type GlyphBuild, type LottieFontNames } from './glyphs.ts';
+import { buildGlyphs, drawnText, lottieFontNames, type GlyphBuild, type LottieFontNames } from './glyphs.ts';
 import { bmOf, EFFECT, EV, LAYER_TYPE, lottieMaskMode, lottieMatteType } from './tables.ts';
 import { item } from './report.ts';
 import { fidelity } from './fidelity.ts';
@@ -864,7 +864,7 @@ function textDoc(ctx: Ctx, d: TextDocument, layer: TextLayer, at: string): Lotti
   const out: LottieTextDocument = {
     s: d.size,
     f: names?.fName ?? d.font,
-    t: d.text.replace(/\r\n|\n/g, '\r'), // lottie-web breaks a line only on \r and \u0003; \n would be a missing glyph
+    t: (d.caps !== 'SMALL' ? ctx.glyphs?.kerned.get(d.font)?.get(drawnText(d)) : undefined) ?? drawnText(d),
     j: d.justification,
     tr: d.tracking,
     lh: d.leading,
@@ -877,8 +877,10 @@ function textDoc(ctx: Ctx, d: TextDocument, layer: TextLayer, at: string): Lotti
     out.sw = d.stroke.width;
     out.of = d.stroke.overFill;
   }
-  if (d.caps === 'ALL') out.ca = 1;
-  else if (d.caps === 'SMALL') out.ca = 2;
+  if (d.caps === 'ALL') {
+    out.ca = 1;
+    if (d.text.toUpperCase() !== d.text) out.typed = d.text; // `t` holds the capitals; importLottie reads this back
+  } else if (d.caps === 'SMALL') out.ca = 2;
   if (d.box) {
     // Section 10.13: the box is centred on the layer origin (After Effects' boxTextPos = [-w/2, -h/2]) and its first
     // baseline sits at -h/2 + firstBaselineFromTop, the anchor's y. lottie-web and Skottie put the first baseline at
@@ -907,6 +909,9 @@ function projectText(ctx: Ctx, layer: TextLayer, at: string): LottieLayer['t'] &
     const n = docs.reduce((s, x) => s + x.d.runs.length, 0);
     ctx.report.push(item('info', 'TEXT_RUNS_PREVIEW', STAGE, `text layer "${layer.name}" has ${n} styled run(s); the preview draws the whole text in the base style (runs reach AE through characterRange on 24.3+)`, `${at}/doc`, { layer: layer.id, runs: n }));
     ctx.report.push(item('loss', 'BACKEND_CANNOT_SHOW', STAGE, `text layer "${layer.name}": ${n} styled run(s) collapse to the base style in every preview backend`, `${at}/doc`, { feature: 'text-runs', layer: layer.id, backend: 'all', level: 'no' }));
+  }
+  if (docs.some((x) => x.d.caps === 'SMALL')) {
+    ctx.report.push(item('loss', 'BACKEND_CANNOT_SHOW', STAGE, `text layer "${layer.name}": small caps reach After Effects (fontCapsOption) and no preview backend draws them: it shows the text as typed, unkerned, so a little wider`, `${at}/doc`, { feature: 'small-caps', layer: layer.id, backend: 'all', level: 'no' }));
   }
   return {
     d: { k: docs.map((x) => ({ s: textDoc(ctx, x.d, layer, at), t: round6(x.t) })) },
@@ -985,6 +990,9 @@ function projectChars(ctx: Ctx): Char[] {
   for (const id of g.substituted) {
     const ref = ctx.doc.fonts.find((f) => f.id === id);
     ctx.report.push(item('warn', 'FONT_SUBSTITUTED', STAGE, `${ref ? `${ref.family} ${ref.style}` : id} is not on this machine; the preview draws a fallback face`, textLayersByFont.get(id)?.[0] ?? id, { font: id, layers: textLayersByFont.get(id) ?? [] }));
+  }
+  if (g.kernDropped > 0) {
+    ctx.report.push(item('warn', 'TEXT_KERN_LIMIT', STAGE, `${g.kernDropped} kerned pair(s) are drawn unkerned in the preview: the document kerns more glyphs than the private-use block holds`, '/fonts', { dropped: g.kernDropped }));
   }
   if (g.chars.length === 0) return [];
   const marker: Char & { t: number } = { ch: '\u0000', size: 100, style: '__aeb', fFamily: '__aeb', w: 0, t: 1, data: { ip: 0, op: 1, st: 0, sr: 1, refId: GLYPH_MARKER_COMP, ks: {} } as unknown as Char['data'] };

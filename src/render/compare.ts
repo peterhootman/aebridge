@@ -22,6 +22,10 @@
 // footprint and mass centroids are readings and gate nothing. A text leaf that passes has its glyph pixels (only those) taken out
 // of the scoring mask, so the per-layer ratio, the global score and the window gate see only what is not glyph rasterization, the
 // backdrop inside the text box included. A text leaf that fails keeps its pixels and fails.
+//
+// A shape leaf's centroid weighs all the ink in its rect, so a plate reads the rasterization of what is drawn on it. When only
+// the centroid fails, the leaf is read a second time without the text leaves' own ink and the rects of the shape leaves above it
+// (`opts.leaves` runs top of the stack first); each of those is held by its own gates, and the pixel scores stay on all of it.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -201,6 +205,8 @@ export function compare(
   const textLeaves = (opts.leaves ?? []).filter((l) => l.text);
   // the glyph pixels of every text leaf (passing or not): the shape leaves are measured without them
   const glyphs = new Uint8Array(ignore.length);
+  // all the ink a text leaf owns, its fringe and a fading text included (coverage then stays under TEXT_CORE, so `glyphs` misses it)
+  const textInk = new Uint8Array(ignore.length);
   if (textLeaves.length > 0) {
     text = {
       gates: { bbox: TEXT_GATES.bbox, shift: TEXT_GATES.shift, lines: 'equal', color: TEXT_GATES.color, ...(opts.textIdentity !== false ? { inkRatio: TEXT_GATES.inkRatio, localInk: TEXT_GATES.localInk, colorOff: TEXT_GATES.colorOff, strayInk: TEXT_GATES.strayInk } : {}), ...(opts.textPixels ? { pixelsScored: true } : {}) },
@@ -216,7 +222,7 @@ export function compare(
           textLeaves.filter((o) => o !== leaf).map((o) => o.rect),
           glyphs,
           unit,
-          { identity: opts.textIdentity !== false },
+          { identity: opts.textIdentity !== false, ink: textInk },
         ),
       ),
     };
@@ -301,9 +307,16 @@ export function compare(
     // cannot move a shape's ink, and a shape defect is not hidden behind a failing text layer
     const shapeIgnore = new Uint8Array(ignore);
     for (let i = 0; i < glyphs.length; i++) if (glyphs[i]) shapeIgnore[i] = 255;
+    // what the leaves measured so far own: they are above the next one, and only a leaf with a verdict can answer for its rect
+    const above = new Uint8Array(shapeIgnore);
+    for (let i = 0; i < textInk.length; i++) if (textInk[i]) above[i] = 255;
     geometry = opts.leaves.filter((l) => !l.text).map((leaf) => {
-      const g = leafGeometry(ref, cand, shapeIgnore, leaf, scale, unit);
+      const g = leafGeometry(ref, cand, shapeIgnore, leaf, scale, unit, above);
       if (leaf.gate === false && g.pass !== null) return { ...g, pass: null, note: `measured, not gated: ${leaf.gateNote ?? 'the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)'}${g.pass ? '' : '; it would fail the gate'}` };
+      if (g.pass !== null) {
+        const [rx, ry, rw, rh] = scaleRect(leaf.rect, scale, w, h);
+        for (let yy = ry; yy < ry + rh; yy++) above.fill(255, yy * w + rx, yy * w + rx + rw);
+      }
       return g;
     });
   }
@@ -474,8 +487,13 @@ function inkOf(img: Bitmap, ignore: Uint8Array, bg: [number, number, number], x:
 /**
  * The geometric check of one leaf: the leaf's rect grown by 2 comp pixels (so its edges are inside), the colour around
  * it taken from the reference, and the ink bbox and ink-weighted centroid of both images against that colour.
+ *
+ * `above` is `ignore` plus the pixels of the leaves drawn above this one. A leaf that fails on its centroid alone is read again
+ * with that mask: a plate cut by the frame has its own colour as the colour around it, so its centroid is only what sits on it,
+ * and Header bar (400 x 64, frame 12 of the section 7 example) reads 2.796 px with its edges at 0 and 0, 0 alone. It passes
+ * only if that reading passes with all four edges at exactly 0; a plate that moved leaves ink outside those pixels and fails it.
  */
-export function leafGeometry(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, leaf: { id: string; rect: Rect; text: boolean }, scale: number, unit = 1): NonNullable<CompareResult['geometry']>[number] {
+export function leafGeometry(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, leaf: { id: string; rect: Rect; text: boolean }, scale: number, unit = 1, above?: Uint8Array): NonNullable<CompareResult['geometry']>[number] {
   const grow = 2 * unit;
   const [x, y, w, h] = scaleRect({ x: leaf.rect.x - grow, y: leaf.rect.y - grow, width: leaf.rect.width + 2 * grow, height: leaf.rect.height + 2 * grow }, scale, ref.width, ref.height);
   const out = { id: leaf.id, text: leaf.text, centroid: null as [number, number] | null, edges: null as [number, number, number, number] | null, pass: true } as NonNullable<CompareResult['geometry']>[number];
@@ -505,6 +523,13 @@ export function leafGeometry(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, leaf
   const sOk = spans.every((d) => Math.abs(d) <= gates.edge * unit + 1e-9);
   out.pass = cOk && eOk && sOk;
   if (!sOk) out.note = `ink span changed by ${spans.map((d) => r3(d)).join(', ')} px (width, height)`;
+  if (above && !cOk && eOk && sOk) {
+    const alone = leafGeometry(ref, cand, above, leaf, scale, unit);
+    if (alone.pass === true && (alone.edges ?? []).every((d) => d === 0)) {
+      out.pass = true;
+      out.note = `the centroid moved ${(out.centroid as number[]).join(', ')} px on what is drawn above this layer, which is judged on its own; alone it reads ${alone.centroid?.join(', ') ?? 'no ink'}`;
+    }
+  }
   return out;
 }
 
@@ -1114,8 +1139,9 @@ function coreColors(img: Bitmap, f: TextField, cov: Coverage, owned: Uint8Array)
  * grown by round(scale) frame pixels, are set in `scoring` (only those pixels: the backdrop inside the text box stays
  * scored). `glyphs`, when given, receives those glyph pixels whatever the verdict (the shape leaves are measured without
  * them), or the whole rect when the text could not be measured. `others` are the other text leaves' rects in comp px.
+ * `opts.ink`, when given, receives the ink this leaf owns in either image, the fringe included.
  */
-export function textVerdict(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scoring: Uint8Array, leaf: TextLeaf, scale: number, others: Rect[] = [], glyphs?: Uint8Array, unit = 1, opts: { identity?: boolean } = {}): TextRow {
+export function textVerdict(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scoring: Uint8Array, leaf: TextLeaf, scale: number, others: Rect[] = [], glyphs?: Uint8Array, unit = 1, opts: { identity?: boolean; ink?: Uint8Array } = {}): TextRow {
   const grow = 2 * unit;
   const region = scaleRect({ x: leaf.rect.x - grow, y: leaf.rect.y - grow, width: leaf.rect.width + 2 * grow, height: leaf.rect.height + 2 * grow }, scale, ref.width, ref.height);
   const [x, y, w, h] = region;
@@ -1147,6 +1173,7 @@ export function textVerdict(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scori
   const near = others.map((r) => scaleRect(r, scale, ref.width, ref.height));
   const oa = ownedInk(field, ca, own, near);
   const ob = ownedInk(field, cb, own, near);
+  if (opts.ink) for (let i = 0; i < w * h; i++) if (oa[i] || ob[i]) opts.ink[(y + Math.floor(i / w)) * ref.width + x + (i % w)] = 255;
   const a = textInkOf(field, ca, oa, own);
   const b = textInkOf(field, cb, ob, own);
   if (!a.bbox && !b.bbox) return { ...out, note: 'no ink in either image' };

@@ -6,12 +6,14 @@ import { trackInfoOf } from '../../ae/track-info.ts';
 import type { Animated, Comp, Ease, FromChain, KeyOpts, Layer, PropertyHandle, SpringCall } from '../../ir/types.ts';
 import type { TrackInfo } from '../../shared/index.ts';
 import { trackKind } from '../../shared/kinds.ts';
+import { isGuide } from '../../plan/model.ts';
 import { MotionError, motionItem } from '../errors.ts';
 import { toFrames } from '../helpers.ts';
-import { bakeTrack, insertHold, insertKey, insertSegment, keysFromList, springTrack, valueAt } from '../keys.ts';
+import { bakeTrack, insertHold, insertKey, insertSegment, keysFromList, resampleTrack, springTrack, valueAt } from '../keys.ts';
+import { callerLine } from '../loader.ts';
 import type { KeyContext, KeyRequest, MotionState } from '../types.ts';
 import { labelApi } from './boundary.ts';
-import { invalid, notAnimatable, num, required, show } from './values.ts';
+import { checkOptions, invalid, notAnimatable, num, required, show } from './values.ts';
 
 export interface Target<T> {
   comp: Comp;
@@ -31,6 +33,8 @@ export interface Target<T> {
   coerce(v: unknown): T;
   /** A comp-space value to the track's space, for `.to(v, { space: 'comp' })`. */
   fromComp?(v: T): T;
+  /** A scale handle's signs: its values are magnitudes, so a literal speed flips with the axis (7.2). */
+  flip?(): number[];
   /** The track whose owner decides HUMAN_TRACK, when it is not read()'s. */
   guarded?(): Animated<unknown> | undefined;
   /** Runs once per verb, after the guards, before the write: warnings and isolate hints. */
@@ -41,13 +45,34 @@ export function reportOnce(state: MotionState, level: 'info' | 'warn', code: str
   if (!state.report.some((i) => i.code === code && i.at === at)) state.report.push(motionItem(level, code, message, at));
 }
 
+/** Remembers the script line of a verb on this track: MOTION_KEY_PAST_END runs at the end of the script and names it. */
+export function noteLine<T>(state: MotionState, t: Target<T>): void {
+  if (state.keyLines === undefined) return;
+  const line = callerLine(state.keyLines.file);
+  if (line !== null) state.keyLines.lines.set(`${t.layer.id}${t.pointer}`, line);
+}
+
 function sampleOf<T>(track: Animated<T>): unknown {
   return 'k' in track ? track.k : track.keys[0]?.v;
 }
 
 export function keyContext<T>(state: MotionState, t: Target<T>, track: Animated<T>): KeyContext {
   const info = t.info ?? trackInfoOf(t.pointer, t.layer) ?? trackKind(t.pointer, sampleOf(track));
-  return { fps: t.comp.fps, compEnd: t.comp.durationFrames, layerId: t.layer.id, pointer: t.pointer, info, separable: t.separable === true, report: state.report };
+  const ctx: KeyContext = { fps: t.comp.fps, compEnd: t.comp.durationFrames, layerId: t.layer.id, pointer: t.pointer, info, separable: t.separable === true, report: state.report };
+  if (t.flip !== undefined) ctx.flip = t.flip();
+  return ctx;
+}
+
+/**
+ * A guide row is shy, and every comp hides shy layers, so keys written on one would move the picture from a row the animator cannot
+ * see. A keyed guide and the guides above it come back to the timeline; the eyeball stays off, the row still draws nothing.
+ */
+function surfaceGuide(state: MotionState, comp: Comp, layer: Layer): void {
+  for (let row: Layer | undefined = layer; row !== undefined && isGuide(row); row = comp.layers.find((l) => l.id === row?.parent)) {
+    if (row.ae.shy !== true) continue;
+    row.ae.shy = false;
+    state.report.push(motionItem('info', 'GUIDE_SHOWN', `"${row.figmaName ?? row.name}": a guide holds keys now, so its row is no longer shy; the timeline shows it, and it still draws nothing`, row.id));
+  }
 }
 
 function humanGuard<T>(t: Target<T>, track: Animated<T>, force: boolean | undefined): void {
@@ -63,6 +88,17 @@ function isSpring(e: Ease | undefined): e is Extract<Ease, { kind: 'spring' }> {
 
 function holdOnly(t: Target<unknown>, verb: string): MotionError {
   return notAnimatable(`${t.label}: a text document takes hold keys only, so ${verb} cannot apply; use text.doc.hold(frame, doc)`);
+}
+
+const BAKE_OPTIONS = ['every', 'smooth'] as const;
+const KEY_OPTIONS = ['ease', 'force', ...BAKE_OPTIONS];
+const SEGMENT_OPTIONS = ['at', 'dur', ...KEY_OPTIONS];
+const SPRING_OPTIONS = ['to', 'from', 'at', 'dur', 'clip', 'mass', 'stiffness', 'damping', 'velocity', 'force', ...BAKE_OPTIONS];
+
+/** every is 1 or 2 and smooth a boolean: what a bake reads, wherever it is written. */
+function checkBake(o: { every?: unknown; smooth?: unknown } | undefined, label: string): void {
+  if (o?.every !== undefined && o.every !== 1 && o.every !== 2) throw invalid(`${label}: every is 1 or 2, got ${show(o.every)}`);
+  if (o?.smooth !== undefined && typeof o.smooth !== 'boolean') throw invalid(`${label}: smooth is true or false, got ${show(o.smooth)}`);
 }
 
 export interface VerbOptions<T> {
@@ -85,6 +121,18 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
   const commit = (t: Target<T>, track: Animated<T>): void => {
     t.touched?.();
     t.write(track);
+    surfaceGuide(state, t.comp, t.layer);
+    noteLine(state, t);
+  };
+
+  /** `every` and `smooth` on the verb itself (7.2, 7.3): the same spacing `.bake()` gives, on what this verb baked and nothing else. */
+  const spaced = (t: Target<T>, o: { every?: 1 | 2; smooth?: boolean } | undefined): void => {
+    if (o?.every === undefined && o?.smooth === undefined) return;
+    const track = t.read();
+    const ctx = keyContext(state, t, track);
+    const next = resampleTrack(track, { ...(o.every === undefined ? {} : { every: o.every }), ...(o.smooth === undefined ? {} : { smooth: o.smooth }) }, ctx);
+    if (next === null) reportOnce(state, 'warn', 'MOTION_EASE_IGNORED', `${t.layer.id}${t.pointer}`, `${t.label}: every and smooth shape a bake, and this verb baked nothing`);
+    else t.write(next);
   };
 
   /** A spring between two values from `at`: to settle without dur, clipped at at + dur with it (P2-23). */
@@ -112,6 +160,8 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
   const handle: PropertyHandle<T> = {
     keys(ks, opts) {
       const { t, track, ctx } = begin(opts?.force);
+      checkOptions(opts, KEY_OPTIONS, `${t.label} keys()`);
+      checkBake(opts, `${t.label} keys()`);
       if (!Array.isArray(ks) || ks.length === 0) throw invalid(`${t.label}: keys() takes a list of [frame, value, ease?], got ${show(ks)}`);
       const hold: Ease = { kind: 'hold' };
       const fallback = t.family === 'doc' ? hold : opts?.ease;
@@ -126,25 +176,29 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
       // the other verbs edit the track in place and keep its expression; a list replaces the keys, not what drives them
       const { expression } = track as { expression?: string };
       commit(t, expression === undefined ? next : { ...next, expression });
+      spaced(t, opts);
     },
 
     from(v, opts) {
+      checkOptions(opts, ['relative'], 'from()');
       const to = (a: unknown, b?: unknown): void => {
         const target = b === undefined ? undefined : { v: a };
         const options = (b === undefined ? a : b) as (KeyOpts & { at: number | string; dur?: number | string }) | undefined;
         if (options === null || typeof options !== 'object') throw invalid(`from().to() takes { at, dur?, ease? }, got ${show(options)}`);
         const { t, track, ctx } = begin(options.force);
+        // the start value is in the track's space, so a target in another would be half a conversion: refused, and never ignored
+        if ('space' in options) throw invalid(`${t.label}: from().to() takes no space: both values are in the layer's parent space. Convert with .to(v, { at, dur, space: 'comp' }), which starts from where the layer is`);
+        checkOptions(options, SEGMENT_OPTIONS, `${t.label} from().to()`);
+        checkBake(options, `${t.label} from().to()`);
         if (t.family === 'doc') throw holdOnly(t, 'from()');
         const at = frame(t, required(options.at, 'at', `${t.label}: from().to()`));
         const dur = options.dur === undefined ? undefined : frame(t, options.dur);
         const rest = valueAt(track, at, ctx);
         const start = opts?.relative === true ? add(t, rest, v) : t.coerce(v);
         const end = target === undefined ? rest : t.coerce(target.v);
-        if (isSpring(options.ease)) {
-          springFrom(t, track, ctx, start, end, at, dur, options.ease);
-          return;
-        }
-        commit(t, insertSegment(track, start, end, at, needDur(t, dur, 'from().to()'), options.ease, ctx));
+        if (isSpring(options.ease)) springFrom(t, track, ctx, start, end, at, dur, options.ease);
+        else commit(t, insertSegment(track, start, end, at, needDur(t, dur, 'from().to()'), options.ease, ctx));
+        spaced(t, options);
       };
       return { to } as FromChain<T>;
     },
@@ -152,6 +206,8 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
     to(v, opts) {
       if (opts === undefined || opts === null || typeof opts !== 'object') throw invalid(`to() takes (value, { at, dur?, ease? }), got ${show(opts)}`);
       const { t, track, ctx } = begin(opts.force);
+      checkOptions(opts, [...SEGMENT_OPTIONS, 'space'], `${t.label} to()`);
+      checkBake(opts, `${t.label} to()`);
       if (t.family === 'doc') throw holdOnly(t, 'to()');
       const at = frame(t, required(opts.at, 'at', `${t.label}: to()`));
       const dur = opts.dur === undefined ? undefined : frame(t, opts.dur);
@@ -162,25 +218,23 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
       } else if (opts.space !== undefined && opts.space !== 'parent') {
         throw invalid(`${t.label}: space is 'comp' or 'parent', got ${show(opts.space)}`);
       }
-      if (isSpring(opts.ease)) {
-        springFrom(t, track, ctx, valueAt(track, at, ctx), target, at, dur, opts.ease);
-        return;
-      }
-      if (dur !== undefined) {
-        commit(t, insertSegment(track, valueAt(track, at, ctx), target, at, needDur(t, dur, 'to()'), opts.ease, ctx));
-        return;
-      }
-      commit(t, insertKey(track, at, target, opts.ease, ctx));
+      if (isSpring(opts.ease)) springFrom(t, track, ctx, valueAt(track, at, ctx), target, at, dur, opts.ease);
+      else if (dur !== undefined) commit(t, insertSegment(track, valueAt(track, at, ctx), target, at, needDur(t, dur, 'to()'), opts.ease, ctx));
+      else commit(t, insertKey(track, at, target, opts.ease, ctx));
+      spaced(t, opts);
     },
 
     hold(f, v, opts) {
       const { t, track, ctx } = begin(opts?.force);
+      checkOptions(opts, ['force'], `${t.label} hold()`);
       commit(t, insertHold(track, frame(t, f), t.coerce(v), ctx));
     },
 
     spring(call: SpringCall<T>) {
       if (call === undefined || call === null || typeof call !== 'object') throw invalid(`spring() takes { to, at, stiffness, damping, ... }, got ${show(call)}`);
       const { t, track, ctx } = begin(call.force);
+      checkOptions(call, SPRING_OPTIONS, `${t.label} spring()`);
+      checkBake(call, `${t.label} spring()`);
       if (t.family === 'doc') throw holdOnly(t, 'spring()');
       if (t.family === 'path') throw notAnimatable(`${t.label}: a path has no spring() call: it cannot settle on one value; use morphTo, or a spring ease on keys`);
       const at = frame(t, required(call.at, 'at', `${t.label}: spring()`));
@@ -197,11 +251,14 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
         velocity: call.velocity === undefined ? 0 : num(call.velocity, `${t.label} spring velocity`),
       }, ctx);
       commit(t, r.track);
+      spaced(t, call);
       return r.settle;
     },
 
     bake(opts) {
       const { t, track, ctx } = begin(opts?.force);
+      checkOptions(opts, [...BAKE_OPTIONS, 'force'], `${t.label} bake()`);
+      checkBake(opts, `${t.label} bake()`);
       if (t.family === 'doc') throw holdOnly(t, 'bake()');
       const bake: { every?: 1 | 2; smooth?: boolean } = {};
       if (opts?.every !== undefined) bake.every = opts.every;

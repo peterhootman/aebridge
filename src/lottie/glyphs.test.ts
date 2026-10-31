@@ -2,10 +2,15 @@
 // here, beside the generator). Uses the system Helvetica, so the font tests skip on machines without it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import * as fontkit from 'fontkit';
 import type { FontkitFont } from 'fontkit';
-import type { AeirProject, FontRef, RenderFont } from '../ir/types.ts';
-import { buildGlyphs, charFor, charsUsed, glyphContours, glyphs, lottieFontNames, openRenderFont } from './glyphs.ts';
+import type { AeirProject, FontRef, RenderFont, TextDocument, TextLayer } from '../ir/types.ts';
+import { buildGlyphs, charFor, charsUsed, glyphContours, glyphs, kernsOf, lottieFontNames, openRenderFont, pairKern } from './glyphs.ts';
+import { importLottie } from './import.ts';
+import { project } from './project.ts';
+import type { Char } from './types.ts';
 import { ckFrame, helveticaBytes } from './test-util.ts';
 import { GLYPH_MARKER_COMP } from './project.ts';
 
@@ -187,4 +192,123 @@ test('a font render of the same string: chars[] on CanvasKit matches CanvasKit d
   const noMarker = await ckFrame(lottieWith(chars, 'GlyphsOnly'), {}, 0);
   assert.equal(noMarker.ink().n, 0, 'chars without the marker draw nothing on CanvasKit 0.42');
   assert.ok(fontkit.create, 'fontkit loaded');
+});
+
+// Kerning, against the vendored Inter 3.19, which is in the repo: "Today" is the string of the live frames.
+const inter = (style: string): RenderFont => ({ id: 'font:inter', family: 'Inter', style, bytes: new Uint8Array(readFileSync(path.resolve(import.meta.dirname, '..', '..', 'fonts', 'vendor', 'inter', `Inter-${style}.otf`))) });
+const INTER: FontRef = { id: 'font:inter', family: 'Inter', style: 'Bold', weight: 700, italic: false, postScriptName: 'Inter-Bold' };
+
+function kernDoc(docs: Partial<TextDocument>[]): AeirProject {
+  const doc = textDoc('');
+  doc.fonts = [INTER];
+  const layer = doc.comps[0]?.layers[0] as TextLayer;
+  const full = docs.map((d) => ({ ...(layer.doc as { k: TextDocument }).k, font: INTER.id, size: 20, ...d }));
+  layer.doc = (full.length === 1 ? { k: full[0] } : { keys: full.map((v, i) => ({ t: i * 5, v, hold: true })) }) as TextLayer['doc'];
+  return doc;
+}
+
+const kernedIn = (doc: AeirProject) => {
+  const { lottie } = project(doc, { fonts: [inter('Bold')] });
+  const layer = lottie.layers[0] as { t: { d: { k: { s: { t: string } }[] } } };
+  return { strings: layer.t.d.k.map((k) => k.s.t), chars: (lottie.chars ?? []) as (Char & { t?: number })[], lottie };
+};
+
+test('pairKern reads the GPOS pair: Inter 3.19 Bold T to o is -224 units, a to y -56, H to o nothing', () => {
+  const f = openRenderFont(inter('Bold'), INTER);
+  assert.equal(pairKern(f, 'T', 'o'), -224);
+  assert.equal(pairKern(f, 'a', 'y'), -56);
+  assert.equal(pairKern(f, 'H', 'o'), 0);
+});
+
+test('a kerned text sums to the face\'s own run: "Today" at 20 px is 59.68, not 61.67', () => {
+  const { strings, chars } = kernedIn(kernDoc([{ text: 'Today' }]));
+  const f = openRenderFont(inter('Bold'), INTER);
+  const widths = new Map(chars.map((c) => [c.ch, c.w]));
+  const total = (Array.from(strings[0] as string).reduce((s, c) => s + (widths.get(c) as number), 0) * 20) / 100;
+  assert.ok(Math.abs(total - (f.layout('Today').advanceWidth * 20) / f.unitsPerEm) < 0.002, `${total}`);
+  assert.ok(Math.abs(total - 59.68) < 0.005, `${total}`);
+  assert.notEqual(strings[0], 'Today');
+  // the kerned entry is the same outline under its own code point, and says what it draws
+  const t = chars.find((c) => c.of === 'T') as Char;
+  assert.ok((t.ch.codePointAt(0) as number) >= 0xe000 && (t.ch.codePointAt(0) as number) <= 0xf8ff);
+  assert.deepEqual(t.data, (chars.find((c) => c.ch === 'T') as Char).data);
+  assert.equal(chars.filter((c) => c.of !== undefined).length, 2, 'T and a');
+});
+
+test('a text with no kerned pair changes nothing: same string, no extra entry', () => {
+  const { strings, chars, lottie } = kernedIn(kernDoc([{ text: 'Home' }]));
+  assert.deepEqual(strings, ['Home']);
+  assert.equal(chars.filter((c) => c.of !== undefined).length, 0);
+  const f = openRenderFont(inter('Bold'), INTER);
+  const names = lottieFontNames([INTER]).get(INTER.id) as { fFamily: string; fStyle: string };
+  const entries = chars.filter((c) => c.t === undefined);
+  assert.deepEqual(entries, ['H', 'e', 'm', 'o'].map((c) => charFor(f, c, names)));
+  assert.equal(lottie.chars?.length, 5, 'and the composition marker');
+});
+
+test('a pair never crosses a line, all caps kern as the capitals they draw, small caps stay with the engines', () => {
+  assert.deepEqual(kernedIn(kernDoc([{ text: 'T\no' }])).strings, ['T\ro']);
+  const caps = kernedIn(kernDoc([{ text: 'to', caps: 'ALL' }]));
+  assert.equal(Array.from(caps.strings[0] as string).length, 2);
+  assert.equal(caps.chars.find((c) => c.of !== undefined)?.of, 'T');
+  assert.deepEqual(kernedIn(kernDoc([{ text: 'To', caps: 'SMALL' }])).strings, ['To']);
+  // each document of a keyed text kerns on its own, one glyph sharing one entry
+  const keyed = kernedIn(kernDoc([{ text: 'To' }, { text: 'Today' }]));
+  assert.equal(keyed.chars.filter((c) => c.of === 'T').length, 1);
+  assert.ok(keyed.strings.every((s) => s.codePointAt(0) === keyed.strings[0]?.codePointAt(0)));
+});
+
+test('all caps are in the string, kerned or not, since lottie-web reads no ca; small caps stay as typed, and a kept Lottie reads back exactly', () => {
+  const stringAndChars = (d: Partial<TextDocument>) => {
+    const { lottie, strings } = kernedIn(kernDoc([d]));
+    const layer = lottie.layers[0] as { t: { d: { k: { s: { ca?: number; typed?: string } }[] } } };
+    const back = importLottie(JSON.parse(JSON.stringify(lottie))).comps[0]?.layers.find((l) => l.kind === 'text') as { doc: { k: TextDocument } };
+    return { drawn: strings[0], s: layer.t.d.k[0]?.s, back: back.doc.k };
+  };
+  // H to o and o to m do not kern: this is the string the projection left in lower case before
+  const plain = stringAndChars({ text: 'Home\nhome', caps: 'ALL' });
+  assert.equal(plain.drawn, 'HOME\rHOME');
+  assert.equal(plain.s?.ca, 1, 'Skottie reads it, on capitals it changes nothing, and the import needs it');
+  assert.deepEqual([plain.back.text, plain.back.caps], ['Home\rhome', 'ALL'], 'the document as typed');
+  // a kerned all-caps text: its glyphs are private-use, and the typed string comes back all the same
+  const kerned = stringAndChars({ text: 'Today', caps: 'ALL' });
+  assert.notEqual(kerned.drawn, 'TODAY');
+  assert.deepEqual([kerned.back.text, kerned.back.caps], ['Today', 'ALL']);
+  // capitals already: nothing to carry
+  const typed = stringAndChars({ text: 'HOME', caps: 'ALL' });
+  assert.deepEqual([typed.drawn, typed.s?.typed, typed.back.text], ['HOME', undefined, 'HOME']);
+  const small = stringAndChars({ text: 'Home', caps: 'SMALL' });
+  assert.deepEqual([small.drawn, small.s?.ca, small.s?.typed, small.back.text, small.back.caps], ['Home', 2, undefined, 'Home', 'SMALL']);
+});
+
+test('a space stays a space: what it kerns moves to the glyph before it', () => {
+  const pairs = new Map([['a\u0000 ', 0], [' \u0000T', -50], ['T\u0000\r', 0]]);
+  assert.deepEqual(kernsOf({} as FontkitFont, ['a', ' ', 'T'], pairs), [-50, 0, 0]);
+  // a line that starts with the space has no glyph to carry it
+  assert.deepEqual(kernsOf({} as FontkitFont, [' ', 'T'], pairs), [0, 0]);
+  assert.deepEqual(kernsOf({} as FontkitFont, ['a', '\r', ' ', 'T'], pairs), [0, 0, 0, 0]);
+});
+
+test('a private-use code point the text uses keeps its meaning', () => {
+  const { strings, chars } = kernedIn(kernDoc([{ text: 'To' }]));
+  // Inter has no glyph at U+E000, so it is reported missing; the kerned T still takes another code point
+  assert.equal(Array.from(strings[0] as string)[0], '');
+  assert.equal(chars.find((c) => c.of === 'T')?.ch, '');
+});
+
+test('importLottie reads a kept preview Lottie back as the text it draws', () => {
+  const { lottie } = kernedIn(kernDoc([{ text: 'Today' }]));
+  const doc = importLottie(JSON.parse(JSON.stringify(lottie)));
+  const layer = doc.comps[0]?.layers.find((l) => l.kind === 'text') as { doc: { k: TextDocument } };
+  assert.equal(layer.doc.k.text, 'Today');
+});
+
+
+test('a document that fills the private-use block keeps its own code points: the pairs draw unkerned, and TEXT_KERN_LIMIT says how many', () => {
+  let all = '';
+  for (let cp = 0xe000; cp <= 0xf8ff; cp++) all += String.fromCodePoint(cp);
+  const { report } = project(kernDoc([{ text: 'Today' }, { text: all }]), { fonts: [inter('Bold')] });
+  const row = report.find((i) => i.code === 'TEXT_KERN_LIMIT');
+  assert.equal(row?.level, 'warn');
+  assert.ok((row?.data as { dropped: number }).dropped > 0);
 });

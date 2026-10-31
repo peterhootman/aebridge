@@ -3,6 +3,7 @@
 import { get as calibrationGet } from '../calibration.ts';
 import type { Ease } from '../ir/types.ts';
 import { MotionError } from './errors.ts';
+import { checkOptions } from './handles/values.ts';
 
 export interface SpringOptions {
   mass?: number;
@@ -22,7 +23,10 @@ export interface SpringFn {
 const PRESETS = ['GENTLE', 'QUICK', 'BOUNCY', 'SLOW'];
 
 export const spring: SpringFn = Object.assign(
-  (o: SpringOptions): Ease => ({ kind: 'spring', mass: o.mass ?? 1, stiffness: o.stiffness, damping: o.damping, velocity: o.velocity ?? 0 }),
+  (o: SpringOptions): Ease => {
+    checkOptions(o, ['mass', 'stiffness', 'damping', 'velocity'], 'spring()');
+    return { kind: 'spring', mass: o.mass ?? 1, stiffness: o.stiffness, damping: o.damping, velocity: o.velocity ?? 0 };
+  },
   {
     bounce: (b: number): Ease => {
       if (!(b >= 0 && b <= 1)) throw new MotionError('MOTION_SPRING_INVALID', `spring.bounce(${b}): bounce must be within [0, 1]`);

@@ -22,7 +22,7 @@ import { ulid } from 'ulid';
 import type { AeirProject, BuildDoc, BuildResult, GradientStops, PlanOptions, ReportItem, Snapshot } from '../ir/types.ts';
 import { lint, validate } from '../ir/index.ts';
 import { compileAe } from '../shared/index.ts';
-import { walkTracks } from '../shared/compile.ts';
+import { curvesLost, holdsKeys, walkTracks } from '../shared/compile.ts';
 import { trackInfoOf } from '../ae/track-info.ts';
 import { buildRates, get as calibrationGet, targets as calibrationTargets, targetKey } from '../calibration.ts';
 import { astGate, resolveIncludes, type GateResult } from './ast-gate.ts';
@@ -335,6 +335,7 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   // ---- compile, plan, compile
   const compileOpts = { kindOf: trackInfoOf };
   let work = compileAe(doc, compileOpts);
+  for (const l of curvesLost(doc, work)) report.push(item('warn', 'POSITION_CURVE_LOST', `"${l.name}": an overshoot or a per-dimension ease moved its Position to separate dimensions, which hold no spatial tangents, so its curve is straight on every segment; run it through aeb motion run, which bakes that segment instead`, l.id));
   const planner = opts.planner === null ? null : (opts.planner ?? loadPlanner());
   if (planner) {
     const planned = planAtBuild(work, planner, { force: opts.force ?? false, ...(opts.components ? { components: opts.components } : {}) });
@@ -563,7 +564,7 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
     skippedProps: fp.skipped.length,
     plan: work.plan,
   });
-  const readme = readmeRun({ name, buildId, aeTarget, frames, fps: firstComp?.fps ?? 30, compName: firstComp?.name ?? '', evidenceAep: opts.evidenceAep ?? true });
+  const readme = readmeRun({ name, buildId, aeTarget, frames, fps: firstComp?.fps ?? 30, compName: firstComp?.name ?? '', evidenceAep: opts.evidenceAep ?? true, keyed: holdsKeys(build) });
   const manifestJson = {
     aebManifest: 1,
     buildId,

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { AeirProject, BezierPath, ReportItem, ShapeGroup } from '../../src/ir/types.ts';
+import type { AeirProject, BezierPath, Layer, ReportItem, ShapeGroup } from '../../src/ir/types.ts';
 import { fidelityRows } from '../../src/cli/render.ts';
 import { ROOT, run, tempDir } from '../../src/cli/test-util.ts';
 import { runScript } from '../../src/motion/run.ts';
@@ -25,10 +25,10 @@ after(() => {
 const HEADER = `import { motion, ease, spring, stagger, path } from 'aeb/motion';\n`;
 
 /** Runs a script body against the section 7 fixture; the first body line is line 4 of the file. */
-function script(body: string): AeirProject {
+function script(body: string, scene: AeirProject = fixture()): AeirProject {
   const file = path.join(scratch(), 'eye.js');
   writeFileSync(file, `${HEADER}export default motion('Home', ({ comp, sel, selAll, cue }) => {\n  comp.fps(30).duration('2s');\n${body}\n});\n`);
-  return runScript(file, fixture());
+  return runScript(file, scene);
 }
 
 function refusal(body: string): MotionError {
@@ -115,25 +115,37 @@ test('a morph ends where the target sits, says so when that is far, and { inPlac
   assert.equal(refusal(`  sel('Menu').path(0).morphTo(sel('Close').path(0), { at: 0, dur: 12, inPlace: 'yes' });`).code, 'MOTION_SCRIPT_INVALID');
 });
 
-test('a morph under an animated ancestor says which line to move', () => {
+test('a morph under an animated ancestor says what to do instead', () => {
   const e = refusal(`  const tri = comp.add.shape('Tri', [{ kind: 'path', id: 't', name: 'T', enabled: true, direction: 1, path: { k: path('M0 0L10 0L10 10Z') } }]);
   tri.parentTo(sel('Fab'));
   sel('Fab').position.keys([[0, [348, 748]], [10, [300, 700]]]);
   tri.path(0).morphTo(sel('Close').path(0), { at: 0, dur: 12 });`);
   assert.equal(e.code, 'MOTION_ANIMATED_ANCESTOR', e.message);
-  assert.match(e.message, /write it above the line that keys that layer, or pass a value from path\('M\.\.\.'\)/);
+  assert.match(e.message, /Key the layers themselves rather than a parent, or pass a value from path\('M\.\.\.'\)/);
   assert.match(e.message, /\(line 7\)$/);
 });
 
-/** The section 7 fixture with Spinner's dot keyed, and Spinner, a nested comp 40x40, with collapse off so the comp is a window. */
-function orbit(keys: string): AeirProject {
-  const doc = script(`  sel('Spinner/Spinner dot').position.keys(${keys});`);
+/**
+ * The section 7 fixture with Spinner's dot keyed by `keys`, and Spinner, a nested comp 40x40, with collapse off so the comp is a window.
+ * Position alone moves the dot: the scene's own turn is cleared and the dot pivots on its center. With `turning` that turn stays.
+ */
+function orbit(keys: string, turning = false): AeirProject {
+  const scene = fixture();
+  if (!turning) {
+    const dot = scene.comps.flatMap((c) => c.layers).find((l) => l.name === 'Spinner dot') as Layer;
+    dot.transform.rotation = { k: 0 };
+    dot.transform.anchor = { k: [4, 4] };
+  }
+  const doc = script(`  sel('Spinner/Spinner dot').position.keys(${keys});`, scene);
   for (const l of doc.comps[0]?.layers ?? []) if (l.kind === 'precomp' && l.name === 'Spinner') delete (l.ae as { collapse?: boolean }).collapse;
   return doc;
 }
 
 test('a keyed layer past the edge of a nested comp is listed with its frames; one that stays inside is not', () => {
   assert.deepEqual(clippedByComp(orbit('[[0, [20, 6]], [10, [20, 20]], [20, [20, 34]]]')), []);
+  // the same keys on the dot as the scene has it: it pivots 14 px off its center and turns, so at frame 0 it hangs 12 px over the top edge
+  const turning = clippedByComp(orbit('[[0, [20, 6]], [10, [20, 20]], [20, [20, 34]]]', true));
+  assert.deepEqual(turning.map((c) => [c.layer.name, c.from, c.to, Math.round(c.by)]), [['Spinner dot', 0, 21, 12]], 'a turn is read as well as a move');
   const clips = clippedByComp(orbit('[[0, [20, 20]], [10, [20, 50]], [20, [20, 20]]]'));
   assert.equal(clips.length, 1);
   const clip = clips[0] as (typeof clips)[number];

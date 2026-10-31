@@ -9,11 +9,10 @@
 // index, so it waits until the stack is final), then locks.
 // Identity (section 10.5): the first comment line is the token aeb:fig:... / aeb:cl:... / aeb:ae:...,
 // taken from the IR comment or made from the layer id; run.json.layers is keyed by it.
-// Timing (section 3.1): whether setValuesAtTimes takes layer or composition time on a layer with a non-zero
-// startTime is unmeasured (probe P12), so every key and layer marker is written while the layer still has
-// startTime 0 and stretch 100, at the layer time that lands on composition frame t once the layer is shifted:
-// (t - startTime) x 100 / stretch frames. setTiming then sets stretch, startTime, inPoint and outPoint, in that
-// order, after the keys exist; keys move with the layer, which is unambiguous either way.
+// Timing (section 3.1): setValuesAtTimes speaks composition time on a shifted, stretched layer (p17 closed probe P12). Every key
+// and layer marker is still written while the layer has startTime 0 and stretch 100, at the layer time that lands on composition
+// frame t once the layer is shifted: (t - startTime) x 100 / stretch frames. setTiming then sets stretch, startTime, inPoint and
+// outPoint, in that order, after the keys exist; keys move with the layer.
 // Locked layers cannot be changed, so `locked` is applied in a last pass per comp, after parenting and
 // mattes. Parenting uses setParentWithJump, which keeps the transform values: IR positions are already in
 // the parent's space (section 3.1).

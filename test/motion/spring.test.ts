@@ -257,3 +257,32 @@ test('spring() fills its defaults', () => {
   assert.deepEqual(spring({ stiffness: 180, damping: 14 }), { kind: 'spring', mass: 1, stiffness: 180, damping: 14, velocity: 0 });
   assert.deepEqual(spring({ mass: 2, stiffness: 1, damping: 3, velocity: 4 }), { kind: 'spring', mass: 2, stiffness: 1, damping: 3, velocity: 4 });
 });
+
+test('every and smooth on the spring: the same keys .spring() then .bake() gives, on the call and on the ease (7.3)', async () => {
+  const { session } = await import('./api-util.ts');
+  const onBake = session();
+  onBake.api.sel('Fab').position.spring({ to: [320, 640], stiffness: 220, damping: 18, at: 12 });
+  onBake.api.sel('Fab').position.bake({ every: 2, smooth: true });
+  const want = onBake.layer('Fab').transform.position as KeyedTrack<Vec2>;
+  assert.equal(want.baked?.everyFrame, 2);
+  assert.ok(want.keys.some((k) => k.ae?.temporalAutoBezier === true));
+
+  const onCall = session();
+  const settle = onCall.api.sel('Fab').position.spring({ to: [320, 640], stiffness: 220, damping: 18, at: 12, every: 2, smooth: true });
+  assert.deepEqual(onCall.layer('Fab').transform.position, want);
+  assert.equal(settle, want.baked?.to);
+
+  const onEase = session();
+  onEase.api.sel('Fab').position.to([320, 640], { at: 12, ease: spring({ stiffness: 220, damping: 18 }), every: 2, smooth: true });
+  assert.deepEqual((onEase.layer('Fab').transform.position as KeyedTrack<Vec2>).baked, want.baked);
+
+  const nothing = session();
+  nothing.api.sel('Fab').opacity.keys([[0, 0], [10, 100]], { every: 2 });
+  assert.deepEqual(nothing.report.map((i) => [i.code, i.level]), [['MOTION_EASE_IGNORED', 'warn']], 'no bake to shape: said, not swallowed');
+});
+
+test("spring's from defaults to the value at `at`, mid-segment too: the one that does not jump (L-17)", () => {
+  const c = ctx();
+  const t = keyed(keysFromList([{ t: 0, v: 0 }, { t: 20, v: 100 }], undefined, c));
+  assert.equal(valueAt(t, 10, c), 50);
+});

@@ -89,6 +89,9 @@
             ],
             "additionalProperties": false
           }
+        },
+        "timing": {
+          "$ref": "#/$defs/ExportTiming"
         }
       },
       "required": [
@@ -602,6 +605,50 @@
       "required": [
         "speed",
         "influence"
+      ],
+      "additionalProperties": false
+    },
+    "ExportTiming": {
+      "type": "object",
+      "properties": {
+        "startedAt": {
+          "type": "number"
+        },
+        "walkMs": {
+          "type": "number"
+        },
+        "stringifyMs": {
+          "type": "number"
+        },
+        "slowLayer": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "ms": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "name",
+                "ms"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "startedAt",
+        "walkMs",
+        "stringifyMs",
+        "slowLayer"
       ],
       "additionalProperties": false
     }

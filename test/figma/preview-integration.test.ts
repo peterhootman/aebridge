@@ -206,16 +206,18 @@ test('Feature Grid: imports, validates and matches Figma at 2x on every layer', 
   assert.equal(res.layers.length, 5);
   assert.ok(res.global < 0.01, `global ${res.global}`);
   assert.deepEqual(failing(res), [], JSON.stringify(res.layers.filter((l) => !l.pass)));
-  // the tile body 7:23 keeps one line in the preview (TEXT_REFLOW_RISK info: its box grows by a line in AE)
   assert.deepEqual(geometryFailing(res), [], JSON.stringify((res.geometry ?? []).filter((g) => !g.pass)));
   if (!missing) {
     // D1: with Inter 3.19, Figma's build, the importer predicts no width (no FONT_METRICS_DIFFER) and every text passes the
-    // preview's gates (the largest shift is 7:16 at +0.425 px); another Inter build may fail up to two on width
+    // preview's gates (no shift is over 0.05 px now that chars[] carries the kerning; 7:16 read +0.425 px without it); another Inter
+    // build may fail up to two on width
     const fgDoc = JSON.parse(readFileSync(path.join(dir, 'feature-grid.aeir.json'), 'utf8')) as AeirProject;
     assert.ok(textFailingOnWidthOnly(res).length <= (figmaBuildInstalled(fgDoc) ? 0 : 2), JSON.stringify(res.text));
     assert.ok((res.text?.layers ?? []).filter((x) => x.pass === true).length >= 6, JSON.stringify(res.text));
+    // the tile body 7:23 sets 138.95 px kerned and 139.77 px unkerned, in a 139 px box, so with chars[] kerned it keeps its one line and
+    // no box is widened (test/figma/text-fit.test.ts); this row was here while Skottie broke it
     const fidelityMd = readFileSync(path.join(dir, 'r2', 'fidelity.md'), 'utf8');
-    assert.match(fidelityMd, /TEXT_REFLOW_RISK.*fig:7:23/);
+    assert.doesNotMatch(fidelityMd, /TEXT_REFLOW_RISK.*fig:7:23/);
   } else assert.ok((res.text?.layers ?? []).every((x) => x.pass === null), JSON.stringify(res.text));
   const doc = JSON.parse(readFileSync(path.join(dir, 'feature-grid.aeir.json'), 'utf8')) as AeirProject;
   const win = await windowWithTextMasked(doc, path.join(dir, 'feature-grid.aeir.json'), dir, path.join(SCREENS, 'feature-grid@2x.png'), 2, []);
@@ -260,20 +262,18 @@ test('Motion: the card fades with its texts, and the resting frame matches Figma
   } else {
     assert.deepEqual(geometryFailing(cres), [], `${cli.stderr} ${JSON.stringify((cres.geometry ?? []).filter((g) => g.pass === false))}`);
     assertExitFollowsGates(cli, dir, 'rl', cres);
-    // text is judged in CompareResult.text (D1): the body starts where Figma's does; only its width differs
+    // text is judged in CompareResult.text (D1): the body starts where Figma's does
     const body = (cres.text?.layers ?? []).find((g) => g.id === 'fig:9:7');
-    assert.ok(body?.bbox && body.bbox[0] === 0 && body.bbox[1] === 0 && body.bbox[3] === 0, `the body text starts where Figma's does; only its width differs: ${JSON.stringify(body)}`);
+    assert.ok(body?.bbox && body.bbox[0] === 0 && body.bbox[1] === 0 && body.bbox[3] === 0, `the body text starts where Figma's does: ${JSON.stringify(body)}`);
     assert.ok(textFailingOnWidthOnly(cres).every((id) => id === 'fig:9:7' || id === 'fig:9:6'), JSON.stringify(cres.text));
     if (figmaBuildInstalled(doc)) {
-      // decision R1b gates the shift on a preview candidate and Skia's honest text fails it here; the gate is not loosened, the
-      // readings are pinned so a change to either shows. They are the preview's own line setting, a real move and not raster
-      // noise: in 9:6 the first glyph is in place and the rest of the line sits about 1 px right (both words register at
-      // +0.875 px, and the shift reads 0.925 since the rect holds the last glyph, it read 0.8 with the k cut at the estimate),
-      // in 9:7 all five words register at +1 to +1.25 px and the line ends 1.5 px wider than Figma's
-      const moved = Object.fromEntries((cres.text?.layers ?? []).filter((x) => x.pass === false).map((x) => [x.id, { shift: x.shift, bbox: x.bbox, note: x.note }]));
-      assert.deepEqual(moved, {
-        'fig:9:6': { shift: [0.925, -0.025], bbox: [0, -0.5, 1, 0], note: 'the ink moved 0.925, -0.025 px as a whole (gate 0.75 px)' },
-        'fig:9:7': { shift: [1.175, 0], bbox: [0, 0, 1.5, 0], note: 'ink bbox moved 0, 0, 1.5, 0 px (left, top, right, bottom; gate 1 px); the ink moved 1.175, 0 px as a whole (gate 0.75 px)' },
+      // decision R1b gates the shift on a preview candidate. Both texts failed it (9:6 at 0.925 px, 9:7 at 1.175 px with its line 1.5 px
+      // wide) for as long as the preview drew no kerning, and with chars[] kerned neither does: the gate did not move. The readings stay
+      // pinned so a change to either shows
+      const read = Object.fromEntries((cres.text?.layers ?? []).filter((x) => x.id === 'fig:9:6' || x.id === 'fig:9:7').map((x) => [x.id, { pass: x.pass, shift: x.shift, bbox: x.bbox }]));
+      assert.deepEqual(read, {
+        'fig:9:6': { pass: true, shift: [-0.05, -0.025], bbox: [0, -0.5, -0.5, 0] },
+        'fig:9:7': { pass: true, shift: [0.025, 0], bbox: [0, 0, 0, 0] },
       });
     }
     const differ = doc.report.filter((i) => i.code === 'FONT_METRICS_DIFFER' && (i.data as { node: string }).node === '9:7');

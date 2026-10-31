@@ -95,6 +95,8 @@ export interface LottieTextDocument {
   ca?: number;
   sz?: number[];
   ps?: number[];
+  /** On an all-caps document whose `t` the projection upper-cased: the string as typed. The engines ignore it; importLottie reads it. */
+  typed?: string;
 }
 
 export interface LottieLayer {
@@ -168,6 +170,8 @@ export interface Char {
   fFamily: string;
   w: number; // advance at size 100, px
   data: { shapes?: LottieShape[] };
+  /** On a kerned glyph (glyphs.ts): the character it draws. The engines ignore it; importLottie reads it back. */
+  of?: string;
 }
 
 export interface LottieMarker {

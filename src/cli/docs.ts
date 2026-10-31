@@ -9,7 +9,7 @@ export const PREAMBLE =
   'Generated from the parseArgs definitions in `src/cli/commands.ts` by `src/cli/check-docs.ts` ' +
   '(`node --experimental-strip-types src/cli/check-docs.ts --write` regenerates it; without `--write` it exits non-zero when this file drifts). ' +
   'The rows follow docs/ARCHITECTURE.md section 5.4. ' +
-  'Every command writes report.json and report.md beside its primary output (or beside the input when it writes nothing else; `aeb doctor` and `aeb probe` write into `.aeb/doctor/` and `.aeb/probe/`), ' +
+  'Every command writes report.json and report.md beside its primary output (or beside the input when it writes nothing else; `aeb doctor` and `aeb probe` write into `.aeb/doctor/` and `.aeb/probe/`; `aeb ls`, `aeb validate`, `aeb diff` and `aeb ae clear-lock` have no output and write no report, they print what they found), ' +
   'merging with an existing report.json by stage (a build bundle keeps its own REPORT.md, so there the CLI writes aeb-report.md), prints a one-line degradation banner on stderr and accepts --json. ' +
   '`-h` or `--help` prints a command\'s flags. ' +
   'Exit status: 0 when no error-level item was reported, 1 when one was, 2 for a usage error, a command this build does not implement yet, or a failure before the command could report; ' +

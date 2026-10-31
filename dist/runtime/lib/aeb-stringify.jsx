@@ -8,7 +8,10 @@
 //   - NaN and the infinities become null, -0 becomes 0, undefined and function members are skipped inside
 //     objects and become null inside arrays (the JSON.stringify rules);
 //   - iterative with an explicit stack: the ExtendScript engine overruns its call stack at 479 frames
-//     (measured, probe p08), and the export trees are deep, so nothing here recurses.
+//     (measured, probe p08), and the export trees are deep, so nothing here recurses;
+//   - no array grows with the document: on AE 26.5 an element added to an array costs in proportion to the array's length
+//     (p26: 100,000 pushes took 66 s), and one array holding every token made the ease matrix's export take 46 minutes.
+//     Tokens are appended to a short string instead, and only every STRINGIFY_FLUSH characters does that string go into a list.
 // Node parses the result with JSON.parse; U+2028 and U+2029 inside strings come out escaped, which is legal
 // JSON and never reaches ExtendScript source.
 //
@@ -19,8 +22,8 @@
 // b_stored), so the exporter writes those with AEB.exactText, 17 significant digits worked out from the bits. At about
 // 0.1 ms a number on 26.5 (p20) it is for the fields that need it, not for every number in an export.
 //
-// Exposes AEB.stringify(value, depthCap), AEB.quote(string), AEB.isArray(value), AEB.crc32(asciiString), AEB.exact(number)
-// and AEB.exactText(number).
+// Exposes AEB.stringify(value, depthCap), AEB.quote(string), AEB.isArray(value), AEB.crc32(asciiString), AEB.exact(number),
+// AEB.exactText(number) and AEB.rawJson(text).
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 if (typeof AEB !== 'object' || AEB === null) {
@@ -32,49 +35,68 @@ AEB.isArray = function (v) {
 };
 
 AEB.HEX_DIGITS = '0123456789abcdef';
+AEB.STRINGIFY_FLUSH = 4096;
 
 AEB.hex4 = function (c) {
   var h = AEB.HEX_DIGITS;
   return h.charAt((c >> 12) & 15) + h.charAt((c >> 8) & 15) + h.charAt((c >> 4) & 15) + h.charAt(c & 15);
 };
 
-// Quotes one string as a JSON string literal, ASCII only.
+// Anything JSON or the ASCII rule would escape. A native test is 15 times faster than the loop below on the short names an export
+// is made of (p29), and p30 checked it against every character it has to catch. Long strings skip it: nothing measured its stack.
+AEB.QUOTE_NEEDS_ESCAPE = /[^\x20\x21\x23-\x5b\x5d-\x7e]/;
+AEB.QUOTE_TEST_MAX = 256;
+
+// Quotes one string as a JSON string literal, ASCII only. A long string full of escapes goes through the same short buffer as
+// AEB.stringify, so it cannot grow an array either.
 AEB.quote = function (s) {
-  var out = ['"'], i, c, n, start = 0;
+  var out = '"', parts = null, i, c, n, start = 0;
   s = String(s);
   n = s.length;
+  if (n <= AEB.QUOTE_TEST_MAX && !AEB.QUOTE_NEEDS_ESCAPE.test(s)) {
+    return '"' + s + '"';
+  }
   for (i = 0; i < n; i++) {
     c = s.charCodeAt(i);
     if (c >= 0x20 && c <= 0x7e && c !== 0x22 && c !== 0x5c) {
       continue;
     }
     if (i > start) {
-      out.push(s.substring(start, i));
+      out += s.substring(start, i);
     }
     if (c === 0x22) {
-      out.push('\\"');
+      out += '\\"';
     } else if (c === 0x5c) {
-      out.push('\\\\');
+      out += '\\\\';
     } else if (c === 0x0a) {
-      out.push('\\n');
+      out += '\\n';
     } else if (c === 0x0d) {
-      out.push('\\r');
+      out += '\\r';
     } else if (c === 0x09) {
-      out.push('\\t');
+      out += '\\t';
     } else if (c === 0x08) {
-      out.push('\\b');
+      out += '\\b';
     } else if (c === 0x0c) {
-      out.push('\\f');
+      out += '\\f';
     } else {
-      out.push('\\u' + AEB.hex4(c));
+      out += '\\u' + AEB.hex4(c);
     }
     start = i + 1;
+    if (out.length >= AEB.STRINGIFY_FLUSH) {
+      parts = parts || [];
+      parts.push(out);
+      out = '';
+    }
   }
   if (start < n) {
-    out.push(s.substring(start, n));
+    out += s.substring(start, n);
   }
-  out.push('"');
-  return out.join('');
+  out += '"';
+  if (parts) {
+    parts.push(out);
+    return parts.join('');
+  }
+  return out;
 };
 
 AEB.EXACT_LIMB = 10000000;
@@ -206,6 +228,15 @@ AEB.exact = function (v) {
   return new AEB.ExactNumber(v);
 };
 
+AEB.RawJson = function (text) {
+  this.text = text;
+};
+
+// Marks text that is JSON already, so a document can be serialized piece by piece and its objects let go.
+AEB.rawJson = function (text) {
+  return new AEB.RawJson(text);
+};
+
 // Serializes a primitive. Returns the JSON text, null for a container (object or array) and undefined for a
 // value JSON cannot carry (undefined, a function).
 AEB.stringifyPrimitive = function (v) {
@@ -235,6 +266,9 @@ AEB.stringifyPrimitive = function (v) {
     return AEB.quote(v);
   }
   if (t === 'object') {
+    if (v instanceof AEB.RawJson) {
+      return v.text;
+    }
     if (v instanceof String) {
       return AEB.quote(String(v));
     }
@@ -263,9 +297,13 @@ AEB.ownKeys = function (o) {
 // Serializes any JSON-shaped value without recursion. depthCap bounds the nesting (a cycle guard, not a
 // stack guard: the walk is iterative); it defaults to 10000 and throws AEB_STRINGIFY_DEPTH when exceeded.
 AEB.stringify = function (root, depthCap) {
-  var out = [], stack = [], cap = depthCap > 0 ? depthCap : 10000;
+  var parts = [], buf = '', stack = [], cap = depthCap > 0 ? depthCap : 10000, flush = AEB.STRINGIFY_FLUSH;
   var pending = root, hasPending = true, frame, val, key, s, got;
   for (;;) {
+    if (buf.length >= flush) {
+      parts.push(buf);
+      buf = '';
+    }
     if (hasPending) {
       hasPending = false;
       s = AEB.stringifyPrimitive(pending);
@@ -274,14 +312,14 @@ AEB.stringify = function (root, depthCap) {
           throw new Error('AEB_STRINGIFY_DEPTH: nesting deeper than ' + cap);
         }
         if (AEB.isArray(pending)) {
-          out.push('[');
+          buf += '[';
           stack.push({ arr: true, v: pending, i: 0, n: 0, keys: null });
         } else {
-          out.push('{');
+          buf += '{';
           stack.push({ arr: false, v: pending, i: 0, n: 0, keys: AEB.ownKeys(pending) });
         }
       } else {
-        out.push(s === undefined ? 'null' : s);
+        buf += s === undefined ? 'null' : s;
       }
     }
     if (stack.length === 0) {
@@ -291,13 +329,13 @@ AEB.stringify = function (root, depthCap) {
     if (frame.arr) {
       if (frame.i < frame.v.length) {
         if (frame.i > 0) {
-          out.push(',');
+          buf += ',';
         }
         pending = frame.v[frame.i];
         frame.i++;
         hasPending = true;
       } else {
-        out.push(']');
+        buf += ']';
         stack.pop();
       }
     } else {
@@ -314,22 +352,22 @@ AEB.stringify = function (root, depthCap) {
           continue;
         }
         if (frame.n > 0) {
-          out.push(',');
+          buf += ',';
         }
-        out.push(AEB.quote(key));
-        out.push(':');
+        buf += AEB.quote(key) + ':';
         frame.n++;
         pending = val;
         hasPending = true;
         break;
       }
       if (!hasPending) {
-        out.push('}');
+        buf += '}';
         stack.pop();
       }
     }
   }
-  return out.join('');
+  parts.push(buf);
+  return parts.join('');
 };
 
 // CRC-32 (IEEE 802.3, the zlib polynomial) over the low byte of each character code, as hex. Used for the

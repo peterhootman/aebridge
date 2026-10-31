@@ -49,8 +49,9 @@ export function bakeOvershoot(doc: AeirProject, o: { noSeparate: boolean; report
         if (track.keys.length < 2) return;
         const ctx = trackContext(comp, layer, pointer, track, report);
         if (ctx.info.kind !== 'spatial' && ctx.info.kind !== 'shape' && ctx.info.kind !== 'color') return;
-        if (ctx.separable && !o.noSeparate && !track.keys.some((k) => k.ae !== undefined)) return;
-        const bakes = ctx.separable && o.noSeparate
+        const curved = track.keys.some((k) => k.to !== undefined || k.ti !== undefined);
+        if (ctx.separable && !o.noSeparate && !curved && !track.keys.some((k) => k.ae !== undefined)) return;
+        const bakes = ctx.separable && (o.noSeparate || curved)
           ? (a: Keyframe<unknown>, b: Keyframe<unknown>): boolean => sideSeparates(a.easeOut) || sideSeparates(b.easeIn)
           : segmentOvershoots;
         const next = bakeSegments(track as KeyedTrack<unknown>, bakes, ctx);

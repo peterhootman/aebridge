@@ -9,8 +9,8 @@ import { backendAvailability, collectFrames, decodePng, openBrowser, renderFrame
 
 export const REPO = path.resolve(import.meta.dirname, '..', '..');
 export const INTER = path.join(REPO, 'fonts', 'vendor', 'inter', 'Inter-Regular.otf');
-/** A cold Chrome on a CI runner can take longer than the 5 s product default. */
-export const CI_LAUNCH_MS = 30000;
+/** A hang guard, not a speed claim: a cold Chrome on a CI runner or a loaded machine can take far longer than the 5 s product default. */
+export const CI_LAUNCH_MS = 300_000;
 
 export function interFont(id: string): RenderFont {
   return { id, family: 'Inter', style: 'Regular', bytes: new Uint8Array(readFileSync(INTER)) };

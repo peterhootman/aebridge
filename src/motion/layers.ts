@@ -1,18 +1,18 @@
-// comp.add.*, duplicate, parentTo, moveAbove, moveBelow (section 7.5, rulings P2-17, P2-18), owner motion-api.
+// comp.add.*, duplicate, parentTo, moveAbove, moveBelow (section 7.5, rulings L-10, P2-18), owner motion-api.
 import path from 'node:path';
 import type {
-  BezierPath, ColorValue, Comp, CompHandle, FillItem, Folder, Layer, LayerBase, LayerHandle, PathItem, PlaceOpts, RGB, ShapeGroup, ShapeItem, TextDocument, TextLayer, Vec2,
+  Animated, BezierPath, ColorValue, Comp, CompHandle, FillItem, Folder, Layer, LayerBase, LayerHandle, PathItem, PlaceOpts, RGB, ShapeGroup, ShapeItem, TextDocument, TextLayer, Vec2,
 } from '../ir/types.ts';
 import { helpersOf, isContainer, isMatteRole } from '../plan/model.ts';
 import { derivedId, isKeyed, translateLayer } from '../plan/util.ts';
-import { isAnimated } from '../shared/bounds.ts';
+import { isAnimated, sampleTrack } from '../shared/bounds.ts';
 import { decompose, layerMatrix, squirclePath } from '../shared/index.ts';
 import type { Mat2x3 } from '../shared/index.ts';
 import { apply, identity, invert, multiply } from '../shared/matrix.ts';
 import { MotionError, motionItem } from './errors.ts';
 import { boundOf, layerHandle, type Bound } from './handles/layer.ts';
 import { setDuration, setFps } from './handles/timing.ts';
-import { invalid, num, radii, show, vec2 } from './handles/values.ts';
+import { checkOptions, invalid, num, radii, show, vec2 } from './handles/values.ts';
 import { parseColor, toFrames } from './helpers.ts';
 import type { MotionState } from './types.ts';
 
@@ -71,6 +71,8 @@ function indexBy(comp: Comp, anchor: Layer, where: 'above' | 'below'): number {
   return where === 'above' ? Math.min(...indexes) : Math.max(...indexes) + 1;
 }
 
+const PLACE_OPTIONS = ['parent', 'above', 'below'] as const;
+
 function placement(state: MotionState, o: PlaceOpts | undefined, what: string): number {
   const comp = state.comp;
   if (o?.above !== undefined && o.below !== undefined) throw invalid(`${what}: above and below cannot both be given`);
@@ -105,6 +107,7 @@ function solidsFolder(state: MotionState): string {
 }
 
 function addSolid(state: MotionState, name: string, color: unknown, o: (PlaceOpts & { size?: Vec2 | 'comp' }) | undefined): LayerHandle {
+  checkOptions(o, [...PLACE_OPTIONS, 'size'], `comp.add.solid "${name}"`);
   const comp = state.comp;
   const size = o?.size === undefined || o.size === 'comp' ? ([comp.width, comp.height] as Vec2) : vec2(o.size, `comp.add.solid "${name}" size`);
   const rgb: RGB = parseColor(color);
@@ -141,6 +144,7 @@ function fillItemDefaults(items: ShapeItem[], layerId: string): ShapeItem[] {
 
 function addShape(state: MotionState, name: string, items: unknown, o: PlaceOpts | undefined): LayerHandle {
   if (!Array.isArray(items) || items.length === 0) throw invalid(`comp.add.shape "${name}" takes a list of ShapeItem, got ${show(items)}`);
+  checkOptions(o, PLACE_OPTIONS, `comp.add.shape "${name}"`);
   const id = freshLayerId(state, name);
   const layer: Layer = { ...baseLayer(state, id, name), kind: 'shape', contents: fillItemDefaults(structuredClone(items) as ShapeItem[], id) };
   return add(state, layer, o, `comp.add.shape "${name}"`);
@@ -151,6 +155,7 @@ type SquircleOpts = PlaceOpts & { size: Vec2; radii: number | [number, number, n
 function addSquircle(state: MotionState, name: string, o: SquircleOpts): LayerHandle {
   if (o === undefined || o === null || typeof o !== 'object') throw invalid(`comp.add.squircle "${name}" takes { size, radii, smoothing }, got ${show(o)}`);
   const what = `comp.add.squircle "${name}"`;
+  checkOptions(o, [...PLACE_OPTIONS, 'size', 'radii', 'smoothing', 'fill', 'at'], what);
   const size = vec2(o.size, `${what} size`);
   const corners = radii(o.radii, `${what} radii`);
   const smoothing = Math.round(num(o.smoothing, `${what} smoothing`) * 1e4) / 1e4;
@@ -185,6 +190,7 @@ function textDocument(state: MotionState, doc: unknown, what: string): TextDocum
 
 function addText(state: MotionState, name: string, doc: unknown, o: PlaceOpts & { at: Vec2 }): LayerHandle {
   const what = `comp.add.text "${name}"`;
+  checkOptions(o, [...PLACE_OPTIONS, 'at'], what);
   const at = vec2(o?.at, `${what} at`);
   const id = freshLayerId(state, name);
   const layer: TextLayer = { ...baseLayer(state, id, name), kind: 'text', doc: { k: textDocument(state, doc, what) }, animators: [], pivot: 'firstBaseline' };
@@ -206,6 +212,7 @@ export function compHandle(state: MotionState): CompHandle {
     add: {
       null(name, o) {
         const id = freshLayerId(state, requireName(name, 'comp.add.null'));
+        checkOptions(o, PLACE_OPTIONS, `comp.add.null "${name}"`);
         const layer: Layer = { ...baseLayer(state, id, name), kind: 'null' };
         // no parent: the comp's center, like a new null in AE; under a parent, on the parent's origin
         if (o?.parent === undefined) layer.transform.position = { k: [state.comp.width / 2, state.comp.height / 2] };
@@ -231,11 +238,20 @@ function compOf(state: MotionState, layer: Layer): Comp {
   return comp;
 }
 
-function transformKeyedOrAnimated(layer: Layer): boolean {
+function transformTracks(layer: Layer): Animated<unknown>[] {
   const t = layer.transform;
   const pos = t.position;
-  const moving = 'separated' in pos ? isAnimated(pos.x) || isAnimated(pos.y) : isAnimated(pos);
-  return moving || isAnimated(t.anchor) || isAnimated(t.scale) || isAnimated(t.rotation);
+  return [...('separated' in pos ? [pos.x, pos.y] : [pos]), t.anchor, t.scale, t.rotation];
+}
+
+function transformKeyedOrAnimated(layer: Layer): boolean {
+  return transformTracks(layer).some(isAnimated);
+}
+
+/** The last key frame of a layer's animated transform, -1 when it has none. */
+function lastTransformKey(layer: Layer): number {
+  const lasts = transformTracks(layer).map((t) => (isAnimated(t) && 'keys' in t ? (t.keys[t.keys.length - 1]?.t ?? -1) : -1));
+  return Math.max(...lasts);
 }
 
 /** Layers from the parent of `layer` up, the nearest first. */
@@ -251,11 +267,11 @@ function ancestors(comp: Comp, layer: Layer | null): Layer[] {
   return out;
 }
 
-/** Sampled at frame 0: comp space from the local space of `top`, identity for none. */
-function chainFrom(comp: Comp, top: Layer | null): Mat2x3 {
+/** Comp space from the local space of `top` at a frame, identity for none. */
+function chainAt(comp: Comp, top: Layer | null, frame: number): Mat2x3 {
   let m = identity();
   if (top === null) return m;
-  for (const l of [top, ...ancestors(comp, top)]) m = multiply(layerMatrix(l, 0, comp.fps), m);
+  for (const l of [top, ...ancestors(comp, top)]) m = multiply(layerMatrix(l, frame, comp.fps), m);
   return m;
 }
 
@@ -275,7 +291,7 @@ function isTranslation(m: Mat2x3): boolean {
   return Math.abs(m[0][0] - 1) < 1e-9 && Math.abs(m[1][1] - 1) < 1e-9 && Math.abs(m[0][1]) < 1e-9 && Math.abs(m[1][0]) < 1e-9;
 }
 
-function reparentOne(comp: Comp, layer: Layer, oldToNew: Mat2x3, parent: Layer | null): void {
+function reparentOne(comp: Comp, layer: Layer, oldToNew: Mat2x3, parent: Layer | null, frame: number): void {
   if (isTranslation(oldToNew)) {
     translateLayer(layer, [oldToNew[0][2], oldToNew[1][2]]);
   } else {
@@ -285,13 +301,12 @@ function reparentOne(comp: Comp, layer: Layer, oldToNew: Mat2x3, parent: Layer |
       throw new MotionError('PARENT_REBASE_KEYED', `"${layer.name}" has keyed position, rotation or scale, and the new parent turns or scales it: re-parent before keying, or parent to a layer that only translates`, { at: layer.id });
     }
     // a static transform recomposes: the point the anchor lands on is the new position, the matrix the new rotation and scale
-    const m = multiply(oldToNew, layerMatrix(layer, 0, comp.fps));
+    const m = multiply(oldToNew, layerMatrix(layer, frame, comp.fps));
     const d = decompose(m);
     if (Math.abs(d.skew) > 1e-3) {
       throw new MotionError('PARENT_REBASE_KEYED', `"${layer.name}": the new parent would shear it by ${d.skew} degrees, which a layer transform cannot hold`, { at: layer.id });
     }
-    const anchor = t.anchor;
-    const local: Vec2 = 'k' in anchor ? anchor.k : (anchor.keys[0] as { v: Vec2 }).v;
+    const local = sampleTrack(t.anchor, frame, comp.fps);
     const pos = t.position;
     const before: Vec2 = 'separated' in pos ? [(pos.x as { k: number }).k, (pos.y as { k: number }).k] : (pos as { k: Vec2 }).k;
     const landed = apply(m, local);
@@ -303,27 +318,76 @@ function reparentOne(comp: Comp, layer: Layer, oldToNew: Mat2x3, parent: Layer |
   else layer.parent = parent.id;
 }
 
-/** Re-parents without moving the layer at frame 0 (P2-17). */
-export function reparent(state: MotionState, layer: Layer, parent: Layer | null): void {
+/** How far apart a frame puts the layer under the old chain and under the new one: `oldToNew` is the rebase about to be written. */
+function rebaseOffset(comp: Comp, layer: Layer, oldChain: Layer | null, newChain: Layer | null, oldToNew: Mat2x3, frame: number): number {
+  const point = apply(layerMatrix(layer, frame, comp.fps), sampleTrack(layer.transform.anchor, frame, comp.fps));
+  const held = apply(chainAt(comp, oldChain, frame), point);
+  const lands = apply(chainAt(comp, newChain, frame), apply(oldToNew, point));
+  return Math.round(Math.hypot(lands[0] - held[0], lands[1] - held[1]) * 10) / 10;
+}
+
+/**
+ * Re-parents without moving the layer at one frame (L-10): the frame the chains land on, or `at`. An entrance is judged by where
+ * it lands, and the old rule, frame 0, left every layer offset by however far its old parent started from rest. The chains are
+ * read as they stand at this line of the script.
+ */
+export function reparent(state: MotionState, layer: Layer, parent: Layer | null, at?: number): void {
   const comp = compOf(state, layer);
   if (parent !== null && !comp.layers.includes(parent)) throw invalid(`"${layer.name}": a parent lives in the same comp; "${parent.name}" does not`);
   if (parent === layer || (parent !== null && ancestors(comp, parent).includes(layer))) throw invalid(`"${layer.name}": parenting to "${parent?.name}" would make a loop`);
   const oldParent = layer.parent === undefined ? null : (comp.layers.find((l) => l.id === layer.parent) ?? null);
   if (oldParent === parent) return;
-  const animated = [...(oldParent === null ? [] : [oldParent, ...ancestors(comp, oldParent)]), ...(parent === null ? [] : [parent, ...ancestors(comp, parent)])].find(transformKeyedOrAnimated);
-  if (animated !== undefined) {
-    state.report.push(motionItem('warn', 'PARENT_REBASE_ANIMATED', `"${layer.name}": re-based at frame 0 while "${animated.name}" in the parent chains is animated, so from frame 1 it follows only its new parent`, layer.id));
-  }
+  const chains = [...(oldParent === null ? [] : [oldParent, ...ancestors(comp, oldParent)]), ...(parent === null ? [] : [parent, ...ancestors(comp, parent)])];
+  const animated = chains.filter(transformKeyedOrAnimated);
+  const clamp = (f: number): number => Math.max(0, Math.min(f, comp.durationFrames));
+  const landingOf = (moving: Layer[]): number => clamp(Math.max(0, ...moving.map(lastTransformKey)));
+  const landing = landingOf(animated);
+  const frame = at === undefined ? landing : clamp(at);
   let oldToNew: Mat2x3;
   try {
-    oldToNew = multiply(invert(chainFrom(comp, parent)), chainFrom(comp, oldParent));
+    oldToNew = multiply(invert(chainAt(comp, parent, frame)), chainAt(comp, oldParent, frame));
   } catch {
-    throw invalid(`"${layer.name}": "${parent?.name}" has zero scale at frame 0, so nothing can be re-based onto it`);
+    throw invalid(`"${layer.name}": "${parent?.name}" has zero scale at frame ${frame}, so nothing can be re-based onto it`);
+  }
+  if (animated.length > 0) {
+    const last = animated.reduce((a, b) => (lastTransformKey(b) > lastTransformKey(a) ? b : a));
+    const offset = rebaseOffset(comp, layer, oldParent, parent, oldToNew, 0);
+    const note = frame === landing ? '' : ` At frame ${landing}, where the chains land, it sits ${rebaseOffset(comp, layer, oldParent, parent, oldToNew, landing)} px from the old chain.`;
+    const message = `"${layer.name}": re-based at frame ${frame} while "${last.name}" in the parent chains is animated, so at frame 0 it sits ${offset} px from where the old chain held it, and it follows only its new parent.${note}`;
+    state.report.push(motionItem('warn', 'PARENT_REBASE_ANIMATED', message, layer.id, { at: frame, landing, offset }));
+    freeFromFigmaBox(layer);
   }
   // a matte helper shares its primary's parent (decisions row Importer helper layers), so it goes along
   const mattes = helpersOf(comp, layer.id).filter((h) => isMatteRole(h) && h.parent === layer.parent);
-  reparentOne(comp, layer, oldToNew, parent);
-  for (const m of mattes) reparentOne(comp, m, oldToNew, parent);
+  reparentOne(comp, layer, oldToNew, parent, frame);
+  for (const m of mattes) reparentOne(comp, m, oldToNew, parent, frame);
+  if (at !== undefined) return;
+  // read as the chains stand at this line (L-10), so one keyed further down moves the landing and has to say so
+  const before = chainKeys(chains);
+  state.afterScript?.push(() => {
+    if (chainKeys(chains) === before) return;
+    const moved = chains.filter(transformKeyedOrAnimated);
+    const f = landingOf(moved);
+    const point = apply(layerMatrix(layer, f, comp.fps), sampleTrack(layer.transform.anchor, f, comp.fps));
+    const lands = apply(chainAt(comp, parent, f), point);
+    const held = apply(chainAt(comp, oldParent, f), apply(invert(oldToNew), point));
+    const off = Math.round(Math.hypot(lands[0] - held[0], lands[1] - held[1]) * 10) / 10;
+    if (off < 0.05) return;
+    const message = `"${layer.name}": re-based at frame ${frame} as the parent chains stood at that line, and they were keyed further down: at frame ${f}, where they land now, it sits ${off} px from the old chain. Write parentTo below those keys`;
+    state.report.push(motionItem('warn', 'PARENT_REBASE_ANIMATED', message, layer.id, { at: frame, landing: f, offset: off }));
+    freeFromFigmaBox(layer);
+  });
+}
+
+/** What the chains' keys are at a moment of the script, to tell whether a later line changed them. */
+function chainKeys(chains: Layer[]): string {
+  return JSON.stringify(chains.map((l) => transformTracks(l).map((t) => (isAnimated(t) && 'keys' in t ? t.keys.map((k) => [k.t, k.v]) : null))));
+}
+
+/** A layer rebased through an animated chain sits where that chain lands, which is no longer where Figma's box says (L-10). */
+function freeFromFigmaBox(layer: Layer): void {
+  const figma = layer.origin?.figma;
+  if (figma !== undefined) figma.boxRebased = true;
 }
 
 export function moveLayer(moving: Bound, anchor: Bound, where: 'above' | 'below'): void {
@@ -354,7 +418,7 @@ export function duplicateLayer(state: MotionState, bound: Bound, name: unknown):
   const scoped: MotionState = comp === state.comp ? state : { ...state, comp };
   const id = freshLayerId(scoped, newName);
   const copy = cloneInto(state, layer, id, newName);
-  const helpers = helpersOf(comp, layer.id).filter((h) => !isMatteRole(h) && h.role !== 'bgblur');
+  const helpers = helpersOf(comp, layer.id).filter((h) => !isMatteRole(h));
   for (const h of helpers) {
     const c = cloneInto(state, h, freshLayerId(scoped, `${newName}/${h.name}`), h.name.replace(layer.figmaName ?? layer.name, newName));
     c.helperOf = id;

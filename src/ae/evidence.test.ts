@@ -5,7 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFile
 import os from 'node:os';
 import path from 'node:path';
 import type { ExportDoc, RunJson } from '../ir/types.ts';
-import { ingestEvidence, readBundleManifest, readEvidence, runJsonProblems } from './evidence.ts';
+import { ingestEvidence, readBundleManifest, readChannelParts, readEvidence, runJsonProblems } from './evidence.ts';
+import { RifxError } from './rifx.ts';
 import { channelNames, projectWithFolders } from './test-rifx.ts';
 
 const BUILD = '01JBUILD0000000000000000AA';
@@ -242,6 +243,15 @@ test('a split evidence project is reassembled across its parts and the newest se
   assert.equal(res.run?.projectPath, '/second/run.aep');
   assert.deepEqual(res.source?.files.map((f) => path.basename(f)), ['run-02.1.aep', 'run-02.2.aep']);
   assert.ok(codes(res.items).includes('EVIDENCE_SPLIT'));
+});
+
+test('a part gone from the middle of a split export is named, where the join would only read as bad JSON further down', () => {
+  const fx = makeBundle();
+  const file = (k: number): string => path.join(fx.evidence, `export-01.${k}.aep`);
+  for (const k of [1, 2, 4, 5]) writeFileSync(file(k), projectWithFolders(channelNames('export', `part${k}`)));
+  assert.throws(() => readChannelParts([1, 2, 4, 5].map(file), 'export'), (e: unknown) => e instanceof RifxError && e.code === 'EVIDENCE_CHUNK_MISSING' && /part 3 of the split evidence is missing/.test(e.message));
+  writeFileSync(file(3), projectWithFolders(channelNames('export', 'part3')));
+  assert.equal(readChannelParts([1, 2, 3, 4, 5].map(file), 'export'), 'part1part2part3part4part5');
 });
 
 test('a project with a missing chunk is EVIDENCE_RUN_MISSING naming the RIFX reason, and summary.md is still written', () => {

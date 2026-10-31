@@ -4,7 +4,7 @@
 // COMPARE_UNCHECKED, a mask keeps its holes scored, a matted frame is unmatted, and an ungated leaf never fails.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compare, compareReport, GEOMETRY_GATES } from './compare.ts';
+import { compare, compareReport, GEOMETRY_GATES, leafGeometry } from './compare.ts';
 import { blank, encodePng, type Bitmap } from './pixels.ts';
 
 const W = 120;
@@ -131,4 +131,114 @@ test('an ungated leaf or layer is measured and reported but never fails the comp
   assert.ok(r.layers[0]!.ratio > 0);
   assert.equal(r.pass, true);
   assert.ok(!compareReport(r).some((i) => i.code === 'COMPARE_FAILED'));
+});
+
+// A plate cut by the frame on three sides, as the section 7 example's Header bar: the colour around its rect is its own, so its
+// ink is only what is drawn on it and the two rows of backdrop under it.
+const PLATE: [number, number, number] = [40, 44, 60];
+const BACK: [number, number, number] = [100, 100, 100];
+const plateRect = { x: 0, y: 0, width: W, height: 30 };
+const iconRect = { x: 8, y: 8, width: 14, height: 14 };
+
+function plateScene(o: { dx?: number; dy?: number; iconInk?: (x: number) => number; notch?: [number, number, number, number]; noIcon?: boolean } = {}): Bitmap {
+  const b = blank(W, H, [BACK[0], BACK[1], BACK[2], 255]);
+  const put = (x: number, y: number, c: number[]): void => {
+    const p = (y * W + x) * 4;
+    for (let k = 0; k < 3; k++) b.data[p + k] = c[k] as number;
+  };
+  for (let y = 0; y < 30 + (o.dy ?? 0); y++) for (let x = o.dx ?? 0; x < W; x++) put(x, y, PLATE);
+  if (o.notch) {
+    const [nx, ny, nw, nh] = o.notch;
+    for (let y = ny; y < ny + nh; y++) for (let x = nx; x < nx + nw; x++) put(x, y, BACK);
+  }
+  // the icon's ink is white over the plate; `iconInk` is its coverage per column, a rasterizer's edge
+  for (let y = 8; y < 22 && !o.noIcon; y++) {
+    for (let x = 8; x < 22; x++) {
+      const a = o.iconInk ? o.iconInk(x) : 1;
+      put(x, y, PLATE.map((v) => Math.round(v + a * (255 - v))));
+    }
+  }
+  return b;
+}
+
+const lighter = (x: number): number => (x < 15 ? 0.9 : 1);
+const plateLeaf = { id: 'plate', rect: plateRect, text: false };
+const iconLeaf = { id: 'icon', rect: iconRect, text: false };
+
+function plateRun(cand: Bitmap, leaves: { id: string; rect: typeof plateRect; text: boolean; gate?: boolean }[] = [iconLeaf, plateLeaf]): ReturnType<typeof compare> {
+  return compare(encodePng(plateScene()), encodePng(cand), [], [], { threshold: 0.1, scale: 1, leaves });
+}
+const rowOf = (r: ReturnType<typeof compare>, id: string) => (r.geometry ?? []).find((g) => g.id === id)!;
+
+test('a plate whose centroid only reads the layer drawn on it passes, read without that layer', () => {
+  const cand = plateScene({ iconInk: lighter });
+  const raw = leafGeometry(plateScene(), cand, new Uint8Array(W * H), plateLeaf, 1);
+  assert.equal(raw.pass, false, JSON.stringify(raw));
+  assert.deepEqual(raw.edges, [0, 0, 0, 0]);
+  const r = plateRun(cand);
+  const g = rowOf(r, 'plate');
+  assert.equal(g.pass, true, JSON.stringify(g));
+  assert.deepEqual(g.centroid, raw.centroid, 'the row keeps what the centroid read');
+  assert.match(g.note ?? '', /drawn above this layer.*alone it reads 0, 0/);
+  assert.equal(rowOf(r, 'icon').pass, true, 'the icon is held by its own gates');
+  assert.equal(r.pass, true);
+});
+
+test('a plate that really moved still fails, with the same icon on it', () => {
+  const icon = { iconInk: lighter };
+  for (const move of [{ dy: 1 }, { dy: 3 }, { dy: -1 }, { dy: -3 }, { dx: 1 }, { dx: 3 }]) {
+    const r = plateRun(plateScene({ ...icon, ...move }));
+    const g = rowOf(r, 'plate');
+    assert.equal(g.pass, false, `moved ${JSON.stringify(move)}: ${JSON.stringify(g)}`);
+    assert.equal(r.pass, false);
+    assert.doesNotMatch(g.note ?? '', /drawn above this layer/);
+  }
+});
+
+test('a defect of the plate itself, outside what is drawn on it, still fails', () => {
+  const g = rowOf(plateRun(plateScene({ iconInk: lighter, notch: [90, 6, 12, 12] })), 'plate');
+  assert.equal(g.pass, false, JSON.stringify(g));
+});
+
+test('a defect under the icon is the icon\'s own failure: the plate may pass, the compare may not', () => {
+  const cand = plateScene({ iconInk: lighter });
+  // half of the icon's ink is gone: only the plate's centroid can be excused for it
+  for (let y = 8; y < 22; y++) {
+    for (let x = 8; x < 15; x++) {
+      const p = (y * W + x) * 4;
+      for (let k = 0; k < 3; k++) cand.data[p + k] = PLATE[k] as number;
+    }
+  }
+  const r = plateRun(cand);
+  assert.equal(rowOf(r, 'icon').pass, false, JSON.stringify(rowOf(r, 'icon')));
+  assert.equal(r.pass, false);
+});
+
+test('only a leaf above the plate that has a verdict answers for its rect', () => {
+  const cand = plateScene({ iconInk: lighter });
+  // listed after the plate, the icon is under it
+  assert.equal(rowOf(plateRun(cand, [plateLeaf, iconLeaf]), 'plate').pass, false);
+  // an ungated leaf is judged by nothing
+  assert.equal(rowOf(plateRun(cand, [{ ...iconLeaf, gate: false }, plateLeaf]), 'plate').pass, false);
+});
+
+test('the ink of a fading text is the text\'s own: it stays out of the plate\'s second reading', () => {
+  // stems at 20 percent coverage toward white, under TEXT_CORE: the core mask holds none of them
+  const scene = (shift: number, weight: number): Bitmap => {
+    const b = plateScene({ noIcon: true });
+    for (let i = 0; i < 6; i++) {
+      for (let y = 10; y < 20; y++) {
+        for (let x = 92 + i * 4 + shift; x < 94 + i * 4 + shift; x++) {
+          const p = (y * W + x) * 4;
+          for (let k = 0; k < 3; k++) b.data[p + k] = Math.round((PLATE[k] as number) + weight * (255 - (PLATE[k] as number)));
+        }
+      }
+    }
+    return b;
+  };
+  const textLeaf = { id: 'label', rect: { x: 90, y: 8, width: 26, height: 14 }, text: true, fills: [[1, 1, 1]] as [number, number, number][], em: 12 };
+  const r = compare(encodePng(scene(0, 0.2)), encodePng(scene(0, 0.185)), [], [], { threshold: 0.1, scale: 1, leaves: [textLeaf, plateLeaf] });
+  assert.equal(r.text?.layers[0]?.excluded, 0, 'no core pixel: the glyph mask is empty');
+  assert.equal(rowOf(r, 'plate').pass, true, JSON.stringify(rowOf(r, 'plate')));
+  assert.equal(leafGeometry(scene(0, 0.2), scene(0, 0.185), new Uint8Array(W * H), plateLeaf, 1).pass, false, 'read with the text in it, the plate fails');
 });

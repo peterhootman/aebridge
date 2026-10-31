@@ -201,6 +201,10 @@ export function evidenceAepGroups(evidenceDir: string): AepGroup[] {
  * complete channel of its own, as lib/aeb-evidence.jsx writes it, so each is validated alone and the texts are joined.
  */
 export function readChannelParts(parts: string[], name: string): string | null {
+  const numbers = parts.map((p) => /\.(\d+)\.aep$/i.exec(p)?.[1]).filter((n) => n !== undefined).map(Number).sort((a, b) => a - b);
+  // every part is a whole channel, so one that went missing would only show as text that stops parsing further down
+  const gap = numbers.findIndex((n, i) => n !== i + 1);
+  if (gap >= 0) throw new RifxError('EVIDENCE_CHUNK_MISSING', `${name}: part ${gap + 1} of the split evidence is missing (found ${numbers.join(', ')})`, { name, parts: numbers, missing: [gap + 1] });
   const channel = readPartChannels(parts.map((p) => walkRifx(readFileSync(p))));
   return channel[name]?.text ?? null;
 }

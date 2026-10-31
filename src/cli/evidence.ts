@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import path from 'node:path';
 import { readAep, readEvidence, readGradients, RifxError, walkRifx, type EvidenceOptions } from '../ae/index.ts';
 import { readChannelParts } from '../ae/rifx.ts';
-import type { ExportDoc, ReportItem } from '../ir/index.ts';
+import type { ExportDoc, ExportTiming, ReportItem } from '../ir/index.ts';
 import { type CommandContext, type CommandResult, flag, numberFlag, resolvePath, str } from './context.ts';
 import { CLI_CODES, CliError, item } from './report.ts';
 import { display } from './paths.ts';
@@ -22,6 +22,13 @@ import { evidenceCompareHook, previewDirFor } from './render.ts';
 
 /** A payload that is not JSON or not the expected shape: the code src/ae/evidence.ts uses for run.json too. */
 export const EVIDENCE_JSON_INVALID = 'EVIDENCE_JSON_INVALID';
+
+/** ExportDoc.timing as one line, so nobody has to open the channel by hand (11.1). The folder channel is what the run took beyond these. */
+export function exportTimingLine(timing: ExportTiming): string {
+  const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
+  const slow = timing.slowLayer ? `, slowest layer ${timing.slowLayer.name} ${Math.round(timing.slowLayer.ms)} ms` : '';
+  return `export: read ${seconds(timing.walkMs)}, serialize ${seconds(timing.stringifyMs)}${slow}`;
+}
 /** An .aep handed to aeb ae ingest that carries no AEB: or PROBE: channel payload at all. */
 export const EXPORT_MISSING = 'EXPORT_MISSING';
 
@@ -200,6 +207,7 @@ export function runAeIngest(ctx: CommandContext): CommandResult {
       data: { written, out: outArg ?? null },
     }),
   );
-  const text = written.map((f) => `wrote ${display(f, ctx.io.cwd)}`).join('\n');
-  return { items, payload: null, text, reportDir: outDir, degraded: ['IR typing (src/roundtrip readExport, Phase 3)'], exitCode: 1 };
+  const lines = written.map((f) => `wrote ${display(f, ctx.io.cwd)}`);
+  if (exportDoc?.timing) lines.push(exportTimingLine(exportDoc.timing));
+  return { items, payload: null, text: lines.join('\n'), reportDir: outDir, degraded: ['IR typing (src/roundtrip readExport, Phase 3)'], exitCode: 1 };
 }

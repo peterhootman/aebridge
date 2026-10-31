@@ -130,7 +130,8 @@ export function motionExampleDoc(): AeirProject {
 
   const ctrl: NullLayer = { ...structuredClone(newLayerBase), id: NULL_ID, name: 'List ctrl', kind: 'null' };
   comp.layers.splice(comp.layers.indexOf(named(comp, 'Item 1')), 0, ctrl);
-  // parentTo(ctrl): the items keep their place on the page, so the position takes the old chain's translation (P2-17)
+  // parentTo(ctrl) rebases at the frame the chains land on (L-10), where Card is back at rest: the items keep their place in the
+  // design, so the position takes the old chain's translation there
   for (const n of ['Item 1', 'Item 2', 'Item 3', 'Item 4']) {
     const item = named(comp, n);
     const p = (item.transform.position as { k: Vec2 }).k;

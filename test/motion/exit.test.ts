@@ -18,6 +18,7 @@ import type { EaseCheckResult } from '../../src/motion/check.ts';
 import type { LsRow } from '../../src/motion/ls.ts';
 import { runBundle } from '../fake-ae/index.ts';
 import { makePng } from '../fake-ae/test-helpers.ts';
+import { decodePng } from '../../src/render/pixels.ts';
 import { FIXTURE, EXAMPLE_JS, EXAMPLE_TS } from './api-util.ts';
 import { MATRIX_PATH } from './build-ease-matrix.ts';
 
@@ -93,16 +94,24 @@ test('aeb motion run writes the IR and a report of this run, and a second run is
   assert.equal(json<AeirProject>(printed.stdout).id, doc.id, 'the --json payload is the document');
 });
 
-test('aeb render --every with --sheet and --gif: frames every n, the contact sheet, a GIF at comp time, the fidelity notes', async () => {
+test('aeb render --every with --sheet and --gif: frames every n and the last one, the contact sheet, a GIF at comp time, the fidelity notes', async () => {
   const r = await run(['render', 'work/home.aeir.json', '-o', 'preview', '--every', '5', '--sheet', '--gif', '--json'], cwd);
   assert.equal(r.code, 0, r.stderr);
   const m = json<{ manifest: { frames: number[]; backend: string; fps: number } }>(r.stdout).manifest;
-  assert.deepEqual(m.frames, Array.from({ length: 12 }, (_, i) => i * 5));
+  assert.deepEqual(m.frames, [...Array.from({ length: 12 }, (_, i) => i * 5), 59], 'a sheet ends where the entrance lands');
   assert.equal(m.fps, 30);
   assert.match(m.backend, /^(canvaskit|skottie-native|browser)$/);
-  for (const f of ['frames/frame-0000.png', 'frames/frame-0055.png', 'contact.png', 'motion.gif', 'fidelity.md', 'manifest.json']) assert.ok(existsSync(path.join(cwd, 'preview', f)), f);
+  for (const f of ['frames/frame-0000.png', 'frames/frame-0055.png', 'frames/frame-0059.png', 'contact.png', 'motion.gif', 'fidelity.md', 'manifest.json']) assert.ok(existsSync(path.join(cwd, 'preview', f)), f);
   // the frames differ: the document really moves in the preview
   assert.notDeepEqual(readFileSync(path.join(cwd, 'preview', 'frames', 'frame-0000.png')), readFileSync(path.join(cwd, 'preview', 'frames', 'frame-0020.png')));
+  // the time remap on a frame: inOutSine is halfway at frame 30, nested frame 15, half a turn, so the dot has crossed the ring
+  const blue = (frame: string, x: number, y: number): boolean => {
+    const png = decodePng(readFileSync(path.join(cwd, 'preview', 'frames', frame)));
+    const at = (y * png.width + x) * 4;
+    return (png.data[at + 2] as number) > 200 && (png.data[at] as number) < 100;
+  };
+  assert.deepEqual([blue('frame-0000.png', 200, 706), blue('frame-0000.png', 200, 734)], [true, false], 'the dot at rest, on top of the ring');
+  assert.deepEqual([blue('frame-0030.png', 200, 706), blue('frame-0030.png', 200, 734)], [false, true], 'the dot at the foot of the ring');
 });
 
 test('aeb verify --against ae judges each saved frame at its own time, and a frame from another time fails', async () => {
@@ -165,6 +174,39 @@ async function tampered(edit: (e: ExportDoc) => void): Promise<{ code: number; r
   const r = await run(['motion', 'verify', 'handoff/home-01', '--export', 'tamper/edited.json', '-o', 'tamper/check', '--json'], cwd);
   return { code: r.code, result: r.code === 0 || existsSync(path.join(cwd, 'tamper/check/ease-check.json')) ? json<EaseCheckResult>(readFileSync(path.join(cwd, 'tamper/check/ease-check.json'), 'utf8')) : null, report: items(path.join(cwd, 'tamper/check/report.json')) };
 }
+
+test('an export that names no build is refused: nothing ties it to this one, and any build\'s numbers would be judged', async () => {
+  const r = await tampered((e) => {
+    (e as { buildId: unknown }).buildId = null;
+  });
+  assert.equal(r.code, 1);
+  assert.ok(r.report.some((i) => i.code === 'BUILD_ID_MISMATCH' && /names no build/.test(i.message)));
+});
+
+test('a malformed export is a failing row or EVIDENCE_JSON_INVALID, never a raw TypeError', async () => {
+  const leaf = (e: ExportDoc): { keys: { ae?: unknown }[] } => {
+    const stack: unknown[] = [e.comps];
+    while (stack.length > 0) {
+      const v = stack.pop() as { keys?: { ae?: { interpOut?: string } }[] } | unknown[];
+      if (Array.isArray(v)) stack.push(...v);
+      else if (v && typeof v === 'object') {
+        if (v.keys?.some((k) => k.ae?.interpOut === 'BEZIER')) return v as { keys: { ae?: unknown }[] };
+        stack.push(...Object.values(v));
+      }
+    }
+    throw new Error('no eased track');
+  };
+  const noAe = await tampered((e) => {
+    for (const k of leaf(e).keys) delete k.ae;
+  });
+  assert.equal(noAe.code, 1, 'exit 2 is a command that fell over');
+  assert.ok(noAe.report.some((i) => i.code === 'EASE_ROUNDTRIP_FAILED'));
+  const noComps = await tampered((e) => {
+    delete (e as { comps?: unknown }).comps;
+  });
+  assert.equal(noComps.code, 1);
+  assert.ok(noComps.report.some((i) => i.code === 'EVIDENCE_JSON_INVALID'));
+});
 
 function evidenceExport(): string {
   const dir = path.join(cwd, 'handoff/home-01/EVIDENCE');
@@ -289,6 +331,11 @@ test('aeb motion unbake restores the authored keys; the result builds, runs and 
 
 test('a build with no keyed track does not pass the ease gate', async () => {
   const d = workdir();
+  const scene = json<AeirProject>(readFileSync(path.join(d, 'work/scene.aeir.json'), 'utf8'));
+  const dot = scene.comps.flatMap((c) => c.layers).find((l) => l.name === 'Spinner dot');
+  assert.ok(dot !== undefined && 'keys' in dot.transform.rotation, 'the one keyed track of the scene');
+  dot.transform.rotation = { k: 0 };
+  writeFileSync(path.join(d, 'work/scene.aeir.json'), JSON.stringify(scene));
   assert.equal((await run(['build', 'ae', 'work/scene.aeir.json', '-o', 'handoff/still-01'], d)).code, 0);
   inFake(d, 'handoff/still-01');
   const v = await run(['motion', 'verify', 'handoff/still-01'], d);
@@ -342,11 +389,13 @@ test('relative asset paths follow the IR into another folder, on motion run and 
   writeFileSync(path.join(d, 'work', 'scene.aeir.json'), JSON.stringify(scene));
   assert.equal((await runScript(d, 'elsewhere/deep/home.aeir.json')).code, 0);
   const moved = json<AeirProject>(readFileSync(path.join(d, 'elsewhere/deep/home.aeir.json'), 'utf8'));
-  assert.equal(moved.assets[0]?.path, '../../work/scene.assets/a.png');
-  assert.ok(existsSync(path.join(d, 'elsewhere/deep', moved.assets[0]?.path as string)));
+  // the image is copied beside the output (section 21 item 44): a path that climbs out of the output's folder is what the build refuses
+  assert.equal(moved.assets[0]?.path, 'home.assets/a.png');
+  assert.equal(readFileSync(path.join(d, 'elsewhere/deep', moved.assets[0]?.path as string), 'utf8'), 'x');
   assert.equal((await run(['motion', 'unbake', 'elsewhere/deep/home.aeir.json', '-o', 'third/home.aeir.json'], d)).code, 0);
   const again = json<AeirProject>(readFileSync(path.join(d, 'third/home.aeir.json'), 'utf8'));
-  assert.equal(again.assets[0]?.path, '../work/scene.assets/a.png');
+  assert.equal(again.assets[0]?.path, 'home.assets/a.png');
+  assert.equal(readFileSync(path.join(d, 'third', again.assets[0]?.path as string), 'utf8'), 'x');
 });
 
 test('--no-separate bakes the overshoot a joint Position would otherwise separate for; --no-rescale refuses comp.fps', async () => {

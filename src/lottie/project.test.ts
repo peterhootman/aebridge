@@ -354,3 +354,16 @@ test('a stencil the preview cannot turn into a mask is hidden and reported, the 
   assert.equal(r.level, 'loss');
   assert.equal(r.at, '/comps/0/layers/0/blend');
 });
+
+test('small caps reach AE and no preview: a BACKEND_CANNOT_SHOW row, in the fidelity table too', () => {
+  const doc = phase0();
+  const text = doc.comps[0]?.layers.find((l) => l.kind === 'text') as TextLayer;
+  (text.doc as { k: { caps?: string } }).k.caps = 'SMALL';
+  const { report } = project(doc);
+  const row = report.find((r) => r.code === 'BACKEND_CANNOT_SHOW' && (r.data as { feature?: string }).feature === 'small-caps');
+  assert.equal(row?.level, 'loss');
+  assert.match(row?.message ?? '', /as typed, unkerned/);
+  const table = JSON.parse(readFileSync(new URL('../../docs/fidelity.json', import.meta.url), 'utf8')) as { features: { id: string; support: Record<string, { level: string }> }[] };
+  assert.deepEqual(Object.values(table.features.find((f) => f.id === 'small-caps')?.support ?? {}).map((s) => s.level), ['no', 'no', 'no']);
+  assert.deepEqual(Object.values(table.features.find((f) => f.id === 'ligatures')?.support ?? {}).map((s) => s.level), ['no', 'no', 'no']);
+});

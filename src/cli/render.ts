@@ -549,7 +549,10 @@ export function fidelityRows(losses: readonly ReportItem[], projection: readonly
 function clipItem(clip: CompClip, stage: string): ReportItem {
   const { comp, layer } = clip;
   const frames = clip.from === clip.to ? `frame ${clip.from}` : `frames ${clip.from} to ${clip.to}`;
-  return item('warn', 'MOTION_CLIPPED_BY_COMP', stage, `"${layer.figmaName ?? layer.name}" goes ${Math.round(clip.by * 10) / 10} px past the edge of comp ${comp.name} (${comp.width}x${comp.height}) on ${frames}, and a comp cuts what leaves it, in After Effects as in this preview: keep the move inside, or key the precomp layer instead of what is in it`, { at: `${comp.id}/${layer.id}`, data: { comp: comp.id, layer: layer.id, from: clip.from, to: clip.to, by: clip.by } });
+  // a precomp layer has no tracking to key, and tracking is px per gap at any size, which is how a word runs out of a frame
+  const tracked = layer.kind === 'text' && layer.animators.some((a) => a.props.tracking !== undefined);
+  const way = tracked ? 'lower the tracking (it adds px between characters, section 7.2), or widen the frame' : 'keep the move inside, or key the precomp layer instead of what is in it';
+  return item('warn', 'MOTION_CLIPPED_BY_COMP', stage, `"${layer.figmaName ?? layer.name}" goes ${Math.round(clip.by * 10) / 10} px past the edge of comp ${comp.name} (${comp.width}x${comp.height}) on ${frames}, and a comp cuts what leaves it, in After Effects as in this preview: ${way}`, { at: `${comp.id}/${layer.id}`, data: { comp: comp.id, layer: layer.id, from: clip.from, to: clip.to, by: clip.by } });
 }
 
 function fidelityMd(name: string, backend: string, reason: string, rows: readonly ReportItem[], clips: readonly ReportItem[] = []): string {
@@ -598,7 +601,8 @@ export async function runRender(ctx: CommandContext): Promise<CommandResult> {
   else if (everyArg !== undefined) {
     const n = Number(everyArg);
     if (!Number.isInteger(n) || n < 1) throw new CliError(CLI_CODES.usage, `--every expects a positive integer, got ${JSON.stringify(everyArg)}`);
-    frames = r.sampleFrames(lottie, { every: n });
+    // the last frame too, or --every 5 on 60 frames stops at 55 and a sheet never shows where an entrance lands
+    frames = r.sampleFrames(lottie, { every: n, last: true });
   } else if (flag(ctx, 'sheet')) frames = r.sampleFrames(lottie, { count: 16 });
   else frames = flag(ctx, 'gif') || flag(ctx, 'mp4') ? r.sampleFrames(lottie, { fps: 10 }) : [0];
   if (compareArg !== undefined && !frames.includes(compareFrameOf(cmp, lottie))) frames = [compareFrameOf(cmp, lottie), ...frames];

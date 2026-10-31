@@ -6,7 +6,7 @@
 // are re-fetched by propertyIndex through a lazy locator after their addProperty (6.2). ADBE Text Animator Properties is a
 // named group that lists all 103 properties from the start, in AE's own order: addProperty only un-hides the one it names,
 // in any order, twice without complaint, and a held reference survives it (measured p16 f, p17 e_props). Until then
-// setValue on one throws the hidden-property error. Tracking Type is not addable, it arrives with Tracking Amount (p06).
+// setValue on one throws the hidden-property error. Tracking Type arrives with Tracking Amount (p06).
 // A selector writes its Advanced values first and Units before the triple: only the triple Units names is written, ADBE
 // Text Percent Start, End, Offset for units 1 and ADBE Text Index Start, End, Offset for units 2, the other one throwing the
 // hidden-property error (measured p16 f). A static value equal to the default p06 measured is left alone, so the

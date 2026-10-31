@@ -1,0 +1,17 @@
+{
+ "probe": "p30_quote_regex",
+ "app_version": "26.5x89",
+ "source": "/[^\\x20\\x21\\x23-\\x5b\\x5d-\\x7e]/",
+ "checked": 12315,
+ "wrong": [],
+ "wrong_count": 0,
+ "samples": [
+  "\"plain name\"",
+  "\"a\\\"b\\\\c\"",
+  "\"tab\\there\"",
+  "\"caf\\u00e9\"",
+  "\"\\u007f\""
+ ],
+ "elapsed_ms": 615,
+ "png_files_at_end": {}
+}

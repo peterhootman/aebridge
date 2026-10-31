@@ -69,7 +69,8 @@ test('lookup returns the measured facts from the probe tables', () => {
   assert.equal(lookup('ADBE Tile-0004')?.name, 'Output Width');
   assert.equal(lookup('ADBE Set Matte3-0001')?.type, 'LayerIndex');
   assert.equal(lookup('ADBE Fill-0001')?.type, 'MaskIndex');
-  assert.equal(lookup('ADBE Text Tracking Type')?.keyable, false);
+  assert.equal(lookup('ADBE Text Track Type')?.default, 1, 'AE\'s name, read by p17');
+  assert.equal(lookup('ADBE Text Tracking Type'), undefined, 'p06 tried this name and AE does not have it');
   assert.equal(lookup('ADBE Text Expressible Amount')?.type, 'ThreeD');
   assert.equal(lookup('nope'), undefined);
 });
@@ -137,6 +138,7 @@ test('the table matches the committed probe inventory row for row', () => {
     const list = Array.isArray(value) ? value : (value as { children: unknown[] }).children;
     const walk = (entries: unknown[]): void => {
       for (const e of entries as { mn: string; t?: string; grp?: string; kids?: unknown[]; v?: unknown }[]) {
+        if (e.mn === 'ADBE Text Tracking Type') continue; // p06 asked for a name AE does not have; AE's is ADBE Text Track Type (p16 f, p17)
         const row = lookup(e.mn);
         assert.ok(row, `probe row ${e.mn} (${key}) missing from matchnames.json`);
         if (e.grp) {

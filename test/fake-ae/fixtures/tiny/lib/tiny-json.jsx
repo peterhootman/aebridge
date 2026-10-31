@@ -10,24 +10,24 @@ TJSON.hex4 = function (c) {
   return h;
 };
 TJSON.quote = function (s) {
-  var out = [];
+  var out = '';
   var i, c, ch;
-  out.push('"');
+  out += '"';
   for (i = 0; i < s.length; i++) {
     c = s.charCodeAt(i);
     ch = s.charAt(i);
     if (ch === '"') {
-      out.push('\\"');
+      out += '\\"';
     } else if (ch === '\\') {
-      out.push('\\\\');
+      out += '\\\\';
     } else if (c < 0x20 || c > 0x7e) {
-      out.push('\\u' + TJSON.hex4(c));
+      out += '\\u' + TJSON.hex4(c);
     } else {
-      out.push(ch);
+      out += ch;
     }
   }
-  out.push('"');
-  return out.join('');
+  out += '"';
+  return out;
 };
 TJSON.stringify = function (v, depth) {
   var d = depth || 0;

@@ -1,0 +1,78 @@
+// aeb ae run and the read commands say where an export's time went (ARCHITECTURE.md section 21 item 51). After Effects is not
+// launched here: exportRunTiming reads what a run left, so the export is written by hand.
+import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import type { ExportDoc, ExportTiming } from '../ir/index.ts';
+import { exportRunTiming, nextStep, runProblems } from './ae.ts';
+import { exportTimingLine } from './evidence.ts';
+import { newestExportTiming } from './motion.ts';
+import { run, tempDir } from './test-util.ts';
+
+const TIMING: ExportTiming = { startedAt: 1_000_000, walkMs: 2871, stringifyMs: 5638, slowLayer: { name: 'Animator Fill back inOutBack', ms: 516.4 } };
+
+function bundleWith(timing?: ExportTiming): string {
+  const dir = tempDir('aeb-timing-');
+  mkdirSync(path.join(dir, 'EVIDENCE'));
+  const doc: ExportDoc = { aebExport: 1, app: { version: '26.5', os: 'mac', engine: 'ae' }, buildId: null, scope: 'full', channel: 'file', comps: [], ...(timing ? { timing } : {}) };
+  writeFileSync(path.join(dir, 'EVIDENCE', 'export-01.json'), JSON.stringify(doc));
+  return dir;
+}
+
+test('the line reads as seconds for the steps and whole milliseconds for the slowest layer', () => {
+  assert.equal(exportTimingLine(TIMING), 'export: read 2.9 s, serialize 5.6 s, slowest layer Animator Fill back inOutBack 516 ms');
+  assert.equal(exportTimingLine({ ...TIMING, slowLayer: null }), 'export: read 2.9 s, serialize 5.6 s');
+});
+
+test('newestExportTiming is null with no export, with an export older than the field, and on an export it cannot read', () => {
+  assert.equal(newestExportTiming(tempDir('aeb-timing-')), null);
+  assert.equal(newestExportTiming(bundleWith()), null);
+  assert.deepEqual(newestExportTiming(bundleWith(TIMING)), TIMING);
+  const bad = bundleWith(TIMING);
+  writeFileSync(path.join(bad, 'EVIDENCE', 'export-01.json'), '{ not json');
+  assert.equal(newestExportTiming(bad), null);
+});
+
+test('an exporter run splits into the wait for After Effects and the run, from timing.startedAt', () => {
+  const script = path.join(bundleWith(TIMING), 'aeb-export.jsx');
+  const got = exportRunTiming({ script, launchedAt: TIMING.startedAt - 23_000, ms: 42_000 });
+  assert.deepEqual(got, { waitMs: 23_000, runMs: 19_000, line: exportTimingLine(TIMING) });
+});
+
+test('nothing is split for a build, or for an export this launch did not write', () => {
+  const dir = bundleWith(TIMING);
+  assert.equal(exportRunTiming({ script: path.join(dir, 'home.jsx'), launchedAt: TIMING.startedAt - 1000, ms: 5000 }), null);
+  // an older export: it started before this launch did
+  assert.equal(exportRunTiming({ script: path.join(dir, 'aeb-export.jsx'), launchedAt: TIMING.startedAt + 1, ms: 5000 }), null);
+  // a start past the end of the launch is no reading of it
+  assert.equal(exportRunTiming({ script: path.join(dir, 'aeb-export.jsx'), launchedAt: TIMING.startedAt - 6000, ms: 5000 }), null);
+  // an export older than the field
+  assert.equal(exportRunTiming({ script: path.join(bundleWith(), 'aeb-export.jsx'), launchedAt: 0, ms: 5000 }), null);
+});
+
+test('aeb ae ingest prints the line for a JSON export', async () => {
+  const dir = bundleWith(TIMING);
+  const r = await run(['ae', 'ingest', path.join('EVIDENCE', 'export-01.json')], dir);
+  assert.match(r.stdout, /export: read 2\.9 s, serialize 5\.6 s, slowest layer Animator Fill back inOutBack 516 ms/);
+});
+
+test('the 0 rule is the AppleEvent\'s reply: an empty stdout from AfterFX.exe is a run that worked', () => {
+  const result = { exit: 0, ms: 5, stdout: '', stderr: '', status: null };
+  assert.deepEqual(runProblems({ ...result, path: 'afterfx-r' }, 'ae'), []);
+  assert.deepEqual(runProblems({ ...result, path: 'afterfx-s' }, 'ae'), []);
+  assert.deepEqual(runProblems({ ...result, path: 'applescript' }, 'ae').map((i) => i.code), ['SCRIPT_NOT_RUN']);
+  assert.deepEqual(runProblems({ ...result, path: 'applescript', stdout: '0\n' }, 'ae'), []);
+});
+
+test('a launcher that failed says why in the message, which is what report.md and stdout show', () => {
+  const [only] = runProblems({ exit: 1, ms: 9, path: 'applescript', stdout: '', stderr: '\n125:140: execution error: Not authorized to send Apple events to After Effects. (-1743)\nmore\n', status: null }, 'ae');
+  assert.equal(only?.code, 'COMMAND_FAILED');
+  assert.match(only?.message ?? '', /the launcher returned 1 after 9 ms \(applescript\): 125:140: execution error: Not authorized to send Apple events/);
+  assert.doesNotMatch(only?.message ?? '', /more/);
+});
+
+test('the step after a launch: an exporter goes to the gate, a build to its evidence', () => {
+  assert.equal(nextStep('/h/x-01/aeb-export.jsx', '/h/x-01', '/h'), 'next: aeb motion verify x-01');
+  assert.equal(nextStep('/h/x-01/x.jsx', '/h/x-01', '/h'), 'next: aeb evidence ingest x-01');
+});

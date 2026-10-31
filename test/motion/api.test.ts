@@ -11,7 +11,7 @@ import { ease } from '../../src/motion/ease.ts';
 import { MotionError } from '../../src/motion/errors.ts';
 import { runScript } from '../../src/motion/run.ts';
 import { spring } from '../../src/motion/spring.ts';
-import { EXAMPLE_JS, EXAMPLE_TS, fixture, script, session } from './api-util.ts';
+import { EXAMPLE_JS, EXAMPLE_TS, fixture, script, session, type Session } from './api-util.ts';
 
 const canStrip = typeof (moduleNs as unknown as { stripTypeScriptTypes?: unknown }).stripTypeScriptTypes === 'function';
 const HEADER = `import { motion, ease, spring, stagger, t, color, path } from 'aeb/motion';\n`;
@@ -165,7 +165,7 @@ test('a run reports the console, keys past the end and what lint finds, and a fa
   assert.ok(added.some((i) => i.code === 'MOTION_CONSOLE' && i.message === 'hello 1'));
   const past = added.find((i) => i.code === 'MOTION_KEY_PAST_END');
   assert.equal(past?.level, 'warn');
-  assert.match(past?.message ?? '', /frame 120 is past the end of comp Home \(90 frames\)/);
+  assert.match(past?.message ?? '', /frame 120 is past the end of comp Home: the comp ends at frame 90, lengthen it with comp\.duration or end the keys there \(line \d+\)$/);
   assert.ok(added.some((i) => i.code === 'FLIP_SIGN_CHANGED'), 'lint finds the flip abs() let through');
 
   assert.throws(() => runScript(script(`${HEADER}export default motion('Home', ({ sel, comp }) => {
@@ -830,6 +830,18 @@ test('morphTo reads both paths, maps the target into the source layer and record
   assert.equal((itemOf(raw.layer('Menu'), 'path').path as { authored?: { to: string } }).authored?.to, 'path');
 });
 
+test('morphTo { inPlace: true } centres the target on the source; without it a far target reports MORPH_TRAVELS', () => {
+  const far = session();
+  far.api.sel('Close').position.keys([[0, [228, 232]]]);
+  far.api.sel('Menu').path(0).morphTo(far.api.sel('Close').path(0), { at: 0, dur: 12 });
+  assert.match(far.report.find((i) => i.code === 'MORPH_TRAVELS')?.message ?? '', /sits 283 px away.*\{ inPlace: true \}/);
+  const kept = session();
+  kept.api.sel('Close').position.keys([[0, [228, 232]]]);
+  kept.api.sel('Menu').path(0).morphTo(kept.api.sel('Close').path(0), { at: 0, dur: 12, inPlace: true });
+  assert.equal(kept.report.some((i) => i.code === 'MORPH_TRAVELS'), false);
+  refused(() => kept.api.sel('Menu').path(0).morphTo(kept.api.sel('Close').path(0), { at: 0, dur: 12, inPlace: 'yes' as never }), 'MOTION_SCRIPT_INVALID', /inPlace is true or false/);
+});
+
 test('morphTo refusals', () => {
   const s = session();
   const menu = s.api.sel('Menu').path(0);
@@ -896,4 +908,62 @@ test('a transform key on a shape with a stroke-fallback matte beside it sets the
   off.api.sel('Hero').isolate(false);
   off.api.sel('Hero').rotation.to(10, { at: 0, dur: 10 });
   assert.equal(kept.isolate, false);
+});
+
+test('an option object is as strict as an API object: a misspelt name refuses at its verb, with the closest name (7.2, L-16)', () => {
+  const cases: [string, (s: Session) => unknown, RegExp][] = [
+    ['keys easing', (s) => s.api.sel('Hero').rotation.keys([[0, 0], [10, 90]], { easing: ease.outCubic } as never), /keys\(\) has no option "easing"\. Did you mean ease\?/],
+    ['to Ease', (s) => s.api.sel('Fab').rotation.to(90, { at: 0, dur: 10, Ease: ease.outBack } as never), /to\(\) has no option "Ease"\. Did you mean ease\?/],
+    ['from relatve', (s) => s.api.sel('Fab').opacity.from(0, { relatve: true } as never), /from\(\) has no option "relatve"\. Did you mean relative\?/],
+    ['spring frmo', (s) => s.api.sel('Fab').position.spring({ to: [320, 640], stiffness: 220, damping: 18, at: 12, frmo: [0, 0] } as never), /spring\(\) has no option "frmo"\. Did you mean from\?/],
+    ['from to dur', (s) => s.api.sel('Fab').opacity.from(0).to({ at: 0, duration: 10 } as never), /from\(\)\.to\(\) has no option "duration"/],
+    ['hold', (s) => s.api.sel('Fab').opacity.hold(10, 0, { forse: true } as never), /hold\(\) has no option "forse"/],
+    ['bake', (s) => s.api.sel('Fab').opacity.bake({ evry: 2 } as never), /bake\(\) has no option "evry"/],
+    ['parentTo', (s) => s.api.sel('Fab').parentTo(null, { at: 0, frame: 2 } as never), /parentTo\(\) has no option "frame"/],
+    ['morphTo', (s) => s.api.sel('Menu').path(0).morphTo(s.api.sel('Close').path(0), { at: 0, dur: 2, inplace: true } as never), /morphTo\(\) has no option "inplace"\. Did you mean inPlace\?/],
+    ['add', (s) => s.api.comp.add.null('N', { abov: s.api.sel('Fab') } as never), /has no option "abov"\. Did you mean above\?/],
+    ['sel', (s) => s.api.sel('Fab', { in: s.api.sel('Card') } as never), /has no option "in"/],
+    ['stagger', (s) => s.helpers.stagger(1, 3, { begin: 2 } as never), /has no option "begin"/],
+    ['spring ease', () => spring({ stifness: 100, stiffness: 200, damping: 10 } as never), /has no option "stifness"\. Did you mean stiffness\?/],
+    ['every', (s) => s.api.sel('Fab').opacity.bake({ every: 3 } as never), /every is 1 or 2/],
+    ['smooth', (s) => s.api.sel('Fab').position.spring({ to: [320, 640], stiffness: 220, damping: 18, at: 12, smooth: 'yes' } as never), /smooth is true or false/],
+  ];
+  for (const [name, fn, text] of cases) refused(() => fn(session()), 'MOTION_SCRIPT_INVALID', text);
+  assert.ok(cases.length > 10);
+});
+
+test('space on from().to() is refused out loud: only the target would convert, and the target was silently taken in parent space', () => {
+  const s = session();
+  refused(() => s.api.sel('Card/List/Item 1').position.from([0, 0], { relative: true }).to([100, 100], { at: 0, dur: 10, space: 'comp' } as never), 'MOTION_SCRIPT_INVALID', /from\(\)\.to\(\) takes no space/);
+  const plain = session();
+  plain.api.sel('Card/List/Item 2').position.to([100, 100], { at: 0, dur: 10, space: 'comp' });
+  assert.deepEqual(plain.report.filter((i) => i.level === 'warn'), [], 'the plain form converts, as 7.2 says');
+});
+
+test('a keyed guide comes back to the timeline, its eyeball off; a guide above it too (10.7)', () => {
+  const s = session();
+  const row = s.comp.layers.find((l) => l.ae.guide === true && l.parent !== undefined) as Layer;
+  const up = s.comp.layers.find((l) => l.id === row.parent) as Layer;
+  assert.equal(row.ae.shy, true);
+  assert.equal(up.ae.shy, true);
+  s.api.sel(row.figmaName ?? row.name).scale.keys([[0, [90, 90]], [10, [100, 100]]]);
+  assert.equal(row.ae.shy, false);
+  assert.equal(up.ae.shy, false, 'a shy parent row is as hidden as a shy row');
+  assert.equal(row.ae.enabled, false);
+  assert.equal(s.report.filter((i) => i.code === 'GUIDE_SHOWN').length, 2);
+  s.api.sel(row.figmaName ?? row.name).scale.keys([[0, [80, 80]], [10, [100, 100]]]);
+  assert.equal(s.report.filter((i) => i.code === 'GUIDE_SHOWN').length, 2, 'said once');
+  const other = session();
+  other.api.sel('Fab').opacity.keys([[0, 0], [10, 100]]);
+  assert.deepEqual(other.report.filter((i) => i.code === 'GUIDE_SHOWN'), [], 'a plain layer says nothing');
+});
+
+test('a Position the compile separates is reported, per layer, with the reason', () => {
+  const file = script(`${HEADER}export default motion('Home', ({ sel }) => {
+    sel('Fab').position.to([100, 100], { at: 0, dur: 20, ease: ease.outBack });
+    sel('Hero').rotation.keys([[0, 0], [20, 10]], { ease: ease.outBack });
+  });\n`);
+  const rows = runScript(file, fixture(), { script: 'motion/test.js' }).report.filter((i) => i.code === 'POSITION_SEPARATED');
+  assert.equal(rows.length, 1);
+  assert.match(rows[0]?.message ?? '', /"Fab": an ease with y outside 0\.\.1, or a different ease per dimension/);
 });

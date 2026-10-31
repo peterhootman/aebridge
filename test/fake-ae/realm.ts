@@ -95,6 +95,22 @@ const NUMBER_READS = `(function (g, snap, literal) {
   g.parseFloat = function (v) { return typeof v === 'number' ? snap(v) : (typeof v === 'string' && /^\\s*-?\\d*\\.\\d+\\s*$/.test(v)) ? literal(v.replace(/\\s/g, '')) : rp(v); };
 })`;
 
+// An array past LONG_ARRAY is dear on 26.5 and Node's is not, so the two calls a script grows and flattens one with are reported to the
+// host (p26, p28). An indexed write costs the same on 26.5 and cannot be seen from here; join sees most of those arrays afterwards.
+export const LONG_ARRAY = 10000;
+const ARRAY_COST = `(function (g, limit, over) {
+  var P = g.Array.prototype, push = P.push, join = P.join;
+  P.push = function () {
+    var n = push.apply(this, arguments);
+    if (n > limit) { over('push', n); }
+    return n;
+  };
+  P.join = function () {
+    if (this.length > limit) { over('join', this.length); }
+    return join.apply(this, arguments);
+  };
+})`;
+
 // ExtendScript errors carry `line` (the probes read e.line). The getter reads the first stack frame that points
 // into a script the fake evaluated and maps it back through the include table.
 const LINE_GETTER = `(function (g, lineOf) {
@@ -109,7 +125,7 @@ const LINE_GETTER = `(function (g, lineOf) {
   install(g.Error.prototype);
 })`;
 
-export function createRealm(name: string, nowFn: () => number, rnd: () => number, lineOf: (stack: string) => number | null, numberMoved: (from: number, to: number) => void = () => {}): Realm {
+export function createRealm(name: string, nowFn: () => number, rnd: () => number, lineOf: (stack: string) => number | null, numberMoved: (from: number, to: number) => void = () => {}, arrayOver: (op: 'push' | 'join', n: number) => void = () => {}): Realm {
   const ctx = vm.createContext({}, { name, codeGeneration: { strings: true, wasm: false } });
   // Capture the intrinsics before stripping (Object.defineProperty is needed for the line getter).
   const g = vm.runInContext('this', ctx) as Record<string, unknown>;
@@ -134,6 +150,7 @@ export function createRealm(name: string, nowFn: () => number, rnd: () => number
     return read;
   };
   (vm.runInContext(NUMBER_READS, ctx) as (g: unknown, s: unknown, l: unknown) => void)(g, snap, esLiteral);
+  (vm.runInContext(ARRAY_COST, ctx) as (g: unknown, limit: number, over: unknown) => void)(g, LONG_ARRAY, arrayOver);
   return realm;
 }
 

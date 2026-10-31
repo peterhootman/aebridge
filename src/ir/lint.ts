@@ -30,6 +30,8 @@
 //   TEXT_HOLD_ONLY        a text document key that is not a hold key (AE allows HOLD only on TEXT_DOCUMENT, measured p04)
 //   KEY_NO_EASE           a key with neither handles nor an ae block (compileAe fills them before a build)
 //   FLIP_SIGN_CHANGED     a scale key that changes the sign of an axis (warn)
+//   TRACK_UNBAKED         a track aeb motion unbake left: the build would ship its two end keys joined by a straight line (warn)
+//   PRECOMP_RUNS_OUT      a precomp layer that runs past the end of its comp, so the frames after it are blank (warn)
 //   AABB_UNCHECKED        a Figma-sourced layer whose box or whose Figma box could not be compared (info)
 //   AABB_MISMATCH         the comp-space box differs from origin.figma.absoluteBoundingBox: warn above 0.05 px, error above 0.5 px
 //   IR_EMITTER_MARK       an identity token line (^aeb:(fig|cl|ae):) at the head of a layer, comp or folder comment, or a frame-0
@@ -271,6 +273,7 @@ class Linter {
 
       this.checkLayer(layer, lp, refs.fontIds, comp);
       if (layer.origin?.figma !== undefined) this.checkAabb(doc, comp, layer, lp, indexById, refs);
+      this.checkPrecompEnd(comp, layer, lp, refs.compById);
     });
   }
 
@@ -343,6 +346,9 @@ class Linter {
     if (keys.length === 0) {
       this.report('error', 'IR_KEY_EMPTY', pointer, `${name}: a keyed track with no keys; a track with nothing to say is a static value`);
       return;
+    }
+    if (value.unbaked !== undefined) {
+      this.report('warn', 'TRACK_UNBAKED', pointer, `${name}: ${rel} was unbaked and not baked again, so a build writes its ${value.unbaked.kind} as its end keys and a straight line; run aeb motion bake`);
     }
     const isText = rel === '/doc';
     const arity = isText ? 0 : this.arity(rel, layer);
@@ -538,6 +544,16 @@ class Linter {
     });
   }
 
+  /** Past its comp's end a precomp draws nothing, with no error anywhere in AE. A time remap chooses its own frames. */
+  checkPrecompEnd(comp: Comp, layer: Layer, lp: string, compById: Map<string, Comp>): void {
+    if (layer.kind !== 'precomp' || layer.timeRemap !== undefined || (layer.stretch ?? 100) !== 100) return;
+    const nested = compById.get(layer.comp);
+    if (nested === undefined) return;
+    const end = layer.startTime + nested.durationFrames * (comp.fps / nested.fps);
+    if (layer.outPoint <= end + 1e-6) return;
+    this.report('warn', 'PRECOMP_RUNS_OUT', lp, `layer "${layer.name}" runs to frame ${layer.outPoint} of comp ${comp.name}, and comp ${nested.name} ends at frame ${end} of it: everything inside goes blank there; lengthen ${nested.name}, or end the layer`);
+  }
+
   // ----------------------------------------------------------------------------------------------- AABB cross-check
 
   checkAabb(
@@ -554,6 +570,7 @@ class Linter {
     const unchecked = (why: string): void => this.report('info', 'AABB_UNCHECKED', lp, `layer "${layer.name}": AABB not compared (${why})`);
     const expected = figma.absoluteBoundingBox;
     if (expected === undefined || expected === null) return unchecked('the Figma box is null');
+    if (figma.boxRebased === true) return unchecked('parentTo re-based it through an animated chain, so it sits where that chain lands');
     // comp space anchors on the comp's own Figma box, or (a clip, isolation or component precomp the planner made) on the
     // single precomp layer that holds the comp, through its chain into a comp that has one
     const anchorOf = anchorChain(doc, comp.id, new Set());

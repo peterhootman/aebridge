@@ -833,6 +833,15 @@ function readShapes(ctx: Ctx, list: unknown[], layerId: string, at: string, path
 
 // ------------------------------------------------------------------------------------------------------------- text
 
+/** A text document's string, with the kerned glyphs of a projected Lottie (Char.of, glyphs.ts) back as what they draw. */
+function plainText(ctx: Ctx, raw: string): string {
+  const chars = ctx.root['chars'];
+  if (!Array.isArray(chars)) return raw;
+  const of = new Map<string, string>();
+  for (const c of chars) if (isRecord(c) && typeof c['of'] === 'string' && typeof c['ch'] === 'string') of.set(c['ch'], c['of']);
+  return of.size ? Array.from(raw, (ch) => of.get(ch) ?? ch).join('') : raw;
+}
+
 function textDocument(ctx: Ctx, s: Rec, at: string): TextDocument {
   const fName = str(s['f'], '');
   let font = ctx.fontByName.get(fName);
@@ -843,7 +852,7 @@ function textDocument(ctx: Ctx, s: Rec, at: string): TextDocument {
   const size = num(s['s'], 12);
   const j = num(s['j'], 0);
   const doc: TextDocument = {
-    text: str(s['t'], '').replace(/\r\n|\n/g, '\r'),
+    text: (typeof s['typed'] === 'string' ? s['typed'] : plainText(ctx, str(s['t'], ''))).replace(/\r\n|\n/g, '\r'),
     font: font.id,
     size,
     tracking: num(s['tr'], 0),

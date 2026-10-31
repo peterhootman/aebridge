@@ -6,14 +6,18 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { execFileSync, type SpawnOptions } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
   acquireLock,
+  aeIsRunning,
+  answerArgs,
+  ANSWER_TIMEOUT_S,
   appleScriptProgram,
   checkBusy,
   chooseMacApp,
+  clearLaunchLock,
   defaultLockFile,
   macInstalls,
   statusLine,
@@ -30,6 +34,7 @@ import {
   readLock,
   resolveEntry,
   run,
+  stillRunningSettled,
   validateTimeout,
   type ChildLike,
   type LaunchDeps,
@@ -96,6 +101,70 @@ function script(dir: string, name: string, text: string): string {
   writeFileSync(p, text);
   return p;
 }
+
+const AE_ROW = { pid: 99132, command: '/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects' };
+const isQuestion = (call: SpawnCall): boolean => call.args.some((a) => a.includes('count windows'));
+
+test('rule 8: a running AE that does not answer gets no script, and the lock is free', async () => {
+  const dir = tmp();
+  const lockFile = path.join(dir, 'ae.lock');
+  const entry = script(dir, 'a.jsx', 'var a = 1;\n');
+  const launches: string[] = [];
+  const { deps, calls } = mockDeps({
+    listProcesses: () => [AE_ROW],
+    onSpawn: (call) => { call.child.stderr.write('execution error: After Effects got an error: AppleEvent timed out. (-1712)'); call.child.finish(1); },
+  });
+  await assert.rejects(run(entry, { deps, lockFile, onLaunch: (s) => launches.push(s) }), (e: unknown) => {
+    assert.ok(e instanceof LaunchError);
+    assert.equal(e.code, 'LAUNCH_NO_ANSWER');
+    assert.match(e.message, /nothing was sent/);
+    assert.match(e.message, /display/);
+    return true;
+  });
+  assert.equal(calls.length, 1, 'the question, and no DoScriptFile');
+  assert.ok(isQuestion(calls[0] as SpawnCall));
+  assert.equal(calls[0]?.child.kills.length, 0, 'nothing is killed');
+  assert.deepEqual(launches, [], 'the wait is never announced');
+  assert.equal(existsSync(lockFile), false, 'a refusal keeps no lock, unlike a timeout');
+});
+
+test('rule 8: an AE that answers gets the script, and the question comes first', async () => {
+  const dir = tmp();
+  const { deps, calls } = mockDeps({ listProcesses: () => [AE_ROW] });
+  const r = await run(script(dir, 'a.jsx', 'var a = 1;\n'), { deps, lockFile: path.join(dir, 'ae.lock') });
+  assert.equal(r.exit, 0);
+  assert.deepEqual(calls.map(isQuestion), [true, false]);
+  assert.ok(calls[1]?.args.some((a) => a.includes('DoScriptFile')));
+});
+
+test('rule 8: an AE that is not running is not asked, since the launch starts it', async () => {
+  const dir = tmp();
+  const { deps, calls } = mockDeps({ listProcesses: () => [{ pid: 5, command: '/Applications/Adobe After Effects 2026/Adobe After Effects Render Engine 2026.app/Contents/MacOS/x' }] });
+  await run(script(dir, 'a.jsx', 'var a = 1;\n'), { deps, lockFile: path.join(dir, 'ae.lock') });
+  assert.deepEqual(calls.map(isQuestion), [false]);
+});
+
+test('rule 8: a question that fails for another reason leaves the failure to the launch', async () => {
+  const dir = tmp();
+  const { deps, calls } = mockDeps({
+    listProcesses: () => [AE_ROW],
+    onSpawn: (call) => { if (isQuestion(call)) { call.child.stderr.write('Not authorized to send Apple events to After Effects. (-1743)'); call.child.finish(1); } else call.child.finish(1); },
+  });
+  const r = await run(script(dir, 'a.jsx', 'var a = 1;\n'), { deps, lockFile: path.join(dir, 'ae.lock') });
+  assert.equal(r.exit, 1);
+  assert.equal(calls.length, 2);
+});
+
+test('rule 8: the question goes to the app the launch would address, and a helper does not count as AE', () => {
+  assert.ok(answerArgs().some((a) => a.includes('application id "com.adobe.AfterEffects.application" to count windows')));
+  const named = answerArgs('Adobe After Effects 2026');
+  assert.ok(named.some((a) => a.includes('tell application (item 1 of argv) to count windows')));
+  assert.equal(named.at(-1), 'Adobe After Effects 2026');
+  assert.ok(named.includes(`with timeout of ${ANSWER_TIMEOUT_S} seconds`));
+  assert.equal(aeIsRunning([AE_ROW]), true);
+  assert.equal(aeIsRunning([{ pid: 1, command: '/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/Frameworks/x.app/Contents/MacOS/x' }]), false);
+  assert.equal(aeIsRunning([{ pid: 1, command: 'vim /Users/me/Adobe After Effects notes.txt' }]), false);
+});
 
 test('a non-ES3 script is refused with SCRIPT_PARSE_ERROR before any process is spawned or the lock is taken', async () => {
   const dir = tmp();
@@ -203,8 +272,10 @@ test('a stale lock is replaced; the script path travels as one argv item; nothin
       });
     },
   });
+  const before = Date.now();
   const r = await run(entry, { deps, lockFile, timeout: 120 });
   assert.equal(r.exit, 0);
+  assert.ok(r.launchedAt >= before && r.launchedAt <= Date.now(), 'launchedAt is the wall clock, not the deps clock `ms` counts on');
   assert.equal(r.path, 'applescript');
   assert.equal(r.script, entry);
   assert.equal(r.stdout, 'undefined\n');
@@ -640,4 +711,120 @@ test('Windows (mocked): the sidecar follows the same rule', async () => {
   await run(bundle, { deps, lockFile: path.join(dir, 'ae.lock'), aePath: exe });
   assert.deepEqual(seen, [true]);
   assert.equal(existsSync(sidecar), false);
+});
+
+test('a run tells the caller before the wait starts, once, and a refusal never does', async () => {
+  const dir = tmp();
+  const entry = script(dir, 'ok.jsx', 'var a = 1;\n');
+  const heard: [string, number][] = [];
+  const { deps } = mockDeps();
+  await run(entry, { deps, lockFile: path.join(dir, 'l.lock'), timeout: 7, onLaunch: (s, t) => heard.push([path.basename(s), t]) });
+  assert.deepEqual(heard, [['ok.jsx', 7]]);
+  const bad = script(dir, 'bad.jsx', 'const a = 1;\n');
+  await assert.rejects(run(bad, { deps, lockFile: path.join(dir, 'l.lock'), onLaunch: () => heard.push(['never', 0]) }));
+  assert.equal(heard.length, 1);
+});
+
+test('a timeout says the launcher does not know: the script may be running or may never have started', async () => {
+  const dir = tmp();
+  const lockFile = path.join(dir, 'launch.lock');
+  const entry = script(dir, 'state.jsx', 'var a = 1;\n');
+  const timedOut = mockDeps({ onSpawn: (call) => { call.child.stderr.write('AppleEvent timed out. (-1712)'); call.child.finish(1); } });
+  await assert.rejects(run(entry, { deps: timedOut.deps, lockFile, timeout: 5 }), (e: unknown) => {
+    assert.ok(e instanceof LaunchError && e.code === 'LAUNCH_TIMEOUT');
+    assert.match(e.message, /did not answer/);
+    assert.match(e.message, /may be running, or may never have started/);
+    assert.match(e.message, /look for a modal in AE/);
+    assert.match(e.message, /aeb ae clear-lock/);
+    assert.doesNotMatch(e.message, /is still running/);
+    return true;
+  });
+  await assert.rejects(run(entry, { deps: mockDeps().deps, lockFile }), (e: unknown) => e instanceof LaunchError && e.code === 'LAUNCH_BUSY' && /may never have started/.test(e.message));
+});
+
+test('clearing a lock launches nothing, and a live launcher or osascript keeps it, with what to do', () => {
+  const dir = tmp();
+  const lockFile = path.join(dir, 'launch.lock');
+  assert.equal(clearLaunchLock({ lockFile, deps: mockDeps().deps }), null);
+  const info = { tool: 'aeb', pid: 11111, osascriptPid: 22222, script: '/x/state.jsx', startedAt: new Date().toISOString(), host: 'h' };
+  writeFileSync(lockFile, JSON.stringify(info));
+  const spawned = mockDeps({ isAlive: (pid) => pid === 22222 });
+  assert.throws(() => clearLaunchLock({ lockFile, deps: spawned.deps }), (e: unknown) => e instanceof LaunchError && e.code === 'LAUNCH_BUSY' && /quit After Effects, and osascript exits by itself/.test(e.message));
+  assert.equal(existsSync(lockFile), true);
+  const free = mockDeps();
+  const old = clearLaunchLock({ lockFile, deps: free.deps });
+  assert.ok(old !== null && old !== 'unparsable' && old.script === '/x/state.jsx');
+  assert.equal(existsSync(lockFile), false);
+  assert.equal(free.calls.length, 0, 'an AE that stopped answering gets no second AppleEvent');
+});
+
+test('a timed-out run settles on evidence the run wrote last: not on part 1 of a split export, and on the file channel too', () => {
+  const dir = tmp();
+  mkdirSync(path.join(dir, 'EVIDENCE'));
+  const script_ = path.join(dir, 'aeb-export.jsx');
+  const past = new Date(Date.now() - 60000).toISOString();
+  const lock = { tool: 'aeb' as const, pid: 1, osascriptPid: null, script: script_, startedAt: past, host: 'h', aeStillRunning: true, timedOutAt: past };
+  assert.equal(stillRunningSettled(lock), false);
+  // the script is writing part 2 of 5: nothing says it is done
+  writeFileSync(path.join(dir, 'EVIDENCE', 'export-01.1.aep'), 'RIFX');
+  assert.equal(stillRunningSettled(lock), false, 'the launch this would free is the second-script modal');
+  // the channel saves the working project after the last part
+  const later = new Date(Date.now() + 2000);
+  writeFileSync(path.join(dir, 'ease-matrix.aep'), 'RIFX');
+  utimesSync(path.join(dir, 'ease-matrix.aep'), later, later);
+  assert.equal(stillRunningSettled(lock), true);
+  const other = tmp();
+  mkdirSync(path.join(other, 'EVIDENCE'));
+  const fileLock = { ...lock, script: path.join(other, 'aeb-export.jsx') };
+  assert.equal(stillRunningSettled(fileLock), false);
+  writeFileSync(path.join(other, 'EVIDENCE', 'export-01.json'), '{}');
+  assert.equal(stillRunningSettled(fileLock), true, 'the write preference on: a whole export, in one file');
+});
+
+test('a signal during the wait takes the sidecar with it, leaves osascript and the lock alone, and ends the process by that signal', async () => {
+  const dir = tmp();
+  const entry = path.join(dir, 'aeb-export.jsx');
+  writeFileSync(entry, 'var a = 1;\n');
+  mkdirSync(path.join(dir, 'lib'));
+  writeFileSync(path.join(dir, 'lib', 'aeb-stringify.jsx'), 'var b = 1;\n');
+  writeFileSync(path.join(dir, 'lib', 'aeb-evidence.jsx'), 'var c = 1;\n');
+  writeFileSync(path.join(dir, 'aeb-export.config.jsx'), 'var AEB_EXPORT = {};\n');
+  const lockFile = path.join(dir, 'l.lock');
+  const signals: string[] = [];
+  let child: FakeChild | undefined;
+  const { deps } = mockDeps({
+    onSpawn: (call) => { child = call.child; },
+    resignal: (s) => void signals.push(s),
+  });
+  const handlers = process.listenerCount('SIGTERM');
+  const running = run(entry, { deps, lockFile });
+  await new Promise((r) => setImmediate(r));
+  const sidecar = unattendedSidecar(entry);
+  assert.equal(existsSync(sidecar), true);
+  process.emit('SIGINT', 'SIGINT');
+  assert.equal(existsSync(sidecar), false, 'or every human run of this bundle would show no window');
+  assert.deepEqual(signals, ['SIGINT']);
+  assert.deepEqual((child as FakeChild).kills, [], 'never kill osascript');
+  assert.equal(existsSync(lockFile), true);
+  (child as FakeChild).finish(0, '0');
+  await running;
+  assert.equal(process.listenerCount('SIGTERM'), handlers, 'the handlers go with the launch');
+});
+
+test('Windows (mocked): AfterFX.exe that never returns is bounded like an AppleEvent: nothing killed, the lock kept', async () => {
+  const dir = tmp();
+  const entry = script(dir, 'w.jsx', 'var a = 1;\n');
+  const lockFile = path.join(dir, 'ae.lock');
+  const exe = path.join(dir, 'AfterFX.exe');
+  writeFileSync(exe, '');
+  let child: FakeChild | undefined;
+  const { deps } = mockDeps({
+    platform: 'win32', env: {},
+    exec: () => '"AfterFX.exe","5120","Console","1","812,000 K","Running","PC\\pete","0:01:02","Untitled Project.aep - Adobe After Effects 2026"',
+    onSpawn: (call) => { child = call.child; },
+  });
+  await assert.rejects(run(entry, { deps, lockFile, aePath: exe, timeout: 1 }), (e: unknown) => e instanceof LaunchError && e.code === 'LAUNCH_TIMEOUT' && /may never have started/.test(e.message));
+  assert.deepEqual((child as FakeChild).kills, []);
+  const kept = readLock(lockFile);
+  assert.ok(kept !== null && kept !== 'unparsable' && kept.aeStillRunning === true);
 });

@@ -405,9 +405,10 @@ export function cropMask(layer: Layer): Mask | null {
 }
 
 function markerNote(what: string, at: string, mv: { from: number; to: number; comment: string }): ReportItem {
-  // the importer's frame-0 notes (needs-human:) and the emitter's spring markers land on frame 0 by construction; moving
-  // those is expected, a human's or the motion API's is not
-  const own = OWN_MARKER.test(mv.comment);
+  // the importer's frame-0 notes (needs-human:) and the emitter's spring markers land on frame 0 by construction, and frame 0
+  // of a comp always holds the identity marker, so a cue there has nowhere else to go: moving those is expected, and the author
+  // can do nothing about it. Any other frame means two markers were asked for at once
+  const own = OWN_MARKER.test(mv.comment) || mv.from === 0;
   return {
     level: own ? 'info' : 'warn',
     code: 'MARKER_MOVED',

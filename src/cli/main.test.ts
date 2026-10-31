@@ -72,20 +72,17 @@ test('commands whose module is not in this build fail with NOT_IMPLEMENTED namin
   assert.ok(!existsSync(path.join(cwd, 'report.json')), 'no report for a command that did not run');
 });
 
-test('aeb validate on the Phase 0 fixture: valid, one AABB_UNCHECKED info (the keyed card), report beside the IR', async () => {
+test('aeb validate on the Phase 0 fixture: valid, one AABB_UNCHECKED info (the keyed card), on stdout, no report beside the IR', async () => {
   const dir = fixtureDir();
   const r = await run(['validate', 'phase0.aeir.json'], dir);
   assert.equal(r.code, 0, r.stderr);
-  assert.equal(r.stderr, 'aeb validate: ok | 1 info | report: report.md\n');
-  const items = JSON.parse(readFileSync(path.join(dir, 'report.json'), 'utf8')) as ReportItem[];
-  assert.deepEqual(
-    items.map((i) => i.code),
-    ['AABB_UNCHECKED'],
-  );
-  assert.ok(readFileSync(path.join(dir, 'report.md'), 'utf8').includes('## validate'));
+  assert.equal(r.stderr, 'aeb validate: ok | 1 info\n');
+  assert.match(r.stdout, /^info +AABB_UNCHECKED/);
+  assert.ok(!existsSync(path.join(dir, 'report.json')));
+  assert.ok(!existsSync(path.join(dir, 'report.md')));
   const j = await run(['validate', 'phase0.aeir.json', '--json', '--lottie-safe', '--target-ae', '24.0'], dir);
   assert.equal(j.code, 0);
-  assert.deepEqual(JSON.parse(j.stdout), items);
+  assert.deepEqual((JSON.parse(j.stdout) as ReportItem[]).map((i) => i.code), ['AABB_UNCHECKED']);
 });
 
 test('aeb validate reports schema and lint errors with exit 1 and skips lint on a schema failure', async () => {
@@ -294,7 +291,7 @@ test('bin/aeb.js runs main through the dev path (AEB_DEV=1)', () => {
   const dir = fixtureDir();
   const v = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'aeb.js'), 'validate', 'phase0.aeir.json'], { env, encoding: 'utf8', cwd: dir });
   assert.equal(v.status, 0, v.stderr);
-  assert.equal(v.stderr, 'aeb validate: ok | 1 info | report: report.md\n');
+  assert.equal(v.stderr, 'aeb validate: ok | 1 info\n');
   const doc = JSON.parse(readFileSync(path.join(dir, 'phase0.aeir.json'), 'utf8')) as AeirProject;
   assert.equal(doc.meta.name, 'Phase0');
 });

@@ -25,6 +25,8 @@ if (typeof AEB !== 'object' || AEB === null) {
 AEB.evidence = {};
 
 AEB.evidence.PARENT = 'AEB evidence (safe to delete)';
+// The channel is most of a long export (66 of 75 s on the ease matrix), so it says it is alive every so many folders: about 1.5 s.
+AEB.evidence.FOLDERS_PER_TICK = 256;
 AEB.evidence.PREF_KEY = 'Pref_SCRIPTING_FILE_NETWORK_SECURITY';
 AEB.evidence.PREF_SECTIONS = ['Main Pref Section', 'Main Pref Section v2'];
 
@@ -161,7 +163,7 @@ AEB.evidence.nextNumber = function (dir, name) {
 // Creates the channel folders for one text under `parent` (a fresh parent folder when none is given) and returns
 // the parent. A caller that passes its own parent can remove it even when a chunk write throws halfway, so no
 // partial AEB:<name>:* folders stay behind in the working project.
-AEB.evidence.writeFolders = function (name, text, maxChars, parent) {
+AEB.evidence.writeFolders = function (name, text, maxChars, parent, onFolders) {
   var items = app.project.items, chunks, i, f, width;
   if (!parent) {
     parent = items.addFolder(AEB.evidence.PARENT);
@@ -171,6 +173,9 @@ AEB.evidence.writeFolders = function (name, text, maxChars, parent) {
   for (i = 0; i < chunks.length; i++) {
     f = items.addFolder('AEB:' + name + ':' + AEB.evidence.pad(i, width) + ':' + chunks[i]);
     f.parentFolder = parent;
+    if (onFolders && i % AEB.evidence.FOLDERS_PER_TICK === 0) {
+      onFolders();
+    }
   }
   f = items.addFolder('AEB:' + name + ':END:' + chunks.length);
   f.parentFolder = parent;
@@ -207,10 +212,12 @@ AEB.evidence.parts = function (text, maxBytes) {
 //   beforeWorkingSave  optional function called after the evidence copies are saved and before the
 //               working project is saved (the runtime restores the project's bitsPerChannel there)
 //   noWorkingSave  true: save only the evidence copies (a scratch project that carries nothing else)
+//   onPart      optional function (k, parts) called before each part, 1 based, so a long save can say where it is, again
+//               every FOLDERS_PER_TICK folders, and after its save
 // Returns { number, files: [fsName...], folders, parts, saved: fsName or null, errors: [string...] }.
 AEB.evidence.saveChannel = function (opts) {
   var res = { number: null, files: [], folders: 0, parts: 0, saved: null, errors: [] };
-  var orig = null, parts, k, w, file, target, parent;
+  var orig = null, parts, k, w, file, target, parent, tick;
   try {
     orig = app.project.file;
   } catch (e0) {
@@ -219,18 +226,25 @@ AEB.evidence.saveChannel = function (opts) {
   res.number = AEB.evidence.nextNumber(opts.dir, opts.name);
   parts = AEB.evidence.parts(String(opts.text), opts.maxBytes);
   res.parts = parts.length;
+  tick = function () {
+    if (typeof opts.onPart === 'function') {
+      opts.onPart(k + 1, parts.length);
+    }
+  };
   // Every part is a complete channel of its own: indices from 000 and its own END count, so Node reads each part
   // file alone and joins the texts in part order (src/ae/rifx.ts readChannelParts).
   for (k = 0; k < parts.length; k++) {
     w = null;
     parent = null;
     try {
+      tick();
       parent = app.project.items.addFolder(AEB.evidence.PARENT);
-      w = AEB.evidence.writeFolders(opts.name, parts[k], opts.maxChars || 200, parent);
+      w = AEB.evidence.writeFolders(opts.name, parts[k], opts.maxChars || 200, parent, tick);
       res.folders += w.count + 1;
       file = new File(opts.dir.absoluteURI + '/' + opts.name + '-' + res.number + (parts.length > 1 ? '.' + (k + 1) : '') + '.aep');
       app.project.save(file);
       res.files.push(file.fsName);
+      tick();
     } catch (e) {
       res.errors.push('part ' + (k + 1) + ': ' + String(e));
     }

@@ -1,7 +1,7 @@
 // runScript (section 4 motion row, 7.1 step 5), owner motion-api: load, bind the comp named by motion(name), run the callback
 // in the script's context, finishMotion, record meta.source. The input document is never mutated.
 import path from 'node:path';
-import type { AeirProject, Comp, ReportItem } from '../ir/types.ts';
+import type { AeirProject, Comp, Layer, ReportItem, SourceInfo } from '../ir/types.ts';
 import { walkTracks } from '../shared/compile.ts';
 import { createApi } from './api.ts';
 import { MotionError, motionItem } from './errors.ts';
@@ -10,17 +10,41 @@ import { bindHelpers } from './helpers.ts';
 import { loadScript, type LoadOptions } from './loader.ts';
 import type { MotionState, RunOptions } from './types.ts';
 
-/** P2-21: a key at the comp's end is allowed, one past it is reported. Read at the end, so comp.duration anywhere in the script counts. */
-function keysPastEnd(doc: AeirProject, report: ReportItem[]): void {
+/** The line of the verb that wrote a track. Separated dimensions come from one verb, and a helper's keys from its primary's. */
+function verbLine(lines: Map<string, number>, layer: Layer, pointer: string): number | undefined {
+  const plain = pointer.replace(/\/(x|y)$/, '');
+  return lines.get(`${layer.id}${plain}`) ?? (layer.helperOf === undefined ? undefined : lines.get(`${layer.helperOf}${plain}`));
+}
+
+/**
+ * P2-21: a key at the comp's end is allowed, one past it is reported. Read at the end, so comp.duration anywhere in the script
+ * counts, which is why the line comes from what the verbs noted and not from a stack here.
+ */
+function keysPastEnd(doc: AeirProject, bound: Comp, report: ReportItem[], lines: Map<string, number>): void {
   for (const comp of doc.comps) {
+    const remedy = comp === bound ? 'lengthen it with comp.duration' : `lengthen the comp that nests it with comp.duration, which takes ${comp.name} along when both end together`;
     for (const layer of comp.layers) {
       walkTracks(layer, (track, pointer) => {
         const last = track.keys[track.keys.length - 1];
         if ((track as { owner?: string }).owner !== 'motion' || last === undefined || last.t <= comp.durationFrames) return;
-        report.push(motionItem('warn', 'MOTION_KEY_PAST_END', `"${layer.name}" ${pointer}: a key at frame ${last.t} is past the end of comp ${comp.name} (${comp.durationFrames} frames)`, `${layer.id}${pointer}`));
+        const line = verbLine(lines, layer, pointer);
+        const where = line === undefined ? '' : ` (line ${line})`;
+        const message = `"${layer.name}" ${pointer}: a key at frame ${last.t} is past the end of comp ${comp.name}: the comp ends at frame ${comp.durationFrames}, ${remedy} or end the keys there${where}`;
+        report.push(motionItem('warn', 'MOTION_KEY_PAST_END', message, `${layer.id}${pointer}`, { frame: last.t, end: comp.durationFrames, ...(line === undefined ? {} : { line }) }));
       });
     }
   }
+}
+
+/** A scene that is already this script's output: the script runs over its own keys, which is never what iterating on it means. */
+function rerun(doc: AeirProject, script: string): ReportItem | null {
+  const name = path.parse(script).name;
+  for (let s: SourceInfo | undefined = doc.meta.source; s !== undefined; s = s.kind === 'motion' ? s.from : undefined) {
+    if (s.kind === 'motion' && path.parse(s.script).name === name) {
+      return motionItem('warn', 'MOTION_SCENE_RERUN', `--scene already holds what ${path.basename(s.script)} wrote, so this run stacks on it: the layers it adds double and a relative move starts from the keyed value. Run a script from the imported scene each time`);
+    }
+  }
+  return null;
 }
 
 /** `load` is for tests: the timeout and the strip seam of the loader. */
@@ -37,14 +61,19 @@ export function runScript(file: string, doc: AeirProject, opts: RunOptions = {},
       throw new MotionError('MOTION_COMP_NOT_FOUND', `${path.basename(file)} animates comp ${JSON.stringify(loaded.script.name)}, and this document holds ${work.comps.map((c) => JSON.stringify(c.name)).join(', ')}`);
     }
     bound = comp;
-    const state: MotionState = { doc: work, comp, report, options: opts, script };
+    const lines = new Map<string, number>();
+    const again = rerun(doc, script);
+    if (again !== null) report.push(again);
+    const afterScript: (() => void)[] = [];
+    const state: MotionState = { doc: work, comp, report, options: opts, script, keyLines: { file, lines }, afterScript };
     const api = createApi(state);
     try {
       loaded.runInContext(() => loaded.script.apply(work, api));
     } finally {
       for (const line of loaded.console) report.push(motionItem('info', 'MOTION_CONSOLE', line));
     }
-    keysPastEnd(work, report);
+    for (const check of afterScript) check();
+    keysPastEnd(work, comp, report, lines);
     const finished = finishMotion(work, report, { noSeparate: opts.noSeparate === true });
     finished.meta.source = { kind: 'motion', script, base: doc.id, from: doc.meta.source };
     // what a caller gets for report.json: the scene's own report, then this run's, which already holds what the planner said

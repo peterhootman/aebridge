@@ -26,17 +26,27 @@
   "p09_throughput.json",
   "p10_trackmatte.json",
   "p11_svg.json",
-  "p12_misc.json"
+  "p12_misc.json",
+  "p16_motion.json",
+  "p17_precision.json",
+  "p18_channel.json",
+  "p19_outer_side.json",
+  "p20_runtime_smoke.json",
+  "p21_literal.json",
+  "p22_influence.json",
+  "p23_built_project.json",
+  "p24_chunk.json",
+  "p25_number.json"
  ],
  "missingResults": [],
  "calibration": {
-  "checked": 52,
+  "checked": 59,
   "counts": {
    "confirmed": 43,
    "consistent": 6,
    "unconfirmed": 1,
    "contradicted": 1,
-   "unchecked": 1
+   "unchecked": 8
   },
   "entries": [
    {
@@ -80,8 +90,8 @@
     "probe": "p01",
     "status": "unconfirmed",
     "derived": {
-     "largestPayloadFileBytes": 46876,
-     "file": "p06_matchnames.json"
+     "largestPayloadFileBytes": 102478,
+     "file": "p21_literal.json"
     },
     "note": "a bound above the largest measured payload; P12 measures folder throughput at this cap"
    },
@@ -414,6 +424,69 @@
     "note": ""
    },
    {
+    "key": "effects.blurMultiplier@26.5-mac",
+    "value": 1.53,
+    "basis": "run",
+    "probe": "p13_blur_shadow (P10)",
+    "status": "unchecked",
+    "derived": null,
+    "note": "no check reads this from the results (source: results/26.5-mac/p13_fit.json multipliers effects.blurMultiplier: Figma layer blur r2, r4, r8, r16, r32 (sigma 0.425 x radius, fixture 55:5..55:9) against Gaussian Blur 2 on a shape layer, Repeat Edge Pixels off, blurriness 2..64: 1.669, 1.550, 1.534, 1.523, 1.530 (median 1.534; r2 sits on the curve's non-linear foot))"
+   },
+   {
+    "key": "effects.aeBlurSigmaFactor@26.5-mac",
+    "value": 0.2805,
+    "basis": "run",
+    "probe": "p13_blur_shadow (P10)",
+    "status": "unchecked",
+    "derived": null,
+    "note": "no check reads this from the results (source: results/26.5-mac/p13_fit.json curves.gaussianBlur: an 80 px square, Gaussian Blur 2 with Repeat Edge Pixels off, blurriness 2..64, pixel-integrated Gaussian fits rms under 0.0015; sigma 0.384 at 2, 2.219 at 8, 4.457 at 16, 8.972 at 32, 17.934 at 64 (slope 0.2805))"
+   },
+   {
+    "key": "effects.bgBlurMultiplier@26.5-mac",
+    "value": 1.03,
+    "basis": "run",
+    "probe": "p15_bgblur_kernel (P10, M5)",
+    "status": "unchecked",
+    "derived": null,
+    "note": "no check reads this from the results (source: REPORT.md#14: the background blur is Gaussian Blur (Legacy) through the masked adjustment layer (shared/bgblur.ts); its sigma is 0.381 x blurriness + 0.48 (blurriness 4..48, Gaussian fit rms 0.4 to 1.1 levels); Figma BACKGROUND_BLUR r12 (55:25) has sigma 5.18, so blurriness 12.35 (1.03 x radius); blurriness 12 reproduces the Figma panel within rms 0.71 levels; the curve gives 0.98 x at r8 and 1.09 x at r32. Gaussian Blur 2 is not used: its colour channels ring through an adjustment layer (best fit rms 17.7) and Repeat Edge Pixels on leaves the M5 alpha deficit)"
+   },
+   {
+    "key": "effects.shadowSoftnessMultiplier@26.5-mac",
+    "value": 2.15,
+    "basis": "tuned",
+    "probe": "p13_blur_shadow (P10)",
+    "status": "unchecked",
+    "derived": null,
+    "note": "no check reads this from the results (source: results/26.5-mac/p13_fit.json multipliers effects.shadowSoftnessMultiplier: Figma drop shadow r4, r8, r16, r24 (sigma 0.42 x radius, 55:10..55:13) against ADBE Drop Shadow softness 2..64 (sigma 0.92 at 2, 2.10 at 8, 3.52 at 16, 6.56 at 32, 12.59 at 64): 1.49, 1.89, 2.05, 2.10 (the fitter's single value is 1.9714; the AE curve has an offset and a shorter tail than a Gaussian, so one multiplier cannot hold every radius: 2.15 keeps the sigma within +0.52 px over radii 4..24 and the ink extent below the square (20% of the peak) within 0.3 px of Figma's for r8, r16, r24, where 1.97 left the r24 shadow 0.59 px narrow in sigma and 1 px short in ink and failed the 55:13 geometry gate on handoff/calibration-01, and 2.05 still failed it on calibration-02); offsets 7.96 to 8.00 for distance 8 direction 180)"
+   },
+   {
+    "key": "styles.shadowOpacityScale@26.5-mac",
+    "value": 100,
+    "basis": "run",
+    "probe": "p13_blur_shadow (P10)",
+    "status": "unchecked",
+    "derived": null,
+    "note": "no check reads this from the results (source: results/26.5-mac/p13_fit.json multipliers styles.shadowOpacityScale: the Drop Shadow style at opacity 100, 50 and 25 peaks at 0.998, 0.504 and 0.251 (98.77 per unit of alpha against Figma's 0.497 peak; percent))"
+   },
+   {
+    "key": "styles.dropShadowSizeMultiplier@26.5-mac",
+    "value": 0.99,
+    "basis": "run",
+    "probe": "p13_blur_shadow (P10)",
+    "status": "unchecked",
+    "derived": null,
+    "note": "no check reads this from the results (source: results/26.5-mac/p13_fit.json multipliers styles.dropShadowSizeMultiplier: the Drop Shadow style's sigma is 0.427 x size (size 2..48); Figma r4, r8, r16, r24: 1.040, 0.999, 0.980, 0.983)"
+   },
+   {
+    "key": "styles.innerShadowSizeMultiplier@26.5-mac",
+    "value": 1,
+    "basis": "run",
+    "probe": "p13_blur_shadow (P10)",
+    "status": "unchecked",
+    "derived": null,
+    "note": "no check reads this from the results (source: results/26.5-mac/p13_fit.json multipliers styles.innerShadowSizeMultiplier: the Inner Shadow style's sigma is 0.42 x size (size 2..24, angle 135, distance 5.657, offsets 3.94 to 4.18); Figma r8 (55:15, sigma 3.27) maps to size 8.02 (1.0023))"
+   },
+   {
     "key": "gradients.gradColorsSetValue@26.5-mac",
     "value": false,
     "basis": "run",
@@ -567,13 +640,13 @@
   ]
  },
  "matchnames": {
-  "checked": 361,
+  "checked": 364,
   "counts": {
    "confirmed": 355,
    "consistent": 2,
-   "unconfirmed": 3,
+   "unconfirmed": 2,
    "contradicted": 0,
-   "unchecked": 1
+   "unchecked": 5
   },
   "notConfirmed": [
    {
@@ -595,6 +668,24 @@
     "note": "listed by the probe (Misc listings: shapeLayer_topLevel) without a value type"
    },
    {
+    "mn": "ADBE Gaussian Blur",
+    "source": "probes/ae-26.5-macos/REPORT.md#14",
+    "status": "unchecked",
+    "note": "measured row from probes/ae-26.5-macos/REPORT.md#14, not a probe measurement"
+   },
+   {
+    "mn": "ADBE Gaussian Blur-0001",
+    "source": "probes/ae-26.5-macos/REPORT.md#14",
+    "status": "unchecked",
+    "note": "measured row from probes/ae-26.5-macos/REPORT.md#14, not a probe measurement"
+   },
+   {
+    "mn": "ADBE Gaussian Blur-0002",
+    "source": "probes/ae-26.5-macos/REPORT.md#14",
+    "status": "unchecked",
+    "note": "measured row from probes/ae-26.5-macos/REPORT.md#14, not a probe measurement"
+   },
+   {
     "mn": "ADBE Adv Blend Group",
     "source": "probes/ae-26.5-macos/REPORT.md#7 layerStyles_tree",
     "status": "consistent",
@@ -607,10 +698,10 @@
     "note": "the probe listed this group's children (textAnimator_children) but never printed the group's own matchName"
    },
    {
-    "mn": "ADBE Text Tracking Type",
-    "source": "probes/ae-26.5-macos/results/matchname-tables.md#ADBE Text Animator Properties",
-    "status": "unconfirmed",
-    "note": "the probe could not add it (canAddProperty false in ADBE Text Animator Properties), so its type, default and range were never read"
+    "mn": "ADBE Text Track Type",
+    "source": "probes/ae-26.5-macos/REPORT.md#15",
+    "status": "unchecked",
+    "note": "measured row from probes/ae-26.5-macos/REPORT.md#15, not a probe measurement"
    }
   ],
   "confirmed": [
@@ -971,6 +1062,7 @@
    "ADBE Text Blur"
   ],
   "probeRowsWithoutTableRow": [
+   "ADBE Text Tracking Type",
    "ADBE Set Matte",
    "ADBE Set Matte2",
    "ADBE Motion Tile",
@@ -980,5 +1072,10 @@
    "ADBE Layer Sets",
    "ADBE Layer Credential ID"
   ]
+ },
+ "writes": {
+  "calibration": {},
+  "matchnames": [],
+  "applied": true
  }
 }

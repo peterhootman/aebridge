@@ -122,14 +122,33 @@ function storedHandle(h: Handle, ctx: KeyContext): Handle {
   return makeHandle(kept, y, ctx);
 }
 
-function literalSide(e: AeEase, ctx: KeyContext): AeEase[] {
+/** Whether dimension k of a segment changes value. A path always counts, its speed being 1 whatever the vertices do. */
+function dimensionMoves(a: unknown, b: unknown, k: number, arity: number): boolean {
+  if (isPath(a) || isPath(b)) return true;
+  if (arity > 1 && Array.isArray(a) && Array.isArray(b)) return a[k] !== b[k];
+  return !same(a, b);
+}
+
+/**
+ * One side of ease.ae as the block holds it (P2-10, ruling L-13). The speed goes to every dimension, with three exceptions: a
+ * negative speed on a family AE stores as 0, a dimension that does not move (the preview holds it, and AE would be told to leave
+ * the value and come back), and a flipped axis of a scale handle, whose values are magnitudes.
+ */
+function literalSide<T>(e: AeEase, ctx: KeyContext, a: T, b: T): AeEase[] {
+  const { kind } = ctx.info;
   let speed = e.speed;
-  if (ctx.info.kind === 'spatial' && speed < 0) {
-    note('warn', 'EASE_HANDLE_CLAMPED', ctx, `ae speed ${speed} on a spatial property: AE clamps a negative spatial speed to 0 (measured p04), so 0 is written`, { speed });
+  if ((kind === 'spatial' || kind === 'color' || kind === 'shape') && speed < 0) {
+    note('warn', 'EASE_HANDLE_CLAMPED', ctx, `ae speed ${speed} on a ${kind} property: AE stores a negative ${kind} speed as 0 (measured p04, p17), so 0 is written`, { speed });
     speed = 0;
   }
   const n = Math.max(1, ctx.info.arity);
-  return new Array<null>(n).fill(null).map(() => ({ speed, influence: e.influence }));
+  const authored = Array.isArray(a) ? a.length : 1;
+  return new Array<null>(n).fill(null).map((_, k) => {
+    if (dimensionMoves(a, b, k, n)) return { speed: speed * (ctx.flip?.[k] ?? 1), influence: e.influence };
+    // a Scale key has no z in the IR: nobody typed a speed for it
+    if (speed !== 0 && k < authored) note('warn', 'EASE_AE_FLAT_DIMENSION', ctx, `ae speed ${speed} on a dimension that does not move: 0 is written, or After Effects would leave the value and come back while the preview holds it`, { speed, dimension: k });
+    return { speed: 0, influence: e.influence };
+  });
 }
 
 /** The handles of the segment a to b: stored ones first, else what the ae blocks stand for, else nothing (linear). */
@@ -673,8 +692,8 @@ function shape<T>(p: Plan<T>, a: Keyframe<T>, b: Keyframe<T>, r: ResolvedEase, c
     case 'ae':
       delete a.easeOut;
       delete b.easeIn;
-      setLiteral(p, a, { out: literalSide(r.out, ctx) });
-      setLiteral(p, b, { in: literalSide(r.in, ctx) });
+      setLiteral(p, a, { out: literalSide(r.out, ctx, a.v, b.v) });
+      setLiteral(p, b, { in: literalSide(r.in, ctx, a.v, b.v) });
       return;
     case 'bake': {
       a.easeOut = linearOut(ctx);
@@ -823,6 +842,15 @@ export function bakeTrack<T>(track: Animated<T>, o: BakeOptions, ctx: KeyContext
     });
     if (p.runs.length) note('info', 'EASE_BAKED', ctx, `baked to ${p.smooth ? 'auto-bezier' : 'LINEAR'} keys every ${p.every === 1 ? 'frame' : 'second frame'}`, { every: p.every, smooth: p.smooth });
   });
+}
+
+/** `every` and `smooth` on the verb that baked (7.2, 7.3): the runs stay and only their spacing changes. null: nothing here is baked. */
+export function resampleTrack<T>(track: Animated<T>, o: BakeOptions, ctx: KeyContext): Animated<T> | null {
+  const p = decode(track, ctx);
+  if (p.runs.length === 0) return null;
+  p.every = o.every ?? p.every;
+  p.smooth = o.smooth ?? p.smooth;
+  return written(p, ctx);
 }
 
 // ------------------------------------------------------------------------------------------ whole-track forms for bake.ts

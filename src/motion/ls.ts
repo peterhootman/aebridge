@@ -307,7 +307,8 @@ export function formatLs(doc: AeirProject, rows: readonly LsRow[]): string {
     if (row.flips.x) flags.push('flipX');
     if (row.flips.y) flags.push('flipY');
     if (row.keyed.length > 0) flags.push(`keyed ${row.keyed.length}`);
-    if (!row.enabled) flags.push('hidden');
+    // a guide's eyeball is always off, and it is a handle to animate, so "hidden" would read as nothing to see here
+    if (!row.enabled) flags.push(row.role === 'group' ? 'guide' : 'hidden');
     if (row.locked) flags.push('locked');
     if (row.boundsNote) flags.push(`(${row.boundsNote})`);
     table.push([String(row.index), '  '.repeat(row.depth) + row.path, row.kind, row.role, row.id, rect(row.bounds), vec(row.position), vec(row.compPosition), flags.join(', ')]);

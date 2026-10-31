@@ -59,6 +59,20 @@ export function clampBaked(doc: AeirProject, report: ReportItem[]): void {
   });
 }
 
+/**
+ * A track `aeb motion unbake` left and nothing wrote since goes back to its bake, on the way out of `aeb motion run`: its two end
+ * keys alone would ship a spring as a straight line (5.2 step 4).
+ */
+export function rebakeUnbaked(doc: AeirProject): AeirProject {
+  const out = structuredClone(doc);
+  eachTrack(out, (track, pointer, layer, comp) => {
+    if (track.baked || !track.unbaked) return;
+    const next = rebakeTrack(track, trackContext(comp, layer, pointer, track, out.report));
+    if (next) replaceTrack(track, next);
+  });
+  return out;
+}
+
 /** Bakes every track with `authored` and no `baked` (what unbake left), and every overshoot the compile rule refuses. */
 export function bake(doc: AeirProject): AeirProject {
   const base = structuredClone(doc);

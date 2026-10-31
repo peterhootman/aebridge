@@ -872,9 +872,8 @@ function groupImpl(ae: MockAE, g: GroupNode): Dict {
       const n = instantiate(mn);
       g.epoch++;
       if (g.mn === ANIMATOR_PROPS) {
-        if (mn === 'ADBE Text Tracking Type') throw new Error(`mock: ${mn} is not addable (p06)`);
         if (g.children.some((c) => c.mn === mn)) throw new Error(`mock: ${mn} is already present`);
-        if (mn === 'ADBE Text Tracking Amount') g.add(instantiate('ADBE Text Tracking Type'));
+        if (mn === 'ADBE Text Tracking Amount') g.add(instantiate('ADBE Text Track Type'));
       }
       g.add(n);
       return handle(ae, n);

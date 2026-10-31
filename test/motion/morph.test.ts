@@ -12,7 +12,9 @@ import { MotionError } from '../../src/motion/errors.ts';
 import { insertSegment, isKeyed } from '../../src/motion/keys.ts';
 import { morphPaths } from '../../src/motion/morph.ts';
 import type { KeyContext } from '../../src/motion/types.ts';
+import { runScript } from '../../src/motion/run.ts';
 import { FIXTURE_PATH } from '../fixtures/ir/build-motion-example.ts';
+import { script } from './api-util.ts';
 
 const ARC = 0.5522847498;
 
@@ -260,4 +262,42 @@ test('the two keys a morph writes pass lint in a real document: equal vertices, 
   const out = compileKeys(work);
   assert.deepEqual(validate(out), []);
   assert.deepEqual(lint(out, 'ae').filter((i) => i.level === 'error'), []);
+});
+
+function menuKeys(doc: AeirProject): { t: number; v: Vec2[] }[] {
+  const menu = doc.comps.flatMap((c) => c.layers).find((l) => (l.figmaName ?? l.name) === 'Menu') as ShapeLayer;
+  const root = menu.contents[0] as ShapeGroup;
+  const item = root.items.find((i) => i.kind === 'path') as PathItem;
+  assert.ok(isKeyed(item.path));
+  return item.path.keys.map((k) => ({ t: k.t, v: k.v.v }));
+}
+
+const morphing = (lines: string): string => script(`
+  import { motion, ease } from 'aeb/motion';
+  export default motion('Home', ({ sel }) => {
+    const m = sel('Menu');
+    ${lines}
+  });
+`);
+const load = (): AeirProject => JSON.parse(readFileSync(FIXTURE_PATH, 'utf8')) as AeirProject;
+const MORPH = `m.path(0).morphTo(sel('Close').path(0), { at: 0, dur: 12, ease: ease.inOutCubic });`;
+
+test('an entrance on the morphing icon: the morph lands where the same morph on a static icon lands (L-12)', () => {
+  const plain = menuKeys(runScript(morphing(MORPH), load(), { script: 'motion/test.js' }));
+  // keys that end on the design place by frame 10, so at frame 12 the layer is where the static one is
+  const keyed = menuKeys(runScript(morphing(`
+    m.scale.keys([[0, [50, 50]], [10, [100, 100]]], { ease: ease.outCubic });
+    m.position.keys([[0, [100, 200]], [10, [28, 32]]], { ease: ease.outCubic });
+    ${MORPH}
+  `), load(), { script: 'motion/test.js' }));
+  assert.deepEqual(keyed[1]?.v, plain[1]?.v, 'sampled at frame 0 this was 144, 338 px away');
+});
+
+test('a transform keyed under the morph is read where the morph lands, and one keyed after it says so (L-12)', () => {
+  const lines = runScript(morphing(`${MORPH}\n    m.position.keys([[0, [100, 200]], [10, [128, 32]]]);`), load(), { script: 'motion/test.js' }).report.filter((i) => i.code === 'MORPH_LANDING_MOVED');
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0]?.level, 'warn');
+  assert.match(lines[0]?.message ?? '', /it lands 100 px from the target at frame 12; write morphTo below those keys/);
+  const inPlace = runScript(morphing(`m.path(0).morphTo(sel('Close').path(0), { at: 0, dur: 12, inPlace: true });\n    m.position.keys([[0, [100, 200]], [10, [128, 32]]]);`), load(), { script: 'motion/test.js' });
+  assert.deepEqual(inPlace.report.filter((i) => i.code === 'MORPH_LANDING_MOVED'), [], 'it was asked to stay where it stands');
 });

@@ -3,7 +3,7 @@
 import type { BezierPath, Comp, RGB } from '../ir/types.ts';
 import { GeometryError, parsePathData } from '../svg/geometry.ts';
 import { MotionError } from './errors.ts';
-import { bezier, invalid, isFiniteNumber, show } from './handles/values.ts';
+import { bezier, checkOptions, invalid, isFiniteNumber, show } from './handles/values.ts';
 
 export interface MotionHelpers {
   /** Frames from '500ms', '0.5s' or a number. TIME_ROUNDED above a quarter frame. Throws before the comp is bound. */
@@ -85,6 +85,7 @@ export function bindHelpers(comp: () => Comp | null, report: (code: string, mess
     t: (x) => toFrames(x, fps('t()'), report),
     stagger: (i, step, o) => {
       if (!isFiniteNumber(i)) throw invalid(`stagger(i, ...): i must be a number, got ${show(i)}`);
+      checkOptions(o, ['start'], 'stagger()');
       const text = typeof step === 'string' || typeof o?.start === 'string';
       // a time string needs the rate; the product is rounded once, so '50ms' at 30 fps staggers 0, 2, 3, 5 and never drifts
       const frames = (x: number | string | undefined): number => {

@@ -4,6 +4,10 @@
 // unless $.global.AEB_EXPORT_DEFER is true, which lets a harness load the file and call AEB.X.main itself.
 // AEB.X.main returns { doc, text, channel, notes } and never throws; problems end up in the report palette.
 // The exporter is always full in this version (see 10-config).
+// ExportDoc.timing says where the time went: when the script started (epoch ms), reading the layers, serializing them (each as it is
+// read, then the assembly) and the slowest layer. The serialization cannot time itself from inside the text, so timing is added to the
+// finished text as its last member. What follows it, the channel, is the mtime of the last saved file less startedAt, the walk and the
+// serialization, and the report palette says it.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.X.LIMITS = { folderChunkChars: 200, evidenceMaxBytes: 524288, pageChars: 30720, maxDepth: 400 };
@@ -17,13 +21,21 @@ AEB.X.newContext = function () {
   }
   return {
     t0: AEB.X.now(), notes: [], minted: 0, compCount: 0, layerCount: 0, propCount: 0, keyCount: 0, fatal: null,
+    timing: { startedAt: 0, walkMs: 0, stringifyMs: 0, slowLayer: null }, progressAt: 0, progressLine: null,
     step: 'start', channel: 'none', limits: limits, maxDepth: limits.maxDepth, caps: null, pref: null,
     bundle: null, evidenceDir: null, currentTokens: null, groupAttrs: false, unattended: AEB.X.isUnattended()
   };
 };
 
+AEB.X.serialize = function (ctx, doc) {
+  var t0 = AEB.X.now(), text = AEB.stringify(doc);
+  ctx.timing.stringifyMs += AEB.X.now() - t0;
+  return text.substring(0, text.length - 1) + ',"timing":' + AEB.stringify(ctx.timing) + '}';
+};
+
 AEB.X.main = function () {
   var ctx = AEB.X.newContext(), cfg = null, doc = null, text = null, roots, k, ok, buildId = null, params, suppressed = false;
+  ctx.timing.startedAt = ctx.t0;
   AEB.X.resetWindows(ctx);
   try {
     app.beginSuppressDialogs();
@@ -89,7 +101,8 @@ AEB.X.main = function () {
     doc.comps = AEB.X.walkComps(ctx, roots);
     ctx.compCount = doc.comps.length;
     ctx.step = 'stringify';
-    text = AEB.stringify(doc);
+    AEB.X.progress(ctx, 'Writing out ' + ctx.layerCount + ' layers, ' + ctx.keyCount + ' keys');
+    text = AEB.X.serialize(ctx, doc);
     ctx.step = 'output';
     if (ctx.channel === 'pages') {
       AEB.X.showPages(ctx, text);
@@ -101,7 +114,7 @@ AEB.X.main = function () {
           ctx.notes.push('the export file could not be written; using the folder channel');
           ctx.channel = 'folders';
           doc.channel = 'folders';
-          text = AEB.stringify(doc);
+          text = AEB.X.serialize(ctx, doc);
         }
       }
       if (!ok) {
@@ -114,6 +127,7 @@ AEB.X.main = function () {
   } catch (e) {
     ctx.fatal = 'at ' + ctx.step + ': ' + AEB.X.errText(e);
   }
+  AEB.X.progressClose(ctx);
   if (suppressed) {
     try {
       app.endSuppressDialogs(false);

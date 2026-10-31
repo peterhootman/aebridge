@@ -294,6 +294,205 @@ Run 2026-10-31 through `aeb probe run`, one at a time, after the first live expo
 
 Implications for the bridge: ruling L-9 in `docs/dev-notes/phase2-contracts.md` section 2. `AEB.dataNumber` leaves a number as it is, and the build writes a speed or an influence the parser could misread as the pair `[m, k]`, an integer under 2^53 and a count of halvings, so a chunk stays pure data. Mutating either fix back fails the matrix in the fake.
 
+## 17. What a large export costs (p26_export_cost, p27_walk_cost, p28_array_cost; Phase 2 live stage)
+
+Run 2026-10-31 through `aeb probe run`, one at a time. The ease matrix export took about 46 minutes against 4.7 s for the section 7 example, 14 times the data for 570 times the time. Readings go here as they arrive.
+
+### p26, synthetic data, nothing from a comp
+
+| Step | Sizes and ms | Reading |
+|---|---|---|
+| `a.push("x")` | 100,000: 66,524 ms | stopped by the 12 s budget at its first size; 0.67 ms a push, on an engine that does `s.charCodeAt` in 3 us |
+| `a[i] = "abc"` then `join("")` | 100,000: 143,708 ms | same story, stopped at its first size |
+| Object literal and array, dropped | 20,000: 33 to 36 ms, with 0 or 50,000 objects alive | allocation is cheap and does not feel the heap, so this is not the collector |
+| `keep.push({...})` to 50,000 objects | 54,407 ms | |
+| `AEB.stringify`, 500 synthetic keys, 138,914 characters | **16,958 ms**, stopped there | one size was enough |
+| `s += "ab"` | 200,000 chars 1,276 ms, 400,000 5,101, 800,000 21,041 | quadratic, a copy per append, about 8 GB/s |
+| `AEB.exactText` | 2,000: 232, 4,000: 452, 8,000: 884 | linear, 0.11 ms each |
+| `AEB.evidence.chunk` | 125,000: 18, 500,000: 52, 2,000,000: 368 | linear enough |
+| `charCodeAt` on 36, 36,864, 2,359,296 characters | 200,000 reads: 570, 663, 708 | a string's length does not matter |
+
+### p27, the exporter's own functions on the built matrix (366 layers, 8,630 properties, 3,500 keys)
+
+| Step | ms | Reading |
+|---|---|---|
+| Open the saved project | 2,658 | |
+| Tokens of all 366 layers | 66 | |
+| The whole walk, layers, flags, props, source | **3,864** | 7 ms `comp.layer`, 280 flags, 3,542 readProps, 21 source |
+| readProps by quarter of the stack (layers 1-90, 91-180, 181-270, 271-366) | 487, 851, 887, 1,317 | follows properties (1,490, 2,033, 3,069, 2,038) and text layers, no trend per layer |
+| readProps by kind | null 817 (146 layers), shape 1,483 (137), text 1,242 (83) | text 15 ms a layer, the dearest |
+| One call at layer 1, 183, 366: `comp.layer` 0 ms, `property(name)` 0.017 to 0.023, `property(i)` 0.007 to 0.01, `value` 0.013 to 0.023, the rest under 0.01 | | no object-model call gets dearer with the layer number |
+
+So the walk is 4 s of the 46 minutes, and no object-model call follows the size of the project. The lead in the task (object model access getting dearer) is ruled out.
+
+### p28, arrays apart, and stringify before and after
+
+Every size preceded by `$.gc()`. All times ms. Ran in 163 s.
+
+| Step | 5,000 | 10,000 | 20,000 | 40,000 |
+|---|---|---|---|---|
+| `a.push("x")` | 969 (one outlier) | 140 | 1,276 | 8,287 |
+| `a[i] = "abc"` | 33 | 83 | 1,151 | 8,462 |
+| `new Array(n)`, then `a[i] = "abc"` | 34 | 113 | 678 | 6,202 |
+| `o["k" + i] = "abc"`, an object as a list | 39 | 110 | 1,177 | 8,224 |
+| `join("")` of that many short strings | 33 | 214 | 2,672 | 15,015 |
+
+| Other | Reading |
+|---|---|
+| The curve | Cheap to about 10,000 members, then about 6 ns of work per member already there, per operation: 8 us at 10,000, 58 at 20,000, 211 at 40,000, 665 at 100,000 (p26). Preallocating does not help. An object with string keys costs the same as an array, so this is the engine's property store and not `push` |
+| Reading | 20,000 `a[i].length` on a 20,000-long array: 2,683 ms, 134 us each. `a.length`: 15 us. So a read pays too |
+| `join` of few big pieces | 500 pieces of 4,096 characters, 4 ms; 5,000 of 400, 53 ms. It follows the number of pieces, not the characters |
+| `s += "ab"`, flushed to a list at 4,096 characters | 400,000 appends: 195 ms and flat, 0.5 us each, of which the copy is nothing |
+| `AEB.quote` on an 18-character name | 60 us, 3.3 us a character: the loop visits every character |
+| `AEB.crc32` | 250,000 characters: 1,282 ms, 5 us a character |
+| A function call | 0.8 us. `AEB.exact`: 2.9 us |
+
+| `AEB.stringify` | Characters | Old ms | New ms |
+|---|---|---:|---:|
+| 250 synthetic keys | 69,331 | 4,235 | 522 |
+| 500 | 138,914 | 14,277 | 901 |
+| 1,000 | 278,805 | | 2,515 |
+| 2,000 | 559,206 | | 11,026 |
+| Real walk, first 40 layers | 129,028 | | 597 |
+| 100 | 433,577 | | 2,471 |
+| 200 | 1,068,396 | | 8,110 |
+| 366, the whole matrix | **2,156,976** | | **16,223** |
+
+**The cause of the 46 minutes is `AEB.stringify` keeping every token in one array.** One array entry per token, some 650,000 on the matrix, with each push paying for all the entries before it. 139 KB took 14 s and 2.16 MB took 46 minutes, which is the square law the task saw. The walk (4 s) and the channel were never the problem, and the fake could not see it because Node's arrays do not behave this way.
+
+The new one holds a 4,096-character string and a list of those. Real data goes from 7.5 ms per KB at 1 MB to 7.5 at 2.16 MB, so it is linear there. Not explained at this point: the synthetic document, one array of 2,000 key objects, still curves (4.5 times from 1,000 to 2,000 keys). p31 takes that up. Walk time also read 12.9 s here against 3.9 s in p27 on the same project, after the heavy steps above.
+
+### Subsets of the matrix, the whole bundle (every 2.5th or 9th cell, the same mix of kinds)
+
+Machine load was 100 to 600 on 10 cores during these, from other sessions, so these times are upper bounds and only comparable with each other. `handoff/m40-*`, `handoff/m100-*`.
+
+| Bundle | Export characters | Old exporter, launch to return | New exporter | Of which read, serialize, channel |
+|---|---:|---:|---:|---|
+| m40 | 266,167 | 94,644 ms | 15,461 ms | 1,884, 1,127, 12,450 |
+| m100 | 598,916 | **802,721 ms** | 75,871 ms | 6,298, 5,865, 63,700 |
+
+`aeb motion verify` passed on all of them. **The channel is now the largest step**, and it is the one that grows: 3,000 folders took about 64 s here, 21 ms each, against 1.3 ms in p18's empty project. p29 asks why.
+
+### p29, the folder channel in the built matrix, freshly opened (130 items, load about 265)
+
+| 1,000 folders of 200 characters | ms | Save | Remove |
+|---|---:|---:|---:|
+| `addFolder`, then `parentFolder` (what the channel does) | 1,783 | 725 | 892 |
+| `parent.items.addFolder`, directly | 1,139 | 364 | 868 |
+| Moved, in an undo group | 1,452 | 438 | 872 |
+| Direct, in an undo group | 1,656 | 492 | 1,048 |
+| At the root, left there | 1,776 | 502 | 2,420 (one at a time) |
+
+Nothing here is a tenth of what the subsets paid. `AEB.quote` on five typical names, 20,000 times: the loop 541 ms, a regex test first 36, a cache 54. The export's progress palette opened, took a second line and went, 188 ms, on real ScriptUI.
+
+### Where a bundle's channel time really went
+
+The same 2,000 folders, in place on the project `handoff/m100-02` had just built (0-byte file name as the result, `aefold/folders.jsx`): the launch took 41,832 ms, of which the script timed 18,502. The first 500 folders took 10,792 ms, then 702, 1,260, 1,841, and the removal 3,907. So: a stall of about 10 s at the first change to the project, about 23 s before the script ran at all, and then 1.4 to 3.7 ms a folder, rising about 1.6 us per folder already in the parent. The launcher's number includes the wait for After Effects to get to the script, so `ExportDoc.timing.startedAt` was added: the last file's mtime less `startedAt` is what the script really took.
+
+### p30, the regex `AEB.quote` now trusts
+
+12,315 answers (every code unit below 0x1000, the ends of the BMP and the line separators, alone, inside a string and at the end of 250 characters): 0 wrong. `AEB.quote` takes the regex for strings up to 256 characters.
+
+### The final exporter on two subsets (load 340 to 570)
+
+| Bundle | Layers | Characters | Parts | Launch | Script | Read | Serialize | Channel | Script per layer | Per KB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| m100-03 | 100 | 598,942 | 2 | 41,516 ms | 24,300 ms | 5,033 | 2,699 | 16,568 | 243 ms | 40.6 ms |
+| m200-02 | 200 | 1,216,742 | 3 | 73,214 ms | 54,776 ms | 12,398 | 7,520 | 34,858 | 274 ms | 45.0 ms |
+
+The time follows the text, about 43 ms per KB, and stays flat as the project doubles. `aeb motion verify` passed on both. By that rate the 2,157 KB matrix takes about 97 s of script, under the 5 minutes the task sets before a full run.
+
+### The full matrix on the fixed exporter (load about 400)
+
+`handoff/ease-matrix-02`, built with the final runtime, 10:19 to 10:22. Against about 46 minutes on a quiet machine.
+
+| Measure | Reading |
+|---|---|
+| Build | 20,812 ms |
+| Export, launch to return | **168,679 ms**, under the 3 minutes |
+| Script (last save less `startedAt`) | **123,880 ms**: read 24,618, serialize 27,024, channel 72,238 |
+| Text | 2,159,026 characters, 5 parts, 366 + 1 layers |
+| Slowest layer | Animator Fill back inOutBack, 516 ms |
+| Per layer, m100, m200, matrix | read 50, 62, 67 ms; serialize 27, 38, 74; channel 166, 174, 197 |
+
+`aeb motion verify handoff/ease-matrix-02`: `EASE_ROUNDTRIP_OK`, 389 tracks, 3,500 keys, 47,358 comparisons (7,580 bit, 1,032 handle, 21,464 readback, 17,282 exact), 0 failures, 83 skipped: the same counts as the bundle of 02:12.
+
+### p31, does an object cost anything for being alive
+
+| Objects alive, in lists of 500 | Growing to that level | Fixed job: stringify 100 keys | 50,000 property reads |
+|---:|---:|---:|---:|
+| 0 | | 83 ms | 4 ms |
+| 25,000 | 19,349 ms | 59 | 3 |
+| 50,000 | 15,953 | 63 | 3 |
+| 100,000 | 51,757 | 95 | 4 |
+
+A small job does not get dearer with what is alive. Keeping an object costs something, 0.6 to 1 ms each here under load against 1.6 us for one dropped at once (p26), and it stays flat as the heap grows. The same 1.1 MB of keys: one list of 4,000 keys 24,425 ms, 80 lists of 50 keys 11,631 ms, so 21.8 against 10.6 us a character. The matrix's 12.5 sits with the short lists, which is the curve p28 could not explain. This table does not clear the live heap: see the last two parts of this section, where it turned out to be the rest of the problem.
+
+### Back to back on the final build, comparable load (80 to 130)
+
+| Bundle | Layers | Characters | Launch | Script | Read | Serialize | Channel | Script per layer | Per KB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| m100-04 | 100 | 598,942 | 26,119 ms | 25,034 ms | 5,968 | 1,964 | 17,102 | 250 ms | 41.8 ms |
+| ease-matrix-03 | 366 | 2,159,020 | **147,608 ms** | **144,340 ms** | 33,341 | 16,771 | 94,228 | 394 ms | 66.9 ms |
+
+Verify on ease-matrix-03: 389 tracks, 3,500 keys, 47,358 comparisons (7,580, 1,032, 21,464, 17,282), 0 failures, 83 skipped. Under the 3 minutes, but **not flat**: 58 percent dearer per layer on 3.66 times the layers. Read rises 1.5 times per layer, channel 1.5 times, serialize 2.3 times (8.4 times the time for 3.6 times the text). A part of 2,622 folders took 10 s in m100 and 17, 20, 21, 25 s in the matrix.
+
+p31's fixed job was too small to prove the live heap innocent: it allocates some thousands of objects, and if a collection runs less often than that it never meets one. Keeping an object cost about a thousand times what dropping one did, which is what a collector that scans the live set would charge. So the next step serializes each layer as it is read, and the document never exists as objects all at once.
+
+### The exporter that holds text, not objects (load 60 to 180)
+
+`handoff/m100-05` and `handoff/ease-matrix-04`. Each layer is serialized as soon as it is read and only the text stays (`AEB.rawJson`), so what is alive stays at one layer's objects.
+
+| Bundle | Layers | Characters | Launch | Script | Read | Serialize | Channel | Script per layer | Per KB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| m100-05 | 100 | 598,936 | 33,403 ms | 19,851 ms | 960 | 1,421 | 17,470 | **198.5 ms** | 33.1 ms |
+| ease-matrix-04 | 366 | 2,159,019 | **75,340 ms** | **74,603 ms** | 2,871 | 5,638 | 66,094 | **203.8 ms** | 34.6 ms |
+
+| Per layer | m100-05 | ease-matrix-04 |
+|---|---:|---:|
+| Read | 9.6 ms | 7.8 ms |
+| Serialize | 14.2 ms | 15.4 ms |
+| Channel | 174.7 ms | 180.6 ms |
+
+| The matrix | Before (ease-matrix-03) | After (ease-matrix-04) |
+|---|---:|---:|
+| Read | 33,341 ms | 2,871 ms |
+| Serialize | 16,771 ms | 5,638 ms |
+| Channel | 94,228 ms | 66,094 ms |
+
+**Time per layer is flat: 3.66 times the layers cost 1.03 times as much per layer.** All three steps fell, the channel too, which says each of them was paying for the live document, and that the collector was why read took 24 to 33 s here against 3.9 s in p27 with the same objects kept. Why p27 was that cheap is not settled: it ran with no build in the engine's memory.
+
+The text is the same as the previous exporter's: `work/export-cost/same.ts` on ease-matrix-03 and -04, and on m100-04 and -05, equal over 2,146,629 and 595,328 characters once `timing`, the build id and the marker parameters that carry it are set aside. `aeb motion verify handoff/ease-matrix-04`: 389 tracks, 3,500 keys, 47,358 comparisons (7,580 bit, 1,032 handle, 21,464 readback, 17,282 exact), 0 failures, 83 skipped, the counts of the bundle of 02:12.
+
+**The floor is the folder channel:** 66 of the 75 s, 6.1 ms per folder over 10,800 folders of 200 characters in five parts, each saved as a 7 MB project: `items.addFolder`, `parentFolder`, the removal of the parent and `app.project.save`. Going directly through `parent.items` or an undo group saved nothing that p29 could tell from noise. Longer folder names would cut the count, but `runtime.folderChunkChars` is 200 in `calibration.json`, and only names up to 300 characters have been measured.
+
+A 75 s export is past the 30 s the task names, so a human gets a palette: from 2 s on, `Reading layer n of N in comp`, `Writing out`, `Saving part k of K`. p29 opened and closed it on real ScriptUI. It has not been seen by a person during a real export, since `aeb ae run` is unattended and an unattended run opens no window.
+
+### A state check that did not return (10:49, after every measurement above)
+
+The last AE launch of this stage is `aeb ae run .../aestate/state.jsx`, the read-only state check, osascript started 10:49 after `wait_ae_free.sh` read "AE free after 1 s". It had not returned 16.5 minutes later, at 11:06: AE at 2.5 to 3.8 percent CPU, no frame written. By the stage's rule that is where launching stops. All the runs above had finished by then; the last export returned at 10:41 and its verify passed. Nothing was killed and nothing further was launched.
+
+The window list from outside (`CGWindowListCopyWindowInfo`, read-only, no AppleEvent) at 11:01 held 68 After Effects windows and no dialog of any other name, so nothing suggests a person or an alert is holding AE: 49 named `Save Project` (44 at 363 x 181, 5 at 0 x 0), 18 named `Executing Script <file>...` at 363 x 181, for aeb-export.jsx (7), m100.jsx (4), ease-matrix.jsx (3), m200.jsx, folders.jsx, p30_quote_regex.jsx and p31_live_heap.jsx, and the main window on `handoff/ease-matrix-04/ease-matrix.aep`. None is named for state.jsx, so that script never started.
+
+What happened after, 2026-10-31. Two launches of state.jsx hung (10:49 to its 3,600 s timeout at 11:49, and 12:15 with `--timeout 150`). `activate` and `quit saving no` each gave -1712, and `get name of window 1` gave -1712 at 15 s. Finder and System Events answered, the Automation grant stood, and AE's main thread sat idle in `-[NSApplication run]` at about 3 percent CPU with no modal and no Apple event frames. `get version` went on succeeding throughout, because AppleScript answers it from the app's Info.plist, so `wait_ae_free.sh` had been proving nothing. It now asks `count windows`, and the launcher asks the same before it sends a script (6.10 rule 8, `LAUNCH_NO_ANSWER`).
+
+It ended by itself, from pmset and the loginwindow log:
+
+| Time | Event |
+|---|---|
+| 09:51:43 | Screen locked |
+| 10:05:31 | Display off |
+| 10:41:45 | Last script to finish (36 minutes with the display off) |
+| 14:15:44 | Display on |
+| 14:15:46 | state.jsx wrote its frame, 3 h 26 min after it was sent |
+| 14:15:48 | Unlock finished |
+
+By 14:17 AE answered `count windows` with 1, and its 63 windows were down to 6, without a restart. So the display coming on released it, before the unlock finished, and the window pile was a symptom of the same stall and not its cause. The `quit saving no` sent at 12:34 never took effect: AE was still running after the queue drained.
+
+One observation, and it does not say what started the stall: scripts ran 36 minutes with the display off that morning, and overnight runs had worked with the display off. So the Mac being dark or locked is not enough on its own. An earlier note in this stage ruled the lock and the display out on those same timestamps; that was wrong.
+
+These are AE's own progress windows, one per `app.project.save` and one per script, and they stay in the list after the work is over. That is a better reading of the "35 empty transparent windows" of 2026-10-30, which `runtime/src/builder/20-log.jsx` puts down to the palettes: this run was unattended and opened no palette at all. An export of five parts leaves six of them. Whether their number is what stopped AE taking a script is not known; it is one reading of what was seen, and the only time AE was restarted in this period, 2026-10-30 14:20, it was for the same pile.
+
 ## Launcher requirement learned the hard way (applies to every probe and to the bridge CLI)
 
 - `DoScriptFile` AppleEvents are queued by AE. Killing `osascript` (shell timeout, or the default 120 s AppleEvent timeout `-1712`) does NOT stop the AE script; it keeps running with the "Executing Script <name>.jsx..." progress dialog blocking the UI (the dialog's time counter does not refresh while the engine is busy; its Cancel button works).

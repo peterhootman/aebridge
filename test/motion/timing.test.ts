@@ -7,7 +7,8 @@ import { compileKeys } from '../../src/motion/compile.ts';
 import { ease } from '../../src/motion/ease.ts';
 import { MotionError } from '../../src/motion/errors.ts';
 import { aeToHandles } from '../../src/shared/index.ts';
-import { fixture, session } from './api-util.ts';
+import { runScript } from '../../src/motion/run.ts';
+import { fixture, script, session } from './api-util.ts';
 
 function refused(fn: () => unknown, code: string, text?: RegExp): void {
   assert.throws(fn, (e: unknown) => {
@@ -160,7 +161,12 @@ test('--no-rescale refuses on a keyed document and allows an unkeyed one', () =>
   keyed.api.sel('Hero').opacity.keys([[0, 0], [10, 100]]);
   refused(() => keyed.api.comp.fps(60), 'MOTION_RESCALE_REFUSED', /--no-rescale/);
   assert.equal(keyed.comp.fps, 30);
-  const empty = session(fixture(), { noRescale: true });
+  refused(() => session(fixture(), { noRescale: true }).api.comp.fps(60), 'MOTION_RESCALE_REFUSED', /--no-rescale/);
+  const still = fixture();
+  const dot = still.comps.flatMap((c) => c.layers).find((l) => l.name === 'Spinner dot') as Layer;
+  assert.ok('keys' in dot.transform.rotation, 'the scene keys its dot (section 21 item 45), which the line above refuses on');
+  dot.transform.rotation = { k: 0 };
+  const empty = session(still, { noRescale: true });
   empty.api.comp.fps(60);
   assert.equal(empty.comp.fps, 60);
   assert.equal(empty.comp.durationFrames, 180);
@@ -226,4 +232,94 @@ test('fps then duration chain, as the example does', () => {
   const up = session();
   up.api.comp.fps(60).duration('2s');
   assert.equal(up.comp.durationFrames, 120, 'a time string reads the new rate');
+});
+
+test('comp.fps reads an ae block on a time remap before it scales anything: the ease stays the ease (P2-31)', () => {
+  const s = session();
+  s.api.sel('Spinner:precomp').timeRemap.keys([[0, 0], [60, 30]], { ease: ease.ae(10, 33, 20, 33) });
+  s.api.sel('Hero').rotation.keys([[0, 0], [60, 30]], { ease: ease.ae(10, 33, 20, 33) });
+  s.api.comp.fps(60);
+  const remap = keysOf((s.layer('Spinner') as PrecompLayer).timeRemap as Animated<number>);
+  const control = keysOf(s.layer('Hero').transform.rotation);
+  assert.deepEqual(remap.map((k) => [k.t, k.v]), [[0, 0], [120, 60]], 'the frames of the nested comp double with it');
+  assert.deepEqual(remap[0]?.easeOut, control[0]?.easeOut, 'same numbers, same curve: the values and the speeds scale together');
+  assert.deepEqual(remap[1]?.easeIn, control[1]?.easeIn);
+  assert.notDeepEqual(remap[0]?.easeOut, { x: [0.33], y: [0.33] });
+  const compiled = compileKeys(s.doc);
+  const layer = compiled.comps[0]?.layers.find((l) => l.name === s.layer('Spinner').name) as PrecompLayer;
+  assert.equal(keysOf(layer.timeRemap as Animated<number>)[0]?.ae?.interpOut, 'BEZIER', 'not the straight line it read as');
+});
+
+test('comp.fps on a remap whose host keeps its rate scales the ae speeds it leaves in place', () => {
+  const s = session();
+  s.api.sel('Spinner:precomp').timeRemap.keys([[0, 0], [60, 30]], { ease: ease.ae(10, 33, 20, 33) });
+  const compiled = compileKeys(s.doc);
+  const host = compiled.comps[0] as Comp;
+  host.fps = 60;
+  (compiled.comps[1] as Comp).fps = 30;
+  const again = session(compiled);
+  again.api.comp.fps(60);
+  const remap = keysOf((again.comp.layers.find((l) => l.kind === 'precomp' && l.timeRemap !== undefined) as PrecompLayer).timeRemap as Animated<number>);
+  assert.deepEqual(remap.map((k) => k.v), [0, 60]);
+  assert.deepEqual(remap[0]?.ae?.easeOut.map((e) => e.speed), [40], 'frames per second of the nested comp, which doubled');
+});
+
+test('a longer comp takes what it nests along, all the way down, and leaves a time remap and a shorter comp alone (L-15)', () => {
+  const doc = fixture();
+  const nested = doc.comps[1] as Comp;
+  const inner: Comp = { ...structuredClone(nested), id: 'cl:0INNER000000000000000000A', name: 'Inner' };
+  const dot = nested.layers[0] as Layer;
+  const holder: PrecompLayer = { ...structuredClone(dot), id: 'cl:0HOLDER00000000000000000A', name: 'Inner holder', kind: 'precomp', comp: inner.id } as unknown as PrecompLayer;
+  nested.layers.push(holder);
+  doc.comps.push(inner);
+  const s = session(doc);
+  nested.workArea = [0, 90];
+  s.api.comp.duration(120);
+  assert.deepEqual(doc.comps.map((c) => c.durationFrames), [120, 120, 120]);
+  assert.deepEqual(nested.workArea, [0, 120]);
+  assert.ok(nested.layers.every((l) => l.outPoint === 120));
+  assert.deepEqual((inner.layers[0] as Layer).outPoint, 120);
+  assert.deepEqual(s.report.map((i) => i.code), ['COMP_NESTED_LENGTHENED']);
+  assert.match(s.report[0]?.message ?? '', /went from 90 to 120 frames, and 2 comp\(s\) it nests went with it/);
+  assert.deepEqual(lint(s.doc, 'ae').filter((i) => i.code === 'PRECOMP_RUNS_OUT'), []);
+
+  const remapped = session();
+  remapped.api.sel('Spinner:precomp').timeRemap.keys([[0, 0], [60, 30]]);
+  remapped.api.comp.duration(120);
+  assert.equal(remapped.doc.comps[1]?.durationFrames, 90, 'a time remap chooses its own frames');
+
+  const shorter = session();
+  (shorter.doc.comps[1] as Comp).durationFrames = 40;
+  shorter.api.comp.duration(120);
+  assert.equal(shorter.doc.comps[1]?.durationFrames, 40, 'a comp that ended elsewhere was cut that way');
+  assert.equal(lint(shorter.doc, 'ae').filter((i) => i.code === 'PRECOMP_RUNS_OUT').length, 1, 'and lint says the frames past it are blank');
+
+  const back = session();
+  back.api.comp.duration(30);
+  assert.equal(back.doc.comps[1]?.durationFrames, 90, 'shorter leaves nested comps as they were');
+});
+
+test('a key past the end of a nested comp names the comp that nests it as the way out', () => {
+  const file = script(`
+    import { motion } from 'aeb/motion';
+    export default motion('Home', ({ sel }) => {
+      sel('Spinner/Spinner dot').opacity.keys([[0, 0], [120, 100]]);
+    });
+  `);
+  const row = runScript(file, fixture(), { script: 'motion/test.js' }).report.find((i) => i.code === 'MOTION_KEY_PAST_END');
+  assert.match(row?.message ?? '', /lengthen the comp that nests it with comp\.duration/);
+});
+
+test('a rebase and a rescale are no key writes: they keep the picture, so a human track takes them with no force (L-18)', () => {
+  const s = session();
+  const item = s.layer('Fab');
+  item.opacity = { keys: [{ t: 0, v: 0 }, { t: 10, v: 100 }], owner: 'human' };
+  s.api.comp.fps(60);
+  assert.deepEqual(keysOf(item.opacity).map((k) => k.t), [0, 20]);
+  assert.equal((item.opacity as { owner?: string }).owner, 'human');
+  item.transform.position = { keys: [{ t: 0, v: [10, 10] }, { t: 20, v: [20, 10] }], owner: 'human' };
+  s.api.sel('Fab').parentTo(s.api.comp.add.null('N'));
+  const pos = item.transform.position as { keys: Keyframe<[number, number]>[]; owner?: string };
+  assert.deepEqual(pos.keys.map((k) => k.v), [[-190, -390], [-180, -390]]);
+  assert.equal(pos.owner, 'human');
 });

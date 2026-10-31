@@ -7,19 +7,19 @@
 //
 // aeb motion verify is the exit of Phase 2: the ExportDoc the real exporter left, the build it came from, and checkEases over
 // them. A gate that did not run must never read as passed, so no export, no snapshot and nothing compared are all exit 1.
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { evidenceAepGroups, findExpected, findSnapshot, readBundleManifest, readChannelParts } from '../ae/evidence.ts';
 import { RifxError } from '../ae/rifx.ts';
-import type { AeirProject, ExportDoc, ReportItem, RunJson, Snapshot } from '../ir/types.ts';
+import type { AeirProject, ExportDoc, ExportTiming, ReportItem, RunJson, Snapshot } from '../ir/types.ts';
 import { lint, validate } from '../ir/index.ts';
 import { channelPrecision, checkEases, type EaseCheckResult, type EaseCheckRow } from '../motion/check.ts';
-import { MotionError, runScript, unbake } from '../motion/index.ts';
+import { bake, compileKeys, MotionError, runScript, unbake } from '../motion/index.ts';
 import type { RunOptions } from '../motion/types.ts';
 import { walkTracks } from '../shared/compile.ts';
 import { type CommandContext, type CommandResult, flag, resolvePath, str } from './context.ts';
-import { EVIDENCE_JSON_INVALID, EXPORT_MISSING, readAepChannel } from './evidence.ts';
-import { assetRootFor, irOutPath, readIr, writeIr } from './files.ts';
+import { EVIDENCE_JSON_INVALID, EXPORT_MISSING, exportTimingLine, readAepChannel } from './evidence.ts';
+import { assetDirFor, assetRootFor, irOutPath, readIr, writeIr } from './files.ts';
 import { display } from './paths.ts';
 import { CLI_CODES, CliError, item } from './report.ts';
 
@@ -27,17 +27,82 @@ const STAGE = 'motion';
 /** One EASE_ROUNDTRIP_FAILED per failing row up to this many; ease-check.json holds them all. */
 const FAILURE_ROWS = 50;
 
+/** A path with its symlinks followed, or as it stands when it does not exist yet. */
+function realOr(p: string): string {
+  try {
+    return realpathSync(p);
+  } catch {
+    return p;
+  }
+}
+
+/** Whether `file` lies in the folder tree of `root`, symlinks followed: the rule of the build's ASSET_PATH_UNSAFE, section 15. */
+function insideTree(file: string, root: string): boolean {
+  const rel = path.relative(realOr(root), realOr(file));
+  return rel === '' || (rel.split(path.sep)[0] !== '..' && !path.isAbsolute(rel));
+}
+
 /**
- * Asset.path is relative to the IR's folder (files.ts), so an output in another folder would lose its images. A path whose
- * file cannot be found stays as it was: the build reports it, with more to say than this command can.
+ * Asset.path is relative to the IR's folder (files.ts), so an output in another folder would lose its images. Inside the output's
+ * folder tree the path only changes. Outside it the file is copied to <output>.assets/ beside the output, the folder an importer
+ * writes: a path that climbs out of the tree builds nothing (ASSET_PATH_UNSAFE, section 15), and a work folder moves as a unit.
+ * Only what the input's own folder tree holds is copied. A file outside that tree keeps pointing where it did, so the build refuses
+ * it: a copy would carry it past the guard and into the bundle. A path whose file cannot be found stays as it was: the build reports
+ * it, with more to say than this command can.
+ * Returns the folder the files went to, or null when nothing was copied.
  */
-function followAssets(doc: AeirProject, fromFile: string, toFile: string, cwd: string): void {
-  if (path.dirname(fromFile) === path.dirname(toFile)) return;
+function followAssets(doc: AeirProject, fromFile: string, toFile: string, cwd: string): string | null {
+  if (path.dirname(fromFile) === path.dirname(toFile)) return null;
   const root = assetRootFor(doc, fromFile, cwd);
+  const dir = path.dirname(toFile);
+  const copied = new Map<string, string>(); // a file name in lower case, since macOS and Windows fold case, to the source it holds
+  let target: string | null = null;
   for (const asset of doc.assets) {
     if (path.isAbsolute(asset.path)) continue;
     const file = path.resolve(root, asset.path);
-    if (existsSync(file)) asset.path = path.relative(path.dirname(toFile), file).split(path.sep).join('/');
+    if (!existsSync(file)) continue;
+    const relative = path.relative(dir, file);
+    if (!insideTree(file, root)) {
+      asset.path = relative.split(path.sep).join('/');
+      continue;
+    }
+    if (relative.split(path.sep)[0] !== '..' && !path.isAbsolute(relative)) {
+      asset.path = relative.split(path.sep).join('/');
+      continue;
+    }
+    if (!statSync(file).isFile()) throw new CliError(CLI_CODES.inputUnreadable, `image asset ${asset.id} names ${asset.path}, which is not a file`);
+    target = assetDirFor(toFile);
+    const ext = path.extname(file);
+    const stem = path.basename(file, ext);
+    let name = `${stem}${ext}`;
+    const key = (n: string): string => n.toLowerCase();
+    for (let n = 2; copied.has(key(name)) && copied.get(key(name)) !== file; n++) name = `${stem}-${n}${ext}`;
+    if (!copied.has(key(name))) {
+      mkdirSync(target, { recursive: true });
+      const to = path.join(target, name);
+      // a link left in that folder would have the copy written through it, onto whatever it names
+      if (lstatOr(to)?.isSymbolicLink() === true) rmSync(to);
+      copyFileSync(file, to);
+      copied.set(key(name), file);
+    }
+    asset.path = path.relative(dir, path.join(target, name)).split(path.sep).join('/');
+  }
+  return target;
+}
+
+function lstatOr(p: string): ReturnType<typeof lstatSync> | null {
+  try {
+    return lstatSync(p);
+  } catch {
+    return null;
+  }
+}
+
+/** -o must not take the place of what the command reads: a mistyped path would replace authored work, and exit 0. */
+function refuseOverwrite(ctx: CommandContext, outFile: string, inputs: { file: string; what: string; force: boolean }[]): void {
+  for (const input of inputs) {
+    if (input.force || !existsSync(outFile) || realOr(outFile) !== realOr(input.file)) continue;
+    throw new CliError(CLI_CODES.usage, `-o ${display(outFile, ctx.io.cwd)} is the ${input.what}, which this command would replace${input.what === 'script' ? '' : '; pass --force if that is what you want'}`);
   }
 }
 
@@ -53,6 +118,11 @@ function summaryLines(doc: AeirProject, items: readonly ReportItem[]): string[] 
   if (promoted > 0) lines.push(`${promoted} isolation precomp(s) promoted`);
   if (rounded > 0) lines.push(`${rounded} time(s) rounded to a whole frame`);
   return lines;
+}
+
+/** Every warning in full: stdout is what Claude reads first, and a count alone sends it to report.md for what it needed here. */
+function warnLines(items: readonly ReportItem[]): string[] {
+  return items.filter((i) => i.level === 'warn').map((i) => `warn ${i.code}: ${i.message}`);
 }
 
 /** The refusal of a script: its report so far, then the error itself. Nothing was written. */
@@ -71,6 +141,7 @@ export function runMotionRun(ctx: CommandContext): CommandResult {
   const sceneFile = resolvePath(ctx, sceneArg);
   const scene = readIr(sceneFile, STAGE);
   const outFile = irOutPath(ctx, script);
+  refuseOverwrite(ctx, outFile, [{ file: script, what: 'script', force: false }, { file: sceneFile, what: 'scene', force: flag(ctx, 'force') }]);
   const reportDir = path.dirname(outFile);
   const invalid = validate(scene, STAGE);
   if (invalid.some((i) => i.level === 'error')) {
@@ -88,10 +159,14 @@ export function runMotionRun(ctx: CommandContext): CommandResult {
   }
   // runScript's document holds the scene's report first (phase2-requests-motion-api.md item 2); this command's is the rest
   const items = out.report.slice(scene.report.length);
-  followAssets(out, sceneFile, outFile, ctx.io.cwd);
+  const copied = followAssets(out, sceneFile, outFile, ctx.io.cwd);
   writeIr(outFile, out);
   const rel = (p: string): string => display(p, ctx.io.cwd);
-  const text = [`wrote ${rel(outFile)}`, ...summaryLines(out, items), `next: aeb render ${rel(outFile)} --every 5 --sheet --gif, read contact.png with fidelity.md, then aeb build ae ${rel(outFile)}`].join('\n');
+  const lines = [`wrote ${rel(outFile)}`];
+  if (copied !== null) lines.push(`copied the scene's images to ${rel(copied)}`);
+  lines.push(...summaryLines(out, items), ...warnLines(items));
+  lines.push(`next: aeb render ${rel(outFile)} --every 5 --sheet --gif, read contact.png with fidelity.md, then aeb build ae ${rel(outFile)}`);
+  const text = lines.join('\n');
   return { items, payload: out, text, reportDir };
 }
 
@@ -100,6 +175,7 @@ export function runMotionUnbake(ctx: CommandContext): CommandResult {
   const file = resolvePath(ctx, ctx.positionals[0] as string);
   const doc = readIr(file, STAGE);
   const outFile = irOutPath(ctx, file);
+  refuseOverwrite(ctx, outFile, [{ file, what: 'input', force: flag(ctx, 'force') }]);
   const reportDir = path.dirname(outFile);
   let out: AeirProject;
   try {
@@ -119,13 +195,41 @@ export function runMotionUnbake(ctx: CommandContext): CommandResult {
   return { items, payload: out, text: `wrote ${display(outFile, ctx.io.cwd)}${restored > 0 ? `; ${restored} bake(s) kept their keys (UNBAKE_NO_PROVENANCE)` : ''}`, reportDir };
 }
 
+/** aeb motion bake <ir> -o <ir>: the bakes unbake took off, and every overshoot the compile rule refuses (P2-24, 5.2 step 4). */
+export function runMotionBake(ctx: CommandContext): CommandResult {
+  const file = resolvePath(ctx, ctx.positionals[0] as string);
+  const doc = readIr(file, STAGE);
+  const outFile = irOutPath(ctx, file);
+  refuseOverwrite(ctx, outFile, [{ file, what: 'input', force: flag(ctx, 'force') }]);
+  const reportDir = path.dirname(outFile);
+  let out: AeirProject;
+  try {
+    out = compileKeys(bake(doc));
+  } catch (err) {
+    if (err instanceof MotionError) return refused(err, reportDir);
+    throw err;
+  }
+  const items = out.report.slice(doc.report.length);
+  const found = [...validate(out, STAGE), ...lint(out, 'ae', { stage: STAGE })];
+  items.push(...found);
+  const errors = found.filter((i) => i.level === 'error').length;
+  if (errors > 0) return { items, payload: null, text: `${errors} error(s) in the baked document; nothing was written`, reportDir, exitCode: 1 };
+  followAssets(out, file, outFile, ctx.io.cwd);
+  writeIr(outFile, out);
+  return { items, payload: out, text: `wrote ${display(outFile, ctx.io.cwd)}`, reportDir };
+}
+
 interface FoundExport {
   doc: ExportDoc;
   files: string[];
 }
 
+/** What the gate walks has to be there: a foreign or hand-edited file answers EVIDENCE_JSON_INVALID, never a TypeError. */
 function isExportDoc(v: unknown): v is ExportDoc {
-  return !!v && typeof v === 'object' && (v as { aebExport?: unknown }).aebExport === 1;
+  if (!v || typeof v !== 'object' || (v as { aebExport?: unknown }).aebExport !== 1) return false;
+  const { comps } = v as { comps?: unknown };
+  const isLayer = (l: { identity?: unknown; props?: { children?: unknown } } | null): boolean => !!l && !!l.identity && Array.isArray(l.props?.children);
+  return Array.isArray(comps) && comps.every((c: { layers?: unknown } | null) => !!c && Array.isArray(c.layers) && c.layers.every(isLayer));
 }
 
 /** Thrown inside the verify steps; every one of these ends the command with its item and exit 1. */
@@ -183,6 +287,15 @@ function newestExport(bundle: string): FoundExport | null {
   return null;
 }
 
+/** ExportDoc.timing of the bundle's newest export; null when there is none or it cannot be read, since no gate rests on it. */
+export function newestExportTiming(bundle: string): ExportTiming | null {
+  try {
+    return newestExport(bundle)?.doc.timing ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** --export: the JSON `aeb ae ingest` writes, or a saved .aep with its parts. */
 function namedExport(ctx: CommandContext, file: string): FoundExport {
   if (!existsSync(file)) throw new CliError(CLI_CODES.inputUnreadable, `${display(file, ctx.io.cwd)} does not exist`);
@@ -226,7 +339,8 @@ function failureItem(row: EaseCheckRow): ReportItem {
 /** One line per tier, the numbers a reader needs to tell a real pass from a gate that compared nothing. */
 function checkSummary(r: EaseCheckResult): string {
   const tiers = (['bit', 'handle', 'readback', 'exact'] as const).map((t) => `${r.byTier[t]} ${t}`).join(', ');
-  return `${r.tracks} track(s), ${r.keys} key(s), ${r.compared} comparisons (${tiers}), ${r.skipped.length} skipped`;
+  const left = r.uncompared.length > 0 ? `, ${r.uncompared.length} keyed track(s) not compared` : '';
+  return `${r.tracks} track(s), ${r.keys} key(s), ${r.compared} comparisons (${tiers}), ${r.skipped.length} skipped${left}`;
 }
 
 function readJsonFile<T>(file: string, what: string): T {
@@ -256,23 +370,29 @@ export function runMotionVerify(ctx: CommandContext): CommandResult {
     if (!expectedFile || !snapshotFile) throw stop('SNAPSHOT_MISSING', `no .aeb/builds/${buildId ?? '<buildId>'}/ snapshot.json and expected.export.json for this bundle: keep the .aeb folder of the build reachable from the bundle or the working directory`, { buildId });
     const snapshot = readJsonFile<Snapshot>(snapshotFile, 'snapshot');
     const expected = readJsonFile<ExportDoc>(expectedFile, 'expected export');
-    if (found.doc.buildId && snapshot.buildId && found.doc.buildId !== snapshot.buildId) {
+    // the marker a build leaves is what ties an export to it, and without one any build's numbers would be judged against this one
+    if (!found.doc.buildId) throw stop('BUILD_ID_MISMATCH', `the export names no build (its root comp has no aeb marker), so it cannot be tied to snapshot ${snapshot.buildId}: export the comp this build made`, { export: null, snapshot: snapshot.buildId });
+    if (snapshot.buildId && found.doc.buildId !== snapshot.buildId) {
       throw stop('BUILD_ID_MISMATCH', `the export came from build ${found.doc.buildId}, the snapshot is build ${snapshot.buildId}`, { export: found.doc.buildId, snapshot: snapshot.buildId });
     }
     const run = newestRun(bundle);
     if (!run) items.push(item('warn', 'EVIDENCE_RUN_MISSING', STAGE, 'no run evidence beside the export, so roving keys stay unchecked (listed in skipped)'));
-    // idempotent on a live export, which is already at the channel's precision; the fake's Node String() is not (P2-3)
+    // idempotent on a live export, which is already at the channel's precision (P2-3); it leaves speeds and influences whole, since
+    // the exporter carries those as exact doubles (L-1). The fake's Node String() needs the cut on every other number.
     const result = checkEases({ snapshot, expected, actual: channelPrecision(found.doc), ...(run ? { run } : {}) });
     mkdirSync(outDir, { recursive: true });
     const checkFile = path.join(outDir, 'ease-check.json');
     writeFileSync(checkFile, JSON.stringify({ buildId: snapshot.buildId, export: found.files.map((f) => display(f, ctx.io.cwd)), ...result }, null, 2) + '\n');
     for (const row of result.failures.slice(0, FAILURE_ROWS)) items.push(failureItem(row));
     if (result.failures.length > FAILURE_ROWS) items.push(item('error', 'EASE_ROUNDTRIP_FAILED', STAGE, `and ${result.failures.length - FAILURE_ROWS} more failing row(s); ease-check.json holds them all`, { data: { failures: result.failures.length } }));
+    for (const u of result.uncompared.slice(0, FAILURE_ROWS)) items.push(item('error', 'EASE_TRACK_UNCOMPARED', STAGE, `"${u.layer}" ${u.pointer} holds keys nothing compared: ${u.reason}`, { at: `${u.comp}/${u.layer}${u.pointer}`, data: u }));
     const counts = checkSummary(result);
     if (result.pass) items.push(item('info', 'EASE_ROUNDTRIP_OK', STAGE, `every ease round-tripped: ${counts}`, { data: { tracks: result.tracks, keys: result.keys, compared: result.compared, byTier: result.byTier, skipped: result.skipped.length } }));
-    else if (result.failures.length === 0) items.push(item('error', 'EASE_ROUNDTRIP_FAILED', STAGE, `nothing was compared: the build holds no keyed track (${counts})`, { data: { tracks: result.tracks } }));
-    const verdict = result.pass ? 'pass' : 'FAIL';
-    return { items, payload: result, text: `ease round trip: ${verdict} (${counts})\nwrote ${display(checkFile, ctx.io.cwd)}`, reportDir: outDir };
+    else if (result.tracks === 0 && result.uncompared.length === 0) items.push(item('error', 'EASE_ROUNDTRIP_FAILED', STAGE, `nothing was compared: the build holds no keyed track (${counts})`, { data: { tracks: result.tracks } }));
+    const lines = [`ease round trip: ${result.pass ? 'pass' : 'FAIL'} (${counts})`];
+    if (found.doc.timing) lines.push(exportTimingLine(found.doc.timing));
+    lines.push(`wrote ${display(checkFile, ctx.io.cwd)}`);
+    return { items, payload: result, text: lines.join('\n'), reportDir: outDir };
   } catch (err) {
     if (!(err instanceof VerifyStop)) throw err;
     items.push(err.item);

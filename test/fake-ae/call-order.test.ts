@@ -137,3 +137,21 @@ test('an exporter that loses a field fails on that field: tangents, flags, the s
     assert.ok(harness(b).failures.some((f) => f.pointer.startsWith('/animators/') && f.actual === 'leaf missing'));
   });
 });
+
+test('animators go on after the text placement, so keyed tracking cannot disturb the baseline readback (P2-25)', () => {
+  const doc = buildEaseMatrix();
+  doc.comps[0]!.layers = doc.comps[0]!.layers.filter((l) => l.name === 'Animator Tracking custom');
+  assert.equal(doc.comps[0]!.layers.length, 1);
+  const mark = (name: string): string => `app.project.items.addFolder('order-${name}');`;
+  const patch = (dir: string): void => {
+    runtime(/AEB\.textReadback = function \(ctx, layer, L, info, anchor\) \{/, `$&\n  ${mark('placement')}`)(dir);
+    runtime(/AEB\.writeAnimators = function \(ctx, layer, L, info\) \{/, `$&\n  ${mark('animators')}`)(dir);
+  };
+  const b = buildAndRun(doc, { patch });
+  try {
+    const made = b.run.calls.entries.filter((e) => e.kind === 'call' && e.member === 'addFolder').map((e) => String(e.args?.[0] ?? '')).filter((n) => n.startsWith('order-'));
+    assert.deepEqual(made, ['order-placement', 'order-animators']);
+  } finally {
+    b.cleanup();
+  }
+});

@@ -1,0 +1,71 @@
+{
+ "probe": "p29_channel_cost",
+ "app_version": "26.5x89",
+ "quote": {
+  "loop": 541,
+  "regex": 36,
+  "cache": 54
+ },
+ "palette": {
+  "opened": true,
+  "text": "Saving part 1 of 5",
+  "gone": true,
+  "ms": 188
+ },
+ "items": 130,
+ "channel": [
+  {
+   "n": 1000,
+   "ms": 1783,
+   "inParent": 1000,
+   "how": "moved",
+   "undo": false,
+   "items": 1131,
+   "save": 725,
+   "remove": 892
+  },
+  {
+   "n": 1000,
+   "ms": 1139,
+   "inParent": 1000,
+   "how": "direct",
+   "undo": false,
+   "items": 1131,
+   "save": 364,
+   "remove": 868
+  },
+  {
+   "n": 1000,
+   "ms": 1452,
+   "inParent": 1000,
+   "how": "moved",
+   "undo": true,
+   "items": 1131,
+   "save": 438,
+   "remove": 872
+  },
+  {
+   "n": 1000,
+   "ms": 1656,
+   "inParent": 1000,
+   "how": "direct",
+   "undo": true,
+   "items": 1131,
+   "save": 492,
+   "remove": 1048
+  },
+  {
+   "n": 1000,
+   "ms": 1776,
+   "inParent": 0,
+   "how": "root",
+   "undo": false,
+   "items": 1131,
+   "save": 502,
+   "remove": 2,
+   "removeRoot": 2420
+  }
+ ],
+ "elapsed_ms": 38771,
+ "png_files_at_end": {}
+}

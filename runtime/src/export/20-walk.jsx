@@ -9,6 +9,8 @@
 // Layer markers are the 'ADBE Marker' leaf of the props tree (type Custom, the marker list as its value, times
 // in seconds), the form src/build/expected.ts writes. Beyond the ExportLayer contract each layer carries
 // `source` (kind, and the comp id for precomps), which readExport needs to tell layer kinds apart.
+// Each layer is serialized as soon as it is read and only its text is kept, so the document never exists as objects all at once:
+// keeping an object costs about a thousand times what dropping one does (p26, p31).
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 // instanceof CompItem first; typeName is localized, so the English name is only a fallback.
@@ -269,7 +271,7 @@ AEB.X.settings = function (comp) {
 
 // Walks the roots and the precomps they reference. Returns ExportDoc.comps.
 AEB.X.walkComps = function (ctx, roots) {
-  var queue = roots.slice(0), seen = {}, out = [], comp, i, layer, tokens, ids, rec, exp, src;
+  var queue = roots.slice(0), seen = {}, out = [], comp, i, layer, tokens, ids, rec, exp, src, t0, t1, ms, timing = ctx.timing;
   while (queue.length) {
     comp = queue.shift();
     if (AEB.X.has(seen, String(comp.id))) {
@@ -285,15 +287,25 @@ AEB.X.walkComps = function (ctx, roots) {
     }
     ctx.currentTokens = tokens;
     for (i = 1; i <= comp.numLayers; i++) {
+      t0 = AEB.X.now();
       layer = comp.layer(i);
       ctx.step = 'layer ' + comp.name + ' / ' + layer.name;
+      AEB.X.progress(ctx, 'Reading layer ' + i + ' of ' + comp.numLayers + ' in ' + comp.name);
       exp = {
         identity: { token: ids[i].token, layerId: AEB.X.layerId(layer), name: String(layer.name), comment: ids[i].comment },
         flags: AEB.X.flags(ctx, layer, tokens),
         props: AEB.X.readProps(ctx, layer),
         source: AEB.X.layerSource(layer)
       };
-      rec.layers.push(exp);
+      t1 = AEB.X.now();
+      ms = t1 - t0;
+      if (!timing.slowLayer || ms > timing.slowLayer.ms) {
+        timing.slowLayer = { name: exp.identity.name, ms: ms };
+      }
+      rec.layers.push(AEB.rawJson(AEB.stringify(exp)));
+      exp = null;
+      timing.stringifyMs += AEB.X.now() - t1;
+      timing.walkMs += t1 - t0;
       ctx.layerCount++;
       try {
         src = layer.source;

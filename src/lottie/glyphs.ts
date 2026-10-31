@@ -4,6 +4,12 @@
 // `data.shapes` one 'gr' group of closed 'sh' paths, baseline-left origin, y down, tangents relative to their vertex
 // (Bodymovin's textShapeHelper.jsx and lottie-web's FontManager.getCharData, verified source). Quadratic TrueType
 // segments are raised to cubics exactly (control points at 2/3).
+//
+// Kerning: Skottie and lottie-web advance every glyph by its chars[] `w` and read no kerning table, so a pair the face kerns is
+// carried by the advance itself. Every glyph that kerns against the next one in a text gets a chars[] entry of its own, under a
+// private-use code point, with the same outline and the kerned advance, and the text document names that code point. Tracking,
+// keyed or not, adds to `w` in both engines, as it adds to the kerned advance in After Effects (measured on "Today", 2026-10-31:
+// handoff/motion-example-03 frames 6 to 59). A text with no kerned pair keeps its string and its entries exactly.
 import * as fontkit from 'fontkit';
 import type { FontkitCollection, FontkitFont } from 'fontkit';
 import type { AeirProject, FontRef, RenderFont, TextDocument } from '../ir/types.ts';
@@ -208,6 +214,94 @@ function docsOf(a: { k: TextDocument } | { keys: { v: TextDocument }[] }): TextD
   return isKeyed(a as never) ? (a as { keys: { v: TextDocument }[] }).keys.map((k) => k.v) : [(a as { k: TextDocument }).k];
 }
 
+/**
+ * The string a text document draws. lottie-web breaks a line only on \r and \u0003, and \n would be a missing glyph. All caps are
+ * applied here: lottie-web reads no `ca` (5.13.0 has no such read), and a private-use code point has no upper case, so neither
+ * engine could apply them after the substitution. Small caps stay as typed, for the engines.
+ */
+export function drawnText(d: TextDocument): string {
+  const text = d.text.replace(/\r\n|\n/g, '\r');
+  return d.caps === 'ALL' ? text.toUpperCase() : text;
+}
+
+/** Features that replace glyphs: chars[] draws the plain outline of each code point, so a pair is read between those two. */
+const PLAIN_GLYPHS: Record<string, boolean> = { calt: false, clig: false, liga: false, rclt: false };
+
+/** The kerning of a pair in font units, added to the first glyph's advance: the face's GPOS (or `kern` table) through fontkit. */
+export function pairKern(font: FontkitFont, a: string, b: string): number {
+  try {
+    const run = font.layout(a + b, PLAIN_GLYPHS);
+    const first = run.glyphs[0];
+    const at = run.positions[0];
+    if (run.glyphs.length !== Array.from(a + b).length || !first || !at) return 0;
+    return at.xAdvance - first.advanceWidth;
+  } catch {
+    return 0; // a table fontkit cannot read kerns nothing, in the preview only
+  }
+}
+
+const KERN_FIRST = 0xe000;
+const KERN_LAST = 0xf8ff;
+
+/** Hands out the code points of kerned glyphs, one per (face, character, kerning), past whatever the document's text uses. */
+class KernCodes {
+  next = KERN_FIRST;
+  readonly taken: Set<number>;
+  full = false;
+  constructor(taken: Set<number>) {
+    this.taken = taken;
+  }
+  take(): number | null {
+    while (this.next <= KERN_LAST && this.taken.has(this.next)) this.next++;
+    if (this.next > KERN_LAST) {
+      this.full = true;
+      return null;
+    }
+    return this.next++;
+  }
+}
+
+/**
+ * The kerned advance of each glyph of one string, in font units added to the advance, code point by code point. A pair never
+ * crosses a line break. A space stays a space, because both engines break lines on it, so what a space kerns against the next
+ * glyph moves to the glyph before the space, which is the same position for every ink; a line that starts with such a space
+ * has no glyph to carry it and loses that pair.
+ */
+export function kernsOf(font: FontkitFont, cps: string[], cache: Map<string, number>): number[] {
+  const out: number[] = cps.map(() => 0);
+  const breaks = (c: string | undefined): boolean => c === undefined || SKIP.has(c.codePointAt(0) as number);
+  for (let i = 0; i + 1 < cps.length; i++) {
+    const a = cps[i] as string;
+    const b = cps[i + 1] as string;
+    if (breaks(a) || breaks(b)) continue;
+    const key = `${a}\u0000${b}`;
+    let k = cache.get(key);
+    if (k === undefined) cache.set(key, (k = pairKern(font, a, b)));
+    if (k === 0) continue;
+    let at = i;
+    while (at >= 0 && cps[at] === ' ') at--;
+    if (at >= 0 && !breaks(cps[at])) out[at] = (out[at] as number) + k;
+  }
+  return out;
+}
+
+/** The strings every text layer sets, per FontRef id, in document order. Small caps are left to the engines and stay unkerned. */
+function textsUsed(doc: AeirProject): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const comp of doc.comps) {
+    for (const layer of comp.layers) {
+      if (layer.kind !== 'text') continue;
+      for (const d of docsOf(layer.doc as never)) {
+        if (d.caps === 'SMALL') continue;
+        let set = out.get(d.font);
+        if (!set) out.set(d.font, (set = new Set()));
+        set.add(drawnText(d));
+      }
+    }
+  }
+  return out;
+}
+
 /** The characters every text layer draws, per FontRef id (caps applied; runs collapse to the base font in the preview). */
 export function charsUsed(doc: AeirProject): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
@@ -242,6 +336,43 @@ export interface GlyphBuild {
   substituted: string[];
   /** Font id -> the parse error, for faces fontkit could not read. */
   unreadable: Map<string, string>;
+  /** Font id -> drawnText -> the string with its kerned glyphs. Only strings that kern are here. */
+  kerned: Map<string, Map<string, string>>;
+  /** Pairs left unkerned because the private-use block ran out. */
+  kernDropped: number;
+}
+
+/** Rewrites the strings of one face that kern, and adds their chars[] entries to `out`. */
+function kernFace(font: FontkitFont, fontId: string, texts: Set<string>, plain: Map<string, Char>, codes: KernCodes, out: GlyphBuild): void {
+  const pairs = new Map<string, number>();
+  const glyphOf = new Map<string, string>(); // character and kerning -> the code point that draws them
+  const scale = 100 / (font.unitsPerEm || 1000);
+  const kerned = new Map<string, string>();
+  for (const text of texts) {
+    const cps = Array.from(text);
+    const kerns = kernsOf(font, cps, pairs);
+    if (kerns.every((k) => k === 0)) continue;
+    const drawn = cps.map((ch, i) => {
+      const k = kerns[i] as number;
+      const base = plain.get(ch);
+      if (k === 0 || !base) return ch;
+      const key = `${ch}\u0000${k}`;
+      let code = glyphOf.get(key);
+      if (code === undefined) {
+        const cp = codes.take();
+        if (cp === null) {
+          out.kernDropped++;
+          return ch;
+        }
+        code = String.fromCodePoint(cp);
+        glyphOf.set(key, code);
+        out.chars.push({ ...base, ch: code, w: round3(base.w + k * scale), of: ch });
+      }
+      return code;
+    });
+    kerned.set(text, drawn.join(''));
+  }
+  if (kerned.size) out.kerned.set(fontId, kerned);
 }
 
 /** chars[] plus what the projection reports about them. */
@@ -249,8 +380,11 @@ export function buildGlyphs(doc: AeirProject, fonts: RenderFont[]): GlyphBuild {
   const names = lottieFontNames(doc.fonts);
   const byId = new Map(fonts.map((f) => [f.id, f]));
   const refs = new Map(doc.fonts.map((f) => [f.id, f]));
-  const out: GlyphBuild = { chars: [], missing: new Map(), noFont: [], ascent: new Map(), substituted: [], unreadable: new Map() };
+  const out: GlyphBuild = { chars: [], missing: new Map(), noFont: [], ascent: new Map(), substituted: [], unreadable: new Map(), kerned: new Map(), kernDropped: 0 };
   const used = charsUsed(doc);
+  const texts = textsUsed(doc);
+  // an icon font can live in the private-use block: its code points stay what the text means
+  const codes = new KernCodes(new Set([...used.values()].flatMap((set) => [...set].map((ch) => ch.codePointAt(0) as number))));
   for (const [fontId, set] of used) {
     const rf = byId.get(fontId);
     const ref = refs.get(fontId);
@@ -272,12 +406,16 @@ export function buildGlyphs(doc: AeirProject, fonts: RenderFont[]): GlyphBuild {
     }
     out.ascent.set(fontId, typeof extras.ascent === 'number' && Number.isFinite(extras.ascent) ? extras.ascent : faceAscent(font));
     const missing: string[] = [];
+    const plain = new Map<string, Char>();
     for (const ch of [...set].sort()) {
       const c = charFor(font, ch, n);
-      if (c) out.chars.push(c);
-      else missing.push(ch);
+      if (c) {
+        out.chars.push(c);
+        plain.set(ch, c);
+      } else missing.push(ch);
     }
     if (missing.length) out.missing.set(fontId, missing);
+    kernFace(font, fontId, texts.get(fontId) ?? new Set(), plain, codes, out);
   }
   return out;
 }

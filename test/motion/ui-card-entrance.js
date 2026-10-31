@@ -7,7 +7,7 @@
 //   node bin/aeb.js import figma test/fixtures/figma/mcp/ui-card --source mcp -o work/ui-card.aeir.json
 //   node bin/aeb.js motion run test/motion/ui-card-entrance.js --scene work/ui-card.aeir.json -o work/ui-card-entrance.aeir.json
 //   node bin/aeb.js render work/ui-card-entrance.aeir.json -o work/ui-card-entrance --every 5 --sheet --gif
-// Keep -o beside the scene: from another folder `aeb build ae` refuses the avatar image (phase2-requests-live.md).
+// -o may name another folder: aeb motion run copies the avatar image to <output>.assets/, so aeb build ae takes it from there too.
 import { motion, ease, spring, stagger } from 'aeb/motion';
 
 export default motion('UI Card', ({ comp, sel, selAll, cue }) => {

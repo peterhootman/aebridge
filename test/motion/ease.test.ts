@@ -199,8 +199,10 @@ test('ease.ae and aeEasyEase are the literal numbers on every family, and read b
         for (const fps of RATES) {
           for (const delta of [1, -7.5, 1234.5]) {
             const { first, last, back } = roundTrip(f, e, frames, fps, delta);
-            for (const a of first.ae?.easeOut as AeEase[]) assert.deepEqual(a, r.out);
-            for (const a of last.ae?.easeIn as AeEase[]) assert.deepEqual(a, r.in);
+            // the third element of Scale does not move, so it takes no speed (L-13)
+            const flat = (k: number, a: AeEase, want: AeEase): void => assert.deepEqual(a, f.info.kind === 'multiD' && k >= 2 ? { speed: 0, influence: want.influence } : want);
+            (first.ae?.easeOut as AeEase[]).forEach((a, k) => flat(k, a, r.out));
+            (last.ae?.easeIn as AeEase[]).forEach((a, k) => flat(k, a, r.in));
             assert.equal(first.easeOut, undefined, 'no handles beside the literal numbers (P2-10)');
             assert.equal(last.easeIn, undefined);
             // a speed past the segment is legal in AE (measured p04) and has no handle: aeToHandles cuts its influence, as

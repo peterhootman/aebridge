@@ -14,7 +14,8 @@
 //   Hero (12:50)         sel('#12:50')
 //   Fab (12:40)          sel('Fab'): an ellipse the spring moves
 //   Menu, Close          the morph: one contour each, 12 vertices and 8 vertices (ruling P2-11); Close is a hidden node
-//   Spinner (12:60)      sel('Spinner:precomp'): an INSTANCE that imports as a component precomp with its nested comp
+//   Spinner (12:60)      sel('Spinner:precomp'): an INSTANCE that imports as a component precomp with its nested comp; its dot is
+//                        keyed once round the ring (keySpinnerDot), or a time remap would have nothing to show on a frame
 //   Header (12:10)       sel('Header'): a GROUP of two layers, the multi-layer group handle that fades
 // Font: Inter with no resolved face, the same document on a machine with or without Inter installed (CI has none).
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -24,7 +25,7 @@ import { importFigma } from '../../../src/figma/import.ts';
 import { finishScene, solid, stubDeps } from '../../../src/figma/test-util.ts';
 import type { FNode } from '../../../src/figma/types.ts';
 import { lint, validate } from '../../../src/ir/index.ts';
-import type { AeirProject } from '../../../src/ir/types.ts';
+import type { AeirProject, Layer } from '../../../src/ir/types.ts';
 import { applyPlan, planIsolation } from '../../../src/plan/index.ts';
 
 export const FIXTURE_PATH = path.join(import.meta.dirname, 'motion-example.aeir.json');
@@ -114,6 +115,18 @@ export function homeScene(): FNode {
   } as Partial<FNode>);
 }
 
+/**
+ * One linear turn of the dot round the ring over nested frames 0 to 30, the range the example's time remap plays. The layer pivots
+ * on the ring's center, so it stays where the design has it at rest. A Figma frame holds no keys, so this goes in after the import.
+ */
+function keySpinnerDot(doc: AeirProject): void {
+  const dot = doc.comps.find((c) => c.name === 'Spinner')?.layers.find((l) => l.name === 'Spinner dot') as Layer;
+  dot.transform.anchor = { k: [4, 18] };
+  dot.transform.position = { k: [20, 20] };
+  // a diagonal handle is a straight line: compile writes LINEAR
+  dot.transform.rotation = { keys: [{ t: 0, v: 0, easeOut: { x: 0.5, y: 0.5 } }, { t: 30, v: 360, easeIn: { x: 0.5, y: 0.5 } }], owner: 'import' };
+}
+
 function pretty(doc: AeirProject): string {
   return JSON.stringify(doc, null, 2) + '\n';
 }
@@ -133,6 +146,7 @@ export async function buildMotionExample(): Promise<AeirProject> {
   const assetDir = mkdtempSync(path.join(os.tmpdir(), 'aeb-motion-example-'));
   try {
     const doc = await importFigma(scene, { created: CREATED, assetDir, fps: 30, durationFrames: 90, pixelScale: 1, name: 'home' }, stubDeps({ planIsolation, applyPlan }));
+    keySpinnerDot(doc);
     return doc;
   } finally {
     rmSync(assetDir, { recursive: true, force: true });

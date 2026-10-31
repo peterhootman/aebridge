@@ -6,13 +6,14 @@
 // shown unless AEB_MANIFEST.options.finalAlert is true: a modal alert would block `aeb ae run`, whose
 // osascript call cannot dismiss it (probes/ae-26.5-macos/REPORT.md, launcher requirements).
 //
-// AE's engine keeps globals between runs, and AE 26.5 held 35 empty transparent windows after about 18 bundle runs, in
-// the sizes of these two palettes, until it quit (2026-10-30), although each had been close()d: close() alone does not
-// release a palette. Why is unmeasured, so everything a script can do is done: every window sits in one AEB.ui slot,
-// AEB.dropWindow is the one way out of it (slot cleared, callback cleared, close), no window keeps a closure over ctx,
-// and $.gc() runs at the start of a run and after the progress palette goes. An unattended run (EVIDENCE/.unattended,
-// written by aeb ae run; 30-locate) creates no window at all, which holds whatever close() does: nobody is there to read
-// one, and the report text still reaches run.json and the folder channel.
+// The transparent windows AE 26.5 holds until it quits are its own, not these palettes: after unattended runs that opened
+// no palette it held 49 native `Save Project` and 18 native `Executing Script <file>...` windows, one per save and one per
+// script (2026-10-31, probes/ae-26.5-macos/REPORT.md section 17), and the channel's one save per part adds to the pile. No
+// script reaches those. AE's engine keeps globals between runs and whether close() alone releases a palette was never
+// measured, so a palette stays on a short lead: every window sits in one AEB.ui slot, AEB.dropWindow is the one way out of
+// it (slot cleared, callback cleared, close), no window keeps a closure over ctx, and $.gc() runs at the start of a run and
+// after the progress palette goes. An unattended run (EVIDENCE/.unattended, written by aeb ae run; 30-locate) creates no
+// window at all: nobody is there to read one, and the report text still reaches run.json and the folder channel.
 //
 // Non-fatal findings use scottlaren's record shape: { type, code, layerName, token, detail } pushed to
 // run.json.warnings through AEB.warn. Every code is a docs/report-codes.md code.
@@ -56,7 +57,7 @@ AEB.collectWindows = function () {
 // The start of a run: nothing an earlier run left stays up. That run's own slots always go; an unattended run also
 // clears the exporter's, because it must end with no window at all.
 AEB.logReset = function (ctx) {
-  var slots = ctx.unattended ? ['progress', 'report', 'exportReport'] : ['progress', 'report'], i;
+  var slots = ctx.unattended ? ['progress', 'report', 'exportProgress', 'exportReport'] : ['progress', 'report'], i;
   for (i = 0; i < slots.length; i++) {
     AEB.dropWindow(slots[i]);
   }

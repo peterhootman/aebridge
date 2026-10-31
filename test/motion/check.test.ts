@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { buildAndRun, REPO, type BuiltRun } from '../fake-ae/test-helpers.ts';
-import type { AeKeyData, ExportDoc, Keyframe, PropertyGroup, RawProperty, Snapshot } from '../../src/ir/types.ts';
+import type { AeEase, AeKeyData, ExportDoc, Keyframe, PropertyGroup, RawProperty, Snapshot } from '../../src/ir/types.ts';
 import { channelPrecision, checkEases, clampHandle, derivedNoise, eq15, eqAeNumber, eqTangent } from '../../src/motion/check.ts';
 import { buildEaseMatrix } from './build-ease-matrix.ts';
 
@@ -264,4 +264,154 @@ test('eq15 and channelPrecision hold what ExtendScript String(number) writes: 15
   assert.ok(eq15(33.33, 33.33));
   assert.ok(!eq15(33.33, 33.3300000000001));
   assert.ok(!eq15(0.1, 0.10000000000002));
+});
+
+const CLONE = <T>(v: T): T => structuredClone(v);
+
+test('a segment the IR eases that comes through LINEAR fails, though the compile that lost it agrees with itself (L-19)', () => {
+  // `expected` and the export both come from the compile, so only the snapshot can tell: its handles say eased, both say LINEAR
+  const snapshot = CLONE(built.snapshot);
+  const layer = snapshot.doc.comps[0]?.layers.find((l) => l.name === '1D Rotation linear');
+  const track = layer?.transform.rotation as { keys: Keyframe<unknown>[] };
+  (track.keys[0] as Keyframe<unknown>).easeOut = { x: [0.6], y: [0] };
+  const c = check(actual, snapshot);
+  assert.equal(c.pass, false);
+  assert.deepEqual(c.failures.map((f) => [f.field, f.tier, f.expected, f.actual]), [['handle', 'exact', 'BEZIER', 'LINEAR then LINEAR']]);
+  // a hold is no lost ease: its handles mean nothing once the key holds
+  const held = CLONE(built.snapshot);
+  const hold = held.doc.comps[0]?.layers.find((l) => l.name === '1D Opacity hold');
+  const first = (hold?.opacity as { keys: Keyframe<unknown>[] }).keys[0] as Keyframe<unknown>;
+  first.easeOut = { x: [0.6], y: [0] };
+  assert.equal(check(actual, held).pass, true);
+});
+
+test('a keyed comp the export never reaches fails the gate by name; it is not a skipped row (L-19)', () => {
+  const snapshot = CLONE(built.snapshot);
+  const comp = CLONE(snapshot.doc.comps[0]) as Snapshot['doc']['comps'][number];
+  comp.id = 'cl:0ORPHAN0000000000000000A';
+  comp.name = 'Second';
+  snapshot.doc.comps.push(comp);
+  const c = check(actual, snapshot);
+  assert.deepEqual(c.failures, []);
+  assert.equal(c.pass, false);
+  assert.ok(c.uncompared.length > 0);
+  assert.equal(c.uncompared[0]?.comp, comp.id);
+  assert.match(c.uncompared[0]?.reason ?? '', /not reached from comps\[0\]/);
+});
+
+test('keys on a property the IR holds static fail: the walk starts from the IR, so it has to look at the export as well', () => {
+  const a = CLONE(actual);
+  const layer = a.comps[0]?.layers.find((l) => l.identity.name === ROTATE[0]);
+  assert.ok(layer);
+  const stack: PropertyGroup[] = [layer.props];
+  let opacity: RawProperty | undefined;
+  while (stack.length > 0) {
+    for (const c of (stack.pop() as PropertyGroup).children) {
+      if (c.mn === 'ADBE Opacity') opacity = c as RawProperty;
+      else if (Array.isArray((c as PropertyGroup).children)) stack.push(c as PropertyGroup);
+    }
+  }
+  assert.ok(opacity);
+  opacity.keys = [{ t: 0, v: 100 }, { t: 3, v: 0 }] as never;
+  const c = check(a);
+  assert.equal(c.pass, false);
+  assert.deepEqual(c.failures.map((f) => [f.field, f.tier, f.pointer.endsWith('ADBE Opacity')]), [['unbuilt keys', 'exact', true]]);
+});
+
+test('a keyed raw effect is compared by its matchNames, on the fake from script to export', async () => {
+  const { fixture, script } = await import('./api-util.ts');
+  const { runScript } = await import('../../src/motion/run.ts');
+  const { backgroundBlurEffect } = await import('../../src/shared/index.ts');
+  const scene = fixture();
+  const fab = scene.comps[0]?.layers.find((l) => (l.figmaName ?? l.name) === 'Fab') as Snapshot['doc']['comps'][number]['layers'][number];
+  fab.effects.push(backgroundBlurEffect(12, 'Gaussian Blur (Legacy)'));
+  const param = (fab.effects[0] as { params: { matchName: string }[] }).params[0]?.matchName as string;
+  const name = (fab.effects[0] as { matchName: string }).matchName;
+  const file = script(`
+    import { motion } from 'aeb/motion';
+    export default motion('Home', ({ sel }) => {
+      sel('Fab').effect(${JSON.stringify(name)})[${JSON.stringify(param)}].keys([[0, 0], [10, 12]]);
+    });
+  `);
+  const out = runScript(file, scene, { script: 'motion/test.js' });
+  const b = buildAndRun(out);
+  try {
+    const c = checkEases({ snapshot: b.snapshot, expected: b.expected, actual: channelPrecision(b.run.export), run: b.run.run });
+    assert.deepEqual(c.failures, []);
+    assert.deepEqual(c.uncompared, []);
+    assert.equal(c.tracks, 2, 'the scene keys its Spinner dot, and this is the other');
+    assert.ok(c.byTier.exact > 0);
+    assert.deepEqual(c.skipped.filter((r) => r.field === 'track'), []);
+    assert.equal(c.pass, true);
+    // and it is really looked at: its key count changes, the gate fails
+    const a = CLONE(channelPrecision(b.run.export));
+    const leafAt = (g: PropertyGroup): RawProperty | undefined => {
+      for (const child of g.children) {
+        if (child.mn === param) return child as RawProperty;
+        const deep = Array.isArray((child as PropertyGroup).children) ? leafAt(child as PropertyGroup) : undefined;
+        if (deep) return deep;
+      }
+      return undefined;
+    };
+    leafAt(a.comps[0]?.layers.find((l) => l.identity.name.includes('Fab'))?.props as PropertyGroup)?.keys?.pop();
+    assert.equal(checkEases({ snapshot: b.snapshot, expected: b.expected, actual: a, run: b.run.run }).pass, false);
+  } finally {
+    b.cleanup();
+  }
+});
+
+test('L-5: the side past an end key compares with speed 0, whatever a hand-written block asked for', () => {
+  const name = '1D Rotation cubic inSine';
+  const snapshot = CLONE(built.snapshot);
+  const expected = CLONE(built.expected);
+  const leaf = leafOf(expected, name, 'ADBE Rotate Z');
+  const last = (leaf.keys as (Keyframe<unknown> & { ae: AeKeyData })[]).length - 1;
+  (key(leaf, 0).ae.easeIn[0] as AeEase).speed = 75; // AE reads 0 there, measured p19
+  (key(leaf, last).ae.easeOut[0] as AeEase).speed = -40;
+  const c = checkEases({ snapshot, expected, actual, run: built.run.run });
+  assert.deepEqual(c.failures, []);
+  // the rule is the end key's: the same number on an inner side fails
+  const inner = CLONE(built.expected);
+  (key(leafOf(inner, name, 'ADBE Rotate Z'), 0).ae.easeOut[0] as AeEase).speed += 1;
+  assert.equal(checkEases({ snapshot, expected: inner, actual, run: built.run.run }).pass, false);
+});
+
+test('L-6: a LINEAR side facing a roving key is listed in skipped, and a BEZIER side there is compared', () => {
+  const expected = CLONE(built.expected);
+  const leaf = leafOf(expected, 'Roving extra', 'ADBE Position');
+  const k = (leaf.keys as (Keyframe<unknown> & { ae: AeKeyData })[]).findIndex((x) => x.ae.roving === true);
+  assert.ok(k > 0);
+  const gotten = CLONE(actual);
+  const got = leafOf(gotten, 'Roving extra', 'ADBE Position');
+  key(leaf, k - 1).ae.interpOut = 'LINEAR';
+  key(got, k - 1).ae.interpOut = 'LINEAR';
+  (key(got, k - 1).ae.easeOut[0] as AeEase).speed += 50; // the segment AE re-timed: nobody can hold it to anything
+  const c = checkEases({ snapshot: built.snapshot, expected, actual: gotten, run: built.run.run });
+  assert.deepEqual(c.failures, []);
+  assert.ok(c.skipped.some((r) => r.field === 'easeOut' && r.key === k - 1 && /roving/.test(r.reason)), 'listed, with its rule');
+  // the same speed on the BEZIER side of the untouched neighbour fails
+  const bezier = CLONE(actual);
+  (key(leafOf(bezier, 'Roving extra', 'ADBE Position'), k - 1).ae.easeOut[0] as AeEase).speed += 1e-9;
+  assert.equal(check(bezier).pass, false);
+});
+
+test('L-4: the slack a derived speed gets through checkEases is the bound, and no more', () => {
+  const name = '1D Rotation linear';
+  const expected = built.expected;
+  const leaf = leafOf(expected, name, 'ADBE Rotate Z');
+  const want = (key(leaf, 0).ae.easeOut[0] as AeEase).speed;
+  const noise = derivedNoise('oneD', leaf.keys as { t: number; v: unknown }[], 0);
+  assert.ok(noise > 0);
+  const tolerance = 1e-3 * Math.max(1, Math.abs(want));
+  for (const [over, pass] of [[tolerance + noise * 0.5, true], [tolerance + noise * 2, false]] as [number, boolean][]) {
+    const a = CLONE(actual);
+    (key(leafOf(a, name, 'ADBE Rotate Z'), 0).ae.easeOut[0] as AeEase).speed = want + over;
+    assert.equal(check(a).pass, pass, `${over} past ${want}`);
+  }
+});
+
+test('the percent trip holds on the speeds it was read on, Anchor Point among them: L-1 as widened by L-20', () => {
+  // the live ease matrix reads 2 of 22 Anchor Point speeds one trip off, and Anchor Point is no percent property
+  for (const x of [7.249999999999999, 12.999999999999998]) assert.equal(eqAeNumber(x * 0.01 * 100, x), true);
+  assert.equal(eqAeNumber(7.25 + 8.9e-16, 7.25), false, 'one ulp the trip does not explain');
 });

@@ -1,6 +1,5 @@
 // aeb ls <ir> [--contents] [--keys] [--comp id]: the command handler. The rows, the selector paths and the listing live in
 // src/motion/ls.ts (ARCHITECTURE.md section 4: the motion module's ls() owns the selector grammar); LsRow is the --json shape.
-import path from 'node:path';
 import type { AeirProject } from '../ir/index.ts';
 import { formatLs, lsRows, type LsOptions } from '../motion/ls.ts';
 import { type CommandContext, type CommandResult, flag, readJson, resolvePath, str } from './context.ts';
@@ -22,5 +21,6 @@ export function runLs(ctx: CommandContext): CommandResult {
     opts.comp = comp;
   }
   const layers = lsRows(doc, opts);
-  return { items: [], payload: { layers }, text: formatLs(doc, layers), reportDir: path.dirname(file) };
+  // read-only with no -o: it has no output folder, and the IR's folder may be a committed one
+  return { items: [], payload: { layers }, text: formatLs(doc, layers), reportDir: null };
 }
