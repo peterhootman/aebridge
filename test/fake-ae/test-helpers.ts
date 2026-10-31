@@ -1,16 +1,19 @@
 // Shared helpers for the fake AE's tests: snippets run in a fresh fake, golden snapshots, the call-log digest
 // the goldens store, and validators for RunJson and ExportDoc (the committed src/ir contract schemas).
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { Ajv } from 'ajv';
 import { createGenerator } from 'ts-json-schema-generator';
+import { buildAe } from '../../src/build/index.ts';
 import { FakeAe } from './host.ts';
+import { runBundle, type RunBundleResult } from './index.ts';
 import { realToVirtual } from './vfs.ts';
 import { validateContract } from '../../src/ir/validate.ts';
-import type { CallEntry, CallLog, FakeAeOptions } from './types.ts';
+import type { AeirProject, ExportDoc, Snapshot } from '../../src/ir/types.ts';
+import type { CallEntry, CallLog, FakeAeOptions, RunJsxOptions } from './types.ts';
 
 export const HERE = import.meta.dirname;
 export const REPO = path.resolve(HERE, '..', '..');
@@ -130,6 +133,36 @@ export function validatorFor(type: string, strict = true): ((v: unknown) => bool
   Object.defineProperty(fn, 'errors', { get: () => validate.errors });
   schemaCache.set(cacheKey, fn);
   return fn;
+}
+
+export interface BuiltRun {
+  run: RunBundleResult;
+  snapshot: Snapshot;
+  expected: ExportDoc;
+  dir: string;
+  cleanup: () => void;
+}
+
+/**
+ * buildAe into a temp folder, then runBundle: the bundle, its export and the two documents the exit harness reads. `patch`
+ * edits the bundle between the two, which is how a test breaks the runtime or the exporter on purpose.
+ */
+export function buildAndRun(doc: AeirProject, opts: { buildId?: string; run?: RunJsxOptions; patch?: (dir: string) => void } = {}): BuiltRun {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'aeb-built-run-'));
+  try {
+    const res = buildAe(doc, { out: path.join(tmp, 'handoff', 'run-01'), stateDir: path.join(tmp, '.aeb'), buildId: opts.buildId ?? '01JBFAKEAERUN0000000000000', aeTarget: '26.5' });
+    opts.patch?.(res.dir);
+    return {
+      run: runBundle(res.dir, { appVersion: '26.5', ...(opts.run ?? {}) }),
+      snapshot: JSON.parse(readFileSync(res.snapshot, 'utf8')) as Snapshot,
+      expected: JSON.parse(readFileSync(res.expected, 'utf8')) as ExportDoc,
+      dir: res.dir,
+      cleanup: () => rmSync(tmp, { recursive: true, force: true }),
+    };
+  } catch (e) {
+    rmSync(tmp, { recursive: true, force: true });
+    throw e;
+  }
 }
 
 /** Plain JSON copy (drops undefined, the way the goldens are stored). */

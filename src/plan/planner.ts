@@ -15,6 +15,13 @@
 // Stages (3.2): import may emit every kind; motion only precomp (from `isolate`), ctOff, helperBundle and groupOpacity;
 // build only ctOff, evaluated on the final IR by the CT rule of section 2.
 //
+// The motion stage (5.2 step 2, 7.2 guards): a faded guide handle, or a layer the API marked `isolate: 'auto'`, is promoted
+// to an isolation precomp, reason ISOLATE_AUTO. A container keeps its own transform (its keys stay on the same layer id) and
+// its children, keys included, are re-based into the nested comp. A bundle whose primary is keyed is lifted: see
+// isolateBundle. `isolate: false` opts a faded guide out, `isolate: 'precomp'` forces a bundle of one. A motion script
+// rewrites tracks, so a rule may have to act again on a target it already acted on: opacity written to a shape layer by a
+// re-run reaches the root group through a groupOpacity decision of a later pass (`params.pass`), and only that.
+//
 // Order of the import rules: no-paint skips (10.21), --flatten-plain-groups, `+` combines and the layer budget (10.7,
 // 10.18), `*` rasters and unbuildable paints (10.14, 10.12), frame paints and image-filled frames (10.7, 10.22), stroke
 // constructions (10.11), image crops (10.14), helper bundles, then per container scope from the deepest out: leaf opacity
@@ -35,6 +42,7 @@ import {
   descendants,
   figmaType,
   FRAME_LIKE,
+  hangsUnder,
   hasPaintItemsOf,
   helpersOf,
   isContainer,
@@ -43,6 +51,7 @@ import {
   isMask,
   isMatteRole,
   isRootHolder,
+  liftedFrame,
   locate,
   needsRaster,
   nodeName,
@@ -51,7 +60,7 @@ import {
   paintsOf,
   unpainted,
 } from './model.ts';
-import { clone, decisionId, derivedId, firstValue, opacityActive, staticTransform } from './util.ts';
+import { clone, decisionId, derivedId, firstValue, isKeyed, opacityActive, staticTransform, transformKeyed } from './util.ts';
 
 /** PlanOptions plus the import flags the planner reads (all optional; ImportOptions callers pass them through). */
 export interface PlannerOptions extends PlanOptions {
@@ -738,25 +747,54 @@ class Planner {
     for (const comp of this.comps()) {
       for (const layer of [...comp.layers]) {
         // a faded guide handle renders nothing faded (AE parenting never passes opacity on): isolate it as 7.2 asks
-        const fadedGuide = isGuide(layer) && opacityActive(layer.opacity);
+        const fadedGuide = isGuide(layer) && opacityActive(layer.opacity) && layer.isolate !== false;
         if (layer.isolate !== 'auto' && layer.isolate !== 'precomp' && !fadedGuide) continue;
         const loc = locate(this.W, layer.id);
         if (loc === null) continue;
         const cur = loc.layer;
-        if (cur.kind === 'precomp') continue;
-        if (isContainer(cur)) {
-          const members = containerMembers(loc.comp, cur.id);
-          const frame = containerFrame(this.W, loc.comp, cur, members);
-          const anchor = firstValue(cur.transform.anchor);
-          this.emit('precomp', cur.id, 'ISOLATE_AUTO', { size: frame.size, anchor: [anchor[0] - frame.offset[0], anchor[1] - frame.offset[1]], offset: frame.offset, ct: false, members });
-        } else {
-          const b = this.bundle(loc.comp, cur);
-          if (b.nonMatte.length === 0) continue;
-          const frame = bundleFrame(this.W, loc.comp, b.ids, cur);
-          this.emit('precomp', cur.id, 'ISOLATE_AUTO', { size: frame.size, anchor: [frame.size[0] / 2, frame.size[1] / 2], offset: frame.offset, ct: false, members: b.ids });
-        }
+        if (cur.kind === 'precomp') continue; // the CT rule answers for a precomp layer
+        if (isContainer(cur)) this.isolateContainer(loc.comp, cur);
+        else this.isolateBundle(loc.comp, cur);
       }
     }
+  }
+
+  /** A group handle: its transform and opacity stay on the same layer id, now a precomp layer; a guide that holds nothing stays. */
+  isolateContainer(comp: Comp, layer: Layer): void {
+    const members = containerMembers(comp, layer.id);
+    if (members.length === 0) return;
+    const frame = containerFrame(this.W, comp, layer, members, { dense: true });
+    const anchor = firstValue(layer.transform.anchor);
+    this.emit('precomp', layer.id, 'ISOLATE_AUTO', { size: frame.size, anchor: [anchor[0] - frame.offset[0], anchor[1] - frame.offset[1]], offset: frame.offset, ct: false, members });
+  }
+
+  /**
+   * A primary and its helpers. The bundle promotes when it is several visible layers, when `isolate('precomp')` asks, and
+   * when a keyed primary would leave a matte beside it behind (7.2: the matte would stay fixed while the image turns).
+   * Position or anchor keys alone on a primary with a crop matte are not that: it pans under its crop, which is what a crop
+   * matte is for (10.14), so they promote nothing and stay on the primary if something else promotes the bundle.
+   *
+   * Keyed in any other way the bundle is lifted: the precomp layer takes the primary's whole transform, so the mattes turn
+   * with it, a helper cannot be left behind, nothing in the comp clips however far the bundle travels, and the values stay
+   * the ones the script wrote, on the layer `sel()` finds in this comp. The nested comp is then the primary's local space.
+   * Two things keep a bundle unlifted, its keys on the primary: a non-matte helper beside the primary (a second image fill),
+   * which never followed it, and a matte with keys of its own, whose motion is the script's and has no rest pose to take.
+   */
+  isolateBundle(comp: Comp, layer: Layer): void {
+    if (layer.kind === 'null') return;
+    const b = this.bundle(comp, layer);
+    const beside = helpersOf(comp, layer.id).filter((h) => isMatteRole(h) && !hangsUnder(comp, h, layer.id));
+    const t = layer.transform;
+    const pans = beside.some((m) => m.role === 'crop') && !isKeyed(t.scale) && !isKeyed(t.rotation);
+    const leftBehind = beside.length > 0 && transformKeyed(layer) && !pans;
+    if (layer.isolate !== 'precomp' && b.nonMatte.length === 0 && !leftBehind) return;
+    const lift = transformKeyed(layer) && !pans && b.nonMatte.every((h) => hangsUnder(comp, h, layer.id)) && !beside.some((m) => transformKeyed(m));
+    const ids = [...new Set([...b.ids, ...descendants(comp, layer.id).filter((l) => l.role !== 'bgblur').map((l) => l.id)])];
+    const frame = lift ? liftedFrame(this.W, comp, layer, ids) : bundleFrame(this.W, comp, ids, layer, { dense: true });
+    const pivot = lift ? firstValue(t.anchor) : staticTransform(layer).position;
+    const params: ParamsOf<'precomp'> = { size: frame.size, anchor: [pivot[0] - frame.offset[0], pivot[1] - frame.offset[1]], offset: frame.offset, ct: false, members: b.ids };
+    if (lift) params.lift = true;
+    this.emit('precomp', layer.id, 'ISOLATE_AUTO', params);
   }
 
   planGroupOpacityLeaves(): void {
@@ -765,7 +803,11 @@ class Planner {
         if (layer.kind !== 'shape' || layer.role !== 'content' || isContainer(layer) || layer.helperOf !== undefined) continue;
         if (!opacityActive(layer.opacity)) continue;
         if (this.bundle(comp, layer).nonMatte.length > 0 || shadowsOwnFill(layer)) continue;
-        this.emit('groupOpacity', layer.id, 'GROUP_OPACITY_INLINE', { value: firstValue(layer.opacity) });
+        const params: ParamsOf<'groupOpacity'> = { value: firstValue(layer.opacity) };
+        // a re-run writes /opacity again (P2-28), and the same value would be the id already in doc.plan
+        const earlier = this.W.plan.filter((d) => d.kind === 'groupOpacity' && d.target === layer.id).length;
+        if (earlier > 0) params.pass = earlier + 1;
+        this.emit('groupOpacity', layer.id, 'GROUP_OPACITY_INLINE', params);
       }
     }
   }
@@ -776,7 +818,7 @@ class Planner {
     for (const comp of this.W.comps) {
       for (const layer of [...comp.layers]) {
         if (layer.kind !== 'precomp' || layer.ae.collapse !== true) continue;
-        const reason = ctViolation(this.W, comp, layer);
+        const reason = ctViolation(this.W, comp, layer) ?? (layer.isolate === 'precomp' ? 'isolate' : null);
         if (reason !== null) this.emit('ctOff', layer.id, 'CT_FORCED_OFF', { reason });
       }
     }

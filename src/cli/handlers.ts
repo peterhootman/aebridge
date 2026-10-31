@@ -11,6 +11,7 @@ import { extractorPresent, runFigmaFetch, runFigmaLedger, runFigmaMcp } from './
 import { runFontsDoctor } from './fonts.ts';
 import { runImportFigma, runImportLottie, runImportPng, runImportSvg } from './import.ts';
 import { runLs } from './ls.ts';
+import { runMotionRun, runMotionUnbake, runMotionVerify } from './motion.ts';
 import { CLI_CODES, CliError } from './report.ts';
 import { runPreview, runRender, runVerify } from './render.ts';
 import { runValidate } from './validate.ts';
@@ -47,10 +48,11 @@ export const REGISTRY: Readonly<Record<string, Registration>> = {
   'import png': ready(runImportPng, 'available (one footage layer plus the reference plate, through src/svg importSvg)'),
   'fonts doctor': ready(runFontsDoctor, 'available (src/fonts doctor)'),
   validate: ready(runValidate),
-  ls: ready(runLs, 'available (the CLI listing; motion.ls takes over the selector grammar in Phase 2)'),
-  'motion run': missing('runScript (src/motion)', 'Phase 2'),
-  'motion unbake': missing('unbake (src/motion)', 'Phase 2'),
-  render: ready(runRender, 'available (src/lottie project, src/render renderFrames, sheet, gif, mp4 and compare; --tint-substituted is not implemented and says so)'),
+  ls: ready(runLs, 'available (src/motion ls: selector paths, contents indexes and keyed tracks)'),
+  'motion run': ready(runMotionRun, 'available (src/motion runScript; a .ts script needs Node 22.13, a .js one does not)'),
+  'motion unbake': ready(runMotionUnbake, 'available (src/motion unbake)'),
+  'motion verify': ready(runMotionVerify, 'available (src/motion checkEases over the export a run of aeb-export.jsx left)'),
+  render: ready(runRender, 'available (src/lottie project, src/render renderFrames on skottie-native, canvaskit or the browser, sheet, gif, mp4 and compare; --tint-substituted is not implemented and says so)'),
   preview: ready(runPreview, 'available (src/render previewHtml and serve)'),
   verify: ready(runVerify, 'available (src/render compare against a Figma PNG or AE evidence frames)'),
   'build ae': ready(runBuildAe, 'available (src/build buildAe; --update, --keyed, --single-file and --allow-raw are not supported yet)'),

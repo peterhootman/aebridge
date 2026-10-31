@@ -1,7 +1,8 @@
 // Backend probes for docs/fidelity.json: one small Lottie animation per feature, rendered on a backend, and a pixel test
-// that says whether the backend showed the feature. `src/lottie/probes.test.ts` runs them on CanvasKit and fails when a
-// `measured` canvaskit cell of docs/fidelity.json disagrees, so the table cannot drift from the engine. The render owner
-// can run the same probes on skottie-native and the browser backend through `runProbes(render)`.
+// that says whether the backend showed the feature. `src/lottie/probes.test.ts` runs them on CanvasKit and
+// `test/backends/probes.test.ts` on skottie-native and the browser, and each fails when a `measured` cell of
+// docs/fidelity.json disagrees, so the table cannot drift from the engines. A probe compares a backend with what Lottie
+// asks for. For text animators nobody has compared that with After Effects yet: probe p16 f is written and not run.
 import type { Char } from './types.ts';
 
 type Rec = Record<string, unknown>;
@@ -91,6 +92,47 @@ function inkBox(f: Frame): { n: number; minX: number; minY: number; maxX: number
   return { n, minX, minY, maxX, maxY };
 }
 
+/** The columns where ink starts, left to right (a gap of at least one blank column splits two runs). */
+function inkStarts(f: Frame): number[] {
+  const out: number[] = [];
+  let inRun = false;
+  for (let x = 0; x < f.width; x++) {
+    let ink = false;
+    for (let y = 0; y < f.height && !ink; y++) ink = (f.px(x, y)[3] as number) > 128;
+    if (ink && !inRun) out.push(x);
+    inRun = ink;
+  }
+  return out;
+}
+/** The top ink row of each column run. */
+function runTops(f: Frame): number[] {
+  const out: number[] = [];
+  let top = Infinity;
+  let inRun = false;
+  for (let x = 0; x < f.width; x++) {
+    let first = Infinity;
+    for (let y = 0; y < f.height && first === Infinity; y++) if ((f.px(x, y)[3] as number) > 128) first = y;
+    if (first !== Infinity) {
+      top = Math.min(top, first);
+      inRun = true;
+    } else if (inRun) {
+      out.push(top);
+      top = Infinity;
+      inRun = false;
+    }
+  }
+  if (inRun) out.push(top);
+  return out;
+}
+const selector = (o: Rec = {}): Rec => ({ t: 0, xe: sp(0), ne: sp(0), a: sp(100), b: 1, rn: 0, sh: 1, r: 1, sm: sp(100), s: sp(0), e: sp(100), o: sp(0), ...o });
+/** The probe text 'HIHI' at 30 px with one animator; baseline at y 120, x starting at 10. */
+function animated(ctx: ProbeContext, a: Rec, sel: Rec = {}, doc: Rec = {}): Rec {
+  return textAnim(ctx, [textLayer({ s: 30, t: 'HIHI', lh: 36, ...doc }, [{ nm: 'probe', s: selector(sel), a }], { ks: T([10, 120]) })]);
+}
+function plain(ctx: ProbeContext, doc: Rec = {}): Rec {
+  return textAnim(ctx, [textLayer({ s: 30, t: 'HIHI', lh: 36, ...doc }, [], { ks: T([10, 120]) })]);
+}
+
 export const PROBES: Probe[] = [
   {
     // p05 case A: Group (opacity 50) > [Group red, Group blue] over white; atomic compositing gives 255,127,127 in the
@@ -115,7 +157,11 @@ export const PROBES: Probe[] = [
       const f = await render(anim([layer(shapes)]), {}, 0);
       const only = f.px(40, 100), both = f.px(100, 100);
       const ok = (only[3] as number) < 10 && (both[3] as number) > 245;
-      return { detect: this.detect, level: ok ? 'yes' : 'no', observed: `outside overlap ${fmt(only)}, overlap ${fmt(both)}` };
+      // Subtract: the first listed path is the base, the rule AE is taken to follow (likely, P13)
+      const g = await render(anim([layer([group([rc(20, 50, 100, 100), rc(80, 50, 100, 100), { ty: 'mm', mm: 3 }, fill(RED)])])]), {}, 0);
+      const base = g.px(40, 100), cut = g.px(100, 100), other = g.px(160, 100);
+      const firstIsBase = (base[3] as number) > 245 && (cut[3] as number) < 10 && (other[3] as number) < 10;
+      return { detect: this.detect, level: ok && firstIsBase ? 'yes' : 'no', observed: `intersect: outside ${fmt(only)}, overlap ${fmt(both)}; subtract: first path ${fmt(base)}, overlap ${fmt(cut)}, second ${fmt(other)}` };
     },
   },
   {
@@ -185,7 +231,8 @@ export const PROBES: Probe[] = [
       const f = await render(anim([layer([rectGroup(50, 50, 80, 80, RED)], { ef: [ef] })]), {}, 0);
       const p = f.px(145, 145); // inside the shadow (offset 21.2 px down and right), outside the shape
       const ok = near(p, [0, 0, 255, 255], 20);
-      return { detect: this.detect, level: ok ? 'yes' : 'no', observed: `shadow pixel ${fmt(p)}` };
+      // drawn where AE draws it; softness follows the engine's own law, softer than AE's (the Calibration frame, section 8)
+      return { detect: this.detect, level: ok ? 'partial' : 'no', observed: `shadow pixel ${fmt(p)}` };
     },
   },
   {
@@ -415,7 +462,8 @@ export const PROBES: Probe[] = [
       const make = (): Rec => anim([textLayer({ f: 'Native-Regular' })], { fonts: { list: [{ fName: 'Native-Regular', fFamily: ctx.font?.family, fStyle: 'Regular', fWeight: '400', ascent: 75, origin: 0 }] } });
       const without = inkBox(await render(make(), {}, 0));
       const withBytes = inkBox(await render(make(), { 'Native-Regular': ctx.font.bytes }, 0));
-      const level = without.n > 200 ? 'yes' : withBytes.n > 200 ? 'partial' : 'no';
+      // ink without the bytes is a system or CSS lookup, which substitutes silently; either way this is not the projection's text
+      const level = without.n > 200 || withBytes.n > 200 ? 'partial' : 'no';
       return { detect: this.detect, level, observed: `ink ${without.n} px without the face in the asset map, ${withBytes.n} px with it` };
     },
   },
@@ -452,6 +500,198 @@ export const PROBES: Probe[] = [
       let blue = 0;
       for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) if (near(f.px(x, y), [0, 0, 255, 255], 30)) blue++;
       return { detect: this.detect, level: blue > 50 ? 'yes' : 'no', observed: `${blue} stroke-coloured px` };
+    },
+  },
+  {
+    // Shape items the IR has no kind for: a pucker pulls the rectangle past its box, a zig zag roughens it, a twist turns it.
+    // An item no engine knows is skipped and the rest of the group draws (the R1 question on unknown keys).
+    detect: 'shape:unknown',
+    async run(render) {
+      reset();
+      const box = async (item: Rec): Promise<ReturnType<typeof inkBox>> => inkBox(await render(anim([layer([group([rc(50, 50, 100, 100), item, fill(RED)])])]), {}, 0));
+      const names: [string, Rec][] = [['twist', { ty: 'tw', a: sp(90), c: sp([100, 100]) }], ['pucker', { ty: 'pb', a: sp(50) }], ['zig zag', { ty: 'zz', r: sp(4), s: sp(20), pt: sp(1) }]];
+      const drawn: string[] = [];
+      for (const [name, item] of names) if ((await box(item)).minX !== 50) drawn.push(name);
+      const unknown = await box({ ty: 'qq' });
+      const kept = unknown.n > 9000;
+      const level = !kept ? 'no' : drawn.length === names.length ? 'yes' : drawn.length > 0 ? 'partial' : 'no';
+      return { detect: this.detect, level, observed: `applied: ${drawn.join(', ') || 'none'}; an unknown ty leaves ${unknown.n} px of the group` };
+    },
+  },
+  {
+    // A Scale whose x and y ease differently: x moves little by frame 15, y almost all the way. Lottie asks for 75 x 124 of
+    // a 50 px square at this frame; a backend reading one ease for both draws the same fraction of each.
+    detect: 'ease:per-dimension',
+    async run(render) {
+      reset();
+      const s = { a: 1, k: [{ t: 0, s: [100, 100, 100], o: { x: [0.9, 0.1], y: [0, 0.9] }, i: { x: [0.9, 0.1], y: [0.1, 1] } }, { t: 30, s: [200, 200, 100] }] };
+      const f = await render(anim([layer([rectGroup(0, 0, 50, 50, RED)], { ks: T([0, 0], { s }), op: 30 })], { op: 30 }), {}, 15);
+      const box = inkBox(f);
+      const w = box.maxX + 1;
+      const h = box.maxY + 1;
+      return { detect: this.detect, level: h > w + 20 ? 'yes' : 'partial', observed: `${w} x ${h} px at frame 15; lottie-web semantics give 51 x 99, one ease read for both axes a square` };
+    },
+  },
+  {
+    // Skottie in CanvasKit 0.42 ignores tr (measured); src/render/backends/canvaskit.ts rewrites it as a tracking animator
+    // and the probe test renders through that rewrite.
+    detect: 'text:doc-tracking',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
+      const base = inkStarts(await render(plain(ctx), {}, 0));
+      const tr = inkStarts(await render(plain(ctx, { tr: 500 }), {}, 0));
+      const moved = (tr[1] ?? 0) - (base[1] ?? 0);
+      return { detect: this.detect, level: Math.abs(moved - 15) <= 2 ? 'yes' : 'no', observed: `tr 500 at 30 px moved the second glyph ${moved} px (expected 15)` };
+    },
+  },
+  {
+    detect: 'text:animator-position',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
+      const base = inkBox(await render(plain(ctx), {}, 0));
+      const got = inkBox(await render(animated(ctx, { p: sp([30, -20, 0]) }), {}, 0));
+      const ok = Math.abs(got.minX - base.minX - 30) <= 1 && Math.abs(got.minY - base.minY + 20) <= 1;
+      return { detect: this.detect, level: ok ? 'yes' : 'no', observed: `ink moved ${got.minX - base.minX}, ${got.minY - base.minY} px for an offset of 30, -20` };
+    },
+  },
+  {
+    detect: 'text:animator-scale',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
+      const base = inkBox(await render(plain(ctx), {}, 0));
+      const got = inkBox(await render(animated(ctx, { s: sp([200, 200, 100]) }), {}, 0));
+      const h0 = base.maxY - base.minY + 1;
+      const h1 = got.maxY - got.minY + 1;
+      return { detect: this.detect, level: Math.abs(h1 - 2 * h0) <= 2 ? 'yes' : 'no', observed: `ink height ${h0} became ${h1} at 200 percent` };
+    },
+  },
+  {
+    detect: 'text:animator-rotation',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
+      const base = inkBox(await render(plain(ctx), {}, 0));
+      const got = inkBox(await render(animated(ctx, { r: sp(90) }), {}, 0));
+      const h0 = base.maxY - base.minY + 1;
+      const h1 = got.maxY - got.minY + 1;
+      return { detect: this.detect, level: h1 < h0 ? 'yes' : 'no', observed: `each glyph turned 90 degrees: ink height ${h0} became ${h1}` };
+    },
+  },
+  {
+    detect: 'text:animator-tracking',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
+      const base = inkStarts(await render(plain(ctx), {}, 0));
+      const got = inkStarts(await render(animated(ctx, { t: sp(20) }), {}, 0));
+      const moved = (got[1] ?? 0) - (base[1] ?? 0);
+      const third = (got[2] ?? 0) - (base[2] ?? 0);
+      return { detect: this.detect, level: Math.abs(moved - 20) <= 1 && Math.abs(third - 40) <= 1 ? 'yes' : 'no', observed: `tracking 20 over the whole text: second glyph +${moved}, third +${third} px` };
+    },
+  },
+  {
+    detect: 'text:animator-fill',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
+      const f = await render(animated(ctx, { fc: sp([1, 0, 0, 1]) }), {}, 0);
+      let red = 0;
+      for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) if (near(f.px(x, y), [255, 0, 0, 255], 30)) red++;
+      return { detect: this.detect, level: red > 50 ? 'yes' : 'no', observed: `${red} px in the animator's colour` };
+    },
+  },
+  {
+    detect: 'text:animator-stroke-width',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
+      const doc = { sc: [0, 0, 1], sw: 0.001, of: true };
+      const f = await render(animated(ctx, { sw: sp(6) }, {}, doc), {}, 0);
+      let blue = 0;
+      for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) if (near(f.px(x, y), [0, 0, 255, 255], 30)) blue++;
+      return { detect: this.detect, level: blue > 50 ? 'yes' : 'no', observed: `${blue} stroke-coloured px` };
+    },
+  },
+  {
+    detect: 'text:animator-line-spacing',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
+      const base = inkBox(await render(plain(ctx, { t: 'HI\rHI' }), {}, 0));
+      const got = inkBox(await render(animated(ctx, { ls: sp(30) }, {}, { t: 'HI\rHI' }), {}, 0));
+      return { detect: this.detect, level: got.maxY - got.minY !== base.maxY - base.minY ? 'yes' : 'no', observed: `two lines span ${base.maxY - base.minY} px, ${got.maxY - got.minY} px with line spacing 30` };
+    },
+  },
+  {
+    // AE's Before & After tracking is not measured. Over the whole text every engine agrees; at the end of a partial range
+    // Skottie keeps half a step more than lottie-web.
+    detect: 'text:range-tracking',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
+      const base = inkStarts(await render(plain(ctx), {}, 0));
+      const got = inkStarts(await render(animated(ctx, { t: sp(20) }, { e: sp(50) }), {}, 0));
+      const third = (got[2] ?? 0) - (base[2] ?? 0);
+      return { detect: this.detect, level: third > 0 ? 'partial' : 'no', observed: `tracking 20 on the first two of four glyphs: third glyph +${third} px` };
+    },
+  },
+  {
+    // A selection of one half gives the target at half strength. AE reads that as a linear mix (75 % of 50 at the third
+    // glyph here, alpha 191); lottie-web multiplies the target by the strength first (alpha 159).
+    detect: 'text:range-opacity',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
+      const f = await render(animated(ctx, { o: sp(50) }, { e: sp(62.5) }), {}, 0);
+      const starts = inkStarts(await render(plain(ctx), {}, 0));
+      let best = 0;
+      const x0 = (starts[2] ?? 0) + 1;
+      for (let x = x0; x < x0 + 3; x++) for (let y = 95; y < 118; y++) best = Math.max(best, f.px(x, y)[3] as number);
+      return { detect: this.detect, level: Math.abs(best - 191) <= 6 ? 'yes' : 'partial', observed: `the half-selected glyph has alpha ${best}; a linear mix is 191` };
+    },
+  },
+  {
+    detect: 'text:selector-ramp',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
+      const tops = runTops(await render(animated(ctx, { p: sp([0, -32, 0]) }, { sh: 2 }), {}, 0));
+      const ok = tops.length === 4 && tops.every((t, i) => i === 0 || t < (tops[i - 1] as number));
+      return { detect: this.detect, level: ok ? 'yes' : 'no', observed: `glyph tops ${tops.join(', ')} under a ramp up` };
+    },
+  },
+  {
+    // Round and Smooth: both engines draw the curve; they disagree by up to 2 px at an amplitude of 32, and AE is not measured.
+    detect: 'text:selector-round',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
+      const tops = runTops(await render(animated(ctx, { p: sp([0, -32, 0]) }, { sh: 5 }), {}, 0));
+      const ok = tops.length === 4 && (tops[1] as number) < (tops[0] as number) && (tops[2] as number) < (tops[3] as number);
+      return { detect: this.detect, level: ok ? 'partial' : 'no', observed: `glyph tops ${tops.join(', ')} under a round selector` };
+    },
+  },
+  {
+    detect: 'text:selector-index',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
+      const tops = runTops(await render(animated(ctx, { p: sp([0, -20, 0]) }, { r: 2, s: sp(0), e: sp(2) }), {}, 0));
+      const ok = tops.length === 4 && Math.abs((tops[2] as number) - (tops[0] as number) - 20) <= 1 && Math.abs((tops[3] as number) - (tops[1] as number) - 20) <= 1;
+      return { detect: this.detect, level: ok ? 'yes' : 'no', observed: `glyph tops ${tops.join(', ')} with Index units 0 to 2` };
+    },
+  },
+  {
+    detect: 'text:selector-based-on',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.some((c) => c.ch === ' ')) return { detect: this.detect, level: 'no', observed: 'no space glyph' };
+      const tops = runTops(await render(animated(ctx, { p: sp([0, -20, 0]) }, { b: 3, e: sp(50) }, { t: 'HI HI' }), {}, 0));
+      const ok = tops.length === 4 && Math.abs((tops[0] as number) - (tops[1] as number)) <= 1 && Math.abs((tops[2] as number) - (tops[3] as number)) <= 1 && Math.abs((tops[2] as number) - (tops[0] as number) - 20) <= 1;
+      return { detect: this.detect, level: ok ? 'yes' : 'no', observed: `glyph tops ${tops.join(', ')} based on words, first of two words selected` };
     },
   },
 ];

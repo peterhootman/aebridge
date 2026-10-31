@@ -26,9 +26,19 @@
 //   never ship in a bundle and presets are regenerated from the stops and listed in `presets`.
 // - markers: AE holds one marker per time, so an IR marker on the frame of another (the emitter's frame-0 `aeb` marker
 //   included) would overwrite it; such a marker moves to the next free frame and opts.notes gets MARKER_MOVED.
+// Phase 2 additions (docs/dev-notes/phase2-contracts.md):
+// - the file key and version of a motion document come from the source it was run on, through SourceInfo.from (P2-22);
+// - a spring-baked track adds a layer marker naming its parameters at baked.from (5.2 step 5, P2-23), read from `authored`
+//   here because strip() removes it; the marker is derived, never stored in the IR, and Phase 3's readExport drops it;
+// - a time remap on a nested comp at another frame rate: the IR holds frames of the nested comp (7.6), the runtime and
+//   leaves.ts divide by the rate of the comp the layer sits in, so values and speeds are rescaled here and both read
+//   seconds of the nested comp;
+// - a motion script's path (meta.source and createdBy): an absolute one is reduced to its base name, since the chunks
+//   travel to another machine and a bundle carries no builder path (6.1, as for FontRef.resolved.file above).
 import { createHash } from 'node:crypto';
-import type { AeirProject, Asset, BezierPath, BuildDoc, Comp, FontRef, GradientStops, Layer, Mask, Marker, Origin, ReportItem, ShapeItem } from '../ir/types.ts';
+import type { AeirProject, Asset, Authored, BakeInfo, BezierPath, BuildDoc, Comp, FontRef, GradientStops, Layer, Mask, Marker, Origin, ReportItem, ShapeItem, SourceInfo } from '../ir/types.ts';
 import { isFigId, toToken } from '../ir/index.ts';
+import { walkTracks } from '../shared/compile.ts';
 import { presetSha, type PaintKind } from './ffx.ts';
 import { assetExt, slugFromSha } from './slug.ts';
 
@@ -64,6 +74,8 @@ export interface PathRef {
 }
 
 const TOKEN_LINE = /^aeb:(fig|cl|ae|svg|lt):/;
+/** Markers the pipeline writes itself: moving one off an occupied frame is expected, a human's is not. */
+const OWN_MARKER = /^(needs-human:|spring k=)/;
 /** The evidence channel's item-name form (src/ae/rifx.ts CHANNEL_RE). */
 const CHANNEL_NAME = /^(AEB|PROBE):[A-Za-z0-9_.-]+:(\d{3,}|END):/;
 
@@ -97,6 +109,61 @@ function figmaOf(o: { origin?: Origin }): NonNullable<Origin['figma']> | undefin
   return o.origin?.figma;
 }
 
+/** The Figma source of a document, following the `from` link a motion pass leaves (P2-22); null when there is none. */
+export function figmaSource(source: SourceInfo): Extract<SourceInfo, { kind: 'figma' }> | null {
+  let s: SourceInfo | undefined = source;
+  while (s) {
+    if (s.kind === 'figma') return s;
+    s = s.kind === 'motion' ? s.from : undefined;
+  }
+  return null;
+}
+
+/**
+ * The layer markers that name a baked spring's parameters (5.2 step 5, P2-23): one at baked.from per distinct spring.
+ * Separated Position shares `authored` and `baked` across its two axes, so the axes give one marker. A track unbaked by
+ * `aeb motion unbake` keeps `authored` without `baked` and has no dense keys to explain, so it gives none.
+ */
+export function springMarkers(layer: Layer): Marker[] {
+  const out: Marker[] = [];
+  const seen = new Set<string>();
+  walkTracks(layer, (track) => {
+    const { authored, baked } = track as unknown as { authored?: Authored; baked?: BakeInfo };
+    if (!baked) return;
+    // two springs on one track: `authored` is the first run's, and baked.source.runs holds every run with its own
+    const runs = (baked.source?.runs ?? []).map((r) => ({ from: r.from, spring: r.authored }));
+    if (runs.length === 0) runs.push({ from: baked.from, spring: authored });
+    for (const { from, spring } of runs) {
+      if (spring?.kind !== 'spring') continue;
+      const comment = `spring k=${spring.stiffness} c=${spring.damping} m=${spring.mass} v=${spring.velocity} settle=${spring.settleFrame}`;
+      const key = `${from} ${comment}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ t: from, comment });
+    }
+  });
+  return out.sort((a, b) => a.t - b.t);
+}
+
+// Rescale one precomp layer's time remap from frames of its nested comp to frames of the comp it sits in: 45-layer
+// writeTimeRemap and leaves.ts valueScale divide by the host rate, so they stay as they are or this scales twice.
+function remapToHostFrames(layer: Layer, hostFps: number, fpsOf: ReadonlyMap<string, number>): void {
+  if (layer.kind !== 'precomp' || !layer.timeRemap) return;
+  const nested = fpsOf.get(layer.comp);
+  if (!nested || nested === hostFps) return;
+  const f = hostFps / nested;
+  const remap = layer.timeRemap;
+  if ('k' in remap) {
+    remap.k *= f;
+    return;
+  }
+  for (const key of remap.keys) {
+    key.v *= f;
+    if (!key.ae) continue;
+    for (const e of [...key.ae.easeIn, ...key.ae.easeOut]) e.speed *= f;
+  }
+}
+
 /** The layer comment as emitted: the identity token, then the human's lines (a stale token line is dropped). */
 export function commentWithToken(id: string, comment: string | undefined): string {
   const lines = (comment ?? '').split(/\r\n|\r|\n/);
@@ -122,6 +189,7 @@ function strip(root: unknown, allowExpressions: boolean): void {
     if (Array.isArray(o['keys'])) {
       delete o['authored'];
       delete o['baked'];
+      delete o['unbaked'];
       for (const k of o['keys'] as unknown[]) {
         if (!k || typeof k !== 'object') continue;
         const key = k as Record<string, unknown>;
@@ -233,6 +301,20 @@ function baseName(file: string): string {
   return parts[parts.length - 1] ?? '';
 }
 
+// an absolute path on either platform: a relative one names the project, not the builder's machine
+const ABSOLUTE_PATH = /^([\\/]|[A-Za-z]:[\\/])/;
+
+function portableScript(script: string): string {
+  return ABSOLUTE_PATH.test(script) ? baseName(script) : script;
+}
+
+function portableSource(source: SourceInfo): SourceInfo {
+  if (source.kind !== 'motion') return source;
+  const out: SourceInfo = { ...source, script: portableScript(source.script) };
+  if (source.from) out.from = portableSource(source.from);
+  return out;
+}
+
 function portableFont(f: FontRef): FontRef {
   if (!f.resolved) return f;
   return { ...f, resolved: { ...f.resolved, file: baseName(f.resolved.file) } };
@@ -243,9 +325,9 @@ export function toBuildDoc(doc: AeirProject, opts: ToBuildDocOptions = {}): Buil
   const src = structuredClone(doc);
   const buildId = opts.buildId ?? src.meta.buildId ?? '';
   const allowExpressions = opts.allowExpressions === true;
-  const source = src.meta.source;
-  const docFileKey = source.kind === 'figma' ? source.fileKey : '';
-  const docVersion = source.kind === 'figma' ? source.version : '';
+  const source = figmaSource(src.meta.source);
+  const docFileKey = source?.fileKey ?? '';
+  const docVersion = source?.version ?? '';
   const defs: Record<string, BezierPath> = {};
   const presets = new Map<string, { sha: string; file: string; kind: PaintKind }>();
 
@@ -262,6 +344,7 @@ export function toBuildDoc(doc: AeirProject, opts: ToBuildDocOptions = {}): Buil
   for (const c of src.comps) c.name = neutral('comp', c.id, c.name);
   for (const f of src.footage) f.name = neutral('footage', f.id, f.name);
   for (const f of src.folders) f.name = neutral('folder', f.id, f.name);
+  const fpsOf = new Map(src.comps.map((c) => [c.id, c.fps]));
   const comps: Comp[] = compBuildOrder(src.comps).map((comp) => {
     const fig = figmaOf(comp);
     const compMarker: Marker = {
@@ -273,7 +356,10 @@ export function toBuildDoc(doc: AeirProject, opts: ToBuildDocOptions = {}): Buil
     const placed = placeMarkers(compMarker, stripMarkers(comp.markers));
     comp.markers = placed.list;
     if (notes) for (const mv of placed.moved) notes.push(markerNote(`comp "${comp.name}"`, comp.id, mv));
-    for (const layer of comp.layers) emitLayer(layer, docFileKey, defs, presets, notes);
+    for (const layer of comp.layers) {
+      emitLayer(layer, docFileKey, defs, presets, notes);
+      remapToHostFrames(layer, comp.fps, fpsOf);
+    }
     return comp;
   });
 
@@ -281,7 +367,7 @@ export function toBuildDoc(doc: AeirProject, opts: ToBuildDocOptions = {}): Buil
     .filter((a) => a.kind === 'image')
     .map((a) => ({ ...a, path: 'assets/' + slugFromSha(a.sha256, assetExt(a.mime, a.path)) }));
 
-  const meta = { ...src.meta, buildId };
+  const meta = { ...src.meta, source: portableSource(src.meta.source), buildId };
   const out: BuildDoc = {
     aeir: 1,
     buildId,
@@ -319,8 +405,9 @@ export function cropMask(layer: Layer): Mask | null {
 }
 
 function markerNote(what: string, at: string, mv: { from: number; to: number; comment: string }): ReportItem {
-  // the importer writes its own frame-0 notes (needs-human:); moving those is expected, a human's or the motion API's is not
-  const own = /^needs-human:/.test(mv.comment);
+  // the importer's frame-0 notes (needs-human:) and the emitter's spring markers land on frame 0 by construction; moving
+  // those is expected, a human's or the motion API's is not
+  const own = OWN_MARKER.test(mv.comment);
   return {
     level: own ? 'info' : 'warn',
     code: 'MARKER_MOVED',
@@ -334,6 +421,7 @@ function markerNote(what: string, at: string, mv: { from: number; to: number; co
 function emitLayer(layer: Layer, docFileKey: string, defs: Record<string, BezierPath>, presets: Map<string, { sha: string; file: string; kind: PaintKind }>, notes?: ReportItem[]): void {
   const fig = figmaOf(layer);
   layer.ae.comment = commentWithToken(layer.id, layer.ae.comment);
+  if (layer.createdBy?.script !== undefined) layer.createdBy.script = portableScript(layer.createdBy.script);
   const layerMarker: Marker = {
     t: 0,
     comment: 'aeb',
@@ -344,7 +432,11 @@ function emitLayer(layer: Layer, docFileKey: string, defs: Record<string, Bezier
     },
     protected: true,
   };
-  const placed = placeMarkers(layerMarker, stripMarkers(layer.markers));
+  // springMarkers goes after the IR's own markers, so a spring marker moves rather than a human's; a marker that already
+  // says the same thing (a document that skipped readExport) stands in for it
+  const irMarkers = stripMarkers(layer.markers);
+  const springs = springMarkers(layer).filter((s) => !irMarkers.some((m) => m.comment === s.comment));
+  const placed = placeMarkers(layerMarker, [...irMarkers, ...springs]);
   layer.markers = placed.list;
   if (notes) for (const mv of placed.moved) notes.push(markerNote(`layer "${layer.name}"`, layer.id, mv));
   const crop = cropMask(layer);

@@ -9,7 +9,7 @@ import type { AeirProject, ReportItem } from '../ir/index.ts';
 import { applyPlan, planIsolation } from '../plan/index.ts';
 import { type CommandContext, type CommandResult, flag, readJson, resolvePath, str } from './context.ts';
 import { CLI_CODES, CliError, item } from './report.ts';
-import { assetRootFor } from './files.ts';
+import { assetRootFor, frameList } from './files.ts';
 import { display } from './paths.ts';
 
 /** handoff/<name>-<nn> with nn the next free two-digit number under <cwd>/handoff. */
@@ -60,6 +60,14 @@ export function buildOptions(ctx: CommandContext, doc: AeirProject): BuildOption
   if (scope !== undefined) opts.exportScope = scope;
   const exportChannel = oneOf(ctx, 'export-channel', ['file', 'folders', 'pages'] as const);
   if (exportChannel !== undefined) opts.exportChannel = exportChannel;
+  const frames = str(ctx, 'frames');
+  if (frames !== undefined) {
+    opts.frames = frameList(frames);
+    // saveFrameToPng past the end of the comp saves nothing useful, and a run is expensive to find that out in
+    const total = doc.comps[0]?.durationFrames;
+    const past = opts.frames.filter((f) => total !== undefined && f >= total);
+    if (past.length > 0) throw new CliError(CLI_CODES.usage, `--frames: ${past.join(', ')} past the last frame ${(total as number) - 1} of comp ${doc.comps[0]?.name}`);
+  }
   if (flag(ctx, 'rollback')) opts.rollback = true;
   if (flag(ctx, 'stop-on-error')) opts.stopOnError = true;
   if (flag(ctx, 'assume-defaults')) opts.assumeDefaults = true;

@@ -76,7 +76,8 @@ export function opacityActive(a: Animated<number>): boolean {
 
 /**
  * Maps every value of a track. `speedScale` is the factor the value change applies to AE speeds: 1 for a translation (the
- * speeds and spatial tangents of an `ae` block are unchanged), k for a multiplication by k. Spatial tangents are kept.
+ * speeds and spatial tangents of an `ae` block are unchanged), k for a multiplication by k. Spatial tangents are kept. A
+ * spring's authored from and to are values of the same track, so they map with it: `aeb motion unbake` restores them.
  */
 export function mapAnimated<T>(a: Animated<T>, fn: (v: T) => T, speedScale = 1): Animated<T> {
   if (!isKeyed(a)) {
@@ -90,6 +91,11 @@ export function mapAnimated<T>(a: Animated<T>, fn: (v: T) => T, speedScale = 1):
     if (key.ae !== undefined && speedScale !== 1) next.ae = scaleAeSpeeds(key.ae, speedScale);
     return next;
   });
+  if (out.authored?.kind === 'spring') {
+    const authored = out.authored;
+    if (authored.from !== undefined && authored.from !== null) authored.from = fn(authored.from as T);
+    if (authored.to !== undefined && authored.to !== null) authored.to = fn(authored.to as T);
+  }
   return out;
 }
 

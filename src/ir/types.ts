@@ -81,7 +81,8 @@ export type SourceInfo =
   // base: the buildId of the snapshot readExport resolved from ExportDoc.buildId (aeb merge defaults --base to it);
   // after a merge, base and next name the merge's inputs
   | { kind: 'ae'; appVersion: string; project?: string; exportedAt: string; base?: string; next?: string }
-  | { kind: 'motion'; script: string; base: string };
+  // from: the scene's own source, kept through a motion pass (P2-22: build reads fileKey and version from it, the compare renderBounds)
+  | { kind: 'motion'; script: string; base: string; from?: SourceInfo };
 
 export interface Folder {
   id: string;
@@ -222,6 +223,8 @@ export type Animated<T> =
       keys: Keyframe<T>[];
       authored?: Authored;
       baked?: BakeInfo;
+      // what unbake took off the track, so bake rebuilds identical keys (P2-24); any later key write drops it
+      unbaked?: BakeInfo;
       expression?: string;
       // 'human' is set by merge when ae keys differ from base; the motion API refuses to rewrite it without { force: true }
       owner?: 'import' | 'motion' | 'human';
@@ -284,13 +287,33 @@ export type Authored =
   | { kind: 'figmaSpring'; preset: 'GENTLE' | 'QUICK' | 'BOUNCY' | 'SLOW' | 'CUSTOM'; bounce?: number; calibrated: boolean }
   | { kind: 'morph'; from: string; to: string; correspondence: 'arclength' | 'index' }; // layer ids of the source and target paths
 
+// manual: handle.bake() on keys no ease forced to bake
+export type BakeKind = 'spring' | 'bounce' | 'elastic' | 'overshoot' | 'foreign-dense' | 'manual';
+
 export interface BakeInfo {
-  kind: 'spring' | 'bounce' | 'elastic' | 'overshoot' | 'foreign-dense';
+  kind: BakeKind;
   from: number;
   to: number; // springs: the settle frame (section 7.3) unless clipped by dur or the comp end
   everyFrame: 1 | 2;
   smooth: boolean;
   settled?: 'threshold' | 'clipped' | 'compEnd';
+  // absent when the two end keys and `authored` rebuild the track: one run between two keys. Present for several runs, keys
+  // inside the range, or handles a bake replaced (overshoot, manual); holds what the bake replaced
+  source?: BakeSource;
+}
+
+export interface BakeSource {
+  keys: Keyframe<unknown>[]; // the keys inside [from, to] as written, handles included
+  runs: BakeRun[]; // ascending and disjoint; a run starts and ends on one of `keys`
+}
+
+// One dense stretch of a baked track. No `authored`: bake samples `source.keys` (their handles) again
+export interface BakeRun {
+  kind: BakeKind;
+  from: number;
+  to: number;
+  settled?: 'threshold' | 'clipped' | 'compEnd';
+  authored?: Authored;
 }
 
 /** @discriminator kind */
@@ -749,7 +772,9 @@ export interface ReportItem {
 // id = sha256 of kind + target + the params as emitted, so a decision is recognized as already applied by id
 /** @discriminator kind */
 export type PlanDecision = { id: string; target: string; reason: ReportItem['code'] } & (
-  | { kind: 'precomp'; params: { size: Vec2; anchor: Vec2; offset: Vec2; ct: boolean; members: string[] } }
+  // lift (motion stage, ISOLATE_AUTO on a keyed bundle primary): the precomp layer takes the primary's whole transform, keys
+  // included, and the nested comp is the primary's own local space, so offset and size are in that space (src/plan/apply.ts)
+  | { kind: 'precomp'; params: { size: Vec2; anchor: Vec2; offset: Vec2; ct: boolean; members: string[]; lift?: boolean } }
   | { kind: 'clipPrecomp'; params: { size: Vec2; anchor: Vec2; position: Vec2; maskPath?: BezierPath; derivedFrom: 'clip' } }
   | { kind: 'guide'; params: { name: string; rect: [number, number, number, number] } }
   | { kind: 'matte'; params: { source: string; consumers: string[]; type: 'ALPHA' | 'ALPHA_INVERTED' | 'LUMA' | 'LUMA_INVERTED' } }
@@ -761,9 +786,10 @@ export type PlanDecision = { id: string; target: string; reason: ReportItem['cod
   // assetId is filled by the caller after rasterizePaint (two-phase protocol)
   | { kind: 'rasterize'; params: { paint: unknown; path: BezierPath[]; size: Vec2; scale: number; assetId?: string } }
   | { kind: 'helperBundle'; params: { primary: string; helpers: string[] } }
-  | { kind: 'ctOff'; params: { reason: 'clip' | 'opacity' | 'effects' | 'blend' | 'matte' } }
+  | { kind: 'ctOff'; params: { reason: 'clip' | 'opacity' | 'effects' | 'blend' | 'matte' | 'isolate' } } // isolate: an explicit isolate('precomp') on a CT-on precomp
   | { kind: 'framePaints'; params: { bg?: string; stroke?: string } } // the two helper layers of a non-clipping FRAME (section 10.7)
-  | { kind: 'groupOpacity'; params: { value: number } }
+  // pass: 2 and up when a later motion pass moves new layer opacity to a root group that already took some, so the decision is not its earlier id
+  | { kind: 'groupOpacity'; params: { value: number; pass?: number } }
   // EMPTY_NODE_SKIPPED: an unpainted, effect-free node that is neither a mask source nor a boolean operand produces no layer (10.21)
   | { kind: 'skip'; params: { reason: 'noPaint' | 'hiddenMask' } }
   // an image-filled FRAME: its fills become one bottom footage layer cropped by the frame (10.22); assetId filled by the caller like rasterize
@@ -1318,13 +1344,13 @@ export interface CompHandle {
   duration(x: number | string): CompHandle;
   add: {
     null(name: string, o?: PlaceOpts): LayerHandle;
-    solid(name: string, color: string, o?: PlaceOpts & { size?: Vec2 | 'comp' }): LayerHandle;
+    solid(name: string, color: ColorValue, o?: PlaceOpts & { size?: Vec2 | 'comp' }): LayerHandle;
     shape(name: string, items: ShapeItem[], o?: PlaceOpts): LayerHandle;
-    text(name: string, doc: Partial<TextDocument>, o: { at: Vec2 }): LayerHandle;
+    text(name: string, doc: Partial<TextDocument>, o: PlaceOpts & { at: Vec2 }): LayerHandle;
     // squircle (the addendum's addSquircle): a shape layer holding one PathItem with a squircle block, built by shared.squirclePath
     squircle(
       name: string,
-      o: PlaceOpts & { size: Vec2; radii: number | [number, number, number, number]; smoothing: number; fill?: string; at?: Vec2 },
+      o: PlaceOpts & { size: Vec2; radii: number | [number, number, number, number]; smoothing: number; fill?: ColorValue; at?: Vec2 },
     ): LayerHandle;
   };
 }
@@ -1343,9 +1369,11 @@ export interface LayerHandle {
   rotation: PropertyHandle<number>;
   opacity: PropertyHandle<number>;
   path(n: number): PathHandle;
-  fill(n: number): { color: PropertyHandle<RGB>; opacity: PropertyHandle<number> };
-  stroke(n: number): { width: PropertyHandle<number>; color: PropertyHandle<RGB>; dashOffset: PropertyHandle<number> };
-  gradient(n: number): { start: PropertyHandle<Vec2>; end: PropertyHandle<Vec2>; opacity: PropertyHandle<number> };
+  // fill, stroke and gradient on a guide handle address its `bg` and `framestroke` helpers (P2-9); colors take '#rgb', '#rrggbb' or RGB (P2-6)
+  fill(n: number): { color: PropertyHandle<ColorValue>; opacity: PropertyHandle<number> };
+  stroke(n: number): { width: PropertyHandle<number>; color: PropertyHandle<ColorValue>; dashOffset: PropertyHandle<number> };
+  // colors exists only to throw GRADIENT_ANIM_REJECTED with the crossfade alternative (7.2)
+  gradient(n: number): { start: PropertyHandle<Vec2>; end: PropertyHandle<Vec2>; opacity: PropertyHandle<number>; colors: PropertyHandle<unknown> };
   // on a PathItem with a squircle block, size, radii and smoothing keys are regenerated into path keys through shared.squirclePath
   // with keepDegenerate (SQUIRCLE_REGEN); on a plain RectItem radii and smoothing throw with the alternative named
   rect(n: number): {
@@ -1372,6 +1400,8 @@ export interface LayerHandle {
   moveBelow(h: LayerHandle): void;
   duplicate(name: string): LayerHandle;
   helpers(): LayerHandle[];
+  // the isolate hint of LayerBase; 'stroke' is refused with ISOLATE_STROKE_DEFERRED (P2-27)
+  isolate(mode: 'auto' | 'precomp' | false): void;
 }
 
 export interface LayerSet {
@@ -1383,18 +1413,27 @@ export interface LayerSet {
 
 export interface PropertyHandle<T> {
   keys(ks: [number | string, T, Ease?][], o?: KeyOpts): void;
-  from(v: T, o?: { relative?: boolean }): { to(v: T, o: KeyOpts & { at: number | string; dur: number | string }): void };
+  from(v: T, o?: { relative?: boolean }): FromChain<T>;
   to(v: T, o: KeyOpts & { at: number | string; dur?: number | string; space?: 'comp' | 'parent' }): void;
-  hold(frame: number | string, v: T): void;
+  hold(frame: number | string, v: T, o?: { force?: boolean }): void;
   spring(o: SpringCall<T>): number;
-  bake(o?: { every?: 1 | 2; smooth?: boolean }): void;
+  bake(o?: { every?: 1 | 2; smooth?: boolean; force?: boolean }): void;
   abs(): PropertyHandle<T>;
 }
+
+// What `.from()` returns (P2-5). `.to(o)` goes to the rest value; dur is required unless the ease is a spring (MOTION_DUR_REQUIRED).
+export interface FromChain<T> {
+  to(v: T, o: KeyOpts & { at: number | string; dur?: number | string }): void;
+  to(o: KeyOpts & { at: number | string; dur?: number | string }): void;
+}
+
+// A color as a script writes it: an sRGB float triple or a hex string
+export type ColorValue = RGB | string;
 
 export interface PathHandle extends PropertyHandle<BezierPath> {
   morphTo(
     target: PathHandle | BezierPath,
-    o: { at: number | string; dur: number | string; ease?: Ease; correspondence?: 'arclength' | 'index' },
+    o: { at: number | string; dur: number | string; ease?: Ease; correspondence?: 'arclength' | 'index'; force?: boolean },
   ): void;
 }
 
@@ -1403,12 +1442,21 @@ export interface KeyOpts {
   force?: boolean;
 }
 
+// The names of the easings.net table without the `ease` prefix (src/motion/penner.ts holds the numbers, ruling P2-7)
+export type PennerName =
+  | 'inSine' | 'outSine' | 'inOutSine' | 'inQuad' | 'outQuad' | 'inOutQuad' | 'inCubic' | 'outCubic' | 'inOutCubic'
+  | 'inQuart' | 'outQuart' | 'inOutQuart' | 'inQuint' | 'outQuint' | 'inOutQuint' | 'inExpo' | 'outExpo' | 'inOutExpo'
+  | 'inCirc' | 'outCirc' | 'inOutCirc' | 'inBack' | 'outBack' | 'inOutBack'
+  | 'inElastic' | 'outElastic' | 'inOutElastic' | 'inBounce' | 'outBounce' | 'inOutBounce';
+
 export type Ease =
+  | { kind: 'penner'; name: PennerName }
   | { kind: 'cubic'; x1: number; y1: number; x2: number; y2: number }
   | { kind: 'ae'; speedIn: number; influenceIn: number; speedOut: number; influenceOut: number }
   | { kind: 'linear' }
   | { kind: 'hold' }
-  | { kind: 'spring'; mass: number; stiffness: number; damping: number; velocity: number };
+  // unverified: why the parameters are a guess (spring.bounce, spring.figma); keys.ts reports it as SPRING_PRESET_UNVERIFIED
+  | { kind: 'spring'; mass: number; stiffness: number; damping: number; velocity: number; unverified?: string };
 
 export interface SpringCall<T> {
   to: T;
@@ -1420,6 +1468,7 @@ export interface SpringCall<T> {
   stiffness: number;
   damping: number;
   velocity?: number;
+  force?: boolean;
 }
 
 // written by the runtime (6.8), emitted by the fake AE, parsed by ingestEvidence and fonts.doctor

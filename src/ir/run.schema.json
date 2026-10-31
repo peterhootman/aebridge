@@ -87,7 +87,7 @@
           }
         },
         "layers": {
-          "$ref": "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-61540-62827-src_ir_types.ts-61520-62831-src_ir_types.ts-61368-62832-src_ir_types.ts-60886-64475-src_ir_types.ts-0-72191%3E"
+          "$ref": "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-64772-66059-src_ir_types.ts-64752-66063-src_ir_types.ts-64600-66064-src_ir_types.ts-64118-67707-src_ir_types.ts-0-75423%3E"
         },
         "warnings": {
           "type": "array",
@@ -401,7 +401,7 @@
       ],
       "additionalProperties": false
     },
-    "Record<string,structure-src_ir_types.ts-61540-62827-src_ir_types.ts-61520-62831-src_ir_types.ts-61368-62832-src_ir_types.ts-60886-64475-src_ir_types.ts-0-72191>": {
+    "Record<string,structure-src_ir_types.ts-64772-66059-src_ir_types.ts-64752-66063-src_ir_types.ts-64600-66064-src_ir_types.ts-64118-67707-src_ir_types.ts-0-75423>": {
       "type": "object",
       "additionalProperties": {
         "type": "object",

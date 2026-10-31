@@ -50,7 +50,7 @@ async function probeAnimations(): Promise<Map<string, object[]>> {
     await p.run(async (lottie) => {
       list.push(lottie);
       return blank;
-    }, { chars: [glyph], font: { bytes: new Uint8Array(4), family: 'X' } });
+    }, { chars: [glyph, { ...glyph, ch: ' ' }], font: { bytes: new Uint8Array(4), family: 'X' } });
     out.set(p.detect, list);
   }
   return out;

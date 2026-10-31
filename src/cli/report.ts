@@ -32,6 +32,7 @@ export const OWNED_STAGES: Readonly<Record<string, readonly string[]>> = {
   ae: ['launch', 'export'],
   evidence: ['launch'],
   merge: ['export'],
+  motion: ['plan', 'validate'],
 };
 
 /** A failure the CLI reports without a payload: exit status 2 and the --json error envelope. */

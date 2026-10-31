@@ -1,0 +1,164 @@
+// comp.fps and comp.duration (section 7.2 Comp timing, ruling P2-31).
+import { trackInfoOf } from '../../ae/track-info.ts';
+import type { AeirProject, Animated, Authored, BakeInfo, Comp, Keyframe, Layer, Marker } from '../../ir/types.ts';
+import { walkTracks } from '../../shared/compile.ts';
+import { aeToHandles } from '../../shared/index.ts';
+import { trackKind } from '../../shared/kinds.ts';
+import { MotionError, motionItem } from '../errors.ts';
+import type { MotionState } from '../types.ts';
+
+type KeyedTrack = { keys: Keyframe<unknown>[]; baked?: BakeInfo; unbaked?: BakeInfo; authored?: Authored };
+
+function hasKeys(doc: AeirProject): boolean {
+  let keyed = false;
+  for (const comp of doc.comps) {
+    for (const layer of comp.layers) {
+      walkTracks(layer, (track) => {
+        if (track.keys.length > 0) keyed = true;
+      });
+    }
+  }
+  return keyed;
+}
+
+/** Handles from an `ae` block before it is dropped (3.2), or a key that held only the block would read KEY_NO_EASE (P2-31). */
+function handlesFromAe(keys: Keyframe<unknown>[], pointer: string, layer: Layer, fps: number): void {
+  const info = trackInfoOf(pointer, layer) ?? trackKind(pointer, keys[0]?.v);
+  for (let j = 0; j + 1 < keys.length; j++) {
+    const a = keys[j] as Keyframe<unknown>;
+    const b = keys[j + 1] as Keyframe<unknown>;
+    if (a.ae === undefined || b.ae === undefined) continue;
+    if (info.kind === 'hold') {
+      a.hold = true;
+      continue;
+    }
+    if (a.easeOut !== undefined && b.easeIn !== undefined) continue;
+    const h = aeToHandles({
+      from: a.v, to: b.v, dur: (b.t - a.t) / fps, kind: info.kind, interpOut: a.ae.interpOut, interpIn: b.ae.interpIn,
+      easeOut: a.ae.easeOut, easeIn: b.ae.easeIn, tanOut: a.ae.tanOut, tanIn: b.ae.tanIn,
+    });
+    if (h.hold) a.hold = true;
+    else {
+      a.easeOut ??= h.out;
+      b.easeIn ??= h.in;
+    }
+  }
+  if (info.kind === 'hold' && keys.length > 0) (keys[keys.length - 1] as Keyframe<unknown>).hold = true;
+  for (const k of keys) delete k.ae;
+}
+
+function rescaleKeys(state: MotionState, track: KeyedTrack, comp: Comp, layer: Layer, pointer: string, factor: number): void {
+  handlesFromAe(track.keys, pointer, layer, comp.fps);
+  const out: Keyframe<unknown>[] = [];
+  track.keys.forEach((key, i) => {
+    const exact = key.t * factor;
+    const t = Math.round(exact);
+    const at = `${layer.id}${pointer}/keys/${i}`;
+    if (Math.abs(t - exact) > 1e-9) state.report.push(motionItem('info', 'TIME_ROUNDED', `"${layer.name}" ${pointer}: key at frame ${key.t} lands on ${exact} at the new rate, rounded to ${t}`, at));
+    const prev = out[out.length - 1];
+    if (prev !== undefined && prev.t === t) {
+      // two keys on one frame: dense keys at a lower rate. The track's last key keeps its value, so it ends where it ended
+      state.report.push(motionItem('info', 'TIME_ROUNDED', `"${layer.name}" ${pointer}: two keys landed on frame ${t}, one was dropped`, at));
+      if (i === track.keys.length - 1) out[out.length - 1] = { ...key, t };
+      return;
+    }
+    out.push({ ...key, t });
+  });
+  track.keys = out;
+  if (track.baked !== undefined) rescaleBake(track.baked, factor);
+  if (track.unbaked !== undefined) rescaleBake(track.unbaked, factor);
+  rescaleAuthored(track.authored, factor);
+}
+
+function rescaleAuthored(authored: Authored | undefined, factor: number): void {
+  if (authored === undefined || authored.kind !== 'spring') return;
+  authored.at = Math.round(authored.at * factor);
+  authored.settleFrame = Math.round(authored.settleFrame * factor);
+}
+
+/** The frames a bake record names, so unbake still finds its keys at the new rate. */
+function rescaleBake(info: BakeInfo, factor: number): void {
+  info.from = Math.round(info.from * factor);
+  info.to = Math.round(info.to * factor);
+  if (info.source === undefined) return;
+  for (const key of info.source.keys) key.t = Math.round(key.t * factor);
+  for (const run of info.source.runs) {
+    run.from = Math.round(run.from * factor);
+    run.to = Math.round(run.to * factor);
+    rescaleAuthored(run.authored, factor);
+  }
+}
+
+function rescaleMarkers(markers: Marker[], factor: number): void {
+  for (const m of markers) {
+    m.t = Math.round(m.t * factor);
+    if (m.duration !== undefined) m.duration = Math.round(m.duration * factor);
+  }
+}
+
+/** Time remap values are frames of the nested comp, so they follow that comp's own change of rate. */
+function rescaleRemap(track: Animated<number>, factor: number): void {
+  if ('k' in track) track.k *= factor;
+  else for (const key of track.keys) key.v *= factor;
+}
+
+export function setFps(state: MotionState, fps: number): void {
+  if (typeof fps !== 'number' || !Number.isFinite(fps) || fps <= 0) throw new MotionError('MOTION_SCRIPT_INVALID', `comp.fps(n): n must be a positive number, got ${String(fps)}`);
+  const doc = state.doc;
+  if (doc.comps.every((c) => c.fps === fps)) return;
+  if (state.options.noRescale === true && hasKeys(doc)) {
+    throw new MotionError('MOTION_RESCALE_REFUSED', `comp.fps(${fps}) would rescale the keys of this document, and --no-rescale forbids it`);
+  }
+  const factors = new Map(doc.comps.map((c) => [c.id, fps / c.fps] as const));
+  for (const comp of doc.comps) {
+    const factor = factors.get(comp.id) as number;
+    for (const layer of comp.layers) {
+      if (layer.kind === 'precomp' && layer.timeRemap !== undefined) rescaleRemap(layer.timeRemap, factors.get(layer.comp) ?? 1);
+      if (factor === 1) continue;
+      walkTracks(layer, (track, pointer) => rescaleKeys(state, track as KeyedTrack, comp, layer, pointer, factor));
+      layer.inPoint = Math.round(layer.inPoint * factor);
+      layer.outPoint = Math.round(layer.outPoint * factor);
+      layer.startTime = Math.round(layer.startTime * factor);
+      rescaleMarkers(layer.markers, factor);
+    }
+    if (factor === 1) continue;
+    comp.durationFrames = Math.max(1, Math.round(comp.durationFrames * factor));
+    if (comp.workArea !== undefined) comp.workArea = [Math.round(comp.workArea[0] * factor), Math.round(comp.workArea[1] * factor)];
+    rescaleMarkers(comp.markers, factor);
+    comp.fps = fps;
+  }
+}
+
+/**
+ * comp.duration touches the bound comp only. Shorter: every outPoint and the work area clamp and COMP_CUT names what was cut.
+ * Longer: a layer or work area that ran to the old end runs to the new one, or the design would vanish at the old end
+ * (7.2 only names the clamp; recorded in phase2-requests-motion-api.md).
+ */
+export function setDuration(state: MotionState, frames: number): void {
+  const comp = state.comp;
+  if (frames <= 0) throw new MotionError('MOTION_SCRIPT_INVALID', `comp.duration: a comp lasts at least one frame, got ${frames}`);
+  const old = comp.durationFrames;
+  if (frames === old) return;
+  const cut: Layer[] = [];
+  for (const layer of comp.layers) {
+    if (layer.outPoint > frames) {
+      // a layer that only starts past the end keeps its in point: an out point before it would mean nothing
+      layer.outPoint = Math.max(layer.inPoint, frames);
+      cut.push(layer);
+    } else if (frames > old && layer.outPoint === old) {
+      layer.outPoint = frames;
+    }
+  }
+  if (comp.workArea !== undefined) {
+    const [a, b] = comp.workArea;
+    const end = b > frames || (frames > old && b === old) ? frames : b;
+    const start = Math.min(a, end);
+    comp.workArea = start < end ? [start, end] : [0, frames];
+  }
+  comp.durationFrames = frames;
+  if (cut.length > 0) {
+    const names = cut.slice(0, 8).map((l) => l.name).join(', ');
+    const more = cut.length > 8 ? `, and ${cut.length - 8} more` : '';
+    state.report.push(motionItem('info', 'COMP_CUT', `comp ${comp.name} went from ${old} to ${frames} frames and cut ${cut.length} layer(s): ${names}${more}`, comp.id, { layers: cut.map((l) => l.id) }));
+  }
+}

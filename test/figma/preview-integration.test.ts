@@ -79,9 +79,10 @@ function failing(res: CompareResult): string[] {
 }
 
 /**
- * The layers a failing text keeps scored. Skia sets the badge's tracked "NEW" (6:10) about 1.5 px narrower than Figma, a real
- * difference the compare saw only once the rect held the whole word (it had cut the W at the 0.55 em estimate): at 2x that fails
- * the 1 px edge gate, its glyphs stay scored, and its rotated precomp 6:9 goes just past the 2 percent layer ratio.
+ * The layers a failing text keeps scored. The badge's tracked "NEW" (6:10) used to set about 1.5 px narrow, because Skottie in
+ * CanvasKit 0.42 ignored a text document's `tr`; src/render/backends/canvaskit.ts now writes a tracking animator, so this returns
+ * [] and stays for a font build whose badge does fail: its glyphs stay scored and its rotated precomp 6:9 goes just past the 2
+ * percent layer ratio.
  */
 function heldByBadge(res: CompareResult): string[] {
   return (res.text?.layers ?? []).some((t) => t.id === 'fig:6:10' && t.pass === false) ? ['fig:6:9'] : [];
@@ -147,10 +148,9 @@ test('UI Card: imports, validates and matches Figma at 2x on every layer and eve
     assert.ok(res.masked.some((m) => /FONT_SUBSTITUTED/.test(m.code)), JSON.stringify(res.masked));
   } else {
     assert.ok((res.text?.layers ?? []).filter((t) => t.pass === true).length >= 10, JSON.stringify(res.text));
-    // with Figma's build the only UI Card text that fails the D1 gates in the preview is the badge, which Skia sets narrower
-    // (heldByBadge); another Inter build may fail up to two more on width
+    // with Figma's build no UI Card text fails the D1 gates in the preview; another Inter build may fail up to three on width
     const widthOnly = textFailingOnWidthOnly(res);
-    if (figmaBuildInstalled(doc)) assert.deepEqual(widthOnly, ['fig:6:10'], JSON.stringify(res.text));
+    if (figmaBuildInstalled(doc)) assert.deepEqual(widthOnly, [], JSON.stringify(res.text));
     else assert.ok(widthOnly.length <= 3, JSON.stringify(res.text));
   }
   assert.ok(res.global < 0.01, `global ${res.global}`);
@@ -248,7 +248,8 @@ test('Motion: the card fades with its texts, and the resting frame matches Figma
   // the CLI does the same with --compare-frame last, with the rects on the card at rest (they sat on its shadow when they
   // were taken at frame 0). No layer ratio and no shape leaf fails (the card bg's r24 shadow included). With Inter 3.19,
   // Figma's build, fontkit lays the body text 9:7 out at Figma's absoluteRenderBounds (188.36 px); Inter 4.001 was 1.56 px wider
-  const cli = await run(['render', 'motion.aeir.json', '-o', 'rl', '--frames', '0', '--compare', path.join(SCREENS, 'motion@2x.png'), '--compare-frame', 'last'], dir);
+  // pinned on CanvasKit: the readings below are raster, and the native Skia build differs by 0.025 px
+  const cli = await run(['render', 'motion.aeir.json', '-o', 'rl', '--frames', '0', '--compare', path.join(SCREENS, 'motion@2x.png'), '--compare-frame', 'last', '--backend', 'canvaskit'], dir);
   const cres = JSON.parse(readFileSync(path.join(dir, 'rl', 'compare.json'), 'utf8')) as CompareResult;
   if (missing) {
     // with the text masked as whole rects (no Inter), the card bg's shadow centroid sits at the 0.5 px gate (-0.52 here):

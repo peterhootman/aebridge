@@ -12,8 +12,9 @@
 // through the returned object. Dash n and Gap n come from the flat list [dash1, gap1, dash2, gap2, ...] with
 // an explicit (j - 1) % 2 (section 6.9: google's `j-1 % 2` mis-assigned every entry).
 // Gradient paints (section 6.6, measured p02): Type, Start and End by setValue before the apply (measured to
-// survive it, G2), then Deselect All (47-select), n0 = comp.numLayers and g0 = Root Vectors numProperties, only
-// the G-Fill or G-Stroke group selected, layer.applyPreset(presets/<sha>.ffx), Deselect All again, and both
+// survive it, G2; keyed Start and End wait until after it), then Deselect All (47-select), n0 = comp.numLayers and
+// g0 = Root Vectors numProperties, only the G-Fill or G-Stroke group selected,
+// layer.applyPreset(presets/<sha>.ffx), Deselect All again, and both
 // failure signatures checked: numLayers grew (nothing was selected, a new Shape Layer received the gradient) or
 // numProperties grew (only the layer was selected, a new Group was appended). Everything else on the paint
 // (blend, fill rule, Highlight Length and Angle, Opacity, width, caps, dashes) is set after the apply, since its
@@ -167,19 +168,19 @@ AEB.makeShape = function (ctx, v) {
   return s;
 };
 
-// only: when given, a function(field) that says whether a field is written in this pass (the gradient paints
-// write Type, Start and End before the preset and the rest after it).
+// only: when given, a function(field, value) that says whether a field is written in this pass (the gradient paints
+// write static Type, Start and End before the preset and the rest after it).
 AEB.writeItemProps = function (ctx, layer, ipath, item, props, info, mpath, only) {
   var i, field, mn, conv, val;
   for (i = 0; i < props.length; i++) {
     field = props[i][0];
     mn = props[i][1];
     conv = props[i][2] ? AEB.SHAPE_CONVERT[props[i][2]] : null;
-    if (!AEB.has(item, field) || (only && !only(field))) {
+    if (!AEB.has(item, field)) {
       continue;
     }
     val = item[field];
-    if (val === undefined || val === null) {
+    if (val === undefined || val === null || (only && !only(field, val))) {
       continue;
     }
     if (field === 'blend' && (val === 'NORMAL' || AEB.blendValue(val) === undefined)) {
@@ -228,15 +229,16 @@ AEB.heldGetter = function (prop) {
   };
 };
 
-// Type, Start and End are written before the preset (measured to survive it); every other field after.
+// Type, Start and End are written before the preset (static values measured to survive it, p02 G2); every other
+// field after it, and so are keyed Start and End, since no probe has applied a preset over keys.
 AEB.GRAD_PRE = { type: true, start: true, end: true };
 
-AEB.gradPre = function (field) {
-  return AEB.has(AEB.GRAD_PRE, field);
+AEB.gradPre = function (field, val) {
+  return AEB.has(AEB.GRAD_PRE, field) && !AEB.isKeyed(val);
 };
 
-AEB.gradPost = function (field) {
-  return !AEB.has(AEB.GRAD_PRE, field);
+AEB.gradPost = function (field, val) {
+  return !AEB.gradPre(field, val);
 };
 
 // The bundle-relative .ffx path of a preset sha: the BuildDoc's presets list, else the manifest's, else the

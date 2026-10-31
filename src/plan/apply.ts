@@ -73,7 +73,7 @@ import {
   containerFrame,
   containerMembers,
 } from './model.ts';
-import { canonical, clone, derivedId, firstValue, mapAnimated, opacityActive, sha256, staticTransform, transformKeyed, translateLayer } from './util.ts';
+import { canonical, clone, derivedId, firstValue, isKeyed, mapAnimated, opacityActive, sha256, staticTransform, transformKeyed, translateLayer } from './util.ts';
 
 type Kind<K extends PlanDecision['kind']> = Extract<PlanDecision, { kind: K }>;
 
@@ -904,7 +904,10 @@ function applyGroupOpacity(doc: AeirProject, d: Kind<'groupOpacity'>): void {
   const { layer } = target(doc, d);
   if (layer.kind !== 'shape') throw new PlanError('PLAN_INVALID_DECISION', `groupOpacity on ${layer.id}: not a shape layer`);
   const only = layer.contents.length === 1 ? layer.contents[0] : undefined;
-  const root = only !== undefined && only.kind === 'group' && !opacityActive(only.transform.opacity) ? only : undefined;
+  // keys on the root group are an earlier motion pass's opacity, which this one replaces; a static value there is the node's
+  // own, under which the new opacity goes in a wrapping group
+  const free = only !== undefined && only.kind === 'group' && (!opacityActive(only.transform.opacity) || isKeyed(only.transform.opacity));
+  const root = free ? (only as ShapeGroup) : undefined;
   if (root !== undefined) {
     root.transform.opacity = clone(layer.opacity);
   } else {
@@ -945,6 +948,7 @@ interface PrecomposeSpec {
   clipMask?: BezierPath;
   move: { opacity: boolean; blend: boolean; effects: boolean };
   matte?: { source: string; type: 'ALPHA' | 'ALPHA_INVERTED' | 'LUMA' | 'LUMA_INVERTED' };
+  lift?: boolean; // the precomp layer takes the primary's whole transform (planner.ts, isolateBundle)
 }
 
 function precompsFolder(doc: AeirProject, comp: Comp): string | undefined {
@@ -1056,6 +1060,19 @@ function precompose(doc: AeirProject, spec: PrecomposeSpec): { layer: PrecompLay
       }
     }
   }
+  const isolating = d.reason === 'ISOLATE_AUTO';
+  // a matte goes where its primary goes: a primary a script parented away left its matte under this container
+  const strays = new Map<string, { transform: LayerBase['transform']; parent: string | undefined }>();
+  if (isolating && container) {
+    for (const h of comp.layers.filter((l) => set.has(l.id) && l.helperOf !== undefined)) {
+      const primary = primaryOf(comp, h);
+      if (primary === undefined || primary.id === tgt.id || set.has(primary.id)) continue;
+      const transform = restIn(comp, h, primary.parent);
+      if (transform === undefined) continue;
+      strays.set(h.id, { transform, parent: primary.parent });
+      set.delete(h.id);
+    }
+  }
   // background-blur plates stay in this comp (an adjustment layer only blurs what is below it in its own comp) when their
   // placement can be re-expressed in the bundle's parent space; otherwise they move in with their node
   const plateMoves = new Map<string, LayerBase['transform'] | null>();
@@ -1081,16 +1098,26 @@ function precompose(doc: AeirProject, spec: PrecomposeSpec): { layer: PrecompLay
   const memberLayers = comp.layers.filter((l) => set.has(l.id));
   if (memberLayers.length === 0 && !container) throw new PlanError('PLAN_INVALID_DECISION', `${d.kind} on ${d.target}: no members`);
   let space: string | undefined = container ? tgt.id : undefined;
+  const tops = memberLayers.filter((l) => l.parent === undefined || !set.has(l.parent));
   if (!container) {
-    const tops = memberLayers.filter((l) => l.parent === undefined || !set.has(l.parent));
     const parents = new Set(tops.map((l) => l.parent ?? ''));
-    if (parents.size > 1) throw new PlanError('PLAN_INVALID_DECISION', `${d.kind} on ${d.target}: the members do not share one parent space`);
-    const only = tops[0]?.parent;
-    space = only;
+    if (parents.size > 1 && !isolating) throw new PlanError('PLAN_INVALID_DECISION', `${d.kind} on ${d.target}: the members do not share one parent space`);
+    space = (tops.find((l) => l.id === tgt.id) ?? tops[0])?.parent;
+  }
+  // a matte a script left in its old parent's space when it re-parented the primary (nothing else differs): at frame 0 it
+  // says where it is in the members' space, and it is a member from there on
+  const rebased = new Map<string, LayerBase['transform']>();
+  if (isolating && !spec.lift) {
+    for (const l of tops.filter((x) => x.parent !== space)) {
+      const transform = restIn(comp, l, space);
+      if (transform !== undefined) rebased.set(l.id, transform);
+      else if (!container) throw new PlanError('PLAN_INVALID_DECISION', `${d.kind} on ${d.target}: "${nodeName(l)}" is keyed or skewed outside the members' parent space`);
+    }
   }
   const removed = new Set(set);
   if (container) removed.add(tgt.id);
   const topIndex = Math.min(...comp.layers.map((l, k) => (removed.has(l.id) ? k : Infinity)));
+  const bottomIndex = Math.max(...comp.layers.map((l, k) => (removed.has(l.id) ? k : -Infinity)));
   const size: Vec2 = [Math.max(1, Math.ceil(spec.size[0] - 1e-6)), Math.max(1, Math.ceil(spec.size[1] - 1e-6))];
   const { id: compId, shared } = precompCompId(d, tgt, memberLayers, size);
   const existing = doc.comps.find((c) => c.id === compId);
@@ -1101,9 +1128,19 @@ function precompose(doc: AeirProject, spec: PrecomposeSpec): { layer: PrecompLay
   if (existing === undefined || !shared) {
     const layers = memberLayers.map((l) => {
       const c = clone(l);
+      // the keys a guide or a primary fanned out to its helpers (7.2) are on the precomp layer now: left here they fade twice
+      if (isolating && primaryOf(comp, l)?.id === tgt.id && !isMatteRole(l) && l.id !== tgt.id) {
+        if (spec.move.opacity && sameTrack(l.opacity, tgt.opacity)) c.opacity = { k: 100 };
+        if (spec.move.blend && l.blend === tgt.blend) c.blend = 'NORMAL';
+      }
       if (c.parent === undefined || !set.has(c.parent)) {
         delete c.parent;
-        translateLayer(c, [-spec.offset[0], -spec.offset[1]]);
+        if (spec.lift === true) restPose(c, spec.offset);
+        else {
+          const transform = rebased.get(c.id);
+          if (transform !== undefined) c.transform = clone(transform);
+          translateLayer(c, [-spec.offset[0], -spec.offset[1]]);
+        }
       }
       if (c.helperOf !== undefined && !set.has(c.helperOf)) delete c.helperOf;
       if (c.matte !== undefined && !set.has(c.matte.source)) {
@@ -1118,6 +1155,7 @@ function precompose(doc: AeirProject, spec: PrecomposeSpec): { layer: PrecompLay
           c.effects = [];
           c.styles = [];
         }
+        if (spec.lift === true) c.markers = [];
       }
       return c;
     });
@@ -1147,6 +1185,7 @@ function precompose(doc: AeirProject, spec: PrecomposeSpec): { layer: PrecompLay
     if (shared) nested.comment = `componentId ${tgt.origin?.figma?.componentId ?? tgt.origin?.figma?.nodeId ?? tgt.id}`;
     const origin = compOrigin(doc, comp, space, spec.offset, size, tgt);
     if (origin !== undefined) nested.origin = origin;
+    if (spec.lift === true) delete origin?.figma?.absoluteBoundingBox; // the comp is the primary's local space, which moves
     if (existing !== undefined) doc.comps[doc.comps.indexOf(existing)] = nested;
     else doc.comps.push(nested);
   }
@@ -1173,7 +1212,7 @@ function precompose(doc: AeirProject, spec: PrecomposeSpec): { layer: PrecompLay
       kind: 'precomp',
       comp: compId,
       ae,
-      transform: { ...clone(tgt.transform), anchor: { k: clone(spec.anchor ?? [size[0] / 2, size[1] / 2]) } },
+      transform: { ...clone(tgt.transform), anchor: isKeyed(tgt.transform.anchor) ? shiftedAnchor(tgt, spec.offset) : { k: clone(spec.anchor ?? [size[0] / 2, size[1] / 2]) } },
       masks: [],
     };
     if (isGuideLayer(tgt)) {
@@ -1191,8 +1230,14 @@ function precompose(doc: AeirProject, spec: PrecomposeSpec): { layer: PrecompLay
     base.ae.shy = tgt.ae.shy;
     base.ae.enabled = tgt.ae.enabled;
     if (space !== undefined) base.parent = space;
-    const center: Vec2 = [size[0] / 2, size[1] / 2];
-    base.transform = { anchor: { k: center }, position: { k: [spec.offset[0] + center[0], spec.offset[1] + center[1]] }, scale: { k: [100, 100] }, rotation: { k: 0 } };
+    // an isolated bundle pivots where its primary did (10.8), a bundle precomp of any other reason on its centre
+    const pivot: Vec2 = isolating && spec.anchor !== undefined ? spec.anchor : [size[0] / 2, size[1] / 2];
+    base.transform = { anchor: { k: pivot }, position: { k: [spec.offset[0] + pivot[0], spec.offset[1] + pivot[1]] }, scale: { k: [100, 100] }, rotation: { k: 0 } };
+    if (spec.lift === true) {
+      const t = clone(tgt.transform);
+      base.transform = { anchor: shiftedAnchor(tgt, spec.offset), position: t.position, scale: t.scale, rotation: t.rotation };
+      base.markers = clone(tgt.markers);
+    }
     if (spec.move.opacity) base.opacity = clone(tgt.opacity);
     if (spec.move.blend) base.blend = tgt.blend;
     if (spec.move.effects) {
@@ -1202,6 +1247,14 @@ function precompose(doc: AeirProject, spec: PrecomposeSpec): { layer: PrecompLay
     const origin = tgt.origin !== undefined ? clone(tgt.origin) : undefined;
     if (origin !== undefined) base.origin = origin;
     pl = { ...base, kind: 'precomp', comp: compId };
+  }
+  if (isolating) {
+    // the members keep composition time (3.1): nested time is comp time only on a precomp layer at 0, unstretched, that
+    // spans them all
+    pl.startTime = 0;
+    delete pl.stretch;
+    pl.inPoint = Math.min(pl.inPoint, ...memberLayers.map((l) => l.inPoint));
+    pl.outPoint = Math.max(pl.outPoint, ...memberLayers.map((l) => l.outPoint));
   }
   if (spec.ct) pl.ae.collapse = true;
   if (spec.clipMask !== undefined) {
@@ -1232,12 +1285,116 @@ function precompose(doc: AeirProject, spec: PrecomposeSpec): { layer: PrecompLay
     }
     plate.helperOf = pl.id;
   }
+  for (const [id, stray] of strays) {
+    const h = comp.layers.find((l) => l.id === id) as Layer;
+    h.transform = stray.transform;
+    if (stray.parent !== undefined) h.parent = stray.parent;
+    else delete h.parent;
+  }
+  // an isolated precomp goes where its bottom member was (P2-16), so what a script left between the members stays above the
+  // frame's bg: the same stack the other reasons get when nothing is interleaved, since the members then sit together. Only
+  // what paints counts as between, and a guide handle paints nothing, so a layer right under one is above the whole group.
+  const firstMember = Math.min(...comp.layers.map((l, k) => (set.has(l.id) ? k : Infinity)));
+  const between = isolating ? comp.layers.slice(firstMember, bottomIndex + 1).filter((l) => !removed.has(l.id) && l.role !== 'bgblur' && l.kind !== 'null' && l.ae.guide !== true) : [];
+  let at = isolating ? comp.layers.slice(0, bottomIndex + 1).filter((l) => !removed.has(l.id)).length : topIndex;
   removeIds(comp, removed);
+  if (isolating) dropped.push(...reattach(comp, removed, tgt, pl));
+  // a layer pl now mattes has to stay below it
+  const consumer = comp.layers.findIndex((l) => l.matte?.source === pl.id);
+  if (consumer !== -1 && consumer < at) at = consumer;
   pl.name = uniqueName(comp, pl.name);
-  insertAt(comp, topIndex, pl);
+  insertAt(comp, at, pl);
   fitPrecompOrigin(doc, comp, pl, nested);
   for (const id of dropped) doc.report.push(planItem('warn', 'MATTE_PRECOMP', id, `a track matte from outside the precomp "${nested.name}" was dropped from ${id}`));
+  if (between.length > 0) {
+    const names = between.map((l) => l.name);
+    doc.report.push(planItem('warn', 'ISOLATE_INTERLEAVED', pl.id, `"${pl.name}" went to the place of its bottom member, below ${names.length} layer(s) that sat between its members: ${names.join(', ')}; members that drew above them now draw below`, { layers: between.map((l) => l.id) }));
+  }
   return { layer: pl, comp: nested };
+}
+
+/** The primary a helper belongs to, through helperOf; a layer with no helperOf is its own primary. */
+function primaryOf(comp: Comp, layer: Layer): Layer | undefined {
+  let cur: Layer | undefined = layer;
+  const seen = new Set<string>();
+  while (cur?.helperOf !== undefined && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    const next: string = cur.helperOf;
+    cur = comp.layers.find((l) => l.id === next);
+  }
+  return cur;
+}
+
+/** Two opacity tracks that say the same thing: the helper's copy of a fan-out differs from its primary's in nothing else that shows. */
+function sameTrack(a: Animated<number>, b: Animated<number>): boolean {
+  if (!isKeyed(a) || !isKeyed(b)) return !isKeyed(a) && !isKeyed(b) && a.k === b.k;
+  return a.keys.length === b.keys.length && a.keys.every((key, i) => key.t === b.keys[i]?.t && key.v === b.keys[i]?.v);
+}
+
+/** The anchor of a precomp layer whose nested comp is the old local space less `offset`, keys included. */
+function shiftedAnchor(layer: Layer, offset: Vec2): Animated<Vec2> {
+  return mapAnimated(layer.transform.anchor, (a) => [a[0] - offset[0], a[1] - offset[1]]);
+}
+
+/**
+ * The transform of a lifted member: nothing but the offset, so a point of its local space lands at local - offset in the
+ * nested comp, whatever its anchor. Its keys are on the precomp layer. Text keeps its placement target with its position.
+ */
+function restPose(layer: Layer, offset: Vec2): void {
+  const anchor = firstValue(layer.transform.anchor);
+  const position: Vec2 = [anchor[0] - offset[0], anchor[1] - offset[1]];
+  if (layer.kind === 'text' && layer.place !== undefined) {
+    const was = layer.place.target.baseline;
+    const delta: Vec2 = [position[0] - was[0], position[1] - was[1]];
+    layer.place.target.baseline = position;
+    if (layer.place.boxTopLeft !== undefined) layer.place.boxTopLeft = [layer.place.boxTopLeft[0] + delta[0], layer.place.boxTopLeft[1] + delta[1]];
+  }
+  layer.transform = { anchor: { k: anchor }, position: { k: position }, scale: { k: [100, 100] }, rotation: { k: 0 } };
+}
+
+/**
+ * What still names a member from outside the new precomp. The primary's own name moves to the precomp layer; a Set Matte
+ * effect takes the whole precomp as its source; anything else has no counterpart in this comp and loses the reference, so
+ * it is reported rather than left dangling. Returns the ids that lost a track matte.
+ */
+function reattach(comp: Comp, removed: Set<string>, tgt: Layer, pl: PrecompLayer): string[] {
+  const lost: string[] = [];
+  const gone = (id: string): boolean => removed.has(id) && id !== pl.id;
+  for (const l of comp.layers) {
+    if (l.matte !== undefined && gone(l.matte.source)) {
+      if (l.matte.source === tgt.id) l.matte.source = pl.id;
+      else {
+        delete l.matte;
+        lost.push(l.id);
+      }
+    }
+    if (l.kind === 'footage' && l.crop?.matteLayer !== undefined && gone(l.crop.matteLayer)) delete l.crop.matteLayer;
+    for (const fx of l.effects) if (fx.kind === 'setMatte' && gone(fx.source)) fx.source = pl.id;
+  }
+  return lost;
+}
+
+/**
+ * A static layer's transform in the space of `space` (a layer id, or undefined for comp space) at frame 0, or undefined when
+ * the layer is keyed, the chain does not resolve or the result is skewed.
+ */
+function restIn(comp: Comp, layer: Layer, space: string | undefined): LayerBase['transform'] | undefined {
+  if (transformKeyed(layer)) return undefined;
+  const m = chainTo(comp, layer, undefined, 0);
+  const holder = space === undefined ? undefined : comp.layers.find((l) => l.id === space);
+  const s = holder === undefined ? ([1, 0, 0, 1, 0, 0] as Mat) : chainTo(comp, holder, undefined, 0);
+  if (m === null || s === null) return undefined;
+  return decompose(mul(invert(s), m), firstValue(layer.transform.anchor));
+}
+
+/** A local-to-parent matrix as anchor, position, rotation and scale, or undefined when it is singular or skewed. */
+function decompose(m: Mat, anchor: Vec2): LayerBase['transform'] | undefined {
+  const sx = Math.hypot(m[0], m[1]);
+  if (sx < 1e-12) return undefined;
+  const rot = Math.atan2(m[1], m[0]);
+  const sy = (m[0] * m[3] - m[1] * m[2]) / sx;
+  if (Math.abs(m[2] + Math.sin(rot) * sy) > 1e-9 || Math.abs(m[3] - Math.cos(rot) * sy) > 1e-9) return undefined;
+  return { anchor: { k: anchor }, position: { k: applyMat(m, anchor) }, scale: { k: [sx * 100, sy * 100] }, rotation: { k: (rot * 180) / Math.PI } };
 }
 
 /**
@@ -1256,13 +1413,7 @@ function plateTransform(comp: Comp, plate: Layer, members: Set<string>, space: s
   }
   const m = chainTo(comp, plate, space, 0);
   if (m === null) return undefined;
-  const sx = Math.hypot(m[0], m[1]);
-  if (sx < 1e-12) return undefined;
-  const rot = Math.atan2(m[1], m[0]);
-  const sy = (m[0] * m[3] - m[1] * m[2]) / sx;
-  if (Math.abs(m[2] + Math.sin(rot) * sy) > 1e-9 || Math.abs(m[3] - Math.cos(rot) * sy) > 1e-9) return undefined;
-  const anchor = firstValue(plate.transform.anchor);
-  return { anchor: { k: anchor }, position: { k: applyMat(m, anchor) }, scale: { k: [sx * 100, sy * 100] }, rotation: { k: (rot * 180) / Math.PI } };
+  return decompose(m, firstValue(plate.transform.anchor));
 }
 
 function hasNonNormalBlend(doc: AeirProject, comp: Comp, seen = new Set<string>()): boolean {
@@ -1309,8 +1460,9 @@ function applyPrecomp(doc: AeirProject, d: Kind<'precomp'>): void {
     anchor: d.params.anchor,
     ct: d.params.ct,
     move: moveFor(d.reason),
+    ...(d.params.lift === true ? { lift: true } : {}),
   });
-  precompReport(doc, d, pl, nested, d.params.ct, { offset: d.params.offset });
+  precompReport(doc, d, pl, nested, d.params.ct, { offset: d.params.offset, ...(d.params.lift === true ? { lift: true } : {}) });
 }
 
 function applyClipPrecomp(doc: AeirProject, d: Kind<'clipPrecomp'>): void {
@@ -1519,6 +1671,7 @@ function applyGuide(doc: AeirProject, d: Kind<'guide'>): void {
 function applyCtOff(doc: AeirProject, d: Kind<'ctOff'>): void {
   const { layer } = target(doc, d);
   delete layer.ae.collapse;
+  delete layer.isolate;
   report(doc, d, `"${layer.name}": Collapse Transformations off (${d.params.reason})`, { reason: d.params.reason });
 }
 

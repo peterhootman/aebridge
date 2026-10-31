@@ -1313,12 +1313,16 @@ AEB.setFlags = function (ctx, layer, L) {
 // Layer transform and opacity (section 6.5 for keys). The text routine may override a static anchor (box
 // text, section 10.13).
 AEB.writeTransform = function (ctx, layer, L, info, anchorOverride) {
-  var t = L.transform || {}, base = [AEB.LAYER_TRANSFORM], pos = t.position;
-  AEB.writeAnimated(ctx, AEB.locator(layer, base.concat(['ADBE Anchor Point'])),
-    anchorOverride ? { k: anchorOverride } : t.anchor, AEB.propInfo(info, base.concat(['ADBE Anchor Point'])));
-  if (pos && pos.separated === true) {
+  var t = L.transform || {}, base = [AEB.LAYER_TRANSFORM], pos = t.position, separated = !!pos && pos.separated === true;
+  if (separated) {
+    // before any key of the transform (6.5 step 2): un-separating later would lose eases (measured p04)
     ctx.step = 'transform separate';
     AEB.resolve(layer, base.concat(['ADBE Position'])).dimensionsSeparated = true;
+    ctx.step = 'transform';
+  }
+  AEB.writeAnimated(ctx, AEB.locator(layer, base.concat(['ADBE Anchor Point'])),
+    anchorOverride ? { k: anchorOverride } : t.anchor, AEB.propInfo(info, base.concat(['ADBE Anchor Point'])));
+  if (separated) {
     AEB.writeAnimated(ctx, AEB.locator(layer, base.concat(['ADBE Position_0'])), pos.x, AEB.propInfo(info, base.concat(['ADBE Position_0'])));
     AEB.writeAnimated(ctx, AEB.locator(layer, base.concat(['ADBE Position_1'])), pos.y, AEB.propInfo(info, base.concat(['ADBE Position_1'])));
   } else {
@@ -1351,7 +1355,8 @@ AEB.propInfo = function (info, path, extra) {
   return o;
 };
 
-// Builds one layer: create, identity, flags, timing, content by kind, transform, masks, effects, markers.
+// Builds one layer: create, identity, flags, content by kind, transform, the text placement and then its animators
+// (keyed tracking must not disturb the baseline readback, P2-25), masks, effects, markers, timing.
 AEB.buildLayer = function (ctx, comp, cIR, L, token, rec) {
   var fps = Number(cIR.fps) || 30, layer, info, anchor = null;
   ctx.step = 'create';
@@ -1382,6 +1387,10 @@ AEB.buildLayer = function (ctx, comp, cIR, L, token, rec) {
   if (L.kind === 'text') {
     ctx.step = 'text placement';
     AEB.textReadback(ctx, layer, L, info, anchor);
+    if (L.animators && L.animators.length) {
+      ctx.step = 'text animators';
+      AEB.writeAnimators(ctx, layer, L, info);
+    }
   }
   if (L.masks && L.masks.length) {
     ctx.step = 'masks';
@@ -1732,8 +1741,9 @@ AEB.selectOnly = function (ctx, comp, layer, token) {
 // through the returned object. Dash n and Gap n come from the flat list [dash1, gap1, dash2, gap2, ...] with
 // an explicit (j - 1) % 2 (section 6.9: google's `j-1 % 2` mis-assigned every entry).
 // Gradient paints (section 6.6, measured p02): Type, Start and End by setValue before the apply (measured to
-// survive it, G2), then Deselect All (47-select), n0 = comp.numLayers and g0 = Root Vectors numProperties, only
-// the G-Fill or G-Stroke group selected, layer.applyPreset(presets/<sha>.ffx), Deselect All again, and both
+// survive it, G2; keyed Start and End wait until after it), then Deselect All (47-select), n0 = comp.numLayers and
+// g0 = Root Vectors numProperties, only the G-Fill or G-Stroke group selected,
+// layer.applyPreset(presets/<sha>.ffx), Deselect All again, and both
 // failure signatures checked: numLayers grew (nothing was selected, a new Shape Layer received the gradient) or
 // numProperties grew (only the layer was selected, a new Group was appended). Everything else on the paint
 // (blend, fill rule, Highlight Length and Angle, Opacity, width, caps, dashes) is set after the apply, since its
@@ -1887,19 +1897,19 @@ AEB.makeShape = function (ctx, v) {
   return s;
 };
 
-// only: when given, a function(field) that says whether a field is written in this pass (the gradient paints
-// write Type, Start and End before the preset and the rest after it).
+// only: when given, a function(field, value) that says whether a field is written in this pass (the gradient paints
+// write static Type, Start and End before the preset and the rest after it).
 AEB.writeItemProps = function (ctx, layer, ipath, item, props, info, mpath, only) {
   var i, field, mn, conv, val;
   for (i = 0; i < props.length; i++) {
     field = props[i][0];
     mn = props[i][1];
     conv = props[i][2] ? AEB.SHAPE_CONVERT[props[i][2]] : null;
-    if (!AEB.has(item, field) || (only && !only(field))) {
+    if (!AEB.has(item, field)) {
       continue;
     }
     val = item[field];
-    if (val === undefined || val === null) {
+    if (val === undefined || val === null || (only && !only(field, val))) {
       continue;
     }
     if (field === 'blend' && (val === 'NORMAL' || AEB.blendValue(val) === undefined)) {
@@ -1948,15 +1958,16 @@ AEB.heldGetter = function (prop) {
   };
 };
 
-// Type, Start and End are written before the preset (measured to survive it); every other field after.
+// Type, Start and End are written before the preset (static values measured to survive it, p02 G2); every other
+// field after it, and so are keyed Start and End, since no probe has applied a preset over keys.
 AEB.GRAD_PRE = { type: true, start: true, end: true };
 
-AEB.gradPre = function (field) {
-  return AEB.has(AEB.GRAD_PRE, field);
+AEB.gradPre = function (field, val) {
+  return AEB.has(AEB.GRAD_PRE, field) && !AEB.isKeyed(val);
 };
 
-AEB.gradPost = function (field) {
-  return !AEB.has(AEB.GRAD_PRE, field);
+AEB.gradPost = function (field, val) {
+  return !AEB.gradPre(field, val);
 };
 
 // The bundle-relative .ffx path of a preset sha: the BuildDoc's presets list, else the manifest's, else the
@@ -2785,6 +2796,113 @@ AEB.textReadback = function (ctx, layer, L, info, anchor) {
 };
 
 
+// ---- 62-animators.jsx ----
+// 62-animators: text animators with range selectors (ruling P2-25; matchNames measured p06, src/ae/matchnames.json).
+//
+// 45-layer calls this once, after the text placement, so keyed tracking cannot disturb the baseline readback.
+// Order, per IR animator, the one p06 ran: addProperty the animator on ADBE Text Animators, then its selectors on ADBE
+// Text Selectors, then its properties on ADBE Text Animator Properties, in p06's order. The animator and each selector
+// are re-fetched by propertyIndex through a lazy locator after their addProperty (6.2); an animator property is
+// addressed by its matchName, which a sibling insertion cannot shift. Tracking Type is not addable, it arrives with
+// Tracking Amount (measured p06).
+// A selector writes its Advanced values first and Units before the triple: only the triple Units names is written, ADBE
+// Text Percent Start, End, Offset for units 1 and ADBE Text Index Start, End, Offset for units 2. A static value equal to
+// the default p06 measured is left alone, so the full-range selector of P2-25 touches nothing unmeasured.
+// Values are AE's: tracking px added, opacity the target at full selection, position an offset (P2-25). Keys go through
+// AEB.writeAnimated, the call order of 6.5 with the arities of the live propertyValueType. Keying these properties is
+// unmeasured: p06 proved they can be added, not keyed (p16 f, docs/dev-notes/phase2-live-cases.md).
+// A failure is TEXT_ANIMATOR_FAILED plus layers[token].failed: it is rethrown, so the layer's containment in 45-layer
+// records it and the rest of the build goes on.
+/* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
+
+AEB.ANIMATORS = 'ADBE Text Animators';
+AEB.ANIMATOR = 'ADBE Text Animator';
+AEB.SELECTORS = 'ADBE Text Selectors';
+AEB.SELECTOR = 'ADBE Text Selector';
+AEB.RANGE_ADVANCED = 'ADBE Text Range Advanced';
+AEB.ANIMATOR_PROPERTIES = 'ADBE Text Animator Properties';
+
+// IR field to matchName, in the order p06 added them.
+AEB.ANIMATOR_PROPS = [['position', 'ADBE Text Position 3D'], ['scale', 'ADBE Text Scale 3D'], ['rotation', 'ADBE Text Rotation'],
+  ['opacity', 'ADBE Text Opacity'], ['fillColor', 'ADBE Text Fill Color'], ['strokeWidth', 'ADBE Text Stroke Width'],
+  ['tracking', 'ADBE Text Tracking Amount'], ['lineSpacing', 'ADBE Text Line Spacing']];
+
+// Field, matchName and the default p06 read. Units first: it decides which triple exists for the writes after it.
+AEB.SELECTOR_ADVANCED = [['units', 'ADBE Text Range Units', 1], ['basedOn', 'ADBE Text Range Type2', 1],
+  ['mode', 'ADBE Text Selector Mode', 1], ['shape', 'ADBE Text Range Shape', 1]];
+
+AEB.SELECTOR_PERCENT = [['start', 'ADBE Text Percent Start', 0], ['end', 'ADBE Text Percent End', 100],
+  ['offset', 'ADBE Text Percent Offset', 0]];
+
+AEB.SELECTOR_INDEX = [['start', 'ADBE Text Index Start', 0], ['end', 'ADBE Text Index End', 0],
+  ['offset', 'ADBE Text Index Offset', 0]];
+
+AEB.isDefaultValue = function (anim, def) {
+  return AEB.staticOf(anim) === def && !(anim && typeof anim === 'object' && typeof anim.expression === 'string' && anim.expression.length);
+};
+
+// Writes rows [field, matchName, default] of one IR object to the children of path.
+AEB.writeSelectorRows = function (ctx, layer, sel, rows, path, mpath, info) {
+  var i, v, mn;
+  for (i = 0; i < rows.length; i++) {
+    v = sel[rows[i][0]];
+    mn = rows[i][1];
+    if (v === undefined || v === null || AEB.isDefaultValue(v, rows[i][2])) {
+      continue;
+    }
+    ctx.step = 'text animator ' + mn;
+    AEB.writeAnimated(ctx, AEB.locator(layer, path.concat([mn])), v, AEB.propInfo(info, mpath.concat([mn])));
+  }
+};
+
+AEB.writeSelector = function (ctx, layer, sel, base, mbase, info) {
+  var path = base.concat([AEB.SELECTORS]), added, idx, sp, mp;
+  ctx.step = 'text animator selector';
+  added = AEB.resolve(layer, path).addProperty(AEB.SELECTOR);
+  idx = added.propertyIndex;
+  sp = path.concat([idx]);
+  mp = mbase.concat([AEB.SELECTORS, AEB.SELECTOR + ':' + idx]);
+  AEB.writeSelectorRows(ctx, layer, sel, AEB.SELECTOR_ADVANCED, sp.concat([AEB.RANGE_ADVANCED]), mp.concat([AEB.RANGE_ADVANCED]), info);
+  AEB.writeSelectorRows(ctx, layer, sel, sel.units === 2 ? AEB.SELECTOR_INDEX : AEB.SELECTOR_PERCENT, sp, mp, info);
+};
+
+AEB.writeAnimator = function (ctx, layer, an, info) {
+  var added, idx, base, mbase, i, field, mn, path = [AEB.TEXT_PROPS, AEB.ANIMATORS];
+  ctx.step = 'text animator ' + an.name;
+  added = AEB.resolve(layer, path).addProperty(AEB.ANIMATOR);
+  idx = added.propertyIndex;
+  added.name = String(an.name);
+  base = path.concat([idx]);
+  mbase = path.concat([AEB.ANIMATOR + ':' + idx]);
+  for (i = 0; an.selectors && i < an.selectors.length; i++) {
+    AEB.writeSelector(ctx, layer, an.selectors[i], base, mbase, info);
+  }
+  for (i = 0; i < AEB.ANIMATOR_PROPS.length; i++) {
+    field = AEB.ANIMATOR_PROPS[i][0];
+    mn = AEB.ANIMATOR_PROPS[i][1];
+    if (!an.props || !AEB.has(an.props, field) || an.props[field] === undefined || an.props[field] === null) {
+      continue;
+    }
+    ctx.step = 'text animator ' + mn;
+    AEB.resolve(layer, base.concat([AEB.ANIMATOR_PROPERTIES])).addProperty(mn);
+    AEB.writeAnimated(ctx, AEB.locator(layer, base.concat([AEB.ANIMATOR_PROPERTIES, mn])), an.props[field],
+      AEB.propInfo(info, mbase.concat([AEB.ANIMATOR_PROPERTIES, mn])));
+  }
+};
+
+AEB.writeAnimators = function (ctx, layer, L, info) {
+  var i;
+  try {
+    for (i = 0; i < L.animators.length; i++) {
+      AEB.writeAnimator(ctx, layer, L.animators[i], info);
+    }
+  } catch (e) {
+    AEB.warn(ctx, 'text', 'TEXT_ANIMATOR_FAILED', L, ctx.step + ': ' + AEB.errText(e));
+    throw e;
+  }
+};
+
+
 // ---- 70-footage.jsx ----
 // 70-footage: footage items, solids, placeholders and the footage layers that use them (sections 6.2 and 10.14).
 //
@@ -3035,9 +3153,11 @@ AEB.footageCrop = function (ctx, layer, L, info) {
 //      already and accept nothing else, so steps 4 to 7 are skipped for them;
 //   5. keys with a BEZIER side: setTemporalEaseAtKey(k, easeIn, easeOut) with the literal ae numbers (the
 //      call switches LINEAR and HOLD sides to BEZIER by itself), then setInterpolationTypeAtKey(k, in, out)
-//      only when the other side is HOLD; ease array lengths follow the live propertyValueType (1 for OneD,
-//      the spatial types, COLOR and SHAPE; 2 for TwoD; 3 for ThreeD), padding with the first ease or
-//      trimming, with EASE_ARITY_ADJUSTED; setTemporalContinuousAtKey(k, false) only when the block says so;
+//      only when the other side is HOLD (the call has no one-sided form, so the BEZIER side is named again; that
+//      this keeps its ease is likely, p16 c, and the readback fails the layer if it does not); ease array lengths
+//      follow the live propertyValueType (1 for OneD, the spatial types, COLOR and SHAPE; 2 for TwoD; 3 for
+//      ThreeD), padding with the first ease or trimming, with EASE_ARITY_ADJUSTED; the continuous and auto-Bezier
+//      flags the block names, auto-Bezier last, since AE derives the ease from then on (p04 flags_set_true);
 //   6. LINEAR is never re-asserted: a LINEAR re-assert after an ease discards the ease (measured), so keys
 //      that are LINEAR on both sides stay exactly as setValuesAtTimes made them, and a key that is LINEAR on
 //      one side and BEZIER on the other stays BEZIER on both, with the linear side's ease (compileAe writes
@@ -3045,8 +3165,15 @@ AEB.footageCrop = function (ctx, layer, L, info) {
 //   7. spatial keys: setSpatialTangentsAtKey with arrays of the property's dimension (3 on Position), then
 //      the continuous and auto-Bezier flags the block names, then setRovingAtKey on keys 2..n-1 only;
 //   8. readback: every non-roving key's time (frame-exact through 20,000 frames, measured; 1e-4 s for
-//      sub-frame keys) and the influence of one BEZIER side; a roving key must read keyRoving true, and its
-//      AE-assigned time goes to run.json.layers[token].rovingTimes[matchPath]. A mismatch fails the layer.
+//      sub-frame keys), and on every key this run touched both interpolation types and, on each BEZIER side,
+//      every ease entry; a roving key must read keyRoving true, and its AE-assigned time goes to
+//      run.json.layers[token].rovingTimes[matchPath]. A count, time, type or influence mismatch fails the layer. A
+//      speed mismatch is EASE_SPEED_READBACK, a warning: step 8 of the spec judges influence, p16 d asks whether AE
+//      clamps a negative COLOR or Scale speed, and `aeb motion verify` compares every speed at the bit tier anyway.
+//      Not compared: the side of a key facing a roving key, which AE re-derives (p04 roving_firstKey: an out
+//      influence of 100 read 19.637 after the neighbour roved), and the eases of an auto-Bezier key.
+// Dense baked tracks: all keys go in with one setValuesAtTimes (20,001 keys in about 500 ms, measured p04), and a key
+// that is LINEAR on both sides gets no per-key ease call and only its time read back.
 // Speeds are value units per second (COLOR 255 x RGBA norm, SHAPE 1 per segment), influence in [0.1, 100]
 // (0, 0.01 and 101 throw, measured); the runtime clamps a stray influence instead of failing the layer.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
@@ -3262,6 +3389,7 @@ AEB.writeKeys = function (ctx, getProp, keys, info, pvtName, mn) {
     values.push(AEB.convertValue(ctx, info, pvtName, mn, keys[i].v));
   }
   p.setValuesAtTimes(times, values);
+  AEB.readbackCount(p, n, info);
   if (pvtName === 'TEXT_DOCUMENT') {
     AEB.readbackKeys(ctx, getProp, keys, info, null, null);
     return;
@@ -3287,11 +3415,16 @@ AEB.writeKeys = function (ctx, getProp, keys, info, pvtName, mn) {
     setIn[i] = AEB.easeList(ctx, ae.easeIn, arity, info, state);
     setOut[i] = AEB.easeList(ctx, ae.easeOut, arity, info, state);
     p.setTemporalEaseAtKey(k, setIn[i], setOut[i]);
+    if (ae.temporalContinuous === true) {
+      // A new key reads false (p04), so true must be written. p04 set the flag on a BEZIER key and then an ease, and
+      // both held; whether the flag alone leaves unequal speeds is unmeasured, so the ease goes on again after it.
+      p.setTemporalContinuousAtKey(k, true);
+      p.setTemporalEaseAtKey(k, setIn[i], setOut[i]);
+    } else if (ae.temporalContinuous === false) {
+      p.setTemporalContinuousAtKey(k, false);
+    }
     if (ae.interpIn === 'HOLD' || ae.interpOut === 'HOLD') {
       p.setInterpolationTypeAtKey(k, AEB.interp(ae.interpIn), AEB.interp(ae.interpOut));
-    }
-    if (ae.temporalContinuous === false) {
-      p.setTemporalContinuousAtKey(k, false);
     }
     if (ae.temporalAutoBezier === true) {
       p.setTemporalAutoBezierAtKey(k, true);
@@ -3324,16 +3457,56 @@ AEB.writeKeys = function (ctx, getProp, keys, info, pvtName, mn) {
   AEB.readbackKeys(ctx, getProp, keys, info, setIn, setOut);
 };
 
-// Step 8.
-AEB.readbackKeys = function (ctx, getProp, keys, info, setIn, setOut) {
-  var p = getProp(), fps = info.fps, n = keys.length, i, k, ae, kt, t, got, want, iw, path = AEB.matchPath(info.path || []), rov;
+// Step 8. The count is also read right after setValuesAtTimes: every key index after it depends on the count, and two
+// keys on one time collapse into one.
+AEB.readbackCount = function (p, n, info) {
   if (p.numKeys !== n) {
-    throw AEB.error('KEY_READBACK', path + ': ' + p.numKeys + ' keys after setValuesAtTimes, expected ' + n);
+    throw AEB.error('KEY_READBACK', AEB.matchPath(info.path || []) + ': ' + p.numKeys + ' keys after setValuesAtTimes, expected ' + n);
   }
+};
+
+AEB.isRoving = function (keys, i, spatial) {
+  var ae = keys[i] ? keys[i].ae : null;
+  return spatial && !!ae && ae.roving === true && i > 0 && i < keys.length - 1;
+};
+
+// The types a key reads once written: LINEAR beside BEZIER stays BEZIER on both sides (step 6).
+AEB.interpRead = function (ae, side) {
+  var mine = side === 'in' ? ae.interpIn : ae.interpOut, other = side === 'in' ? ae.interpOut : ae.interpIn;
+  return mine === 'LINEAR' && other === 'BEZIER' ? 'BEZIER' : mine;
+};
+
+// A HOLD in side moves nothing, the key before it already holds, so how AE reports it (p16 c) cannot fail a layer; the
+// exit check still compares it.
+AEB.readbackInterp = function (p, k, ae, path) {
+  if (p.keyOutInterpolationType(k) !== AEB.interp(AEB.interpRead(ae, 'out')) ||
+      (ae.interpIn !== 'HOLD' && p.keyInInterpolationType(k) !== AEB.interp(AEB.interpRead(ae, 'in')))) {
+    throw AEB.error('KEY_READBACK', path + ': key ' + k + ' does not read ' + ae.interpIn + ' in, ' + ae.interpOut + ' out');
+  }
+};
+
+// One side of a key against what was set, every entry. state keeps the speed warning to one per property.
+AEB.readbackEase = function (ctx, got, set, side, k, info, state) {
+  var path = AEB.matchPath(info.path || []), j;
+  for (j = 0; j < set.length; j++) {
+    if (Math.abs(got[j].influence - set[j].influence) > 1e-3) {
+      throw AEB.error('KEY_READBACK', path + ': key ' + k + ' ' + side + ' influence reads ' + got[j].influence + ', set ' + set[j].influence);
+    }
+    if (Math.abs(got[j].speed - set[j].speed) > 1e-3 * Math.max(1, Math.abs(set[j].speed)) && !state.speedLogged) {
+      state.speedLogged = true;
+      AEB.warn(ctx, 'layer', 'EASE_SPEED_READBACK', info.layer, path + ': key ' + k + ' ' + side + ' speed reads ' + got[j].speed + ', set ' + set[j].speed);
+    }
+  }
+};
+
+AEB.readbackKeys = function (ctx, getProp, keys, info, setIn, setOut) {
+  var p = getProp(), fps = info.fps, n = keys.length, i, k, ae, kt, t, want, path = AEB.matchPath(info.path || []), rov, state = {};
+  var spatial = AEB.spatialDims(AEB.pvtName(p.propertyValueType)) > 0;
+  AEB.readbackCount(p, n, info);
   for (i = 0; i < n; i++) {
     k = i + 1;
     ae = keys[i].ae;
-    if (ae && ae.roving === true && i > 0 && i < n - 1 && AEB.spatialDims(AEB.pvtName(p.propertyValueType))) {
+    if (AEB.isRoving(keys, i, spatial)) {
       if (p.keyRoving(k) !== true) {
         throw AEB.error('KEY_READBACK', path + ': key ' + k + ' is not roving after setRovingAtKey');
       }
@@ -3357,17 +3530,24 @@ AEB.readbackKeys = function (ctx, getProp, keys, info, setIn, setOut) {
     } else if (Math.abs(kt - want) > 1e-4) {
       throw AEB.error('KEY_READBACK', path + ': key ' + k + ' reads ' + kt + ' s, expected ' + want);
     }
-    if (setOut && setOut[i] && ae) {
-      if (ae.interpOut === 'BEZIER') {
-        got = p.keyOutTemporalEase(k)[0].influence;
-        iw = setOut[i][0].influence;
-      } else {
-        got = p.keyInTemporalEase(k)[0].influence;
-        iw = setIn[i][0].influence;
+    if (!setOut || !ae || (ae.interpIn === 'LINEAR' && ae.interpOut === 'LINEAR')) {
+      continue;
+    }
+    AEB.readbackInterp(p, k, ae, path);
+    if (!setOut[i]) {
+      continue;
+    }
+    if (ae.temporalAutoBezier === true) {
+      if (p.keyTemporalAutoBezier(k) !== true) {
+        throw AEB.error('KEY_READBACK', path + ': key ' + k + ' is not auto-Bezier after setTemporalAutoBezierAtKey');
       }
-      if (Math.abs(got - iw) > 1e-3) {
-        throw AEB.error('KEY_READBACK', path + ': key ' + k + ' influence reads ' + got + ', set ' + iw);
-      }
+      continue;
+    }
+    if (AEB.interpRead(ae, 'in') === 'BEZIER' && !AEB.isRoving(keys, i - 1, spatial)) {
+      AEB.readbackEase(ctx, p.keyInTemporalEase(k), setIn[i], 'in', k, info, state);
+    }
+    if (AEB.interpRead(ae, 'out') === 'BEZIER' && !AEB.isRoving(keys, i + 1, spatial)) {
+      AEB.readbackEase(ctx, p.keyOutTemporalEase(k), setOut[i], 'out', k, info, state);
     }
   }
 };

@@ -1,0 +1,472 @@
+# Phase 2 contracts
+
+Read this instead of re-deriving. `docs/ARCHITECTURE.md` stays the spec; where a ruling below differs from it, the ruling wins for Phase 2 and the wiring step folds it back. `src/ir/types.ts` and `src/motion/*.ts` are the TypeScript truth. Module keys: motion-api, motion-compile, runtime-keys, build-motion, export-fake, lottie-render, plan-isolate, wire.
+
+What was run to write this (2026-10-30, base 420485e), not assumed:
+
+- `test/fixtures/ir/motion-example.aeir.json` comes out of the real `importFigma` and planner, and `test/motion/fixture.test.ts` passes (8 of 8).
+- The section 7 end state, applied by hand (keys on the Card and Header guides, a spring on Fab, four item springs, the morph keys, an `ae` ease, a time remap, a new null, reparented items), went through the real `planIsolation(stage: 'motion')`, `buildAe`, the fake AE and the real exporter: 0 failed layers, 0 violations, 0 export diffs, and a second plan pass returned nothing. **The fake does not prove AE: nothing here was run on AE.**
+- The Penner table went through `handlesToAe` then `aeToHandles` on five property kinds: 144 checks, 5 fail, all overshoot (P2-8).
+- `tsc` over the whole repo: 0 errors, the verbatim example included; a planted bad argument in a copy of it fails, so the example really is checked.
+
+## 1. Gap audit
+
+State: **exists** (usable as is), **partial**, **missing**. Skeletons do not count: everything in `src/motion/` that throws `not built yet` is missing.
+
+### Section 7 and 7.1
+
+| Clause | State | Evidence | Owner |
+|---|---|---|---|
+| `aeb/motion` API over the IR | missing | no `src/motion` at 420485e; `src/cli/handlers.ts:51-52` registers both motion commands as `missing(...)` | motion-api |
+| `.ts` stripped, `MOTION_TS_UNSUPPORTED` below 22.13, plain `.js` | missing | no row in `docs/report-codes.md` | motion-api |
+| vm context, API only, no `require` | missing | | motion-api |
+| Example line: `comp.fps(30).duration('2s')` | missing | P2-31 | motion-api |
+| Example line: `from(...).to({...})` with no target value | missing, and absent from the types until now | `FromChain` in `src/ir/types.ts`, P2-5 | motion-api |
+| Example line: `to(v, { at, ease: spring(...) })` with no `dur` | missing, types required `dur` | P2-5, P2-23 | motion-compile |
+| Example line: hex strings on `color.keys` | missing, types said `RGB` | `ColorValue`, P2-6 | motion-api |
+| Example line: `stagger(i, 3)` | missing, and nowhere defined | `src/motion/helpers.ts`, P2-6 | motion-api |
+| 7.1 step 1 read and strip | missing | | motion-api |
+| 7.1 step 2 acorn surface check | missing; acorn is a dependency, acorn-walk is not | `package.json`; `src/build/ast-gate.ts` has an iterative walk to copy | motion-api |
+| 7.1 step 3 slice transform | missing | | motion-api |
+| 7.1 step 4 `runInContext` | missing, and as written its timeout does not cover the script | P2-19 | motion-api |
+| 7.1 step 5 `runScript`, example in CI | missing; the spec names a fixture that cannot work | P2-1 | motion-api, wire |
+
+### 7.2 Semantics
+
+| Clause | State | Evidence | Owner |
+|---|---|---|---|
+| Selectors: name, paths, `*`, `**`, `#id`, role filters, `within` | missing | `src/cli/ls.ts:189` `layerPath` joins `layer.name`, so it prints `▽ Card/▽ List/Item 1`, which the example's `Card/List/Item 1` does not match | motion-api |
+| `:precomp`, `sel('Button/*')` through a nested comp | missing | | motion-api |
+| `sel()` returns the helper bundle; helpers nested in `ls` | partial | `ls` nests them (`src/cli/ls.ts:220`), the handle side is missing | motion-api |
+| `each` in Figma child order, `.sort`, `.reverse` | missing | | motion-api |
+| `fill(n)` etc. index in AE contents order | partial | `src/cli/ls.ts:145` prints 1-based, the example uses 0, P2-13 | motion-api |
+| `position anchor scale rotation opacity` handles | missing | pointers exist in `src/ae/typed-map.ts` | motion-api |
+| `path(n)`, `fill(n)`, `stroke(n)`, `gradient(n).start end opacity` | missing | | motion-api |
+| `gradient(n).colors.keys` throws | missing, the handle was not in the types | added to `LayerHandle` | motion-api |
+| `rect(n).size roundness` on a RectItem | missing | | motion-api |
+| `rect(n).size radii smoothing` regenerating 16-vertex paths | missing; `squirclePath` exists | `src/shared/squircle.ts:120` | motion-compile |
+| `trim.start end offset` adds a Trim item | missing | P2-34 | motion-api |
+| `text.doc` hold only | missing in the API; the runtime writes keyed documents | `runtime/src/builder/60-text.jsx:417` | motion-api |
+| `text.opacity position scale rotation tracking` | missing in the API and the runtime | section below | motion-api, runtime-keys |
+| `effect(name).x` | missing | | motion-api |
+| `style(kind).x` | cannot exist as written: the IR cannot hold it | P2-12 | motion-api |
+| `timeRemap`, `marker(frame, name)` | missing in the API, emitter exists | section 7.6 row | motion-api |
+| `.keys .from .to .hold .bake` | missing | P2-5 | motion-compile |
+| `'500ms'`, `'0.5s'`, `TIME_ROUNDED` above 1/4 frame | missing here; the code exists at import stage only | `docs/report-codes.md:370` | motion-api |
+| `.to(v, { space: 'comp' })` | partial: `toComp`, `fromComp` exist | `src/shared/bounds.ts:426,434` | motion-api |
+| Scale magnitudes, `scale.abs()`, flips | partial: the lint warning exists | `src/ir/lint.ts:384` | motion-api |
+| `comp.fps` rescale, `comp.duration` clamp | missing | P2-31 | motion-api |
+| `ease.<penner>`, `cubic`, `ae`, `aeEasyEase`, `linear`, `hold` | namespace done, resolution missing | `src/motion/ease.ts`, `src/motion/penner.ts` | motion-compile |
+| Bake per frame with `baked` and `authored`; `every: 2, smooth: true` | missing; `src/figma/motion.ts:245-266` is the pattern to follow | P2-24 | motion-compile |
+| `aeb motion unbake` | missing | `src/cli/handlers.ts:52`, P2-24 | motion-compile, wire |
+| Compile: per-dimension `AeEase`, influence and x clamps, LINEAR, HOLD | exists | `src/shared/compile.ts:180`, `src/shared/ease.ts:124` | none |
+| Compile: joint or separated Position | exists | `src/shared/compile.ts:64` | none |
+| Compile: `--no-separate` bakes | missing | P2-8 | motion-compile |
+| Compile: COLOR and SHAPE speeds, no negative spatial speed, text HOLD | exists | `src/shared/ease.ts:69,130,134` | none |
+| Guard: unkeyable property throws with the alternative | missing | | motion-api |
+| Guards: `STROKE_COVER_TRICK`, `STROKE_MASK_STATIC`, `CROP_MOVES_WITH_LAYER` | partial: codes list `motion` as a stage, nothing emits them from motion | `docs/report-codes.md:71,321,325` | motion-api |
+| Guard: opacity on a group handle or CT-on `:precomp` sets `isolate: 'auto'` | missing on the API side; the planner reads it | section Phase 2 row | motion-api |
+| Guard: opacity fans out to non-matte helpers; scale or rotation on a matte-cropped primary | missing | | motion-api |
+| Guard: `HUMAN_TRACK` | missing, no row | | motion-api |
+| Guard: `TEXT_ANCHOR_LOCKED` | partial: lint and runtime warn, the API must throw | `src/ir/lint.ts:22`, `60-text.jsx:439` | motion-api |
+
+### 7.3 to 7.6
+
+| Clause | State | Evidence | Owner |
+|---|---|---|---|
+| Spring sampler, closed forms | exists | `src/shared/spring.ts:10,44` | none |
+| Settle rule | exists | `src/shared/spring.ts:64` | none |
+| `spring()` ease, `handle.spring()`, `from` default, `clip`, compEnd, return value | missing | P2-23 | motion-compile |
+| `spring.bounce`, `spring.figma` | missing | `src/figma/motion.ts:245-254` has the import-side version | motion-compile |
+| 7.4 steps 1 to 5 | missing | P2-11 | motion-compile, motion-api (step 1) |
+| Lint on equal vertex counts | exists | `src/ir/lint.ts:14` | none |
+| Morph in the projection and the fake | partial: keyed SHAPE works in both; no morph fixture | `src/lottie/project.ts:167`, `test/fake-ae/keys.test.ts:28` | lottie-render, export-fake |
+| 7.5 `comp.add.*`, `duplicate`, `parentTo`, `moveAbove`, `moveBelow` | missing | P2-17, P2-18 | motion-api |
+| 7.5 new solid in `Solids` | missing on the API side; the import builds that folder | `src/figma/import.ts:231`, `runtime/src/builder/70-footage.jsx:161` | motion-api |
+| 7.6 time remap emission, seconds conversion | exists | `runtime/src/builder/45-layer.jsx:251`, `src/build/leaves.ts:238,279` | none |
+| 7.6 projection `tm` | exists | `src/lottie/project.ts:341` | none |
+
+### Section 13, Phase 2 paragraph
+
+| Item | State | Evidence | Owner |
+|---|---|---|---|
+| Keyframe emission in the measured order | exists | `runtime/src/builder/80-keys.jsx:229`; fake traps in `test/fake-ae/traps.json` | none |
+| One-sided HOLD after an ease | partial: written, unmeasured | `80-keys.jsx:266` re-asserts both sides, spec 6.5 calls it likely, p16 c | runtime-keys |
+| Text animators: emission | **missing** | `grep 'ADBE Text Animators' runtime/src/builder` finds nothing | runtime-keys |
+| Text animators: leaves, expected export | exists, never exercised | `src/build/leaves.ts:404-416` | build-motion |
+| Text animators: typed-map rows | exists, measured | `src/ae/typed-map.ts`, `src/ae/matchnames.json` | none |
+| Text animators: projection | partial: one Add selector only | `src/lottie/project.ts:893` | lottie-render |
+| Text animators: fake model | partial: addProperty rules exist, keys unexercised | `test/fake-ae/model/props.ts:43-46,649` | export-fake |
+| Text animators: exporter | exists | `runtime/src/export/30-props.jsx:41` | none |
+| `isolate: 'auto'` | partial: promotes correctly, but places the precomp wrongly when members are interleaved | `src/plan/planner.ts:737`, `src/plan/apply.ts:1093`, P2-16 | plan-isolate |
+| `isolate: 'stroke'` | missing | P2-27 | motion-api |
+| Skottie-native promotion | **missing**: the backend exists, `auto` can only return canvaskit or browser | `src/render/backend.ts:64-115` | lottie-render |
+| Browser backend | partial: box text partial, line breaks not fitted | spec section 8 | lottie-render |
+| Auto selection | partial: as above | `src/render/backend.ts:78-110` | lottie-render |
+| Two-backend preview contract, `test/backends/group-opacity/` | missing | `test/backends/` holds `missing-font.test.ts` only | lottie-render |
+| `docs/fidelity.json` skottie-native and browser columns measured | missing | R1 remainder, spec section 16 | lottie-render |
+| `verify --against ae` | partial: exists for the frames present; a motion build saves only two | `src/cli/render.ts:767`; `BuildOptions.frames` at `src/build/build.ts:72` has no CLI flag | wire |
+| `aeb ls` selector column, `--keys` | partial | `src/cli/ls.ts` | motion-api |
+| Exporter | exists, **never run on live AE** | no `export-*.aep` in any `handoff/*/EVIDENCE/`; delta falls back to full, `10-config.jsx:8` | export-fake (live stage) |
+| Number channel | **partial: 15 significant digits on live AE, invisible to the fake** | `runtime/lib/aeb-stringify.jsx:92` `String(v)`, P2-3 | export-fake |
+| Exit: ease round trip | missing | `src/motion/check.ts` | export-fake |
+| Spring marker (5.2 step 5) | missing | nothing in `src/build` | build-motion |
+
+## 2. Spec conflicts and rulings
+
+**P2-1. The example's fixture.** 7.1 step 5 runs the example against the Phase 0 fixture, which has three layers and none of its selectors. Ruling: it runs against `test/fixtures/ir/motion-example.aeir.json` (section 5). Reason: a fixture that cannot resolve `sel('Card/List/Item *')` proves nothing.
+
+**P2-2. What "exports back" means.** `readExport` and the merge are Phase 3 (`src/roundtrip` does not exist) and the write preference is OFF. Ruling: in Phase 2 it means the `ExportDoc` from the real exporter reaches Node through the folder channel, and `checkEases` compares it with the build snapshot. Nothing is typed back into an IR. Reason: the exit is about eases, and the snapshot holds everything needed to judge them. `aeb ae ingest` keeps saying `readExport` is Phase 3.
+
+**P2-3. "Bit-exact".** ExtendScript's `String(number)` carries 15 significant digits (`comp.frameRate` reads `29.9700012207031`, REPORT.md section 4), the exporter uses it (`aeb-stringify.jsx:92`), the fake runs Node's `String` and hides this, and p04 rounded every ease to 3 decimals (`r3`, `p04_ease.jsx:5`), so AE's stored precision was never measured. Ruling: tier `bit` is equality after `toPrecision(15)` (`eq15`). A number with at most 15 significant digits, such as `ease.ae(0, 33.33, 0, 75)`, is therefore compared exactly, and a compiled 16-digit speed is equal at the precision the channel carries. CI passes the fake's export through `channelPrecision` so it sees what live sees. Unverified: p16 a and b. If AE stores float32 the tier fails live and the tolerance changes by a recorded decision, not silently.
+
+**P2-4. What `motion(name, fn)` binds.** Types and 7.1 never say. Ruling: `name` is the comp's name, first match in document order, else `MOTION_COMP_NOT_FOUND` listing the names. Reason: the example passes `'Home'` and comp names come from Figma.
+
+**P2-5. `keys`, `from`, `to`, `relative`, `hold`.** Undefined in the spec, and the example uses a form the types lacked.
+
+- `rest` is `valueAt(track, at)`: the static value, else the value of the track at that frame.
+- `.keys(ks)` replaces the whole track. Frames must be ascending (`IR_KEY_ORDER`, never sorted silently) and integers after time-string conversion (`MOTION_FRAME_NOT_INTEGER`).
+- `.from(v)`: start value is `v`. `.from(v, { relative: true })`: start value is `rest + v` per component, on numbers and vectors only (`MOTION_RELATIVE_UNSUPPORTED` on colors, paths and documents).
+- `.to(target, { at, dur, ease })`: keys at `at` and `at + dur`. Without `.from` the start value is `rest`. `.to({ at, dur, ease })` after `.from`: the target is `rest`, which is why the example's card ends where it rests.
+- No `dur`: with a spring ease the settle frame ends it (P2-23). After `.from`, any other ease is `MOTION_DUR_REQUIRED`. On a plain `.to(v, { at })` it writes one key at `at` and `ease` shapes the segment arriving at it. If the track was static and `at > 0`, a key at frame 0 with the static value goes in first, so there is a segment to shape.
+- `.to` and `.from` merge into an existing track: keys inside `[at, at + dur]` are removed, the rest stay, and a neighbour whose segment changed loses its `ae` block (3.2).
+- `.hold(f, v)`: on a keyed track, a key at `f` with `hold: true`, the previous segment untouched. On a static track: hold keys at 0 (the static value) and `f` (`v`), or one hold key when `f` is 0 or `v` equals the static value. Reason: one key in AE is that value everywhere, so `width.hold(10, 4)` would mean nothing at frame 10.
+
+**P2-6. Helper semantics.** `t`, `color` and `path` appear in the import surface with no definition, and hex strings are used where the types said `RGB`. Ruling: `src/motion/helpers.ts`. Colors accept `'#rgb'`, `'#rrggbb'` or a float triple, anything else is `MOTION_COLOR_INVALID`. `stagger(i, step, { start })` is `start + i * step` in frames, so `stagger(i, 3)` is `3 * i`. `t(x)` throws before the comp is bound. Values from the vm realm are normalized to plain host objects before they enter the IR (`structuredClone`).
+
+**P2-7. Which Penner eases are one cubic.** 7.2 says anything not a single cubic bakes, and the InOut rows are piecewise polynomials. Ruling: the easings.net table is the authority, as 7.2 names it: 24 rows are one cubic (`PENNER_CUBIC`, verified in `docs/research/research-digest.md:375`) and stay keyframes; Elastic and Bounce (6 rows, `css: 'no'`) bake with `BakeInfo.kind` `elastic` or `bounce`. Reason: keeping the table is what lets an animator edit the result, and it is what the round-trip test can hold to.
+
+**P2-8. Overshoot, which 7.2 only solves for layer Position.** Measured here: of 144 checks, the 5 failures are Back on spatial (3) and on SHAPE (2). `aeToHandles` pre-clamps so y cannot pass 1 (`ease.ts:161-168`), and a negative spatial speed is clamped by AE (p04). Ruling, for y outside [0, 1]:
+
+| Property | Route |
+|---|---|
+| Layer Position, joint | separate (exists), or `--no-separate`: bake `overshoot` |
+| Any other spatial: Anchor, shape group Position and Anchor, gradient start and end, text animator Position, `tileCenter` | bake `overshoot` |
+| SHAPE | bake `overshoot` |
+| OneD, TwoD, ThreeD, COLOR | stay BEZIER; negative COLOR speed unverified, p16 d |
+
+`bakeOvershoot` runs before `compileKeys`. Reason: this is why `BakeInfo.kind` has `overshoot`; compiling these would lose the overshoot silently.
+
+**P2-9. Guide handles.** The example treats `card` as a paint holder, but a non-clipping FRAME imports as a `▽ Card` guide whose own contents are an invisible `Guide` group, with the paint on `» Card bg` and `» Card stroke`. Ruling: on a guide, `fill(n)` and `path(n)` and `rect(n)` address the `bg` helper, and `stroke(n)` the `framestroke` helper, never the guide's own group. No such helper: `PROPERTY_NOT_ANIMATABLE` naming what is missing. Transform handles stay on the guide, opacity sets `isolate: 'auto'`. Stroke values are IR values: an INSIDE stroke holds twice the Figma weight (`aeb ls` shows it), so no conversion. Reason: the real import is what Claude will meet.
+
+**P2-10. Which key an ease belongs to.** 7.2 does not say, and Figma's importer uses the opposite side. Ruling: the third tuple element and `KeyOpts.ease` shape the segment **leaving** the key (Lottie `o`), so `[frame, value, ease]` on the last key is ignored with `MOTION_EASE_IGNORED`. No ease anywhere is LINEAR. `ease.ae(speedIn, influenceIn, speedOut, influenceOut)` on segment k: `Out` goes on key k, `In` on key k+1, repeated to the track's arity, the literal numbers in the `ae` block with no handles, in AE units for that track (P2-30). A key whose other side is not an `ae` ease gets that side from `handlesToAe`, so the block is whole. `Authored { kind: 'ae' }` is set only when one `ae` ease covers the track.
+
+**P2-11. Morph on one contour.** 7.4 step 2 matches subpaths and raises on a count mismatch, and its fixture is "12-vertex hamburger to 8-vertex X". Three 4-vertex bars and two 4-vertex bars would raise on the spec's own fixture, and `PathItem.path` is one `BezierPath`, one contour. Ruling: a morph is one contour to one contour. The fixture is one contour each: the hamburger as a 12-vertex comb whose spine edges are zero-width, and the X as an 8-vertex polygon of four tips and four notches. `MORPH_SUBPATH_MISMATCH` stays for `path(d)` given a second contour and for closed against open. A multi-contour icon is one `morphTo` per PathItem. Step 3 "until counts match": take the other path's vertex arc-length fraction farthest from any vertex already on the shorter path (circular when closed, ties to the lowest index), insert, repeat `n - m` times, so the count lands exactly. `Authored.to` is the layer id, or `'path'` for a raw `BezierPath`.
+
+**P2-12. `style('dropShadow').opacity`.** `LayerStyle` fields are plain numbers (`src/ir/types.ts:512-514`), so no keys can be stored, and a style is only reachable by `executeCommand`. Ruling: every key verb on a style handle throws `STYLE_ANIM_REJECTED` naming `effect('Drop Shadow')`. The handle type stays. Reason: 7.2's guard clause sanctions exactly this, and widening those fields would break importers, the projection and the runtime for a feature the exit does not use.
+
+**P2-13. Index base.** `aeb ls --contents` prints `fill(1)`, the example says `fill(0)`. Ruling: 0-based, because the example is verbatim. motion-api changes `src/cli/ls.ts:145` and `src/cli/ls.test.ts:55-56` in the same change.
+
+**P2-14. Selector grammar.** Ruling:
+
+```
+query := '#' id | path [':' role] | ':' role
+path  := seg ('/' seg)*      seg: literal text, '*' any run within one name, '**' zero or more whole segments
+role  := text | image | group | shape | precomp
+```
+
+- The name of a layer is `figmaName ?? name`, so `Card` matches `▽ Card`. Helpers (`helperOf` set) never match, except by their literal name.
+- `#12:50` matches `fig:12:50` or `origin.figma.nodeId`; `#fig:12:50` and `#cl:...` match the id.
+- A query with no `/` searches the bound comp. With `/` it matches a suffix of the full path, which follows parent links and continues through a precomp layer into its comp.
+- `:text` is `kind text`; `:image` `kind footage`; `:group` `isContainer`; `:shape` `kind shape` with role content; `:precomp` `kind precomp`.
+- `within` restricts to descendants through parent links, and through the nested comp of a precomp handle.
+- `sel` wants exactly one match: `SELECTOR_NO_MATCH` or `SELECTOR_AMBIGUOUS` with the candidates' paths. Results are in Figma child order.
+
+**P2-15. When isolation happens.** The example's comment says "at build time"; 5.2 step 2 says during `motion run`; `STAGE_KINDS` allows `precomp` at stage `motion` and only `ctOff` at build (`planner.ts:92`). Ruling: at `motion run`, stage `motion`. Run on the fixture: Card and Header promote once, and a second pass is empty.
+
+**P2-16. Interleaved members.** `precompose` puts the precomp at the top member's index (`apply.ts:1093`). In the example the items leave Card for `List ctrl` but keep their stack place, so the promoted Card lands above them and its opaque bg hides them: seen in the seam run. Ruling: for reason `ISOLATE_AUTO`, the precomp goes at the **bottom** member's index, plus `ISOLATE_INTERLEAVED` (warn) naming the non-members. Reason: the interleaved layers were painted above the frame's bg, which is always the bottom member. Other reasons keep the current index, so import goldens do not move.
+
+**P2-17. `parentTo` through an animated chain.** 7.5 says the layer does not move; `toComp` refuses an animated ancestor in `space: 'comp'`; the example animates Card and then reparents its items. Ruling: rebase at frame 0, sampling the chains. Old-to-new translation: add it to the static position or every position key. Anything else on a static transform: recompose through `decompose`. Anything else on keyed position, rotation or scale: `PARENT_REBASE_KEYED`. An animated ancestor in either chain: `PARENT_REBASE_ANIMATED` (warn). In the example the items then stop following Card, which is what the script asked for and the warning says.
+
+**P2-18. New layer ids.** 7.5 says `cl:<ulid>`; `newId` is random, so re-running a script would mint new identities and Phase 3 would read every rerun as delete plus add. Ruling: `derivedId('motion', <script base name>, <comp id>, <layer name>, <occurrence>)` from `src/plan/util.ts:42`, the same 26-character grammar. Reason: same script, same scene, same ids.
+
+**P2-19. The loader.** Three problems with 7.1 as written:
+
+1. `vm.runInContext`'s timeout ends when the wrapper returns a function, so the script body and callback ran unbounded. Ruling: run them through `LoadedScript.runInContext`, a second `runInContext` of a host function under the same 30 s.
+2. `import { stripTypeScriptTypes } from 'node:module'` is a load-time SyntaxError on 22.12, which CI runs. Ruling: default-import `node:module` and test the member at call time.
+3. A top-level `await` parses as a module and fails in the wrapper. Ruling: `MOTION_SCRIPT_INVALID`, along with `import.meta`.
+
+`node:vm` is not a security boundary (`ease.constructor.constructor` reaches the host), and section 15 does not claim one: scripts are Claude's or the user's own code. The identifier check catches mistakes.
+
+**P2-20. Type-checking the example.** `tsconfig.json` includes `test/**/*.ts`, cannot be edited, and has no path for `aeb/motion`. Ruling: `test/motion/aeb-motion.d.ts` declares the module through `typeof import(...)`. It must stay a non-module file, and its basename must differ from any `.ts`.
+
+**P2-21. A key at the comp's end.** The example keys frame 60 of a 60-frame comp, which is `t = 2 s`, past the last frame. Ruling: allowed; a key after `durationFrames` is `MOTION_KEY_PAST_END` (warn). The fake passes it with 0 diffs. Unverified on AE: p16 e.
+
+**P2-22. `meta.source`.** 3.2 gives `{ kind: 'motion', script, base }`, but `build-doc.ts:247` reads the file key and version only from a `figma` source and `src/cli/render.ts:172` reads `renderBounds` from it, so a motion pass would blank the comp marker. Ruling: additive `from?: SourceInfo`, `base` is the scene's `doc.id`; build-motion reads through `from`.
+
+**P2-23. Springs.** Ruling, filling 7.3:
+
+- A spring ease on a `.keys` segment springs between the two keys and clips at the second (`SPRING_CLIPPED` when unsettled).
+- `.to(v, { ease: spring })` with no `dur` runs to settle. With `dur` it clips. `handle.spring({ dur })` without `clip: true` is `MOTION_SPRING_DUR`.
+- `handle.spring` returns the absolute frame, `at + s`. The example's next line relies on it.
+- `maxFrames` is `durationFrames - at` (`settled: 'compEnd'`). `velocity` is value units per second.
+- `SPRING_*` codes gain stage `motion`.
+- Marker (5.2 step 5): the emitter, not the API, adds a layer marker at `baked.from` with comment `spring k=<stiffness> c=<damping> m=<mass> v=<velocity> settle=<frame>`, derived from `authored`, moved like any marker (`MARKER_MOVED`). Phase 3's `readExport` must drop it.
+
+**P2-24. Bake and unbake.** 5.2 says unbake restores authored keys, but `Authored` holds no key list and an IR key cannot hold a spring. Ruling: `unbake` replaces the baked range with its two end keys (`baked.from` with `authored.from` or the first value, `baked.to` with `authored.to` or the last), removes `baked`, keeps `authored`. `bake` re-bakes tracks with `authored` and no `baked`. `foreign-dense` has no provenance: `UNBAKE_NO_PROVENANCE`. `every: 2, smooth: true`: BEZIER keys with `temporalAutoBezier: true`, speed the Catmull-Rom slope, influence 16.667, the numbers p04 measured (`flags_set_true`).
+
+**P2-25. Text animators.** Ruling:
+
+- One animator per text layer, named `aeb`, created at the first `text.*` key, shared by every `text.*` property.
+- One selector: start 0, end 100, offset 0, units 1, basedOn 1, shape 1, mode 1.
+- Values are AE's: `tracking` px added, `opacity` the target at full selection, `position` an offset.
+- The runtime writes animators after the `text placement` step (`45-layer.jsx:217`), so keyed tracking cannot disturb the baseline readback.
+- It writes Units before Start and End, and only the triple `units` names.
+
+Keys on animator properties are unmeasured: p06 proved they can be added, not keyed. p16 f.
+
+**P2-26. A large key payload.** Measured on the seam run: 114,667 chars, 574 folders at 200 chars each, for 159 keys; the keyed leaves alone are 65,680 chars, about 410 per key. Ruling: the exit uses the existing full export, split at 512 KB by the existing part files, with no keys-only filter. A filter would save only 43 percent and would be a second code path. Unverified: the live channel has only carried 36 KB in 182 folders. p16 i.
+
+**P2-27. `isolate: 'stroke'`.** The decisions row offers it, nothing implements it, and no verb sets it. Ruling: `LayerHandle.isolate('auto' | 'precomp' | false)` is added; `'stroke'` is `ISOLATE_STROKE_DEFERRED` and stays in the type for later. Reason: precomposing one coverInner shape does not fix a fill fade.
+
+**P2-28. Opacity on a shape layer.** 10.9 says it writes group opacity; 7.2 says `opacity` is a layer handle. Ruling: the handle writes `/opacity`, and the motion-stage `planGroupOpacityLeaves` moves it to the root group, keys included (`planner.ts:762`, `apply.ts:903`, seen working on Fab). Reason: the rule lives in one place. The exit check reads the document after the plan, so it sees the final pointer.
+
+**P2-29. What the handle compare can and cannot see.** Ruling, in section 4: the reference is `clampHandle`, since `inCirc` and `outCirc` have x of 1 and 0 and compile clamps them. A diagonal handle compiles to LINEAR and is compared as LINEAR. A zero-delta dimension is skipped, since its y is unrecoverable (11.1) and the `ae` tier covers it.
+
+**P2-30. Scaled tracks.** Ruling: `ease.ae` speeds and every compiled speed are in IR units per second (time remap frames per second, effect opacity 0..1 per second). The emitter multiplies values and speeds together (`leaves.ts:279`, `80-keys.jsx:217`). The check reads `expected.export.json`, which is already scaled.
+
+**P2-31. Comp timing.** Ruling: `comp.fps(n)` with the same rate is a no-op. Otherwise every comp's keys, in and out points and markers rescale. Before an `ae` block is dropped (3.2), its handles are derived with `aeToHandles`, or the key would be `KEY_NO_EASE`. `--no-rescale` is `MOTION_RESCALE_REFUSED`. `comp.duration(x)` touches the bound comp only, and reports `COMP_CUT` with the layers it cut.
+
+**P2-32. One code, two meanings.** `MOTION_IMPORT_REJECTED` is Figma Motion at stage `import`, and 7.1 reuses it for scripts. Ruling: keep the spec's code, add stage `motion` to its row, and say both meanings.
+
+**P2-33. Roving.** The motion API has no verb for it (`KeyOpts` has none), and 3.2 keeps it as AE's. Ruling: no verb. The matrix reaches it with a hand-written `ae` block, so the path stays tested for Phase 3.
+
+**P2-34. Trim.** Ruling: the first `trim.*` key adds one `TrimItem` in the root group, after the last path and before the first paint. Signed-area normalization (decisions row Shape direction) is not done: whether AE honours Direction is P13, which is open. Direction stays 1, with `TRIM_DIRECTION_UNNORMALIZED` (info).
+
+**P2-35. Squircle regeneration.** Ruling: `rect(n).size`, `.radii` and `.smoothing` keys on a squircle PathItem go to the path track. Frames are the union of the three parameters' frames, each path is `squirclePath(..., { keepDegenerate: true })` at that frame's values, and the ease of the parameter that keyed the frame shapes the segment. `SQUIRCLE_REGEN` (info).
+
+**P2-36. `space: 'comp'`.** Ruling: `fromComp` at frame 0; any animated ancestor is `MOTION_ANIMATED_ANCESTOR`. Unlike `parentTo` this is the spec's hard error, since the target would mean a different place at every frame.
+
+## 3. Interfaces
+
+The code is the contract. `src/ir/types.ts` holds what a script sees; `src/motion/types.ts` holds what the modules pass each other. Additive edits made there: `SourceInfo` motion `from`, `FromChain`, `ColorValue`, `PennerName`, `Ease` kind `penner`, `gradient(n).colors`, `LayerHandle.isolate`. Schemas are regenerated.
+
+| File | Exports | Status |
+|---|---|---|
+| `src/motion/errors.ts` | `MotionError`, `motionItem`, `notBuilt` | complete |
+| `src/motion/types.ts` | `RunOptions`, `MotionState`, `KeyContext`, `KeyRequest`, `ResolvedEase`, `ResolvedSpring`, `SpringResult`, `BakeOptions`, `MorphResult`, `FinishOptions` | complete |
+| `src/motion/penner.ts` | `PENNER_CUBIC`, `PENNER_BAKED`, `PENNER_OVERSHOOT`, `PENNER_NAMES` | complete |
+| `src/ae/track-info.ts` | `trackInfoOf(pointer, layer)` | complete |
+| `src/motion/public.ts`, `index.ts` | what `aeb/motion` and the module export | complete |
+| `src/motion/ease.ts` | `ease` (complete), `resolveEase`, `pennerValue` | skeleton |
+| `src/motion/spring.ts` | `spring` (complete), `spring.bounce`, `spring.figma` | skeleton |
+| `src/motion/keys.ts` | `keysFromList`, `insertSegment`, `insertKey`, `insertHold`, `valueAt`, `springTrack`, `bakeTrack` | skeleton |
+| `src/motion/morph.ts` | `morphPaths` | skeleton |
+| `src/motion/bake.ts` | `bake`, `unbake` | skeleton |
+| `src/motion/compile.ts` | `compileKeys` (complete), `bakeOvershoot` | skeleton |
+| `src/motion/finish.ts` | `finishMotion` | skeleton |
+| `src/motion/api.ts` | `motion` (complete), `createApi` | skeleton |
+| `src/motion/run.ts` | `runScript` | skeleton |
+| `src/motion/loader.ts` | `loadScript`, `LoadedScript` | skeleton |
+| `src/motion/helpers.ts` | `bindHelpers`, `MotionHelpers` | skeleton |
+| `src/motion/selectors.ts` | `select`, `selectorPath` | skeleton |
+| `src/motion/ls.ts` | `ls` | skeleton |
+| `src/motion/layers.ts` | `compHandle`, `motionLayerId`, `reparent` | skeleton |
+| `src/motion/check.ts` | `eq15`, `channelPrecision`, `clampHandle` (complete), `checkEases` | skeleton |
+
+### New exports outside `src/motion`
+
+| Module | Signature | Where |
+|---|---|---|
+| runtime-keys | `AEB.writeAnimators = function (ctx, layer, L, info)`, ES3, called once from `AEB.buildLayer` after step `text placement`, iterative, re-fetching through `AEB.locator` after every `addProperty` (6.2), keys through `AEB.writeAnimated` | `runtime/src/builder/62-animators.jsx` (picked up by the `NN-*.jsx` glob of `scripts/build-runtime.mjs`) |
+| build-motion | `export function figmaSource(source: SourceInfo): Extract<SourceInfo, { kind: 'figma' }> \| null` (follows `from`) and `export function springMarkers(layer: Layer): Marker[]`, both called from `toBuildDoc`; `kindOf` in `build.ts` becomes `trackInfoOf` | `src/build/build-doc.ts` |
+| plan-isolate | no new export: P2-16 inside `precompose`, `ISOLATE_INTERLEAVED` in `doc.report` | `src/plan/apply.ts` |
+| lottie-render | no new signature: `pickBackend(lottie, pref, env)` keeps its shape and may return `'skottie-native'` on `auto` | `src/render/backend.ts` |
+| export-fake | `export function buildEaseMatrix(): AeirProject`, `export const MATRIX_CELLS: { row: string; column: string; route: 'H' \| 'L' \| 'O' \| 'A' \| 'S' \| 'B' }[]` | `test/motion/build-ease-matrix.ts` |
+| wire | `runMotionRun`, `runMotionUnbake`, `runMotionVerify`, each a `Handler`; `aeb build ae --frames list` passing `BuildOptions.frames` | `src/cli/motion.ts`, `src/cli/build.ts` |
+
+### Inside `aeb motion run`
+
+```
+runMotionRun (wire, src/cli/motion.ts): read and validate the scene
+  runScript(file, doc, { noSeparate, noRescale })                          motion-api, run.ts
+    work = structuredClone(doc); state: MotionState
+    helpers = bindHelpers(() => state.comp, report)
+    loaded = loadScript(file, helpers)
+    state.comp = comp named loaded.script.name                             P2-4
+    api = createApi(state)
+    loaded.runInContext(() => loaded.script.apply(work, api))              P2-19
+      handle verb:
+        guards (HUMAN_TRACK, PROPERTY_NOT_ANIMATABLE, TEXT_ANCHOR_LOCKED, STYLE_ANIM_REJECTED)
+        coerce: frames, colors, flips, relative, vm-realm values
+        ctx: KeyContext from layer and pointer, info from trackInfoOf
+        keys.ts: keysFromList | insertSegment | insertKey | insertHold | springTrack | bakeTrack
+                 (uses ease.resolveEase, shared.springSample, shared.springSettle, shared.handlesToAe)
+        path(n).morphTo: step 1 in api.ts, morph.morphPaths, then insertSegment
+        store the track; fan out; set isolate
+      layer verb: layers.ts
+    finishMotion(work, state.report, { noSeparate })                       motion-compile, finish.ts
+      bakeOvershoot, compileKeys, planIsolation(stage 'motion') + applyPlan, compileKeys, validate, lint
+    meta.source = { kind: 'motion', script, base: doc.id, from: doc.meta.source }
+  write <ir>, report.json, report.md
+```
+
+Rules at the seams:
+
+- A handle never edits `keys` directly: every write goes through `keys.ts`.
+- `keys.ts` never reads a layer.
+- Every track write sets `owner: 'motion'`.
+- `runScript` is synchronous, and the input document is never mutated.
+- `MotionScript.apply` returns `{ doc, report: [] }`: the run's report is `state.report`.
+
+### Additions per contract type
+
+| Type | Addition |
+|---|---|
+| IR | the edits above; `isolate` and `createdBy` already exist |
+| `BuildDoc` | no field: the spring marker (P2-23) lands in `Layer.markers` through `toBuildDoc` before `authored` is stripped; animators already travel inside text layers |
+| `RunJson` | no field; animator failures use `layers[token].failed` and `warnings` with `TEXT_ANIMATOR_FAILED` |
+| `ExportDoc` | no field; the exporter already walks animators |
+| `AEB_MANIFEST.options.frames` | exists; wire adds `aeb build ae --frames list` so `verify --against ae` has frames to compare |
+
+### New command (wire)
+
+`aeb motion verify <bundle-dir> [--export <file>] [-o dir]`, stage `motion`. It finds the newest `EVIDENCE/export-<nn>.aep` group (or `--export`, a JSON file from `aeb ae ingest`), reads it with `readChannelParts(parts, 'export')`, and loads `snapshot.json` and `expected.export.json` from `.aeb/builds/<buildId>/`. It runs `checkEases`, writes `ease-check.json` and `report.*` with `EASE_ROUNDTRIP_FAILED` (error, one per failing row, capped at 50 with a count) or `EASE_ROUNDTRIP_OK` (info), and exits 1 on any failure or when no export is found (`EXPORT_MISSING`), so a gate that did not run never reads as passed.
+
+## 4. The exit harness
+
+File: `src/motion/check.ts`, `checkEases({ snapshot, expected, actual })`. It takes three parsed documents and has no idea how they arrived, so **the same code runs on the fake and on live AE**.
+
+- **CI:** `buildAe`, `runBundle`, `checkEases({ ..., actual: channelPrecision(run.export) })`.
+- **Live, write preference OFF:** the folder channel. `aeb-export.jsx` writes `AEB:export:<nnn>:<chunk>` folder names, saves `EVIDENCE/export-<nn>.aep` (split `export-<nn>.<k>.aep` above 512 KB), and Node reads them through `src/ae/rifx.ts`.
+
+```
+aeb motion run test/motion/example.ts --scene test/fixtures/ir/motion-example.aeir.json -o work/motion-example.aeir.json
+aeb build ae work/motion-example.aeir.json -o handoff/motion-example-01
+aeb ae run handoff/motion-example-01
+aeb evidence ingest handoff/motion-example-01 --preview none
+aeb ae run handoff/motion-example-01/aeb-export.jsx
+aeb motion verify handoff/motion-example-01
+```
+
+The same six steps run for `test/fixtures/ir/ease-matrix.aeir.json`, skipping the first. On Node 22.12 use `example.js`; a `.ts` there asserts `MOTION_TS_UNSUPPORTED`.
+
+### What is compared
+
+For every keyed track in `snapshot.doc`, by layer token and `toMatchPath(qualifyPointer(layer, pointer))`, against the leaf of that path in `actual`, with `expected` giving AE-native values:
+
+| Field | Reference | Rule | Tier |
+|---|---|---|---|
+| key count | IR track | equal | exact |
+| `t` | `expected` seconds | within 1e-4 s; skipped on roving keys | readback |
+| `v` | `expected` | 11.3: scalars 1e-3 x max(1, abs), colors 1/255, paths 1e-3 per vertex, text exact | readback |
+| `interpIn`, `interpOut` | `expected` | equal strings | exact |
+| ease list length | property arity (1, 2 or 3) | equal | exact |
+| speed and influence on a BEZIER side, every entry | `expected` `ae` | `eq15` | **bit** |
+| speed and influence on a LINEAR or HOLD side | `expected` `ae` | 1e-3 x max(1, abs): AE derives these, nobody wrote them | readback |
+| `tanIn`, `tanOut` | `expected` `ae` | `eq15` per element | bit |
+| `temporalContinuous`, `temporalAutoBezier`, `spatialContinuous`, `spatialAutoBezier`, `roving` | `expected`, only flags the block names | equal | exact |
+| Handles, each BEZIER segment, each dimension | `clampHandle(IR handle)` against `aeToHandles` of the exported pair | absolute 1e-3 on x and y | **handle** |
+| `hold: true` | IR | `interpOut` is `HOLD` | exact |
+
+Skipped, each row listed in `skipped` with its reason: the handle compare on a zero-delta dimension, on a key with no handles (an authored `ae` key, whose tier is `bit`), and on a diagonal handle (compared as LINEAR); `t` and eases on a roving key (AE assigns both, checked against `run.json.layers[token].rovingTimes` when a run is given); all eases on TEXT_DOCUMENT.
+
+A test must mutate each compared field past its tolerance and see `checkEases` fail. A harness that cannot fail is not a gate.
+
+### The ease matrix
+
+Generator: `test/motion/build-ease-matrix.ts`, writing `test/fixtures/ir/ease-matrix.aeir.json`. It writes IR keys and handles directly from `PENNER_CUBIC` and `shared`, so it needs neither the motion API nor a Figma scene. One layer per cell, named `<row> <column>`. The two-key segment runs over 30 frames with a non-zero delta in every dimension, except where a row says otherwise.
+
+Cells: **H** BEZIER with handles, tiers bit and handle. **L** LINEAR. **O** HOLD. **A** literal `ae` block, tier bit, no handles. **S** the track separates. **B** baked to dense LINEAR, compare `v`, count and LINEAR. **n** not applicable.
+
+| Row (AE type, arity) | linear | hold | Penner cubic | Back | Elastic, Bounce | custom cubic | `ae` | `aeEasyEase` | spring ease | `.spring` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1D: Rotation (OneD, 1) | L | O | H | H | B | H | A | A | B | B |
+| 1D: Opacity (OneD, 1) | L | O | H | H | B | H | A | A | B | B |
+| 2D: Rect Size (TwoD, 2) | L | O | H | H | B | H | A | A | B | B |
+| Spatial Position with tangents (ThreeD_SPATIAL, 1) | L | O | H | S | B | H | A | A | B | B |
+| Spatial, no separation: Anchor (ThreeD_SPATIAL, 1) | L | O | H | B | B | H | A | A | B | B |
+| Spatial: shape group Position (TwoD_SPATIAL, 1) | L | O | H | B | B | H | A | A | B | B |
+| Separated Position (OneD x 2) | L | O | H | H | B | H | A | A | B | B |
+| Scale (ThreeD, 3) | L | O | H | H | B | H | A | A | B | B |
+| COLOR: fill (COLOR, 1) | L | O | H | H | B | H | A | A | B | B |
+| SHAPE: path (SHAPE, 1) | L | O | H | B | B | H | A | A | B | n |
+| Time remap (OneD scaled 1/fps, 1) | L | O | H | H | B | H | A | A | B | B |
+| Effect: Drop Shadow opacity (OneD scaled 255, 1) | L | O | H | H | B | H | A | A | B | B |
+| Text animator: tracking (OneD, 1) | L | O | H | H | B | H | A | A | B | B |
+| Text animator: Position (ThreeD_SPATIAL, 1) | L | O | H | B | B | H | A | A | B | B |
+| Text animator: Scale (ThreeD, 3) | L | O | H | H | B | H | A | A | B | B |
+| Text animator: fillColor (COLOR, 1) | L | O | H | H | B | H | A | A | B | B |
+| TEXT_DOCUMENT (hold only) | n | O | n | n | n | n | n | n | n | n |
+
+A column stands for its whole family: every Penner row runs on 1D, and the 8-row spread below on the rest. Penner cubic spread: `inSine`, `outQuint`, `inOutCubic`, `inExpo`, `outExpo`, `inCirc`, `outCirc` (both clamp), `inOutQuart`. Back: all three.
+
+Extra rows that are not eases:
+
+| Row | Setup | Compared |
+|---|---|---|
+| Roving | 3-key Position, `ae.roving: true` on the middle key | `roving`, first and last `t`, `rovingTimes` |
+| Hold, both sides | key with `hold: true`, next key HOLD in | interp, `v` at both |
+| One-sided hold: BEZIER in, HOLD out | 3 keys, cubic into key 2, `hold` on key 2 | key 2 interp, in ease bit tier. **Likely, p16 c** |
+| One-sided hold: HOLD in, BEZIER out | the key after a hold, cubic out | same |
+| LINEAR in, BEZIER out | 3 keys | key 2 reads BEZIER both sides (compile names it, 6.5 step 6) |
+| Asymmetric flags | `temporalContinuous: true`, `spatialContinuous: true` | flags |
+| Zero-delta dimension | Scale `[100, 50]` to `[100, 100]` with a cubic | bit tier on both, handle on y only, x listed as skipped |
+| Baked spring | the example's Fab spring, 2D | count, `v`, LINEAR, `baked` kept in the snapshot, marker |
+| Smooth bake | `every: 2, smooth: true` | `temporalAutoBezier`, speed readback |
+
+## 5. The section 7 fixture
+
+`test/fixtures/ir/build-motion-example.ts` writes `test/fixtures/ir/motion-example.aeir.json` from a REST-shaped Figma tree through the real `importFigma` and planner. `--check` compares, ignoring the `calibration.json` hash. Regenerate with:
+
+```
+node --experimental-strip-types --no-warnings test/fixtures/ir/build-motion-example.ts
+```
+
+| Selector | Layer | Notes |
+|---|---|---|
+| `comp` | `Home` 400 x 800, 30 fps, 90 frames | `comp.duration('2s')` cuts it to 60 |
+| `Card` | `fig:12:30`, `▽ Card` guide, `figmaName` Card | `» Card bg` (`fill(0)`), `» Card stroke` (`stroke(0)`, IR width 2, so `hold(10, 4)` is a real step) |
+| `Card/List/Item *` | `fig:12:34` to `12:37`, under `▽ List` `fig:12:33` | Figma order Item 1 first |
+| `:text` within card | `Card title`, `Card price` | Inter, unresolved on purpose, so the document is the same on every machine |
+| `#12:50` | `fig:12:50` `Hero` | shape |
+| `Fab` | `fig:12:40` | ellipse, center [348, 748] |
+| `Menu` | `fig:12:20` | one contour, 12 vertices, position [28, 32], anchor [12, 9] |
+| `Close` | `fig:12:21` | one contour, 8 vertices, same winding, same center, hidden |
+| `Spinner:precomp` | `fig:12:60` | component precomp, nested comp `Spinner` with 2 layers |
+| `Header` | `fig:12:10`, `▽ Header` guide | `Header bar`, `Header title` |
+
+`test/motion/example.ts` is section 7 verbatim and `example.js` is the same bytes. `test/motion/fixture.test.ts` pins all of this.
+
+## 6. Partition
+
+Nobody edits a file outside their row. Each module writes `docs/dev-notes/phase2-codes-<module>.md` and `phase2-requests-<module>.md`. "May rely on" is what exists now, or what the skeleton's signature promises.
+
+| Module | Owns | May rely on |
+|---|---|---|
+| **motion-api** | `src/motion/{api,run,loader,helpers,selectors,ls,layers}.ts` plus any new `src/motion/handles/*.ts`, `src/cli/ls.ts`, `src/cli/ls.test.ts`, `test/motion/{loader,selectors,api,layers,ls,timing}.test.ts` | the signatures of `keys.ts`, `morph.ts`, `ease.ts`, `finish.ts`; `shared`, `typed-map`, `track-info`; the fixture |
+| **motion-compile** | `src/motion/{ease,spring,keys,morph,bake,compile,finish,penner}.ts`, `src/shared/{compile,ease,kinds,spring}.ts`, `test/motion/{ease,keys,spring,morph,bake,compile,finish}.test.ts` | `planIsolation` at stage motion as it is today, P2-16 arriving separately; `trackInfoOf` |
+| **runtime-keys** | `runtime/src/builder/**` (new `62-animators.jsx` plus one call in `45-layer.jsx` after `text placement`), `runtime/dist/`, `probes/ae-26.5-macos/scripts/p16_motion.jsx` (written, **not run**), `test/runtime/**` | leaves and matchNames as they are; `BuildDoc` text layers carry `animators` with `ae` blocks |
+| **build-motion** | `src/build/**` | P2-22 `from`, `trackInfoOf`; `authored` and `baked` on tracks. Switch `build.ts` `kindOf` to `trackInfoOf`, add the spring marker, read `source.from`, exercise animator leaves in `expected` |
+| **export-fake** | `src/motion/check.ts`, `test/fake-ae/**`, `runtime/src/export/**`, `runtime/lib/**`, `test/motion/build-ease-matrix.ts`, `test/fixtures/ir/ease-matrix.aeir.json`, `test/motion/{check,ease-matrix}.test.ts` | `shared.compileAe`, `PENNER_CUBIC`, `buildAe`, `runBundle`. Do not wait for the motion API. Text animator rows wait on runtime-keys: skip them by name and say so |
+| **lottie-render** | `src/lottie/**`, `src/render/**`, `docs/fidelity.json`, `docs/fidelity.md`, `test/backends/**` | the IR as `test/fixtures/ir/motion-example.aeir.json` plus hand-written keys |
+| **plan-isolate** | `src/plan/**` | the fixture; P2-16 and its test on an interleaved stack; existing import goldens must not move |
+| **wire** | `src/cli/{commands,handlers,motion,build,evidence}.ts`, `docs/commands.md`, `docs/report-codes.md`, `test/motion/exit.test.ts`, the merge of every `phase2-codes-*.md` and `phase2-requests-*.md`, folding the rulings into `docs/ARCHITECTURE.md` | everything above, last |
+
+`runtime/dist/` is rebuilt by whoever changes the runtime, with `node scripts/build-runtime.mjs`; it is generated from sources, so the last run wins and wire rebuilds at the end. `src/ir/types.ts`: additive only, re-read before editing, regenerate the schemas. `run.schema.json` changes on any edit because its definition names hold byte offsets; that diff is expected.
+
+## 7. For the live stage
+
+`probes/ae-26.5-macos/scripts/p16_motion.jsx`, written by runtime-keys, run later, one script at a time. Each item names the ruling it settles.
+
+| Item | Question | Settles |
+|---|---|---|
+| a | `String(1/3)`; `(1/3).toPrecision(17)` exists and what it prints; a 17-digit literal parsed back equal | P2-3 |
+| b | Set speed 8.333333333333334 and influence 33.33, read both with no `r3`: double or float32 | P2-3 |
+| c | BEZIER in, HOLD out, and the reverse: does `setInterpolationTypeAtKey` keep the ease | 6.5 step 5, the matrix |
+| d | Negative COLOR speed, negative speed on Scale: stored or clamped | P2-8 |
+| e | `setValuesAtTimes` at exactly the comp duration, on a transform and on a time remap | P2-21 |
+| f | Add an animator, key Tracking Amount, Position 3D, Scale 3D, Fill Color, Percent Start; Units 2 then an Index write; is the hidden triple writable | P2-25 |
+| g | `setTemporalAutoBezierAtKey` after an ease: what speed reads back | P2-24 |
+| h | Eases on a roving key after the re-time | P2-33 |
+| i | The first live run of `aeb-export.jsx`, and folder creation time at 600 folders and at the 512 KB cap | P2-2, P2-26 |
+
+## 8. New report codes, by owner
+
+Rows go in each owner's `phase2-codes-<module>.md`.
+
+- **motion-api:** `MOTION_TS_UNSUPPORTED`, `MOTION_SCRIPT_INVALID`, `MOTION_COMP_NOT_FOUND`, `MOTION_CONSOLE`, `MOTION_FRAME_NOT_INTEGER`, `MOTION_RELATIVE_UNSUPPORTED`, `MOTION_DUR_REQUIRED`, `MOTION_EASE_IGNORED`, `MOTION_COLOR_INVALID`, `MOTION_KEY_PAST_END`, `MOTION_ANIMATED_ANCESTOR`, `MOTION_RESCALE_REFUSED`, `SELECTOR_SYNTAX`, `SELECTOR_NO_MATCH`, `SELECTOR_AMBIGUOUS`, `PROPERTY_NOT_ANIMATABLE`, `STYLE_ANIM_REJECTED`, `HUMAN_TRACK`, `PARENT_REBASE_ANIMATED`, `PARENT_REBASE_KEYED`, `COMP_CUT`, `TRIM_DIRECTION_UNNORMALIZED`, `ISOLATE_STROKE_DEFERRED`; stage `motion` added to `MOTION_IMPORT_REJECTED`, `TIME_ROUNDED`, `GRADIENT_ANIM_REJECTED`.
+- **motion-compile:** `MOTION_LINT_FAILED`, `MOTION_SPRING_DUR`, `EASE_BAKED`, `EASE_HANDLE_CLAMPED`, `MORPH_SUBPATH_MISMATCH`, `SQUIRCLE_REGEN`, `UNBAKE_NO_PROVENANCE`; stage `motion` added to `SPRING_SETTLED`, `SPRING_CLIPPED`, `SPRING_PRESET_UNVERIFIED`.
+- **runtime-keys:** `TEXT_ANIMATOR_FAILED`.
+- **plan-isolate:** `ISOLATE_INTERLEAVED`.
+- **wire:** `EASE_ROUNDTRIP_OK`, `EASE_ROUNDTRIP_FAILED`.

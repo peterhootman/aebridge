@@ -1,0 +1,61 @@
+// compileKeys (section 4: a thin wrapper over shared.compileAe) and the overshoot rule (P2-8), owner motion-compile.
+import { trackInfoOf } from '../ae/track-info.ts';
+import type { AeirProject, Comp, Keyframe, Layer, ReportItem } from '../ir/types.ts';
+import { compileAe } from '../shared/index.ts';
+import { sideSeparates, walkTracks } from '../shared/compile.ts';
+import { trackKind } from '../shared/kinds.ts';
+import { bakeSegments, segmentOvershoots, type KeyedTrack } from './keys.ts';
+import type { KeyContext } from './types.ts';
+
+/** Every key gets its ae block, with the same track table the build uses. Complete: nothing more belongs here. */
+export function compileKeys(doc: AeirProject): AeirProject {
+  return compileAe(doc, { kindOf: (pointer, layer) => trackInfoOf(pointer, layer) });
+}
+
+/** The KeyContext of a track reached through a document walk: the form the compile would read it in. */
+export function trackContext(comp: Comp, layer: Layer, pointer: string, track: { keys: Keyframe<unknown>[] }, report: ReportItem[]): KeyContext {
+  return {
+    fps: comp.fps > 0 ? comp.fps : 30,
+    compEnd: comp.durationFrames,
+    layerId: layer.id,
+    pointer,
+    info: trackInfoOf(pointer, layer) ?? trackKind(pointer, track.keys[0]?.v),
+    separable: pointer === '/transform/position',
+    report,
+  };
+}
+
+/** A walked track takes on a rewritten form in place; fields only a raw effect track has (type, mn) stay. */
+export function replaceTrack(track: object, next: KeyedTrack<unknown>): void {
+  const t = track as Record<string, unknown>;
+  for (const field of ['keys', 'authored', 'baked', 'unbaked', 'expression', 'owner']) delete t[field];
+  Object.assign(t, next);
+}
+
+/**
+ * Bakes (BakeInfo kind 'overshoot') what cannot hold y outside [0, 1]: see P2-8. Runs before compileKeys. These handles do not
+ * survive the compile: AE stores a negative spatial speed as 0 (measured p04), and a speed past the segment comes back from
+ * aeToHandles with its influence cut on spatial and SHAPE tracks, so the overshoot would go silently. A joint layer Position has
+ * a way out, separating (shared.applySeparatedRule), unless --no-separate closes it or an ae block already pins the joint
+ * property. `report` defaults to the returned document's own report.
+ */
+export function bakeOvershoot(doc: AeirProject, o: { noSeparate: boolean; report?: ReportItem[] }): AeirProject {
+  const out = structuredClone(doc);
+  const report = o.report ?? out.report;
+  for (const comp of out.comps) {
+    for (const layer of comp.layers) {
+      walkTracks(layer, (track, pointer) => {
+        if (track.keys.length < 2) return;
+        const ctx = trackContext(comp, layer, pointer, track, report);
+        if (ctx.info.kind !== 'spatial' && ctx.info.kind !== 'shape') return;
+        if (ctx.separable && !o.noSeparate && !track.keys.some((k) => k.ae !== undefined)) return;
+        const bakes = ctx.separable && o.noSeparate
+          ? (a: Keyframe<unknown>, b: Keyframe<unknown>): boolean => sideSeparates(a.easeOut) || sideSeparates(b.easeIn)
+          : segmentOvershoots;
+        const next = bakeSegments(track as KeyedTrack<unknown>, bakes, ctx);
+        if (next) replaceTrack(track, next);
+      });
+    }
+  }
+  return out;
+}

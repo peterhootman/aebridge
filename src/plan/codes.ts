@@ -19,6 +19,7 @@ export const CODES: CodeRow[] = [
   { code: 'GROUP_OPACITY_INLINE', level: 'info', print: true },
   { code: 'ISOLATION_PRECOMP', level: 'info', print: true },
   { code: 'ISOLATE_AUTO', level: 'info', print: true },
+  { code: 'ISOLATE_INTERLEAVED', level: 'warn', print: true },
   { code: 'COMPONENT_PRECOMP', level: 'info', print: true },
   { code: 'COMPONENT_NOT_SHARED', level: 'info', print: true },
   { code: 'MATTE_PRECOMP', level: 'info', print: true },

@@ -5,7 +5,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { collectFrames, gif, mp4, previewHtml, renderFrames, serve, sheet } from './index.ts';
+import { collectFrames, fpsLabel, frameLabel, gif, holds, mp4, previewHtml, renderFrames, serve, sheet } from './index.ts';
+import { sheetHeaderLines } from './sheet.ts';
 import { CELL_H, drawText, textWidth } from './font5x7.ts';
 import { blank, decodePng } from './pixels.ts';
 import { findFfmpeg } from './mp4.ts';
@@ -85,6 +86,46 @@ test('gif: decodes to the rendered frames at 10 fps, looping, transparent areas 
   assert.equal(small.width, 200);
   assert.equal(small.height, 150);
   assert.equal(small.frames[0]!.delayMs, 200);
+});
+
+test('gif with the comp rate: frames are held for their real comp time, at any fps', () => {
+  const at = (list: number[]): { frame: number; png: Uint8Array }[] => list.map((frame) => ({ frame, png: frames[0]!.png }));
+  // --every 5 at 30 fps: 1/6 s per frame in whole centiseconds, the total right
+  const every5 = decodeGif(gif(at([0, 5, 10, 15, 20, 25]), { compFps: 30, maxSize: 64 }));
+  assert.deepEqual(every5.frames.map((f) => f.delayMs), [170, 160, 170, 170, 160, 160]);
+  // 29.97 fps: frame 30 is 1.001 s in, and a third of a second per step stays a third
+  const ntsc = decodeGif(gif(at([0, 10, 20, 30]), { compFps: 29.97, maxSize: 64 }));
+  assert.deepEqual(ntsc.frames.map((f) => f.delayMs), [330, 340, 330, 330]);
+  // 24 fps every 6: exactly 25 cs
+  assert.deepEqual(decodeGif(gif(at([0, 6, 12]), { compFps: 24, maxSize: 64 })).frames.map((f) => f.delayMs), [250, 250, 250]);
+  // 100 fps, every frame: viewers do not honour under 2 cs, so frames go and the real time stays
+  const fast = decodeGif(gif(at([0, 1, 2, 3, 4, 5, 6, 7, 8]), { compFps: 100, maxSize: 64 }));
+  assert.equal(fast.frames.length, 5);
+  assert.ok(fast.frames.every((f) => f.delayMs === 20));
+  // uneven lists keep their gaps; without frame numbers the fixed rate applies
+  assert.deepEqual(decodeGif(gif(at([0, 3, 15]), { compFps: 30, maxSize: 64 })).frames.map((f) => f.delayMs), [100, 400, 400]);
+  assert.deepEqual(decodeGif(gif([frames[0]!.png, frames[1]!.png], { compFps: 30, maxSize: 64 })).frames.map((f) => f.delayMs), [100, 100]);
+});
+
+test('mp4 holds: a sampled render plays at the comp rate, each frame shown until the next', () => {
+  const at = (list: number[]): { frame: number; png: Uint8Array }[] => list.map((frame) => ({ frame, png: new Uint8Array(0) }));
+  assert.deepEqual(holds(at([0, 5, 10, 15])), [5, 5, 5, 5]);
+  assert.deepEqual(holds(at([0, 3, 15])), [3, 12, 12]);
+  assert.deepEqual(holds(at([7])), [1]);
+  assert.deepEqual(holds([new Uint8Array(0), new Uint8Array(0)]), [1, 1], 'no frame numbers: one to one');
+  assert.deepEqual(holds(at([10, 0])), [1, 1], 'not ascending: one to one');
+});
+
+test('frame labels and the sheet header are comp frames and comp time at any rate', () => {
+  assert.equal(frameLabel(30, 29.97), '30  1.00s');
+  assert.equal(frameLabel(90, 29.97), '90  3.00s');
+  assert.equal(frameLabel(24, 23.976), '24  1.00s');
+  assert.equal(frameLabel(15, 60), '15  0.25s');
+  assert.equal(frameLabel(12, 12.5), '12  0.96s');
+  assert.equal(fpsLabel(30000 / 1001), '29.97');
+  assert.equal(fpsLabel(24000 / 1001), '23.976');
+  assert.equal(fpsLabel(25), '25');
+  assert.equal(sheetHeaderLines([{ frame: 0, png: new Uint8Array(0) }], { fps: 24000 / 1001, title: 'x' }, [10, 10])[1], '23.976 FPS  10x10  1 FRAMES');
 });
 
 test('mp4: written through ffmpeg when present, else skipped with a notice', async (t) => {
@@ -189,7 +230,7 @@ test('preview.html opens in the system browser: loads, lists layers, toggles one
   const exe = findBrowser();
   const pptr = await importOptional<{ default?: { launch(o: unknown): Promise<{ newPage(): Promise<Page>; close(): Promise<void> }> } }>('puppeteer-core');
   if (!exe || !pptr?.default) {
-    t.skip('puppeteer-core or Chrome is not available');
+    t.skip('skipped: puppeteer-core or Chrome is not available here, so preview.html cannot be opened');
     return;
   }
   const userDataDir = mkdtempSync(path.join(os.tmpdir(), 'aeb-preview-'));
@@ -213,6 +254,23 @@ test('preview.html opens in the system browser: loads, lists layers, toggles one
     assert.equal(vis, 'hidden');
     await page.evaluate('document.getElementById("scrub").value = "30"; document.getElementById("scrub").dispatchEvent(new Event("input"))');
     assert.equal(await page.evaluate<number>('Math.round(window.aebAnimation.currentFrame)'), 30);
+    assert.match(await page.evaluate<string>('document.getElementById("frame").textContent'), /^frame 30 \/ 59 {2}1\.00 s$/);
+    // an animated scene at 29.97 fps: the label is comp frames and comp time, and a finished play starts over
+    const doc = JSON.parse(minimalJson()) as { fr: number; op: number };
+    doc.fr = 29.97;
+    doc.op = 12;
+    await page.setContent(previewHtml(JSON.stringify(doc), { loop: false }), { waitUntil: 'load' });
+    await page.waitForSelector('body[data-ready="true"]', { timeout: 15000 });
+    assert.match(await page.evaluate<string>('document.querySelector("header .meta").textContent'), /29\.97 fps, 12 frames/);
+    await page.evaluate('document.getElementById("scrub").value = "11"; document.getElementById("scrub").dispatchEvent(new Event("input"))');
+    assert.match(await page.evaluate<string>('document.getElementById("frame").textContent'), /^frame 11 \/ 11 {2}0\.37 s$/);
+    await page.evaluate('window.__done = new Promise(function (r) { window.aebAnimation.addEventListener("complete", r); }); document.getElementById("play").click(); window.__first = window.aebAnimation.currentFrame; window.__label = document.getElementById("play").textContent; 0');
+    assert.equal(await page.evaluate<string>('window.__label'), 'Pause');
+    assert.ok((await page.evaluate<number>('window.__first')) < 11, 'Play at the end starts over');
+    await page.evaluate('window.__done.then(function () { return 1; })');
+    assert.equal(await page.evaluate<string>('document.getElementById("play").textContent'), 'Play');
+    assert.match(await page.evaluate<string>('document.getElementById("frame").textContent'), /^frame 11 \/ 11 /);
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close();
     // Chrome's helpers on Windows hold the profile for a moment after close()

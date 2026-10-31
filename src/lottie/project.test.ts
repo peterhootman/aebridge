@@ -126,14 +126,14 @@ function keyed<T>(keys: { t: number; v: T; easeOut?: { x: number | number[]; y: 
   return { keys };
 }
 
-test('keyframes: handles split across keys, round3, holds, spatial tangents with AE\'s third element, ae-only keys', () => {
+test('keyframes: handles split across keys, 6 decimals, holds, spatial tangents with AE\'s third element, ae-only keys', () => {
   const l = rectLayer('cl:01JBG7QZ7V3M2X9K4N5P6R8SK1', 'k', 0, 0, 10, 10, [1, 0, 0]);
   l.transform.position = keyed<Vec2>([
     { t: 0, v: [0, 0], easeOut: { x: 0.123456, y: 0.98765 }, to: [10, 0] },
     { t: 10.123456, v: [100, 0], easeIn: { x: 0.5, y: 0.5 }, ti: [-10, 5], hold: true },
     { t: 20, v: [100, 100] },
   ]);
-  l.transform.scale = keyed<Vec2>([{ t: 0, v: [100, 100], easeOut: { x: [0.2, 0.3], y: [0, 0.1] } }, { t: 5, v: [50, 50] }]);
+  l.transform.scale = keyed<Vec2>([{ t: 0, v: [100, 100], easeOut: { x: [0.2, 0.2], y: [0, 0] } }, { t: 5, v: [50, 50] }]);
   // An opacity track with only exact AE data (a roundtrip read-back): handles come from shared.aeToHandles.
   l.opacity = { keys: [
     { t: 0, v: 0, ae: { interpIn: 'BEZIER', interpOut: 'BEZIER', easeIn: [{ speed: 0, influence: 33.33 }], easeOut: [{ speed: 0, influence: 75 }] } },
@@ -142,13 +142,13 @@ test('keyframes: handles split across keys, round3, holds, spatial tangents with
   const { lottie } = project(docWith([l]));
   const ks = (lottie.layers[0] as LottieLayer).ks;
   const p = (ks.p as LottieProp).k as LottieKeyframe[];
-  assert.deepEqual(p[0], { t: 0, s: [0, 0, 0], o: { x: 0.123, y: 0.988 }, i: { x: 0.5, y: 0.5 }, to: [10, 0, 0], ti: [-10, 5, 0] });
-  assert.deepEqual(p[1], { t: 10.123, s: [100, 0, 0], h: 1 });
+  assert.deepEqual(p[0], { t: 0, s: [0, 0, 0], o: { x: 0.123456, y: 0.98765 }, i: { x: 0.5, y: 0.5 }, to: [10, 0, 0], ti: [-10, 5, 0] });
+  assert.deepEqual(p[1], { t: 10.123456, s: [100, 0, 0], h: 1 });
   assert.deepEqual(p[2], { t: 20, s: [100, 100, 0] });
   const s = (ks.s as LottieProp).k as LottieKeyframe[];
-  assert.deepEqual(s[0], { t: 0, s: [100, 100, 100], o: { x: [0.2, 0.3], y: [0, 0.1] }, i: { x: 0.833, y: 0.833 } }, 'a missing in handle is the diagonal default');
+  assert.deepEqual(s[0], { t: 0, s: [100, 100, 100], o: { x: 0.2, y: 0 }, i: { x: 0.833333, y: 0.833333 } }, 'a missing in handle is the diagonal default, and o and i are both scalars (lottie-web reads NaN from a mixed pair)');
   const o = (ks.o as LottieProp).k as LottieKeyframe[];
-  assert.deepEqual(o[0], { t: 0, s: [0], o: { x: [0.75], y: [0] }, i: { x: [0.5], y: [1] } });
+  assert.deepEqual(o[0], { t: 0, s: [0], o: { x: 0.75, y: 0 }, i: { x: 0.5, y: 1 } });
 });
 
 test('group opacity of a one-layer node lands on the group transform, as AE composites it (decisions row Group opacity)', async () => {

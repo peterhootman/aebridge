@@ -37,11 +37,12 @@ function transformAnimated(layer: Layer): boolean {
   return posAnimated || isAnimated(t.anchor) || isAnimated(t.scale) || isAnimated(t.rotation);
 }
 
-function handlesOf(a: Keyframe<unknown>, b: Keyframe<unknown>, dur: number): { out: Handle | undefined; in: Handle | undefined } {
+function handlesOf(a: Keyframe<unknown>, b: Keyframe<unknown>, dur: number, property?: 'spatial' | 'shape'): { out: Handle | undefined; in: Handle | undefined } {
   let out = a.easeOut, inn = b.easeIn;
   if (!out && !inn && a.ae && b.ae) {
-    // keys straight from an export carry only the ae block: recover handles through the same math
-    const kind = typeof a.v === 'number' ? 'oneD' : 'multiD';
+    // keys from an export or an ease.ae carry only the ae block: recover handles through the same math, in that property's
+    // speed units (3.2: a spatial speed runs along the path, a SHAPE speed is 1)
+    const kind = property ?? (typeof a.v === 'number' ? 'oneD' : 'multiD');
     const h = aeToHandles({ from: a.v, to: b.v, dur, kind, interpOut: a.ae.interpOut, interpIn: b.ae.interpIn, easeOut: a.ae.easeOut, easeIn: b.ae.easeIn });
     out = h.out; inn = h.in;
   }
@@ -49,7 +50,7 @@ function handlesOf(a: Keyframe<unknown>, b: Keyframe<unknown>, dur: number): { o
 }
 
 // Sample a numeric or vector track at a frame: hold keys hold, handles ease, missing handles are linear.
-export function sampleTrack<T extends number | number[]>(track: Animated<T>, frame: number, fps: number = 30): T {
+export function sampleTrack<T extends number | number[]>(track: Animated<T>, frame: number, fps: number = 30, spatial: boolean = false): T {
   if ('k' in track) return track.k;
   const keys = track.keys;
   const first = keys[0];
@@ -60,9 +61,9 @@ export function sampleTrack<T extends number | number[]>(track: Animated<T>, fra
   let j = 0;
   while (j < keys.length - 2 && (keys[j + 1] as Keyframe<T>).t <= frame) j += 1;
   const a = keys[j] as Keyframe<T>, b = keys[j + 1] as Keyframe<T>;
-  if (a.hold) return a.v;
+  if (a.hold || a.ae?.interpOut === 'HOLD') return a.v;
   const u = (frame - a.t) / (b.t - a.t);
-  const { out, in: inn } = handlesOf(a, b, (b.t - a.t) / fps);
+  const { out, in: inn } = handlesOf(a, b, (b.t - a.t) / fps, spatial ? 'spatial' : undefined);
   const fraction = (k: number): number => {
     if (isDiagonal(out) && isDiagonal(inn)) return u;
     const o = out ? handleAt(out, k) : { x: 1 / 6, y: 1 / 6 };
@@ -79,7 +80,7 @@ export function sampleTrack<T extends number | number[]>(track: Animated<T>, fra
 function samplePosition(layer: Layer, frame: number, fps: number): Vec2 {
   const pos = layer.transform.position;
   if ('separated' in pos) return [sampleTrack(pos.x, frame, fps), sampleTrack(pos.y, frame, fps)];
-  return sampleTrack(pos, frame, fps);
+  return sampleTrack(pos, frame, fps, true);
 }
 
 // The layer's transform as a matrix in its parent's space at a frame.
@@ -164,9 +165,9 @@ function samplePath(track: Animated<BezierPath>, frame: number, fps: number): Be
   let j = 0;
   while (j < keys.length - 2 && (keys[j + 1] as Keyframe<BezierPath>).t <= frame) j += 1;
   const a = keys[j] as Keyframe<BezierPath>, b = keys[j + 1] as Keyframe<BezierPath>;
-  if (a.hold || a.v.v.length !== b.v.v.length) return a.v;
+  if (a.hold || a.ae?.interpOut === 'HOLD' || a.v.v.length !== b.v.v.length) return a.v;
   const u = (frame - a.t) / (b.t - a.t);
-  const { out, in: inn } = handlesOf(a, b, (b.t - a.t) / fps);
+  const { out, in: inn } = handlesOf(a, b, (b.t - a.t) / fps, 'shape');
   let f = u;
   if (!(isDiagonal(out) && isDiagonal(inn))) {
     const o = out ? handleAt(out, 0) : { x: 1 / 6, y: 1 / 6 };

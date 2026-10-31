@@ -102,7 +102,7 @@ test('aeb render on minimal.json: frames, manifest, fidelity.md, contact sheet, 
   const payload = json<{ manifest: { backend: string; frames: number[]; size: [number, number]; fps: number }; compare?: unknown }>(r.stdout);
   assert.deepEqual(payload.manifest.frames, [0, 15, 30]);
   assert.deepEqual(payload.manifest.size, [400, 300]);
-  assert.equal(payload.manifest.backend, 'canvaskit');
+  assert.match(payload.manifest.backend, /^(canvaskit|skottie-native)$/, 'auto is Skottie: the native build when the optional package is installed');
   assert.equal(payload.compare, undefined);
   for (const f of ['frames/frame-0000.png', 'frames/frame-0015.png', 'frames/frame-0030.png', 'manifest.json', 'fidelity.md', 'contact.png', 'motion.gif', 'min.lottie.json', 'report.json']) {
     assert.ok(existsSync(path.join(dir, 'preview', f)), f);

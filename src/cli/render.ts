@@ -8,11 +8,13 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { figmaSource } from '../build/build-doc.ts';
 import type { AeirProject, CompareResult, LayerStyle, ReportItem } from '../ir/index.ts';
 import { type CommandContext, type CommandResult, flag, numberFlag, resolvePath, str } from './context.ts';
 import { assetBytes, assetRootFor, frameList, readIr, rectFlag } from './files.ts';
 import { CLI_CODES, CliError, item } from './report.ts';
 import { display } from './paths.ts';
+import { activeAt, growRect, leafAtFrame, nestedFrame, textAtFrame } from '../render/motion-rects.ts';
 
 type RenderModule = typeof import('../render/index.ts');
 type LottieDoc = import('../render/index.ts').LottieDoc;
@@ -169,8 +171,8 @@ export function referenceFit(ref: Uint8Array, doc: AeirProject, compW: number, c
   const k = referenceMultiple(ref, compW, compH);
   const size = pngSize(ref);
   if (!size || (size.w === compW && size.h === compH) || k > 1) return { k };
-  const src = doc.meta.source;
-  const rb = src.kind === 'figma' ? src.renderBounds : undefined;
+  // through a motion pass too (P2-22): the scene under it is what was exported
+  const rb = figmaSource(doc.meta.source)?.renderBounds;
   if (!rb || rb.width <= 0) return { k: 1 };
   const ps = doc.meta.pixelScale > 0 ? doc.meta.pixelScale : 1;
   const exportScale = size.w / rb.width;
@@ -315,7 +317,7 @@ export interface CompareRects {
   /** The ignoreMask sources: substituted text, BACKEND_CANNOT_SHOW layers (owned pixels only), --ignore. */
   masked: { rect: Rect; code: string; layer?: string; holes?: Rect[] }[];
   /** Every drawn leaf layer, nested ones mapped into the main comp, for the geometric check (text scored apart, against its fills). */
-  leaves: { id: string; rect: Rect; text: boolean; gate?: boolean; fills?: [number, number, number][]; fontDelta?: number; justify?: number; em?: number }[];
+  leaves: { id: string; rect: Rect; text: boolean; gate?: boolean; gateNote?: string; fills?: [number, number, number][]; fontDelta?: number; justify?: number; em?: number }[];
 }
 
 /**
@@ -344,17 +346,20 @@ export function compareRectsWith(shared: typeof import('../shared/index.ts'), do
   const deferred: { id: string; of: string; rect: Rect; holes: Rect[] }[] = [];
   const seeThroughIds = new Set<string>();
   if (comp) {
-    const visit = (compId: string, outer: (p: Vec2) => Vec2, depth: number): void => {
+    const visit = (compId: string, outer: (p: Vec2) => Vec2, depth: number, frame: number): void => {
       const c = doc.comps.find((x) => x.id === compId);
       if (!c || depth > 16) return;
+      const fps = c.fps > 0 ? c.fps : 30;
       // leaves drawn so far in this comp's subtree are above every later layer of the comp (index 1 is the top)
       const leafStart = leaves.length;
       for (const layer of c.layers) {
-        if (!layer.ae.enabled) continue;
+        if (!layer.ae.enabled || !activeAt(layer, frame)) continue;
         if (layer.role === 'matte' || layer.role === 'reference' || layer.ae.guide) continue;
+        const text = layer.kind === 'text' ? textAtFrame(layer, frame, fps, c.layers) : null;
+        const blur = leafAtFrame(layer, frame, c.layers);
         let rect: Rect;
         try {
-          const r = shared.bounds(doc, c.id, layer.id, { space: 'comp', effects: true, at });
+          const r = shared.bounds(doc, c.id, layer.id, { space: 'comp', effects: true, at: frame });
           if (depth === 0) rect = r;
           else {
             const corners: Vec2[] = ([[r.x, r.y], [r.x + r.width, r.y], [r.x + r.width, r.y + r.height], [r.x, r.y + r.height]] as Vec2[]).map((q) => outer(q));
@@ -365,9 +370,10 @@ export function compareRectsWith(shared: typeof import('../shared/index.ts'), do
         } catch {
           rect = { x: NaN, y: NaN, width: 0, height: 0 };
         }
+        if (text) rect = growRect(rect, text.growX, text.growY);
         const ok = finite(rect);
         const flag = cannot.get(layer.id);
-        const ungated = flag !== undefined && flag.level !== 'loss';
+        const ungated = (flag !== undefined && flag.level !== 'loss') || !blur.gate;
         if (ok && depth === 0) layers.push({ id: layer.id, rect, ...(ungated ? { gate: false } : {}) });
         // a substituted face sets other glyphs than the reference's, past the line box too (overshoot, a wider fallback):
         // the mask is the text's rect grown by 2 px, the margin D1 measures text in
@@ -394,24 +400,24 @@ export function compareRectsWith(shared: typeof import('../shared/index.ts'), do
         if (layer.kind === 'precomp') {
           let own: Mat;
           try {
-            own = matOf(shared.layerMatrix(layer, at, c.fps > 0 ? c.fps : 30));
+            own = matOf(shared.layerMatrix(layer, frame, fps));
           } catch {
             continue;
           }
-          visit(layer.comp, (q) => outer(shared.toComp(doc, c.id, layer.id, applyMat(own, q), at)), depth + 1);
+          visit(layer.comp, (q) => outer(shared.toComp(doc, c.id, layer.id, applyMat(own, q), frame)), depth + 1, nestedFrame(layer, frame, fps));
           continue;
         }
         if (ok && layer.kind !== 'adjustment' && layer.kind !== 'null') {
-          const fills = layer.kind === 'text' ? textFills(layer) : [];
+          const fills = text?.fills ?? [];
           const font = layer.kind === 'text' ? fontPrediction(layer) : null;
-          const em = layer.kind === 'text' ? textEm(layer) : null;
-          leaves.push({ id: layer.id, rect, text: layer.kind === 'text', ...(ungated ? { gate: false } : {}), ...(fills.length ? { fills } : {}), ...(font ?? {}), ...(em ? { em } : {}) });
+          const em = text?.em ?? null;
+          leaves.push({ id: layer.id, rect, text: layer.kind === 'text', ...(ungated ? { gate: false } : {}), ...(blur.note ? { gateNote: blur.note } : {}), ...(fills.length ? { fills } : {}), ...(font ?? {}), ...(em ? { em } : {}) });
           // a text leaf is see-through between its glyphs (the backdrop shows there; D1 scores only glyph pixels as text)
           if (layer.kind === 'text' || seeThrough(layer)) seeThroughIds.add(layer.id);
         }
       }
     };
-    visit(comp.id, (q) => q, 0);
+    visit(comp.id, (q) => q, 0, at);
     for (const d of deferred) {
       const region = rectOf.get(d.of) ?? d.rect;
       const holes = d.holes.filter((h) => h.x < region.x + region.width && h.x + h.width > region.x && h.y < region.y + region.height && h.y + h.height > region.y);
@@ -420,33 +426,6 @@ export function compareRectsWith(shared: typeof import('../shared/index.ts'), do
   }
   if (ignore) masked.push({ rect: ignore, code: 'COMPARE_IGNORED' });
   return { layers, masked, leaves };
-}
-
-/**
- * The fill colours of a text layer (0..1): its document's fill and every run's, distinct, from the static document or the
- * first key. The compare reads text coverage against them (D1).
- */
-export function textFills(layer: AeirProject['comps'][number]['layers'][number]): [number, number, number][] {
-  if (layer.kind !== 'text') return [];
-  const raw = layer.doc as unknown as { k?: unknown; keys?: { v?: unknown }[] };
-  const d = (raw && 'k' in raw ? raw.k : raw?.keys?.[0]?.v) as { fill?: number[] | null; runs?: { fill?: number[] | null }[] } | undefined;
-  const out: [number, number, number][] = [];
-  const add = (c: number[] | null | undefined): void => {
-    if (!Array.isArray(c) || c.length < 3) return;
-    const v: [number, number, number] = [c[0] as number, c[1] as number, c[2] as number];
-    if (!out.some((o) => o.every((x, i) => Math.abs(x - (v[i] as number)) < 1e-6))) out.push(v);
-  };
-  add(d?.fill);
-  for (const r of d?.runs ?? []) add(r.fill);
-  return out;
-}
-
-/** The font size of a text layer in comp px (the static document or its first key); null when it has none. */
-export function textEm(layer: AeirProject['comps'][number]['layers'][number]): number | null {
-  if (layer.kind !== 'text') return null;
-  const raw = layer.doc as unknown as { k?: unknown; keys?: { v?: unknown }[] };
-  const d = (raw && 'k' in raw ? raw.k : raw?.keys?.[0]?.v) as { size?: number } | undefined;
-  return typeof d?.size === 'number' && d.size > 0 ? d.size : null;
 }
 
 /**
@@ -522,8 +501,8 @@ function matOf(m: [[number, number, number], [number, number, number]] | number[
 function usesSubstituted(layer: AeirProject['comps'][number]['layers'][number], substituted: ReadonlySet<string>): boolean {
   if (layer.kind !== 'text') return false;
   const a = layer.doc as { k?: { font?: string; runs?: { font?: string }[] }; keys?: { v?: { font?: string; runs?: { font?: string }[] } }[] };
-  const td = a.k ?? a.keys?.[0]?.v;
-  const ids = td ? [td.font, ...(td.runs ?? []).map((run) => run.font)] : [];
+  const docs = a.k ? [a.k] : (a.keys ?? []).map((k) => k.v);
+  const ids = docs.flatMap((td) => (td ? [td.font, ...(td.runs ?? []).map((run) => run.font)] : []));
   return ids.some((id) => typeof id === 'string' && substituted.has(id));
 }
 
@@ -605,7 +584,8 @@ export async function runRender(ctx: CommandContext): Promise<CommandResult> {
     const n = Number(everyArg);
     if (!Number.isInteger(n) || n < 1) throw new CliError(CLI_CODES.usage, `--every expects a positive integer, got ${JSON.stringify(everyArg)}`);
     frames = r.sampleFrames(lottie, { every: n });
-  } else frames = flag(ctx, 'sheet') || flag(ctx, 'gif') || flag(ctx, 'mp4') ? r.sampleFrames(lottie, { count: 16 }) : [0];
+  } else if (flag(ctx, 'sheet')) frames = r.sampleFrames(lottie, { count: 16 });
+  else frames = flag(ctx, 'gif') || flag(ctx, 'mp4') ? r.sampleFrames(lottie, { fps: 10 }) : [0];
   if (compareArg !== undefined && !frames.includes(compareFrameOf(cmp, lottie))) frames = [compareFrameOf(cmp, lottie), ...frames];
   const total = Math.max(1, Math.round(lottie.op - lottie.ip));
   const outside = frames.filter((f) => f >= total);
@@ -663,7 +643,7 @@ export async function runRender(ctx: CommandContext): Promise<CommandResult> {
   }
   if (flag(ctx, 'gif')) {
     const f = path.join(outDir, 'motion.gif');
-    writeFileSync(f, r.gif(rendered));
+    writeFileSync(f, r.gif(rendered, { compFps: lottie.fr }));
     written.push(f);
   }
   if (flag(ctx, 'mp4')) {

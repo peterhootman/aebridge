@@ -1,0 +1,81 @@
+// The seams inside src/motion (docs/dev-notes/phase2-contracts.md section 3). The handle interfaces a script sees are in
+// src/ir/types.ts (MotionApi and friends) and re-exported from api.ts; this file holds what the modules pass each other.
+import type { AeEase, AeirProject, Animated, Authored, Comp, Ease, Handle, ReportItem } from '../ir/types.ts';
+import type { TrackInfo } from '../shared/index.ts';
+
+/** aeb motion run's flags. */
+export interface RunOptions {
+  noSeparate?: boolean; // --no-separate: an overshooting joint Position bakes instead of separating
+  noRescale?: boolean; // --no-rescale: comp.fps(n) on a keyed document throws instead of rescaling
+  script?: string; // the path recorded in meta.source and createdBy; default the path runScript was given
+}
+
+/** The one mutable object of a run: api, handles and layer verbs all write through it. */
+export interface MotionState {
+  doc: AeirProject;
+  comp: Comp; // the comp motion(name) named
+  report: ReportItem[];
+  options: RunOptions;
+  script: string;
+}
+
+/** What the key math needs to know about one track. */
+export interface KeyContext {
+  fps: number;
+  compEnd: number; // comp.durationFrames, for the spring's compEnd stop
+  layerId: string;
+  pointer: string; // layer-relative plain pointer, for report items
+  info: TrackInfo; // src/ae/track-info.ts
+  separable: boolean; // true only on a layer's joint Position (P2-8)
+  report: ReportItem[];
+}
+
+/** One requested key. `ease` shapes the segment that leaves this key (P2-10). */
+export interface KeyRequest<T> {
+  t: number; // integer frames; time strings are already converted
+  v: T; // IR units: colors are RGB, flips applied, relative values resolved
+  ease?: Ease | undefined;
+}
+
+/** An Ease after the Penner table: what writing one segment has to do. */
+export type ResolvedEase =
+  | { mode: 'linear' }
+  | { mode: 'hold' }
+  | { mode: 'cubic'; out: Handle; in: Handle; authored: Authored }
+  | { mode: 'ae'; out: AeEase; in: AeEase; authored: Authored }
+  | { mode: 'bake'; fn: (u: number) => number; kind: 'elastic' | 'bounce'; authored: Authored }
+  | { mode: 'spring'; mass: number; stiffness: number; damping: number; velocity: number; unverified?: string };
+
+/** A spring with every default filled in (P2-23). */
+export interface ResolvedSpring<T> {
+  from: T;
+  to: T;
+  at: number;
+  dur?: number | undefined; // only with clip: true
+  clip: boolean;
+  mass: number;
+  stiffness: number;
+  damping: number;
+  velocity: number;
+  unverified?: string | undefined; // from spring.bounce and spring.figma: reported as SPRING_PRESET_UNVERIFIED
+}
+
+export interface SpringResult<T> {
+  track: Animated<T>;
+  settle: number; // the frame handle.spring() returns: at + s, or the clip or comp-end stop
+}
+
+export interface BakeOptions {
+  every?: 1 | 2;
+  smooth?: boolean;
+}
+
+/** handle.path(n).morphTo: both paths in the source layer's space, equal lengths, ready for two keys. */
+export interface MorphResult<T> {
+  from: T;
+  to: T;
+}
+
+export interface FinishOptions {
+  noSeparate: boolean;
+}

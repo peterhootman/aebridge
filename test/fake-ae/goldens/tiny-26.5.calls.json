@@ -20,6 +20,7 @@
   "value-range": 1,
   "roving-not-spatial": 1,
   "position-third-element": 3,
+  "key-at-comp-end": 1,
   "spatial-tangent-arity": 1,
   "spatial-negative-speed": 1,
   "roving-first-key": 1,
@@ -1287,6 +1288,14 @@
    "member": "position-third-element",
    "value": "a 2-element Position was padded to 3 (ThreeD_SPATIAL on a 2D layer)",
    "trap": "position-third-element"
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#3/ADBE Transform Group/ADBE Position",
+   "member": "key-at-comp-end",
+   "value": "key at 2 s of a 2 s comp",
+   "trap": "key-at-comp-end"
   },
   {
    "run": "build",

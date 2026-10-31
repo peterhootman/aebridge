@@ -344,11 +344,13 @@ export function layerLeaves(layer: Layer, ctx: LeafContext): LayerLeaves {
   };
 
   // A box text layer's static anchor is the runtime's (10.13): the computed one when the first baseline is pinned; with
-  // the readback solve it is only known after the run, so expectedExport leaves it out.
+  // the readback solve it is only known after the run, so expectedExport leaves it out. A keyed document places the
+  // layer by its first key (60-text textFirstDoc).
   let anchorOverride: { k: Vec2 } | null = null;
   let anchorUnknown = false;
-  if (layer.kind === 'text' && layer.place && 'k' in layer.doc && layer.doc.k.box && 'k' in layer.transform.anchor) {
-    const a = textAnchor(layer.doc.k, layer.place, ctx);
+  const placedDoc = layer.kind === 'text' ? ('k' in layer.doc ? layer.doc.k : layer.doc.keys[0]?.v) : undefined;
+  if (layer.kind === 'text' && layer.place && placedDoc?.box && 'k' in layer.transform.anchor) {
+    const a = textAnchor(placedDoc, layer.place, ctx);
     if (a) anchorOverride = { k: a };
     else anchorUnknown = ctx.target !== undefined;
   }

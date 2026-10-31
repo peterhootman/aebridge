@@ -9,6 +9,8 @@
 // 00 the remainder spills into chunks of the form { defs: {...} } placed before the first comp chunk (an extension of
 // 6.3 the runtime must honor: merge `defs` from every chunk before building). A single layer larger than the budget gets
 // a chunk of its own above the budget; buildAe reports CHUNK_OVERSIZE for it (the ES3 gate's hard limit is 1 MB).
+// The layer is the smallest unit: the runtime reassembles comps by layer range and has no way to join a property's keys
+// across chunks, so a key set is never split, however dense. 200 layers of 300 spring keys hold (src/build/motion.test.ts).
 import vm from 'node:vm';
 import type { BezierPath, BuildDoc, Comp } from '../ir/types.ts';
 import { literalLines, memberLines, RawElements, RawMembers, varStatement } from './escape.ts';

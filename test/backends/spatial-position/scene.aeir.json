@@ -1,0 +1,538 @@
+{
+ "aeir": 1,
+ "id": "cl:01JBG7QZ7V3M2X9K4N5P6R8S2C",
+ "meta": {
+  "name": "spatial-position",
+  "generator": "test/backends/fixtures.ts",
+  "created": "2026-10-28T00:00:00.000Z",
+  "pixelScale": 1,
+  "source": {
+   "kind": "figma",
+   "fileKey": "PHASE0FIXTURE",
+   "version": "0",
+   "nodeIds": [
+    "1:1"
+   ],
+   "access": "mcp",
+   "transformSpace": "parent",
+   "colorProfile": "SRGB"
+  },
+  "aeTarget": "26.5"
+ },
+ "folders": [
+  {
+   "id": "cl:01JBG7QZ7V3M2X9K4N5P6R8S0T",
+   "name": "Phase0"
+  }
+ ],
+ "footage": [],
+ "comps": [
+  {
+   "id": "fig:1:1",
+   "name": "spatial-position",
+   "folder": "cl:01JBG7QZ7V3M2X9K4N5P6R8S0T",
+   "width": 200,
+   "height": 200,
+   "fps": 30,
+   "durationFrames": 31,
+   "bgColor": [
+    1,
+    1,
+    1
+   ],
+   "workArea": [
+    0,
+    31
+   ],
+   "hideShyLayers": true,
+   "markers": [],
+   "origin": {
+    "figma": {
+     "fileKey": "PHASE0FIXTURE",
+     "nodeId": "1:1",
+     "version": "0",
+     "type": "FRAME",
+     "absoluteBoundingBox": {
+      "x": 0,
+      "y": 0,
+      "width": 400,
+      "height": 300
+     },
+     "clipsContent": true,
+     "blendMode": "PASS_THROUGH",
+     "opacity": 1,
+     "visible": true
+    }
+   },
+   "layers": [
+    {
+     "id": "cl:01JBG7QZ7V3M2X9K4N5P6R001B",
+     "name": "dot",
+     "role": "content",
+     "inPoint": 0,
+     "outPoint": 31,
+     "startTime": 0,
+     "ae": {
+      "label": 8,
+      "shy": false,
+      "guide": false,
+      "locked": false,
+      "enabled": true
+     },
+     "blend": "NORMAL",
+     "transform": {
+      "anchor": {
+       "k": [
+        0,
+        0
+       ]
+      },
+      "scale": {
+       "k": [
+        100,
+        100
+       ]
+      },
+      "rotation": {
+       "k": 0
+      },
+      "position": {
+       "keys": [
+        {
+         "t": 0,
+         "v": [
+          30,
+          160
+         ],
+         "easeOut": {
+          "x": 0.3,
+          "y": 0
+         },
+         "to": [
+          40,
+          -120
+         ]
+        },
+        {
+         "t": 30,
+         "v": [
+          170,
+          160
+         ],
+         "easeIn": {
+          "x": 0.7,
+          "y": 1
+         },
+         "ti": [
+          -40,
+          -120
+         ]
+        }
+       ]
+      }
+     },
+     "opacity": {
+      "k": 100
+     },
+     "masks": [],
+     "effects": [],
+     "styles": [],
+     "markers": [],
+     "kind": "shape",
+     "contents": [
+      {
+       "kind": "group",
+       "id": "cl:01JBG7QZ7V3M2X9K4N5P6R001E",
+       "name": "g",
+       "enabled": true,
+       "transform": {
+        "anchor": {
+         "k": [
+          0,
+          0
+         ]
+        },
+        "position": {
+         "k": [
+          0,
+          0
+         ]
+        },
+        "scale": {
+         "k": [
+          100,
+          100
+         ]
+        },
+        "rotation": {
+         "k": 0
+        },
+        "skew": {
+         "k": 0
+        },
+        "skewAxis": {
+         "k": 0
+        },
+        "opacity": {
+         "k": 100
+        }
+       },
+       "items": [
+        {
+         "kind": "rect",
+         "id": "cl:01JBG7QZ7V3M2X9K4N5P6R001C",
+         "name": "rect",
+         "enabled": true,
+         "size": {
+          "k": [
+           30,
+           30
+          ]
+         },
+         "position": {
+          "k": [
+           0,
+           0
+          ]
+         },
+         "roundness": {
+          "k": 0
+         },
+         "direction": 1
+        },
+        {
+         "kind": "fill",
+         "id": "cl:01JBG7QZ7V3M2X9K4N5P6R001D",
+         "name": "fill",
+         "enabled": true,
+         "color": {
+          "k": [
+           0.9,
+           0.2,
+           0.1
+          ]
+         },
+         "opacity": {
+          "k": 100
+         },
+         "fillRule": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "cl:01JBG7QZ7V3M2X9K4N5P6R001F",
+     "name": "sep",
+     "role": "content",
+     "inPoint": 0,
+     "outPoint": 31,
+     "startTime": 0,
+     "ae": {
+      "label": 8,
+      "shy": false,
+      "guide": false,
+      "locked": false,
+      "enabled": true
+     },
+     "blend": "NORMAL",
+     "transform": {
+      "anchor": {
+       "k": [
+        0,
+        0
+       ]
+      },
+      "scale": {
+       "k": [
+        100,
+        100
+       ]
+      },
+      "rotation": {
+       "k": 0
+      },
+      "position": {
+       "separated": true,
+       "x": {
+        "keys": [
+         {
+          "t": 0,
+          "v": 20,
+          "easeOut": {
+           "x": 0.65,
+           "y": 0
+          }
+         },
+         {
+          "t": 30,
+          "v": 180,
+          "easeIn": {
+           "x": 0.35,
+           "y": 1
+          }
+         }
+        ]
+       },
+       "y": {
+        "keys": [
+         {
+          "t": 0,
+          "v": 180,
+          "easeOut": {
+           "x": 0.2,
+           "y": 0.7
+          }
+         },
+         {
+          "t": 30,
+          "v": 30,
+          "easeIn": {
+           "x": 0.8,
+           "y": 0.3
+          }
+         }
+        ]
+       }
+      }
+     },
+     "opacity": {
+      "k": 100
+     },
+     "masks": [],
+     "effects": [],
+     "styles": [],
+     "markers": [],
+     "kind": "shape",
+     "contents": [
+      {
+       "kind": "group",
+       "id": "cl:01JBG7QZ7V3M2X9K4N5P6R001J",
+       "name": "g",
+       "enabled": true,
+       "transform": {
+        "anchor": {
+         "k": [
+          0,
+          0
+         ]
+        },
+        "position": {
+         "k": [
+          0,
+          0
+         ]
+        },
+        "scale": {
+         "k": [
+          100,
+          100
+         ]
+        },
+        "rotation": {
+         "k": 0
+        },
+        "skew": {
+         "k": 0
+        },
+        "skewAxis": {
+         "k": 0
+        },
+        "opacity": {
+         "k": 100
+        }
+       },
+       "items": [
+        {
+         "kind": "rect",
+         "id": "cl:01JBG7QZ7V3M2X9K4N5P6R001G",
+         "name": "rect",
+         "enabled": true,
+         "size": {
+          "k": [
+           20,
+           20
+          ]
+         },
+         "position": {
+          "k": [
+           0,
+           0
+          ]
+         },
+         "roundness": {
+          "k": 0
+         },
+         "direction": 1
+        },
+        {
+         "kind": "fill",
+         "id": "cl:01JBG7QZ7V3M2X9K4N5P6R001H",
+         "name": "fill",
+         "enabled": true,
+         "color": {
+          "k": [
+           0.1,
+           0.3,
+           0.9
+          ]
+         },
+         "opacity": {
+          "k": 100
+         },
+         "fillRule": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "cl:01JBG7QZ7V3M2X9K4N5P6R001K",
+     "name": "white",
+     "role": "content",
+     "inPoint": 0,
+     "outPoint": 31,
+     "startTime": 0,
+     "ae": {
+      "label": 8,
+      "shy": false,
+      "guide": false,
+      "locked": false,
+      "enabled": true
+     },
+     "blend": "NORMAL",
+     "transform": {
+      "anchor": {
+       "k": [
+        0,
+        0
+       ]
+      },
+      "scale": {
+       "k": [
+        100,
+        100
+       ]
+      },
+      "rotation": {
+       "k": 0
+      },
+      "position": {
+       "k": [
+        0,
+        0
+       ]
+      }
+     },
+     "opacity": {
+      "k": 100
+     },
+     "masks": [],
+     "effects": [],
+     "styles": [],
+     "markers": [],
+     "kind": "shape",
+     "contents": [
+      {
+       "kind": "group",
+       "id": "cl:01JBG7QZ7V3M2X9K4N5P6R001P",
+       "name": "g",
+       "enabled": true,
+       "transform": {
+        "anchor": {
+         "k": [
+          0,
+          0
+         ]
+        },
+        "position": {
+         "k": [
+          0,
+          0
+         ]
+        },
+        "scale": {
+         "k": [
+          100,
+          100
+         ]
+        },
+        "rotation": {
+         "k": 0
+        },
+        "skew": {
+         "k": 0
+        },
+        "skewAxis": {
+         "k": 0
+        },
+        "opacity": {
+         "k": 100
+        }
+       },
+       "items": [
+        {
+         "kind": "rect",
+         "id": "cl:01JBG7QZ7V3M2X9K4N5P6R001M",
+         "name": "rect",
+         "enabled": true,
+         "size": {
+          "k": [
+           200,
+           200
+          ]
+         },
+         "position": {
+          "k": [
+           100,
+           100
+          ]
+         },
+         "roundness": {
+          "k": 0
+         },
+         "direction": 1
+        },
+        {
+         "kind": "fill",
+         "id": "cl:01JBG7QZ7V3M2X9K4N5P6R001N",
+         "name": "fill",
+         "enabled": true,
+         "color": {
+          "k": [
+           1,
+           1,
+           1
+          ]
+         },
+         "opacity": {
+          "k": 100
+         },
+         "fillRule": 1
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "fonts": [
+  {
+   "id": "font:inter",
+   "family": "Inter",
+   "style": "Regular",
+   "weight": 400,
+   "italic": false,
+   "postScriptName": "Inter-Regular"
+  }
+ ],
+ "assets": [],
+ "calibration": {
+  "file": "calibration.json",
+  "sha256": "622531ef594172dbb9cf4754da4f00952d643515c1338437311dbd0267cbc88b",
+  "assumed": []
+ },
+ "plan": [],
+ "report": []
+}

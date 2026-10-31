@@ -1,6 +1,7 @@
 // MP4 (section 8): system ffmpeg when present (raw RGBA piped to libx264, yuv420p, even dimensions), else
 // h264-mp4-encoder when the optional package is installed, else skipped with RENDER_MP4_SKIPPED. Nothing is
-// downloaded; @ffmpeg/ffmpeg is not used (browser-only, GPL core).
+// downloaded; @ffmpeg/ffmpeg is not used (browser-only, GPL core). Frames that carry a comp `frame` number are held until
+// the next one, so a sampled render (--every 5) plays at the comp's speed at opts.fps, the comp rate.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -84,13 +85,26 @@ async function runH264(out: string, w: number, h: number, fps: number, frames: B
   }
 }
 
+/** How many comp frames each input is shown for: the gap to the next input's frame, the last gap again at the end. */
+export function holds(frames: (Uint8Array | { png: Uint8Array; frame?: number })[]): number[] {
+  const at = frames.map((f) => (f instanceof Uint8Array ? undefined : f.frame));
+  if (at.some((n) => typeof n !== 'number')) return frames.map(() => 1);
+  const n = at as number[];
+  return n.map((f, i) => {
+    const gap = i + 1 < n.length ? (n[i + 1] as number) - f : i > 0 ? f - (n[i - 1] as number) : 1;
+    return gap >= 1 ? Math.round(gap) : 1;
+  });
+}
+
 /** Writes opts.out from PNG frames, or reports why it could not. */
-export async function mp4(frames: (Uint8Array | { png: Uint8Array })[], opts: Mp4Options): Promise<Mp4Result> {
+export async function mp4(frames: (Uint8Array | { png: Uint8Array; frame?: number })[], opts: Mp4Options): Promise<Mp4Result> {
   const report: Mp4Result['report'] = [];
   if (frames.length === 0) throw new Error('mp4() needs at least one frame');
   const fps = opts.fps > 0 ? opts.fps : 30;
   const pref = opts.encoder ?? 'auto';
-  const { w, h, frames: prepared } = prepare(frames, opts.background);
+  const { w, h, frames: decoded } = prepare(frames, opts.background);
+  const hold = holds(frames);
+  const prepared = decoded.flatMap((d, i) => Array.from({ length: hold[i] as number }, () => d));
   mkdirSync(path.dirname(path.resolve(opts.out)), { recursive: true });
   if (pref === 'auto' || pref === 'ffmpeg') {
     const exe = findFfmpeg(opts.ffmpegPath);

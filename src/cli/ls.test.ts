@@ -50,10 +50,10 @@ test('--contents prints the per-kind handles of the motion API and --keys the ke
   assert.deepEqual(
     (card.contents ?? []).map((c) => [c.handle, c.pointer, c.depth]),
     [
-      ['group(1)', '/contents/0', 0],
-      ['rect(1)', '/contents/0/items/0', 1],
-      ['stroke(1)', '/contents/0/items/1', 1],
-      ['fill(1)', '/contents/0/items/2', 1],
+      ['group(0)', '/contents/0', 0],
+      ['rect(0)', '/contents/0/items/0', 1],
+      ['stroke(0)', '/contents/0/items/1', 1],
+      ['fill(0)', '/contents/0/items/2', 1],
     ],
   );
   assert.deepEqual(
@@ -67,7 +67,7 @@ test('--contents prints the per-kind handles of the motion API and --keys the ke
   assert.deepEqual(rows[2]?.keys, []);
   const text = formatLs(loadFixture(), rows);
   assert.ok(text.startsWith('comp Phase0 (fig:1:1) 400x300 30 fps 60 frames\n'));
-  assert.ok(text.includes('rect(1) Rectangle Path 1'));
+  assert.ok(text.includes('rect(0) Rectangle Path 1'));
   assert.ok(text.includes('key /opacity'));
   assert.ok(text.includes('owner motion'));
 });

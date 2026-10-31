@@ -105,6 +105,8 @@ export type FidelityFn = (lottie: LottieDoc, backend: BackendName) => ReportItem
 /** The sidecar manifest.json of section 8. */
 export interface RenderManifest {
   backend: BackendName;
+  /** Why this backend: the choice pickBackend recorded (section 8, every manifest names its backend and the reason). */
+  reason: string;
   engine: string;
   frames: number[];
   fps: number;
@@ -152,8 +154,9 @@ export interface CompareOptions {
    * TextPlacement.predicted.fontWidthDeltaPx, the importer's FONT_METRICS_DIFFER prediction) and `justify` (the IR
    * justification, 0 left, 1 right, 2 centre, 3 justified) let the D1 bbox gate allow that predicted width on the edge away
    * from the justification point and the shift gate half of it in that direction, and nothing else (decision R3, 12.7).
+   * `gateNote` says why a leaf with `gate: false` is not gated when the reason is not a backend's (see motion-rects.ts).
    */
-  leaves?: { id: string; rect: Rect; text: boolean; gate?: boolean; fills?: [number, number, number][]; fontDelta?: number; justify?: number; em?: number }[];
+  leaves?: { id: string; rect: Rect; text: boolean; gate?: boolean; gateNote?: string; fills?: [number, number, number][]; fontDelta?: number; justify?: number; em?: number }[];
   /**
    * The identity gates of a text leaf (ink ratio, local ink, colour position, stray ink, 12.7): on unless false. False for a
    * preview candidate: Skia draws its own ink, so those readings are kept and not gated. The shift is gated either way (R1b).
@@ -219,6 +222,11 @@ export interface GifOptions {
   background?: string | number[];
   /** 0 loops forever (default), -1 plays once, n repeats n times. */
   repeat?: number;
+  /**
+   * The comp's frame rate. With it, and a `frame` number on every input, each frame is held for its real comp time (so a
+   * --every sampling plays at the comp's speed at any fps) and `fps` is ignored.
+   */
+  compFps?: number;
 }
 
 export interface Mp4Options {

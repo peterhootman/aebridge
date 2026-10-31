@@ -132,7 +132,7 @@ export function calibrationCheck(doc: AeirProject, aeTarget: string, os: string,
         skips.push(r);
       } else if (style.kind === 'dropShadow' || style.kind === 'innerShadow') shadowStyles++;
     });
-    if (layer.kind === 'text' && 'k' in layer.doc && layer.doc.k.box) boxTexts++;
+    if (layer.kind === 'text' && ('k' in layer.doc ? layer.doc.k.box : layer.doc.keys[0]?.v.box)) boxTexts++;
   });
   if (shadowStyles && !measured('styles.shadowOpacityScale', aeTarget, os)) {
     report.push(item('warn', 'CALIBRATION_DEFAULT', `${shadowStyles} layer-style shadow(s) write opacity with the default styles.shadowOpacityScale (percent, unmeasured until P10)`, undefined, { calibration: 'default', data: { key: 'styles.shadowOpacityScale' } }));

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AeirProject, Layer, TextDocument, TextLayer, Vec2 } from '../ir/types.ts';
+import type { AeKeyData, AeirProject, Layer, TextDocument, TextLayer, Vec2 } from '../ir/types.ts';
 import { bounds, fromComp, sampleTrack, toComp } from './bounds.ts';
 import { comp, fill, group, k, layerBase, nullLayer, project, rect, shapeLayer, stroke, textDoc, textLayer } from './test-helpers.ts';
 
@@ -158,6 +158,17 @@ test('toComp and fromComp walk the static parent chain and are inverse', () => {
   assert.throws(() => toComp(doc, 'main', 'child', [0, 0]), /animated/);
   assert.deepEqual(toComp(doc, 'main', 'child', [0, 0], 15), [25, 0]);
   assert.deepEqual(fromComp(doc, 'main', 'child', [25, 0], 15), [0, 0]);
+});
+
+test('sampleTrack reads a key that only has an ae block: its HOLD, and a spatial speed along the path, not per dimension', () => {
+  const ae = (interpIn: 'BEZIER' | 'HOLD', interpOut: 'BEZIER' | 'HOLD', speed = 0, influence = 75): AeKeyData => ({ interpIn, interpOut, easeIn: [{ speed, influence }], easeOut: [{ speed, influence }] });
+  assert.equal(sampleTrack({ keys: [{ t: 0, v: 10, ae: ae('BEZIER', 'HOLD') }, { t: 10, v: 20, ae: ae('HOLD', 'BEZIER') }] }, 5), 10, 'interpOut HOLD with no hold flag');
+  // speed 0 and influence 75 on both sides of a straight move is a symmetric ease: half way at the middle, and the same on both axes
+  const moved = sampleTrack<number[]>({ keys: [{ t: 0, v: [0, 0], ae: ae('BEZIER', 'BEZIER') }, { t: 30, v: [30, 40], ae: ae('BEZIER', 'BEZIER') }] }, 15, 30, true);
+  assert.ok(Math.abs((moved[0] as number) - 15) < 1e-6 && Math.abs((moved[1] as number) - 20) < 1e-6, String(moved));
+  // a literal speed of the straight-line average is the identity on a spatial track; read per dimension it was not
+  const steady = sampleTrack<number[]>({ keys: [{ t: 0, v: [0, 0], ae: ae('BEZIER', 'BEZIER', 50, 33.333) }, { t: 30, v: [30, 40], ae: ae('BEZIER', 'BEZIER', 50, 33.333) }] }, 6, 30, true);
+  assert.ok(Math.abs((steady[0] as number) - 6) < 1e-3, String(steady));
 });
 
 test('sampleTrack eases between keys, holds hold keys and clamps outside the key range', () => {

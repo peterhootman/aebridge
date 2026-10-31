@@ -591,10 +591,10 @@ function toMatchPath(pointer) {
     case "transform": {
       const f = segs[1];
       if (!f) throw new TypedMapError(pointer, "transform needs a field");
-      const sub = segs[2];
-      if (sub && f.raw === "position" && (sub.raw === "x" || sub.raw === "y")) {
+      const sub2 = segs[2];
+      if (sub2 && f.raw === "position" && (sub2.raw === "x" || sub2.raw === "y")) {
         only(3, "a separated position axis");
-        return [TRANSFORM, need(`layer.transform|position/${sub.raw}`, pointer, `layer transform position/${sub.raw}`)];
+        return [TRANSFORM, need(`layer.transform|position/${sub2.raw}`, pointer, `layer transform position/${sub2.raw}`)];
       }
       only(2, "a layer transform field");
       return [TRANSFORM, need(`layer.transform|${f.raw}`, pointer, `layer transform field ${f.raw}`)];
@@ -667,19 +667,19 @@ function toMatchPath(pointer) {
       throw new TypedMapError(pointer, `unknown animator section ${JSON.stringify(sec.raw)}`);
     }
     case "contents": {
-      const path42 = [ROOT_VECTORS];
+      const path46 = [ROOT_VECTORS];
       let at2 = 1;
       let kind = "";
       for (; ; ) {
         const e = segs[at2];
         const i2 = expectIndex(e, pointer, at2 === 1 ? "contents" : "items");
         kind = expectKind(e, pointer, ITEM_GROUP, "shape item");
-        path42.push(indexed(ITEM_GROUP[kind], i2));
+        path46.push(indexed(ITEM_GROUP[kind], i2));
         at2++;
         const nxt = segs[at2];
         if (nxt && nxt.raw === "items") {
           if (kind !== "group") throw new TypedMapError(pointer, `only a group holds items, not a ${kind}`);
-          path42.push(VECTORS);
+          path46.push(VECTORS);
           at2++;
           continue;
         }
@@ -693,21 +693,21 @@ function toMatchPath(pointer) {
         if (!g) throw new TypedMapError(pointer, "an item transform needs a field");
         only(at2 + 2, "an item transform field");
         const grp = kind === "repeater" ? REPEATER_XF : GROUP_XF;
-        return [...path42, grp, need(`item.transform:${kind}|${g.raw}`, pointer, `${kind} transform field ${g.raw}`)];
+        return [...path46, grp, need(`item.transform:${kind}|${g.raw}`, pointer, `${kind} transform field ${g.raw}`)];
       }
       if (f.raw === "dashes") {
         const n = expectIndex(tail[1], pointer, "dashes");
         const g = tail[2];
         if (!g) throw new TypedMapError(pointer, "a dash entry needs dash or gap");
         only(at2 + 3, "a dash field");
-        return [...path42, DASHES, need(`item.dashes:${kind}:${n}|${g.raw}`, pointer, `${kind} dashes[${n}].${g.raw}`)];
+        return [...path46, DASHES, need(`item.dashes:${kind}:${n}|${g.raw}`, pointer, `${kind} dashes[${n}].${g.raw}`)];
       }
       if (f.raw === "dashOffset") {
         only(at2 + 1, "dashOffset");
-        return [...path42, DASHES, need(`item:${kind}|dashOffset`, pointer, `${kind} dashOffset`)];
+        return [...path46, DASHES, need(`item:${kind}|dashOffset`, pointer, `${kind} dashOffset`)];
       }
       only(at2 + 1, "a shape item field");
-      return [...path42, need(`item:${kind}|${f.raw}`, pointer, `${kind} field ${f.raw}`)];
+      return [...path46, need(`item:${kind}|${f.raw}`, pointer, `${kind} field ${f.raw}`)];
     }
     default:
       throw new TypedMapError(pointer, `unmapped pointer root ${JSON.stringify(s0.raw)}`);
@@ -720,13 +720,13 @@ function arityAt(layer2, pointer) {
   } catch {
     return void 0;
   }
-  let path42;
+  let path46;
   try {
-    path42 = toMatchPath(qualified);
+    path46 = toMatchPath(qualified);
   } catch {
     return void 0;
   }
-  const leaf = path42[path42.length - 1];
+  const leaf = path46[path46.length - 1];
   return arity(leaf.replace(/:\d+$/, ""));
 }
 var TypedMapError, ITEM_GROUP, EFFECT_GROUP, STYLE_GROUP, ROOT_VECTORS, VECTORS, GROUP_XF, REPEATER_XF, DASHES, TRANSFORM, MASK_PARADE, MASK_ATOM, EFFECT_PARADE, LAYER_STYLES, TEXT_PROPS, TEXT_DOC, ANIMATORS, ANIMATOR, SELECTORS, SELECTOR, RANGE_ADV, ANIM_PROPS, TIME_REMAP, MARKER, invert, KIND_OF_ITEM, KIND_OF_EFFECT, KIND_OF_STYLE, forward, fieldOf, dashIndexOf;
@@ -863,8 +863,8 @@ var init_typed_map = __esm({
 
 // src/shared/home.ts
 function aebHome(env = process.env, platform = process.platform) {
-  const own = env["AEB_HOME"];
-  if (own) return own;
+  const own2 = env["AEB_HOME"];
+  if (own2) return own2;
   const pick = platform === "win32" ? env["USERPROFILE"] : env["HOME"];
   return pick || import_node_os.default.homedir();
 }
@@ -3637,11 +3637,11 @@ var require_validate = __commonJS({
         jsonPointer = $data;
         data2 = names_1.default.rootData;
       } else {
-        const matches = RELATIVE_JSON_POINTER.exec($data);
-        if (!matches)
+        const matches2 = RELATIVE_JSON_POINTER.exec($data);
+        if (!matches2)
           throw new Error(`Invalid JSON-pointer: ${$data}`);
-        const up = +matches[1];
-        jsonPointer = matches[2];
+        const up = +matches2[1];
+        jsonPointer = matches2[2];
         if (jsonPointer === "#") {
           if (up >= dataLevel)
             throw new Error(errorMsg("property/index", up));
@@ -4105,8 +4105,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path42) {
-      let input = path42;
+    function removeDotSegments(path46) {
+      let input = path46;
       const output = [];
       let nextSlash = -1;
       let len2 = 0;
@@ -4180,11 +4180,11 @@ var require_utils = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path42) {
-      if (path42 === "" || path42[0] === "/") {
-        return removeDotSegments(path42);
+    function removeDotSegmentsRelative(path46) {
+      if (path46 === "" || path46[0] === "/") {
+        return removeDotSegments(path46);
       }
-      const segments = path42.split("/");
+      const segments = path46.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -4547,8 +4547,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path42 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path42 && path42 !== "/" ? path42 : void 0;
+        const path46 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path46 && path46 !== "/" ? path46 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -4560,11 +4560,11 @@ var require_schemes = __commonJS({
         urnComponent.error = "URN can not be parsed";
         return urnComponent;
       }
-      const matches = urnComponent.path.match(URN_REG);
-      if (matches && matches[0] === urnComponent.path) {
+      const matches2 = urnComponent.path.match(URN_REG);
+      if (matches2 && matches2[0] === urnComponent.path) {
         const scheme = options.scheme || urnComponent.scheme || "urn";
-        urnComponent.nid = matches[1].toLowerCase();
-        urnComponent.nss = matches[2];
+        urnComponent.nid = matches2[1].toLowerCase();
+        urnComponent.nss = matches2[2];
         const urnScheme = `${scheme}:${options.nid || urnComponent.nid}`;
         const schemeHandler = getSchemeHandler(urnScheme);
         urnComponent.path = void 0;
@@ -4885,8 +4885,8 @@ var require_fast_uri = __commonJS({
     var URI_PARSE = /^(?:([^#/:?]+):)?(?:\/\/((?:([^#/?@]*)@)?(\[[^#/?\]]+\]|[^#/:?]*)(?::(\d*))?))?([^#?]*)(?:\?([^#]*))?(?:#((?:.|[\n\r])*))?/u;
     var AUTHORITY_PREFIX = /^(?:[^#/:?]+:)?\/\/([^/?#]*)/;
     var AUTHORITY_INTRODUCER_REGION = /^(?:[^#/:?]+:)?([/\\\t\n\r]*)/;
-    function getParseError(parsed, matches) {
-      if (matches[2] !== void 0 && parsed.path && parsed.path[0] !== "/") {
+    function getParseError(parsed, matches2) {
+      if (matches2[2] !== void 0 && parsed.path && parsed.path[0] !== "/") {
         return 'URI path must start with "/" when authority is present.';
       }
       if (typeof parsed.port === "number" && (parsed.port < 0 || parsed.port > 65535)) {
@@ -4908,9 +4908,9 @@ var require_fast_uri = __commonJS({
     function isIPLiteral(host) {
       return host[0] === "[" && host[host.length - 1] === "]";
     }
-    function hasMalformedComponentPercentEncoding(matches) {
-      const host = matches[4];
-      return hasMalformedPercentEncoding(matches[3]) || host !== void 0 && !isIPLiteral(host) && hasMalformedPercentEncoding(host) || hasMalformedPercentEncoding(matches[6]) || hasMalformedPercentEncoding(matches[7]) || hasMalformedPercentEncoding(matches[8]);
+    function hasMalformedComponentPercentEncoding(matches2) {
+      const host = matches2[4];
+      return hasMalformedPercentEncoding(matches2[3]) || host !== void 0 && !isIPLiteral(host) && hasMalformedPercentEncoding(host) || hasMalformedPercentEncoding(matches2[6]) || hasMalformedPercentEncoding(matches2[7]) || hasMalformedPercentEncoding(matches2[8]);
     }
     function canonicalizeHost(parsed, options, schemeHandler, isIP) {
       if (hasForbiddenDomainHost(parsed, options, schemeHandler, isIP)) {
@@ -4985,15 +4985,15 @@ var require_fast_uri = __commonJS({
           }
         }
       }
-      const matches = uri.match(URI_PARSE);
-      if (matches) {
-        parsed.scheme = matches[1];
-        parsed.userinfo = matches[3];
-        parsed.host = matches[4];
-        parsed.port = parseInt(matches[5], 10);
-        parsed.path = matches[6] || "";
-        parsed.query = matches[7];
-        parsed.fragment = matches[8];
+      const matches2 = uri.match(URI_PARSE);
+      if (matches2) {
+        parsed.scheme = matches2[1];
+        parsed.userinfo = matches2[3];
+        parsed.host = matches2[4];
+        parsed.port = parseInt(matches2[5], 10);
+        parsed.path = matches2[6] || "";
+        parsed.query = matches2[7];
+        parsed.fragment = matches2[8];
         if (parsed.scheme !== void 0) {
           if (VALID_SCHEME.test(parsed.scheme)) {
             parsed.scheme = parsed.scheme.toLowerCase();
@@ -5002,14 +5002,14 @@ var require_fast_uri = __commonJS({
             malformedScheme = true;
           }
         }
-        malformedPercentEncoding = hasMalformedComponentPercentEncoding(matches);
+        malformedPercentEncoding = hasMalformedComponentPercentEncoding(matches2);
         if (malformedPercentEncoding) {
           parsed.error = parsed.error || "URI contains malformed percent-encoding.";
         }
         if (isNaN(parsed.port)) {
-          parsed.port = matches[5];
+          parsed.port = matches2[5];
         }
-        const parseError2 = getParseError(parsed, matches);
+        const parseError2 = getParseError(parsed, matches2);
         if (parseError2 !== void 0) {
           parsed.error = parsed.error || parseError2;
           malformedAuthorityOrPort = true;
@@ -5953,8 +5953,8 @@ var require_multipleOf = __commonJS({
         const { gen, data: data2, schemaCode, it } = cxt;
         const prec = it.opts.multipleOfPrecision;
         const res = gen.let("res");
-        const invalid = prec ? (0, codegen_1._)`Math.abs(Math.round(${res}) - ${res}) > 1e-${prec}` : (0, codegen_1._)`${res} !== parseInt(${res})`;
-        cxt.fail$data((0, codegen_1._)`(${schemaCode} === 0 || (${res} = ${data2}/${schemaCode}, ${invalid}))`);
+        const invalid2 = prec ? (0, codegen_1._)`Math.abs(Math.round(${res}) - ${res}) > 1e-${prec}` : (0, codegen_1._)`${res} !== parseInt(${res})`;
+        cxt.fail$data((0, codegen_1._)`(${schemaCode} === 0 || (${res} = ${data2}/${schemaCode}, ${invalid2}))`);
       }
     };
     exports2.default = def;
@@ -8659,6 +8659,9 @@ var init_schema = __esm({
                 },
                 base: {
                   type: "string"
+                },
+                from: {
+                  $ref: "#/$defs/SourceInfo"
                 }
               },
               required: [
@@ -9598,6 +9601,9 @@ var init_schema = __esm({
                 baked: {
                   $ref: "#/$defs/BakeInfo"
                 },
+                unbaked: {
+                  $ref: "#/$defs/BakeInfo"
+                },
                 expression: {
                   type: "string"
                 },
@@ -9961,14 +9967,7 @@ var init_schema = __esm({
           type: "object",
           properties: {
             kind: {
-              type: "string",
-              enum: [
-                "spring",
-                "bounce",
-                "elastic",
-                "overshoot",
-                "foreign-dense"
-              ]
+              $ref: "#/$defs/BakeKind"
             },
             from: {
               type: "number"
@@ -9993,6 +9992,9 @@ var init_schema = __esm({
                 "clipped",
                 "compEnd"
               ]
+            },
+            source: {
+              $ref: "#/$defs/BakeSource"
             }
           },
           required: [
@@ -10001,6 +10003,102 @@ var init_schema = __esm({
             "to",
             "everyFrame",
             "smooth"
+          ],
+          additionalProperties: false
+        },
+        BakeKind: {
+          type: "string",
+          enum: [
+            "spring",
+            "bounce",
+            "elastic",
+            "overshoot",
+            "foreign-dense",
+            "manual"
+          ]
+        },
+        BakeSource: {
+          type: "object",
+          properties: {
+            keys: {
+              type: "array",
+              items: {
+                $ref: "#/$defs/Keyframe%3Cunknown%3E"
+              }
+            },
+            runs: {
+              type: "array",
+              items: {
+                $ref: "#/$defs/BakeRun"
+              }
+            }
+          },
+          required: [
+            "keys",
+            "runs"
+          ],
+          additionalProperties: false
+        },
+        "Keyframe<unknown>": {
+          type: "object",
+          properties: {
+            t: {
+              type: "number"
+            },
+            v: {},
+            easeOut: {
+              $ref: "#/$defs/Handle"
+            },
+            easeIn: {
+              $ref: "#/$defs/Handle"
+            },
+            hold: {
+              type: "boolean"
+            },
+            to: {
+              $ref: "#/$defs/Vec2"
+            },
+            ti: {
+              $ref: "#/$defs/Vec2"
+            },
+            ae: {
+              $ref: "#/$defs/AeKeyData"
+            }
+          },
+          required: [
+            "t",
+            "v"
+          ],
+          additionalProperties: false
+        },
+        BakeRun: {
+          type: "object",
+          properties: {
+            kind: {
+              $ref: "#/$defs/BakeKind"
+            },
+            from: {
+              type: "number"
+            },
+            to: {
+              type: "number"
+            },
+            settled: {
+              type: "string",
+              enum: [
+                "threshold",
+                "clipped",
+                "compEnd"
+              ]
+            },
+            authored: {
+              $ref: "#/$defs/Authored"
+            }
+          },
+          required: [
+            "kind",
+            "from",
+            "to"
           ],
           additionalProperties: false
         },
@@ -10034,6 +10132,9 @@ var init_schema = __esm({
                   $ref: "#/$defs/Authored"
                 },
                 baked: {
+                  $ref: "#/$defs/BakeInfo"
+                },
+                unbaked: {
                   $ref: "#/$defs/BakeInfo"
                 },
                 expression: {
@@ -10179,6 +10280,9 @@ var init_schema = __esm({
                   $ref: "#/$defs/Authored"
                 },
                 baked: {
+                  $ref: "#/$defs/BakeInfo"
+                },
+                unbaked: {
                   $ref: "#/$defs/BakeInfo"
                 },
                 expression: {
@@ -10502,6 +10606,9 @@ var init_schema = __esm({
                 baked: {
                   $ref: "#/$defs/BakeInfo"
                 },
+                unbaked: {
+                  $ref: "#/$defs/BakeInfo"
+                },
                 expression: {
                   type: "string"
                 },
@@ -10598,6 +10705,9 @@ var init_schema = __esm({
                   $ref: "#/$defs/Authored"
                 },
                 baked: {
+                  $ref: "#/$defs/BakeInfo"
+                },
+                unbaked: {
                   $ref: "#/$defs/BakeInfo"
                 },
                 expression: {
@@ -10904,38 +11014,6 @@ var init_schema = __esm({
           required: [
             "mn",
             "type"
-          ],
-          additionalProperties: false
-        },
-        "Keyframe<unknown>": {
-          type: "object",
-          properties: {
-            t: {
-              type: "number"
-            },
-            v: {},
-            easeOut: {
-              $ref: "#/$defs/Handle"
-            },
-            easeIn: {
-              $ref: "#/$defs/Handle"
-            },
-            hold: {
-              type: "boolean"
-            },
-            to: {
-              $ref: "#/$defs/Vec2"
-            },
-            ti: {
-              $ref: "#/$defs/Vec2"
-            },
-            ae: {
-              $ref: "#/$defs/AeKeyData"
-            }
-          },
-          required: [
-            "t",
-            "v"
           ],
           additionalProperties: false
         },
@@ -12201,6 +12279,9 @@ var init_schema = __esm({
                   $ref: "#/$defs/Authored"
                 },
                 baked: {
+                  $ref: "#/$defs/BakeInfo"
+                },
+                unbaked: {
                   $ref: "#/$defs/BakeInfo"
                 },
                 expression: {
@@ -13940,6 +14021,9 @@ var init_schema = __esm({
                       items: {
                         type: "string"
                       }
+                    },
+                    lift: {
+                      type: "boolean"
                     }
                   },
                   required: [
@@ -14483,7 +14567,8 @@ var init_schema = __esm({
                         "opacity",
                         "effects",
                         "blend",
-                        "matte"
+                        "matte",
+                        "isolate"
                       ]
                     }
                   },
@@ -14560,6 +14645,9 @@ var init_schema = __esm({
                   type: "object",
                   properties: {
                     value: {
+                      type: "number"
+                    },
+                    pass: {
                       type: "number"
                     }
                   },
@@ -15553,7 +15641,7 @@ var init_run_schema = __esm({
               }
             },
             layers: {
-              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-61540-62827-src_ir_types.ts-61520-62831-src_ir_types.ts-61368-62832-src_ir_types.ts-60886-64475-src_ir_types.ts-0-72191%3E"
+              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-64772-66059-src_ir_types.ts-64752-66063-src_ir_types.ts-64600-66064-src_ir_types.ts-64118-67707-src_ir_types.ts-0-75423%3E"
             },
             warnings: {
               type: "array",
@@ -15867,7 +15955,7 @@ var init_run_schema = __esm({
           ],
           additionalProperties: false
         },
-        "Record<string,structure-src_ir_types.ts-61540-62827-src_ir_types.ts-61520-62831-src_ir_types.ts-61368-62832-src_ir_types.ts-60886-64475-src_ir_types.ts-0-72191>": {
+        "Record<string,structure-src_ir_types.ts-64772-66059-src_ir_types.ts-64752-66063-src_ir_types.ts-64600-66064-src_ir_types.ts-64118-67707-src_ir_types.ts-0-75423>": {
           type: "object",
           additionalProperties: {
             type: "object",
@@ -16262,12 +16350,12 @@ function isMeasured(e) {
 }
 function get(key, aeVersion, os8) {
   const target2 = targetKey(aeVersion, os8);
-  const own = CALIBRATION.entries[`${key}@${target2}`];
-  if (own) {
-    const r = { value: own.value, measured: isMeasured(own), entry: target2, key: `${key}@${target2}` };
-    if (own.basis !== void 0) r.basis = own.basis;
-    if (own.source !== void 0) r.source = own.source;
-    if (own.note !== void 0) r.note = own.note;
+  const own2 = CALIBRATION.entries[`${key}@${target2}`];
+  if (own2) {
+    const r = { value: own2.value, measured: isMeasured(own2), entry: target2, key: `${key}@${target2}` };
+    if (own2.basis !== void 0) r.basis = own2.basis;
+    if (own2.source !== void 0) r.source = own2.source;
+    if (own2.note !== void 0) r.note = own2.note;
     return r;
   }
   const def = CALIBRATION.entries[`${key}@default`];
@@ -16757,17 +16845,17 @@ function unionRects(rects) {
     y1: Math.max(...present.map((r) => r.y1))
   };
 }
-function pathRect(path42) {
-  const n = path42.v.length;
+function pathRect(path46) {
+  const n = path46.v.length;
   if (n === 0) return null;
   const points = [];
-  const segments = path42.closed ? n : n - 1;
-  for (let k = 0; k < n; k++) points.push(path42.v[k]);
+  const segments = path46.closed ? n : n - 1;
+  for (let k = 0; k < n; k++) points.push(path46.v[k]);
   for (let k = 0; k < segments; k++) {
-    const p0 = path42.v[k];
-    const p3 = path42.v[(k + 1) % n];
-    const o = path42.o[k] ?? [0, 0];
-    const i2 = path42.i[(k + 1) % n] ?? [0, 0];
+    const p0 = path46.v[k];
+    const p3 = path46.v[(k + 1) % n];
+    const o = path46.o[k] ?? [0, 0];
+    const i2 = path46.i[(k + 1) % n] ?? [0, 0];
     const p1 = [p0[0] + o[0], p0[1] + o[1]];
     const p2 = [p3[0] + i2[0], p3[1] + i2[1]];
     for (const axis of [0, 1]) {
@@ -16930,9 +17018,9 @@ function maxStrokeWidth(layer2) {
   walk3(layer2.contents);
   return w2;
 }
-function transformPathLint(path42, m) {
+function transformPathLint(path46, m) {
   const lin2 = (q) => [m[0] * q[0] + m[2] * q[1], m[1] * q[0] + m[3] * q[1]];
-  return { closed: path42.closed, v: path42.v.map((q) => apply(m, q)), i: path42.i.map((q) => lin2(q)), o: path42.o.map((q) => lin2(q)) };
+  return { closed: path46.closed, v: path46.v.map((q) => apply(m, q)), i: path46.i.map((q) => lin2(q)), o: path46.o.map((q) => lin2(q)) };
 }
 function itemsHull(items, m) {
   let rects = [];
@@ -17029,6 +17117,8 @@ var SCAN_STOP, AABB_WARN_PX, AABB_ERROR_PX, Linter, TOKEN_HEAD;
 var init_lint = __esm({
   "src/ir/lint.ts"() {
     "use strict";
+    init_matchnames2();
+    init_typed_map();
     init_arity();
     init_walk();
     init_enums();
@@ -17121,16 +17211,16 @@ var init_lint = __esm({
           edges.set(comp.id, targets2);
         });
         const state = /* @__PURE__ */ new Map();
-        const visit = (id, path42) => {
+        const visit = (id, path46) => {
           const s = state.get(id);
           if (s === "done") return;
           if (s === "visiting") {
             const index = doc.comps.findIndex((c) => c.id === id);
-            this.report("error", "IR_REF_CYCLE", `/comps/${index}`, `precomp cycle: ${[...path42, id].join(" -> ")}`);
+            this.report("error", "IR_REF_CYCLE", `/comps/${index}`, `precomp cycle: ${[...path46, id].join(" -> ")}`);
             return;
           }
           state.set(id, "visiting");
-          for (const next of edges.get(id) ?? []) visit(next, [...path42, id]);
+          for (const next of edges.get(id) ?? []) visit(next, [...path46, id]);
           state.set(id, "done");
         };
         for (const comp of doc.comps) visit(comp.id, []);
@@ -17181,12 +17271,12 @@ var init_lint = __esm({
             const idx = indexById.get(cursor);
             cursor = idx === void 0 ? void 0 : comp.layers[idx]?.parent;
           }
-          this.checkLayer(layer2, lp, refs.fontIds);
+          this.checkLayer(layer2, lp, refs.fontIds, comp);
           if (layer2.origin?.figma !== void 0) this.checkAabb(doc, comp, layer2, lp, indexById, refs);
         });
       }
       // ----------------------------------------------------------------------------------------------- per layer
-      checkLayer(layer2, lp, fontIds) {
+      checkLayer(layer2, lp, fontIds, comp) {
         const name = `layer "${layer2.name}"`;
         if (layer2.kind === "text") {
           if (isKeyed(layer2.transform.anchor)) {
@@ -17199,9 +17289,12 @@ var init_lint = __esm({
             });
           }
         }
+        if (isKeyed(layer2.opacity) && (layer2.ae.guide === true || layer2.kind === "null")) {
+          this.report("warn", "OPACITY_INERT", `${lp}/opacity`, `${name}: this ${layer2.kind === "null" ? "null" : "guide"} draws nothing, so its opacity keys fade nothing; opacity on a group handle isolates it unless isolate(false) said not to`);
+        }
         this.checkMaskModes(layer2, lp);
         if (layer2.extra !== void 0) layer2.extra.forEach((group4, i2) => this.checkGroupOrder(group4, `${lp}/extra/${i2}`));
-        this.scanAnimated(layer2, "", (value, rel) => this.checkProperty(layer2, lp, rel, value, fontIds));
+        this.scanAnimated(layer2, "", (value, rel) => this.checkProperty(layer2, lp, rel, value, fontIds, comp));
         if (layer2.kind === "footage" && layer2.crop?.maskPath !== void 0) this.checkPath(layer2.crop.maskPath, `${lp}/crop/maskPath`);
         if (layer2.kind === "shape") this.scanSquircles(layer2.contents, `${lp}/contents`);
         if (this.profile === "lottie-safe") this.checkLottieSafe(layer2, lp);
@@ -17212,7 +17305,7 @@ var init_lint = __esm({
         });
       }
       scanAnimated(node, rel, cb, depth = 0) {
-        if (depth > 16) return;
+        if (depth > 256) return;
         if (Array.isArray(node)) {
           node.forEach((child, i2) => this.scanAnimated(child, `${rel}/${i2}`, cb, depth + 1));
           return;
@@ -17225,7 +17318,7 @@ var init_lint = __esm({
           else if (typeof value === "object" && value !== null) this.scanAnimated(value, childRel, cb, depth + 1);
         }
       }
-      checkProperty(layer2, lp, rel, value, fontIds) {
+      checkProperty(layer2, lp, rel, value, fontIds, comp) {
         const pointer = `${lp}${rel}`;
         const name = `layer "${layer2.name}"`;
         if (!isKeyed(value)) {
@@ -17235,8 +17328,13 @@ var init_lint = __esm({
           return;
         }
         const keys = value.keys;
+        if (keys.length === 0) {
+          this.report("error", "IR_KEY_EMPTY", pointer, `${name}: a keyed track with no keys; a track with nothing to say is a static value`);
+          return;
+        }
         const isText = rel === "/doc";
         const arity2 = isText ? 0 : this.arity(rel, layer2);
+        this.checkTrack(layer2, rel, pointer, keys, comp);
         let vertexCount;
         keys.forEach((key, i2) => {
           const kp = `${pointer}/keys/${i2}`;
@@ -17258,9 +17356,9 @@ var init_lint = __esm({
           if (key.ae !== void 0) {
             for (const side of ["easeIn", "easeOut"]) {
               const list5 = key.ae[side];
-              list5.forEach((ease, e) => {
-                if (!(ease.influence >= 0.1 && ease.influence <= 100)) {
-                  this.report("error", "IR_INFLUENCE_RANGE", `${kp}/ae/${side}/${e}/influence`, `${name}: influence ${ease.influence} is outside [0.1, 100]`);
+              list5.forEach((ease2, e) => {
+                if (!(ease2.influence >= 0.1 && ease2.influence <= 100)) {
+                  this.report("error", "IR_INFLUENCE_RANGE", `${kp}/ae/${side}/${e}/influence`, `${name}: influence ${ease2.influence} is outside [0.1, 100]`);
                 }
               });
               if (arity2 !== void 0 && arity2 > 0 && list5.length !== arity2) {
@@ -17278,27 +17376,65 @@ var init_lint = __esm({
           }
           if (isTextDocument(key.v)) this.checkTextDocument(key.v, `${kp}/v`, name, fontIds);
         });
-        if (rel === "/transform/scale" || rel.endsWith("/transform/scale")) this.checkScaleFlip(keys, pointer, name);
+        if (rel === "/transform/scale" || rel.endsWith("/transform/scale") || rel.endsWith("/props/scale")) this.checkScaleFlip(keys, pointer, name);
+      }
+      /** What the build would otherwise reach and fail on, or silently not do, for one keyed track. */
+      checkTrack(layer2, rel, pointer, keys, comp) {
+        const name = `layer "${layer2.name}"`;
+        const outside = keys.filter((key) => key.ae?.roving !== true && (key.t < 0 || key.t > comp.durationFrames));
+        if (outside.length > 0) {
+          this.report("warn", "KEY_OUTSIDE_COMP", pointer, `${name}: ${outside.length} key(s) lie outside comp "${comp.name}", frames 0 to ${comp.durationFrames} (first at frame ${outside[0].t}); the comp never plays them`, { frames: outside.map((key) => key.t) });
+        }
+        if (/^\/effects\/\d+\/params\//.test(rel)) return;
+        let mn;
+        try {
+          const path46 = toMatchPath(qualifyPointer(layer2, rel));
+          mn = path46[path46.length - 1].replace(/:\d+$/, "");
+        } catch {
+          this.report("error", "IR_TRACK_UNMAPPED", pointer, `${name}: ${rel} names no After Effects property, so keys there have nowhere to go`);
+          return;
+        }
+        const row = lookup(mn);
+        if (row === void 0) {
+          this.report("error", "IR_TRACK_UNMAPPED", pointer, `${name}: ${rel} maps to ${mn}, which src/ae/matchnames.json does not list`);
+          return;
+        }
+        if (row.keyable === false) {
+          this.report("error", "IR_TRACK_NOT_KEYABLE", pointer, `${name}: ${mn} cannot take keys`);
+          return;
+        }
+        if (row.type === "TwoDSpatial" || row.type === "ThreeDSpatial") {
+          const k2 = keys.findIndex((key) => [...key.ae?.easeIn ?? [], ...key.ae?.easeOut ?? []].some((ease2) => ease2.speed < 0));
+          if (k2 !== -1) this.report("warn", "SPATIAL_SPEED_NEGATIVE", `${pointer}/keys/${k2}`, `${name}: a negative speed on ${mn}; After Effects clamps it to 0 (measured p04), so the segment will not read back`);
+        }
+        const range = row.range;
+        if (!Array.isArray(range) || rel.startsWith("/effects/") || rel === "/timeRemap" || row.type === "Color") return;
+        const [lo, hi] = range;
+        const beyond = (x) => typeof x === "number" && (lo !== null && x < lo - 1e-9 || hi !== null && x > hi + 1e-9);
+        const k = keys.findIndex((key) => Array.isArray(key.v) ? key.v.some(beyond) : beyond(key.v));
+        if (k !== -1) {
+          this.report("error", "IR_VALUE_RANGE", `${pointer}/keys/${k}`, `${name}: key ${k} of ${mn} is ${JSON.stringify(keys[k].v)}, outside After Effects' range [${lo ?? "-inf"}, ${hi ?? "inf"}] (src/ae/matchnames.json); a baked spring or overshoot is the usual way here`, { range });
+        }
       }
       checkScaleFlip(keys, pointer, name) {
-        for (let i2 = 1; i2 < keys.length; i2++) {
-          const a = keys[i2 - 1]?.v;
-          const b = keys[i2]?.v;
-          if (!Array.isArray(a) || !Array.isArray(b)) continue;
-          for (let axis = 0; axis < Math.min(a.length, b.length); axis++) {
-            const x = a[axis] ?? 0;
-            const y = b[axis] ?? 0;
-            if (x !== 0 && y !== 0 && Math.sign(x) !== Math.sign(y)) {
-              this.report("warn", "FLIP_SIGN_CHANGED", `${pointer}/keys/${i2}`, `${name}: scale key ${i2} flips the ${axis === 0 ? "x" : "y"} axis (${x} to ${y})`);
+        const sign = [];
+        keys.forEach((key, i2) => {
+          if (!Array.isArray(key.v)) return;
+          key.v.forEach((v, axis) => {
+            const was = sign[axis];
+            if (v === 0) return;
+            if (was !== void 0 && was !== Math.sign(v)) {
+              this.report("warn", "FLIP_SIGN_CHANGED", `${pointer}/keys/${i2}`, `${name}: scale key ${i2} flips the ${axis === 0 ? "x" : "y"} axis (to ${v})`);
             }
-          }
-        }
+            sign[axis] = Math.sign(v);
+          });
+        });
       }
-      checkPath(path42, pointer) {
-        if (path42.v.length !== path42.i.length || path42.v.length !== path42.o.length) {
-          this.report("error", "IR_PATH_LENGTHS", pointer, `path has ${path42.v.length} vertices, ${path42.i.length} in-tangents and ${path42.o.length} out-tangents`);
+      checkPath(path46, pointer) {
+        if (path46.v.length !== path46.i.length || path46.v.length !== path46.o.length) {
+          this.report("error", "IR_PATH_LENGTHS", pointer, `path has ${path46.v.length} vertices, ${path46.i.length} in-tangents and ${path46.o.length} out-tangents`);
         }
-        if (path42.v.length < 2) this.report("error", "IR_PATH_TOO_SHORT", pointer, `path has ${path42.v.length} vertex(es); two is the minimum`);
+        if (path46.v.length < 2) this.report("error", "IR_PATH_TOO_SHORT", pointer, `path has ${path46.v.length} vertex(es); two is the minimum`);
       }
       checkTextDocument(doc, pointer, name, fontIds) {
         if (!fontIds.has(doc.font)) this.report("error", "IR_DANGLING_REF", `${pointer}/font`, `${name} names a missing font "${doc.font}"`);
@@ -17399,9 +17535,9 @@ var init_lint = __esm({
           }
         }
         if (local === null) return unchecked("the layer geometry is keyed or not modeled by the static check");
-        const own = compMatrix(comp, layer2, indexById);
-        if (own === null) return unchecked("the transform chain is keyed or skewed");
-        const matrix = mul(anchorOf.matrix, own);
+        const own2 = compMatrix(comp, layer2, indexById);
+        if (own2 === null) return unchecked("the transform chain is keyed or skewed");
+        const matrix = mul(anchorOf.matrix, own2);
         if (pointText && (Math.abs(matrix[1]) > 1e-9 || Math.abs(matrix[2]) > 1e-9)) return unchecked("point text under rotation (the node width behind Figma's rotated box is not kept)");
         const hull = layer2.kind === "shape" ? itemsHull(layer2.contents, matrix) : null;
         const actual = hull ?? transformRect(local, matrix);
@@ -17685,9 +17821,9 @@ function bezierEasing(x1, y1, x2, y2, x) {
   for (let i2 = 0; i2 < 8; i2 += 1) {
     const err = sampleX(t) - x;
     if (Math.abs(err) < 1e-7) return sampleY(t);
-    const slope = slopeX(t);
-    if (Math.abs(slope) < 1e-6) break;
-    t -= err / slope;
+    const slope2 = slopeX(t);
+    if (Math.abs(slope2) < 1e-6) break;
+    t -= err / slope2;
   }
   let lo = 0, hi = 1;
   t = x;
@@ -18009,6 +18145,26 @@ function axisHandle(h, k) {
   const c = handleAt(h, k);
   return { x: [c.x], y: [c.y] };
 }
+function sideSeparates(h) {
+  return !sharesOneEase(h) || hasYOutside01(h);
+}
+function axisKey(key, k) {
+  const out2 = { t: key.t, v: key.v[k] ?? 0 };
+  const eo = axisHandle(key.easeOut, k), ei = axisHandle(key.easeIn, k);
+  if (eo) out2.easeOut = eo;
+  if (ei) out2.easeIn = ei;
+  if (key.hold) out2.hold = true;
+  return out2;
+}
+function axisAuthored(a, k) {
+  if (a.kind !== "spring") return a;
+  return { ...a, from: a.from[k] ?? 0, to: a.to[k] ?? 0 };
+}
+function axisBake(b, k) {
+  if (!b.source) return b;
+  const runs = b.source.runs.map((run2) => run2.authored ? { ...run2, authored: axisAuthored(run2.authored, k) } : run2);
+  return { ...b, source: { keys: b.source.keys.map((key) => axisKey(key, k)), runs } };
+}
 function applySeparatedRule(layer2) {
   const pos = layer2.transform.position;
   if ("separated" in pos) return;
@@ -18022,20 +18178,12 @@ function applySeparatedRule(layer2) {
   }
   const keys = pos.keys;
   if (keys.some((k) => k.ae !== void 0)) return;
-  const needs = flagged || keys.some((k) => !sharesOneEase(k.easeOut) || !sharesOneEase(k.easeIn) || hasYOutside01(k.easeOut) || hasYOutside01(k.easeIn));
+  const needs = flagged || keys.some((k) => sideSeparates(k.easeOut) || sideSeparates(k.easeIn));
   if (!needs) return;
   const axis = (k) => {
-    const out2 = keys.map((key) => {
-      const kf = { t: key.t, v: key.v[k] ?? 0 };
-      const eo = axisHandle(key.easeOut, k), ei = axisHandle(key.easeIn, k);
-      if (eo) kf.easeOut = eo;
-      if (ei) kf.easeIn = ei;
-      if (key.hold) kf.hold = true;
-      return kf;
-    });
-    const track = { keys: out2 };
-    if (pos.authored) track.authored = pos.authored;
-    if (pos.baked) track.baked = pos.baked;
+    const track = { keys: keys.map((key) => axisKey(key, k)) };
+    if (pos.authored) track.authored = axisAuthored(pos.authored, k);
+    if (pos.baked) track.baked = axisBake(pos.baked, k);
     if (pos.owner) track.owner = pos.owner;
     if (pos.expression !== void 0) track.expression = pos.expression;
     return track;
@@ -18186,7 +18334,7 @@ function decompose(m) {
   }
   const dot = (m00 * m01 + m10 * m11) / (sx * sy);
   const skew = Math.asin(Math.max(-1, Math.min(1, dot))) * DEG;
-  const bake = Math.abs(dot) > AXIS_EPS || Math.abs(sx - 1) > AXIS_EPS || Math.abs(sy - 1) > AXIS_EPS;
+  const bake2 = Math.abs(dot) > AXIS_EPS || Math.abs(sx - 1) > AXIS_EPS || Math.abs(sy - 1) > AXIS_EPS;
   let rotation;
   let signX = 1, signY = 1;
   if (det >= 0) {
@@ -18202,8 +18350,8 @@ function decompose(m) {
       signY = -1;
     }
   }
-  const scale = bake ? [signX * sx * 100, signY * sy * 100] : [signX * 100, signY * 100];
-  return { position, rotation: normalizeDegrees(rotation), scale, skew, bake };
+  const scale = bake2 ? [signX * sx * 100, signY * sy * 100] : [signX * 100, signY * 100];
+  return { position, rotation: normalizeDegrees(rotation), scale, skew, bake: bake2 };
 }
 function normalizeDegrees(d) {
   if (Object.is(d, -0)) return 0;
@@ -18330,17 +18478,17 @@ function transformAnimated(layer2) {
   const posAnimated = "separated" in pos ? isAnimated2(pos.x) || isAnimated2(pos.y) : isAnimated2(pos);
   return posAnimated || isAnimated2(t.anchor) || isAnimated2(t.scale) || isAnimated2(t.rotation);
 }
-function handlesOf(a, b, dur) {
+function handlesOf(a, b, dur, property) {
   let out2 = a.easeOut, inn = b.easeIn;
   if (!out2 && !inn && a.ae && b.ae) {
-    const kind = typeof a.v === "number" ? "oneD" : "multiD";
+    const kind = property ?? (typeof a.v === "number" ? "oneD" : "multiD");
     const h = aeToHandles({ from: a.v, to: b.v, dur, kind, interpOut: a.ae.interpOut, interpIn: b.ae.interpIn, easeOut: a.ae.easeOut, easeIn: b.ae.easeIn });
     out2 = h.out;
     inn = h.in;
   }
   return { out: out2, in: inn };
 }
-function sampleTrack(track, frame, fps = 30) {
+function sampleTrack(track, frame, fps = 30, spatial2 = false) {
   if ("k" in track) return track.k;
   const keys = track.keys;
   const first = keys[0];
@@ -18351,9 +18499,9 @@ function sampleTrack(track, frame, fps = 30) {
   let j = 0;
   while (j < keys.length - 2 && keys[j + 1].t <= frame) j += 1;
   const a = keys[j], b = keys[j + 1];
-  if (a.hold) return a.v;
+  if (a.hold || a.ae?.interpOut === "HOLD") return a.v;
   const u2 = (frame - a.t) / (b.t - a.t);
-  const { out: out2, in: inn } = handlesOf(a, b, (b.t - a.t) / fps);
+  const { out: out2, in: inn } = handlesOf(a, b, (b.t - a.t) / fps, spatial2 ? "spatial" : void 0);
   const fraction = (k) => {
     if (isDiagonal(out2) && isDiagonal(inn)) return u2;
     const o = out2 ? handleAt(out2, k) : { x: 1 / 6, y: 1 / 6 };
@@ -18369,7 +18517,7 @@ function sampleTrack(track, frame, fps = 30) {
 function samplePosition(layer2, frame, fps) {
   const pos = layer2.transform.position;
   if ("separated" in pos) return [sampleTrack(pos.x, frame, fps), sampleTrack(pos.y, frame, fps)];
-  return sampleTrack(pos, frame, fps);
+  return sampleTrack(pos, frame, fps, true);
 }
 function layerMatrix2(layer2, frame, fps = 30) {
   const t = layer2.transform;
@@ -18415,16 +18563,16 @@ function extentOfPoints(points, m) {
   for (const p of points) e = extendExtent(e, apply2(m, p));
   return e;
 }
-function pathExtent(path42, m) {
-  const n = path42.v.length;
+function pathExtent(path46, m) {
+  const n = path46.v.length;
   if (n === 0) return null;
-  if (n === 1) return extentOfPoints([path42.v[0]], m);
+  if (n === 1) return extentOfPoints([path46.v[0]], m);
   let e = null;
-  const segments = path42.closed ? n : n - 1;
+  const segments = path46.closed ? n : n - 1;
   for (let j = 0; j < segments; j += 1) {
     const k = (j + 1) % n;
-    const p0 = path42.v[j], p3 = path42.v[k];
-    const o = path42.o[j] ?? [0, 0], i2 = path42.i[k] ?? [0, 0];
+    const p0 = path46.v[j], p3 = path46.v[k];
+    const o = path46.o[j] ?? [0, 0], i2 = path46.i[k] ?? [0, 0];
     const p1 = [p0[0] + o[0], p0[1] + o[1]];
     const p2 = [p3[0] + i2[0], p3[1] + i2[1]];
     const ext = cubicExtent(apply2(m, p0), apply2(m, p1), apply2(m, p2), apply2(m, p3));
@@ -18443,20 +18591,20 @@ function samplePath(track, frame, fps) {
   let j = 0;
   while (j < keys.length - 2 && keys[j + 1].t <= frame) j += 1;
   const a = keys[j], b = keys[j + 1];
-  if (a.hold || a.v.v.length !== b.v.v.length) return a.v;
+  if (a.hold || a.ae?.interpOut === "HOLD" || a.v.v.length !== b.v.v.length) return a.v;
   const u2 = (frame - a.t) / (b.t - a.t);
-  const { out: out2, in: inn } = handlesOf(a, b, (b.t - a.t) / fps);
+  const { out: out2, in: inn } = handlesOf(a, b, (b.t - a.t) / fps, "shape");
   let f = u2;
   if (!(isDiagonal(out2) && isDiagonal(inn))) {
     const o = out2 ? handleAt(out2, 0) : { x: 1 / 6, y: 1 / 6 };
     const i2 = inn ? handleAt(inn, 0) : { x: 5 / 6, y: 5 / 6 };
     f = bezierEasing(o.x, o.y, i2.x, i2.y, u2);
   }
-  const lerp2 = (p, q) => p.map((pt, k) => {
+  const lerp3 = (p, q) => p.map((pt, k) => {
     const qt = q[k] ?? pt;
     return [pt[0] + (qt[0] - pt[0]) * f, pt[1] + (qt[1] - pt[1]) * f];
   });
-  return { closed: a.v.closed, v: lerp2(a.v.v, b.v.v), i: lerp2(a.v.i, b.v.i), o: lerp2(a.v.o, b.v.o) };
+  return { closed: a.v.closed, v: lerp3(a.v.v, b.v.v), i: lerp3(a.v.i, b.v.i), o: lerp3(a.v.o, b.v.o) };
 }
 function groupMatrix(t, frame, fps) {
   const anchor = sampleTrack(t.anchor, frame, fps);
@@ -18656,10 +18804,10 @@ function bounds(doc, compId, layerId, opts) {
   let e = layerExtent(doc, layer2, frame, fps);
   if (opts.effects) e = padExtent(e, effectPad(layer2, frame, fps));
   if (opts.space === "layer") return toRect(e, [0, 0]);
-  const own = layerMatrix2(layer2, frame, fps);
-  if (opts.space === "parent") return toRect(transformExtent(e, own), apply2(own, sampleTrack(layer2.transform.anchor, frame, fps)));
+  const own2 = layerMatrix2(layer2, frame, fps);
+  if (opts.space === "parent") return toRect(transformExtent(e, own2), apply2(own2, sampleTrack(layer2.transform.anchor, frame, fps)));
   const chain2 = parentChain(comp, layer2, opts.at, fps);
-  const m = multiply(chain2, own);
+  const m = multiply(chain2, own2);
   return toRect(transformExtent(e, m), apply2(m, sampleTrack(layer2.transform.anchor, frame, fps)));
 }
 function toComp(doc, compId, layerId, p, at2) {
@@ -18716,9 +18864,9 @@ function cornerParams(r, s, budget, opts) {
   }
   return { a, b, c, d, p, L, r, s: sEff, arc };
 }
-function distributeBudgets(radii, w2, h) {
+function distributeBudgets(radii2, w2, h) {
   const names3 = ["tl", "tr", "bl", "br"];
-  const radius = { tl: radii[0], tr: radii[1], br: radii[2], bl: radii[3] };
+  const radius = { tl: radii2[0], tr: radii2[1], br: radii2[2], bl: radii2[3] };
   const budget = { tl: -1, tr: -1, bl: -1, br: -1 };
   const adjacents = {
     tl: [{ corner: "tr", side: "top" }, { corner: "bl", side: "left" }],
@@ -18769,21 +18917,21 @@ function vec(u2, n, ku, kn) {
 function clean(v) {
   return [Object.is(v[0], -0) ? 0 : v[0], Object.is(v[1], -0) ? 0 : v[1]];
 }
-function squirclePath(w2, h, radii, smoothing, opts = {}) {
+function squirclePath(w2, h, radii2, smoothing, opts = {}) {
   const ramp = opts.cornerBudget ?? "figma-squircle";
   const preserve = opts.preserveSmoothing === true;
   const keep = opts.keepDegenerate === true;
   const s = Math.max(0, Math.min(1, smoothing));
   const shortSide = Math.min(w2, h);
   const names3 = ["tl", "tr", "br", "bl"];
-  const equal = radii.every((r) => r === radii[0]);
+  const equal = radii2.every((r) => r === radii2[0]);
   let perCorner;
   if (equal || ramp === "martinrgb") {
     const budget = shortSide / 2;
     const one2 = (r) => ({ radius: Math.max(0, Math.min(r, budget)), budget });
-    perCorner = { tl: one2(radii[0]), tr: one2(radii[1]), br: one2(radii[2]), bl: one2(radii[3]) };
+    perCorner = { tl: one2(radii2[0]), tr: one2(radii2[1]), br: one2(radii2[2]), bl: one2(radii2[3]) };
   } else {
-    perCorner = distributeBudgets([Math.max(0, radii[0]), Math.max(0, radii[1]), Math.max(0, radii[2]), Math.max(0, radii[3])], w2, h);
+    perCorner = distributeBudgets([Math.max(0, radii2[0]), Math.max(0, radii2[1]), Math.max(0, radii2[2]), Math.max(0, radii2[3])], w2, h);
   }
   const fr = frames(w2, h);
   const v = [], i2 = [], o = [];
@@ -18810,8 +18958,8 @@ function squirclePath(w2, h, radii, smoothing, opts = {}) {
     o.push([0, 0]);
     corners.push({ corner: name, p, s: cp.s, a, b, c, d, L });
   }
-  const path42 = { closed: true, v: v.map(clean), i: i2.map(clean), o: o.map(clean), corners };
-  return keep ? path42 : dedupe(path42);
+  const path46 = { closed: true, v: v.map(clean), i: i2.map(clean), o: o.map(clean), corners };
+  return keep ? path46 : dedupe(path46);
 }
 function isZero(t) {
   return Math.abs(t[0]) < 1e-9 && Math.abs(t[1]) < 1e-9;
@@ -18819,8 +18967,8 @@ function isZero(t) {
 function same(a, b) {
   return Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
 }
-function dedupe(path42) {
-  const v = path42.v.slice(), i2 = path42.i.slice(), o = path42.o.slice();
+function dedupe(path46) {
+  const v = path46.v.slice(), i2 = path46.i.slice(), o = path46.o.slice();
   let changed = true;
   while (changed && v.length > 1) {
     changed = false;
@@ -18843,7 +18991,7 @@ function dedupe(path42) {
       break;
     }
   }
-  return { closed: true, v, i: i2, o, corners: path42.corners };
+  return { closed: true, v, i: i2, o, corners: path46.corners };
 }
 var DEG2;
 var init_squircle = __esm({
@@ -19033,19 +19181,19 @@ var init_shared = __esm({
 
 // src/build/report.ts
 function predict(build, payloadBytes2, rates) {
-  let shape = 0;
+  let shape2 = 0;
   let text = 0;
   let other = 0;
   for (const c of build.comps) {
     for (const l of c.layers) {
-      if (l.kind === "shape") shape++;
+      if (l.kind === "shape") shape2++;
       else if (l.kind === "text") text++;
       else other++;
     }
   }
   const presetUses = countPresetUses(build);
-  const ms = (shape + other) * rates.msPerShapeLayer + text * rates.msPerTextLayer + presetUses * rates.msPerPreset + payloadBytes2 / (1024 * 1024) * rates.msPerPayloadMB;
-  return { shapeLayers: shape, textLayers: text, otherLayers: other, presets: presetUses, payloadBytes: payloadBytes2, ms: Math.round(ms), rates };
+  const ms = (shape2 + other) * rates.msPerShapeLayer + text * rates.msPerTextLayer + presetUses * rates.msPerPreset + payloadBytes2 / (1024 * 1024) * rates.msPerPayloadMB;
+  return { shapeLayers: shape2, textLayers: text, otherLayers: other, presets: presetUses, payloadBytes: payloadBytes2, ms: Math.round(ms), rates };
 }
 function countPresetUses(build) {
   let n = 0;
@@ -19201,6 +19349,7 @@ var init_codes = __esm({
       { code: "GROUP_OPACITY_INLINE", level: "info", print: true },
       { code: "ISOLATION_PRECOMP", level: "info", print: true },
       { code: "ISOLATE_AUTO", level: "info", print: true },
+      { code: "ISOLATE_INTERLEAVED", level: "warn", print: true },
       { code: "COMPONENT_PRECOMP", level: "info", print: true },
       { code: "COMPONENT_NOT_SHARED", level: "info", print: true },
       { code: "MATTE_PRECOMP", level: "info", print: true },
@@ -19300,6 +19449,11 @@ function mapAnimated(a, fn2, speedScale = 1) {
     if (key.ae !== void 0 && speedScale !== 1) next.ae = scaleAeSpeeds(key.ae, speedScale);
     return next;
   });
+  if (out2.authored?.kind === "spring") {
+    const authored = out2.authored;
+    if (authored.from !== void 0 && authored.from !== null) authored.from = fn2(authored.from);
+    if (authored.to !== void 0 && authored.to !== null) authored.to = fn2(authored.to);
+  }
   return out2;
 }
 function scaleAeSpeeds(ae, factor) {
@@ -19395,12 +19549,12 @@ function fromTransform2(t) {
 function isTranslation(m, eps = 1e-9) {
   return Math.abs(m[0] - 1) < eps && Math.abs(m[1]) < eps && Math.abs(m[2]) < eps && Math.abs(m[3] - 1) < eps;
 }
-function transformPath(path42, m) {
+function transformPath(path46, m) {
   return {
-    closed: path42.closed,
-    v: path42.v.map((p) => apply3(m, p)),
-    i: path42.i.map((p) => applyVec(m, p)),
-    o: path42.o.map((p) => applyVec(m, p))
+    closed: path46.closed,
+    v: path46.v.map((p) => apply3(m, p)),
+    i: path46.i.map((p) => applyVec(m, p)),
+    o: path46.o.map((p) => applyVec(m, p))
   };
 }
 function rectPath(c, size, roundness = 0) {
@@ -19409,9 +19563,9 @@ function rectPath(c, size, roundness = 0) {
   const r = Math.max(0, Math.min(roundness, w2 / 2, h / 2));
   return roundRectPath(c[0] - w2 / 2, c[1] - h / 2, w2, h, [r, r, r, r]);
 }
-function roundRectPath(x, y, w2, h, radii) {
+function roundRectPath(x, y, w2, h, radii2) {
   const lim = Math.min(w2, h) / 2;
-  const [tl, tr, br, bl] = radii.map((r) => Math.max(0, Math.min(r, lim)));
+  const [tl, tr, br, bl] = radii2.map((r) => Math.max(0, Math.min(r, lim)));
   const v = [];
   const i2 = [];
   const o = [];
@@ -19560,22 +19714,22 @@ function collectPath(item11, m, keyed, out2) {
 function hasPaintItems(contents) {
   return contents.some((it) => it.enabled !== false && (isPaint(it) || it.kind === "group" && hasPaintItems(it.items)));
 }
-function flatten(path42, samples = 12) {
-  const n = path42.v.length;
+function flatten(path46, samples = 12) {
+  const n = path46.v.length;
   const pts = [];
   const push = (p) => {
     const last = pts[pts.length - 1];
     if (last === void 0 || Math.abs(last[0] - p[0]) > 1e-9 || Math.abs(last[1] - p[1]) > 1e-9) pts.push(p);
   };
   if (n === 0) return pts;
-  const segments = path42.closed ? n : n - 1;
-  push(path42.v[0]);
+  const segments = path46.closed ? n : n - 1;
+  push(path46.v[0]);
   for (let j = 0; j < segments; j++) {
     const k = (j + 1) % n;
-    const p0 = path42.v[j];
-    const p3 = path42.v[k];
-    const o = path42.o[j] ?? [0, 0];
-    const i2 = path42.i[k] ?? [0, 0];
+    const p0 = path46.v[j];
+    const p3 = path46.v[k];
+    const o = path46.o[j] ?? [0, 0];
+    const i2 = path46.i[k] ?? [0, 0];
     const straight = Math.abs(o[0]) < 1e-12 && Math.abs(o[1]) < 1e-12 && Math.abs(i2[0]) < 1e-12 && Math.abs(i2[1]) < 1e-12;
     if (straight) {
       push(p3);
@@ -19592,7 +19746,7 @@ function flatten(path42, samples = 12) {
       ]);
     }
   }
-  if (path42.closed && pts.length > 1) {
+  if (path46.closed && pts.length > 1) {
     const a = pts[0];
     const b = pts[pts.length - 1];
     if (Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9) pts.pop();
@@ -19740,8 +19894,8 @@ function insideMasks(geom2, idPrefix2) {
   const a = analyse(geom2.subpaths);
   if (a === null) return null;
   return a.order.map((k, n) => {
-    const sub = geom2.subpaths[k];
-    return mask(`${idPrefix2}${n + 1}`, `Fill clip ${n + 1}`, sub.track, filledInside(k, a.nest, geom2.fillRule) ? "ADD" : "SUBTRACT", false);
+    const sub2 = geom2.subpaths[k];
+    return mask(`${idPrefix2}${n + 1}`, `Fill clip ${n + 1}`, sub2.track, filledInside(k, a.nest, geom2.fillRule) ? "ADD" : "SUBTRACT", false);
   });
 }
 function outsideMasks(geom2, idPrefix2) {
@@ -19936,10 +20090,26 @@ function chainTo(comp, layer2, stopAt, frame) {
   }
   return m;
 }
-function motionFrames(comp, ids) {
+function allKeyTimes(layer2) {
+  const out2 = [];
+  const stack = [layer2.transform, layer2.opacity, layer2.masks, layer2.effects];
+  if (layer2.kind === "shape") stack.push(layer2.contents);
+  if (layer2.kind === "text") stack.push(layer2.doc, layer2.animators);
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (Array.isArray(node)) stack.push(...node);
+    else if (typeof node === "object" && node !== null) {
+      if (Array.isArray(node.keys)) out2.push(...keyTimes(node));
+      else if (!("k" in node)) for (const value of Object.values(node)) stack.push(value);
+    }
+  }
+  return out2;
+}
+function motionFrames(comp, ids, dense = false) {
   const frames2 = /* @__PURE__ */ new Set([0]);
   for (const id of ids) {
     let layer2 = comp.layers.find((l) => l.id === id);
+    if (dense && layer2 !== void 0) for (const t of allKeyTimes(layer2)) frames2.add(t);
     const seen = /* @__PURE__ */ new Set();
     while (layer2 !== void 0 && !seen.has(layer2.id)) {
       seen.add(layer2.id);
@@ -19948,11 +20118,33 @@ function motionFrames(comp, ids) {
       layer2 = pid === void 0 ? void 0 : comp.layers.find((l) => l.id === pid);
     }
   }
+  if (dense && frames2.size > 1) {
+    const lo = Math.min(...frames2);
+    const hi = Math.max(...frames2);
+    const step = Math.max(1, Math.ceil((hi - lo) / DENSE_STEPS));
+    for (let f = lo; f < hi; f += step) frames2.add(f);
+  }
   return [...frames2].sort((a, b) => a - b);
 }
-function unionBounds(doc, comp, ids, space) {
+function animatorReach(comp, layer2, extent) {
+  const values = (track) => {
+    if (track === void 0) return [];
+    const list5 = isKeyed2(track) ? track.keys.map((k) => k.v) : [track.k];
+    return list5.flatMap((v) => typeof v === "number" ? [v] : Array.isArray(v) ? v : []);
+  };
+  const chars = firstValue(layer2.doc).text.length;
+  let all = 0;
+  let along = 0;
+  for (const animator of layer2.animators) {
+    all += Math.max(0, ...values(animator.props.position).map(Math.abs));
+    all += Math.max(0, ...values(animator.props.scale).map((v) => (Math.abs(v) - 100) / 100 * extent));
+    along += Math.min(Math.max(0, ...values(animator.props.tracking).map(Math.abs)) * chars, comp.width);
+  }
+  return { all, along };
+}
+function unionBounds(doc, comp, ids, space, opts = {}) {
   let box = null;
-  const frames2 = motionFrames(comp, ids);
+  const frames2 = motionFrames(comp, ids, opts.dense === true);
   for (const id of ids) {
     const layer2 = comp.layers.find((l) => l.id === id);
     if (layer2 === void 0) continue;
@@ -19966,14 +20158,20 @@ function unionBounds(doc, comp, ids, space) {
       if (r === null) continue;
       if (r.width === 0 && r.height === 0 && layer2.kind !== "precomp") continue;
       let pad4 = 0;
+      let padX = 0;
       if (layer2.kind === "text") pad4 = "k" in layer2.doc ? layer2.doc.k.size : layer2.doc.keys[0]?.v.size ?? 0;
-      const m = chainTo(comp, layer2, space, frame);
+      if (layer2.kind === "text" && opts.dense === true && layer2.animators.length > 0) {
+        const reach = animatorReach(comp, layer2, Math.max(r.width, r.height));
+        pad4 += reach.all;
+        padX = reach.along;
+      }
+      const m = opts.matrix !== void 0 ? opts.matrix(layer2, frame) : chainTo(comp, layer2, space, frame);
       if (m === null) continue;
       const corners = [
-        [r.x - pad4, r.y - pad4],
-        [r.x + r.width + pad4, r.y - pad4],
-        [r.x + r.width + pad4, r.y + r.height + pad4],
-        [r.x - pad4, r.y + r.height + pad4]
+        [r.x - pad4 - padX, r.y - pad4],
+        [r.x + r.width + pad4 + padX, r.y - pad4],
+        [r.x + r.width + pad4 + padX, r.y + r.height + pad4],
+        [r.x - pad4 - padX, r.y + r.height + pad4]
       ];
       for (const c of corners) {
         const p = apply3(m, c);
@@ -20006,22 +20204,40 @@ function nodeSize(layer2) {
 function containerMembers(comp, id) {
   return descendants(comp, id).filter((l) => !(l.role === "bgblur" && l.kind === "adjustment" && l.helperOf === id && l.parent === id)).map((l) => l.id);
 }
-function containerFrame(doc, comp, layer2, members) {
+function containerFrame(doc, comp, layer2, members, opts = {}) {
   const [w2, h] = nodeSize(layer2);
-  let box = unionBounds(doc, comp, members, layer2.id);
+  let box = unionBounds(doc, comp, members, layer2.id, opts);
   const type = figmaType(layer2) ?? "GROUP";
   if (box === null) box = { x0: 0, y0: 0, x1: w2, y1: h };
   else if (FRAME_LIKE.has(type)) box = { x0: Math.min(box.x0, 0), y0: Math.min(box.y0, 0), x1: Math.max(box.x1, w2), y1: Math.max(box.y1, h) };
   return pixelFrame(box);
 }
-function bundleFrame(doc, comp, ids, primary) {
-  const box = unionBounds(doc, comp, ids, primary.parent);
+function bundleFrame(doc, comp, ids, primary, opts = {}) {
+  const box = unionBounds(doc, comp, ids, primary.parent, opts);
   if (box !== null) return pixelFrame(box);
   const t = staticTransform(primary).position;
   const [w2, h] = nodeSize(primary);
   return pixelFrame({ x0: t[0] - w2 / 2, y0: t[1] - h / 2, x1: t[0] + w2 / 2, y1: t[1] + h / 2 });
 }
-var FRAME_LIKE, LABEL;
+function hangsUnder(comp, layer2, ancestor) {
+  const seen = /* @__PURE__ */ new Set([layer2.id]);
+  let pid = layer2.parent;
+  while (pid !== void 0 && !seen.has(pid)) {
+    if (pid === ancestor) return true;
+    seen.add(pid);
+    pid = comp.layers.find((l) => l.id === pid)?.parent;
+  }
+  return false;
+}
+function liftedFrame(doc, comp, primary, ids) {
+  const identity2 = [1, 0, 0, 1, 0, 0];
+  const matrix = (layer2, frame) => layer2.id === primary.id || !hangsUnder(comp, layer2, primary.id) ? identity2 : chainTo(comp, layer2, primary.id, frame);
+  const box = unionBounds(doc, comp, ids, primary.id, { dense: true, matrix });
+  if (box !== null) return pixelFrame(box);
+  const [w2, h] = nodeSize(primary);
+  return pixelFrame({ x0: 0, y0: 0, x1: w2, y1: h });
+}
+var FRAME_LIKE, LABEL, DENSE_STEPS;
 var init_model = __esm({
   "src/plan/model.ts"() {
     "use strict";
@@ -20030,6 +20246,7 @@ var init_model = __esm({
     init_util();
     FRAME_LIKE = /* @__PURE__ */ new Set(["FRAME", "COMPONENT", "COMPONENT_SET", "INSTANCE", "SECTION"]);
     LABEL = { shape: 8, text: 2, footage: 4, group: 5, precomp: 15, matte: 3, helper: 6, bg: 16 };
+    DENSE_STEPS = 240;
   }
 });
 
@@ -20240,8 +20457,8 @@ function frameGeometry(layer2) {
     if (g.subpaths.length > 0 && !g.complex) return g.subpaths.map((s) => s.path);
   }
   const [w2, h] = nodeSize(layer2);
-  const radii = layer2.origin?.figma?.cornerRadii ?? [0, 0, 0, 0];
-  return [roundRectPath(0, 0, w2, h, radii)];
+  const radii2 = layer2.origin?.figma?.cornerRadii ?? [0, 0, 0, 0];
+  return [roundRectPath(0, 0, w2, h, radii2)];
 }
 function applySkip(doc, d) {
   const { comp, layer: layer2 } = target(doc, d);
@@ -20412,13 +20629,13 @@ function applyRasterize(doc, d, opts) {
     }
     const px3 = assetPixels(doc, asset, rw, rh, d.params.scale);
     const footage = ensureFootage(doc, derivedId("footage", layer2.id), nodeName(layer2), asset, px3);
-    const placement3 = [rw / px3[0], 0, 0, rh / px3[1], ox, oy];
+    const placement4 = [rw / px3[0], 0, 0, rh / px3[1], ox, oy];
     const base2 = clone(layer2);
     for (const k of ["kind", "contents", "comp", "footage", "doc", "animators", "place", "pivot", "crop", "timeRemap"]) delete base2[k];
     const out2 = footageFrom(
-      { ...base2, role: "content", effects: [], styles: [], masks: [], ae: { ...clone(layer2.ae), guide: false, label: LABEL.footage }, transform: transformOf(mul2(node, placement3), [px3[0] / 2, px3[1] / 2]) },
+      { ...base2, role: "content", effects: [], styles: [], masks: [], ae: { ...clone(layer2.ae), guide: false, label: LABEL.footage }, transform: transformOf(mul2(node, placement4), [px3[0] / 2, px3[1] / 2]) },
       footage,
-      { mode: "STRETCH", placement: placement3, by: "none" }
+      { mode: "STRETCH", placement: placement4, by: "none" }
     );
     const gone = new Set(descendants(comp, layer2.id).map((l) => l.id));
     comp.layers[index] = out2;
@@ -20426,15 +20643,15 @@ function applyRasterize(doc, d, opts) {
     report(doc, d, `"${nodeName(layer2)}" rasterized as one footage layer (effects baked into the image)`, { asset: asset?.id, removed: gone.size, scale: d.params.scale });
     return;
   }
-  const shape = layer2;
-  const geom2 = allGeometry(shape.contents);
+  const shape2 = layer2;
+  const geom2 = allGeometry(shape2.contents);
   const paths = geom2.subpaths.map((s) => s.path);
-  const remaining = removeItems(clone(shape.contents), (it) => needsRaster(it));
+  const remaining = removeItems(clone(shape2.contents), (it) => needsRaster(it));
   const others = paintsOf(remaining);
   const px2 = assetPixels(doc, asset, w2, h, d.params.scale);
   const footageId = ensureFootage(doc, derivedId("footage", layer2.id, "paint"), `${nodeName(layer2)} fill`, asset, px2);
-  const placement2 = [w2 / px2[0], 0, 0, h / px2[1], 0, 0];
-  const inv = invert3(placement2);
+  const placement3 = [w2 / px2[0], 0, 0, h / px2[1], 0, 0];
+  const inv = invert3(placement3);
   const imagePaths = paths.map((p) => transformPath(p, inv));
   const maskPath = imagePaths.length === 1 ? imagePaths[0] : void 0;
   if (others.fills.length + others.strokes.length === 0) {
@@ -20442,10 +20659,10 @@ function applyRasterize(doc, d, opts) {
     const base2 = clone(layer2);
     delete base2.kind;
     delete base2.contents;
-    const crop2 = { mode: "STRETCH", placement: placement2, by: "matte", matteLayer: matteId };
+    const crop2 = { mode: "STRETCH", placement: placement3, by: "matte", matteLayer: matteId };
     if (maskPath !== void 0) crop2.maskPath = maskPath;
     const out2 = footageFrom(
-      { ...base2, ae: { ...clone(layer2.ae), label: LABEL.footage }, matte: { source: matteId, type: "ALPHA" }, transform: transformOf(mul2(node, placement2), [px2[0] / 2, px2[1] / 2]) },
+      { ...base2, ae: { ...clone(layer2.ae), label: LABEL.footage }, matte: { source: matteId, type: "ALPHA" }, transform: transformOf(mul2(node, placement3), [px2[0] / 2, px2[1] / 2]) },
       footageId,
       crop2
     );
@@ -20458,11 +20675,11 @@ function applyRasterize(doc, d, opts) {
     plateBase.helperOf = layer2.id;
     plateBase.parent = layer2.id;
     plateBase.matte = { source: matteId, type: "ALPHA" };
-    plateBase.transform = transformOf(placement2, [px2[0] / 2, px2[1] / 2]);
-    const crop2 = { mode: "STRETCH", placement: placement2, by: "matte", matteLayer: matteId };
+    plateBase.transform = transformOf(placement3, [px2[0] / 2, px2[1] / 2]);
+    const crop2 = { mode: "STRETCH", placement: placement3, by: "matte", matteLayer: matteId };
     if (maskPath !== void 0) crop2.maskPath = maskPath;
     const plate = footageFrom(plateBase, footageId, crop2);
-    shape.contents = remaining;
+    shape2.contents = remaining;
     const matte = cropMatte(comp, layer2, layer2, matteId, `\xBB ${nodeName(layer2)} fill crop`, paths, geom2.fillRule);
     insertAt(comp, index + 1, plate);
     insertAt(comp, index + 1, matte);
@@ -20471,7 +20688,7 @@ function applyRasterize(doc, d, opts) {
 }
 function subtreeRange(comp, holder) {
   const ids = new Set(descendants(comp, holder.id).map((l) => l.id));
-  const own = indexOf(comp, holder.id);
+  const own2 = indexOf(comp, holder.id);
   let top = Infinity;
   let bottom = -Infinity;
   comp.layers.forEach((l, k) => {
@@ -20480,7 +20697,7 @@ function subtreeRange(comp, holder) {
       bottom = Math.max(bottom, k);
     }
   });
-  if (!Number.isFinite(top)) return { top: own + 1, bottom: own };
+  if (!Number.isFinite(top)) return { top: own2 + 1, bottom: own2 };
   return { top, bottom };
 }
 function applyFramePaints(doc, d) {
@@ -20529,10 +20746,10 @@ function applyFrameFootage(doc, d, opts) {
   if (asset === null && !opts.simulate) doc.report.push(planItem("loss", "IMAGE_RASTERIZED", layer2.id, `"${name}": the image-filled frame has no rasterized asset; placeholder footage stands in for its fills`));
   const px2 = assetPixels(doc, asset, w2, h, doc.meta.pixelScale);
   const footageId = ensureFootage(doc, derivedId("footage", layer2.id, "frame"), `${name} bg`, asset, px2);
-  const placement2 = [w2 / px2[0], 0, 0, h / px2[1], 0, 0];
-  const inv = invert3(placement2);
+  const placement3 = [w2 / px2[0], 0, 0, h / px2[1], 0, 0];
+  const inv = invert3(placement3);
   const geometry = frameGeometry(layer2).map((p) => transformPath(p, inv));
-  const crop2 = { ...clone(d.params.crop), placement: placement2, maskPath: geometry[0] };
+  const crop2 = { ...clone(d.params.crop), placement: placement3, maskPath: geometry[0] };
   const nonImage = removeItems(clone(layer2.contents), (it) => it.kind === "stroke" || it.kind === "gradientStroke" || isImagePaint(it));
   const matteId = derivedId("crop", layer2.id, "frame");
   const anchor = [px2[0] / 2, px2[1] / 2];
@@ -20541,13 +20758,13 @@ function applyFrameFootage(doc, d, opts) {
     const base2 = clone(layer2);
     delete base2.kind;
     delete base2.contents;
-    footageLayer2 = footageFrom({ ...base2, ae: { ...clone(layer2.ae) }, transform: transformOf(mul2(layerMatrix0(layer2), placement2), anchor) }, footageId, crop2);
+    footageLayer2 = footageFrom({ ...base2, ae: { ...clone(layer2.ae) }, transform: transformOf(mul2(layerMatrix0(layer2), placement3), anchor) }, footageId, crop2);
     comp.layers[index] = footageLayer2;
   } else {
     const base2 = baseFrom(layer2, derivedId("frame-bg", layer2.id), uniqueName(comp, `\xBB ${name} bg`), "bg", LABEL.bg);
     base2.helperOf = layer2.id;
     base2.parent = layer2.id;
-    base2.transform = transformOf(placement2, anchor);
+    base2.transform = transformOf(placement3, anchor);
     footageLayer2 = footageFrom(base2, footageId, crop2);
     insertAt(comp, subtreeRange(comp, layer2).bottom + 1, footageLayer2);
   }
@@ -20749,7 +20966,8 @@ function applyGroupOpacity(doc, d) {
   const { layer: layer2 } = target(doc, d);
   if (layer2.kind !== "shape") throw new PlanError("PLAN_INVALID_DECISION", `groupOpacity on ${layer2.id}: not a shape layer`);
   const only = layer2.contents.length === 1 ? layer2.contents[0] : void 0;
-  const root = only !== void 0 && only.kind === "group" && !opacityActive(only.transform.opacity) ? only : void 0;
+  const free = only !== void 0 && only.kind === "group" && (!opacityActive(only.transform.opacity) || isKeyed2(only.transform.opacity));
+  const root = free ? only : void 0;
   if (root !== void 0) {
     root.transform.opacity = clone(layer2.opacity);
   } else {
@@ -20872,6 +21090,18 @@ function precompose(doc, spec) {
       }
     }
   }
+  const isolating = d.reason === "ISOLATE_AUTO";
+  const strays = /* @__PURE__ */ new Map();
+  if (isolating && container) {
+    for (const h of comp.layers.filter((l) => set.has(l.id) && l.helperOf !== void 0)) {
+      const primary = primaryOf(comp, h);
+      if (primary === void 0 || primary.id === tgt.id || set.has(primary.id)) continue;
+      const transform = restIn(comp, h, primary.parent);
+      if (transform === void 0) continue;
+      strays.set(h.id, { transform, parent: primary.parent });
+      set.delete(h.id);
+    }
+  }
   const plateMoves = /* @__PURE__ */ new Map();
   if (container) {
     for (const plate of comp.layers.filter((l) => set.has(l.id) && l.role === "bgblur" && l.kind === "adjustment" && l.helperOf === tgt.id && l.parent === tgt.id)) {
@@ -20883,8 +21113,8 @@ function precompose(doc, spec) {
     }
   } else {
     for (const plate of comp.layers.filter((l) => set.has(l.id) && l.role === "bgblur" && l.kind === "adjustment")) {
-      const tops = comp.layers.filter((l) => set.has(l.id) && l.role !== "bgblur" && (l.parent === void 0 || !set.has(l.parent)));
-      const moved = plateTransform(comp, plate, set, tops[0]?.parent);
+      const tops2 = comp.layers.filter((l) => set.has(l.id) && l.role !== "bgblur" && (l.parent === void 0 || !set.has(l.parent)));
+      const moved = plateTransform(comp, plate, set, tops2[0]?.parent);
       if (moved !== void 0) {
         plateMoves.set(plate.id, moved);
         set.delete(plate.id);
@@ -20894,16 +21124,24 @@ function precompose(doc, spec) {
   const memberLayers = comp.layers.filter((l) => set.has(l.id));
   if (memberLayers.length === 0 && !container) throw new PlanError("PLAN_INVALID_DECISION", `${d.kind} on ${d.target}: no members`);
   let space = container ? tgt.id : void 0;
+  const tops = memberLayers.filter((l) => l.parent === void 0 || !set.has(l.parent));
   if (!container) {
-    const tops = memberLayers.filter((l) => l.parent === void 0 || !set.has(l.parent));
     const parents = new Set(tops.map((l) => l.parent ?? ""));
-    if (parents.size > 1) throw new PlanError("PLAN_INVALID_DECISION", `${d.kind} on ${d.target}: the members do not share one parent space`);
-    const only = tops[0]?.parent;
-    space = only;
+    if (parents.size > 1 && !isolating) throw new PlanError("PLAN_INVALID_DECISION", `${d.kind} on ${d.target}: the members do not share one parent space`);
+    space = (tops.find((l) => l.id === tgt.id) ?? tops[0])?.parent;
+  }
+  const rebased = /* @__PURE__ */ new Map();
+  if (isolating && !spec.lift) {
+    for (const l of tops.filter((x) => x.parent !== space)) {
+      const transform = restIn(comp, l, space);
+      if (transform !== void 0) rebased.set(l.id, transform);
+      else if (!container) throw new PlanError("PLAN_INVALID_DECISION", `${d.kind} on ${d.target}: "${nodeName(l)}" is keyed or skewed outside the members' parent space`);
+    }
   }
   const removed = new Set(set);
   if (container) removed.add(tgt.id);
   const topIndex = Math.min(...comp.layers.map((l, k) => removed.has(l.id) ? k : Infinity));
+  const bottomIndex = Math.max(...comp.layers.map((l, k) => removed.has(l.id) ? k : -Infinity));
   const size = [Math.max(1, Math.ceil(spec.size[0] - 1e-6)), Math.max(1, Math.ceil(spec.size[1] - 1e-6))];
   const { id: compId, shared } = precompCompId(d, tgt, memberLayers, size);
   const existing = doc.comps.find((c) => c.id === compId);
@@ -20912,9 +21150,18 @@ function precompose(doc, spec) {
   if (existing === void 0 || !shared) {
     const layers = memberLayers.map((l) => {
       const c = clone(l);
+      if (isolating && primaryOf(comp, l)?.id === tgt.id && !isMatteRole(l) && l.id !== tgt.id) {
+        if (spec.move.opacity && sameTrack(l.opacity, tgt.opacity)) c.opacity = { k: 100 };
+        if (spec.move.blend && l.blend === tgt.blend) c.blend = "NORMAL";
+      }
       if (c.parent === void 0 || !set.has(c.parent)) {
         delete c.parent;
-        translateLayer(c, [-spec.offset[0], -spec.offset[1]]);
+        if (spec.lift === true) restPose(c, spec.offset);
+        else {
+          const transform = rebased.get(c.id);
+          if (transform !== void 0) c.transform = clone(transform);
+          translateLayer(c, [-spec.offset[0], -spec.offset[1]]);
+        }
       }
       if (c.helperOf !== void 0 && !set.has(c.helperOf)) delete c.helperOf;
       if (c.matte !== void 0 && !set.has(c.matte.source)) {
@@ -20929,6 +21176,7 @@ function precompose(doc, spec) {
           c.effects = [];
           c.styles = [];
         }
+        if (spec.lift === true) c.markers = [];
       }
       return c;
     });
@@ -20955,6 +21203,7 @@ function precompose(doc, spec) {
     if (shared) nested2.comment = `componentId ${tgt.origin?.figma?.componentId ?? tgt.origin?.figma?.nodeId ?? tgt.id}`;
     const origin2 = compOrigin(doc, comp, space, spec.offset, size, tgt);
     if (origin2 !== void 0) nested2.origin = origin2;
+    if (spec.lift === true) delete origin2?.figma?.absoluteBoundingBox;
     if (existing !== void 0) doc.comps[doc.comps.indexOf(existing)] = nested2;
     else doc.comps.push(nested2);
   }
@@ -20978,7 +21227,7 @@ function precompose(doc, spec) {
       kind: "precomp",
       comp: compId,
       ae,
-      transform: { ...clone(tgt.transform), anchor: { k: clone(spec.anchor ?? [size[0] / 2, size[1] / 2]) } },
+      transform: { ...clone(tgt.transform), anchor: isKeyed2(tgt.transform.anchor) ? shiftedAnchor(tgt, spec.offset) : { k: clone(spec.anchor ?? [size[0] / 2, size[1] / 2]) } },
       masks: []
     };
     if (isGuide(tgt)) {
@@ -20995,8 +21244,13 @@ function precompose(doc, spec) {
     base2.ae.shy = tgt.ae.shy;
     base2.ae.enabled = tgt.ae.enabled;
     if (space !== void 0) base2.parent = space;
-    const center = [size[0] / 2, size[1] / 2];
-    base2.transform = { anchor: { k: center }, position: { k: [spec.offset[0] + center[0], spec.offset[1] + center[1]] }, scale: { k: [100, 100] }, rotation: { k: 0 } };
+    const pivot = isolating && spec.anchor !== void 0 ? spec.anchor : [size[0] / 2, size[1] / 2];
+    base2.transform = { anchor: { k: pivot }, position: { k: [spec.offset[0] + pivot[0], spec.offset[1] + pivot[1]] }, scale: { k: [100, 100] }, rotation: { k: 0 } };
+    if (spec.lift === true) {
+      const t = clone(tgt.transform);
+      base2.transform = { anchor: shiftedAnchor(tgt, spec.offset), position: t.position, scale: t.scale, rotation: t.rotation };
+      base2.markers = clone(tgt.markers);
+    }
     if (spec.move.opacity) base2.opacity = clone(tgt.opacity);
     if (spec.move.blend) base2.blend = tgt.blend;
     if (spec.move.effects) {
@@ -21006,6 +21260,12 @@ function precompose(doc, spec) {
     const origin2 = tgt.origin !== void 0 ? clone(tgt.origin) : void 0;
     if (origin2 !== void 0) base2.origin = origin2;
     pl = { ...base2, kind: "precomp", comp: compId };
+  }
+  if (isolating) {
+    pl.startTime = 0;
+    delete pl.stretch;
+    pl.inPoint = Math.min(pl.inPoint, ...memberLayers.map((l) => l.inPoint));
+    pl.outPoint = Math.max(pl.outPoint, ...memberLayers.map((l) => l.outPoint));
   }
   if (spec.ct) pl.ae.collapse = true;
   if (spec.clipMask !== void 0) {
@@ -21035,12 +21295,88 @@ function precompose(doc, spec) {
     }
     plate.helperOf = pl.id;
   }
+  for (const [id, stray] of strays) {
+    const h = comp.layers.find((l) => l.id === id);
+    h.transform = stray.transform;
+    if (stray.parent !== void 0) h.parent = stray.parent;
+    else delete h.parent;
+  }
+  const firstMember = Math.min(...comp.layers.map((l, k) => set.has(l.id) ? k : Infinity));
+  const between = isolating ? comp.layers.slice(firstMember, bottomIndex + 1).filter((l) => !removed.has(l.id) && l.role !== "bgblur" && l.kind !== "null" && l.ae.guide !== true) : [];
+  let at2 = isolating ? comp.layers.slice(0, bottomIndex + 1).filter((l) => !removed.has(l.id)).length : topIndex;
   removeIds(comp, removed);
+  if (isolating) dropped.push(...reattach(comp, removed, tgt, pl));
+  const consumer = comp.layers.findIndex((l) => l.matte?.source === pl.id);
+  if (consumer !== -1 && consumer < at2) at2 = consumer;
   pl.name = uniqueName(comp, pl.name);
-  insertAt(comp, topIndex, pl);
+  insertAt(comp, at2, pl);
   fitPrecompOrigin(doc, comp, pl, nested);
   for (const id of dropped) doc.report.push(planItem("warn", "MATTE_PRECOMP", id, `a track matte from outside the precomp "${nested.name}" was dropped from ${id}`));
+  if (between.length > 0) {
+    const names3 = between.map((l) => l.name);
+    doc.report.push(planItem("warn", "ISOLATE_INTERLEAVED", pl.id, `"${pl.name}" went to the place of its bottom member, below ${names3.length} layer(s) that sat between its members: ${names3.join(", ")}; members that drew above them now draw below`, { layers: between.map((l) => l.id) }));
+  }
   return { layer: pl, comp: nested };
+}
+function primaryOf(comp, layer2) {
+  let cur = layer2;
+  const seen = /* @__PURE__ */ new Set();
+  while (cur?.helperOf !== void 0 && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    const next = cur.helperOf;
+    cur = comp.layers.find((l) => l.id === next);
+  }
+  return cur;
+}
+function sameTrack(a, b) {
+  if (!isKeyed2(a) || !isKeyed2(b)) return !isKeyed2(a) && !isKeyed2(b) && a.k === b.k;
+  return a.keys.length === b.keys.length && a.keys.every((key, i2) => key.t === b.keys[i2]?.t && key.v === b.keys[i2]?.v);
+}
+function shiftedAnchor(layer2, offset2) {
+  return mapAnimated(layer2.transform.anchor, (a) => [a[0] - offset2[0], a[1] - offset2[1]]);
+}
+function restPose(layer2, offset2) {
+  const anchor = firstValue(layer2.transform.anchor);
+  const position = [anchor[0] - offset2[0], anchor[1] - offset2[1]];
+  if (layer2.kind === "text" && layer2.place !== void 0) {
+    const was = layer2.place.target.baseline;
+    const delta = [position[0] - was[0], position[1] - was[1]];
+    layer2.place.target.baseline = position;
+    if (layer2.place.boxTopLeft !== void 0) layer2.place.boxTopLeft = [layer2.place.boxTopLeft[0] + delta[0], layer2.place.boxTopLeft[1] + delta[1]];
+  }
+  layer2.transform = { anchor: { k: anchor }, position: { k: position }, scale: { k: [100, 100] }, rotation: { k: 0 } };
+}
+function reattach(comp, removed, tgt, pl) {
+  const lost = [];
+  const gone = (id) => removed.has(id) && id !== pl.id;
+  for (const l of comp.layers) {
+    if (l.matte !== void 0 && gone(l.matte.source)) {
+      if (l.matte.source === tgt.id) l.matte.source = pl.id;
+      else {
+        delete l.matte;
+        lost.push(l.id);
+      }
+    }
+    if (l.kind === "footage" && l.crop?.matteLayer !== void 0 && gone(l.crop.matteLayer)) delete l.crop.matteLayer;
+    for (const fx of l.effects) if (fx.kind === "setMatte" && gone(fx.source)) fx.source = pl.id;
+  }
+  return lost;
+}
+function restIn(comp, layer2, space) {
+  if (transformKeyed(layer2)) return void 0;
+  const m = chainTo(comp, layer2, void 0, 0);
+  const holder = space === void 0 ? void 0 : comp.layers.find((l) => l.id === space);
+  const s = holder === void 0 ? [1, 0, 0, 1, 0, 0] : chainTo(comp, holder, void 0, 0);
+  if (m === null || s === null) return void 0;
+  return decompose2(mul2(invert3(s), m), firstValue(layer2.transform.anchor));
+}
+function decompose2(m, anchor) {
+  const sx = Math.hypot(m[0], m[1]);
+  if (sx < 1e-12) return void 0;
+  const rot = Math.atan2(m[1], m[0]);
+  const sy = (m[0] * m[3] - m[1] * m[2]) / sx;
+  if (Math.abs(m[2] + Math.sin(rot) * sy) > 1e-9 || Math.abs(m[3] - Math.cos(rot) * sy) > 1e-9) return void 0;
+  return { anchor: { k: anchor }, position: { k: apply3(m, anchor) }, scale: { k: [sx * 100, sy * 100] }, rotation: { k: rot * 180 / Math.PI } };
 }
 function plateTransform(comp, plate, members, space) {
   if (plate.parent === void 0 || !members.has(plate.parent)) return null;
@@ -21052,13 +21388,7 @@ function plateTransform(comp, plate, members, space) {
   }
   const m = chainTo(comp, plate, space, 0);
   if (m === null) return void 0;
-  const sx = Math.hypot(m[0], m[1]);
-  if (sx < 1e-12) return void 0;
-  const rot = Math.atan2(m[1], m[0]);
-  const sy = (m[0] * m[3] - m[1] * m[2]) / sx;
-  if (Math.abs(m[2] + Math.sin(rot) * sy) > 1e-9 || Math.abs(m[3] - Math.cos(rot) * sy) > 1e-9) return void 0;
-  const anchor = firstValue(plate.transform.anchor);
-  return { anchor: { k: anchor }, position: { k: apply3(m, anchor) }, scale: { k: [sx * 100, sy * 100] }, rotation: { k: rot * 180 / Math.PI } };
+  return decompose2(m, firstValue(plate.transform.anchor));
 }
 function hasNonNormalBlend(doc, comp, seen = /* @__PURE__ */ new Set()) {
   if (seen.has(comp.id)) return false;
@@ -21100,9 +21430,10 @@ function applyPrecomp(doc, d) {
     offset: d.params.offset,
     anchor: d.params.anchor,
     ct: d.params.ct,
-    move: moveFor(d.reason)
+    move: moveFor(d.reason),
+    ...d.params.lift === true ? { lift: true } : {}
   });
-  precompReport(doc, d, pl, nested, d.params.ct, { offset: d.params.offset });
+  precompReport(doc, d, pl, nested, d.params.ct, { offset: d.params.offset, ...d.params.lift === true ? { lift: true } : {} });
 }
 function applyClipPrecomp(doc, d) {
   const spec = { d, members: [], size: d.params.size, offset: [0, 0], anchor: d.params.anchor, ct: false, move: { opacity: false, blend: false, effects: false } };
@@ -21282,6 +21613,7 @@ function applyGuide(doc, d) {
 function applyCtOff(doc, d) {
   const { layer: layer2 } = target(doc, d);
   delete layer2.ae.collapse;
+  delete layer2.isolate;
   report(doc, d, `"${layer2.name}": Collapse Transformations off (${d.params.reason})`, { reason: d.params.reason });
 }
 var isFillItem, isStrokeItem;
@@ -21415,31 +21747,31 @@ var init_planner = __esm({
           if (nested.has(comp.id)) continue;
           const figma = comp.origin?.figma;
           if (figma === void 0 || figma.clipsContent !== true || !FRAME_LIKE.has(figma.type) || figma.type === "SECTION") continue;
-          const radii = figma.cornerRadii ?? [0, 0, 0, 0];
-          if (!radii.some((r) => r > 0)) continue;
+          const radii2 = figma.cornerRadii ?? [0, 0, 0, 0];
+          if (!radii2.some((r) => r > 0)) continue;
           if (comp.layers.some((l) => l.origin?.figma?.cornerClip === true)) continue;
           if (!comp.layers.some((l) => !l.ae.guide && l.role !== "reference" && l.role !== "framestroke")) continue;
           const bg = comp.layers.find((l) => isRootHolder(comp, l) && l.kind === "shape");
-          const params = { path: this.rootOutline(comp, bg, radii, figma.cornerSmoothing ?? 0) };
+          const params = { path: this.rootOutline(comp, bg, radii2, figma.cornerSmoothing ?? 0) };
           if (bg !== void 0) params.bg = bg.id;
           this.emit("rootCorners", comp.id, "FRAME_CORNERS_STENCIL", params);
         }
       }
       /** The frame outline in comp pixels: the BG holder's single closed outline, else the squircle of the comp's origin. */
-      rootOutline(comp, bg, radii, smoothing) {
+      rootOutline(comp, bg, radii2, smoothing) {
         const r64 = (v) => Math.round(v * 1e6) / 1e6 + 0;
-        const clean3 = (p) => ({ closed: true, v: p.v.map(([x, y]) => [r64(x), r64(y)]), i: p.i.map(([x, y]) => [r64(x), r64(y)]), o: p.o.map(([x, y]) => [r64(x), r64(y)]) });
+        const clean4 = (p) => ({ closed: true, v: p.v.map(([x, y]) => [r64(x), r64(y)]), i: p.i.map(([x, y]) => [r64(x), r64(y)]), o: p.o.map(([x, y]) => [r64(x), r64(y)]) });
         if (bg !== void 0) {
           const paths = frameGeometry(bg);
           const m = chainTo(comp, bg, void 0, 0);
-          if (paths.length === 1 && paths[0]?.closed === true && m !== null) return clean3(transformPath(paths[0], m));
+          if (paths.length === 1 && paths[0]?.closed === true && m !== null) return clean4(transformPath(paths[0], m));
         }
         const ps = this.W.meta.pixelScale;
         const box = comp.origin?.figma?.absoluteBoundingBox;
         const w2 = box ? box.width * ps : comp.width;
         const h = box ? box.height * ps : comp.height;
-        const sq = squirclePath(w2, h, radii.map((r) => r * ps), smoothing);
-        return clean3({ closed: true, v: sq.v, i: sq.i, o: sq.o });
+        const sq = squirclePath(w2, h, radii2.map((r) => r * ps), smoothing);
+        return clean4({ closed: true, v: sq.v, i: sq.i, o: sq.o });
       }
       // ---------------------------------------------------------------------------------------------- emission
       planned(kind, target2) {
@@ -21615,8 +21947,8 @@ var init_planner = __esm({
             if (layer2.kind !== "shape" || layer2.role !== "content" || isContainer(layer2)) continue;
             const raw = paintsOf(layer2.contents).fills.filter((f) => needsRaster(f)).map((f) => f.origin?.figma?.paint ?? clone(f));
             if (raw.length === 0) continue;
-            const path42 = allGeometry(layer2.contents).subpaths.map((s) => s.path);
-            this.emit("rasterize", layer2.id, "GRADIENT_RASTERIZED", { paint: raw, path: path42, size: nodeSize(layer2), scale: this.rasterScale() });
+            const path46 = allGeometry(layer2.contents).subpaths.map((s) => s.path);
+            this.emit("rasterize", layer2.id, "GRADIENT_RASTERIZED", { paint: raw, path: path46, size: nodeSize(layer2), scale: this.rasterScale() });
           }
         }
       }
@@ -21781,8 +22113,8 @@ var init_planner = __esm({
       maskSets(comp, scope) {
         const sibs = childNodes(comp, scope).filter((l) => l.role === "content" || l.role === "group" || l.role === "matte");
         const parent = scope === void 0 ? void 0 : comp.layers.find((l) => l.id === scope);
-        const reversed = parent?.origin?.figma?.unknownFields?.itemReverseZIndex === true;
-        const figmaOrder = reversed ? sibs : [...sibs].reverse();
+        const reversed2 = parent?.origin?.figma?.unknownFields?.itemReverseZIndex === true;
+        const figmaOrder = reversed2 ? sibs : [...sibs].reverse();
         const sets = [];
         let current2 = null;
         for (const node of figmaOrder) {
@@ -21873,8 +22205,8 @@ var init_planner = __esm({
         const consumerOf = this.maskOf(comp, layer2);
         if (clip) {
           const params = { size: [w2, h], anchor: [w2 / 2, h / 2], position: staticTransform(layer2).position, derivedFrom: "clip" };
-          const radii = figma?.cornerRadii ?? [0, 0, 0, 0];
-          if (radii.some((r) => r > 0) || (figma?.cornerSmoothing ?? 0) > 0) params.maskPath = frameGeometry(layer2)[0];
+          const radii2 = figma?.cornerRadii ?? [0, 0, 0, 0];
+          if (radii2.some((r) => r > 0) || (figma?.cornerSmoothing ?? 0) > 0) params.maskPath = frameGeometry(layer2)[0];
           this.emit("clipPrecomp", id, "CLIP_PRECOMP", params);
           return;
         }
@@ -21925,25 +22257,52 @@ var init_planner = __esm({
       planIsolates() {
         for (const comp of this.comps()) {
           for (const layer2 of [...comp.layers]) {
-            const fadedGuide = isGuide(layer2) && opacityActive(layer2.opacity);
+            const fadedGuide = isGuide(layer2) && opacityActive(layer2.opacity) && layer2.isolate !== false;
             if (layer2.isolate !== "auto" && layer2.isolate !== "precomp" && !fadedGuide) continue;
             const loc = locate(this.W, layer2.id);
             if (loc === null) continue;
             const cur = loc.layer;
             if (cur.kind === "precomp") continue;
-            if (isContainer(cur)) {
-              const members = containerMembers(loc.comp, cur.id);
-              const frame = containerFrame(this.W, loc.comp, cur, members);
-              const anchor = firstValue(cur.transform.anchor);
-              this.emit("precomp", cur.id, "ISOLATE_AUTO", { size: frame.size, anchor: [anchor[0] - frame.offset[0], anchor[1] - frame.offset[1]], offset: frame.offset, ct: false, members });
-            } else {
-              const b = this.bundle(loc.comp, cur);
-              if (b.nonMatte.length === 0) continue;
-              const frame = bundleFrame(this.W, loc.comp, b.ids, cur);
-              this.emit("precomp", cur.id, "ISOLATE_AUTO", { size: frame.size, anchor: [frame.size[0] / 2, frame.size[1] / 2], offset: frame.offset, ct: false, members: b.ids });
-            }
+            if (isContainer(cur)) this.isolateContainer(loc.comp, cur);
+            else this.isolateBundle(loc.comp, cur);
           }
         }
+      }
+      /** A group handle: its transform and opacity stay on the same layer id, now a precomp layer; a guide that holds nothing stays. */
+      isolateContainer(comp, layer2) {
+        const members = containerMembers(comp, layer2.id);
+        if (members.length === 0) return;
+        const frame = containerFrame(this.W, comp, layer2, members, { dense: true });
+        const anchor = firstValue(layer2.transform.anchor);
+        this.emit("precomp", layer2.id, "ISOLATE_AUTO", { size: frame.size, anchor: [anchor[0] - frame.offset[0], anchor[1] - frame.offset[1]], offset: frame.offset, ct: false, members });
+      }
+      /**
+       * A primary and its helpers. The bundle promotes when it is several visible layers, when `isolate('precomp')` asks, and
+       * when a keyed primary would leave a matte beside it behind (7.2: the matte would stay fixed while the image turns).
+       * Position or anchor keys alone on a primary with a crop matte are not that: it pans under its crop, which is what a crop
+       * matte is for (10.14), so they promote nothing and stay on the primary if something else promotes the bundle.
+       *
+       * Keyed in any other way the bundle is lifted: the precomp layer takes the primary's whole transform, so the mattes turn
+       * with it, a helper cannot be left behind, nothing in the comp clips however far the bundle travels, and the values stay
+       * the ones the script wrote, on the layer `sel()` finds in this comp. The nested comp is then the primary's local space.
+       * Two things keep a bundle unlifted, its keys on the primary: a non-matte helper beside the primary (a second image fill),
+       * which never followed it, and a matte with keys of its own, whose motion is the script's and has no rest pose to take.
+       */
+      isolateBundle(comp, layer2) {
+        if (layer2.kind === "null") return;
+        const b = this.bundle(comp, layer2);
+        const beside = helpersOf(comp, layer2.id).filter((h) => isMatteRole(h) && !hangsUnder(comp, h, layer2.id));
+        const t = layer2.transform;
+        const pans = beside.some((m) => m.role === "crop") && !isKeyed2(t.scale) && !isKeyed2(t.rotation);
+        const leftBehind = beside.length > 0 && transformKeyed(layer2) && !pans;
+        if (layer2.isolate !== "precomp" && b.nonMatte.length === 0 && !leftBehind) return;
+        const lift = transformKeyed(layer2) && !pans && b.nonMatte.every((h) => hangsUnder(comp, h, layer2.id)) && !beside.some((m) => transformKeyed(m));
+        const ids = [.../* @__PURE__ */ new Set([...b.ids, ...descendants(comp, layer2.id).filter((l) => l.role !== "bgblur").map((l) => l.id)])];
+        const frame = lift ? liftedFrame(this.W, comp, layer2, ids) : bundleFrame(this.W, comp, ids, layer2, { dense: true });
+        const pivot = lift ? firstValue(t.anchor) : staticTransform(layer2).position;
+        const params = { size: frame.size, anchor: [pivot[0] - frame.offset[0], pivot[1] - frame.offset[1]], offset: frame.offset, ct: false, members: b.ids };
+        if (lift) params.lift = true;
+        this.emit("precomp", layer2.id, "ISOLATE_AUTO", params);
       }
       planGroupOpacityLeaves() {
         for (const comp of this.W.comps) {
@@ -21951,7 +22310,10 @@ var init_planner = __esm({
             if (layer2.kind !== "shape" || layer2.role !== "content" || isContainer(layer2) || layer2.helperOf !== void 0) continue;
             if (!opacityActive(layer2.opacity)) continue;
             if (this.bundle(comp, layer2).nonMatte.length > 0 || shadowsOwnFill(layer2)) continue;
-            this.emit("groupOpacity", layer2.id, "GROUP_OPACITY_INLINE", { value: firstValue(layer2.opacity) });
+            const params = { value: firstValue(layer2.opacity) };
+            const earlier = this.W.plan.filter((d) => d.kind === "groupOpacity" && d.target === layer2.id).length;
+            if (earlier > 0) params.pass = earlier + 1;
+            this.emit("groupOpacity", layer2.id, "GROUP_OPACITY_INLINE", params);
           }
         }
       }
@@ -21960,7 +22322,7 @@ var init_planner = __esm({
         for (const comp of this.W.comps) {
           for (const layer2 of [...comp.layers]) {
             if (layer2.kind !== "precomp" || layer2.ae.collapse !== true) continue;
-            const reason = ctViolation(this.W, comp, layer2);
+            const reason = ctViolation(this.W, comp, layer2) ?? (layer2.isolate === "precomp" ? "isolate" : null);
             if (reason !== null) this.emit("ctOff", layer2.id, "CT_FORCED_OFF", { reason });
           }
         }
@@ -23336,14 +23698,14 @@ var require_util2 = __commonJS({
         }
         const port = url.port != null ? url.port : url.protocol === "https:" ? 443 : 80;
         let origin2 = url.origin != null ? url.origin : `${url.protocol || ""}//${url.hostname || ""}:${port}`;
-        let path42 = url.path != null ? url.path : `${url.pathname || ""}${url.search || ""}`;
+        let path46 = url.path != null ? url.path : `${url.pathname || ""}${url.search || ""}`;
         if (origin2[origin2.length - 1] === "/") {
           origin2 = origin2.slice(0, origin2.length - 1);
         }
-        if (path42 && path42[0] !== "/") {
-          path42 = `/${path42}`;
+        if (path46 && path46[0] !== "/") {
+          path46 = `/${path46}`;
         }
-        return new URL(`${origin2}${path42}`);
+        return new URL(`${origin2}${path46}`);
       }
       if (!isHttpOrHttpsPrefixed(url.origin || url.protocol)) {
         throw new InvalidArgumentError("Invalid URL protocol: the URL must start with `http:` or `https:`.");
@@ -24195,9 +24557,9 @@ var require_diagnostics = __commonJS({
         "undici:client:sendHeaders",
         (evt) => {
           const {
-            request: { method, path: path42, origin: origin2 }
+            request: { method, path: path46, origin: origin2 }
           } = evt;
-          debugLog("sending request to %s %s%s", method, origin2, path42);
+          debugLog("sending request to %s %s%s", method, origin2, path46);
         }
       );
     }
@@ -24215,14 +24577,14 @@ var require_diagnostics = __commonJS({
         "undici:request:headers",
         (evt) => {
           const {
-            request: { method, path: path42, origin: origin2 },
+            request: { method, path: path46, origin: origin2 },
             response: { statusCode }
           } = evt;
           debugLog(
             "received response to %s %s%s - HTTP %d",
             method,
             origin2,
-            path42,
+            path46,
             statusCode
           );
         }
@@ -24231,23 +24593,23 @@ var require_diagnostics = __commonJS({
         "undici:request:trailers",
         (evt) => {
           const {
-            request: { method, path: path42, origin: origin2 }
+            request: { method, path: path46, origin: origin2 }
           } = evt;
-          debugLog("trailers received from %s %s%s", method, origin2, path42);
+          debugLog("trailers received from %s %s%s", method, origin2, path46);
         }
       );
       diagnosticsChannel.subscribe(
         "undici:request:error",
         (evt) => {
           const {
-            request: { method, path: path42, origin: origin2 },
+            request: { method, path: path46, origin: origin2 },
             error
           } = evt;
           debugLog(
             "request to %s %s%s errored - %s",
             method,
             origin2,
-            path42,
+            path46,
             error.message
           );
         }
@@ -25002,7 +25364,7 @@ var require_webidl = __commonJS({
   "node_modules/undici/lib/web/webidl/index.js"(exports2, module2) {
     "use strict";
     var assert = require("node:assert");
-    var { types: types2, inspect } = require("node:util");
+    var { types: types2, inspect: inspect2 } = require("node:util");
     var { markAsUncloneable } = require("node:worker_threads");
     var UNDEFINED = 1;
     var BOOLEAN = 2;
@@ -25183,7 +25545,7 @@ var require_webidl = __commonJS({
         case SYMBOL:
           return `Symbol(${V.description})`;
         case OBJECT:
-          return inspect(V);
+          return inspect2(V);
         case STRING:
           return `"${V}"`;
         case BIGINT:
@@ -26019,7 +26381,7 @@ var require_util3 = __commonJS({
           writable: true,
           enumerable: true,
           configurable: true,
-          value: function entries() {
+          value: function entries2() {
             webidl.brandCheck(this, brandCheck);
             return makeIterator(this, "key+value");
           }
@@ -26678,7 +27040,7 @@ var require_request = __commonJS({
     };
     var Request = class {
       constructor(origin2, {
-        path: path42,
+        path: path46,
         method,
         body,
         headers,
@@ -26695,11 +27057,11 @@ var require_request = __commonJS({
         maxRedirections,
         typeOfService
       }, handler) {
-        if (typeof path42 !== "string") {
+        if (typeof path46 !== "string") {
           throw new InvalidArgumentError("path must be a string");
-        } else if (path42[0] !== "/" && !(path42.startsWith("http://") || path42.startsWith("https://")) && method !== "CONNECT") {
+        } else if (path46[0] !== "/" && !(path46.startsWith("http://") || path46.startsWith("https://")) && method !== "CONNECT") {
           throw new InvalidArgumentError("path must be an absolute URL or start with a slash");
-        } else if (invalidPathRegex.test(path42)) {
+        } else if (invalidPathRegex.test(path46)) {
           throw new InvalidArgumentError("invalid request path");
         }
         if (typeof method !== "string") {
@@ -26779,7 +27141,7 @@ var require_request = __commonJS({
         this.completed = false;
         this.aborted = false;
         this.upgrade = upgrade || null;
-        this.path = query ? serializePathWithQuery(path42, query) : path42;
+        this.path = query ? serializePathWithQuery(path46, query) : path46;
         this.origin = origin2;
         this.protocol = getProtocolFromUrlString(origin2);
         this.idempotent = idempotent == null ? method === "HEAD" || method === "GET" || method === "QUERY" : idempotent;
@@ -31335,9 +31697,9 @@ Content-Type: ${value.type || "application/octet-stream"}\r
                   return fd;
                 }
                 case "application/x-www-form-urlencoded": {
-                  const entries = new URLSearchParams(value.toString());
+                  const entries2 = new URLSearchParams(value.toString());
                   const fd = new FormData();
-                  for (const [name, value2] of entries) {
+                  for (const [name, value2] of entries2) {
                     fd.append(name, value2);
                   }
                   return fd;
@@ -32336,7 +32698,7 @@ var require_client_h1 = __commonJS({
       }
     }
     function writeH1(client, request) {
-      const { method, path: path42, host, upgrade, blocking, reset: reset3 } = request;
+      const { method, path: path46, host, upgrade, blocking, reset: reset3 } = request;
       let { body, headers, contentLength } = request;
       const expectsPayload = method === "PUT" || method === "POST" || method === "PATCH" || method === "QUERY" || method === "PROPFIND" || method === "PROPPATCH";
       if (util.isFormDataLike(body)) {
@@ -32412,7 +32774,7 @@ var require_client_h1 = __commonJS({
         socket[kBlocking] = true;
       }
       setTypeOfService(socket, request);
-      let header = `${method} ${path42} HTTP/1.1\r
+      let header = `${method} ${path46} HTTP/1.1\r
 `;
       if (typeof host === "string") {
         header += `host: ${host}\r
@@ -33575,7 +33937,7 @@ var require_client_h2 = __commonJS({
       const headersTimeout = request.headersTimeout ?? client[kHeadersTimeout];
       const bodyTimeout = request.bodyTimeout ?? client[kBodyTimeout];
       const session = client[kHTTP2Session];
-      const { method, path: path42, host, upgrade, expectContinue, signal, protocol, headers: reqHeaders } = request;
+      const { method, path: path46, host, upgrade, expectContinue, signal, protocol, headers: reqHeaders } = request;
       if (upgrade != null && upgrade !== "websocket") {
         util.errorRequest(client, request, new InvalidArgumentError(`Custom upgrade "${upgrade}" not supported over HTTP/2`));
         return false;
@@ -33641,7 +34003,7 @@ var require_client_h2 = __commonJS({
           }
           headers[HTTP2_HEADER_METHOD] = "CONNECT";
           headers[HTTP2_HEADER_PROTOCOL] = "websocket";
-          headers[HTTP2_HEADER_PATH] = path42;
+          headers[HTTP2_HEADER_PATH] = path46;
           if (protocol === "ws:" || protocol === "wss:") {
             headers[HTTP2_HEADER_SCHEME] = protocol === "ws:" ? "http" : "https";
           } else {
@@ -33663,7 +34025,7 @@ var require_client_h2 = __commonJS({
         setupUpgradeStream(stream, state);
         return true;
       }
-      headers[HTTP2_HEADER_PATH] = path42;
+      headers[HTTP2_HEADER_PATH] = path46;
       headers[HTTP2_HEADER_SCHEME] = protocol === "http:" ? "http" : "https";
       const expectsPayload = method === "PUT" || method === "POST" || method === "PATCH" || method === "QUERY" || method === "PROPFIND" || method === "PROPPATCH";
       let body = state.body;
@@ -36617,10 +36979,10 @@ var require_proxy_agent = __commonJS({
         };
         const {
           origin: origin2,
-          path: path42 = "/",
+          path: path46 = "/",
           headers = {}
         } = opts;
-        opts.path = origin2 + path42;
+        opts.path = origin2 + path46;
         opts.headers = { ...this[kProxyHeaders], ...headers };
         if (!hasHostHeader(headers)) {
           opts.headers.host = new URL(origin2).host;
@@ -39034,11 +39396,11 @@ var require_mock_utils = __commonJS({
     }
     function buildHeadersFromArray(headers) {
       const clone3 = headers.slice();
-      const entries = [];
+      const entries2 = [];
       for (let index = 0; index < clone3.length; index += 2) {
-        entries.push([clone3[index], clone3[index + 1]]);
+        entries2.push([clone3[index], clone3[index + 1]]);
       }
-      return Object.fromEntries(entries);
+      return Object.fromEntries(entries2);
     }
     function matchHeaders(mockDispatch2, headers) {
       if (typeof mockDispatch2.headers === "function") {
@@ -39085,20 +39447,20 @@ var require_mock_utils = __commonJS({
       }
       return normalizedQp;
     }
-    function safeUrl(path42) {
-      if (typeof path42 !== "string") {
-        return path42;
+    function safeUrl(path46) {
+      if (typeof path46 !== "string") {
+        return path46;
       }
-      const pathSegments = path42.split("?", 3);
+      const pathSegments = path46.split("?", 3);
       if (pathSegments.length !== 2) {
-        return path42;
+        return path46;
       }
       const qp = new URLSearchParams(pathSegments.pop());
       qp.sort();
       return [...pathSegments, qp.toString()].join("?");
     }
-    function matchKey(mockDispatch2, { path: path42, method, body, headers }) {
-      const pathMatch = matchValue(mockDispatch2.path, path42);
+    function matchKey(mockDispatch2, { path: path46, method, body, headers }) {
+      const pathMatch = matchValue(mockDispatch2.path, path46);
       const methodMatch = matchValue(mockDispatch2.method, method);
       const bodyMatch = typeof mockDispatch2.body !== "undefined" ? matchValue(mockDispatch2.body, body) : true;
       const headersMatch = matchHeaders(mockDispatch2, headers);
@@ -39125,8 +39487,8 @@ var require_mock_utils = __commonJS({
       const basePath = key.query ? serializePathWithQuery(key.path, key.query) : key.path;
       const resolvedPath = typeof basePath === "string" ? safeUrl(basePath) : basePath;
       const resolvedPathWithoutTrailingSlash = removeTrailingSlash(resolvedPath);
-      let matchedMockDispatches = mockDispatches.filter(({ consumed }) => !consumed).filter(({ path: path42, ignoreTrailingSlash }) => {
-        return ignoreTrailingSlash ? matchValue(removeTrailingSlash(safeUrl(path42)), resolvedPathWithoutTrailingSlash) : matchValue(safeUrl(path42), resolvedPath);
+      let matchedMockDispatches = mockDispatches.filter(({ consumed }) => !consumed).filter(({ path: path46, ignoreTrailingSlash }) => {
+        return ignoreTrailingSlash ? matchValue(removeTrailingSlash(safeUrl(path46)), resolvedPathWithoutTrailingSlash) : matchValue(safeUrl(path46), resolvedPath);
       });
       if (matchedMockDispatches.length === 0) {
         throw new MockNotMatchedError(`Mock dispatch not matched for path '${resolvedPath}'`);
@@ -39165,22 +39527,22 @@ var require_mock_utils = __commonJS({
         mockDispatches.splice(index, 1);
       }
     }
-    function removeTrailingSlash(path42) {
-      if (typeof path42 !== "string") {
-        return path42;
+    function removeTrailingSlash(path46) {
+      if (typeof path46 !== "string") {
+        return path46;
       }
-      while (path42.endsWith("/")) {
-        path42 = path42.slice(0, -1);
+      while (path46.endsWith("/")) {
+        path46 = path46.slice(0, -1);
       }
-      if (path42.length === 0) {
-        path42 = "/";
+      if (path46.length === 0) {
+        path46 = "/";
       }
-      return path42;
+      return path46;
     }
     function buildKey(opts) {
-      const { path: path42, method, body, headers, query } = opts;
+      const { path: path46, method, body, headers, query } = opts;
       return {
-        path: path42,
+        path: path46,
         method,
         body,
         headers,
@@ -40049,10 +40411,10 @@ var require_pending_interceptors_formatter = __commonJS({
       }
       format(pendingInterceptors) {
         const withPrettyHeaders = pendingInterceptors.map(
-          ({ method, path: path42, data: { statusCode }, persist, times, timesInvoked, origin: origin2 }) => ({
+          ({ method, path: path46, data: { statusCode }, persist, times, timesInvoked, origin: origin2 }) => ({
             Method: method,
             Origin: origin2,
-            Path: path42,
+            Path: path46,
             "Status code": statusCode,
             Persistent: persist ? PERSISTENT : NOT_PERSISTENT,
             Invocations: timesInvoked,
@@ -40151,9 +40513,9 @@ var require_mock_agent = __commonJS({
           }
         }
         if (acceptNonStandardSearchParameters && dispatchOpts.path) {
-          const [path42, searchParams] = dispatchOpts.path.split("?");
+          const [path46, searchParams] = dispatchOpts.path.split("?");
           const normalizedSearchParams = normalizeSearchParams(searchParams, acceptNonStandardSearchParameters);
-          dispatchOpts.path = `${path42}?${normalizedSearchParams}`;
+          dispatchOpts.path = `${path46}?${normalizedSearchParams}`;
         }
         return this[kAgent].dispatch(dispatchOpts, handler);
       }
@@ -40571,12 +40933,12 @@ var require_snapshot_recorder = __commonJS({
        * @return {Promise<void>} - Resolves when snapshots are loaded
        */
       async loadSnapshots(filePath) {
-        const path42 = filePath || this.#snapshotPath;
-        if (!path42) {
+        const path46 = filePath || this.#snapshotPath;
+        if (!path46) {
           throw new InvalidArgumentError("Snapshot path is required");
         }
         try {
-          const data2 = await readFile(resolve(path42), "utf8");
+          const data2 = await readFile(resolve(path46), "utf8");
           const parsed = JSON.parse(data2);
           if (Array.isArray(parsed)) {
             this.#snapshots.clear();
@@ -40590,7 +40952,7 @@ var require_snapshot_recorder = __commonJS({
           if (error.code === "ENOENT") {
             this.#snapshots.clear();
           } else {
-            throw new UndiciError(`Failed to load snapshots from ${path42}`, { cause: error });
+            throw new UndiciError(`Failed to load snapshots from ${path46}`, { cause: error });
           }
         }
       }
@@ -40601,11 +40963,11 @@ var require_snapshot_recorder = __commonJS({
        * @returns {Promise<void>} - Resolves when snapshots are saved
        */
       async saveSnapshots(filePath) {
-        const path42 = filePath || this.#snapshotPath;
-        if (!path42) {
+        const path46 = filePath || this.#snapshotPath;
+        if (!path46) {
           throw new InvalidArgumentError("Snapshot path is required");
         }
-        const resolvedPath = resolve(path42);
+        const resolvedPath = resolve(path46);
         await mkdir(dirname(resolvedPath), { recursive: true });
         const data2 = Array.from(this.#snapshots.entries()).map(([hash, snapshot]) => ({
           hash,
@@ -41267,15 +41629,15 @@ var require_redirect_handler = __commonJS({
         this.history[kRedirectCacheControl].push(headers["cache-control"]);
         const baseUrl = requestOrigin ? new URL(this.opts.path, requestOrigin) : void 0;
         const { origin: origin2, pathname, search } = util.parseURL(new URL(this.location, baseUrl));
-        const path42 = search ? `${pathname}${search}` : pathname;
-        const redirectUrlString = `${origin2}${path42}`;
+        const path46 = search ? `${pathname}${search}` : pathname;
+        const redirectUrlString = `${origin2}${path46}`;
         for (const historyUrl of this.history) {
           if (historyUrl.toString() === redirectUrlString) {
             throw new InvalidArgumentError(`Redirect loop detected. Cannot redirect to ${origin2}. This typically happens when using a Client or Pool with cross-origin redirects. Use an Agent for cross-origin redirects.`);
           }
         }
         this.opts.headers = cleanRequestHeaders(this.opts.headers, removeContentHeaders, requestOrigin !== origin2, this.stripHeadersOnRedirect, this.stripHeadersOnCrossOriginRedirect);
-        this.opts.path = path42;
+        this.opts.path = path46;
         this.opts.origin = origin2;
         this.opts[kRequestOrigin] = origin2;
         this.opts.query = null;
@@ -41338,8 +41700,8 @@ var require_redirect_handler = __commonJS({
           }
         }
       } else if (headers && typeof headers === "object") {
-        const entries = util.hasSafeIterator(headers) ? headers : Object.entries(headers);
-        for (const [key, value] of entries) {
+        const entries2 = util.hasSafeIterator(headers) ? headers : Object.entries(headers);
+        for (const [key, value] of entries2) {
           if (!shouldRemoveHeader(key, removeContent, unknownOrigin, stripHeaders, stripHeadersOnCrossOrigin)) {
             ret.push(key, value);
           }
@@ -43226,10 +43588,10 @@ var require_cache_handler = __commonJS({
       }
       return locationUrl.pathname + locationUrl.search;
     }
-    function deleteCachedUri(store, cacheKey, path42) {
+    function deleteCachedUri(store, cacheKey, path46) {
       deleteCachedValue(store, {
         ...cacheKey,
-        path: path42
+        path: path46
       });
       for (let i2 = 0; i2 < util.safeHTTPMethods.length; i2++) {
         const method = util.safeHTTPMethods[i2];
@@ -43237,7 +43599,7 @@ var require_cache_handler = __commonJS({
           deleteCachedValue(store, {
             ...cacheKey,
             method,
-            path: path42
+            path: path46
           });
         }
       }
@@ -43248,9 +43610,9 @@ var require_cache_handler = __commonJS({
       }
       const values = Array.isArray(headerValue) ? headerValue : [headerValue];
       for (let i2 = 0; i2 < values.length; i2++) {
-        const path42 = getSameOriginPath(cacheKey, values[i2]);
-        if (path42 !== void 0) {
-          deleteCachedUri(store, cacheKey, path42);
+        const path46 = getSameOriginPath(cacheKey, values[i2]);
+        if (path46 !== void 0) {
+          deleteCachedUri(store, cacheKey, path46);
         }
       }
     }
@@ -43817,11 +44179,11 @@ var require_memory_cache_store = __commonJS({
         assertCacheKey(key);
         const topLevelKey = `${key.origin}:${key.path}`;
         const now = Date.now();
-        const entries = this.#entries.get(topLevelKey);
-        const entry = entries ? findEntry(key, entries, now) : null;
+        const entries2 = this.#entries.get(topLevelKey);
+        const entry = entries2 ? findEntry(key, entries2, now) : null;
         if (entry != null) {
           this.#entries.delete(topLevelKey);
-          this.#entries.set(topLevelKey, entries);
+          this.#entries.set(topLevelKey, entries2);
         }
         return entry == null ? void 0 : {
           statusMessage: entry.statusMessage,
@@ -43861,20 +44223,20 @@ var require_memory_cache_store = __commonJS({
             callback(null);
           },
           final(callback) {
-            let entries = store.#entries.get(topLevelKey);
-            if (entries) {
+            let entries2 = store.#entries.get(topLevelKey);
+            if (entries2) {
               store.#entries.delete(topLevelKey);
             } else {
-              entries = [];
+              entries2 = [];
             }
-            store.#entries.set(topLevelKey, entries);
-            const previousEntry = findEntry(key, entries, -Infinity);
+            store.#entries.set(topLevelKey, entries2);
+            const previousEntry = findEntry(key, entries2, -Infinity);
             if (previousEntry) {
-              const index = entries.indexOf(previousEntry);
-              entries.splice(index, 1, entry);
+              const index = entries2.indexOf(previousEntry);
+              entries2.splice(index, 1, entry);
               store.#size -= previousEntry.size;
             } else {
-              entries.push(entry);
+              entries2.push(entry);
               store.#count += 1;
             }
             store.#size += entry.size;
@@ -43900,18 +44262,18 @@ var require_memory_cache_store = __commonJS({
       #evict(keep) {
         const targetSize = this.#maxSize / 2;
         const targetCount = this.#maxCount / 2;
-        for (const [key, entries] of this.#entries) {
-          for (let i2 = 0; i2 < entries.length && (this.#size > targetSize || this.#count > targetCount); ) {
-            const entry = entries[i2];
+        for (const [key, entries2] of this.#entries) {
+          for (let i2 = 0; i2 < entries2.length && (this.#size > targetSize || this.#count > targetCount); ) {
+            const entry = entries2[i2];
             if (entry === keep) {
               i2++;
               continue;
             }
-            entries.splice(i2, 1);
+            entries2.splice(i2, 1);
             this.#size -= entry.size;
             this.#count -= 1;
           }
-          if (entries.length === 0) {
+          if (entries2.length === 0) {
             this.#entries.delete(key);
           }
           if (this.#size <= targetSize && this.#count <= targetCount) {
@@ -43920,11 +44282,11 @@ var require_memory_cache_store = __commonJS({
         }
         if (this.#size > this.#maxSize || this.#count > this.#maxCount) {
           const topLevelKey = `${keep.origin}:${keep.path}`;
-          const entries = this.#entries.get(topLevelKey);
-          entries.splice(entries.indexOf(keep), 1);
+          const entries2 = this.#entries.get(topLevelKey);
+          entries2.splice(entries2.indexOf(keep), 1);
           this.#size -= keep.size;
           this.#count -= 1;
-          if (entries.length === 0) {
+          if (entries2.length === 0) {
             this.#entries.delete(topLevelKey);
           }
         }
@@ -43944,9 +44306,9 @@ var require_memory_cache_store = __commonJS({
         this.#entries.delete(topLevelKey);
       }
     };
-    function findEntry(key, entries, now) {
-      for (let i2 = 0; i2 < entries.length; i2++) {
-        const entry = entries[i2];
+    function findEntry(key, entries2, now) {
+      for (let i2 = 0; i2 < entries2.length; i2++) {
+        const entry = entries2[i2];
         if (entry.deleteAt > now && entry.method === key.method && varyMatches(key, entry)) {
           return entry;
         }
@@ -45875,17 +46237,17 @@ var require_sqlite_cache_store = __commonJS({
           if (now >= value.deleteAt && !canBeExpired) {
             continue;
           }
-          let matches = true;
+          let matches2 = true;
           if (value.vary) {
             const vary = JSON.parse(value.vary);
             for (const header in vary) {
               if (!headerValueEquals(headers[header], vary[header])) {
-                matches = false;
+                matches2 = false;
                 break;
               }
             }
           }
-          if (matches) {
+          if (matches2) {
             return value;
           }
         }
@@ -48687,13 +49049,13 @@ var require_fetch = __commonJS({
       function dispatch({ body }) {
         const url = requestCurrentURL(request);
         const agent = fetchParams.controller.dispatcher;
-        const path42 = url.pathname + url.search;
+        const path46 = url.pathname + url.search;
         const hasTrailingQuestionMark = url.search.length === 0 && url.href[url.href.length - url.hash.length - 1] === "?";
         return dispatchWithProtocolPreference(body);
         function dispatchWithProtocolPreference(body2, allowH2) {
           return new Promise((resolve, reject) => agent.dispatch(
             {
-              path: hasTrailingQuestionMark ? `${path42}?` : path42,
+              path: hasTrailingQuestionMark ? `${path46}?` : path46,
               origin: url.origin,
               method: request.method,
               body: agent.isMockActive ? request.body && (request.body.source || request.body.stream) : body2,
@@ -49627,9 +49989,9 @@ var require_util5 = __commonJS({
         }
       }
     }
-    function validateCookiePath(path42) {
-      for (let i2 = 0; i2 < path42.length; ++i2) {
-        const code2 = path42.charCodeAt(i2);
+    function validateCookiePath(path46) {
+      for (let i2 = 0; i2 < path46.length; ++i2) {
+        const code2 = path46.charCodeAt(i2);
         if (code2 < 32 || // exclude CTLs (0-31)
         code2 > 126 || // exclude non-ascii and DEL
         code2 === 59) {
@@ -50506,8 +50868,8 @@ var require_util6 = __commonJS({
           return false;
         }
       }
-      const num7 = Number.parseInt(value, 10);
-      return num7 >= 8 && num7 <= 15;
+      const num8 = Number.parseInt(value, 10);
+      return num8 >= 8 && num8 <= 15;
     }
     function getURLRecord(url, baseURL) {
       let urlRecord;
@@ -53158,11 +53520,11 @@ var require_undici = __commonJS({
           if (typeof opts.path !== "string") {
             throw new InvalidArgumentError("invalid opts.path");
           }
-          let path42 = opts.path;
+          let path46 = opts.path;
           if (!opts.path.startsWith("/")) {
-            path42 = `/${path42}`;
+            path46 = `/${path46}`;
           }
-          url = new URL(util.parseOrigin(url).origin + path42);
+          url = new URL(util.parseOrigin(url).origin + path46);
         } else {
           if (!opts) {
             opts = typeof url === "object" ? url : {};
@@ -56011,7 +56373,7 @@ function normalizeDump(input, opts, report3, dir) {
     composeChildren(root, root, report3);
     walkNodes(root, (node) => computeMaskSets(node));
   }
-  const motion = collectMotion(plan, nodeReplies, dumpNodes);
+  const motion2 = collectMotion(plan, nodeReplies, dumpNodes);
   const version2 = plan.version ?? `sha:${sha256Hex(replies.map((r) => JSON.stringify(r.value)).join("\n")).slice(0, 16)}`;
   const scene = {
     aebScene: 1,
@@ -56023,7 +56385,7 @@ function normalizeDump(input, opts, report3, dir) {
     nodes: roots,
     images
   };
-  if (motion) scene.motion = motion;
+  if (motion2) scene.motion = motion2;
   const svgs = {};
   for (const r of svgReplies) for (const s of r.value.svgs) if (typeof s.svg === "string" && isNodeId(s.id)) svgs[s.id] = s.svg;
   if (Object.keys(svgs).length) scene.svgs = svgs;
@@ -56138,8 +56500,8 @@ function vectorPathsOf(n) {
   const parked = n.unknown?.["vectorPathsNone"];
   if (!Array.isArray(parked) || parked.length === 0) return list5;
   const out2 = [...list5 ?? []];
-  const entries = parked.filter((e) => isRecord3(e) && typeof e["data"] === "string").map((e) => ({ index: typeof e.index === "number" && Number.isInteger(e.index) && e.index >= 0 ? e.index : Number.MAX_SAFE_INTEGER, g: { path: e.data, windingRule: "NONE" } })).sort((a, b) => a.index - b.index);
-  for (const e of entries) out2.splice(Math.min(e.index, out2.length), 0, e.g);
+  const entries2 = parked.filter((e) => isRecord3(e) && typeof e["data"] === "string").map((e) => ({ index: typeof e.index === "number" && Number.isInteger(e.index) && e.index >= 0 ? e.index : Number.MAX_SAFE_INTEGER, g: { path: e.data, windingRule: "NONE" } })).sort((a, b) => a.index - b.index);
+  for (const e of entries2) out2.splice(Math.min(e.index, out2.length), 0, e.g);
   return out2.length > 0 ? out2 : list5;
 }
 function translatePaint(p) {
@@ -56174,10 +56536,10 @@ function lineHeight(lh, size) {
   if (unit === "PERCENT" && value !== void 0) return { lineHeightPx: value / 100 * size, lineHeightPercentFontSize: value, lineHeightUnit: "FONT_SIZE_%" };
   return { lineHeightUnit: "INTRINSIC_%" };
 }
-function letterSpacing(ls, size) {
-  if (!isRecord3(ls)) return {};
-  const value = num2(ls["value"]) ?? 0;
-  if (ls["unit"] === "PERCENT") return { letterSpacing: value / 100 * size, letterSpacingUnit: "PERCENT" };
+function letterSpacing(ls2, size) {
+  if (!isRecord3(ls2)) return {};
+  const value = num2(ls2["value"]) ?? 0;
+  if (ls2["unit"] === "PERCENT") return { letterSpacing: value / 100 * size, letterSpacingUnit: "PERCENT" };
   return { letterSpacing: value, letterSpacingUnit: "PIXELS" };
 }
 function segmentStyle(seg, base2) {
@@ -56307,11 +56669,11 @@ function translateDumpNode(n, imgDir, report3) {
   else if (sides.every((s) => s !== void 0) && new Set(sides).size > 1) {
     node.individualStrokeWeights = { top: sides[0], right: sides[1], bottom: sides[2], left: sides[3] };
   }
-  const radii = [num2(n.topLeftRadius), num2(n.topRightRadius), num2(n.bottomRightRadius), num2(n.bottomLeftRadius)];
+  const radii2 = [num2(n.topLeftRadius), num2(n.topRightRadius), num2(n.bottomRightRadius), num2(n.bottomLeftRadius)];
   if (Array.isArray(n.rectangleCornerRadii)) node.rectangleCornerRadii = n.rectangleCornerRadii;
-  else if (radii.every((r) => r !== void 0) && new Set(radii).size > 1) node.rectangleCornerRadii = radii;
+  else if (radii2.every((r) => r !== void 0) && new Set(radii2).size > 1) node.rectangleCornerRadii = radii2;
   if (num2(n.cornerRadius) !== void 0) node.cornerRadius = n.cornerRadius;
-  else if (radii.every((r) => r !== void 0) && new Set(radii).size === 1) node.cornerRadius = radii[0];
+  else if (radii2.every((r) => r !== void 0) && new Set(radii2).size === 1) node.cornerRadius = radii2[0];
   if (num2(n.cornerSmoothing) !== void 0) node.cornerSmoothing = n.cornerSmoothing;
   if (n.arcData) node.arcData = n.arcData;
   if (num2(n.pointCount) !== void 0) node.aebPointCount = n.pointCount;
@@ -56930,7 +57292,7 @@ function REVERSE_PATH(commands, preserveSubpathOrder = true) {
 function reverseSubpath(commands) {
   const isExplicitlyClosed = commands[commands.length - 1]?.type === SVGPathData.CLOSE_PATH;
   const startPointIndex = isExplicitlyClosed ? commands.length - 2 : commands.length - 1;
-  const reversed = [
+  const reversed2 = [
     {
       type: SVGPathData.MOVE_TO,
       relative: false,
@@ -56946,14 +57308,14 @@ function reverseSubpath(commands) {
     }
     switch (curCmd.type) {
       case SVGPathData.HORIZ_LINE_TO:
-        reversed.push({
+        reversed2.push({
           type: SVGPathData.HORIZ_LINE_TO,
           relative: false,
           x: prevPoint.x
         });
         break;
       case SVGPathData.VERT_LINE_TO:
-        reversed.push({
+        reversed2.push({
           type: SVGPathData.VERT_LINE_TO,
           relative: false,
           y: prevPoint.y
@@ -56961,7 +57323,7 @@ function reverseSubpath(commands) {
         break;
       case SVGPathData.LINE_TO:
       case SVGPathData.MOVE_TO:
-        reversed.push({
+        reversed2.push({
           type: SVGPathData.LINE_TO,
           relative: false,
           x: prevPoint.x,
@@ -56969,7 +57331,7 @@ function reverseSubpath(commands) {
         });
         break;
       case SVGPathData.CURVE_TO:
-        reversed.push({
+        reversed2.push({
           type: SVGPathData.CURVE_TO,
           relative: false,
           x: prevPoint.x,
@@ -56991,9 +57353,9 @@ function reverseSubpath(commands) {
     }
   }
   if (isExplicitlyClosed) {
-    reversed.push({ type: SVGPathData.CLOSE_PATH });
+    reversed2.push({ type: SVGPathData.CLOSE_PATH });
   }
-  return reversed;
+  return reversed2;
 }
 var init_reverse_path = __esm({
   "node_modules/svg-pathdata/dist/transformers/reverse_path.js"() {
@@ -57883,10 +58245,10 @@ var init_SVGPathData = __esm({
       static encode(commands) {
         return encodeSVGPath(commands);
       }
-      static parse(path42) {
+      static parse(path46) {
         const parser = new SVGPathDataParser();
         const commands = [];
-        parser.parse(path42, commands);
+        parser.parse(path46, commands);
         parser.finish(commands);
         return commands;
       }
@@ -57956,20 +58318,20 @@ function parsePath(d) {
       st.start = st.pen;
       current2();
     } else if (c.type === SVGPathData.LINE_TO) {
-      const path42 = current2();
+      const path46 = current2();
       st.pen = [c.x, c.y];
-      path42.v.push(st.pen);
-      path42.i.push([0, 0]);
-      path42.o.push([0, 0]);
+      path46.v.push(st.pen);
+      path46.i.push([0, 0]);
+      path46.o.push([0, 0]);
     } else if (c.type === SVGPathData.CURVE_TO) {
-      const path42 = current2();
-      const last = path42.v.length - 1;
-      const p0 = path42.v[last];
-      path42.o[last] = [c.x1 - p0[0], c.y1 - p0[1]];
+      const path46 = current2();
+      const last = path46.v.length - 1;
+      const p0 = path46.v[last];
+      path46.o[last] = [c.x1 - p0[0], c.y1 - p0[1]];
       st.pen = [c.x, c.y];
-      path42.v.push(st.pen);
-      path42.i.push([c.x2 - c.x, c.y2 - c.y]);
-      path42.o.push([0, 0]);
+      path46.v.push(st.pen);
+      path46.i.push([c.x2 - c.x, c.y2 - c.y]);
+      path46.o.push([0, 0]);
     } else if (c.type === SVGPathData.CLOSE_PATH) {
       if (st.cur !== null) {
         st.cur.closed = true;
@@ -57984,33 +58346,33 @@ function parsePath(d) {
   flush();
   return out2;
 }
-function foldClosingVertex(path42) {
-  const n = path42.v.length;
+function foldClosingVertex(path46) {
+  const n = path46.v.length;
   if (n < 3) return;
-  const a = path42.v[0];
-  const b = path42.v[n - 1];
+  const a = path46.v[0];
+  const b = path46.v[n - 1];
   if (Math.abs(a[0] - b[0]) > EPS || Math.abs(a[1] - b[1]) > EPS) return;
-  path42.i[0] = path42.i[n - 1];
-  path42.v.pop();
-  path42.i.pop();
-  path42.o.pop();
+  path46.i[0] = path46.i[n - 1];
+  path46.v.pop();
+  path46.i.pop();
+  path46.o.pop();
 }
-function transformPath2(path42, m) {
+function transformPath2(path46, m) {
   const lin2 = (p) => [m[0][0] * p[0] + m[0][1] * p[1], m[1][0] * p[0] + m[1][1] * p[1]];
   return {
-    closed: path42.closed,
-    v: path42.v.map((p) => [m[0][0] * p[0] + m[0][1] * p[1] + m[0][2], m[1][0] * p[0] + m[1][1] * p[1] + m[1][2]]),
-    i: path42.i.map(lin2),
-    o: path42.o.map(lin2)
+    closed: path46.closed,
+    v: path46.v.map((p) => [m[0][0] * p[0] + m[0][1] * p[1] + m[0][2], m[1][0] * p[0] + m[1][1] * p[1] + m[1][2]]),
+    i: path46.i.map(lin2),
+    o: path46.o.map(lin2)
   };
 }
-function cleanPath(path42) {
+function cleanPath(path46) {
   const r = (x) => {
     const v = Math.round(x * 1e6) / 1e6;
     return Object.is(v, -0) ? 0 : v;
   };
   const rv = (p) => [r(p[0]), r(p[1])];
-  return { closed: path42.closed, v: path42.v.map(rv), i: path42.i.map(rv), o: path42.o.map(rv) };
+  return { closed: path46.closed, v: path46.v.map(rv), i: path46.i.map(rv), o: path46.o.map(rv) };
 }
 function rectPath2(x, y, w2, h) {
   return {
@@ -58041,22 +58403,22 @@ function cubicAt(p0, p1, p2, p3, t) {
   const d = t * t * t;
   return [a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0], a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1]];
 }
-function flatten2(path42, steps = 16) {
-  const n = path42.v.length;
+function flatten2(path46, steps = 16) {
+  const n = path46.v.length;
   const pts = [];
-  const segs = path42.closed ? n : n - 1;
+  const segs = path46.closed ? n : n - 1;
   for (let k = 0; k < segs; k++) {
-    const p0 = path42.v[k];
-    const p3 = path42.v[(k + 1) % n];
-    const o = path42.o[k];
-    const ii = path42.i[(k + 1) % n];
+    const p0 = path46.v[k];
+    const p3 = path46.v[(k + 1) % n];
+    const o = path46.o[k];
+    const ii = path46.i[(k + 1) % n];
     pts.push(p0);
     if (o[0] === 0 && o[1] === 0 && ii[0] === 0 && ii[1] === 0) continue;
     const p1 = [p0[0] + o[0], p0[1] + o[1]];
     const p2 = [p3[0] + ii[0], p3[1] + ii[1]];
     for (let s = 1; s < steps; s++) pts.push(cubicAt(p0, p1, p2, p3, s / steps));
   }
-  if (!path42.closed && n > 0) pts.push(path42.v[n - 1]);
+  if (!path46.closed && n > 0) pts.push(path46.v[n - 1]);
   return pts;
 }
 function signedArea3(poly) {
@@ -58278,8 +58640,8 @@ function origin(ctx, node, extra = {}) {
   f.opacity = typeof node.opacity === "number" ? node.opacity : 1;
   if (node.strokeAlign === "INSIDE" || node.strokeAlign === "OUTSIDE" || node.strokeAlign === "CENTER") f.strokeAlign = node.strokeAlign;
   if (typeof node.cornerSmoothing === "number") f.cornerSmoothing = Math.round(node.cornerSmoothing * 1e4) / 1e4;
-  const radii = cornerRadii(node);
-  if (radii && radii.some((r) => r > 0)) f.cornerRadii = radii;
+  const radii2 = cornerRadii(node);
+  if (radii2 && radii2.some((r) => r > 0)) f.cornerRadii = radii2;
   if (typeof node.layoutMode === "string") f.layoutMode = node.layoutMode;
   if (node.isMask === true) f.isMask = true;
   if (node.maskType === "ALPHA" || node.maskType === "VECTOR" || node.maskType === "LUMINANCE") f.maskType = node.maskType;
@@ -58373,8 +58735,8 @@ var init_import_ctx = __esm({
 });
 
 // src/figma/stroke.ts
-function maskFrom(layerId, k, name, path42, mode, inverted) {
-  return { id: `${layerId}#mask${k}`, name, mode, inverted, path: { k: path42 }, opacity: { k: 100 }, feather: { k: [0, 0] }, expansion: { k: 0 }, derivedFrom: "fillGeometry" };
+function maskFrom(layerId, k, name, path46, mode, inverted) {
+  return { id: `${layerId}#mask${k}`, name, mode, inverted, path: { k: path46 }, opacity: { k: 100 }, feather: { k: [0, 0] }, expansion: { k: 0 }, derivedFrom: "fillGeometry" };
 }
 function insideMasks2(layerId, paths, fillRule, prefix) {
   if (paths.length === 0) return null;
@@ -58886,11 +59248,11 @@ function round62(v) {
 }
 function buildKeys(raw, toIr, fps, compEnd, map, field, report3, at2) {
   const out2 = { keys: [] };
-  let rounded = 0;
+  let rounded2 = 0;
   const frames2 = raw.map((k) => {
     const f = k.t * fps;
     const r = Math.round(f);
-    if (Math.abs(f - r) > 0.25) rounded++;
+    if (Math.abs(f - r) > 0.25) rounded2++;
     return r;
   });
   const keys = [];
@@ -58899,7 +59261,7 @@ function buildKeys(raw, toIr, fps, compEnd, map, field, report3, at2) {
     const v = toIr(raw[i2].value).map(round62);
     if (keys.length > 0 && keys[keys.length - 1].t >= t) {
       keys.pop();
-      rounded++;
+      rounded2++;
     }
     keys.push({ t, v });
   }
@@ -58972,7 +59334,7 @@ function buildKeys(raw, toIr, fps, compEnd, map, field, report3, at2) {
     if (k.easeIn === void 0) delete k.easeIn;
     out2.keys.push(k);
   }
-  if (rounded > 0) report3.push(item5("info", "TIME_ROUNDED", `${field}: ${rounded} keyframe time(s) moved more than a quarter frame to land on a frame at ${fps} fps`, at2, { rounded }, "import"));
+  if (rounded2 > 0) report3.push(item5("info", "TIME_ROUNDED", `${field}: ${rounded2} keyframe time(s) moved more than a quarter frame to land on a frame at ${fps} fps`, at2, { rounded: rounded2 }, "import"));
   return out2;
 }
 function scalarKeys(b, d) {
@@ -58990,11 +59352,11 @@ function animated(keys, b) {
   if (b.authored) a.authored = b.authored;
   return a;
 }
-function importMotion(motion, docIn, map = DEFAULT_MOTION_MAP) {
+function importMotion(motion2, docIn, map = DEFAULT_MOTION_MAP) {
   const doc = structuredClone(docIn);
   const report3 = doc.report;
   const s = doc.meta.pixelScale;
-  for (const tl of motion.timelines ?? []) {
+  for (const tl of motion2.timelines ?? []) {
     const comp = doc.comps.find((c) => c.id === `fig:${tl.id}`);
     if (!comp || !(tl.duration > 0)) continue;
     const frames2 = Math.max(1, Math.round(tl.duration * comp.fps));
@@ -59003,7 +59365,7 @@ function importMotion(motion, docIn, map = DEFAULT_MOTION_MAP) {
     for (const l of comp.layers) l.outPoint = frames2;
     report3.push(item5("info", "MOTION_TIMELINE", `comp "${comp.name}": Figma Motion timeline ${tl.duration} s sets the duration to ${frames2} frames`, comp.id, { timeline: tl.id }, "import"));
   }
-  for (const track of motion.tracks ?? []) {
+  for (const track of motion2.tracks ?? []) {
     const at2 = `fig:${track.nodeId}`;
     const reject = (field, why) => {
       report3.push(item5("warn", "MOTION_IMPORT_REJECTED", `node ${track.nodeId}: ${field} not imported (${why})`, at2, { field }, "import"));
@@ -59405,12 +59767,12 @@ function nodeGeometry(ctx, node, layerId, G2, L, opts = {}) {
     return out2;
   };
   if (type === "RECTANGLE" || type === "FRAME" || type === "COMPONENT" || type === "INSTANCE" || type === "COMPONENT_SET" || type === "SECTION") {
-    const radii = cornerRadii(node) ?? [0, 0, 0, 0];
+    const radii2 = cornerRadii(node) ?? [0, 0, 0, 0];
     const smoothing = typeof node.cornerSmoothing === "number" ? Math.round(node.cornerSmoothing * 1e4) / 1e4 : 0;
-    const equal = radii.every((r) => Math.abs(r - radii[0]) < 1e-9);
-    const regionFigma = fill2.paths.length > 0 ? fill2.paths : [dedupe(squirclePath(w2, h, radii, smoothing))].map((p) => ({ closed: true, v: p.v, i: p.i, o: p.o }));
+    const equal = radii2.every((r) => Math.abs(r - radii2[0]) < 1e-9);
+    const regionFigma = fill2.paths.length > 0 ? fill2.paths : [dedupe(squirclePath(w2, h, radii2, smoothing))].map((p) => ({ closed: true, v: p.v, i: p.i, o: p.o }));
     if (parametric && equal && smoothing === 0) {
-      const r = radii[0];
+      const r = radii2[0];
       const item11 = {
         kind: "rect",
         id: `${layerId}#rect`,
@@ -59422,7 +59784,7 @@ function nodeGeometry(ctx, node, layerId, G2, L, opts = {}) {
         direction: 1,
         cornerRadii: [round6(r * s), round6(r * s), round6(r * s), round6(r * s)]
       };
-      const region = radii[0] === 0 ? [rectPath2(0, 0, w2, h)] : regionFigma;
+      const region = radii2[0] === 0 ? [rectPath2(0, 0, w2, h)] : regionFigma;
       const geo3 = finish2(region, [item11]);
       geo3.closed = true;
       return geo3;
@@ -59435,13 +59797,13 @@ function nodeGeometry(ctx, node, layerId, G2, L, opts = {}) {
     const paths2 = regionFigma;
     const geo2 = finish2(paths2);
     if (geo2.items.length === 1 && geo2.items[0]?.kind === "path") {
-      geo2.items[0].squircle = { size: [round6(w2 * s), round6(h * s)], cornerRadii: radii.map((r) => round6(r * s)), smoothing };
+      geo2.items[0].squircle = { size: [round6(w2 * s), round6(h * s)], cornerRadii: radii2.map((r) => round6(r * s)), smoothing };
     }
-    if (radii.some((r) => r > 0)) {
-      report2(ctx, "info", "SQUIRCLE_BAKED", `node ${node.id} "${node.name}": ${smoothing > 0 ? `corner smoothing ${smoothing}` : "unequal corner radii"} baked from fillGeometry as a path with a squircle block`, layerId, { radii, smoothing });
+    if (radii2.some((r) => r > 0)) {
+      report2(ctx, "info", "SQUIRCLE_BAKED", `node ${node.id} "${node.name}": ${smoothing > 0 ? `corner smoothing ${smoothing}` : "unequal corner radii"} baked from fillGeometry as a path with a squircle block`, layerId, { radii: radii2, smoothing });
       if (!equal && smoothing > 0) report2(ctx, "info", "SQUIRCLE_RULE_UNVERIFIED", `node ${node.id}: unequal radii with smoothing; the per-corner budget rule is unverified until probe F-SQ1`, layerId);
       if (fill2.paths.length > 0) {
-        const port = dedupe(squirclePath(w2, h, radii, smoothing));
+        const port = dedupe(squirclePath(w2, h, radii2, smoothing));
         const d = vertexDistance(fill2.paths.flatMap((p) => p.v), port.v);
         if (d > 1e-3) report2(ctx, "warn", "SQUIRCLE_MISMATCH", `node ${node.id} "${node.name}": shared.squirclePath differs from fillGeometry by ${d.toFixed(4)} px`, layerId, { maxVertexDistance: d });
       }
@@ -59887,12 +60249,12 @@ function textLayer(ctx, cc, node, o) {
   let widen = 0;
   if (!point && ctx.deps.predictLines && base2.resolved && w2 > 0 && place2.lines > 0) {
     try {
-      const ls = typeof style.letterSpacing === "number" ? style.letterSpacing : 0;
-      const predicted = ctx.deps.predictLines(built.text.replace(/\r/g, "\n").replace(/\n$/, ""), base2.resolved, size, { width: w2, letterSpacing: ls });
+      const ls2 = typeof style.letterSpacing === "number" ? style.letterSpacing : 0;
+      const predicted = ctx.deps.predictLines(built.text.replace(/\r/g, "\n").replace(/\n$/, ""), base2.resolved, size, { width: w2, letterSpacing: ls2 });
       const n = predicted.lines.length;
       if (n > place2.lines && !ctx.opts.noBoxSafety) {
         for (let dw = WIDEN_STEP_PX; dw <= WIDEN_MAX_PX + 1e-9; dw += WIDEN_STEP_PX) {
-          const m = ctx.deps.predictLines(built.text.replace(/\r/g, "\n").replace(/\n$/, ""), base2.resolved, size, { width: w2 + dw, letterSpacing: ls }).lines.length;
+          const m = ctx.deps.predictLines(built.text.replace(/\r/g, "\n").replace(/\n$/, ""), base2.resolved, size, { width: w2 + dw, letterSpacing: ls2 }).lines.length;
           if (m === place2.lines) {
             widen = round6(dw + WIDEN_STEP_PX);
             break;
@@ -60229,15 +60591,15 @@ function buildComp(ctx, top, isMain) {
   const h = top.size?.y ?? top.absoluteBoundingBox?.height ?? 0;
   const folderId = `folder:${top.id}`;
   ctx.folders.push({ id: folderId, name: sanitizeFolder(top.name) });
-  const sub = (n2) => {
+  const sub2 = (n2) => {
     const id = `${folderId}/${n2}`;
     ctx.folders.push({ id, name: n2, parent: folderId });
     return id;
   };
-  sub("Precomps");
-  const footageFolder = sub("Footage");
-  const solidsFolder = sub("Solids");
-  const referenceFolder = sub("Reference");
+  sub2("Precomps");
+  const footageFolder = sub2("Footage");
+  const solidsFolder2 = sub2("Solids");
+  const referenceFolder = sub2("Reference");
   const fills = visiblePaints(top.fills);
   const solid = [...fills].reverse().find((p) => p.type === "SOLID");
   const n = ctx.compNames.get(top.name) ?? 0;
@@ -60260,7 +60622,7 @@ function buildComp(ctx, top, isMain) {
   if (Math.abs(w2 * s - Math.round(w2 * s)) > 1e-6 || Math.abs(h * s - Math.round(h * s)) > 1e-6) {
     report2(ctx, "info", "COMP_SIZE_ROUNDED", `frame ${top.id} "${top.name}": ${w2}x${h} at scale ${s} rounded to ${comp.width}x${comp.height} whole pixels`, comp.id);
   }
-  const cc = { comp, folder: folderId, footageFolder, solidsFolder, names: /* @__PURE__ */ new Map() };
+  const cc = { comp, folder: folderId, footageFolder, solidsFolder: solidsFolder2, names: /* @__PURE__ */ new Map() };
   ctx.comps.push(comp);
   const topVisible = top.visible !== false;
   const layers = [];
@@ -60975,6 +61337,134 @@ var init_figma = __esm({
     init_ids2();
     init_gradient_handles();
     init_geometry2();
+  }
+});
+
+// src/render/motion-rects.ts
+function activeAt(layer2, frame) {
+  return frame >= layer2.inPoint && frame < layer2.outPoint;
+}
+function nestedFrame(layer2, frame, fps) {
+  if (layer2.timeRemap) return sampleTrack(layer2.timeRemap, frame, fps);
+  const stretch = layer2.stretch !== void 0 && layer2.stretch > 0 ? layer2.stretch / 100 : 1;
+  return (frame - layer2.startTime) / stretch;
+}
+function documentAt(layer2, frame) {
+  const d = layer2.doc;
+  if ("k" in d) return d.k;
+  let cur = d.keys[0]?.v;
+  for (const k of d.keys) if (k.t <= frame) cur = k.v;
+  return cur;
+}
+function selectionAt(a, frame, fps) {
+  const sel = a.selectors[0];
+  if (!sel) return 1;
+  const start = sampleTrack(sel.start, frame, fps);
+  const end = sampleTrack(sel.end, frame, fps);
+  return Math.abs(end - start) < 1e-9 ? 0 : 1;
+}
+function neutral(name, v) {
+  const n = NEUTRAL[name];
+  if (!n) return false;
+  return v.every((x, i2) => Math.abs(x - (n[i2] ?? n[0])) < 1e-6);
+}
+function textAtFrame(layer2, frame, fps, siblings = []) {
+  const doc = documentAt(layer2, frame);
+  const fills = [];
+  const add3 = (c) => {
+    if (!Array.isArray(c) || c.length < 3) return;
+    const v = [c[0], c[1], c[2]];
+    if (!fills.some((o) => o.every((x, i2) => Math.abs(x - v[i2]) < 1e-6))) fills.push(v);
+  };
+  add3(doc.fill);
+  for (const r of doc.runs ?? []) add3(r.fill);
+  const scale = sampleTrack(layer2.transform.scale, frame, fps);
+  const factor = Math.max(Math.abs(scale[0]), Math.abs(scale[1])) / 100;
+  const em = doc.size * factor;
+  const chars = Array.from(doc.text).length;
+  let growX = 0;
+  let growY = 0;
+  const reach = (x, y) => {
+    growX = Math.max(growX, Math.abs(x) * factor);
+    growY = Math.max(growY, Math.abs(y) * factor);
+  };
+  const active = [];
+  for (const a of layer2.animators) {
+    if (selectionAt(a, frame, fps) === 0) continue;
+    for (const [name, track] of Object.entries(a.props)) {
+      if (!track) continue;
+      const v = numberAt(track, frame, fps);
+      if (name === "fillColor") {
+        active.push(name);
+        add3(v);
+        continue;
+      }
+      if (neutral(name, v)) continue;
+      active.push(name);
+      if (name === "position") reach(v[0] ?? 0, v[1] ?? 0);
+      else if (name === "tracking") reach((v[0] ?? 0) * chars, 0);
+      else if (name === "lineSpacing") reach(v[0] ?? 0, v[1] ?? 0);
+      else if (name === "strokeWidth") reach(v[0] ?? 0, v[0] ?? 0);
+      else if (name === "rotation") reach(doc.size, doc.size);
+      else if (name === "scale") {
+        const sx = Math.abs(v[0] ?? 100) / 100;
+        const sy = Math.abs(v[1] ?? 100) / 100;
+        reach(doc.size * chars * Math.max(0, sx - 1), doc.size * Math.max(0, sy - 1));
+      }
+    }
+  }
+  const out2 = { fills, em, growX, growY, gate: true, active };
+  if (layer2.ae.motionBlur === true && movesAt(layer2, frame, siblings)) {
+    out2.gate = false;
+    out2.note = motionBlurNote(frame);
+  }
+  return out2;
+}
+function trackMovesAt(a, frame) {
+  if (!isKeyed3(a)) return false;
+  const keys = a.keys;
+  for (let i2 = 0; i2 + 1 < keys.length; i2++) {
+    const k = keys[i2];
+    const n = keys[i2 + 1];
+    if (frame >= k.t && frame <= n.t && JSON.stringify(k.v) !== JSON.stringify(n.v)) return true;
+  }
+  return false;
+}
+function movesAt(layer2, frame, siblings = []) {
+  const seen = /* @__PURE__ */ new Set();
+  let cur = layer2;
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    const t = cur.transform;
+    const pos = "separated" in t.position ? [t.position.x, t.position.y] : [t.position];
+    if ([t.anchor, t.scale, t.rotation, ...pos].some((a) => trackMovesAt(a, frame))) return true;
+    const parent = cur.parent;
+    cur = parent !== void 0 ? siblings.find((l) => l.id === parent) : void 0;
+  }
+  return false;
+}
+function motionBlurNote(frame) {
+  return `moving at frame ${frame} with motion blur on: After Effects smears it and the preview draws it sharp`;
+}
+function leafAtFrame(layer2, frame, siblings = []) {
+  if (layer2.ae.motionBlur === true && movesAt(layer2, frame, siblings)) return { gate: false, note: motionBlurNote(frame) };
+  return { gate: true };
+}
+function growRect(r, x, y = x) {
+  return x > 0 || y > 0 ? { x: r.x - x, y: r.y - y, width: r.width + 2 * x, height: r.height + 2 * y } : r;
+}
+var numberAt, NEUTRAL, isKeyed3;
+var init_motion_rects = __esm({
+  "src/render/motion-rects.ts"() {
+    "use strict";
+    init_bounds();
+    numberAt = (a, frame, fps) => {
+      if (!a) return [];
+      const v = sampleTrack(a, frame, fps);
+      return Array.isArray(v) ? v : [v];
+    };
+    NEUTRAL = { opacity: [100], position: [0, 0], scale: [100, 100], rotation: [0], tracking: [0], strokeWidth: [0], lineSpacing: [0, 0] };
+    isKeyed3 = (a) => "keys" in a;
   }
 });
 
@@ -62247,8 +62737,8 @@ var require_base64_js = __commonJS({
       }
       return arr;
     }
-    function tripletToBase64(num7) {
-      return lookup2[num7 >> 18 & 63] + lookup2[num7 >> 12 & 63] + lookup2[num7 >> 6 & 63] + lookup2[num7 & 63];
+    function tripletToBase64(num8) {
+      return lookup2[num8 >> 18 & 63] + lookup2[num8 >> 12 & 63] + lookup2[num8 >> 6 & 63] + lookup2[num8 & 63];
     }
     function encodeChunk(uint82, start, end) {
       var tmp;
@@ -62356,16 +62846,16 @@ var require_tiny_inflate = __commonJS({
       for (i2 = 0; i2 < 32; ++i2) dt.trans[i2] = i2;
     }
     var offs = new Uint16Array(16);
-    function tinf_build_tree(t, lengths2, off, num7) {
+    function tinf_build_tree(t, lengths2, off, num8) {
       var i2, sum;
       for (i2 = 0; i2 < 16; ++i2) t.table[i2] = 0;
-      for (i2 = 0; i2 < num7; ++i2) t.table[lengths2[off + i2]]++;
+      for (i2 = 0; i2 < num8; ++i2) t.table[lengths2[off + i2]]++;
       t.table[0] = 0;
       for (sum = 0, i2 = 0; i2 < 16; ++i2) {
         offs[i2] = sum;
         sum += t.table[i2];
       }
-      for (i2 = 0; i2 < num7; ++i2) {
+      for (i2 = 0; i2 < num8; ++i2) {
         if (lengths2[off + i2]) t.trans[offs[lengths2[off + i2]]++] = i2;
       }
     }
@@ -62378,16 +62868,16 @@ var require_tiny_inflate = __commonJS({
       d.tag >>>= 1;
       return bit;
     }
-    function tinf_read_bits(d, num7, base2) {
-      if (!num7)
+    function tinf_read_bits(d, num8, base2) {
+      if (!num8)
         return base2;
       while (d.bitcount < 24) {
         d.tag |= d.source[d.sourceIndex++] << d.bitcount;
         d.bitcount += 8;
       }
-      var val = d.tag & 65535 >>> 16 - num7;
-      d.tag >>>= num7;
-      d.bitcount -= num7;
+      var val = d.tag & 65535 >>> 16 - num8;
+      d.tag >>>= num8;
+      d.bitcount -= num8;
       return val + base2;
     }
     function tinf_decode_symbol(d, t) {
@@ -62410,7 +62900,7 @@ var require_tiny_inflate = __commonJS({
     }
     function tinf_decode_trees(d, lt, dt) {
       var hlit, hdist, hclen;
-      var i2, num7, length;
+      var i2, num8, length;
       hlit = tinf_read_bits(d, 5, 257);
       hdist = tinf_read_bits(d, 5, 1);
       hclen = tinf_read_bits(d, 4, 4);
@@ -62420,27 +62910,27 @@ var require_tiny_inflate = __commonJS({
         lengths[clcidx[i2]] = clen;
       }
       tinf_build_tree(code_tree, lengths, 0, 19);
-      for (num7 = 0; num7 < hlit + hdist; ) {
+      for (num8 = 0; num8 < hlit + hdist; ) {
         var sym = tinf_decode_symbol(d, code_tree);
         switch (sym) {
           case 16:
-            var prev = lengths[num7 - 1];
+            var prev = lengths[num8 - 1];
             for (length = tinf_read_bits(d, 2, 3); length; --length) {
-              lengths[num7++] = prev;
+              lengths[num8++] = prev;
             }
             break;
           case 17:
             for (length = tinf_read_bits(d, 3, 3); length; --length) {
-              lengths[num7++] = 0;
+              lengths[num8++] = 0;
             }
             break;
           case 18:
             for (length = tinf_read_bits(d, 7, 11); length; --length) {
-              lengths[num7++] = 0;
+              lengths[num8++] = 0;
             }
             break;
           default:
-            lengths[num7++] = sym;
+            lengths[num8++] = sym;
             break;
         }
       }
@@ -196074,9 +196564,9 @@ var init_module2 = __esm({
         fullWidthCJKRoman: 3
       }
     };
-    $3b6302b64eccc32c$var$feature = (name, selector) => [
+    $3b6302b64eccc32c$var$feature = (name, selector2) => [
       $3b6302b64eccc32c$var$features[name].code,
-      $3b6302b64eccc32c$var$features[name][selector]
+      $3b6302b64eccc32c$var$features[name][selector2]
     ];
     $3b6302b64eccc32c$var$OTMapping = {
       rlig: $3b6302b64eccc32c$var$feature("ligatures", "requiredLigatures"),
@@ -198042,9 +198532,9 @@ var init_module2 = __esm({
               let lastNumComps = curGlyph.codePoints.length;
               let curComps = lastNumComps;
               let idx = this.glyphIterator.index + 1;
-              for (let matchIndex of matched) {
-                if (isMarkLigature) idx = matchIndex;
-                else while (idx < matchIndex) {
+              for (let matchIndex2 of matched) {
+                if (isMarkLigature) idx = matchIndex2;
+                else while (idx < matchIndex2) {
                   var ligatureComponent = curComps - lastNumComps + Math.min(this.glyphs[idx].ligatureComponent || 1, lastNumComps);
                   this.glyphs[idx].ligatureID = ligatureGlyph.ligatureID;
                   this.glyphs[idx].ligatureComponent = ligatureComponent;
@@ -198586,16 +199076,16 @@ var init_module2 = __esm({
       * @return {Path}
       */
       mapPoints(fn2) {
-        let path42 = new _$f43aec954cdfdf21$export$2e2bcd8739ae039();
+        let path46 = new _$f43aec954cdfdf21$export$2e2bcd8739ae039();
         for (let c of this.commands) {
           let args = [];
           for (let i2 = 0; i2 < c.args.length; i2 += 2) {
             let [x, y] = fn2(c.args[i2], c.args[i2 + 1]);
             args.push(x, y);
           }
-          path42[c.command](...args);
+          path46[c.command](...args);
         }
-        return path42;
+        return path46;
       }
       /**
       * Transforms the path by the given matrix.
@@ -199121,12 +199611,12 @@ var init_module2 = __esm({
         return Object.freeze(cbox);
       }
       // Parses a single glyph coordinate
-      _parseGlyphCoord(stream, prev, short2, same3) {
+      _parseGlyphCoord(stream, prev, short2, same4) {
         if (short2) {
           var val = stream.readUInt8();
-          if (!same3) val = -val;
+          if (!same4) val = -val;
           val += prev;
-        } else if (same3) var val = prev;
+        } else if (same4) var val = prev;
         else var val = prev + stream.readInt16BE();
         return val;
       }
@@ -199288,7 +199778,7 @@ var init_module2 = __esm({
       // Converts contours to a Path object that can be rendered
       _getPath() {
         let contours = this._getContours();
-        let path42 = new (0, $f43aec954cdfdf21$export$2e2bcd8739ae039)();
+        let path46 = new (0, $f43aec954cdfdf21$export$2e2bcd8739ae039)();
         for (let i2 = 0; i2 < contours.length; i2++) {
           let contour = contours[i2];
           let firstPt = contour[0];
@@ -199304,26 +199794,26 @@ var init_module2 = __esm({
               firstPt = new $69aac16029968692$export$baf26146a414f24a(false, false, (firstPt.x + lastPt.x) / 2, (firstPt.y + lastPt.y) / 2);
             var curvePt = firstPt;
           }
-          path42.moveTo(firstPt.x, firstPt.y);
+          path46.moveTo(firstPt.x, firstPt.y);
           for (let j = start; j < contour.length; j++) {
             let pt = contour[j];
             let prevPt = j === 0 ? firstPt : contour[j - 1];
-            if (prevPt.onCurve && pt.onCurve) path42.lineTo(pt.x, pt.y);
+            if (prevPt.onCurve && pt.onCurve) path46.lineTo(pt.x, pt.y);
             else if (prevPt.onCurve && !pt.onCurve) var curvePt = pt;
             else if (!prevPt.onCurve && !pt.onCurve) {
               let midX = (prevPt.x + pt.x) / 2;
               let midY = (prevPt.y + pt.y) / 2;
-              path42.quadraticCurveTo(prevPt.x, prevPt.y, midX, midY);
+              path46.quadraticCurveTo(prevPt.x, prevPt.y, midX, midY);
               var curvePt = pt;
             } else if (!prevPt.onCurve && pt.onCurve) {
-              path42.quadraticCurveTo(curvePt.x, curvePt.y, pt.x, pt.y);
+              path46.quadraticCurveTo(curvePt.x, curvePt.y, pt.x, pt.y);
               var curvePt = null;
             } else throw new Error("Unknown TTF path state");
           }
-          if (curvePt) path42.quadraticCurveTo(curvePt.x, curvePt.y, firstPt.x, firstPt.y);
-          path42.closePath();
+          if (curvePt) path46.quadraticCurveTo(curvePt.x, curvePt.y, firstPt.x, firstPt.y);
+          path46.closePath();
         }
-        return path42;
+        return path46;
       }
       constructor(...args) {
         super(...args);
@@ -199346,7 +199836,7 @@ var init_module2 = __esm({
         let str4 = cff.topDict.CharStrings[this.id];
         let end = str4.offset + str4.length;
         stream.pos = str4.offset;
-        let path42 = new (0, $f43aec954cdfdf21$export$2e2bcd8739ae039)();
+        let path46 = new (0, $f43aec954cdfdf21$export$2e2bcd8739ae039)();
         let stack = [];
         let trans = [];
         let width = null;
@@ -199374,8 +199864,8 @@ var init_module2 = __esm({
           return stack.length = 0;
         }
         function moveTo(x2, y2) {
-          if (open) path42.closePath();
-          path42.moveTo(x2, y2);
+          if (open) path46.closePath();
+          path46.moveTo(x2, y2);
           open = true;
         }
         let parse5 = function() {
@@ -199402,7 +199892,7 @@ var init_module2 = __esm({
                   while (stack.length >= 2) {
                     x += stack.shift();
                     y += stack.shift();
-                    path42.lineTo(x, y);
+                    path46.lineTo(x, y);
                   }
                   break;
                 case 6:
@@ -199411,7 +199901,7 @@ var init_module2 = __esm({
                   while (stack.length >= 1) {
                     if (phase) x += stack.shift();
                     else y += stack.shift();
-                    path42.lineTo(x, y);
+                    path46.lineTo(x, y);
                     phase = !phase;
                   }
                   break;
@@ -199423,7 +199913,7 @@ var init_module2 = __esm({
                     c2y = c1y + stack.shift();
                     x = c2x + stack.shift();
                     y = c2y + stack.shift();
-                    path42.bezierCurveTo(c1x, c1y, c2x, c2y, x, y);
+                    path46.bezierCurveTo(c1x, c1y, c2x, c2y, x, y);
                   }
                   break;
                 case 10:
@@ -199447,7 +199937,7 @@ var init_module2 = __esm({
                   if (cff.version >= 2) break;
                   if (stack.length > 0) checkWidth();
                   if (open) {
-                    path42.closePath();
+                    path46.closePath();
                     open = false;
                   }
                   break;
@@ -199495,17 +199985,17 @@ var init_module2 = __esm({
                     c2y = c1y + stack.shift();
                     x = c2x + stack.shift();
                     y = c2y + stack.shift();
-                    path42.bezierCurveTo(c1x, c1y, c2x, c2y, x, y);
+                    path46.bezierCurveTo(c1x, c1y, c2x, c2y, x, y);
                   }
                   x += stack.shift();
                   y += stack.shift();
-                  path42.lineTo(x, y);
+                  path46.lineTo(x, y);
                   break;
                 case 25:
                   while (stack.length >= 8) {
                     x += stack.shift();
                     y += stack.shift();
-                    path42.lineTo(x, y);
+                    path46.lineTo(x, y);
                   }
                   c1x = x + stack.shift();
                   c1y = y + stack.shift();
@@ -199513,7 +200003,7 @@ var init_module2 = __esm({
                   c2y = c1y + stack.shift();
                   x = c2x + stack.shift();
                   y = c2y + stack.shift();
-                  path42.bezierCurveTo(c1x, c1y, c2x, c2y, x, y);
+                  path46.bezierCurveTo(c1x, c1y, c2x, c2y, x, y);
                   break;
                 case 26:
                   if (stack.length % 2) x += stack.shift();
@@ -199524,7 +200014,7 @@ var init_module2 = __esm({
                     c2y = c1y + stack.shift();
                     x = c2x;
                     y = c2y + stack.shift();
-                    path42.bezierCurveTo(c1x, c1y, c2x, c2y, x, y);
+                    path46.bezierCurveTo(c1x, c1y, c2x, c2y, x, y);
                   }
                   break;
                 case 27:
@@ -199536,7 +200026,7 @@ var init_module2 = __esm({
                     c2y = c1y + stack.shift();
                     x = c2x + stack.shift();
                     y = c2y;
-                    path42.bezierCurveTo(c1x, c1y, c2x, c2y, x, y);
+                    path46.bezierCurveTo(c1x, c1y, c2x, c2y, x, y);
                   }
                   break;
                 case 28:
@@ -199575,7 +200065,7 @@ var init_module2 = __esm({
                       x = c2x + stack.shift();
                       y = c2y + (stack.length === 1 ? stack.shift() : 0);
                     }
-                    path42.bezierCurveTo(c1x, c1y, c2x, c2y, x, y);
+                    path46.bezierCurveTo(c1x, c1y, c2x, c2y, x, y);
                     phase = !phase;
                   }
                   break;
@@ -199701,8 +200191,8 @@ var init_module2 = __esm({
                       c6y = c5y;
                       x = c6x;
                       y = c6y;
-                      path42.bezierCurveTo(c1x, c1y, c2x, c2y, c3x, c3y);
-                      path42.bezierCurveTo(c4x, c4y, c5x, c5y, c6x, c6y);
+                      path46.bezierCurveTo(c1x, c1y, c2x, c2y, c3x, c3y);
+                      path46.bezierCurveTo(c4x, c4y, c5x, c5y, c6x, c6y);
                       break;
                     case 35:
                       pts = [];
@@ -199711,8 +200201,8 @@ var init_module2 = __esm({
                         y += stack.shift();
                         pts.push(x, y);
                       }
-                      path42.bezierCurveTo(...pts.slice(0, 6));
-                      path42.bezierCurveTo(...pts.slice(6));
+                      path46.bezierCurveTo(...pts.slice(0, 6));
+                      path46.bezierCurveTo(...pts.slice(6));
                       stack.shift();
                       break;
                     case 36:
@@ -199730,8 +200220,8 @@ var init_module2 = __esm({
                       c6y = c5y;
                       x = c6x;
                       y = c6y;
-                      path42.bezierCurveTo(c1x, c1y, c2x, c2y, c3x, c3y);
-                      path42.bezierCurveTo(c4x, c4y, c5x, c5y, c6x, c6y);
+                      path46.bezierCurveTo(c1x, c1y, c2x, c2y, c3x, c3y);
+                      path46.bezierCurveTo(c4x, c4y, c5x, c5y, c6x, c6y);
                       break;
                     case 37:
                       let startx = x;
@@ -199750,8 +200240,8 @@ var init_module2 = __esm({
                         y += stack.shift();
                       }
                       pts.push(x, y);
-                      path42.bezierCurveTo(...pts.slice(0, 6));
-                      path42.bezierCurveTo(...pts.slice(6));
+                      path46.bezierCurveTo(...pts.slice(0, 6));
+                      path46.bezierCurveTo(...pts.slice(6));
                       break;
                     default:
                       throw new Error(`Unknown op: 12 ${op}`);
@@ -199771,8 +200261,8 @@ var init_module2 = __esm({
           }
         };
         parse5();
-        if (open) path42.closePath();
-        return path42;
+        if (open) path46.closePath();
+        return path46;
       }
       constructor(...args) {
         super(...args);
@@ -199858,11 +200348,11 @@ var init_module2 = __esm({
           if (this.id < rec.gid) high = mid - 1;
           else if (this.id > rec.gid) low = mid + 1;
           else {
-            var baseLayer = rec;
+            var baseLayer2 = rec;
             break;
           }
         }
-        if (baseLayer == null) {
+        if (baseLayer2 == null) {
           var g = this._font._getBaseGlyph(this.id);
           var color2 = {
             red: 0,
@@ -199875,7 +200365,7 @@ var init_module2 = __esm({
           ];
         }
         let layers = [];
-        for (let i2 = baseLayer.firstLayerIndex; i2 < baseLayer.firstLayerIndex + baseLayer.numLayers; i2++) {
+        for (let i2 = baseLayer2.firstLayerIndex; i2 < baseLayer2.firstLayerIndex + baseLayer2.numLayers; i2++) {
           var rec = colr.layerRecords[i2];
           var color2 = cpal.colorRecords[rec.paletteIndex];
           var g = this._font._getBaseGlyph(rec.gid);
@@ -200232,22 +200722,22 @@ var init_module2 = __esm({
       yPoints: new ArrayT($807e58506be70005$var$Point, 0)
     });
     $807e58506be70005$export$2e2bcd8739ae039 = class {
-      encodeSimple(path42, instructions = []) {
+      encodeSimple(path46, instructions = []) {
         let endPtsOfContours = [];
         let xPoints = [];
         let yPoints = [];
         let flags = [];
-        let same3 = 0;
+        let same4 = 0;
         let lastX = 0, lastY = 0, lastFlag = 0;
         let pointCount = 0;
-        for (let i2 = 0; i2 < path42.commands.length; i2++) {
-          let c = path42.commands[i2];
+        for (let i2 = 0; i2 < path46.commands.length; i2++) {
+          let c = path46.commands[i2];
           for (let j = 0; j < c.args.length; j += 2) {
             let x = c.args[j];
             let y = c.args[j + 1];
             let flag2 = 0;
             if (c.command === "quadraticCurveTo" && j === 2) {
-              let next = path42.commands[i2 + 1];
+              let next = path46.commands[i2 + 1];
               if (next && next.command === "quadraticCurveTo") {
                 let midX = (lastX + next.args[0]) / 2;
                 let midY = (lastY + next.args[1]) / 2;
@@ -200257,13 +200747,13 @@ var init_module2 = __esm({
             if (!(c.command === "quadraticCurveTo" && j === 0)) flag2 |= $807e58506be70005$var$ON_CURVE;
             flag2 = this._encodePoint(x, lastX, xPoints, flag2, $807e58506be70005$var$X_SHORT_VECTOR, $807e58506be70005$var$SAME_X);
             flag2 = this._encodePoint(y, lastY, yPoints, flag2, $807e58506be70005$var$Y_SHORT_VECTOR, $807e58506be70005$var$SAME_Y);
-            if (flag2 === lastFlag && same3 < 255) {
+            if (flag2 === lastFlag && same4 < 255) {
               flags[flags.length - 1] |= $807e58506be70005$var$REPEAT;
-              same3++;
+              same4++;
             } else {
-              if (same3 > 0) {
-                flags.push(same3);
-                same3 = 0;
+              if (same4 > 0) {
+                flags.push(same4);
+                same4 = 0;
               }
               flags.push(flag2);
               lastFlag = flag2;
@@ -200274,8 +200764,8 @@ var init_module2 = __esm({
           }
           if (c.command === "closePath") endPtsOfContours.push(pointCount - 1);
         }
-        if (path42.commands.length > 1 && path42.commands[path42.commands.length - 1].command !== "closePath") endPtsOfContours.push(pointCount - 1);
-        let bbox = path42.bbox;
+        if (path46.commands.length > 1 && path46.commands[path46.commands.length - 1].command !== "closePath") endPtsOfContours.push(pointCount - 1);
+        let bbox = path46.bbox;
         let glyf = {
           numberOfContours: endPtsOfContours.length,
           xMin: bbox.minX,
@@ -200382,7 +200872,7 @@ var init_module2 = __esm({
         for (let gid of this.glyphs) {
           this.charstrings.push(this.cff.getCharString(gid));
           let glyph2 = this.font.getGlyph(gid);
-          let path42 = glyph2.path;
+          let path46 = glyph2.path;
           for (let subr in glyph2._usedGsubrs) gsubrs[subr] = true;
         }
         this.gsubrs = this.subsetSubrs(this.cff.globalSubrIndex, gsubrs);
@@ -200420,7 +200910,7 @@ var init_module2 = __esm({
           used_fds[fd] = true;
           topDict.FDSelect.fds.push(fd_select[fd]);
           let glyph2 = this.font.getGlyph(gid);
-          let path42 = glyph2.path;
+          let path46 = glyph2.path;
           for (let subr in glyph2._usedSubrs) used_subrs[fd_select[fd]][subr] = true;
         }
         for (let i2 = 0; i2 < topDict.FDArray.length; i2++) {
@@ -200437,7 +200927,7 @@ var init_module2 = __esm({
         let used_subrs = {};
         for (let gid of this.glyphs) {
           let glyph2 = this.font.getGlyph(gid);
-          let path42 = glyph2.path;
+          let path46 = glyph2.path;
           for (let subr in glyph2._usedSubrs) used_subrs[subr] = true;
         }
         let privateDict = Object.assign({}, this.cff.topDict.Private);
@@ -201376,40 +201866,40 @@ function fontDirs(opts = {}) {
   const env = opts.env ?? process.env;
   const home = opts.home ?? env.HOME ?? env.USERPROFILE ?? "";
   const out2 = [];
-  const add = (dir, source, recursive = true, dotfiles = false) => {
+  const add3 = (dir, source, recursive = true, dotfiles = false) => {
     if (!dir) return;
     if (out2.some((d) => d.dir === dir)) return;
     out2.push({ dir, source, recursive, dotfiles });
   };
   if (platform === "darwin") {
     const p = import_node_path23.default.posix;
-    add("/System/Library/Fonts", "system");
-    add("/Library/Fonts", "system");
-    if (home) add(p.join(home, "Library/Fonts"), "user");
-    add("/Network/Library/Fonts", "network");
-    add("/Library/Application Support/Adobe/Fonts", "adobe");
-    for (const asset of macAssetFontDirs()) add(asset, "system");
-    if (home) add(p.join(home, "Library/Application Support/Adobe/CoreSync/plugins/livetype/.r"), "adobe-fonts", false, true);
+    add3("/System/Library/Fonts", "system");
+    add3("/Library/Fonts", "system");
+    if (home) add3(p.join(home, "Library/Fonts"), "user");
+    add3("/Network/Library/Fonts", "network");
+    add3("/Library/Application Support/Adobe/Fonts", "adobe");
+    for (const asset of macAssetFontDirs()) add3(asset, "system");
+    if (home) add3(p.join(home, "Library/Application Support/Adobe/CoreSync/plugins/livetype/.r"), "adobe-fonts", false, true);
   } else if (platform === "win32") {
     const w2 = import_node_path23.default.win32;
     const windir = env.WINDIR ?? env.SystemRoot ?? "C:\\Windows";
-    add(w2.join(windir, "Fonts"), "system");
-    if (env.LOCALAPPDATA) add(w2.join(env.LOCALAPPDATA, "Microsoft", "Windows", "Fonts"), "user");
-    if (env.APPDATA) add(w2.join(env.APPDATA, "Microsoft", "Windows", "Fonts"), "user");
+    add3(w2.join(windir, "Fonts"), "system");
+    if (env.LOCALAPPDATA) add3(w2.join(env.LOCALAPPDATA, "Microsoft", "Windows", "Fonts"), "user");
+    if (env.APPDATA) add3(w2.join(env.APPDATA, "Microsoft", "Windows", "Fonts"), "user");
     const common = env.CommonProgramFiles ?? (env.ProgramFiles ? w2.join(env.ProgramFiles, "Common Files") : void 0);
-    if (common) add(w2.join(common, "Adobe", "Fonts"), "adobe");
-    if (env["CommonProgramFiles(x86)"]) add(w2.join(env["CommonProgramFiles(x86)"], "Adobe", "Fonts"), "adobe");
+    if (common) add3(w2.join(common, "Adobe", "Fonts"), "adobe");
+    if (env["CommonProgramFiles(x86)"]) add3(w2.join(env["CommonProgramFiles(x86)"], "Adobe", "Fonts"), "adobe");
     if (env.APPDATA) {
-      add(w2.join(env.APPDATA, "Adobe", "CoreSync", "plugins", "livetype", "r"), "adobe-fonts", false, true);
-      add(w2.join(env.APPDATA, "Adobe", "CoreSync", "plugins", "livetype", ".r"), "adobe-fonts", false, true);
+      add3(w2.join(env.APPDATA, "Adobe", "CoreSync", "plugins", "livetype", "r"), "adobe-fonts", false, true);
+      add3(w2.join(env.APPDATA, "Adobe", "CoreSync", "plugins", "livetype", ".r"), "adobe-fonts", false, true);
     }
   } else {
     const p = import_node_path23.default.posix;
-    add("/usr/share/fonts", "system");
-    add("/usr/local/share/fonts", "system");
+    add3("/usr/share/fonts", "system");
+    add3("/usr/local/share/fonts", "system");
     if (home) {
-      add(p.join(home, ".fonts"), "user");
-      add(p.join(home, ".local/share/fonts"), "user");
+      add3(p.join(home, ".fonts"), "user");
+      add3(p.join(home, ".local/share/fonts"), "user");
     }
   }
   return out2;
@@ -202476,8 +202966,8 @@ function stageVariable(variables, q) {
     if (ital) coords.ital = q.italic ? Math.min(1, ital.max) : Math.max(0, ital.min);
     else if (slnt) coords.slnt = q.italic ? slnt.min : slnt.def;
   }
-  const same3 = face.variable.instances.find((i2) => Object.keys(coords).every((t) => Math.abs((i2.coords[t] ?? NaN) - coords[t]) < 1e-3));
-  if (same3) return { face, stage: "variable", psName: same3.psName ?? tn5902Named(face.prefix, same3.name), instance: { named: same3, coords: same3.coords } };
+  const same4 = face.variable.instances.find((i2) => Object.keys(coords).every((t) => Math.abs((i2.coords[t] ?? NaN) - coords[t]) < 1e-3));
+  if (same4) return { face, stage: "variable", psName: same4.psName ?? tn5902Named(face.prefix, same4.name), instance: { named: same4, coords: same4.coords } };
   return { face, stage: "variable", psName: tn5902Arbitrary(face.prefix, face.variable.axes, coords), instance: { named: null, coords } };
 }
 function candidatesFor(q, hit) {
@@ -202627,7 +203117,7 @@ function lineInk(runs) {
     if (!r.text) continue;
     const f = openResolved(r.font);
     const k = r.size / (f.unitsPerEm || 1e3);
-    const ls = r.letterSpacing ?? 0;
+    const ls2 = r.letterSpacing ?? 0;
     const glyphRun = r.features && Object.keys(r.features).length ? f.layout(r.text, r.features) : f.layout(r.text);
     for (let i2 = 0; i2 < glyphRun.glyphs.length; i2++) {
       const g = glyphRun.glyphs[i2];
@@ -202648,7 +203138,7 @@ function lineInk(runs) {
       }
       pen += p.xAdvance * k;
       if (drawn) advance3 = pen;
-      pen += ls;
+      pen += ls2;
     }
   }
   return { left: Number.isFinite(left) ? left : null, right: Number.isFinite(right) ? right : null, advance: advance3, notdef };
@@ -202827,7 +203317,7 @@ function advance2(font, s, size, letterSpacing2) {
 }
 function predictLines(text, font, size, opts) {
   const f = openResolved(font);
-  const ls = opts.letterSpacing ?? 0;
+  const ls2 = opts.letterSpacing ?? 0;
   const width = opts.width;
   const lines = [];
   const lineStarts = [];
@@ -202835,7 +203325,7 @@ function predictLines(text, font, size, opts) {
   const push = (s, para) => {
     lines.push(s);
     lineStarts.push(lines.length > 1 && para);
-    widths.push(advance2(f, s.replace(/\s+$/, ""), size, ls));
+    widths.push(advance2(f, s.replace(/\s+$/, ""), size, ls2));
   };
   const paragraphs = text.split("\n");
   paragraphs.forEach((para, pi) => {
@@ -202843,7 +203333,7 @@ function predictLines(text, font, size, opts) {
     hardParts.forEach((part, hi) => {
       let paraStart = pi > 0 && hi === 0;
       const tokens = part.match(/\S+\s*|\s+/g) ?? [""];
-      const fits = (s) => advance2(f, s.replace(/\s+$/, ""), size, ls) <= width + 1e-6;
+      const fits = (s) => advance2(f, s.replace(/\s+$/, ""), size, ls2) <= width + 1e-6;
       let cur = "";
       for (const tok of tokens) {
         if (cur !== "" && !fits(cur + tok)) {
@@ -202882,7 +203372,7 @@ function item6(level, code2, message, extra = {}) {
 }
 function usage(doc) {
   const out2 = /* @__PURE__ */ new Map();
-  const add = (font, layer2) => {
+  const add3 = (font, layer2) => {
     if (!font) return;
     const list5 = out2.get(font) ?? [];
     if (!list5.includes(layer2)) list5.push(layer2);
@@ -202893,8 +203383,8 @@ function usage(doc) {
       if (layer2.kind !== "text") continue;
       const docs = "k" in layer2.doc ? [layer2.doc.k] : layer2.doc.keys.map((k) => k.v);
       for (const td of docs) {
-        add(td.font, layer2.id);
-        for (const run2 of td.runs ?? []) add(run2.font, layer2.id);
+        add3(td.font, layer2.id);
+        for (const run2 of td.runs ?? []) add3(run2.font, layer2.id);
       }
     }
   }
@@ -202922,7 +203412,7 @@ function doctor(doc, run2, opts = {}) {
     const layers = used.get(f.id) ?? [];
     let resolved = f.resolved;
     let detail = null;
-    let note = "";
+    let note2 = "";
     if (resolved && !(0, import_node_fs28.existsSync)(resolved.file)) {
       out2.push(
         item6("warn", "FONT_FILE_MISSING", `${label(f)}: the IR resolved it to ${resolved.file}, which is not on this machine; matched again here`, {
@@ -202935,7 +203425,7 @@ function doctor(doc, run2, opts = {}) {
     }
     if (!resolved || opts.rematch) {
       detail = matchDetail(f, getIndex());
-      if (!resolved) note = f.resolved ? " (matched again)" : " (not resolved in the IR; matched now)";
+      if (!resolved) note2 = f.resolved ? " (matched again)" : " (not resolved in the IR; matched now)";
       resolved = detail.resolved;
     } else if (resolved.stage !== "unresolved") {
       try {
@@ -202958,7 +203448,7 @@ function doctor(doc, run2, opts = {}) {
       const fb = detail?.fallback ?? safeFallbackFace(f);
       const known = knownBuild(f.family);
       out2.push(
-        item6("warn", "FONT_SUBSTITUTED", `${label(f)} is not installed on this machine${note}; After Effects will substitute it unless it has one of ${resolved.candidates.join(", ")}; the preview draws ${fb ? `${fb.psName} (${import_node_path26.default.basename(fb.file)})` : "the vendored fallback"}`, {
+        item6("warn", "FONT_SUBSTITUTED", `${label(f)} is not installed on this machine${note2}; After Effects will substitute it unless it has one of ${resolved.candidates.join(", ")}; the preview draws ${fb ? `${fb.psName} (${import_node_path26.default.basename(fb.file)})` : "the vendored fallback"}`, {
           at: at2,
           fallback: known ? `${buildFix(known)}${fb ? ` (or the vendored copy: ${fb.file})` : ""} on the machine that runs After Effects, or accept the substitute` : fb ? `Install ${label(f)} (for ${f.family === "Roboto" ? `the vendored copy: ${fb.file}` : "example from Adobe Fonts"}) on the machine that runs After Effects, or accept the substitute` : "Install the font on the machine that runs After Effects",
           evidence: "verified",
@@ -202967,7 +203457,7 @@ function doctor(doc, run2, opts = {}) {
       );
       return;
     }
-    out2.push(item6("info", "FONT_RESOLVED", `${label(f)} -> ${resolved.psName} (${import_node_path26.default.basename(resolved.file)}${resolved.faceIndex ? ` face ${resolved.faceIndex}` : ""}), stage ${resolved.stage}${note}`, { at: at2, data: base2 }));
+    out2.push(item6("info", "FONT_RESOLVED", `${label(f)} -> ${resolved.psName} (${import_node_path26.default.basename(resolved.file)}${resolved.faceIndex ? ` face ${resolved.faceIndex}` : ""}), stage ${resolved.stage}${note2}`, { at: at2, data: base2 }));
     if (detail?.approximate) {
       const a = detail.approximate;
       out2.push(
@@ -203242,22 +203732,26 @@ var init_fonts = __esm({
 });
 
 // src/lottie/keys.ts
-function isKeyed3(a) {
+function isKeyed4(a) {
   return Array.isArray(a.keys);
 }
 function firstValue2(a) {
-  if (isKeyed3(a)) {
+  if (isKeyed4(a)) {
     const k = a.keys[0];
     if (!k) throw new Error("keyed track without keys");
     return k.v;
   }
   return a.k;
 }
-function roundAny(v) {
-  return Array.isArray(v) ? round3(v) : round3(v);
+function round63(n) {
+  const r = Math.round(n * 1e6) / 1e6;
+  return Object.is(r, -0) ? 0 : r;
+}
+function round6All(n) {
+  return n.map(round63);
 }
 function roundHandle(h) {
-  return { x: roundAny(h.x), y: roundAny(h.y) };
+  return { x: Array.isArray(h.x) ? round6All(h.x) : round63(h.x), y: Array.isArray(h.y) ? round6All(h.y) : round63(h.y) };
 }
 function scalarHandle(h) {
   const x = Array.isArray(h.x) ? h.x[0] ?? 0 : h.x;
@@ -203267,12 +203761,18 @@ function scalarHandle(h) {
 function holdOut(key) {
   return key.hold === true || key.ae?.interpOut === "HOLD";
 }
+function tangentOut(key) {
+  return key.to ?? key.ae?.tanOut;
+}
+function tangentIn(key) {
+  return key.ti ?? key.ae?.tanIn;
+}
 function segmentHandles(keys, k, opts) {
   const a = keys[k];
   const b = keys[k + 1];
   let o = a.easeOut;
   let i2 = b.easeIn;
-  if (!o && !i2 && a.ae && b.ae) {
+  if ((!o || !i2) && a.ae && b.ae) {
     const aeA = a.ae;
     const aeB = b.ae;
     const h = aeToHandles({
@@ -203284,11 +203784,11 @@ function segmentHandles(keys, k, opts) {
       interpIn: aeB.interpIn,
       easeOut: aeA.easeOut,
       easeIn: aeB.easeIn,
-      tanOut: a.to,
-      tanIn: b.ti
+      tanOut: tangentOut(a),
+      tanIn: tangentIn(b)
     });
-    o = h.out;
-    i2 = h.in;
+    o = o ?? h.out;
+    i2 = i2 ?? h.in;
   }
   o = o ?? DEFAULT_OUT;
   i2 = i2 ?? DEFAULT_IN;
@@ -203298,41 +203798,91 @@ function segmentHandles(keys, k, opts) {
   }
   return { o, i: i2 };
 }
+function movingDims(from, to) {
+  const a = Array.isArray(from) ? from : [from];
+  const b = Array.isArray(to) ? to : [to];
+  const out2 = [];
+  for (let d = 0; d < a.length; d++) if (Math.abs((b[d] ?? a[d]) - a[d]) > 1e-9) out2.push(d);
+  return out2;
+}
+function commonHandles(o, i2, from, to) {
+  if (!Array.isArray(o.x) && !Array.isArray(o.y) && !Array.isArray(i2.x) && !Array.isArray(i2.y)) return { o, i: i2 };
+  const moving = movingDims(from, to);
+  const dims = moving.length ? moving : [0];
+  const first = dims[0];
+  const po = handleAt(o, first);
+  const pi = handleAt(i2, first);
+  for (const d of dims) {
+    const qo = handleAt(o, d);
+    const qi = handleAt(i2, d);
+    if (Math.abs(qo.x - po.x) > SAME_HANDLE || Math.abs(qo.y - po.y) > SAME_HANDLE || Math.abs(qi.x - pi.x) > SAME_HANDLE || Math.abs(qi.y - pi.y) > SAME_HANDLE) return null;
+  }
+  return { o: { x: po.x, y: po.y }, i: { x: pi.x, y: pi.y } };
+}
+function sampledFrames(a, b, o, i2) {
+  const from = a.v;
+  const to = b.v;
+  const out2 = [];
+  for (let f = Math.floor(a.t) + 1; f < b.t; f++) {
+    const u2 = (f - a.t) / (b.t - a.t);
+    out2.push({
+      t: f,
+      v: from.map((x, d) => {
+        const end = to[d] ?? x;
+        if (end === x) return x;
+        const po = handleAt(o, d);
+        const pi = handleAt(i2, d);
+        return x + (end - x) * bezierEasing(po.x, po.y, pi.x, pi.y, u2);
+      })
+    });
+  }
+  return out2;
+}
 function pad3(v, dims) {
   const out2 = [];
   for (let d = 0; d < dims; d++) out2.push(v?.[d] ?? 0);
   return out2;
 }
-function toLottieProp(a, encode, opts, encodeKey) {
+function toLottieProp(a, encode2, opts, encodeKey) {
   const keyEnc = encodeKey ?? ((v) => {
-    const e = encode(v);
+    const e = encode2(v);
     return typeof e === "number" ? [e] : e;
   });
   let prop2;
-  if (!isKeyed3(a)) {
-    prop2 = { a: 0, k: encode(a.k) };
+  if (!isKeyed4(a)) {
+    prop2 = { a: 0, k: encode2(a.k) };
+  } else if (a.keys.length === 1) {
+    prop2 = { a: 0, k: encode2(a.keys[0].v) };
   } else {
     const keys = a.keys;
     const out2 = [];
     for (let k = 0; k < keys.length; k++) {
       const key = keys[k];
-      const lk = { t: round3(key.t), s: keyEnc(key.v) };
-      if (k < keys.length - 1) {
-        if (holdOut(key)) {
-          lk.h = 1;
-        } else {
-          const { o, i: i2 } = segmentHandles(keys, k, opts);
-          lk.o = roundHandle(o);
-          lk.i = roundHandle(i2);
-          if (opts.kind === "spatial") {
-            const dims = opts.spatialDims ?? 2;
-            const next = keys[k + 1];
-            lk.to = round3(pad3(key.to, dims));
-            lk.ti = round3(pad3(next.ti, dims));
-          }
-        }
-      }
+      const lk = { t: round63(key.t), s: keyEnc(key.v) };
       out2.push(lk);
+      if (k === keys.length - 1) break;
+      if (holdOut(key)) {
+        lk.h = 1;
+        continue;
+      }
+      const { o, i: i2 } = segmentHandles(keys, k, opts);
+      const next = keys[k + 1];
+      const common = commonHandles(o, i2, key.v, next.v);
+      if (!common) {
+        const inside = sampledFrames(key, next, o, i2);
+        lk.o = roundHandle(DEFAULT_OUT);
+        lk.i = roundHandle(DEFAULT_IN);
+        for (const f of inside) out2.push({ t: f.t, s: keyEnc(f.v), o: roundHandle(DEFAULT_OUT), i: roundHandle(DEFAULT_IN) });
+        opts.onSampled?.(key.t, next.t);
+        continue;
+      }
+      lk.o = roundHandle(common.o);
+      lk.i = roundHandle(common.i);
+      if (opts.kind === "spatial") {
+        const dims = opts.spatialDims ?? 2;
+        lk.to = round6All(pad3(tangentOut(key), dims));
+        lk.ti = round6All(pad3(tangentIn(next), dims));
+      }
     }
     prop2 = { a: 1, k: out2 };
   }
@@ -203467,13 +204017,16 @@ function decodePath(raw) {
 function encodePath(p) {
   return { c: p.closed, v: p.v.map((x) => [x[0], x[1]]), i: p.i.map((x) => [x[0], x[1]]), o: p.o.map((x) => [x[0], x[1]]) };
 }
-var DEFAULT_OUT, DEFAULT_IN, decodeScalar, decodeVec2, decodeNumbers, decodeColor, encodeColor;
+var DEFAULT_OUT, DEFAULT_IN, SAME_HANDLE, decodeScalar, decodeVec2, decodeNumbers, decodeColor, encodeColor;
 var init_keys = __esm({
   "src/lottie/keys.ts"() {
     "use strict";
     init_shared();
+    init_cubic();
+    init_ease();
     DEFAULT_OUT = { x: 1 / 6, y: 1 / 6 };
     DEFAULT_IN = { x: 5 / 6, y: 5 / 6 };
+    SAME_HANDLE = 1e-9;
     decodeScalar = (raw) => {
       const v = Array.isArray(raw) ? raw[0] : raw;
       return typeof v === "number" && Number.isFinite(v) ? v : void 0;
@@ -203942,7 +204495,7 @@ function rctx(ctx, at2) {
   return { report: ctx.report, at: at2, slots: ctx.slots };
 }
 function mapAnimated2(a, f) {
-  if (isKeyed3(a)) {
+  if (isKeyed4(a)) {
     const out3 = { keys: a.keys.map((k) => ({ ...k, v: f(k.v) })) };
     if (a.expression !== void 0) out3.expression = a.expression;
     return out3;
@@ -203951,15 +204504,15 @@ function mapAnimated2(a, f) {
   if (a.expression !== void 0) out2.expression = a.expression;
   return out2;
 }
-function prop(ctx, raw, at2, kind, decode2, fallback2) {
-  const a = fromLottieProp(raw, { kind, decode: decode2, fallback: fallback2 }, rctx(ctx, at2));
+function prop(ctx, raw, at2, kind, decode3, fallback2) {
+  const a = fromLottieProp(raw, { kind, decode: decode3, fallback: fallback2 }, rctx(ctx, at2));
   if (a.expression !== void 0) {
     ctx.report.push(item7("info", "EXPRESSION_KEPT", STAGE3, `the expression at ${at2} is kept in the IR; builds emit it only with --allow-expressions from a motion or ae source`, at2));
   }
   return a;
 }
 function staticOf2(ctx, a, at2, what) {
-  if (isKeyed3(a)) ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `${what} at ${at2} is animated; the IR field is static, so the first key's value is used`, at2, { feature: "staticField" }));
+  if (isKeyed4(a)) ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `${what} at ${at2} is animated; the IR field is static, so the first key's value is used`, at2, { feature: "staticField" }));
   return firstValue2(a);
 }
 function zOf(raw) {
@@ -203991,7 +204544,7 @@ function readTransform(ctx, raw, base2, at2) {
     const v = ks[key];
     if (v === void 0) continue;
     const a = scalar2(ctx, v, `${at2}/ks/${key}`, 0);
-    const nonZero = isKeyed3(a) ? a.keys.some((k) => k.v !== 0) : a.k !== 0 && key !== "or";
+    const nonZero = isKeyed4(a) ? a.keys.some((k) => k.v !== 0) : a.k !== 0 && key !== "or";
     const orNonZero = key === "or" && Array.isArray(v["k"]) && v["k"].some((n) => typeof n === "number" && n !== 0);
     if (nonZero || orNonZero) ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `layer "${base2.name}" has a ${key} transform; AE layers have no layer skew or 3D rotation in the IR, so it is dropped`, `${at2}/ks/${key}`, { feature: `transform:${key}` }));
   }
@@ -204035,7 +204588,7 @@ function readEffects(ctx, raw, layerName, at2) {
       ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `effect "${name}" on layer "${layerName}" is disabled; disabled effects are not carried`, eat2, { feature: "disabledEffect", matchName: mn }));
       return;
     }
-    const v = (j, sub) => effectValue(e, j) ?? sub;
+    const v = (j, sub2) => effectValue(e, j) ?? sub2;
     const pat = (j) => `${eat2}/ef/${j}/v`;
     const ty = e["ty"];
     const named = (n) => n ? { name: n } : {};
@@ -204102,8 +204655,8 @@ function readStyles(ctx, raw, layerName, at2) {
   });
   return out2;
 }
-function itemBase(ctx, s, layerId, path42, fallbackName, at2) {
-  const out2 = { id: `${layerId}#${path42}`, name: str3(s["nm"], fallbackName), enabled: s["hd"] !== true };
+function itemBase(ctx, s, layerId, path46, fallbackName, at2) {
+  const out2 = { id: `${layerId}#${path46}`, name: str3(s["nm"], fallbackName), enabled: s["hd"] !== true };
   if (s["bm"] !== void 0 && s["bm"] !== 0) {
     const b = blendOf(s["bm"]);
     if (b) out2.blend = b;
@@ -204182,7 +204735,7 @@ function miter(ctx, s, at2) {
   if (isRecord6(s["ml2"])) return staticOf2(ctx, scalar2(ctx, s["ml2"], `${at2}/ml2`, 4), `${at2}/ml2`, "miter limit");
   return 4;
 }
-function readShapes(ctx, list5, layerId, at2, path42, depth) {
+function readShapes(ctx, list5, layerId, at2, path46, depth) {
   const out2 = [];
   if (depth > MAX_SHAPE_DEPTH) {
     ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `shape groups nest deeper than ${MAX_SHAPE_DEPTH} at ${at2}; the deeper items are dropped`, at2, { feature: "depth" }));
@@ -204191,7 +204744,7 @@ function readShapes(ctx, list5, layerId, at2, path42, depth) {
   list5.forEach((raw, i2) => {
     if (!isRecord6(raw)) return;
     const sat = `${at2}/${i2}`;
-    const ipath = path42 ? `${path42}.${i2}` : `${i2}`;
+    const ipath = path46 ? `${path46}.${i2}` : `${i2}`;
     const ty = raw["ty"];
     if (ty === "tr") return;
     const b = (fallback2) => itemBase(ctx, raw, layerId, ipath, fallback2, sat);
@@ -204360,8 +204913,8 @@ function textDocument(ctx, s, at2) {
   const sc = decodeColor(s["sc"]);
   const sw = num4(s["sw"], 0);
   if (sc && sw > 0) doc.stroke = { color: sc, width: sw, overFill: s["of"] === true || s["of"] === 1 };
-  const ls = num4(s["ls"], 0);
-  if (ls !== 0) doc.baselineShift = ls;
+  const ls2 = num4(s["ls"], 0);
+  if (ls2 !== 0) doc.baselineShift = ls2;
   if (s["ca"] === 1) doc.caps = "ALL";
   else if (s["ca"] === 2) doc.caps = "SMALL";
   return doc;
@@ -204421,10 +204974,10 @@ function pinTextPivot(ctx, base2, d, pivot, at2) {
     for (const m of base2.masks) m.path = mapAnimated2(m.path, (p) => ({ ...p, v: p.v.map((v) => [v[0] - d[0], v[1] - d[1]]) }));
   }
   const pivotL = [pivot[0] + d[0], pivot[1] + d[1]];
-  if (isKeyed3(t.anchor) || isKeyed3(t.rotation) || isKeyed3(t.scale)) {
+  if (isKeyed4(t.anchor) || isKeyed4(t.rotation) || isKeyed4(t.scale)) {
     t.anchor = mapAnimated2(t.anchor, (a3) => [a3[0] - d[0], a3[1] - d[1]]);
     const a2 = firstValue2(t.anchor);
-    if (isKeyed3(t.anchor) || Math.abs(a2[0] - pivot[0]) > 1e-6 || Math.abs(a2[1] - pivot[1]) > 1e-6) {
+    if (isKeyed4(t.anchor) || Math.abs(a2[0] - pivot[0]) > 1e-6 || Math.abs(a2[1] - pivot[1]) > 1e-6) {
       ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `text layer "${base2.name}" keys its anchor, rotation or scale, so its anchor cannot move onto the first-baseline pivot; After Effects pins the anchor there (10.13) and the text shifts`, `${at2}/ks`, { feature: "textPivot" }));
     }
     return;
@@ -204706,7 +205259,7 @@ function charFor(font, ch, names3) {
   return { ch, size: 100, style: names3.fStyle, fFamily: names3.fFamily, w: round3(glyph2.advanceWidth * scale), data: data2 };
 }
 function docsOf(a) {
-  return isKeyed3(a) ? a.keys.map((k) => k.v) : [a.k];
+  return isKeyed4(a) ? a.keys.map((k) => k.v) : [a.k];
 }
 function charsUsed(doc) {
   const out2 = /* @__PURE__ */ new Map();
@@ -204784,21 +205337,21 @@ var fidelity_default;
 var init_fidelity = __esm({
   "docs/fidelity.json"() {
     fidelity_default = {
-      $comment: 'The preview support matrix (ARCHITECTURE.md section 8). Runtime source for lottie.fidelity() and render.pickBackend; docs/fidelity.md is generated from it (node --experimental-strip-types src/lottie/fidelity-md.ts --write). Each feature names a detect key that src/lottie/fidelity.ts scanFeatures() finds in a Lottie animation. Cells with evidence "measured" on canvaskit are re-checked by src/lottie/probes.test.ts, which fails when CanvasKit disagrees.',
-      version: 1,
-      updated: "2026-10-28",
+      $comment: 'The preview support matrix (ARCHITECTURE.md section 8). Runtime source for lottie.fidelity() and render.pickBackend; docs/fidelity.md is generated from it (node --experimental-strip-types src/lottie/fidelity-md.ts --write). Each feature names a detect key that src/lottie/fidelity.ts scanFeatures() finds in a Lottie animation. Cells with evidence "measured" are re-checked by a committed test that fails when the engine disagrees: src/lottie/probes.test.ts on canvaskit, test/backends/probes.test.ts on skottie-native and the browser. A probe compares a backend with what Lottie asks for; only the rows that say so have been compared with After Effects. Text animator keys have never run on After Effects: probe p16 f is written and not run.',
+      version: 2,
+      updated: "2026-10-31",
       backends: {
         canvaskit: {
           engine: "Skottie in canvaskit-wasm 0.42.0, full build, vendored in dist/vendor",
           role: "default"
         },
         "skottie-native": {
-          engine: "Skottie in @napi-rs/canvas 1.0.13 LottieAnimation (optional dependency)",
-          role: "faster, same engine"
+          engine: "Skottie in @napi-rs/canvas 1.0.13 LottieAnimation (optional dependency), a newer build than the vendored CanvasKit",
+          role: "promoted over canvaskit when installed: faster, the same engine"
         },
         browser: {
           engine: "lottie-web 5.13.0 SVG renderer in the installed Chrome or Edge",
-          role: "expressions, merge-path-free scenes, the Bodymovin reference"
+          role: "expressions, mask expansion and any scene the fidelity scan says it shows better; the Bodymovin reference"
         }
       },
       levels: {
@@ -204820,12 +205373,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified",
+              evidence: "measured",
               note: "the SVG renderer sets opacity on the group <g> element"
             }
           },
@@ -204840,17 +205392,17 @@ var init_fidelity = __esm({
             canvaskit: {
               level: "yes",
               evidence: "measured",
-              note: "intersect measured"
+              note: "intersect and subtract measured: the first listed path is the base, the rule AE is taken to follow (likely, P13)"
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured",
+              note: "the same as canvaskit: the first listed path is the base"
             },
             browser: {
               level: "no",
-              evidence: "verified",
-              note: "lottie-web registers no mm modifier (modules/full.js); the paths draw unmerged"
+              evidence: "measured",
+              note: "the paths draw unmerged; lottie-web registers no mm modifier (modules/full.js)"
             }
           },
           ir: "MergeItem from Figma boolean operations",
@@ -204868,12 +205420,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified"
+              evidence: "measured"
             }
           },
           ir: "Layer.matte; the projection puts a td copy directly above every consumer",
@@ -204891,12 +205442,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified",
+              evidence: "measured",
               note: "tp is read since lottie-web 5.10.0"
             }
           },
@@ -204915,12 +205465,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "partial",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified",
+              evidence: "measured",
               note: "lottie-web never draws a td layer"
             }
           },
@@ -204939,12 +205488,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "partial",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "no",
-              evidence: "verified",
+              evidence: "measured",
               note: "lottie-web ignores sy"
             }
           },
@@ -204957,19 +205505,19 @@ var init_fidelity = __esm({
           detect: "effect:25",
           support: {
             canvaskit: {
-              level: "yes",
+              level: "partial",
               evidence: "measured",
-              note: "direction 135, distance 30 lands down and right"
+              note: "drawn where AE draws it, softer: the engine's softness law is not AE's (Calibration frame 55:4, section 8), a Phase 1 finding"
             },
             "skottie-native": {
-              level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              level: "partial",
+              evidence: "measured",
+              note: "drawn where AE draws it, softer: the engine's softness law is not AE's (Calibration frame 55:4, section 8), a Phase 1 finding"
             },
             browser: {
-              level: "yes",
-              evidence: "verified",
-              note: "SVGDropShadowEffect"
+              level: "partial",
+              evidence: "measured",
+              note: "lottie-web's filter is sized to the layer's own box, so the page widens it (src/render/assets.ts); softness follows SVGDropShadowEffect, not AE"
             }
           },
           ir: "Effect dropShadow (Figma DROP_SHADOW on a layer that needs an effect)",
@@ -204983,17 +205531,17 @@ var init_fidelity = __esm({
             canvaskit: {
               level: "yes",
               evidence: "measured",
-              note: "blur radius versus After Effects blurriness not compared"
+              note: "the projection scales blurriness by 0.2805 / 0.3 (AE's sigma, measured p13, over the engine's)"
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured",
+              note: "the projection scales blurriness by 0.2805 / 0.3"
             },
             browser: {
               level: "yes",
-              evidence: "verified",
-              note: "SVGGaussianBlurEffect"
+              evidence: "measured",
+              note: "the projection scales blurriness by 0.2805 / 0.3, the same 0.3 law in SVGGaussianBlurEffect"
             }
           },
           ir: "Effect gaussianBlur (Figma LAYER_BLUR)",
@@ -205010,12 +205558,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified",
+              evidence: "measured",
               note: "SVGFillFilter"
             }
           },
@@ -205033,12 +205580,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified",
+              evidence: "measured",
               note: "SVGTintEffect"
             }
           },
@@ -205080,12 +205626,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "no",
-              evidence: "verified",
+              evidence: "measured",
               note: "blendModes.js maps only 0 to 15 onto CSS mix-blend-mode"
             }
           },
@@ -205104,12 +205649,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified",
+              evidence: "measured",
               note: "CSS mix-blend-mode"
             }
           },
@@ -205128,13 +205672,12 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "partial",
               evidence: "verified",
-              note: "mix-blend-mode on the path element for bm 1 to 15; 16 and 17 are ignored"
+              note: "multiply measured; mix-blend-mode on the path element for bm 1 to 15, 16 and 17 ignored"
             }
           },
           ir: "ShapeItemBase.blend",
@@ -205152,12 +205695,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "no",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified",
+              evidence: "measured",
               note: "feMorphology in mask.js"
             }
           },
@@ -205176,12 +205718,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "no",
-              evidence: "verified",
+              evidence: "measured",
               note: "mask.js handles add, subtract, intersect and none; the others draw as add"
             }
           },
@@ -205200,12 +205741,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified"
+              evidence: "measured"
             }
           },
           ir: "GradientFillItem highlightLength, highlightAngle (elliptical Figma radials)",
@@ -205223,12 +205763,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified"
+              evidence: "measured"
             }
           },
           ir: "ProjectOptions.images 'dataUrl' (preview.html); the default is named assets with the bytes in the asset map",
@@ -205246,12 +205785,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "no",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified",
+              evidence: "measured",
               note: "the full lottie-web build evaluates expressions"
             }
           },
@@ -205269,12 +205807,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified"
+              evidence: "measured"
             }
           },
           ir: "PrecompLayer.timeRemap",
@@ -205291,12 +205828,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified",
+              evidence: "measured",
               note: "DashProperty"
             }
           },
@@ -205314,12 +205850,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified",
+              evidence: "measured",
               note: "RepeaterModifier"
             }
           },
@@ -205337,12 +205872,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified",
+              evidence: "measured",
               note: "OffsetPathModifier"
             }
           },
@@ -205360,12 +205894,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified",
+              evidence: "measured",
               note: "TrimModifier"
             }
           },
@@ -205383,12 +205916,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified",
+              evidence: "measured",
               note: "RoundCornersModifier"
             }
           },
@@ -205407,12 +205939,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie rule as canvaskit; the projection adds the composition glyph"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified",
+              evidence: "measured",
               note: "FontManager.getCharData matches ch, style and fFamily; no kerning"
             }
           },
@@ -205431,12 +205962,12 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "partial",
-              evidence: "likely",
-              note: "falls back to system fonts, so a missing face is substituted silently"
+              evidence: "measured",
+              note: "draws a system font without the bytes, so a missing face is substituted silently"
             },
             browser: {
               level: "partial",
-              evidence: "verified",
+              evidence: "measured",
               note: "CSS family lookup; a missing family is substituted silently"
             }
           },
@@ -205445,25 +205976,377 @@ var init_fidelity = __esm({
         },
         {
           id: "text-animators",
-          title: "text animators",
+          title: "text animators (opacity, full selection)",
           detect: "text:animators",
           support: {
             canvaskit: {
               level: "yes",
               evidence: "measured",
-              note: "opacity over the full range measured; other properties and selector shapes not"
+              note: "parity with After Effects unmeasured: p16 f"
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
             },
             browser: {
               level: "yes",
-              evidence: "verified"
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
             }
           },
-          ir: "TextLayer.animators (Phase 2)",
+          ir: "TextLayer.animators (P2-25)",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "ease-per-dimension",
+          title: "per-dimension eases on one key",
+          detect: "ease:per-dimension",
+          support: {
+            canvaskit: {
+              level: "partial",
+              evidence: "measured",
+              note: "reads element [0] of the handle arrays for every dimension"
+            },
+            "skottie-native": {
+              level: "partial",
+              evidence: "measured",
+              note: "reads element [0] of the handle arrays for every dimension"
+            },
+            browser: {
+              level: "yes",
+              evidence: "measured"
+            }
+          },
+          ir: "never written by the projection: a segment whose moving dimensions ease differently is sampled to one linear key per frame (EASE_DIMENSIONS_SAMPLED); foreign Lottie only",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-doc-tracking",
+          title: "text document tracking (tr)",
+          detect: "text:doc-tracking",
+          support: {
+            canvaskit: {
+              level: "yes",
+              evidence: "measured",
+              note: "Skottie in CanvasKit 0.42 ignores tr; the backend writes a full-range tracking animator, which lays out identically, measured at left, centre and right, point and box. Box text line breaks stay untracked"
+            },
+            "skottie-native": {
+              level: "yes",
+              evidence: "measured"
+            },
+            browser: {
+              level: "yes",
+              evidence: "measured"
+            }
+          },
+          ir: "TextDocument.tracking",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-animator-position",
+          title: "text animator Position",
+          detect: "text:animator-position",
+          support: {
+            canvaskit: {
+              level: "yes",
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
+            },
+            "skottie-native": {
+              level: "yes",
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
+            },
+            browser: {
+              level: "yes",
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
+            }
+          },
+          ir: "TextAnimator.props.position",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-animator-scale",
+          title: "text animator Scale",
+          detect: "text:animator-scale",
+          support: {
+            canvaskit: {
+              level: "yes",
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
+            },
+            "skottie-native": {
+              level: "yes",
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
+            },
+            browser: {
+              level: "yes",
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
+            }
+          },
+          ir: "TextAnimator.props.scale",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-animator-rotation",
+          title: "text animator Rotation",
+          detect: "text:animator-rotation",
+          support: {
+            canvaskit: {
+              level: "yes",
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
+            },
+            "skottie-native": {
+              level: "yes",
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
+            },
+            browser: {
+              level: "yes",
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
+            }
+          },
+          ir: "TextAnimator.props.rotation",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-animator-tracking",
+          title: "text animator Tracking over the whole text",
+          detect: "text:animator-tracking",
+          support: {
+            canvaskit: {
+              level: "yes",
+              evidence: "measured",
+              note: "px added per glyph, the first glyph of a line stays; parity with After Effects unmeasured: p16 f"
+            },
+            "skottie-native": {
+              level: "yes",
+              evidence: "measured",
+              note: "px added per glyph, the first glyph of a line stays; parity with After Effects unmeasured: p16 f"
+            },
+            browser: {
+              level: "yes",
+              evidence: "measured",
+              note: "px added per glyph, the first glyph of a line stays; parity with After Effects unmeasured: p16 f"
+            }
+          },
+          ir: "TextAnimator.props.tracking (the section 7 example)",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-animator-fill",
+          title: "text animator Fill Color",
+          detect: "text:animator-fill",
+          support: {
+            canvaskit: {
+              level: "yes",
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
+            },
+            "skottie-native": {
+              level: "yes",
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
+            },
+            browser: {
+              level: "yes",
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
+            }
+          },
+          ir: "TextAnimator.props.fillColor",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-animator-stroke-width",
+          title: "text animator Stroke Width",
+          detect: "text:animator-stroke-width",
+          support: {
+            canvaskit: {
+              level: "yes",
+              evidence: "measured",
+              note: "needs a document stroke to widen; parity with After Effects unmeasured: p16 f"
+            },
+            "skottie-native": {
+              level: "yes",
+              evidence: "measured",
+              note: "needs a document stroke to widen; parity with After Effects unmeasured: p16 f"
+            },
+            browser: {
+              level: "yes",
+              evidence: "measured",
+              note: "needs a document stroke to widen; parity with After Effects unmeasured: p16 f"
+            }
+          },
+          ir: "TextAnimator.props.strokeWidth",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-animator-line-spacing",
+          title: "text animator Line Spacing",
+          detect: "text:animator-line-spacing",
+          support: {
+            canvaskit: {
+              level: "no",
+              evidence: "measured",
+              note: "ls is carried and has no effect"
+            },
+            "skottie-native": {
+              level: "no",
+              evidence: "measured",
+              note: "ls is carried and has no effect"
+            },
+            browser: {
+              level: "no",
+              evidence: "measured",
+              note: "lottie-web has no ls animator property"
+            }
+          },
+          ir: "TextAnimator.props.lineSpacing",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-range-tracking",
+          title: "tracking on part of the text",
+          detect: "text:range-tracking",
+          support: {
+            canvaskit: {
+              level: "partial",
+              evidence: "measured",
+              note: "tracking 20 on two of four glyphs: the glyphs after the range keep 30 px (AE's Before and After split), lottie-web keeps 20; parity with After Effects unmeasured: p16 f"
+            },
+            "skottie-native": {
+              level: "partial",
+              evidence: "measured",
+              note: "the same as canvaskit"
+            },
+            browser: {
+              level: "partial",
+              evidence: "measured",
+              note: "adds the tracking after each selected glyph, so the glyphs after the range keep 20 px"
+            }
+          },
+          ir: "TextAnimator.props.tracking with a partial or keyed selector",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-range-opacity",
+          title: "a partial text selection on a non-zero opacity target",
+          detect: "text:range-opacity",
+          support: {
+            canvaskit: {
+              level: "yes",
+              evidence: "measured",
+              note: "a linear mix, alpha 191 at half strength of a 50 % target; parity with After Effects unmeasured: p16 f"
+            },
+            "skottie-native": {
+              level: "yes",
+              evidence: "measured",
+              note: "a linear mix; parity with After Effects unmeasured: p16 f"
+            },
+            browser: {
+              level: "partial",
+              evidence: "measured",
+              note: "multiplies the target by the strength first: alpha 159 where the linear mix is 191; a target of 0 is exact"
+            }
+          },
+          ir: "TextAnimator.props.opacity with a partial or keyed selector",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-selector-ramp",
+          title: "range selector shapes Ramp Up, Ramp Down, Triangle",
+          detect: "text:selector-ramp",
+          support: {
+            canvaskit: {
+              level: "yes",
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
+            },
+            "skottie-native": {
+              level: "yes",
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
+            },
+            browser: {
+              level: "yes",
+              evidence: "measured",
+              note: "parity with After Effects unmeasured: p16 f"
+            }
+          },
+          ir: "RangeSelector.shape 2, 3, 4",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-selector-round",
+          title: "range selector shapes Round and Smooth",
+          detect: "text:selector-round",
+          support: {
+            canvaskit: {
+              level: "partial",
+              evidence: "measured",
+              note: "the curve differs from lottie-web by up to 2 px at an amplitude of 32; neither is compared with AE: p16 f"
+            },
+            "skottie-native": {
+              level: "partial",
+              evidence: "measured",
+              note: "the same as canvaskit"
+            },
+            browser: {
+              level: "partial",
+              evidence: "measured",
+              note: "the curve differs from Skottie by up to 2 px at an amplitude of 32; neither is compared with AE: p16 f"
+            }
+          },
+          ir: "RangeSelector.shape 5, 6",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-selector-index",
+          title: "range selector in Index units",
+          detect: "text:selector-index",
+          support: {
+            canvaskit: {
+              level: "yes",
+              evidence: "measured"
+            },
+            "skottie-native": {
+              level: "yes",
+              evidence: "measured"
+            },
+            browser: {
+              level: "yes",
+              evidence: "measured"
+            }
+          },
+          ir: "RangeSelector.units 2",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-selector-based-on",
+          title: "range selector based on words, lines or characters excluding spaces",
+          detect: "text:selector-based-on",
+          support: {
+            canvaskit: {
+              level: "yes",
+              evidence: "measured"
+            },
+            "skottie-native": {
+              level: "yes",
+              evidence: "measured"
+            },
+            browser: {
+              level: "yes",
+              evidence: "measured"
+            }
+          },
+          ir: "RangeSelector.basedOn 2, 3, 4",
           fixture: "src/lottie/probes.ts"
         },
         {
@@ -205478,13 +206361,12 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
-              level: "partial",
+              level: "yes",
               evidence: "measured",
-              note: "fix round 2: lottie-web draws the chars[] glyphs of box text (the UI Card's box text draws; the earlier 'no' was pageDocument leaving chars[] under the face's old family, src/render/assets.ts); line breaks are lottie-web's own and are not fitted (render.fitBoxText runs on Skottie)"
+              note: "the page draws the chars[] glyphs; lottieWebLines runs lottie-web's own break loop, so render.fitBoxText holds the predicted lines here too"
             }
           },
           ir: "TextDocument.box: the box centred on the layer origin (10.13), ps = [-w/2, -h/2 + firstBaselineFromTop - ascent * size / 100] so the baseline lands on the anchor (section 8)",
@@ -205501,12 +206383,11 @@ var init_fidelity = __esm({
             },
             "skottie-native": {
               level: "yes",
-              evidence: "likely",
-              note: "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+              evidence: "measured"
             },
             browser: {
               level: "yes",
-              evidence: "verified"
+              evidence: "measured"
             }
           },
           ir: "TextDocument.stroke",
@@ -205540,20 +206421,23 @@ var init_fidelity = __esm({
           detect: "shape:unknown",
           support: {
             canvaskit: {
-              level: "unmeasured",
-              evidence: "likely"
+              level: "partial",
+              evidence: "measured",
+              note: "pucker and bloat is drawn; twist, zig zag and any unknown ty are skipped and the rest of the group draws"
             },
             "skottie-native": {
-              level: "unmeasured",
-              evidence: "likely"
+              level: "partial",
+              evidence: "measured",
+              note: "the same as canvaskit"
             },
             browser: {
               level: "partial",
-              evidence: "verified",
-              note: "pucker and bloat and zig zag are drawn; twist is ignored"
+              evidence: "measured",
+              note: "pucker and bloat and zig zag are drawn; twist and any unknown ty are skipped"
             }
           },
-          ir: "foreign Lottie only"
+          ir: "foreign Lottie only",
+          fixture: "src/lottie/probes.ts"
         },
         {
           id: "adjustment-layer",
@@ -205649,7 +206533,7 @@ var init_fidelity = __esm({
         },
         {
           row: "Per-character styling",
-          ours: "runs through characterRange on 24.3+ (10.13); animators in Phase 2",
+          ours: "runs through characterRange on 24.3+ (10.13); animators with range selectors in Phase 2 (preview: test/backends/text-animator; AE keys: p16 f, not run)",
           phase: 1,
           fixture: "test/fake-ae/phase1.test.ts 'text runs: the 60-text order on 24.3+'; test/fixtures/figma/mcp/ui-card 6:20 (two styled runs, built in AE on the Phase 1 live run); test/fake-ae/phase1-hostile-figma.test.ts (TEXT_RUNS_SKIPPED at 24.0)",
           status: "proven"
@@ -205738,6 +206622,31 @@ function opacityBelow100(p) {
     return typeof k[0] === "number" && k[0] < 100;
   }
   return false;
+}
+function perDimensionEase(node, depth = 0) {
+  if (depth > 64) return false;
+  if (Array.isArray(node)) return node.some((x) => typeof x === "object" && x !== null && perDimensionEase(x, depth + 1));
+  if (!isRecord7(node)) return false;
+  const differs = (v) => Array.isArray(v) && v.length > 1 && v.some((x) => x !== v[0]);
+  const o = node["o"];
+  if (typeof node["t"] === "number" && isRecord7(o) && (differs(o["x"]) || differs(o["y"]))) return true;
+  return Object.values(node).some((v) => typeof v === "object" && v !== null && perDimensionEase(v, depth + 1));
+}
+function fullRange(sel) {
+  return staticIs(sel["s"], 0) && staticIs(sel["e"], 100) && staticIs(sel["o"], 0) && sel["r"] !== 2 && (sel["sh"] === void 0 || sel["sh"] === 1);
+}
+function scanAnimator(an, at2, push) {
+  const props = isRecord7(an["a"]) ? an["a"] : {};
+  const sel = isRecord7(an["s"]) ? an["s"] : {};
+  for (const [k, detect] of Object.entries(ANIMATOR_PROPS)) if (k in props) push(detect, `${at2}/a/${k}`);
+  const full = fullRange(sel);
+  if (!full && "t" in props) push("text:range-tracking", `${at2}/s`);
+  if (!full && "o" in props && !staticIs(props["o"], 0)) push("text:range-opacity", `${at2}/s`);
+  const shape2 = sel["sh"];
+  if (shape2 === 2 || shape2 === 3 || shape2 === 4) push("text:selector-ramp", `${at2}/s/sh`, `shape ${shape2}`);
+  if (shape2 === 5 || shape2 === 6) push("text:selector-round", `${at2}/s/sh`, `shape ${shape2}`);
+  if (sel["r"] === 2) push("text:selector-index", `${at2}/s/r`);
+  if (sel["b"] === 2 || sel["b"] === 3 || sel["b"] === 4) push("text:selector-based-on", `${at2}/s/b`, `based on ${sel["b"]}`);
 }
 function scanShapes(list5, at2, push) {
   if (!Array.isArray(list5)) return;
@@ -205849,13 +206758,19 @@ function scanFeatures(lottie) {
       }
       if (raw["ty"] === 5 && isRecord7(raw["t"])) {
         const t = raw["t"];
-        if (Array.isArray(t["a"]) && t["a"].length) push("text:animators", `${at2}/t/a`);
+        if (Array.isArray(t["a"]) && t["a"].length) {
+          push("text:animators", `${at2}/t/a`);
+          t["a"].forEach((an, ai) => {
+            if (isRecord7(an)) scanAnimator(an, `${at2}/t/a/${ai}`, push);
+          });
+        }
         const keys = isRecord7(t["d"]) && Array.isArray(t["d"]["k"]) ? t["d"]["k"] : [];
         for (const k of keys) {
           const s = isRecord7(k) && isRecord7(k["s"]) ? k["s"] : void 0;
           if (!s) continue;
           if (Array.isArray(s["sz"])) push("text:box", `${at2}/t/d`);
           if (Array.isArray(s["sc"]) && typeof s["sw"] === "number" && s["sw"] > 0) push("text:stroke", `${at2}/t/d`);
+          if (typeof s["tr"] === "number" && s["tr"] !== 0) push("text:doc-tracking", `${at2}/t/d`, `tr ${s["tr"]}`);
           const f = typeof s["f"] === "string" ? fontByName.get(s["f"]) : void 0;
           const key = f ? `${String(f["fFamily"])}\0${String(f["fStyle"])}` : "";
           if (f && charFonts.has(key)) push("text:chars", `${at2}/t/d`, String(s["f"]));
@@ -205864,6 +206779,7 @@ function scanFeatures(lottie) {
       }
       if (Array.isArray(raw["shapes"])) scanShapes(raw["shapes"], `${at2}/shapes`, push);
       if (hasExpression(raw)) push("expression", at2);
+      if (perDimensionEase({ ks: raw["ks"], shapes: raw["shapes"], ef: raw["ef"], t: raw["t"], masksProperties: raw["masksProperties"], tm: raw["tm"] })) push("ease:per-dimension", at2);
     });
   }
   return out2;
@@ -205930,7 +206846,7 @@ function renderFidelityMarkdown(tbl = loadFidelityTable()) {
   lines.push("");
   return lines.join("\n");
 }
-var BACKENDS, isRecord7, DRAWABLE, KNOWN_SHAPES, LEVEL_TEXT;
+var BACKENDS, isRecord7, staticIs, ANIMATOR_PROPS, DRAWABLE, KNOWN_SHAPES, LEVEL_TEXT;
 var init_fidelity2 = __esm({
   "src/lottie/fidelity.ts"() {
     "use strict";
@@ -205938,6 +206854,16 @@ var init_fidelity2 = __esm({
     init_report2();
     BACKENDS = ["canvaskit", "skottie-native", "browser"];
     isRecord7 = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
+    staticIs = (p, v) => isRecord7(p) && (p["a"] === void 0 || p["a"] === 0) && (p["k"] === v || Array.isArray(p["k"]) && p["k"][0] === v);
+    ANIMATOR_PROPS = {
+      p: "text:animator-position",
+      s: "text:animator-scale",
+      r: "text:animator-rotation",
+      t: "text:animator-tracking",
+      fc: "text:animator-fill",
+      sw: "text:animator-stroke-width",
+      ls: "text:animator-line-spacing"
+    };
     DRAWABLE = /* @__PURE__ */ new Set(["fl", "st", "gf", "gs", "gr"]);
     KNOWN_SHAPES = /* @__PURE__ */ new Set(["gr", "sh", "rc", "el", "sr", "fl", "st", "gf", "gs", "mm", "tm", "rd", "op", "rp", "tr"]);
     LEVEL_TEXT = {
@@ -205957,6 +206883,7 @@ function project(doc, opts = {}) {
     opts,
     report: [],
     fr: root.fps > 0 ? root.fps : 30,
+    compFps: root.fps > 0 ? root.fps : 30,
     names: lottieFontNames(doc.fonts),
     fontsUsed: /* @__PURE__ */ new Set(),
     glyphs: void 0,
@@ -205978,12 +206905,11 @@ function project(doc, opts = {}) {
       ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `comp "${comp.name}" runs at ${comp.fps} fps; Lottie plays every comp at the root ${ctx.fr} fps`, `/comps/${compIndex(doc, comp.id)}/fps`, { feature: "compFps" }));
     }
   }
-  const [ip, op] = root.workArea ?? [0, root.durationFrames];
   const lottie = {
     v: LOTTIE_VERSION,
     fr: ctx.fr,
-    ip,
-    op,
+    ip: 0,
+    op: root.durationFrames,
     w: root.width,
     h: root.height,
     nm: root.name,
@@ -206017,8 +206943,15 @@ function project(doc, opts = {}) {
 function compIndex(doc, id) {
   return doc.comps.findIndex((c) => c.id === id);
 }
-function w(ctx, kind, spatialDims) {
-  const out2 = { kind, fps: ctx.fr, expressions: ctx.opts.expressions === true };
+function w(ctx, kind, at2, spatialDims) {
+  const out2 = {
+    kind,
+    fps: ctx.compFps,
+    expressions: ctx.opts.expressions === true,
+    onSampled: (from, to) => {
+      ctx.report.push(item7("info", "EASE_DIMENSIONS_SAMPLED", STAGE4, `the dimensions of the segment at ${at2}, frames ${from} to ${to}, ease differently; Skottie reads one ease per segment, so the preview plays one linear key per frame there (After Effects gets the eases as written)`, at2, { from, to }));
+    }
+  };
   if (spatialDims) out2.spatialDims = spatialDims;
   return out2;
 }
@@ -206026,26 +206959,29 @@ function noteTrack(ctx, a, at2) {
   if (typeof a.expression === "string" && ctx.opts.expressions !== true) {
     ctx.report.push(item7("warn", "EXPRESSION_DROPPED", STAGE4, `the expression at ${at2} is not projected (expressions are off for the preview; pass expressions: true to carry it as Lottie x)`, at2));
   }
-  if (isKeyed3(a) && a.baked) {
+  if (isKeyed4(a) && a.baked) {
     ctx.report.push(item7("info", "BAKED_TRACK", STAGE4, `the track at ${at2} is baked (${a.baked.kind}, frames ${a.baked.from} to ${a.baked.to}); the preview plays the baked keys`, at2, { kind: a.baked.kind, from: a.baked.from, to: a.baked.to }));
+  }
+  if (isKeyed4(a) && a.keys.some((k) => k.ae?.roving === true)) {
+    ctx.report.push(item7("warn", "IR_LOTTIE_UNSUPPORTED", STAGE4, `the track at ${at2} has a roving key: After Effects assigns its time from the path's speed and Lottie has no roving keys, so the preview plays it at its stored frame`, at2, { feature: "roving" }));
   }
 }
 function scalarProp(ctx, a, at2, scale = 1) {
   noteTrack(ctx, a, at2);
-  return toLottieProp(a, (v) => v * scale, w(ctx, "oneD"));
+  return toLottieProp(a, (v) => v * scale, w(ctx, "oneD", at2));
 }
 function vecProp(ctx, a, at2, kind, third) {
   noteTrack(ctx, a, at2);
   const enc = (v) => third === void 0 ? [v[0], v[1]] : [v[0], v[1], third];
-  return toLottieProp(a, enc, w(ctx, kind, third === void 0 ? 2 : 3));
+  return toLottieProp(a, enc, w(ctx, kind, at2, third === void 0 ? 2 : 3));
 }
 function colorProp(ctx, a, at2) {
   noteTrack(ctx, a, at2);
-  return toLottieProp(a, (v) => encodeColor(v), w(ctx, "color"));
+  return toLottieProp(a, (v) => encodeColor(v), w(ctx, "color", at2));
 }
 function pathProp(ctx, a, at2) {
   noteTrack(ctx, a, at2);
-  return toLottieProp(a, (v) => encodePath(v), w(ctx, "shape"), (v) => [encodePath(v)]);
+  return toLottieProp(a, (v) => encodePath(v), w(ctx, "shape", at2), (v) => [encodePath(v)]);
 }
 function blendBm(ctx, blend, at2, what) {
   const bm = bmOf(blend);
@@ -206054,8 +206990,9 @@ function blendBm(ctx, blend, at2, what) {
   return 0;
 }
 function projectLayers(ctx, comp, ci, offset2 = 0) {
-  const split = stencilSplit(ctx, comp, ci, offset2);
-  if (split !== null) comp = split;
+  ctx.compFps = comp.fps > 0 ? comp.fps : ctx.fr;
+  const split2 = stencilSplit(ctx, comp, ci, offset2);
+  if (split2 !== null) comp = split2;
   const base2 = `/comps/${ci}/layers`;
   const indOf = /* @__PURE__ */ new Map();
   comp.layers.forEach((l, i2) => indOf.set(l.id, i2 + 1));
@@ -206287,14 +207224,18 @@ function stencilSplit(ctx, comp, ci, offset2) {
   for (const [k, l] of above.entries()) {
     if (l.parent === void 0 || !belowIds.has(l.parent)) continue;
     let m = [[1, 0, 0], [0, 1, 0]];
+    let keyed = false;
     let p = comp.layers.find((x) => x.id === l.parent);
     const seen = /* @__PURE__ */ new Set();
     while (p !== void 0 && !seen.has(p.id)) {
       seen.add(p.id);
+      const pt = p.transform;
+      const pos = "separated" in pt.position ? [pt.position.x, pt.position.y] : [pt.position];
+      if ([pt.anchor, pt.scale, pt.rotation, ...pos].some((a) => isKeyed4(a) && a.keys.length > 1)) keyed = true;
       m = multiply(layerMatrix2(p, 0, fps), m);
       p = p.parent !== void 0 ? comp.layers.find((x) => x.id === p?.parent) : void 0;
     }
-    const identity2 = Math.abs(m[0][0] - 1) < 1e-9 && Math.abs(m[1][1] - 1) < 1e-9 && Math.abs(m[0][1]) < 1e-9 && Math.abs(m[1][0]) < 1e-9 && Math.abs(m[0][2]) < 1e-9 && Math.abs(m[1][2]) < 1e-9;
+    const identity2 = !keyed && Math.abs(m[0][0] - 1) < 1e-9 && Math.abs(m[1][1] - 1) < 1e-9 && Math.abs(m[0][1]) < 1e-9 && Math.abs(m[1][0]) < 1e-9 && Math.abs(m[0][2]) < 1e-9 && Math.abs(m[1][2]) < 1e-9;
     if (!identity2) {
       ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `layer "${l.name}" sits above the Stencil Alpha layer "${stencil.name}" but its parent is below it, inside the preview's stencil precomp; the preview drops the parent link`, `/comps/${ci}/layers/${k + offset2}/parent`, { feature: "stencil", layer: l.id }));
     }
@@ -206313,12 +207254,12 @@ function stencilSplit(ctx, comp, ci, offset2) {
     blend: "NORMAL",
     transform: { anchor: { k: [0, 0] }, position: { k: [0, 0] }, scale: { k: [100, 100] }, rotation: { k: 0 } },
     opacity: { k: 100 },
-    masks: paths.map((path42, k) => ({
+    masks: paths.map((path46, k) => ({
       id: `${stencil.id}#stencil${k}`,
       name: `${stencil.name} ${k + 1}`,
       mode: "ADD",
       inverted: false,
-      path: { k: path42 },
+      path: { k: path46 },
       opacity: maskOpacity(stencil.opacity),
       feather: { k: [0, 0] },
       expansion: { k: 0 }
@@ -206332,12 +207273,12 @@ function stencilSplit(ctx, comp, ci, offset2) {
   return { ...comp, layers: [...above, holder] };
 }
 function maskOpacity(o) {
-  return isKeyed3(o) ? o : { k: Math.min(firstValue2(o), 99.99) };
+  return isKeyed4(o) ? o : { k: Math.min(firstValue2(o), 99.99) };
 }
 function stencilOutline(layer2) {
   const t = layer2.transform;
   const pos = "separated" in t.position ? [t.position.x, t.position.y] : [t.position];
-  if (layer2.parent !== void 0 || [t.anchor, t.scale, t.rotation, ...pos].some((a) => isKeyed3(a))) return null;
+  if (layer2.parent !== void 0 || [t.anchor, t.scale, t.rotation, ...pos].some((a) => isKeyed4(a))) return null;
   const out2 = [];
   let filled = false;
   const xf = (p, m) => {
@@ -206349,11 +207290,11 @@ function stencilOutline(layer2) {
       if (it.enabled === false) continue;
       if (it.kind === "group") {
         const g = it.transform;
-        if ([g.anchor, g.position, g.scale, g.rotation, g.skew].some((a) => isKeyed3(a)) || Math.abs(firstValue2(g.skew)) > 1e-9) return false;
+        if ([g.anchor, g.position, g.scale, g.rotation, g.skew].some((a) => isKeyed4(a)) || Math.abs(firstValue2(g.skew)) > 1e-9) return false;
         const gm = fromTransform({ anchor: firstValue2(g.anchor), position: firstValue2(g.position), scale: firstValue2(g.scale), rotation: firstValue2(g.rotation) });
         if (!visit(it.items, multiply(m, gm))) return false;
       } else if (it.kind === "path") {
-        if (isKeyed3(it.path)) return false;
+        if (isKeyed4(it.path)) return false;
         out2.push(xf(firstValue2(it.path), m));
       } else if (it.kind === "fill") {
         filled = true;
@@ -206369,7 +207310,7 @@ function stencilOutline(layer2) {
 function projectMasks(ctx, masks, at2, layerName) {
   return masks.map((m, i2) => {
     const mat = `${at2}/masks/${i2}`;
-    const feather = isKeyed3(m.feather) ? m.feather.keys.some((k) => k.v[0] !== 0 || k.v[1] !== 0) : m.feather.k[0] !== 0 || m.feather.k[1] !== 0;
+    const feather = isKeyed4(m.feather) ? m.feather.keys.some((k) => k.v[0] !== 0 || k.v[1] !== 0) : m.feather.k[0] !== 0 || m.feather.k[1] !== 0;
     if (feather) ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `mask "${m.name}" on "${layerName}" is feathered; Lottie masks have no feather, so the preview edge is hard`, `${mat}/feather`, { feature: "maskFeather" }));
     return {
       inv: m.inverted,
@@ -206420,7 +207361,7 @@ function projectEffects(ctx, effects, at2, layerName) {
           en: 1,
           np: 3,
           ef: [
-            ev(EV.slider, "Blurriness", `${mn}-0001`, 1, scalarProp(ctx, e.blurriness, `${eat2}/blurriness`)),
+            ev(EV.slider, "Blurriness", `${mn}-0001`, 1, scalarProp(ctx, e.blurriness, `${eat2}/blurriness`, BLUR_LAW)),
             ev(EV.dropdown, "Blur Dimensions", `${mn}-0002`, 2, staticProp(e.dimensions)),
             ev(EV.checkbox, "Repeat Edge Pixels", `${mn}-0003`, 3, staticProp(e.repeatEdge ? 1 : 0))
           ]
@@ -206697,7 +207638,8 @@ function textDoc(ctx, d, layer2, at2) {
   const out2 = {
     s: d.size,
     f: names3?.fName ?? d.font,
-    t: d.text,
+    t: d.text.replace(/\r\n|\n/g, "\r"),
+    // lottie-web breaks a line only on \r and \u0003; \n would be a missing glyph
     j: d.justification,
     tr: d.tracking,
     lh: d.leading,
@@ -206715,7 +207657,7 @@ function textDoc(ctx, d, layer2, at2) {
   if (d.box) {
     const ascentPx = ascentOf2(ctx, ref3) * d.size / 100;
     const [bw, bh] = d.box.size;
-    const anchor = isKeyed3(layer2.transform.anchor) ? void 0 : layer2.transform.anchor.k;
+    const anchor = isKeyed4(layer2.transform.anchor) ? void 0 : layer2.transform.anchor.k;
     const fb = d.box.firstBaselineFromTop ?? layer2.place?.predicted.firstBaselineFromTop ?? (anchor ? anchor[1] + bh / 2 : ascentPx);
     const top = -bh / 2 + fb - ascentPx;
     out2.sz = [round3(bw), round3(Math.max(d.leading, bh / 2 - top))];
@@ -206727,7 +207669,7 @@ function textDoc(ctx, d, layer2, at2) {
   return out2;
 }
 function projectText(ctx, layer2, at2) {
-  const docs = isKeyed3(layer2.doc) ? layer2.doc.keys.map((k) => ({ t: k.t, d: k.v })) : [{ t: 0, d: layer2.doc.k }];
+  const docs = isKeyed4(layer2.doc) ? layer2.doc.keys.map((k) => ({ t: k.t, d: k.v })) : [{ t: 0, d: layer2.doc.k }];
   if (typeof layer2.doc.expression === "string" && ctx.opts.expressions !== true) {
     ctx.report.push(item7("warn", "EXPRESSION_DROPPED", STAGE4, `the source text expression on "${layer2.name}" is not projected`, `${at2}/doc/expression`));
   }
@@ -206737,7 +207679,7 @@ function projectText(ctx, layer2, at2) {
     ctx.report.push(item7("loss", "BACKEND_CANNOT_SHOW", STAGE4, `text layer "${layer2.name}": ${n} styled run(s) collapse to the base style in every preview backend`, `${at2}/doc`, { feature: "text-runs", layer: layer2.id, backend: "all", level: "no" }));
   }
   return {
-    d: { k: docs.map((x) => ({ s: textDoc(ctx, x.d, layer2, at2), t: round3(x.t) })) },
+    d: { k: docs.map((x) => ({ s: textDoc(ctx, x.d, layer2, at2), t: round63(x.t) })) },
     p: {},
     m: { g: 1, a: staticProp([0, 0]) },
     a: layer2.animators.map((a, i2) => projectAnimator(ctx, a, `${at2}/animators/${i2}`, layer2.name))
@@ -206746,7 +207688,7 @@ function projectText(ctx, layer2, at2) {
 function projectAnimator(ctx, a, at2, layerName) {
   const sel = a.selectors[0];
   if (a.selectors.length > 1 || sel && sel.mode !== 1) {
-    ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `text animator "${a.name}" on "${layerName}" uses ${a.selectors.length > 1 ? "more than one selector" : "a selector mode other than Add"}; Lottie animators take one Add selector`, at2, { feature: "textSelector" }));
+    ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `text animator "${a.name}" on "${layerName}" uses ${a.selectors.length > 1 ? "more than one selector" : "a selector mode other than Add"}; Lottie animators take one Add selector (a Bodymovin mode is ignored by every backend, measured), so the preview draws the first selector in Add mode`, at2, { feature: "textSelector" }));
   }
   const s = sel ? {
     t: 0,
@@ -206764,17 +207706,18 @@ function projectAnimator(ctx, a, at2, layerName) {
   } : { t: 0, xe: staticProp(0), ne: staticProp(0), a: staticProp(100), b: 1, rn: 0, sh: 1, r: 1, sm: staticProp(100), s: staticProp(0), e: staticProp(100), o: staticProp(0) };
   const props = {};
   const p = a.props;
-  const num7 = (v) => Array.isArray(v) ? Number(v[0] ?? 0) : Number(v);
+  const num8 = (v) => Array.isArray(v) ? Number(v[0] ?? 0) : Number(v);
   const vec4 = (v, third) => Array.isArray(v) ? [Number(v[0] ?? 0), Number(v[1] ?? 0), third] : [Number(v), Number(v), third];
-  if (p.opacity) props["o"] = toLottieProp(p.opacity, num7, w(ctx, "oneD"));
-  if (p.position) props["p"] = toLottieProp(p.position, (v) => vec4(v, 0), w(ctx, "spatial", 3));
-  if (p.scale) props["s"] = toLottieProp(p.scale, (v) => vec4(v, 100), w(ctx, "multiD"));
-  if (p.rotation) props["r"] = toLottieProp(p.rotation, num7, w(ctx, "oneD"));
-  if (p.tracking) props["t"] = toLottieProp(p.tracking, num7, w(ctx, "oneD"));
-  if (p.fillColor) props["fc"] = toLottieProp(p.fillColor, (v) => Array.isArray(v) ? [Number(v[0]), Number(v[1]), Number(v[2]), 1] : [0, 0, 0, 1], w(ctx, "color"));
-  if (p.strokeWidth) props["sw"] = toLottieProp(p.strokeWidth, num7, w(ctx, "oneD"));
-  if (p.lineSpacing) props["ls"] = toLottieProp(p.lineSpacing, (v) => Array.isArray(v) ? Number(v[1] ?? v[0] ?? 0) : Number(v), w(ctx, "oneD"));
-  for (const [k, v] of Object.entries(p)) if (v) noteTrack(ctx, v, `${at2}/props/${k}`);
+  const propAt = (k) => `${at2}/props/${k}`;
+  if (p.opacity) props["o"] = toLottieProp(p.opacity, num8, w(ctx, "oneD", propAt("opacity")));
+  if (p.position) props["p"] = toLottieProp(p.position, (v) => vec4(v, 0), w(ctx, "spatial", propAt("position"), 3));
+  if (p.scale) props["s"] = toLottieProp(p.scale, (v) => vec4(v, 100), w(ctx, "multiD", propAt("scale")));
+  if (p.rotation) props["r"] = toLottieProp(p.rotation, num8, w(ctx, "oneD", propAt("rotation")));
+  if (p.tracking) props["t"] = toLottieProp(p.tracking, num8, w(ctx, "oneD", propAt("tracking")));
+  if (p.fillColor) props["fc"] = toLottieProp(p.fillColor, (v) => Array.isArray(v) ? [Number(v[0]), Number(v[1]), Number(v[2]), 1] : [0, 0, 0, 1], w(ctx, "color", propAt("fillColor")));
+  if (p.strokeWidth) props["sw"] = toLottieProp(p.strokeWidth, num8, w(ctx, "oneD", propAt("strokeWidth")));
+  if (p.lineSpacing) props["ls"] = toLottieProp(p.lineSpacing, (v) => Array.isArray(v) ? Number(v[1] ?? v[0] ?? 0) : Number(v), w(ctx, "oneD", propAt("lineSpacing")));
+  for (const [k, v] of Object.entries(p)) if (v) noteTrack(ctx, v, propAt(k));
   return { nm: a.name, s, a: props };
 }
 function projectFonts(ctx) {
@@ -206815,11 +207758,12 @@ function projectChars(ctx) {
   const marker = { ch: "\0", size: 100, style: "__aeb", fFamily: "__aeb", w: 0, t: 1, data: { ip: 0, op: 1, st: 0, sr: 1, refId: GLYPH_MARKER_COMP, ks: {} } };
   return [...g.chars, marker];
 }
-var STAGE4, LOTTIE_VERSION, GLYPH_MARKER_COMP, staticProp, DEFAULT_ASCENT;
+var STAGE4, LOTTIE_VERSION, GLYPH_MARKER_COMP, staticProp, ENGINE_BLUR_SIGMA, BLUR_LAW, DEFAULT_ASCENT;
 var init_project = __esm({
   "src/lottie/project.ts"() {
     "use strict";
     init_shared();
+    init_calibration2();
     init_bounds();
     init_matrix();
     init_keys();
@@ -206831,6 +207775,8 @@ var init_project = __esm({
     LOTTIE_VERSION = "5.12.2";
     GLYPH_MARKER_COMP = "__aeb_glyph_marker";
     staticProp = (k) => ({ a: 0, k });
+    ENGINE_BLUR_SIGMA = 0.3;
+    BLUR_LAW = get("effects.aeBlurSigmaFactor", "26.5", "mac").value / ENGINE_BLUR_SIGMA;
     DEFAULT_ASCENT = 75;
   }
 });
@@ -206888,6 +207834,42 @@ function inkBox(f) {
   }
   return { n, minX, minY, maxX, maxY };
 }
+function inkStarts(f) {
+  const out2 = [];
+  let inRun = false;
+  for (let x = 0; x < f.width; x++) {
+    let ink = false;
+    for (let y = 0; y < f.height && !ink; y++) ink = f.px(x, y)[3] > 128;
+    if (ink && !inRun) out2.push(x);
+    inRun = ink;
+  }
+  return out2;
+}
+function runTops(f) {
+  const out2 = [];
+  let top = Infinity;
+  let inRun = false;
+  for (let x = 0; x < f.width; x++) {
+    let first = Infinity;
+    for (let y = 0; y < f.height && first === Infinity; y++) if (f.px(x, y)[3] > 128) first = y;
+    if (first !== Infinity) {
+      top = Math.min(top, first);
+      inRun = true;
+    } else if (inRun) {
+      out2.push(top);
+      top = Infinity;
+      inRun = false;
+    }
+  }
+  if (inRun) out2.push(top);
+  return out2;
+}
+function animated2(ctx, a, sel = {}, doc = {}) {
+  return textAnim(ctx, [textLayer2({ s: 30, t: "HIHI", lh: 36, ...doc }, [{ nm: "probe", s: selector(sel), a }], { ks: T([10, 120]) })]);
+}
+function plain(ctx, doc = {}) {
+  return textAnim(ctx, [textLayer2({ s: 30, t: "HIHI", lh: 36, ...doc }, [], { ks: T([10, 120]) })]);
+}
 async function runProbes(render, ctx = {}, only) {
   const out2 = [];
   for (const p of PROBES) {
@@ -206900,7 +207882,7 @@ async function runProbes(render, ctx = {}, only) {
   }
   return out2;
 }
-var W, H, sp, T, TR, fill, rc, group3, rectGroup, nextInd, RED, BLUE, GREEN, WHITE, fmt, MARKER2, PROBES;
+var W, H, sp, T, TR, fill, rc, group3, rectGroup, nextInd, RED, BLUE, GREEN, WHITE, fmt, MARKER2, selector, PROBES;
 var init_probes = __esm({
   "src/lottie/probes.ts"() {
     "use strict";
@@ -206920,6 +207902,7 @@ var init_probes = __esm({
     WHITE = [1, 1, 1];
     fmt = (p) => `rgba(${p.join(",")})`;
     MARKER2 = { ch: "\0", size: 100, style: "__aeb", fFamily: "__aeb", w: 0, t: 1, data: { ip: 0, op: 1, st: 0, sr: 1, refId: "__aeb_glyph_marker", ks: {} } };
+    selector = (o = {}) => ({ t: 0, xe: sp(0), ne: sp(0), a: sp(100), b: 1, rn: 0, sh: 1, r: 1, sm: sp(100), s: sp(0), e: sp(100), o: sp(0), ...o });
     PROBES = [
       {
         // p05 case A: Group (opacity 50) > [Group red, Group blue] over white; atomic compositing gives 255,127,127 in the
@@ -206943,7 +207926,10 @@ var init_probes = __esm({
           const f = await render(anim([layer(shapes)]), {}, 0);
           const only = f.px(40, 100), both = f.px(100, 100);
           const ok = only[3] < 10 && both[3] > 245;
-          return { detect: this.detect, level: ok ? "yes" : "no", observed: `outside overlap ${fmt(only)}, overlap ${fmt(both)}` };
+          const g = await render(anim([layer([group3([rc(20, 50, 100, 100), rc(80, 50, 100, 100), { ty: "mm", mm: 3 }, fill(RED)])])]), {}, 0);
+          const base2 = g.px(40, 100), cut = g.px(100, 100), other = g.px(160, 100);
+          const firstIsBase = base2[3] > 245 && cut[3] < 10 && other[3] < 10;
+          return { detect: this.detect, level: ok && firstIsBase ? "yes" : "no", observed: `intersect: outside ${fmt(only)}, overlap ${fmt(both)}; subtract: first path ${fmt(base2)}, overlap ${fmt(cut)}, second ${fmt(other)}` };
         }
       },
       {
@@ -207017,7 +208003,7 @@ var init_probes = __esm({
           const f = await render(anim([layer([rectGroup(50, 50, 80, 80, RED)], { ef: [ef] })]), {}, 0);
           const p = f.px(145, 145);
           const ok = near2(p, [0, 0, 255, 255], 20);
-          return { detect: this.detect, level: ok ? "yes" : "no", observed: `shadow pixel ${fmt(p)}` };
+          return { detect: this.detect, level: ok ? "partial" : "no", observed: `shadow pixel ${fmt(p)}` };
         }
       },
       {
@@ -207194,9 +208180,9 @@ var init_probes = __esm({
         detect: "shape:dash",
         async run(render) {
           reset2();
-          const path42 = { ty: "sh", ks: sp({ c: false, v: [[0, 100], [200, 100]], i: [[0, 0], [0, 0]], o: [[0, 0], [0, 0]] }) };
+          const path46 = { ty: "sh", ks: sp({ c: false, v: [[0, 100], [200, 100]], i: [[0, 0], [0, 0]], o: [[0, 0], [0, 0]] }) };
           const st = { ty: "st", c: sp([1, 0, 0, 1]), o: sp(100), w: sp(20), lc: 1, lj: 1, ml: 4, d: [{ n: "d", nm: "dash", v: sp(20) }, { n: "g", nm: "gap", v: sp(20) }, { n: "o", nm: "offset", v: sp(0) }] };
-          const f = await render(anim([layer([group3([path42, st])])]), {}, 0);
+          const f = await render(anim([layer([group3([path46, st])])]), {}, 0);
           const on = f.px(10, 100), off = f.px(30, 100);
           const ok = on[3] > 245 && off[3] < 10;
           return { detect: this.detect, level: ok ? "yes" : "no", observed: `dash ${fmt(on)}, gap ${fmt(off)}` };
@@ -207225,9 +208211,9 @@ var init_probes = __esm({
         detect: "shape:trim",
         async run(render) {
           reset2();
-          const path42 = { ty: "sh", ks: sp({ c: false, v: [[0, 100], [200, 100]], i: [[0, 0], [0, 0]], o: [[0, 0], [0, 0]] }) };
+          const path46 = { ty: "sh", ks: sp({ c: false, v: [[0, 100], [200, 100]], i: [[0, 0], [0, 0]], o: [[0, 0], [0, 0]] }) };
           const st = { ty: "st", c: sp([1, 0, 0, 1]), o: sp(100), w: sp(20), lc: 1, lj: 1, ml: 4 };
-          const f = await render(anim([layer([group3([path42, { ty: "tm", s: sp(0), e: sp(50), o: sp(0), m: 1 }, st])])]), {}, 0);
+          const f = await render(anim([layer([group3([path46, { ty: "tm", s: sp(0), e: sp(50), o: sp(0), m: 1 }, st])])]), {}, 0);
           const kept = f.px(50, 100), cut = f.px(150, 100);
           const ok = kept[3] > 245 && cut[3] < 10;
           return { detect: this.detect, level: ok ? "yes" : "no", observed: `first half ${fmt(kept)}, second half ${fmt(cut)}` };
@@ -207260,7 +208246,7 @@ var init_probes = __esm({
           const make = () => anim([textLayer2({ f: "Native-Regular" })], { fonts: { list: [{ fName: "Native-Regular", fFamily: ctx.font?.family, fStyle: "Regular", fWeight: "400", ascent: 75, origin: 0 }] } });
           const without = inkBox(await render(make(), {}, 0));
           const withBytes = inkBox(await render(make(), { "Native-Regular": ctx.font.bytes }, 0));
-          const level = without.n > 200 ? "yes" : withBytes.n > 200 ? "partial" : "no";
+          const level = without.n > 200 || withBytes.n > 200 ? "partial" : "no";
           return { detect: this.detect, level, observed: `ink ${without.n} px without the face in the asset map, ${withBytes.n} px with it` };
         }
       },
@@ -207295,6 +208281,198 @@ var init_probes = __esm({
           let blue = 0;
           for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) if (near2(f.px(x, y), [0, 0, 255, 255], 30)) blue++;
           return { detect: this.detect, level: blue > 50 ? "yes" : "no", observed: `${blue} stroke-coloured px` };
+        }
+      },
+      {
+        // Shape items the IR has no kind for: a pucker pulls the rectangle past its box, a zig zag roughens it, a twist turns it.
+        // An item no engine knows is skipped and the rest of the group draws (the R1 question on unknown keys).
+        detect: "shape:unknown",
+        async run(render) {
+          reset2();
+          const box = async (item11) => inkBox(await render(anim([layer([group3([rc(50, 50, 100, 100), item11, fill(RED)])])]), {}, 0));
+          const names3 = [["twist", { ty: "tw", a: sp(90), c: sp([100, 100]) }], ["pucker", { ty: "pb", a: sp(50) }], ["zig zag", { ty: "zz", r: sp(4), s: sp(20), pt: sp(1) }]];
+          const drawn = [];
+          for (const [name, item11] of names3) if ((await box(item11)).minX !== 50) drawn.push(name);
+          const unknown = await box({ ty: "qq" });
+          const kept = unknown.n > 9e3;
+          const level = !kept ? "no" : drawn.length === names3.length ? "yes" : drawn.length > 0 ? "partial" : "no";
+          return { detect: this.detect, level, observed: `applied: ${drawn.join(", ") || "none"}; an unknown ty leaves ${unknown.n} px of the group` };
+        }
+      },
+      {
+        // A Scale whose x and y ease differently: x moves little by frame 15, y almost all the way. Lottie asks for 75 x 124 of
+        // a 50 px square at this frame; a backend reading one ease for both draws the same fraction of each.
+        detect: "ease:per-dimension",
+        async run(render) {
+          reset2();
+          const s = { a: 1, k: [{ t: 0, s: [100, 100, 100], o: { x: [0.9, 0.1], y: [0, 0.9] }, i: { x: [0.9, 0.1], y: [0.1, 1] } }, { t: 30, s: [200, 200, 100] }] };
+          const f = await render(anim([layer([rectGroup(0, 0, 50, 50, RED)], { ks: T([0, 0], { s }), op: 30 })], { op: 30 }), {}, 15);
+          const box = inkBox(f);
+          const w2 = box.maxX + 1;
+          const h = box.maxY + 1;
+          return { detect: this.detect, level: h > w2 + 20 ? "yes" : "partial", observed: `${w2} x ${h} px at frame 15; lottie-web semantics give 51 x 99, one ease read for both axes a square` };
+        }
+      },
+      {
+        // Skottie in CanvasKit 0.42 ignores tr (measured); src/render/backends/canvaskit.ts rewrites it as a tracking animator
+        // and the probe test renders through that rewrite.
+        detect: "text:doc-tracking",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
+          const base2 = inkStarts(await render(plain(ctx), {}, 0));
+          const tr = inkStarts(await render(plain(ctx, { tr: 500 }), {}, 0));
+          const moved = (tr[1] ?? 0) - (base2[1] ?? 0);
+          return { detect: this.detect, level: Math.abs(moved - 15) <= 2 ? "yes" : "no", observed: `tr 500 at 30 px moved the second glyph ${moved} px (expected 15)` };
+        }
+      },
+      {
+        detect: "text:animator-position",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
+          const base2 = inkBox(await render(plain(ctx), {}, 0));
+          const got = inkBox(await render(animated2(ctx, { p: sp([30, -20, 0]) }), {}, 0));
+          const ok = Math.abs(got.minX - base2.minX - 30) <= 1 && Math.abs(got.minY - base2.minY + 20) <= 1;
+          return { detect: this.detect, level: ok ? "yes" : "no", observed: `ink moved ${got.minX - base2.minX}, ${got.minY - base2.minY} px for an offset of 30, -20` };
+        }
+      },
+      {
+        detect: "text:animator-scale",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
+          const base2 = inkBox(await render(plain(ctx), {}, 0));
+          const got = inkBox(await render(animated2(ctx, { s: sp([200, 200, 100]) }), {}, 0));
+          const h0 = base2.maxY - base2.minY + 1;
+          const h1 = got.maxY - got.minY + 1;
+          return { detect: this.detect, level: Math.abs(h1 - 2 * h0) <= 2 ? "yes" : "no", observed: `ink height ${h0} became ${h1} at 200 percent` };
+        }
+      },
+      {
+        detect: "text:animator-rotation",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
+          const base2 = inkBox(await render(plain(ctx), {}, 0));
+          const got = inkBox(await render(animated2(ctx, { r: sp(90) }), {}, 0));
+          const h0 = base2.maxY - base2.minY + 1;
+          const h1 = got.maxY - got.minY + 1;
+          return { detect: this.detect, level: h1 < h0 ? "yes" : "no", observed: `each glyph turned 90 degrees: ink height ${h0} became ${h1}` };
+        }
+      },
+      {
+        detect: "text:animator-tracking",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
+          const base2 = inkStarts(await render(plain(ctx), {}, 0));
+          const got = inkStarts(await render(animated2(ctx, { t: sp(20) }), {}, 0));
+          const moved = (got[1] ?? 0) - (base2[1] ?? 0);
+          const third = (got[2] ?? 0) - (base2[2] ?? 0);
+          return { detect: this.detect, level: Math.abs(moved - 20) <= 1 && Math.abs(third - 40) <= 1 ? "yes" : "no", observed: `tracking 20 over the whole text: second glyph +${moved}, third +${third} px` };
+        }
+      },
+      {
+        detect: "text:animator-fill",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
+          const f = await render(animated2(ctx, { fc: sp([1, 0, 0, 1]) }), {}, 0);
+          let red = 0;
+          for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) if (near2(f.px(x, y), [255, 0, 0, 255], 30)) red++;
+          return { detect: this.detect, level: red > 50 ? "yes" : "no", observed: `${red} px in the animator's colour` };
+        }
+      },
+      {
+        detect: "text:animator-stroke-width",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
+          const doc = { sc: [0, 0, 1], sw: 1e-3, of: true };
+          const f = await render(animated2(ctx, { sw: sp(6) }, {}, doc), {}, 0);
+          let blue = 0;
+          for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) if (near2(f.px(x, y), [0, 0, 255, 255], 30)) blue++;
+          return { detect: this.detect, level: blue > 50 ? "yes" : "no", observed: `${blue} stroke-coloured px` };
+        }
+      },
+      {
+        detect: "text:animator-line-spacing",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
+          const base2 = inkBox(await render(plain(ctx, { t: "HI\rHI" }), {}, 0));
+          const got = inkBox(await render(animated2(ctx, { ls: sp(30) }, {}, { t: "HI\rHI" }), {}, 0));
+          return { detect: this.detect, level: got.maxY - got.minY !== base2.maxY - base2.minY ? "yes" : "no", observed: `two lines span ${base2.maxY - base2.minY} px, ${got.maxY - got.minY} px with line spacing 30` };
+        }
+      },
+      {
+        // AE's Before & After tracking is not measured. Over the whole text every engine agrees; at the end of a partial range
+        // Skottie keeps half a step more than lottie-web.
+        detect: "text:range-tracking",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
+          const base2 = inkStarts(await render(plain(ctx), {}, 0));
+          const got = inkStarts(await render(animated2(ctx, { t: sp(20) }, { e: sp(50) }), {}, 0));
+          const third = (got[2] ?? 0) - (base2[2] ?? 0);
+          return { detect: this.detect, level: third > 0 ? "partial" : "no", observed: `tracking 20 on the first two of four glyphs: third glyph +${third} px` };
+        }
+      },
+      {
+        // A selection of one half gives the target at half strength. AE reads that as a linear mix (75 % of 50 at the third
+        // glyph here, alpha 191); lottie-web multiplies the target by the strength first (alpha 159).
+        detect: "text:range-opacity",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
+          const f = await render(animated2(ctx, { o: sp(50) }, { e: sp(62.5) }), {}, 0);
+          const starts = inkStarts(await render(plain(ctx), {}, 0));
+          let best = 0;
+          const x0 = (starts[2] ?? 0) + 1;
+          for (let x = x0; x < x0 + 3; x++) for (let y = 95; y < 118; y++) best = Math.max(best, f.px(x, y)[3]);
+          return { detect: this.detect, level: Math.abs(best - 191) <= 6 ? "yes" : "partial", observed: `the half-selected glyph has alpha ${best}; a linear mix is 191` };
+        }
+      },
+      {
+        detect: "text:selector-ramp",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
+          const tops = runTops(await render(animated2(ctx, { p: sp([0, -32, 0]) }, { sh: 2 }), {}, 0));
+          const ok = tops.length === 4 && tops.every((t, i2) => i2 === 0 || t < tops[i2 - 1]);
+          return { detect: this.detect, level: ok ? "yes" : "no", observed: `glyph tops ${tops.join(", ")} under a ramp up` };
+        }
+      },
+      {
+        // Round and Smooth: both engines draw the curve; they disagree by up to 2 px at an amplitude of 32, and AE is not measured.
+        detect: "text:selector-round",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
+          const tops = runTops(await render(animated2(ctx, { p: sp([0, -32, 0]) }, { sh: 5 }), {}, 0));
+          const ok = tops.length === 4 && tops[1] < tops[0] && tops[2] < tops[3];
+          return { detect: this.detect, level: ok ? "partial" : "no", observed: `glyph tops ${tops.join(", ")} under a round selector` };
+        }
+      },
+      {
+        detect: "text:selector-index",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
+          const tops = runTops(await render(animated2(ctx, { p: sp([0, -20, 0]) }, { r: 2, s: sp(0), e: sp(2) }), {}, 0));
+          const ok = tops.length === 4 && Math.abs(tops[2] - tops[0] - 20) <= 1 && Math.abs(tops[3] - tops[1] - 20) <= 1;
+          return { detect: this.detect, level: ok ? "yes" : "no", observed: `glyph tops ${tops.join(", ")} with Index units 0 to 2` };
+        }
+      },
+      {
+        detect: "text:selector-based-on",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.some((c) => c.ch === " ")) return { detect: this.detect, level: "no", observed: "no space glyph" };
+          const tops = runTops(await render(animated2(ctx, { p: sp([0, -20, 0]) }, { b: 3, e: sp(50) }, { t: "HI HI" }), {}, 0));
+          const ok = tops.length === 4 && Math.abs(tops[0] - tops[1]) <= 1 && Math.abs(tops[2] - tops[3]) <= 1 && Math.abs(tops[2] - tops[0] - 20) <= 1;
+          return { detect: this.detect, level: ok ? "yes" : "no", observed: `glyph tops ${tops.join(", ")} based on words, first of two words selected` };
         }
       }
     ];
@@ -207401,11 +208579,11 @@ function walkLayers(doc, fn2) {
   const visit = (layers, prefix, depth, stack) => {
     layers.forEach((layer2, i2) => {
       if (!layer2 || typeof layer2 !== "object") return;
-      const path42 = [...prefix, i2];
-      fn2({ layer: layer2, path: path42, depth });
+      const path46 = [...prefix, i2];
+      fn2({ layer: layer2, path: path46, depth });
       if (layer2.ty === 0 && typeof layer2.refId === "string" && !stack.includes(layer2.refId)) {
         const inner = assets.get(layer2.refId);
-        if (inner) visit(inner, path42, depth + 1, [...stack, layer2.refId]);
+        if (inner) visit(inner, path46, depth + 1, [...stack, layer2.refId]);
       }
     });
   };
@@ -207621,17 +208799,14 @@ function names2(list5) {
 }
 function builtinFidelity(scan, backend) {
   const out2 = [];
-  const add = (layers, what) => {
+  const add3 = (layers, what) => {
     if (layers.length) out2.push(item8("loss", "BACKEND_CANNOT_SHOW", "render", `${backend} cannot show ${what}: ${names2(layers)}`, { data: { backend, feature: what, layers } }));
   };
-  add(scan.layerStyles, "layer styles");
   if (backend === "browser") {
-    add(scan.mergePaths, "merge paths");
+    add3(scan.layerStyles, "layer styles");
+    add3(scan.mergePaths, "merge paths");
   } else {
-    add(scan.expressions, "expressions");
-    add(scan.textAnimators, "text animators (until measured on Skottie)");
-    add(scan.trackMatteParent, "tp track mattes (until measured on Skottie)");
-    add(scan.effects, "effects 20 to 35");
+    add3(scan.expressions, "expressions");
   }
   return out2;
 }
@@ -207642,31 +208817,23 @@ function pickBackend(lottie, pref = "auto", env = {}) {
   const extra = [];
   let backend;
   let reason;
-  if (pref === "auto" && env.fidelity) {
+  if (pref === "auto") {
     const losses = (b) => fidelity2(b).filter((i2) => i2.level === "loss").length;
-    const ck = losses("canvaskit");
+    const native = avail["skottie-native"] ? losses("skottie-native") : Number.POSITIVE_INFINITY;
+    const wasm = avail.canvaskit ? losses("canvaskit") : Number.POSITIVE_INFINITY;
+    const skottie = native <= wasm && Number.isFinite(native) ? "skottie-native" : "canvaskit";
+    const best = Math.min(native, wasm);
     const br = avail.browser ? losses("browser") : Number.POSITIVE_INFINITY;
-    if (br < ck) {
+    const table = env.fidelity ? "docs/fidelity.json" : "the built-in table";
+    const engine = skottie === "skottie-native" ? "Skottie through @napi-rs/canvas" : "Skottie through the vendored CanvasKit";
+    if (br < best) {
       backend = "browser";
-      reason = `auto: the browser shows ${ck - br} more feature(s) of this scene than Skottie (measured table, docs/fidelity.json)`;
+      reason = `auto: the fidelity scan gives lottie-web ${Number.isFinite(best) ? `${best - br} fewer loss(es) than ${engine} on this scene` : "the only backend for this scene"} (${table})`;
     } else {
-      backend = "canvaskit";
-      reason = ck > 0 && !avail.browser ? "auto: Skottie through the vendored CanvasKit (no browser backend available to compare)" : "auto: Skottie through the vendored CanvasKit (the measured table gives it the fewest losses for this scene)";
-    }
-  } else if (pref === "auto") {
-    const browserNeeds = [
-      scan.expressions.length ? "expressions" : "",
-      scan.textAnimators.length ? "text animators" : "",
-      scan.trackMatteParent.length ? "tp mattes" : "",
-      scan.effects.length ? "effects 20 to 35" : ""
-    ].filter(Boolean);
-    if (browserNeeds.length && avail.browser) {
-      backend = "browser";
-      reason = `auto: the scene uses ${browserNeeds.join(", ")}, which lottie-web shows and Skottie does not (yet)`;
-    } else {
-      backend = "canvaskit";
-      reason = browserNeeds.length ? `auto: the scene uses ${browserNeeds.join(", ")} but no browser backend is available (puppeteer-core plus Chrome or Edge); Skottie through CanvasKit` : "auto: Skottie through the vendored CanvasKit (the default for Figma-derived scenes)";
-      if (browserNeeds.length) extra.push(item8("warn", "BACKEND_FALLBACK", "render", `the browser backend would show ${browserNeeds.join(", ")} but is unavailable; rendering on canvaskit`));
+      backend = skottie;
+      if (avail.browser) reason = `auto: ${engine}, the fidelity scan gives the browser no fewer losses on this scene (${table})`;
+      else reason = `auto: ${engine}; no browser backend to compare (needs puppeteer-core and Chrome or Edge)`;
+      if (!avail.browser && losses("browser") < best) extra.push(item8("warn", "BACKEND_FALLBACK", "render", `the browser backend would show what ${backend} cannot here but is unavailable; rendering on ${backend}`));
     }
   } else if (avail[pref]) {
     backend = pref;
@@ -207772,11 +208939,23 @@ function scriptJson(value) {
 function scriptSource(js) {
   return js.replace(/<\/(script)/gi, "<\\/$1").replace(/<!--/g, "<\\!--");
 }
+var WIDEN_FILTERS;
 var init_assets = __esm({
   "src/render/assets.ts"() {
     "use strict";
     init_errors2();
     init_lottie_scan();
+    WIDEN_FILTERS = `function aebWidenFilters(stage, w, h) {
+  var list = stage.querySelectorAll('filter[x]');
+  for (var i = 0; i < list.length; i++) {
+    var f = list[i];
+    f.setAttribute('filterUnits', 'userSpaceOnUse');
+    f.setAttribute('x', String(-2 * w));
+    f.setAttribute('y', String(-2 * h));
+    f.setAttribute('width', String(5 * w));
+    f.setAttribute('height', String(5 * h));
+  }
+}`;
   }
 });
 
@@ -207822,11 +209001,40 @@ function canvasKitAssets(doc, fonts, assets, report3) {
   if (plan.fallback && !Object.values(map).includes(plan.fallback.bytes)) map[`aeb-fallback:${plan.fallback.id}`] = plan.fallback.bytes;
   return map;
 }
+function documentTracking(layer2) {
+  const d = layer2.t?.d;
+  const keys = (d?.k ?? []).map((k) => {
+    const s = k.s ?? {};
+    const tr = typeof s["tr"] === "number" ? s["tr"] : 0;
+    return { t: k.t ?? 0, px: tr / 1e3 * (typeof s["s"] === "number" ? s["s"] : 0) };
+  });
+  return keys.some((k) => k.px !== 0) ? keys : null;
+}
+function trackingAnimator(keys) {
+  const prop2 = keys.length === 1 ? staticProp2(keys[0].px) : { a: 1, k: keys.map((k, i2) => i2 < keys.length - 1 ? { t: k.t, s: [k.px], h: 1 } : { t: k.t, s: [k.px] }) };
+  const s = { t: 0, xe: staticProp2(0), ne: staticProp2(0), a: staticProp2(100), b: 1, rn: 0, sh: 1, r: 1, sm: staticProp2(100), s: staticProp2(0), e: staticProp2(100), o: staticProp2(0) };
+  return { nm: "aeb document tracking", s, a: { t: prop2 } };
+}
+function canvasKitDocument(doc) {
+  const lists = [doc.layers, ...(doc.assets ?? []).map((a) => a.layers ?? [])];
+  if (!lists.some((list5) => list5.some((l) => l.ty === 5 && documentTracking(l) !== null))) return doc;
+  const out2 = structuredClone(doc);
+  for (const list5 of [out2.layers, ...(out2.assets ?? []).map((a) => a.layers ?? [])]) {
+    for (const l of list5) {
+      if (l.ty !== 5 || !l.t) continue;
+      const keys = documentTracking(l);
+      if (!keys) continue;
+      for (const k of l.t.d.k) k.s["tr"] = 0;
+      l.t.a = [...l.t.a ?? [], trackingAnimator(keys)];
+    }
+  }
+  return out2;
+}
 async function startCanvasKit(doc, opts, report3) {
   checkFrames(opts.frames);
   const ck = await loadCanvasKit();
   const map = canvasKitAssets(doc, opts.fonts, opts.assets, report3);
-  const anim2 = ck.MakeManagedAnimation(JSON.stringify(doc), map);
+  const anim2 = ck.MakeManagedAnimation(JSON.stringify(canvasKitDocument(doc)), map);
   if (!anim2) throw new RenderError("RENDER_LOTTIE_INVALID", "CanvasKit could not build an animation from the Lottie JSON (MakeManagedAnimation returned null)");
   const { width, height } = outputSize(doc, opts.scale);
   async function* frames2() {
@@ -207843,7 +209051,7 @@ async function startCanvasKit(doc, opts, report3) {
   }
   return { engine: CANVASKIT_ENGINE, width, height, frames: frames2() };
 }
-var CANVASKIT_ENGINE;
+var CANVASKIT_ENGINE, staticProp2;
 var init_canvaskit2 = __esm({
   "src/render/backends/canvaskit.ts"() {
     "use strict";
@@ -207852,6 +209060,7 @@ var init_canvaskit2 = __esm({
     init_assets();
     init_lottie_scan();
     CANVASKIT_ENGINE = "skottie (canvaskit-wasm 0.42.0, vendored)";
+    staticProp2 = (k) => ({ a: 0, k });
   }
 });
 
@@ -207878,6 +209087,7 @@ function renderPageHtml(doc, fonts, lottieJs) {
     '</head><body><div id="stage"></div>',
     `<script>${scriptSource(lottieJs)}</script>`,
     `<script type="application/json" id="aeb-data">${payload}</script>`,
+    `<script>${WIDEN_FILTERS}</script>`,
     "<script>",
     "(async function () {",
     "  var data = JSON.parse(document.getElementById('aeb-data').textContent);",
@@ -207893,21 +209103,19 @@ function renderPageHtml(doc, fonts, lottieJs) {
     "  var anim = lottie.loadAnimation({ container: document.getElementById('stage'), renderer: 'svg', autoplay: false, loop: false, animationData: data.doc, rendererSettings: { preserveAspectRatio: 'xMidYMid meet' } });",
     "  anim.setSubframe(false);",
     "  if (!anim.isLoaded) await new Promise(function (r) { anim.addEventListener('DOMLoaded', r); });",
+    "  aebWidenFilters(document.getElementById('stage'), data.doc.w, data.doc.h);",
     "  window.__aeb = anim; window.__aebReady = true;",
     "})().catch(function (e) { window.__aebError = String(e && e.stack || e); });",
     "</script></body></html>"
   ].join("\n");
 }
-async function startBrowser(doc, opts, report3) {
-  checkFrames(opts.frames);
+async function openBrowser(opts = {}) {
   if (!resolveOptional("puppeteer-core")) throw new RenderError("RENDER_BACKEND_FAILED", "puppeteer-core is not installed", { backend: "browser" });
   const pptr = await importOptional("puppeteer-core");
   const launcher = pptr?.default?.launch ? pptr.default : pptr;
   if (!launcher?.launch) throw new RenderError("RENDER_BACKEND_FAILED", "puppeteer-core could not be loaded", { backend: "browser" });
   const exe = await browserExecutable(opts.browserPath);
   if (!exe) throw new RenderError("RENDER_BACKEND_FAILED", "no Chrome or Edge executable found (set AEB_CHROME)", { backend: "browser" });
-  const prepared = pageDocument(doc, opts.fonts, opts.assets);
-  report3.push(...prepared.plan.report, ...missingAssets(doc, opts.assets));
   const userDataDir = (0, import_node_fs32.mkdtempSync)(import_node_path29.default.join(import_node_os5.default.tmpdir(), "aeb-chrome-"));
   const timeout = opts.launchTimeoutMs ?? 5e3;
   let browser;
@@ -207917,41 +209125,67 @@ async function startBrowser(doc, opts, report3) {
     removeProfile(userDataDir);
     throw new RenderError("RENDER_BACKEND_FAILED", `the browser at ${exe} did not start within ${timeout} ms: ${err instanceof Error ? err.message : String(err)}; ${POLICY_HINT}`, { backend: "browser", executable: exe });
   }
-  const { width, height } = outputSize(doc, opts.scale);
   const close = async () => {
     await browser.close().catch(() => void 0);
     removeProfile(userDataDir);
   };
-  let page;
-  try {
-    page = await browser.newPage();
+  const render = async (doc, r, report3) => {
+    checkFrames(r.frames);
+    const prepared = pageDocument(doc, r.fonts, r.assets);
+    report3.push(...prepared.plan.report, ...missingAssets(doc, r.assets));
+    const { width, height } = outputSize(doc, r.scale);
+    let page;
     const errors = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    await page.setViewport({ width: Math.ceil(prepared.doc.w), height: Math.ceil(prepared.doc.h), deviceScaleFactor: opts.scale });
-    await page.setContent(renderPageHtml(prepared.doc, prepared.fonts, lottieWebSource()), { waitUntil: "load", timeout: 3e4 });
-    await page.waitForFunction('window.__aebReady === true || typeof window.__aebError === "string"', { timeout: 3e4 });
-    const pageError = await page.evaluate("window.__aebError");
-    if (pageError) throw new Error(`lottie-web failed in the page: ${pageError}`);
-    const fontErrors = await page.evaluate("window.__aebFontErrors");
-    if (fontErrors.length) throw new Error(`font registration failed in the page: ${fontErrors.join("; ")}`);
+    try {
+      page = await browser.newPage();
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.setViewport({ width: Math.ceil(prepared.doc.w), height: Math.ceil(prepared.doc.h), deviceScaleFactor: r.scale });
+      await page.setContent(renderPageHtml(prepared.doc, prepared.fonts, lottieWebSource()), { waitUntil: "load", timeout: 3e4 });
+      await page.waitForFunction('window.__aebReady === true || typeof window.__aebError === "string"', { timeout: 3e4 });
+      const pageError = await page.evaluate("window.__aebError");
+      if (pageError) throw new Error(`lottie-web failed in the page: ${pageError}`);
+      const fontErrors = await page.evaluate("window.__aebFontErrors");
+      if (fontErrors.length) throw new Error(`font registration failed in the page: ${fontErrors.join("; ")}`);
+    } catch (err) {
+      throw new RenderError("RENDER_BACKEND_FAILED", `the browser page did not load: ${err instanceof Error ? err.message : String(err)}`, { backend: "browser" });
+    }
+    async function* frames2() {
+      try {
+        const stage = await page.$("#stage");
+        if (!stage) throw new RenderError("RENDER_BACKEND_FAILED", "the render page has no #stage element", { backend: "browser" });
+        let seen = 0;
+        for (const frame of r.frames) {
+          await page.evaluate(`window.__aeb.goToAndStop(${JSON.stringify(frame)}, true)`);
+          const shot = await stage.screenshot({ type: "png", omitBackground: true });
+          for (; seen < errors.length; seen++) report3.push(item8("warn", "RENDER_PAGE_ERROR", "render", `lottie-web threw on frame ${frame}, which may be blank: ${errors[seen]}`, { data: { frame } }));
+          yield { frame, png: new Uint8Array(shot.buffer, shot.byteOffset, shot.byteLength) };
+        }
+      } finally {
+        await page.close().catch(() => void 0);
+      }
+    }
+    return { width, height, frames: frames2() };
+  };
+  return { engine: `lottie-web ${LOTTIE_WEB_VERSION} svg (${import_node_path29.default.basename(exe)})`, render, close };
+}
+async function startBrowser(doc, opts, report3) {
+  checkFrames(opts.frames);
+  const session = await openBrowser(opts);
+  let run2;
+  try {
+    run2 = await session.render(doc, opts, report3);
   } catch (err) {
-    await close();
-    throw new RenderError("RENDER_BACKEND_FAILED", `the browser page did not load: ${err instanceof Error ? err.message : String(err)}`, { backend: "browser" });
+    await session.close();
+    throw err;
   }
   async function* frames2() {
     try {
-      const stage = await page.$("#stage");
-      if (!stage) throw new RenderError("RENDER_BACKEND_FAILED", "the render page has no #stage element", { backend: "browser" });
-      for (const frame of opts.frames) {
-        await page.evaluate(`window.__aeb.goToAndStop(${JSON.stringify(frame)}, true)`);
-        const shot = await stage.screenshot({ type: "png", omitBackground: true });
-        yield { frame, png: new Uint8Array(shot.buffer, shot.byteOffset, shot.byteLength) };
-      }
+      yield* run2.frames;
     } finally {
-      await close();
+      await session.close();
     }
   }
-  return { engine: `lottie-web ${LOTTIE_WEB_VERSION} svg (${import_node_path29.default.basename(exe)})`, width, height, frames: frames2() };
+  return { engine: session.engine, width: run2.width, height: run2.height, frames: frames2() };
 }
 function removeProfile(dir) {
   try {
@@ -208069,6 +209303,7 @@ function renderManifest(stream, doc, frames2, scale) {
   const choice = stream.choice ?? { backend: "canvaskit", reason: "not started", losses: [] };
   return {
     backend: choice.backend,
+    reason: choice.reason,
     engine: stream.engine,
     frames: frames2,
     fps: doc.fr,
@@ -208080,6 +209315,15 @@ function renderManifest(stream, doc, frames2, scale) {
 }
 function sampleFrames(doc, opts = {}) {
   const total = Math.max(1, Math.round(doc.op - doc.ip));
+  if (opts.fps && opts.fps > 0 && doc.fr && doc.fr > 0) {
+    const out3 = /* @__PURE__ */ new Set();
+    for (let i2 = 0; ; i2++) {
+      const f = Math.round(i2 * doc.fr / opts.fps);
+      if (f >= total) break;
+      out3.add(f);
+    }
+    return [...out3];
+  }
   if (opts.every && opts.every > 0) {
     const out3 = [];
     for (let f = 0; f < total; f += Math.round(opts.every)) out3.push(f);
@@ -208154,6 +209398,8 @@ var init_frames = __esm({
           this.choice = choice;
         }
         this.report.push(...dedupe2(local));
+        const chosen = this.choice;
+        this.report.push(item8("info", "BACKEND_CHOSEN", "render", `${chosen.backend} (${run2.engine}): ${chosen.reason}`, { data: { backend: chosen.backend, engine: run2.engine, reason: chosen.reason, losses: chosen.losses.filter((l) => l.level === "loss").length } }));
         this.engine = run2.engine;
         this.width = run2.width;
         this.height = run2.height;
@@ -209146,8 +210392,8 @@ var require_parser = __commonJS({
     };
     Parser3.prototype._parsePLTE = function(data2) {
       this._crc.write(data2);
-      let entries = Math.floor(data2.length / 3);
-      for (let i2 = 0; i2 < entries; i2++) {
+      let entries2 = Math.floor(data2.length / 3);
+      for (let i2 = 0; i2 < entries2; i2++) {
         this._palette.push([data2[i2 * 3], data2[i2 * 3 + 1], data2[i2 * 3 + 2], 255]);
       }
       this.palette(this._palette);
@@ -209325,7 +210571,7 @@ var require_bitmapper = __commonJS({
     function bitRetriever(data2, depth) {
       let leftOver = [];
       let i2 = 0;
-      function split() {
+      function split2() {
         if (i2 === data2.length) {
           throw new Error("Ran out of data");
         }
@@ -209368,7 +210614,7 @@ var require_bitmapper = __commonJS({
       return {
         get: function(count) {
           while (leftOver.length < count) {
-            split();
+            split2();
           }
           let returner = leftOver.slice(0, count);
           leftOver = leftOver.slice(count);
@@ -211028,7 +212274,7 @@ function compare(a, b, layers, masked, opts) {
     for (let i2 = 0; i2 < glyphs2.length; i2++) if (glyphs2[i2]) shapeIgnore[i2] = 255;
     geometry = opts.leaves.filter((l) => !l.text).map((leaf) => {
       const g = leafGeometry(ref3, cand, shapeIgnore, leaf, scale, unit);
-      if (leaf.gate === false && g.pass !== null) return { ...g, pass: null, note: `measured, not gated: the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)${g.pass ? "" : "; it would fail the gate"}` };
+      if (leaf.gate === false && g.pass !== null) return { ...g, pass: null, note: `measured, not gated: ${leaf.gateNote ?? "the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)"}${g.pass ? "" : "; it would fail the gate"}` };
       return g;
     });
   }
@@ -211056,7 +212302,7 @@ function compare(a, b, layers, masked, opts) {
 }
 function ringColor(img, x, y, w2, h) {
   const bins = /* @__PURE__ */ new Map();
-  const add = (xx, yy) => {
+  const add3 = (xx, yy) => {
     if (xx < 0 || yy < 0 || xx >= img.width || yy >= img.height) return;
     const o = (yy * img.width + xx) * 4;
     const r = img.data[o];
@@ -211071,12 +212317,12 @@ function ringColor(img, x, y, w2, h) {
     bins.set(key, e);
   };
   for (let xx = x; xx < x + w2; xx++) {
-    add(xx, y);
-    add(xx, y + h - 1);
+    add3(xx, y);
+    add3(xx, y + h - 1);
   }
   for (let yy = y; yy < y + h; yy++) {
-    add(x, yy);
-    add(x + w2 - 1, yy);
+    add3(x, yy);
+    add3(x + w2 - 1, yy);
   }
   let best = null;
   for (const e of bins.values()) if (!best || e.n > best.n) best = e;
@@ -211187,7 +212433,7 @@ function blendOf2(c, b, fills) {
   }
   return best.k < 0 ? { a: 0, res: 0, k: -1 } : best;
 }
-function ownedInk(f, cov, own, others) {
+function ownedInk(f, cov, own2, others) {
   const n = f.w * f.h;
   const out2 = new Uint8Array(n);
   const seen = new Uint8Array(n);
@@ -211221,7 +212467,7 @@ function ownedInk(f, cov, own, others) {
       }
     }
     let mineN = 0;
-    for (const i2 of comp) if (inside(own, i2)) mineN++;
+    for (const i2 of comp) if (inside(own2, i2)) mineN++;
     let theirs = 0;
     for (const o of near3) {
       let c = 0;
@@ -211369,7 +212615,7 @@ function coverageOf(img, f) {
   }
   return out2;
 }
-function textInkOf(f, cov, owned, own) {
+function textInkOf(f, cov, owned, own2) {
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
@@ -211389,7 +212635,7 @@ function textInkOf(f, cov, owned, own) {
       if (!owned[i2] || a <= TEXT_FLOOR) continue;
       const xx = f.x + k;
       const yy = f.y + j;
-      if (xx >= own[0] && xx < own[0] + own[2] && yy >= own[1] && yy < own[1] + own[3]) {
+      if (xx >= own2[0] && xx < own2[0] + own2[2] && yy >= own2[1] && yy < own2[1] + own2[3]) {
         if (a > lineRow[j]) lineRow[j] = a;
         if (a > top) top = a;
       }
@@ -211637,7 +212883,7 @@ function textVerdict(ref3, cand, ignore, scoring, leaf, scale, others = [], glyp
   const grow = 2 * unit;
   const region = scaleRect({ x: leaf.rect.x - grow, y: leaf.rect.y - grow, width: leaf.rect.width + 2 * grow, height: leaf.rect.height + 2 * grow }, scale, ref3.width, ref3.height);
   const [x, y, w2, h] = region;
-  const own = scaleRect(leaf.rect, scale, ref3.width, ref3.height);
+  const own2 = scaleRect(leaf.rect, scale, ref3.width, ref3.height);
   const out2 = { id: leaf.id, lines: null, bbox: null, centroid: null, pass: null, excluded: 0 };
   const maskAll = () => {
     if (!glyphs2) return;
@@ -211663,10 +212909,10 @@ function textVerdict(ref3, cand, ignore, scoring, leaf, scale, others = [], glyp
   const ca = coverageOf(ref3, field);
   const cb = coverageOf(cand, field);
   const near3 = others.map((r2) => scaleRect(r2, scale, ref3.width, ref3.height));
-  const oa = ownedInk(field, ca, own, near3);
-  const ob = ownedInk(field, cb, own, near3);
-  const a = textInkOf(field, ca, oa, own);
-  const b = textInkOf(field, cb, ob, own);
+  const oa = ownedInk(field, ca, own2, near3);
+  const ob = ownedInk(field, cb, own2, near3);
+  const a = textInkOf(field, ca, oa, own2);
+  const b = textInkOf(field, cb, ob, own2);
   if (!a.bbox && !b.bbox) return { ...out2, note: "no ink in either image" };
   if (field.contrast < TEXT_CONTRAST) {
     maskAll();
@@ -211687,7 +212933,7 @@ function textVerdict(ref3, cand, ignore, scoring, leaf, scale, others = [], glyp
   const why = [];
   if (!a.bbox || !b.bbox) why.push(a.bbox ? "the candidate draws no ink where the reference does" : "the candidate draws ink where the reference has none");
   const source = scale * unit;
-  const em = leaf.em && leaf.em > 0 ? leaf.em * scale : own[3] / Math.max(1, a.lines) / 1.2;
+  const em = leaf.em && leaf.em > 0 ? leaf.em * scale : own2[3] / Math.max(1, a.lines) / 1.2;
   const agreement = a.bbox && b.bbox ? textAgreement(field, ca, cb, oa, ob, em, TEXT_SIGMA * source, 3 * source) : null;
   if (agreement) {
     out2.shift = [r36(-agreement.shift[0] / scale) + 0, r36(-agreement.shift[1] / scale) + 0];
@@ -211774,7 +213020,7 @@ function textVerdict(ref3, cand, ignore, scoring, leaf, scale, others = [], glyp
     }
   }
   out2.excluded = n;
-  if (leaf.gate === false) return { ...out2, pass: null, note: `measured, not gated: the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)${ok ? "" : `; it would fail: ${why.join("; ")}`}` };
+  if (leaf.gate === false) return { ...out2, pass: null, note: `measured, not gated: ${leaf.gateNote ?? "the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)"}${ok ? "" : `; it would fail: ${why.join("; ")}`}` };
   out2.pass = ok;
   if (!ok) out2.note = why.join("; ");
   else if (explained && allow) out2.note = `explained by FONT_METRICS_DIFFER (delta ${r36(allow.delta)} px)`;
@@ -211973,14 +213219,55 @@ function inkBands(px2, w2, h) {
 }
 function composedLines(centres, lh, text) {
   const paragraphs = text.split(/\r\n|\r|\n|\u0003/);
-  const blank2 = (p) => p.trim() === "";
+  const blank4 = (p) => p.trim() === "";
   if (centres.length === 0) return paragraphs.length;
   let lead = 0;
-  while (lead < paragraphs.length && blank2(paragraphs[lead])) lead++;
+  while (lead < paragraphs.length && blank4(paragraphs[lead])) lead++;
   let trail = 0;
-  while (trail < paragraphs.length - lead && blank2(paragraphs[paragraphs.length - 1 - trail])) trail++;
+  while (trail < paragraphs.length - lead && blank4(paragraphs[paragraphs.length - 1 - trail])) trail++;
   const span = Math.round((centres[centres.length - 1] - centres[0]) / lh) + 1;
   return lead + span + trail;
+}
+function lottieWebLines(doc, s, width) {
+  const f = doc.fonts?.list?.find((x) => x.fName === s["f"]);
+  if (!f) return null;
+  const advance3 = /* @__PURE__ */ new Map();
+  for (const c of doc.chars ?? []) {
+    if (c.fFamily === f.fFamily && c.style === f.fStyle && typeof c.ch === "string" && typeof c.w === "number") advance3.set(c.ch, c.w);
+  }
+  const size = typeof s["s"] === "number" ? s["s"] : 12;
+  const tracking = (typeof s["tr"] === "number" ? s["tr"] : 0) / 1e3 * size;
+  const raw = typeof s["t"] === "string" ? s["t"] : "";
+  const text = Array.from(s["ca"] === 1 ? raw.toUpperCase() : raw);
+  let lines = 1;
+  let lineWidth = 0;
+  let lastSpace = -1;
+  let len2 = text.length;
+  for (let i2 = 0; i2 < len2; i2++) {
+    const ch = text[i2];
+    const code2 = ch.codePointAt(0);
+    let newline = false;
+    if (ch === " ") lastSpace = i2;
+    else if (code2 === 13 || code2 === 3) {
+      lineWidth = 0;
+      newline = true;
+      lines++;
+    }
+    const w2 = advance3.get(ch);
+    if (w2 === void 0 && !newline) return null;
+    const cLength = newline ? 0 : w2 * size / 100;
+    if (lineWidth + cLength > width && ch !== " ") {
+      if (lastSpace === -1) len2++;
+      else i2 = lastSpace;
+      lines++;
+      text.splice(i2, lastSpace === i2 ? 1 : 0, "\r");
+      lastSpace = -1;
+      lineWidth = 0;
+    } else {
+      lineWidth += cLength + tracking;
+    }
+  }
+  return lines;
 }
 async function fitBoxText(doc, predicted, fonts, assets, stage = "render") {
   const out2 = [];
@@ -212026,12 +213313,15 @@ async function fitBoxText(doc, predicted, fonts, assets, stage = "render") {
         }
       };
       const w0 = sz[0];
-      const lines = count(w0);
-      if (lines < 0 || lines <= want) continue;
+      const web = (width) => lottieWebLines(doc, s, width) ?? 0;
+      const measured2 = count(w0);
+      if (measured2 < 0) continue;
+      const lines = Math.max(measured2, web(w0));
+      if (lines <= want) continue;
       let fit = null;
-      for (let add = TEXT_FIT_STEP; add <= TEXT_FIT_MAX + 1e-9; add += TEXT_FIT_STEP) {
-        if (count(w0 + add) <= want) {
-          fit = add;
+      for (let add3 = TEXT_FIT_STEP; add3 <= TEXT_FIT_MAX + 1e-9; add3 += TEXT_FIT_STEP) {
+        if (Math.max(count(w0 + add3), web(w0 + add3)) <= want) {
+          fit = add3;
           break;
         }
       }
@@ -212044,9 +213334,9 @@ async function fitBoxText(doc, predicted, fonts, assets, stage = "render") {
           if (j === 1) p[0] = p[0] - fit;
           else if (j === 2) p[0] = p[0] - fit / 2;
         }
-        out2.push(item8("info", "TEXT_REFLOW_RISK", stage, `text "${name}": Skottie broke ${lines} lines in the ${w0} px box where the import predicts ${want}; the preview box is ${fit} px wider so the preview keeps the predicted lines (After Effects composes its own)`, { at: b.ln, data: { preview: true, lines, predicted: want, widened: fit } }));
+        out2.push(item8("info", "TEXT_REFLOW_RISK", stage, `text "${name}": ${measured2 > want ? "Skottie" : "lottie-web"} broke ${lines} lines in the ${w0} px box where the import predicts ${want}; the preview box is ${fit} px wider so the preview keeps the predicted lines (After Effects composes its own)`, { at: b.ln, data: { preview: true, lines, predicted: want, widened: fit } }));
       } else {
-        out2.push(item8("warn", "TEXT_REFLOW_RISK", stage, `text "${name}": Skottie breaks ${lines} lines where the import predicts ${want}, even ${TEXT_FIT_MAX} px wider; the preview's line breaks differ from After Effects'`, { at: b.ln, data: { preview: true, lines, predicted: want } }));
+        out2.push(item8("warn", "TEXT_REFLOW_RISK", stage, `text "${name}": ${measured2 > want ? "Skottie" : "lottie-web"} breaks ${lines} lines where the import predicts ${want}, even ${TEXT_FIT_MAX} px wider; the preview's line breaks differ from After Effects'`, { at: b.ln, data: { preview: true, lines, predicted: want } }));
       }
     }
   }
@@ -212183,13 +213473,16 @@ function checker(w2, h, size = 8) {
   }
   return out2;
 }
+function fpsLabel(fps) {
+  return String(Math.round(fps * 1e3) / 1e3);
+}
 function frameLabel(frame, fps) {
   const t = fps > 0 ? frame / fps : 0;
   return `${frame}  ${t.toFixed(2)}s`;
 }
 function sheetHeaderLines(frames2, opts, size) {
   const first = [opts.title ?? "aeb render", opts.backend ? `[${opts.backend}]` : ""].filter(Boolean).join("  ");
-  const parts = [`${opts.fps} FPS`, `${size[0]}x${size[1]}`, `${frames2.length} FRAMES`];
+  const parts = [`${fpsLabel(opts.fps)} FPS`, `${size[0]}x${size[1]}`, `${frames2.length} FRAMES`];
   if (opts.fidelityCount !== void 0) parts.push(`FIDELITY ${opts.fidelityCount}`);
   const lines = [first, parts.join("  ")];
   if (opts.fallbackTextLayers && opts.fallbackTextLayers > 0) lines.push(`${opts.fallbackTextLayers} text layer${opts.fallbackTextLayers === 1 ? "" : "s"} in fallback font`);
@@ -212311,23 +213604,23 @@ var require_gifenc = __commonJS({
           return contents.slice(0, cursor);
         },
         writeByte(byte) {
-          expand(cursor + 1);
+          expand2(cursor + 1);
           contents[cursor] = byte;
           cursor++;
         },
         writeBytes(data2, offset2 = 0, byteLength2 = data2.length) {
-          expand(cursor + byteLength2);
+          expand2(cursor + byteLength2);
           for (let i2 = 0; i2 < byteLength2; i2++) {
             contents[cursor++] = data2[i2 + offset2];
           }
         },
         writeBytesView(data2, offset2 = 0, byteLength2 = data2.byteLength) {
-          expand(cursor + byteLength2);
+          expand2(cursor + byteLength2);
           contents.set(data2.subarray(offset2, offset2 + byteLength2), cursor);
           cursor += byteLength2;
         }
       };
-      function expand(newCapacity) {
+      function expand2(newCapacity) {
         var prevCapacity = contents.length;
         if (prevCapacity >= newCapacity)
           return;
@@ -213062,9 +214355,28 @@ var require_gifenc = __commonJS({
 });
 
 // src/render/gif.ts
-function gif(frames2, opts = {}) {
-  if (frames2.length === 0) throw new Error("gif() needs at least one frame");
+function realTime(frames2, compFps) {
+  if (!compFps || compFps <= 0) return null;
+  const numbers2 = frames2.map((f) => f instanceof Uint8Array ? void 0 : f.frame);
+  if (numbers2.some((n) => typeof n !== "number")) return null;
+  const at2 = numbers2;
+  if (at2.some((n, i2) => i2 > 0 && n <= at2[i2 - 1])) return null;
+  const cs = at2.map((n) => Math.round(n * 100 / compFps));
+  const keep = [0];
+  for (let i2 = 1; i2 < cs.length; i2++) if (cs[i2] - cs[keep[keep.length - 1]] >= MIN_DELAY_CS) keep.push(i2);
+  const delays = keep.map((k, j) => {
+    const next = keep[j + 1];
+    if (next !== void 0) return (cs[next] - cs[k]) * 10;
+    const prev = keep[j - 1];
+    return prev !== void 0 ? (cs[k] - cs[prev]) * 10 : Math.max(MIN_DELAY_CS, Math.round(100 / compFps)) * 10;
+  });
+  return { keep, delays };
+}
+function gif(input, opts = {}) {
+  if (input.length === 0) throw new Error("gif() needs at least one frame");
   const fps = opts.fps && opts.fps > 0 ? opts.fps : 10;
+  const timed = realTime(input, opts.compFps);
+  const frames2 = timed ? timed.keep.map((k2) => input[k2]) : input;
   const maxSize = Math.max(16, Math.round(opts.maxSize ?? 512));
   const bg = toRgb(opts.background, [255, 255, 255]);
   const bitmaps = frames2.map((f) => {
@@ -213093,7 +214405,7 @@ function gif(frames2, opts = {}) {
   bitmaps.forEach((bmp, i2) => {
     const data2 = bmp.width === w2 && bmp.height === h ? bmp.data : boxResample(bmp, w2, h).data;
     const index = gifenc.applyPalette(data2, palette, "rgb565");
-    const frameOpts = { delay };
+    const frameOpts = { delay: timed ? timed.delays[i2] : delay };
     if (i2 === 0) {
       frameOpts.palette = palette;
       frameOpts.repeat = opts.repeat ?? 0;
@@ -213103,13 +214415,14 @@ function gif(frames2, opts = {}) {
   enc.finish();
   return enc.bytes();
 }
-var import_gifenc, gifenc;
+var import_gifenc, gifenc, MIN_DELAY_CS;
 var init_gif = __esm({
   "src/render/gif.ts"() {
     "use strict";
     import_gifenc = __toESM(require_gifenc(), 1);
     init_pixels();
     gifenc = import_gifenc.default;
+    MIN_DELAY_CS = 2;
   }
 });
 
@@ -213171,12 +214484,23 @@ async function runH264(out2, w2, h, fps, frames2) {
     enc.delete();
   }
 }
+function holds(frames2) {
+  const at2 = frames2.map((f) => f instanceof Uint8Array ? void 0 : f.frame);
+  if (at2.some((n2) => typeof n2 !== "number")) return frames2.map(() => 1);
+  const n = at2;
+  return n.map((f, i2) => {
+    const gap = i2 + 1 < n.length ? n[i2 + 1] - f : i2 > 0 ? f - n[i2 - 1] : 1;
+    return gap >= 1 ? Math.round(gap) : 1;
+  });
+}
 async function mp4(frames2, opts) {
   const report3 = [];
   if (frames2.length === 0) throw new Error("mp4() needs at least one frame");
   const fps = opts.fps > 0 ? opts.fps : 30;
   const pref = opts.encoder ?? "auto";
-  const { w: w2, h, frames: prepared } = prepare(frames2, opts.background);
+  const { w: w2, h, frames: decoded } = prepare(frames2, opts.background);
+  const hold = holds(frames2);
+  const prepared = decoded.flatMap((d, i2) => Array.from({ length: hold[i2] }, () => d));
   (0, import_node_fs34.mkdirSync)(import_node_path31.default.dirname(import_node_path31.default.resolve(opts.out)), { recursive: true });
   if (pref === "auto" || pref === "ffmpeg") {
     const exe = findFfmpeg(opts.ffmpegPath);
@@ -213244,13 +214568,14 @@ function previewHtml(lottie, opts = {}) {
     "</head>",
     "<body>",
     '<div id="fontError" role="alert"></div>',
-    `<header><h1>${escapeHtml(title)}</h1><span class="meta">${doc.w}x${doc.h}, ${doc.fr} fps, ${Math.round(doc.op - doc.ip)} frames, lottie-web svg</span></header>`,
+    `<header><h1>${escapeHtml(title)}</h1><span class="meta">${doc.w}x${doc.h}, ${fpsLabel(doc.fr)} fps, ${Math.round(doc.op - doc.ip)} frames, lottie-web svg</span></header>`,
     '<main><div id="left"><div id="stageWrap"><div id="stage"></div></div>',
     '<div id="controls"><button id="play" type="button">Play</button><input id="scrub" type="range" min="0" max="0" step="1" value="0" aria-label="frame"><span id="frame">frame 0</span><label><input id="loop" type="checkbox"> loop</label></div></div>',
     '<aside><h2>Layers</h2><ul id="layers"></ul></aside></main>',
     `<script>${lottieJs}</script>`,
     `<script type="application/json" id="aeb-data">${payload}</script>`,
-    `<script>${SCRIPT}</script>`,
+    `<script>${WIDEN_FILTERS}
+${SCRIPT}</script>`,
     "</body>",
     "</html>",
     ""
@@ -213262,6 +214587,7 @@ var init_preview = __esm({
     "use strict";
     init_assets();
     init_lottie_scan();
+    init_sheet();
     init_vendor2();
     LAYER_TYPES = { 0: "precomp", 1: "solid", 2: "image", 3: "null", 4: "shape", 5: "text", 6: "audio", 13: "camera", 15: "data" };
     STYLE = `
@@ -213336,17 +214662,21 @@ aside label{cursor:pointer}aside .type{color:var(--muted);font-size:11px;margin-
       if (node && node.style) node.style.visibility = hidden[key] ? 'hidden' : '';
     }
   }
+  // between two frames while playing (lottie-web subframes), and at most the last frame: currentFrame runs up to op
   function show() {
-    var f = Math.round(anim.currentFrame);
+    var f = Math.min(total - 1, Math.floor(anim.currentFrame));
     scrub.value = String(f);
     label.textContent = 'frame ' + f + ' / ' + (total - 1) + '  ' + (f / doc.fr).toFixed(2) + ' s';
   }
   anim.addEventListener('drawnFrame', applyHidden);
   anim.addEventListener('enterFrame', show);
-  anim.addEventListener('complete', function () { play.textContent = 'Play'; });
+  anim.addEventListener('complete', function () { play.textContent = 'Play'; show(); });
   scrub.addEventListener('input', function () { anim.goToAndStop(Number(scrub.value), true); play.textContent = 'Play'; applyHidden(); show(); });
   play.addEventListener('click', function () {
-    if (anim.isPaused) { anim.play(); play.textContent = 'Pause'; } else { anim.pause(); play.textContent = 'Play'; }
+    if (!anim.isPaused) { anim.pause(); play.textContent = 'Play'; return; }
+    // a finished animation that does not loop would complete again at once: start over
+    if (!anim.loop && anim.currentFrame >= total - 1) anim.goToAndPlay(0, true); else anim.play();
+    play.textContent = 'Pause';
   });
   loop.addEventListener('change', function () { anim.loop = loop.checked; });
   var list = document.getElementById('layers');
@@ -213365,6 +214695,7 @@ aside label{cursor:pointer}aside .type{color:var(--muted);font-size:11px;margin-
     list.appendChild(li);
   });
   function ready() {
+    aebWidenFilters(document.getElementById('stage'), doc.w, doc.h);
     anim.goToAndStop(0, true);
     show();
     if (data.autoplay) { anim.play(); play.textContent = 'Pause'; }
@@ -213502,27 +214833,38 @@ __export(render_exports, {
   TEXT_FIT_MAX: () => TEXT_FIT_MAX,
   TEXT_FIT_STEP: () => TEXT_FIT_STEP,
   TEXT_GATES: () => TEXT_GATES,
+  activeAt: () => activeAt,
   backendAvailability: () => backendAvailability,
   boxResample: () => boxResample,
   builtinFidelity: () => builtinFidelity,
+  canvasKitDocument: () => canvasKitDocument,
   collectFrames: () => collectFrames,
   compare: () => compare,
   compareReport: () => compareReport,
   compositeOver: () => compositeOver,
   dataUrl: () => dataUrl,
   decodePng: () => decodePng2,
+  documentAt: () => documentAt,
   encodePng: () => encodePng,
   errorItem: () => errorItem,
   escapeHtml: () => escapeHtml,
   findFfmpeg: () => findFfmpeg,
   firstFamily: () => firstFamily,
   fitBoxText: () => fitBoxText,
+  fpsLabel: () => fpsLabel,
   frameLabel: () => frameLabel,
   gif: () => gif,
+  growRect: () => growRect,
+  holds: () => holds,
   layerTree: () => layerTree,
+  leafAtFrame: () => leafAtFrame,
   leafGeometry: () => leafGeometry,
+  lottieWebLines: () => lottieWebLines,
   maxWindowCount: () => maxWindowCount,
+  movesAt: () => movesAt,
   mp4: () => mp4,
+  nestedFrame: () => nestedFrame,
+  openBrowser: () => openBrowser,
   parseLottie: () => parseLottie,
   pickBackend: () => pickBackend,
   planFonts: () => planFonts,
@@ -213537,6 +214879,7 @@ __export(render_exports, {
   scriptSource: () => scriptSource,
   serve: () => serve,
   sheet: () => sheet,
+  textAtFrame: () => textAtFrame,
   textVerdict: () => textVerdict,
   walkLayers: () => walkLayers
 });
@@ -213550,6 +214893,7 @@ var init_render2 = __esm({
     init_sheet();
     init_gif();
     init_mp4();
+    init_motion_rects();
     init_preview();
     init_serve();
     init_lottie_scan();
@@ -213557,6 +214901,7 @@ var init_render2 = __esm({
     init_pixels();
     init_assets();
     init_canvaskit2();
+    init_browser();
   }
 });
 
@@ -213709,12 +215054,12 @@ function coverage(state, imageCacheDir = defaultImageCache(state.dir)) {
   const plan = state.plan;
   if (!plan) return { pending: [], covered: [], lost: [], images: [], svgs: [] };
   const order = [];
-  const add = (id) => {
+  const add3 = (id) => {
     if (!order.includes(id)) order.push(id);
   };
   for (const root of plan.roots) {
-    if (root.topLevel.length) for (const t of root.topLevel) add(t.id);
-    else add(root.id);
+    if (root.topLevel.length) for (const t of root.topLevel) add3(t.id);
+    else add3(root.id);
   }
   const covered = /* @__PURE__ */ new Set();
   const unbuildable = [];
@@ -213728,10 +215073,10 @@ function coverage(state, imageCacheDir = defaultImageCache(state.dir)) {
         if (kids.length === 0) lost.add(id);
         else if (kids.length === 1 && kids[0] === id) {
           if (reply.ids.length === 1) lost.add(id);
-          else add(id);
+          else add3(id);
         } else {
           splitParents.add(id);
-          kids.forEach(add);
+          kids.forEach(add3);
         }
       });
     } else {
@@ -213868,8 +215213,8 @@ function recordReply(dir, reply, opts = {}) {
     }
     return out2;
   }
-  const same3 = state.nodes.find((n) => JSON.stringify(n.reply.ids) === JSON.stringify(r.ids));
-  const file = same3 ? same3.file : nextNodesFile(state);
+  const same4 = state.nodes.find((n) => JSON.stringify(n.reply.ids) === JSON.stringify(r.ids));
+  const file = same4 ? same4.file : nextNodesFile(state);
   const duplicate = !writeIfChanged(file, text);
   if (isSplit(r)) {
     items.push({
@@ -214228,10 +215573,10 @@ function drawOne(ck, canvas, paint, size, scale, W2, H2, opts, report3) {
       report3.push(item9("warn", "RASTER_PAINT_UNSUPPORTED", `paint type ${String(paint.type)} cannot be rasterized; skipped`, { type: paint.type }));
   }
 }
-async function rasterizePaint(paint, path42, size, scale, opts = {}) {
+async function rasterizePaint(paint, path46, size, scale, opts = {}) {
   if (!Array.isArray(size) || !(size[0] > 0) || !(size[1] > 0)) throw new RasterError(`size ${JSON.stringify(size)} must be two positive numbers`);
   if (!(scale > 0) || !Number.isFinite(scale)) throw new RasterError(`scale ${scale} must be a positive number`);
-  const paths = Array.isArray(path42) ? path42 : [path42];
+  const paths = Array.isArray(path46) ? path46 : [path46];
   for (const p of paths) {
     if (!p || !Array.isArray(p.v) || !Array.isArray(p.i) || !Array.isArray(p.o) || p.v.length !== p.i.length || p.v.length !== p.o.length) {
       throw new RasterError("every path needs v, i and o arrays of equal length");
@@ -214658,10 +216003,10 @@ var require_errors3 = __commonJS({
       INVALID_NODE_TYPE_ERR: 24,
       DATA_CLONE_ERR: 25
     };
-    var entries = Object.entries(ExceptionCode);
-    for (i2 = 0; i2 < entries.length; i2++) {
-      key = entries[i2][0];
-      DOMException2[key] = entries[i2][1];
+    var entries2 = Object.entries(ExceptionCode);
+    for (i2 = 0; i2 < entries2.length; i2++) {
+      key = entries2[i2][0];
+      DOMException2[key] = entries2[i2][1];
     }
     var key;
     var i2;
@@ -215135,16 +216480,16 @@ var require_dom = __commonJS({
     function _updateLiveList(list5) {
       var inc = list5._node._inc || list5._node.ownerDocument._inc;
       if (list5._inc !== inc) {
-        var ls = list5._refresh(list5._node);
-        __set__(list5, "length", ls.length);
-        if (!list5.$$length || ls.length < list5.$$length) {
-          for (var i2 = ls.length; i2 in list5; i2++) {
+        var ls2 = list5._refresh(list5._node);
+        __set__(list5, "length", ls2.length);
+        if (!list5.$$length || ls2.length < list5.$$length) {
+          for (var i2 = ls2.length; i2 in list5; i2++) {
             if (hasOwn2(list5, i2)) {
               delete list5[i2];
             }
           }
         }
-        copy(ls, list5);
+        copy(ls2, list5);
         list5._inc = inc;
       }
     }
@@ -216872,25 +218217,25 @@ var require_dom = __commonJS({
       getElementsByClassName: function(classNames) {
         var classNamesSet = toOrderedSet(classNames);
         return new LiveNodeList(this, function(base2) {
-          var ls = [];
+          var ls2 = [];
           if (classNamesSet.length > 0) {
             _visitNode(base2, function(node) {
               if (node !== base2 && node.nodeType === ELEMENT_NODE) {
                 var nodeClassNames = node.getAttribute("class");
                 if (nodeClassNames) {
-                  var matches = classNames === nodeClassNames;
-                  if (!matches) {
+                  var matches2 = classNames === nodeClassNames;
+                  if (!matches2) {
                     var nodeClassNamesSet = toOrderedSet(nodeClassNames);
-                    matches = classNamesSet.every(arrayIncludes(nodeClassNamesSet));
+                    matches2 = classNamesSet.every(arrayIncludes(nodeClassNamesSet));
                   }
-                  if (matches) {
-                    ls.push(node);
+                  if (matches2) {
+                    ls2.push(node);
                   }
                 }
               }
             });
           }
-          return ls;
+          return ls2;
         });
       },
       /**
@@ -216921,33 +218266,33 @@ var require_dom = __commonJS({
         var isHTMLDocument = (this.nodeType === DOCUMENT_NODE ? this : this.ownerDocument).type === "html";
         var lowerQualifiedName = qualifiedName.toLowerCase();
         return new LiveNodeList(this, function(base2) {
-          var ls = [];
+          var ls2 = [];
           _visitNode(base2, function(node) {
             if (node === base2 || node.nodeType !== ELEMENT_NODE) {
               return;
             }
             if (qualifiedName === "*") {
-              ls.push(node);
+              ls2.push(node);
             } else {
               var nodeQualifiedName = node.getQualifiedName();
               var matchingQName = isHTMLDocument && node.namespaceURI === NAMESPACE.HTML ? lowerQualifiedName : qualifiedName;
               if (nodeQualifiedName === matchingQName) {
-                ls.push(node);
+                ls2.push(node);
               }
             }
           });
-          return ls;
+          return ls2;
         });
       },
       getElementsByTagNameNS: function(namespaceURI, localName) {
         return new LiveNodeList(this, function(base2) {
-          var ls = [];
+          var ls2 = [];
           _visitNode(base2, function(node) {
             if (node !== base2 && node.nodeType === ELEMENT_NODE && (namespaceURI === "*" || node.namespaceURI === namespaceURI) && (localName === "*" || node.localName == localName)) {
-              ls.push(node);
+              ls2.push(node);
             }
           });
-          return ls;
+          return ls2;
         });
       }
     };
@@ -217434,15 +218779,15 @@ var require_dom = __commonJS({
       object[key] = value;
     }
     function childrenRefresh(node) {
-      var ls = [];
+      var ls2 = [];
       var child = node.firstChild;
       while (child) {
         if (child.nodeType === ELEMENT_NODE) {
-          ls.push(child);
+          ls2.push(child);
         }
         child = child.nextSibling;
       }
-      return ls;
+      return ls2;
     }
     try {
       if (Object.defineProperty) {
@@ -220864,8 +222209,8 @@ function isSvgElement(el) {
   return el.namespaceURI === SVG_NS || el.namespaceURI === null || el.namespaceURI === "";
 }
 function hrefOf(el) {
-  const plain2 = el.getAttribute("href");
-  if (plain2) return plain2;
+  const plain3 = el.getAttribute("href");
+  if (plain3) return plain3;
   const ns = el.getAttributeNS(XLINK_NS, "href");
   if (ns) return ns;
   const prefixed = el.getAttribute("xlink:href");
@@ -221030,8 +222375,8 @@ function parseSvg(text, rep) {
   const xpath = /* @__PURE__ */ new Map();
   const stack = [{ el: root, path: "/svg[1]" }];
   while (stack.length) {
-    const { el, path: path42 } = stack.pop();
-    xpath.set(el, path42);
+    const { el, path: path46 } = stack.pop();
+    xpath.set(el, path46);
     const id = attr(el, "id");
     if (id !== null) {
       if (!byId.has(id)) byId.set(id, el);
@@ -221043,7 +222388,7 @@ function parseSvg(text, rep) {
       const t = tagOf(k);
       const n = (seen.get(t) ?? 0) + 1;
       seen.set(t, n);
-      return `${path42}/${t}[${n}]`;
+      return `${path46}/${t}[${n}]`;
     });
     for (let i2 = kids.length - 1; i2 >= 0; i2 -= 1) stack.push({ el: kids[i2], path: paths[i2] });
   }
@@ -221125,16 +222470,16 @@ function parsePathData(d) {
       }
       case SVGPathData.CLOSE_PATH: {
         if (cur) {
-          const path42 = cur;
-          const n = path42.v.length;
-          const first = path42.v[0], last = path42.v[n - 1];
+          const path46 = cur;
+          const n = path46.v.length;
+          const first = path46.v[0], last = path46.v[n - 1];
           if (n > 1 && Math.abs(first[0] - last[0]) < 1e-9 && Math.abs(first[1] - last[1]) < 1e-9) {
-            path42.i[0] = path42.i[n - 1];
-            path42.v.pop();
-            path42.i.pop();
-            path42.o.pop();
+            path46.i[0] = path46.i[n - 1];
+            path46.v.pop();
+            path46.i.pop();
+            path46.o.pop();
           }
-          path42.closed = true;
+          path46.closed = true;
           finish2();
         }
         pen = [start[0], start[1]];
@@ -221190,20 +222535,20 @@ function applyMat2(m, p) {
 function applyLinear(m, p) {
   return [m[0][0] * p[0] + m[0][1] * p[1], m[1][0] * p[0] + m[1][1] * p[1]];
 }
-function transformPath3(path42, m) {
+function transformPath3(path46, m) {
   return {
-    closed: path42.closed,
-    v: path42.v.map((p) => applyMat2(m, p)),
-    i: path42.i.map((t) => applyLinear(m, t)),
-    o: path42.o.map((t) => applyLinear(m, t))
+    closed: path46.closed,
+    v: path46.v.map((p) => applyMat2(m, p)),
+    i: path46.i.map((t) => applyLinear(m, t)),
+    o: path46.o.map((t) => applyLinear(m, t))
   };
 }
 function transformPaths(paths, m) {
   return paths.map((p) => transformPath3(p, m));
 }
-function roundPath2(path42) {
+function roundPath2(path46) {
   const rv = (p) => [r6(p[0]), r6(p[1])];
-  return { closed: path42.closed, v: path42.v.map(rv), i: path42.i.map(rv), o: path42.o.map(rv) };
+  return { closed: path46.closed, v: path46.v.map(rv), i: path46.i.map(rv), o: path46.o.map(rv) };
 }
 function pathsExtent(paths) {
   let min = [Infinity, Infinity], max = [-Infinity, -Infinity];
@@ -221211,28 +222556,28 @@ function pathsExtent(paths) {
     min = [Math.min(min[0], e.min[0]), Math.min(min[1], e.min[1])];
     max = [Math.max(max[0], e.max[0]), Math.max(max[1], e.max[1])];
   };
-  for (const path42 of paths) {
-    const n = path42.v.length;
+  for (const path46 of paths) {
+    const n = path46.v.length;
     for (let k = 0; k < n; k += 1) {
-      const p = path42.v[k];
+      const p = path46.v[k];
       grow({ min: p, max: p });
-      if (k === n - 1 && !path42.closed) break;
-      const q = path42.v[(k + 1) % n];
-      const o = path42.o[k], i2 = path42.i[(k + 1) % n];
+      if (k === n - 1 && !path46.closed) break;
+      const q = path46.v[(k + 1) % n];
+      const o = path46.o[k], i2 = path46.i[(k + 1) % n];
       grow(cubicExtent(p, [p[0] + o[0], p[1] + o[1]], [q[0] + i2[0], q[1] + i2[1]], q));
     }
   }
   return Number.isFinite(min[0]) ? { min, max } : null;
 }
-function flatten3(path42, steps = 16) {
+function flatten3(path46, steps = 16) {
   const out2 = [];
-  const n = path42.v.length;
+  const n = path46.v.length;
   for (let k = 0; k < n; k += 1) {
-    const p = path42.v[k];
+    const p = path46.v[k];
     out2.push(p);
-    if (k === n - 1 && !path42.closed) break;
-    const q = path42.v[(k + 1) % n];
-    const o = path42.o[k], i2 = path42.i[(k + 1) % n];
+    if (k === n - 1 && !path46.closed) break;
+    const q = path46.v[(k + 1) % n];
+    const o = path46.o[k], i2 = path46.i[(k + 1) % n];
     if (o[0] === 0 && o[1] === 0 && i2[0] === 0 && i2[1] === 0) continue;
     for (let s = 1; s < steps; s += 1) out2.push(cubicPoint(p, [p[0] + o[0], p[1] + o[1]], [q[0] + i2[0], q[1] + i2[1]], q, s / steps));
   }
@@ -221279,8 +222624,8 @@ function compoundModes(paths, rule) {
         winding += areas[j] >= 0 ? 1 : -1;
       }
     });
-    const own = areas[k] >= 0 ? 1 : -1;
-    const hole = rule === "evenodd" ? depth % 2 === 1 : winding !== 0 && winding + own === 0;
+    const own2 = areas[k] >= 0 ? 1 : -1;
+    const hole = rule === "evenodd" ? depth % 2 === 1 : winding !== 0 && winding + own2 === 0;
     out2.push({ index: k, mode: hole ? "SUBTRACT" : "ADD", depth });
   });
   out2.sort((a, b) => a.depth - b.depth || a.index - b.index);
@@ -221517,8 +222862,8 @@ function computeStyle(el, parent) {
   const fst = get3("font-style");
   if (fst === "italic" || fst === "oblique") s.fontStyle = "italic";
   else if (fst === "normal") s.fontStyle = "normal";
-  const ls = get3("letter-spacing");
-  if (ls && !isInherit(ls)) s.letterSpacing = ls === "normal" ? { value: 0, unit: "px" } : parseLength(ls) ?? parent.letterSpacing;
+  const ls2 = get3("letter-spacing");
+  if (ls2 && !isInherit(ls2)) s.letterSpacing = ls2 === "normal" ? { value: 0, unit: "px" } : parseLength(ls2) ?? parent.letterSpacing;
   const ws = get3("word-spacing");
   if (ws && !isInherit(ws)) s.wordSpacing = ws === "normal" ? { value: 0, unit: "px" } : parseLength(ws) ?? parent.wordSpacing;
   const ta = get3("text-anchor");
@@ -221761,17 +223106,17 @@ var require_utils3 = __commonJS({
     Object.defineProperty(exports2, "__esModule", {
       value: true
     });
-    exports2.isNumeric = isNumeric;
-    exports2.isObject = isObject;
+    exports2.isNumeric = isNumeric2;
+    exports2.isObject = isObject2;
     exports2.isUndefined = isUndefined;
     exports2.matchesShape = matchesShape;
     function isUndefined(val) {
       return typeof val === "undefined";
     }
-    function isNumeric(n) {
+    function isNumeric2(n) {
       return typeof n === "number" && !Number.isNaN(n) && Number.isFinite(n);
     }
-    function isObject(obj2) {
+    function isObject2(obj2) {
       return typeof obj2 === "object" && obj2 !== null && !Array.isArray(obj2);
     }
     function matchesShape(obj2, keys) {
@@ -223930,9 +225275,9 @@ function splitPlacement(ctm, keepFlip) {
   const rot = Math.atan2(nb, na);
   const cos = Math.cos(rot), sin = Math.sin(rot);
   const kept = [[cos, -sin, 0], [sin, cos, 0]];
-  const bake = [[cos * a + sin * b, cos * c + sin * d, 0], [-sin * a + cos * b, -sin * c + cos * d, 0]];
+  const bake2 = [[cos * a + sin * b, cos * c + sin * d, 0], [-sin * a + cos * b, -sin * c + cos * d, 0]];
   const rotation = Math.abs(rot * DEG4) < 1e-9 ? 0 : rot * DEG4;
-  return { rotation, flip: [1, 1], bake, kept, scale: s, similarity: true };
+  return { rotation, flip: [1, 1], bake: bake2, kept, scale: s, similarity: true };
 }
 var import_transformation_matrix, IDENTITY4, DEG4;
 var init_transform = __esm({
@@ -224152,12 +225497,12 @@ function decodeImage2(href, where2, rep) {
   return { bytes, sha256: (0, import_node_crypto14.createHash)("sha256").update(bytes).digest("hex"), mime, ext, width: size[0], height: size[1] };
 }
 function imagePlacement(el, img) {
-  const num7 = (name, def) => {
+  const num8 = (name, def) => {
     const l = parseLength(attr(el, name));
     return l && l.unit === "px" ? l.value : def;
   };
-  const x = num7("x", 0), y = num7("y", 0);
-  const w2 = num7("width", img.width), h = num7("height", img.height);
+  const x = num8("x", 0), y = num8("y", 0);
+  const w2 = num8("width", img.width), h = num8("height", img.height);
   const par = attr(el, "preserveAspectRatio");
   const m = mul4(translate(x, y), viewBoxMatrix([0, 0, img.width, img.height], w2, h, par));
   return { m, slice: /slice/.test(par ?? ""), box: [x, y, w2, h] };
@@ -224500,8 +225845,8 @@ function buildTextLayers2(node, tc, idFor, frames2) {
     const font0 = fontFor2(st0);
     const size0 = st0.fontSize;
     const tracking = (st) => {
-      const ls = st.letterSpacing;
-      const px2 = ls.unit === "em" ? ls.value * st.fontSize : ls.unit === "%" ? ls.value / 100 * st.fontSize : ls.value;
+      const ls2 = st.letterSpacing;
+      const px2 = ls2.unit === "em" ? ls2.value * st.fontSize : ls2.unit === "%" ? ls2.value / 100 * st.fontSize : ls2.value;
       return r33(px2 / st.fontSize * 1e3);
     };
     const gaps = [];
@@ -224681,8 +226026,8 @@ function decision(kind, target2, reason, params) {
   const id = (0, import_node_crypto15.createHash)("sha256").update(kind + target2 + JSON.stringify(params)).digest("hex");
   return { id, target: target2, reason, kind, params };
 }
-function maskOf(id, name, path42, mode, inverted, derivedFrom) {
-  const m = { id, name, mode, inverted, path: { k: roundPath2(path42) }, opacity: { k: 100 }, feather: { k: [0, 0] }, expansion: { k: 0 } };
+function maskOf(id, name, path46, mode, inverted, derivedFrom) {
+  const m = { id, name, mode, inverted, path: { k: roundPath2(path46) }, opacity: { k: 100 }, feather: { k: [0, 0] }, expansion: { k: 0 } };
   if (derivedFrom) m.derivedFrom = derivedFrom;
   return m;
 }
@@ -224946,7 +226291,7 @@ function buildShapeLayer(ctx, nodes, paints2, id, name) {
           const rad = m.theta * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad), k = m.ry / m.rx;
           const G2 = mul4(translate(m.center[0], m.center[1]), [[cos, -sin, 0], [sin, cos, 0]], scaleMat2(1, k), translate(-m.center[0], -m.center[1]));
           const Ginv = invert2(G2);
-          const inner = local.map((path42, j) => ({ kind: "path", id: `${id}#ell${nGrad}path${j}`, name: `Path ${j + 1}`, enabled: true, path: { k: roundPath2(transformPaths([path42], Ginv)[0]) }, direction: 1 }));
+          const inner = local.map((path46, j) => ({ kind: "path", id: `${id}#ell${nGrad}path${j}`, name: `Path ${j + 1}`, enabled: true, path: { k: roundPath2(transformPaths([path46], Ginv)[0]) }, direction: 1 }));
           const gfill = { kind: "gradientFill", id: `${id}#gfill${nGrad}`, name: `Gradient Fill ${nGrad}`, enabled: true, type: "radial", start: { k: v2(m.center) }, end: { k: v2([m.center[0] + m.rx, m.center[1]]) }, stops, opacity: { k: r34(p.alpha * 100) }, fillRule: rule };
           const g = {
             kind: "group",
@@ -225285,8 +226630,8 @@ function backgroundBlur(ctx, node, out2, geometry, sigma, s) {
 function clipGeometry(ctx, node, out2) {
   const clipEl = node.clip;
   const clipStyle = cascade(clipEl);
-  const own = parseTransform(attr(clipEl, "transform")) ?? IDENTITY4;
-  let base2 = mul4(node.ctm, own);
+  const own2 = parseTransform(attr(clipEl, "transform")) ?? IDENTITY4;
+  let base2 = mul4(node.ctm, own2);
   if (attr(clipEl, "clipPathUnits") === "objectBoundingBox") {
     const b = userBBox(node, ctx, out2);
     base2 = mul4(base2, translate(b.x, b.y), scaleMat2(b.w, b.h));
@@ -226055,8 +227400,8 @@ function importSvgDetailed(text, options = {}) {
     throw new SvgImportError("SVG_TOO_LARGE", msg, [item10("error", "SVG_TOO_LARGE", msg)]);
   }
   const sha2564 = (0, import_node_crypto16.createHash)("sha256").update(text, "utf8").digest("hex");
-  const clean3 = sanitizeText(text, rep);
-  const p = parseSvg(clean3, rep);
+  const clean4 = sanitizeText(text, rep);
+  const p = parseSvg(clean4, rep);
   const root = p.root;
   const vbNums = (attr(root, "viewBox") ?? "").split(/[\s,]+/).filter(Boolean).map(Number);
   let vb = vbNums.length === 4 && vbNums.every(Number.isFinite) && vbNums[2] > 0 && vbNums[3] > 0 ? vbNums : null;
@@ -226178,8 +227523,8 @@ function importSvgDetailed(text, options = {}) {
     }
   }
   const folderList = [{ id: folders.root, name }];
-  const sub = [[folders.precomps, "Precomps"], [folders.footage, "Footage"], [folders.solids, "Solids"], [referenceFolder, "Reference"]];
-  for (const [id, n] of sub) if (ctx.usedFolders.has(id)) folderList.push({ id, name: n, parent: folders.root });
+  const sub2 = [[folders.precomps, "Precomps"], [folders.footage, "Footage"], [folders.solids, "Solids"], [referenceFolder, "Reference"]];
+  for (const [id, n] of sub2) if (ctx.usedFolders.has(id)) folderList.push({ id, name: n, parent: folders.root });
   if (ctx.assumed.size) rep.add("info", "CALIBRATION_DEFAULT", `effect sizes use unmeasured calibration defaults: ${[...ctx.assumed].sort().join(", ")}`);
   let doc = {
     aeir: 1,
@@ -226446,7 +227791,7 @@ function reexecWithSystemCa(argv) {
 }
 
 // src/cli/main.ts
-var import_node_util2 = require("node:util");
+var import_node_util3 = require("node:util");
 
 // src/cli/commands.ts
 var GLOBAL_FLAGS = [
@@ -226454,8 +227799,8 @@ var GLOBAL_FLAGS = [
   { name: "help", type: "boolean", short: "h", help: "print this help" }
 ];
 var out = (hint, help = "output path") => ({ name: "out", type: "string", short: "o", docShort: true, hint, help });
-var str = (name, hint, help, note) => note === void 0 ? { name, type: "string", hint, help } : { name, type: "string", hint, help, note };
-var bool = (name, help, note) => note === void 0 ? { name, type: "boolean", help } : { name, type: "boolean", help, note };
+var str = (name, hint, help, note2) => note2 === void 0 ? { name, type: "string", hint, help } : { name, type: "string", hint, help, note: note2 };
+var bool = (name, help, note2) => note2 === void 0 ? { name, type: "boolean", help } : { name, type: "boolean", help, note: note2 };
 var one = (doc) => ({ doc, min: 1, max: 1 });
 var none = { doc: "", min: 0, max: 0 };
 var compareFlags = (withDefaults) => [
@@ -226659,13 +228004,25 @@ var COMMANDS = [
     summary: "Restore authored keys from provenance",
     positional: one("<ir>"),
     flags: [out("<ir>", "IR document to write")],
-    writes: "`<ir>`",
+    writes: "`<ir>`, `report.*`",
     json: "`AeirProject`"
+  },
+  {
+    words: ["motion", "verify"],
+    stage: "motion",
+    summary: "Check every ease of an After Effects export against the build that produced it (the Phase 2 exit)",
+    positional: one("<bundle-dir>"),
+    flags: [
+      str("export", "<file>", "read this export (the JSON aeb ae ingest writes, or a saved .aep) instead of the newest in the bundle"),
+      out("dir", "folder for ease-check.json (default the bundle EVIDENCE folder)")
+    ],
+    writes: "`ease-check.json`, `report.*`",
+    json: "`EaseCheckResult`"
   },
   {
     words: ["render"],
     stage: "render",
-    summary: "Render preview frames through the vendored CanvasKit (contact sheet, GIF, compare)",
+    summary: "Render preview frames on the chosen backend (contact sheet, GIF, compare)",
     positional: one("<ir>"),
     flags: [
       out("dir", "output folder"),
@@ -226727,6 +228084,7 @@ var COMMANDS = [
       bool("assume-defaults", "use default calibration where no probe result exists"),
       bool("strict-probes", "refuse when the target AE version lacks measured probe results"),
       str("ae-version", "", "target AE version for --strict-probes (default meta.aeTarget)"),
+      str("frames", "list", "frames the run saves as EVIDENCE/frame-<n>.png, for aeb verify --against ae", "(0 and the last frame)"),
       str("channel", "file|folders|pages", "evidence channel"),
       str("export-scope", "", "exporter scope written into aeb-export.config.jsx"),
       bool("export-full", "exporter writes a full export"),
@@ -227750,8 +229108,8 @@ pp$9.strictDirective = function(start) {
   }
 };
 function keywordOpAt(parser, pos) {
-  var end = pos + 1, stop = Math.min(parser.input.length, pos + 11);
-  while (end < stop) {
+  var end = pos + 1, stop2 = Math.min(parser.input.length, pos + 11);
+  while (end < stop2) {
     var ch = parser.fullCharCodeAt(end);
     if (!isIdentifierChar(ch, true)) {
       break;
@@ -233202,8 +234560,8 @@ function literalLines(value, opts = {}) {
   const w2 = new LineWriter(opts.lineChars ?? 2e3);
   if (opts.prefix) w2.token(opts.prefix);
   const stack = [];
-  const path42 = [];
-  const where2 = () => "/" + path42.join("/");
+  const path46 = [];
+  const where2 = () => "/" + path46.join("/");
   const seen = /* @__PURE__ */ new Set();
   const open = (v) => {
     if (scalar(w2, v, where2)) return;
@@ -233246,10 +234604,10 @@ function literalLines(value, opts = {}) {
       continue;
     }
     if (f.t === "arr") {
-      if (f.i > 0 && f.i <= f.items.length) path42.pop();
+      if (f.i > 0 && f.i <= f.items.length) path46.pop();
       if (f.i < f.items.length) {
         if (f.i > 0) w2.token(",");
-        path42.push(String(f.i));
+        path46.push(String(f.i));
         const v = f.items[f.i];
         f.i++;
         if (v === void 0) throw new TypeError(`literal: undefined array element at ${where2()}`);
@@ -233261,13 +234619,13 @@ function literalLines(value, opts = {}) {
       w2.token("]");
       continue;
     }
-    if (f.i > 0 && f.i <= f.entries.length) path42.pop();
+    if (f.i > 0 && f.i <= f.entries.length) path46.pop();
     if (f.i < f.entries.length) {
       const [k, v] = f.entries[f.i];
       if (f.i > 0) w2.token(",");
       w2.token('"' + escapeString(k) + '"');
       w2.token(":");
-      path42.push(k);
+      path46.push(k);
       f.i++;
       open(v);
       continue;
@@ -233533,6 +234891,7 @@ var RUNTIME_WARNING_LEVELS = {
   BUNDLE_LOCATED_BY_HAND: "info",
   CALIBRATION_DEFAULT: "warn",
   EASE_ARITY_ADJUSTED: "info",
+  EASE_SPEED_READBACK: "warn",
   EFFECT_SKIPPED: "needs-human",
   EVIDENCE_CHANNEL: "warn",
   EVIDENCE_FRAMES_MANUAL: "info",
@@ -233549,6 +234908,7 @@ var RUNTIME_WARNING_LEVELS = {
   PROJECT_EXISTS: "warn",
   ROLLBACK_BY_DELETE: "info",
   TEXT_ANCHOR_LOCKED: "warn",
+  TEXT_ANIMATOR_FAILED: "error",
   TEXT_BASELINE_READBACK: "warn",
   TEXT_REFLOW_RISK: "error",
   TEXT_RUNS_SKIPPED: "warn"
@@ -233731,14 +235091,14 @@ function textReadbackItems(run2, build) {
 }
 function fontRefCandidates(ref3) {
   const out2 = [];
-  const add = (v) => {
+  const add3 = (v) => {
     if (typeof v === "string" && v && !out2.includes(v)) out2.push(v);
   };
   if (!ref3) return out2;
-  for (const c of ref3.resolved?.candidates ?? []) add(c);
-  add(ref3.resolved?.psName);
-  add(ref3.postScriptName);
-  if (ref3.family) add(`${String(ref3.family).replace(/\s+/g, "")}-${String(ref3.style || "Regular").replace(/\s+/g, "")}`);
+  for (const c of ref3.resolved?.candidates ?? []) add3(c);
+  add3(ref3.resolved?.psName);
+  add3(ref3.postScriptName);
+  if (ref3.family) add3(`${String(ref3.family).replace(/\s+/g, "")}-${String(ref3.style || "Regular").replace(/\s+/g, "")}`);
   return out2;
 }
 function textStyleItems(run2, build) {
@@ -233895,12 +235255,12 @@ function readEvidence(dir, opts = {}) {
     } catch {
     }
   }
-  const shape = runJsonProblems(runRaw);
-  if (shape.includes("not a JSON object") || shape.includes("layers")) {
-    items.push(item("error", "EVIDENCE_JSON_INVALID", `run.json does not read as RunJson (missing or wrong: ${shape.join(", ")})`, { data: { fields: shape } }));
+  const shape2 = runJsonProblems(runRaw);
+  if (shape2.includes("not a JSON object") || shape2.includes("layers")) {
+    items.push(item("error", "EVIDENCE_JSON_INVALID", `run.json does not read as RunJson (missing or wrong: ${shape2.join(", ")})`, { data: { fields: shape2 } }));
     return finish(res, opts);
   }
-  if (shape.length > 0) items.push(item("warn", "EVIDENCE_JSON_INVALID", `run.json lacks or mistypes ${shape.join(", ")}; those checks are skipped`, { data: { fields: shape } }));
+  if (shape2.length > 0) items.push(item("warn", "EVIDENCE_JSON_INVALID", `run.json lacks or mistypes ${shape2.join(", ")}; those checks are skipped`, { data: { fields: shape2 } }));
   else {
     const schema = validateContract("RunJson", runRaw);
     if (schema.length > 0) items.push(item("warn", "EVIDENCE_JSON_INVALID", `run.json does not conform to src/ir/run.schema.json: ${schema.slice(0, 5).join("; ")}${schema.length > 5 ? ` (+${schema.length - 5} more)` : ""}`, { data: { schema } }));
@@ -234322,13 +235682,13 @@ function osascriptArgs(script, timeout, appName) {
 function macAppName(aePath) {
   let app = aePath.replace(/\/+$/, "");
   if (!app.endsWith(".app")) {
-    let entries = [];
+    let entries2 = [];
     try {
-      entries = (0, import_node_fs5.readdirSync)(app);
+      entries2 = (0, import_node_fs5.readdirSync)(app);
     } catch {
       throw new LaunchError("LAUNCH_FAILED", `--ae-path ${aePath} is neither an .app nor a folder holding one`, { aePath });
     }
-    const found = entries.filter((e) => /^Adobe After Effects.*\.app$/.test(e) && !/Render Engine/i.test(e)).sort().reverse()[0];
+    const found = entries2.filter((e) => /^Adobe After Effects.*\.app$/.test(e) && !/Render Engine/i.test(e)).sort().reverse()[0];
     if (!found) throw new LaunchError("LAUNCH_FAILED", `no Adobe After Effects *.app inside ${aePath}`, { aePath });
     app = import_node_path4.default.join(app, found);
   }
@@ -234439,13 +235799,13 @@ function stillRunningSettled(lock, now = Date.now()) {
   return false;
 }
 function checkBusy(lockFile, deps) {
-  const ls = lockState(lockFile, deps.isAlive);
-  if (ls.held) return { busy: true, reason: "lock", pids: ls.pids, ...ls.lock ? { lock: ls.lock } : {} };
+  const ls2 = lockState(lockFile, deps.isAlive);
+  if (ls2.held) return { busy: true, reason: "lock", pids: ls2.pids, ...ls2.lock ? { lock: ls2.lock } : {} };
   if (deps.platform !== "win32") {
     const procs = doScriptFileProcesses(deps.listProcesses(), [deps.pid]);
     if (procs.length > 0) return { busy: true, reason: "process", pids: procs.map((p) => p.pid), processes: procs };
   }
-  return { busy: false, staleLock: ls.stale };
+  return { busy: false, staleLock: ls2.stale };
 }
 function busyError(state, lockFile) {
   const what = state.reason === "lock" ? state.lock?.aeStillRunning ? `${lockFile} records a run whose AppleEvent timed out at ${state.lock.timedOutAt ?? "?"} while After Effects kept running ${state.lock.script}; wait for its evidence, or pass --clear-lock once that script has finished` : `another aeb launch holds ${lockFile}${state.pids.length ? ` (live pid ${state.pids.join(", ")})` : " (being written)"}` : `an osascript DoScriptFile process is still running (pid ${state.pids.join(", ")})`;
@@ -234504,8 +235864,8 @@ function acquireLock(lockFile, info, isAlive) {
       if (e instanceof LaunchError) throw e;
       if (e.code !== "EEXIST") throw e;
       const judged = readText(lockFile);
-      const ls = lockState(lockFile, isAlive);
-      if (ls.held) throw busyError({ busy: true, reason: "lock", pids: ls.pids, ...ls.lock ? { lock: ls.lock } : {} }, lockFile);
+      const ls2 = lockState(lockFile, isAlive);
+      if (ls2.held) throw busyError({ busy: true, reason: "lock", pids: ls2.pids, ...ls2.lock ? { lock: ls2.lock } : {} }, lockFile);
       if (judged === null) continue;
       if (!takeOverStaleLock(lockFile, judged, info.pid)) {
         throw busyError({ busy: true, reason: "lock", pids: [] }, lockFile);
@@ -234678,8 +236038,8 @@ async function run(entry, opts = {}) {
   if (state.busy) throw busyError(state, lockFile);
   const legacy = opts.lockFile === void 0 ? legacyLockFile(deps.env) : null;
   if (legacy) {
-    const ls = lockState(legacy, deps.isAlive);
-    if (ls.held) throw busyError({ busy: true, reason: "lock", pids: ls.pids, ...ls.lock ? { lock: ls.lock } : {} }, legacy);
+    const ls2 = lockState(legacy, deps.isAlive);
+    if (ls2.held) throw busyError({ busy: true, reason: "lock", pids: ls2.pids, ...ls2.lock ? { lock: ls2.lock } : {} }, legacy);
   }
   const info = { tool: "aeb", pid: deps.pid, osascriptPid: null, script, startedAt: (/* @__PURE__ */ new Date()).toISOString(), host: import_node_os2.default.hostname() };
   acquireLock(lockFile, info, deps.isAlive);
@@ -234879,9 +236239,9 @@ function resolveProbe(name, opts = {}) {
     names3 = (0, import_node_fs6.readdirSync)(scripts);
   } catch {
   }
-  const matches = names3.filter((f) => f.endsWith(".jsx") && f !== "evidence.jsx" && f.startsWith(`${name}_`)).filter((f) => opts.includeSkipped || !SKIPPED_BY_DEFAULT.test(f)).sort();
-  if (matches.length === 0) throw new Error(`no probe named ${name} (looked for probes/${name}.jsx and ${import_node_path5.default.relative(root, scripts)}/${name}[_*].jsx)`);
-  return matches.map((f) => import_node_path5.default.join(scripts, f));
+  const matches2 = names3.filter((f) => f.endsWith(".jsx") && f !== "evidence.jsx" && f.startsWith(`${name}_`)).filter((f) => opts.includeSkipped || !SKIPPED_BY_DEFAULT.test(f)).sort();
+  if (matches2.length === 0) throw new Error(`no probe named ${name} (looked for probes/${name}.jsx and ${import_node_path5.default.relative(root, scripts)}/${name}[_*].jsx)`);
+  return matches2.map((f) => import_node_path5.default.join(scripts, f));
 }
 function rewriteEvidence(text, outDir, dataDir) {
   let n = 0;
@@ -234941,23 +236301,23 @@ function collectProbe(name, resultsDir, outRoot, platform) {
   if (!version2) report3.push(probeItem("warn", "PROBE_FAILED", `${name}: the payload carries no app_version; filed under ${target2}`));
   const outDir = import_node_path5.default.join(outRoot, target2);
   (0, import_node_fs6.mkdirSync)(outDir, { recursive: true });
-  const written = [];
+  const written2 = [];
   for (const f of (0, import_node_fs6.readdirSync)(resultsDir)) {
     const src = import_node_path5.default.join(resultsDir, f);
     if (!(0, import_node_fs6.statSync)(src).isFile()) continue;
     (0, import_node_fs6.copyFileSync)(src, import_node_path5.default.join(outDir, f));
-    written.push(import_node_path5.default.join(outDir, f));
+    written2.push(import_node_path5.default.join(outDir, f));
   }
   const jsonPath = import_node_path5.default.join(outDir, `${name}.json`);
   (0, import_node_fs6.writeFileSync)(jsonPath, JSON.stringify(payload, null, 1));
-  written.push(jsonPath);
+  written2.push(jsonPath);
   if (gradients.length > 0) {
     const gPath = import_node_path5.default.join(outDir, `${name}.gradients.json`);
     (0, import_node_fs6.writeFileSync)(gPath, JSON.stringify(gradients.map((g) => ({ layer: g.layer, indexInLayer: g.indexInLayer, offset: g.offset, keyed: g.keyed, keyCount: g.keyCount, stops: g.stops })), null, 1));
-    written.push(gPath);
+    written2.push(gPath);
   }
-  report3.push(probeItem("info", "PROBE_RESULT", `${name}: ${written.length} file(s) written to ${outDir}`, { target: target2, files: written.map((w2) => import_node_path5.default.basename(w2)) }));
-  return { name, payload, target: target2, outDir, written, report: report3 };
+  report3.push(probeItem("info", "PROBE_RESULT", `${name}: ${written2.length} file(s) written to ${outDir}`, { target: target2, files: written2.map((w2) => import_node_path5.default.basename(w2)) }));
+  return { name, payload, target: target2, outDir, written: written2, report: report3 };
 }
 async function probe(name, opts = {}) {
   const root = opts.root ?? repoRoot();
@@ -235362,18 +236722,18 @@ for (const [name, label2] of Object.entries(MENU_LABELS)) {
     const p = r("p07_commands");
     if (!p) return missing("p07_commands.json");
     const id = num(obj(p["findMenuCommandId"])[label2]);
-    let note = `findMenuCommandId("${label2}")`;
+    let note2 = `findMenuCommandId("${label2}")`;
     let ok = id === v;
     if (name === "deselectAll") {
       const d = obj(p["deselectAll"]);
       ok = ok && d["after"] === 0 && d["props_after2"] === 0;
-      note += ", and executing it cleared the layer and property selection";
+      note2 += ", and executing it cleared the layer and property selection";
     }
     if (name === "convertExpressionToKeyframes") {
       ok = ok && (num(obj(p["convertExpression"])["numKeysAfter"]) ?? 0) > 0;
-      note += ", and executing it created keys";
+      note2 += ", and executing it created keys";
     }
-    return { status: ok ? "confirmed" : "contradicted", derived: id, note };
+    return { status: ok ? "confirmed" : "contradicted", derived: id, note: note2 };
   };
 }
 for (const style of ["dropShadow", "innerShadow", "outerGlow", "innerGlow", "bevelEmboss", "chromeFX", "solidFill", "gradientFill", "frameFX"]) {
@@ -235414,17 +236774,17 @@ function sameNumberish(a, b) {
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i2) => sameNumberish(x, b[i2]));
   return (0, import_node_util.isDeepStrictEqual)(a, b);
 }
-function checkAgainstTable(row, entries) {
-  if (entries.length === 0) {
+function checkAgainstTable(row, entries2) {
+  if (entries2.length === 0) {
     const listing = /#Misc listings (\w+)_children/.exec(row.source)?.[1];
     if (listing) return { status: "unconfirmed", note: `the probe listed this group's children (${listing}_children) but never printed the group's own matchName` };
     return { status: "contradicted", note: "cited table has no row with this matchName" };
   }
   if (row.kind === "group") {
-    return entries.some((e) => e.group || e.type === "") ? { status: "confirmed", note: "" } : { status: "contradicted", note: "the table lists it as a property" };
+    return entries2.some((e) => e.group || e.type === "") ? { status: "confirmed", note: "" } : { status: "contradicted", note: "the table lists it as a property" };
   }
-  const props = entries.filter((e) => !e.group);
-  if (props.length === 0) return { status: "consistent", note: `listed by the probe (${entries[0]?.section ?? ""}) without a value type` };
+  const props = entries2.filter((e) => !e.group);
+  if (props.length === 0) return { status: "consistent", note: `listed by the probe (${entries2[0]?.section ?? ""}) without a value type` };
   if (props.every((e) => e.type === "" && e.canAdd === false)) {
     return { status: "unconfirmed", note: `the probe could not add it (canAddProperty false in ${props[0]?.section ?? ""}), so its type, default and range were never read` };
   }
@@ -235491,10 +236851,10 @@ function proposeEntry(ref3, verdict, resultsRel) {
   e["source"] = `${resultsRel}${verdict.note ? `: ${verdict.note}` : ""}`;
   return e;
 }
-function insertCalibrationEntries(text, add) {
+function insertCalibrationEntries(text, add3) {
   const lines = text.split("\n");
   const line = (k, e) => `    ${JSON.stringify(k)}: { ${Object.entries(e).map(([a, b]) => `${JSON.stringify(a)}: ${JSON.stringify(b)}`).join(", ")} }`;
-  for (const [key, e] of Object.entries(add).sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [key, e] of Object.entries(add3).sort(([a], [b]) => a.localeCompare(b))) {
     if (text.includes(`${JSON.stringify(key)}:`)) continue;
     const name = key.slice(0, key.lastIndexOf("@"));
     let at2 = -1;
@@ -235590,7 +236950,7 @@ function ingest(opts = {}) {
     return raw.get(name) ?? "";
   };
   const ctx = { suiteDir, resultsDir };
-  const entries = [];
+  const entries2 = [];
   const missingResults = /* @__PURE__ */ new Set();
   for (const [key, e] of Object.entries(calibration.entries)) {
     const at2 = key.lastIndexOf("@");
@@ -235607,7 +236967,7 @@ function ingest(opts = {}) {
       }
     }
     if (verdict.status === "unchecked" && /is not among the results|not among/.test(verdict.note)) missingResults.add(verdict.note.split(" ")[0]);
-    entries.push({ key, value: e.value, basis: e.basis ?? null, probe: e.probe ?? null, ...verdict });
+    entries2.push({ key, value: e.value, basis: e.basis ?? null, probe: e.probe ?? null, ...verdict });
   }
   const resultsRel = import_node_path5.default.relative(root, resultsDir).split(import_node_path5.default.sep).join("/");
   const proposals = {};
@@ -235638,7 +236998,7 @@ function ingest(opts = {}) {
     resultsDir: import_node_path5.default.relative(root, resultsDir),
     results: files,
     missingResults: [...missingResults].sort(),
-    calibration: { checked: entries.length, counts: counts(entries), entries },
+    calibration: { checked: entries2.length, counts: counts(entries2), entries: entries2 },
     matchnames: {
       checked: checks.length,
       counts: counts(checks),
@@ -235664,11 +237024,11 @@ function ingest(opts = {}) {
     probeItem(
       "info",
       "PROBE_INGEST",
-      `${target2}: calibration ${cc.confirmed} confirmed, ${cc.consistent} consistent, ${cc.unconfirmed} unconfirmed, ${cc.contradicted} contradicted, ${cc.unchecked} unchecked of ${entries.length} measured entries; matchnames ${mc.confirmed} confirmed of ${checks.length} rows (${mc.contradicted} contradicted, ${mc.unchecked} unchecked)`,
+      `${target2}: calibration ${cc.confirmed} confirmed, ${cc.consistent} consistent, ${cc.unconfirmed} unconfirmed, ${cc.contradicted} contradicted, ${cc.unchecked} unchecked of ${entries2.length} measured entries; matchnames ${mc.confirmed} confirmed of ${checks.length} rows (${mc.contradicted} contradicted, ${mc.unchecked} unchecked)`,
       { calibration: cc, matchnames: mc }
     )
   );
-  for (const e of entries.filter((x) => x.status === "contradicted")) {
+  for (const e of entries2.filter((x) => x.status === "contradicted")) {
     items.push({ ...probeItem("warn", "PROBE_ROW_CONTRADICTED", `calibration ${e.key} = ${JSON.stringify(e.value)}, the committed results give ${JSON.stringify(e.derived)} (${e.note})`, e), at: e.key });
   }
   for (const c of checks.filter((x) => x.status === "contradicted")) {
@@ -235718,7 +237078,8 @@ var OWNED_STAGES = {
   render: ["lottie", "project"],
   ae: ["launch", "export"],
   evidence: ["launch"],
-  merge: ["export"]
+  merge: ["export"],
+  motion: ["plan", "validate"]
 };
 var CliError = class extends Error {
   code;
@@ -236027,13 +237388,48 @@ var import_node_url2 = require("node:url");
 init_node();
 init_ir();
 init_shared();
+init_compile();
+
+// src/ae/track-info.ts
 init_matchnames2();
 init_typed_map();
+function trackInfoOf(pointer, layer2) {
+  try {
+    const mp = toMatchPath(qualifyPointer(layer2, pointer));
+    const row = lookup(mp[mp.length - 1].replace(/:\d+$/, ""));
+    switch (row?.type) {
+      case "OneD":
+        return { kind: "oneD", arity: 1 };
+      case "TwoD":
+        return { kind: "multiD", arity: 2 };
+      case "ThreeD":
+        return { kind: "multiD", arity: 3 };
+      case "TwoDSpatial":
+        return { kind: "spatial", arity: 1, tanDims: 2 };
+      case "ThreeDSpatial":
+        return { kind: "spatial", arity: 1, tanDims: 3 };
+      case "Color":
+        return { kind: "color", arity: 1 };
+      case "Shape":
+        return { kind: "shape", arity: 1 };
+      case void 0:
+      case null:
+        return void 0;
+      default:
+        return { kind: "hold", arity: 0 };
+    }
+  } catch {
+    return void 0;
+  }
+}
+
+// src/build/build.ts
 init_calibration2();
 
 // src/build/build-doc.ts
 var import_node_crypto6 = require("node:crypto");
 init_ir();
+init_compile();
 
 // src/build/ffx.ts
 var import_node_crypto5 = require("node:crypto");
@@ -236101,9 +237497,9 @@ function formatFixed8(v) {
   if (e >= 0) q = mant * scale * (1n << BigInt(e));
   else {
     const den = 1n << BigInt(-e);
-    const num7 = mant * scale;
-    q = num7 / den;
-    const twice = num7 % den * 2n;
+    const num8 = mant * scale;
+    q = num8 / den;
+    const twice = num8 % den * 2n;
     if (twice > den || twice === den && (q & 1n) === 1n) q += 1n;
   }
   const digits = q.toString().padStart(9, "0");
@@ -236244,6 +237640,7 @@ function placeMarkers(aeb, markers) {
   return { list: list5, moved };
 }
 var TOKEN_LINE = /^aeb:(fig|cl|ae|svg|lt):/;
+var OWN_MARKER = /^(needs-human:|spring k=)/;
 var CHANNEL_NAME = /^(AEB|PROBE):[A-Za-z0-9_.-]+:(\d{3,}|END):/;
 function r3(n) {
   const r = Math.round(n * 1e3) / 1e3;
@@ -236267,6 +237664,49 @@ function stripMarkers(markers) {
 function figmaOf(o) {
   return o.origin?.figma;
 }
+function figmaSource(source) {
+  let s = source;
+  while (s) {
+    if (s.kind === "figma") return s;
+    s = s.kind === "motion" ? s.from : void 0;
+  }
+  return null;
+}
+function springMarkers(layer2) {
+  const out2 = [];
+  const seen = /* @__PURE__ */ new Set();
+  walkTracks(layer2, (track) => {
+    const { authored, baked } = track;
+    if (!baked) return;
+    const runs = (baked.source?.runs ?? []).map((r) => ({ from: r.from, spring: r.authored }));
+    if (runs.length === 0) runs.push({ from: baked.from, spring: authored });
+    for (const { from, spring: spring2 } of runs) {
+      if (spring2?.kind !== "spring") continue;
+      const comment = `spring k=${spring2.stiffness} c=${spring2.damping} m=${spring2.mass} v=${spring2.velocity} settle=${spring2.settleFrame}`;
+      const key = `${from} ${comment}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out2.push({ t: from, comment });
+    }
+  });
+  return out2.sort((a, b) => a.t - b.t);
+}
+function remapToHostFrames(layer2, hostFps, fpsOf) {
+  if (layer2.kind !== "precomp" || !layer2.timeRemap) return;
+  const nested = fpsOf.get(layer2.comp);
+  if (!nested || nested === hostFps) return;
+  const f = hostFps / nested;
+  const remap2 = layer2.timeRemap;
+  if ("k" in remap2) {
+    remap2.k *= f;
+    return;
+  }
+  for (const key of remap2.keys) {
+    key.v *= f;
+    if (!key.ae) continue;
+    for (const e of [...key.ae.easeIn, ...key.ae.easeOut]) e.speed *= f;
+  }
+}
 function commentWithToken(id, comment) {
   const lines = (comment ?? "").split(/\r\n|\r|\n/);
   if (TOKEN_LINE.test(lines[0] ?? "")) lines.shift();
@@ -236288,6 +237728,7 @@ function strip(root, allowExpressions) {
     if (Array.isArray(o["keys"])) {
       delete o["authored"];
       delete o["baked"];
+      delete o["unbaked"];
       for (const k of o["keys"]) {
         if (!k || typeof k !== "object") continue;
         const key = k;
@@ -236306,9 +237747,9 @@ function strip(root, allowExpressions) {
     }
   }
 }
-function staticPathToRef(animated2, defs) {
-  if (!animated2 || typeof animated2 !== "object") return;
-  const a = animated2;
+function staticPathToRef(animated3, defs) {
+  if (!animated3 || typeof animated3 !== "object") return;
+  const a = animated3;
   if (!("k" in a) || !isBezierPath2(a["k"])) return;
   const p = roundPath(a["k"]);
   const id = pathDefId(p);
@@ -236384,6 +237825,16 @@ function baseName(file) {
   const parts = file.split(/[\\/]/);
   return parts[parts.length - 1] ?? "";
 }
+var ABSOLUTE_PATH = /^([\\/]|[A-Za-z]:[\\/])/;
+function portableScript(script) {
+  return ABSOLUTE_PATH.test(script) ? baseName(script) : script;
+}
+function portableSource(source) {
+  if (source.kind !== "motion") return source;
+  const out2 = { ...source, script: portableScript(source.script) };
+  if (source.from) out2.from = portableSource(source.from);
+  return out2;
+}
 function portableFont(f) {
   if (!f.resolved) return f;
   return { ...f, resolved: { ...f.resolved, file: baseName(f.resolved.file) } };
@@ -236392,21 +237843,22 @@ function toBuildDoc(doc, opts = {}) {
   const src = structuredClone(doc);
   const buildId = opts.buildId ?? src.meta.buildId ?? "";
   const allowExpressions = opts.allowExpressions === true;
-  const source = src.meta.source;
-  const docFileKey = source.kind === "figma" ? source.fileKey : "";
-  const docVersion = source.kind === "figma" ? source.version : "";
+  const source = figmaSource(src.meta.source);
+  const docFileKey = source?.fileKey ?? "";
+  const docVersion = source?.version ?? "";
   const defs = {};
   const presets = /* @__PURE__ */ new Map();
   const notes = opts.notes;
-  const neutral = (kind, id, name) => {
+  const neutral2 = (kind, id, name) => {
     if (!CHANNEL_NAME.test(name)) return name;
     const safe = name.replace(/^(AEB|PROBE):/, "$1-");
     notes?.push({ level: "warn", code: "CHANNEL_NAME_NEUTRALIZED", stage: "build", at: id, message: `${kind} name ${JSON.stringify(name)} has the evidence-channel form; it is built as ${JSON.stringify(safe)}`, data: { name, built: safe } });
     return safe;
   };
-  for (const c of src.comps) c.name = neutral("comp", c.id, c.name);
-  for (const f of src.footage) f.name = neutral("footage", f.id, f.name);
-  for (const f of src.folders) f.name = neutral("folder", f.id, f.name);
+  for (const c of src.comps) c.name = neutral2("comp", c.id, c.name);
+  for (const f of src.footage) f.name = neutral2("footage", f.id, f.name);
+  for (const f of src.folders) f.name = neutral2("folder", f.id, f.name);
+  const fpsOf = new Map(src.comps.map((c) => [c.id, c.fps]));
   const comps = compBuildOrder(src.comps).map((comp) => {
     const fig = figmaOf(comp);
     const compMarker = {
@@ -236418,11 +237870,14 @@ function toBuildDoc(doc, opts = {}) {
     const placed = placeMarkers(compMarker, stripMarkers(comp.markers));
     comp.markers = placed.list;
     if (notes) for (const mv of placed.moved) notes.push(markerNote(`comp "${comp.name}"`, comp.id, mv));
-    for (const layer2 of comp.layers) emitLayer(layer2, docFileKey, defs, presets, notes);
+    for (const layer2 of comp.layers) {
+      emitLayer(layer2, docFileKey, defs, presets, notes);
+      remapToHostFrames(layer2, comp.fps, fpsOf);
+    }
     return comp;
   });
   const assets = src.assets.filter((a) => a.kind === "image").map((a) => ({ ...a, path: "assets/" + slugFromSha(a.sha256, assetExt(a.mime, a.path)) }));
-  const meta = { ...src.meta, buildId };
+  const meta = { ...src.meta, source: portableSource(src.meta.source), buildId };
   const out2 = {
     aeir: 1,
     buildId,
@@ -236457,9 +237912,9 @@ function cropMask(layer2) {
   };
 }
 function markerNote(what, at2, mv) {
-  const own = /^needs-human:/.test(mv.comment);
+  const own2 = OWN_MARKER.test(mv.comment);
   return {
-    level: own ? "info" : "warn",
+    level: own2 ? "info" : "warn",
     code: "MARKER_MOVED",
     stage: "build",
     at: at2,
@@ -236470,6 +237925,7 @@ function markerNote(what, at2, mv) {
 function emitLayer(layer2, docFileKey, defs, presets, notes) {
   const fig = figmaOf(layer2);
   layer2.ae.comment = commentWithToken(layer2.id, layer2.ae.comment);
+  if (layer2.createdBy?.script !== void 0) layer2.createdBy.script = portableScript(layer2.createdBy.script);
   const layerMarker = {
     t: 0,
     comment: "aeb",
@@ -236480,7 +237936,9 @@ function emitLayer(layer2, docFileKey, defs, presets, notes) {
     },
     protected: true
   };
-  const placed = placeMarkers(layerMarker, stripMarkers(layer2.markers));
+  const irMarkers = stripMarkers(layer2.markers);
+  const springs = springMarkers(layer2).filter((s) => !irMarkers.some((m) => m.comment === s.comment));
+  const placed = placeMarkers(layerMarker, [...irMarkers, ...springs]);
   layer2.markers = placed.list;
   if (notes) for (const mv of placed.moved) notes.push(markerNote(`layer "${layer2.name}"`, layer2.id, mv));
   const crop2 = cropMask(layer2);
@@ -236581,9 +238039,9 @@ function chunk2(build, opts = {}) {
     texts.push(text);
     cur = [];
     curSize = 0;
-    for (const p of carry) add(p);
+    for (const p of carry) add3(p);
   };
-  const add = (p) => {
+  const add3 = (p) => {
     if (cur.length && curSize + p.size + SLACK > avail) close();
     cur.push(p);
     curSize += p.size + SLACK;
@@ -236591,10 +238049,10 @@ function chunk2(build, opts = {}) {
   for (const comp of build.comps) {
     const whole = piece(literalLines(comp, w2));
     if (whole.size + SLACK <= avail) {
-      add(whole);
+      add3(whole);
       continue;
     }
-    for (const part of splitComp(comp, avail, w2)) add(part);
+    for (const part of splitComp(comp, avail, w2)) add3(part);
   }
   close();
   return texts.map((text, n) => ({ file: chunkFileName(name, n), text }));
@@ -236638,7 +238096,9 @@ var BuildError = class extends Error {
 
 // src/build/expected.ts
 init_matchnames2();
+init_typed_map();
 init_calibration2();
+init_compile();
 
 // src/build/manifest.ts
 var import_node_crypto7 = require("node:crypto");
@@ -237014,8 +238474,9 @@ function layerLeaves(layer2, ctx) {
   };
   let anchorOverride = null;
   let anchorUnknown = false;
-  if (layer2.kind === "text" && layer2.place && "k" in layer2.doc && layer2.doc.k.box && "k" in layer2.transform.anchor) {
-    const a = textAnchor(layer2.doc.k, layer2.place, ctx);
+  const placedDoc = layer2.kind === "text" ? "k" in layer2.doc ? layer2.doc.k : layer2.doc.keys[0]?.v : void 0;
+  if (layer2.kind === "text" && layer2.place && placedDoc?.box && "k" in layer2.transform.anchor) {
+    const a = textAnchor(placedDoc, layer2.place, ctx);
     if (a) anchorOverride = { k: a };
     else anchorUnknown = ctx.target !== void 0;
   }
@@ -237447,6 +238908,83 @@ function valueRangeIssues(build, opts = {}) {
   }
   return out2;
 }
+var INTERP = /* @__PURE__ */ new Set(["LINEAR", "BEZIER", "HOLD"]);
+var EXTRA_UNWRITTEN = /* @__PURE__ */ new Set(["LayerIndex", "MaskIndex", "Custom", "NoValue", "TextDocument"]);
+var RAW_TRACK = /^\/(extra\/|effects\/\d+\/params\/)/;
+var finite = (x) => typeof x === "number" && Number.isFinite(x);
+function valueProblem(row, v) {
+  if (v === void 0 || v === null) return "has no value After Effects can hold";
+  switch (row.type) {
+    case "OneD":
+      return finite(v) ? null : `holds ${JSON.stringify(v)?.slice(0, 40)}, not a number`;
+    case "TwoD":
+    case "ThreeD":
+    case "TwoDSpatial":
+    case "ThreeDSpatial":
+    case "Color":
+      return Array.isArray(v) && v.length === row.dims && v.every(finite) ? null : `holds ${JSON.stringify(v)?.slice(0, 40)}, not ${row.dims} numbers`;
+    case "Shape":
+      return isBezierPath2(v) && v.v.length > 0 && v.i.length === v.v.length && v.o.length === v.v.length ? null : "holds no path with equal v, i and o";
+    case "TextDocument":
+      return typeof v.text === "string" ? null : "holds no text document";
+    default:
+      return null;
+  }
+}
+function aeProblem(ae, textDocument3) {
+  if (!ae) return "has no ae block";
+  if (!INTERP.has(ae.interpIn) || !INTERP.has(ae.interpOut)) return `names interpolation ${ae.interpIn}/${ae.interpOut}`;
+  if (textDocument3) return ae.interpIn === "HOLD" && ae.interpOut === "HOLD" ? null : `is ${ae.interpIn}/${ae.interpOut}; a text document key is HOLD on both sides (6.5)`;
+  const sides = [["easeIn", ae.interpIn], ["easeOut", ae.interpOut]];
+  for (const [side, interp] of sides) {
+    if (interp !== "BEZIER") continue;
+    const list5 = ae[side];
+    if (!Array.isArray(list5) || list5.length === 0) return `is BEZIER with an empty ${side}, which the runtime would write as speed 0`;
+    if (!list5.every((e) => finite(e.speed) && finite(e.influence))) return `has a ${side} entry without a finite speed and influence`;
+  }
+  return null;
+}
+function keyIssues(build, opts = {}) {
+  const out2 = [];
+  const add3 = (level, code2, layer2, pointer, what) => {
+    out2.push({ level, code: code2, stage: "build", at: `${layer2.id} ${pointer}`, message: `layer "${layer2.name}" ${pointer}: ${what}`, data: { layer: layer2.id, pointer } });
+  };
+  for (const comp of build.comps) {
+    const ctx = contextFor(build, comp, opts, false);
+    for (const layer2 of comp.layers) {
+      let keyed;
+      try {
+        keyed = new Map(layerLeaves(layer2, ctx).leaves.filter((l) => l.keys).map((l) => [l.pointer, l]));
+      } catch {
+        continue;
+      }
+      walkTracks(layer2, (track, pointer) => {
+        const keys = track.keys;
+        const raw = RAW_TRACK.test(pointer);
+        if (raw && track.type !== void 0 && EXTRA_UNWRITTEN.has(track.type)) return add3("error", "TRACK_NOT_EMITTED", layer2, pointer, `the runtime does not write a keyed ${track.type} extra property`);
+        let leaf;
+        let row;
+        if (!raw) {
+          try {
+            leaf = keyed.get(qualifyPointer(layer2, pointer));
+          } catch {
+            leaf = void 0;
+          }
+          row = leaf ? lookup(leaf.mn) : void 0;
+          if (!leaf || !row) return add3("error", "TRACK_NOT_EMITTED", layer2, pointer, "no property leaf covers this track, so it would never reach AE or expected.export.json");
+        }
+        const problems = [];
+        keys.forEach((key, i2) => {
+          const why = !finite(key.t) ? "has no finite time" : (row && valueProblem(row, leaf?.keys?.[i2]?.v)) ?? aeProblem(key.ae, row?.type === "TextDocument");
+          if (why) problems.push(`key ${i2} ${why}`);
+        });
+        if (problems.length) add3("error", "KEY_INCOMPLETE", layer2, pointer, `${problems[0]}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ""}`);
+        return void 0;
+      });
+    }
+  }
+  return out2;
+}
 
 // src/build/features.ts
 init_calibration2();
@@ -237558,7 +239096,7 @@ function calibrationCheck(doc, aeTarget, os8, assumeDefaults) {
         skips.push(r);
       } else if (style.kind === "dropShadow" || style.kind === "innerShadow") shadowStyles++;
     });
-    if (layer2.kind === "text" && "k" in layer2.doc && layer2.doc.k.box) boxTexts2++;
+    if (layer2.kind === "text" && ("k" in layer2.doc ? layer2.doc.k.box : layer2.doc.keys[0]?.v.box)) boxTexts2++;
   });
   if (shadowStyles && !measured("styles.shadowOpacityScale", aeTarget, os8)) {
     report3.push(item3("warn", "CALIBRATION_DEFAULT", `${shadowStyles} layer-style shadow(s) write opacity with the default styles.shadowOpacityScale (percent, unmeasured until P10)`, void 0, { calibration: "default", data: { key: "styles.shadowOpacityScale" } }));
@@ -237862,35 +239400,6 @@ function expressionForeignGlobals(program) {
   }
   return [...new Set(used.filter((u2) => !declared.has(u2) && !AE_EXPRESSION_GLOBALS.has(u2)))].sort();
 }
-function kindOf(pointer, layer2) {
-  try {
-    const mp = toMatchPath(qualifyPointer(layer2, pointer));
-    const row = lookup(mp[mp.length - 1].replace(/:\d+$/, ""));
-    switch (row?.type) {
-      case "OneD":
-        return { kind: "oneD", arity: 1 };
-      case "TwoD":
-        return { kind: "multiD", arity: 2 };
-      case "ThreeD":
-        return { kind: "multiD", arity: 3 };
-      case "TwoDSpatial":
-        return { kind: "spatial", arity: 1, tanDims: 2 };
-      case "ThreeDSpatial":
-        return { kind: "spatial", arity: 1, tanDims: 3 };
-      case "Color":
-        return { kind: "color", arity: 1 };
-      case "Shape":
-        return { kind: "shape", arity: 1 };
-      case void 0:
-      case null:
-        return void 0;
-      default:
-        return { kind: "hold", arity: 0 };
-    }
-  } catch {
-    return void 0;
-  }
-}
 function item4(level, code2, message, at2, extra = {}) {
   const r = { level, code: code2, stage: STAGE2, message, ...extra };
   if (at2 !== void 0) r.at = at2;
@@ -237972,11 +239481,11 @@ function buildAe(doc, opts) {
   const os8 = opts.os ?? "mac";
   const chunkBytes = opts.chunkBytes ?? numberCal("runtime.chunkBytes", aeTarget, os8, DEFAULT_CHUNK_BYTES);
   const lineChars = opts.lineChars ?? numberCal("runtime.lineChars", aeTarget, os8, DEFAULT_LINE_CHARS);
-  const invalid = validate(doc, STAGE2);
-  if (invalid.length && !opts.force) throw new BuildError("IR_INVALID", `the document does not match the IR schema (${invalid.length} problem(s)); run aeb validate`, invalid);
-  report3.push(...invalid);
+  const invalid2 = validate(doc, STAGE2);
+  if (invalid2.length && !opts.force) throw new BuildError("IR_INVALID", `the document does not match the IR schema (${invalid2.length} problem(s)); run aeb validate`, invalid2);
+  report3.push(...invalid2);
   const planFailed = doc.report.some((r) => r.code === "PLAN_FAILED" && r.level === "error");
-  const unplannedFigma = doc.meta.source.kind === "figma" && doc.plan.length === 0 && doc.comps.some((c) => c.layers.some((l) => l.role === "group" && l.origin?.figma !== void 0));
+  const unplannedFigma = figmaSource(doc.meta.source) !== null && doc.plan.length === 0 && doc.comps.some((c) => c.layers.some((l) => l.role === "group" && l.origin?.figma !== void 0));
   if ((planFailed || unplannedFigma) && !opts.force) {
     throw new BuildError("BUILD_UNPLANNED", `the document ${planFailed ? "carries PLAN_FAILED from its import" : "is a Figma import whose containers were never planned (doc.plan is empty)"}: re-import it (aeb import figma; past the layer budget, aeb import figma --force) or split the frame into smaller imports. aeb build ae has no --force: only an API caller (BuildOptions.force) builds an unplanned document as it is`);
   }
@@ -237987,12 +239496,13 @@ function buildAe(doc, opts) {
     if (opts.strictProbes) throw new BuildError("STRICT_PROBES", `no measured calibration for ${target2}; run the probes on that machine or drop --strict-probes`);
     report3.push(item4("warn", "CALIBRATION_DEFAULT", `no measured calibration for ${target2}: the bundle carries the default entry and the runtime runs in conservative mode there`, void 0, { calibration: "default" }));
   }
-  let work = compileAe(doc, { kindOf: (pointer, layer2) => kindOf(pointer, layer2) });
+  const compileOpts = { kindOf: trackInfoOf };
+  let work = compileAe(doc, compileOpts);
   const planner = opts.planner === null ? null : opts.planner ?? loadPlanner();
   if (planner) {
     const planned = planAtBuild(work, planner, { force: opts.force ?? false, ...opts.components ? { components: opts.components } : {} });
     report3.push(...planned.report);
-    if (planned.applied.length) work = compileAe(planned.doc, { kindOf: (pointer, layer2) => kindOf(pointer, layer2) });
+    if (planned.applied.length) work = compileAe(planned.doc, compileOpts);
   } else {
     report3.push(item4("warn", "PLAN_SKIPPED", "src/plan is not available, so planIsolation (stage build) did not run: CT and isolation are not re-checked and the document is emitted as imported"));
   }
@@ -238058,6 +239568,10 @@ function buildAe(doc, opts) {
   const outOfRange = valueRangeIssues(build, { os: os8, aeTarget });
   if (outOfRange.length && !opts.force) throw new BuildError("IR_VALUE_RANGE", `${outOfRange.length} value(s) lie outside the range After Effects accepts (first: ${outOfRange[0]?.message}); fix the document or its importer`, outOfRange);
   report3.push(...outOfRange);
+  const keyProblems = keyIssues(build, { os: os8, aeTarget });
+  const keyProblem = keyProblems[0];
+  if (keyProblem && !opts.force) throw new BuildError(keyProblem.code, `${keyProblems.length} keyed track(s) cannot be written (first: ${keyProblem.message}); fix the document or its motion script`, keyProblems);
+  report3.push(...keyProblems);
   const files = [];
   for (const p of build.presets) {
     const paint = findPaint(build, p.sha);
@@ -238068,9 +239582,16 @@ function buildAe(doc, opts) {
     files.push({ rel: p.file, data: buf });
   }
   const chunks = chunk2(build, { name, chunkBytes, lineChars });
+  const gateBytes = Math.max(1024 * 1024, chunkBytes);
   for (const c of chunks) {
     if (c.text.length > chunkBytes) {
       const why = c === chunks[0] ? "the chunk 00 header (meta, folders, footage, fonts, assets, presets) alone exceeds the budget" : "one layer (or one path definition) alone exceeds the budget";
+      if (c.text.length > gateBytes) {
+        const big = c === chunks[0] ? null : heaviestLayer(build);
+        const hint = big ? `layer "${big.name}" holds about ${big.keys} keys: bake every second frame (bake({ every: 2, smooth: true })), shorten the track, or split the animation across layers` : "fewer footage items or fonts in one build";
+        const message = `${c.file} is ${c.text.length} bytes, above the ${gateBytes} the ES3 gate takes: ${why}; ${hint}`;
+        throw new BuildError("CHUNK_OVERSIZE", message, [item4("error", "CHUNK_OVERSIZE", message, c.file)]);
+      }
       report3.push(item4("warn", "CHUNK_OVERSIZE", `${c.file} is ${c.text.length} bytes, above runtime.chunkBytes ${chunkBytes}: ${why}`, c.file));
     }
     files.push({ rel: c.file, data: c.text, ascii: true });
@@ -238240,6 +239761,21 @@ function portable(p) {
   const rel = import_node_path10.default.relative(process.cwd(), p);
   if (rel && !rel.startsWith("..") && !import_node_path10.default.isAbsolute(rel)) return rel.split(import_node_path10.default.sep).join("/");
   return p.split(import_node_path10.default.sep).slice(-3).join("/");
+}
+function heaviestLayer(build) {
+  let best = null;
+  for (const comp of build.comps) {
+    for (const layer2 of comp.layers) {
+      const bytes = JSON.stringify(layer2).length;
+      if (best && bytes <= best.bytes) continue;
+      let keys = 0;
+      walkTracks(layer2, (track) => {
+        keys += track.keys.length;
+      });
+      best = { name: layer2.name, keys, bytes };
+    }
+  }
+  return best;
 }
 function findPaint(build, sha) {
   for (const comp of build.comps) {
@@ -238419,6 +239955,13 @@ function buildOptions(ctx, doc) {
   if (scope !== void 0) opts.exportScope = scope;
   const exportChannel = oneOf(ctx, "export-channel", ["file", "folders", "pages"]);
   if (exportChannel !== void 0) opts.exportChannel = exportChannel;
+  const frames2 = str2(ctx, "frames");
+  if (frames2 !== void 0) {
+    opts.frames = frameList(frames2);
+    const total = doc.comps[0]?.durationFrames;
+    const past = opts.frames.filter((f) => total !== void 0 && f >= total);
+    if (past.length > 0) throw new CliError(CLI_CODES.usage, `--frames: ${past.join(", ")} past the last frame ${total - 1} of comp ${doc.comps[0]?.name}`);
+  }
   if (flag(ctx, "rollback")) opts.rollback = true;
   if (flag(ctx, "stop-on-error")) opts.stopOnError = true;
   if (flag(ctx, "assume-defaults")) opts.assumeDefaults = true;
@@ -238506,7 +240049,7 @@ function packageItems(root, stage) {
   if (!root) return [item2("warn", DOCTOR_PACKAGES, stage, `aebridge ${packageVersion()}: package.json not found above the CLI; package versions unknown`)];
   const pkg = JSON.parse((0, import_node_fs21.readFileSync)(import_node_path22.default.join(root, "package.json"), "utf8"));
   const rows2 = [];
-  const add = (deps2, kind) => {
+  const add3 = (deps2, kind) => {
     for (const [name, declared] of Object.entries(deps2 ?? {})) {
       let installed = null;
       try {
@@ -238517,9 +240060,9 @@ function packageItems(root, stage) {
       rows2.push({ name, kind, declared, installed });
     }
   };
-  add(pkg.dependencies, "dependency");
-  add(pkg.optionalDependencies, "optional");
-  add(pkg.devDependencies, "dev");
+  add3(pkg.dependencies, "dependency");
+  add3(pkg.optionalDependencies, "optional");
+  add3(pkg.devDependencies, "dev");
   const items = [];
   const hasNodeModules = (0, import_node_fs21.existsSync)(import_node_path22.default.join(root, "node_modules"));
   const fmt2 = (r) => `${r.name} ${r.installed ?? "absent"}${r.installed && r.installed !== r.declared ? ` (declared ${r.declared})` : ""}`;
@@ -238732,6 +240275,7 @@ var import_node_path34 = __toESM(require("node:path"), 1);
 var import_node_fs36 = require("node:fs");
 var import_node_path33 = __toESM(require("node:path"), 1);
 var import_node_url6 = require("node:url");
+init_motion_rects();
 var BACKENDS2 = ["auto", "canvaskit", "skottie-native", "browser"];
 var frameFile = (n) => `frame-${String(n).padStart(4, "0")}.png`;
 function textSummary(res) {
@@ -238828,8 +240372,7 @@ function referenceFit(ref3, doc, compW, compH) {
   const k = referenceMultiple(ref3, compW, compH);
   const size = pngSize(ref3);
   if (!size || size.w === compW && size.h === compH || k > 1) return { k };
-  const src = doc.meta.source;
-  const rb = src.kind === "figma" ? src.renderBounds : void 0;
+  const rb = figmaSource(doc.meta.source)?.renderBounds;
   if (!rb || rb.width <= 0) return { k: 1 };
   const ps = doc.meta.pixelScale > 0 ? doc.meta.pixelScale : 1;
   const exportScale = size.w / rb.width;
@@ -238926,21 +240469,24 @@ function compareRectsWith(shared, doc, prepared, ignore, at2 = 0) {
   const masked = [];
   const leaves = [];
   const cannot = cannotShowIds(prepared?.report);
-  const finite = (r) => [r.x, r.y, r.width, r.height].every(Number.isFinite) && r.width > 0 && r.height > 0;
+  const finite3 = (r) => [r.x, r.y, r.width, r.height].every(Number.isFinite) && r.width > 0 && r.height > 0;
   const rectOf = /* @__PURE__ */ new Map();
   const deferred = [];
   const seeThroughIds = /* @__PURE__ */ new Set();
   if (comp) {
-    const visit = (compId, outer, depth) => {
+    const visit = (compId, outer, depth, frame) => {
       const c = doc.comps.find((x) => x.id === compId);
       if (!c || depth > 16) return;
+      const fps = c.fps > 0 ? c.fps : 30;
       const leafStart = leaves.length;
       for (const layer2 of c.layers) {
-        if (!layer2.ae.enabled) continue;
+        if (!layer2.ae.enabled || !activeAt(layer2, frame)) continue;
         if (layer2.role === "matte" || layer2.role === "reference" || layer2.ae.guide) continue;
+        const text = layer2.kind === "text" ? textAtFrame(layer2, frame, fps, c.layers) : null;
+        const blur = leafAtFrame(layer2, frame, c.layers);
         let rect2;
         try {
-          const r = shared.bounds(doc, c.id, layer2.id, { space: "comp", effects: true, at: at2 });
+          const r = shared.bounds(doc, c.id, layer2.id, { space: "comp", effects: true, at: frame });
           if (depth === 0) rect2 = r;
           else {
             const corners = [[r.x, r.y], [r.x + r.width, r.y], [r.x + r.width, r.y + r.height], [r.x, r.y + r.height]].map((q) => outer(q));
@@ -238951,9 +240497,10 @@ function compareRectsWith(shared, doc, prepared, ignore, at2 = 0) {
         } catch {
           rect2 = { x: NaN, y: NaN, width: 0, height: 0 };
         }
-        const ok = finite(rect2);
+        if (text) rect2 = growRect(rect2, text.growX, text.growY);
+        const ok = finite3(rect2);
         const flag2 = cannot.get(layer2.id);
-        const ungated = flag2 !== void 0 && flag2.level !== "loss";
+        const ungated = flag2 !== void 0 && flag2.level !== "loss" || !blur.gate;
         if (ok && depth === 0) layers.push({ id: layer2.id, rect: rect2, ...ungated ? { gate: false } : {} });
         const grownText = { x: rect2.x - 2, y: rect2.y - 2, width: rect2.width + 4, height: rect2.height + 4 };
         if (ok && prepared && usesSubstituted(layer2, prepared.substituted)) masked.push({ rect: grownText, code: "FONT_SUBSTITUTED", layer: layer2.id });
@@ -238966,31 +240513,31 @@ function compareRectsWith(shared, doc, prepared, ignore, at2 = 0) {
             const reach = Math.max(1, ...layer2.styles.map((st) => "distance" in st ? st.distance + st.size : 8));
             const grown = { x: rect2.x - reach, y: rect2.y - reach, width: rect2.width + 2 * reach, height: rect2.height + 2 * reach };
             const inner = { x: rect2.x + reach, y: rect2.y + reach, width: rect2.width - 2 * reach, height: rect2.height - 2 * reach };
-            masked.push({ rect: grown, code: "BACKEND_CANNOT_SHOW", layer: layer2.id, ...finite(inner) ? { holes: [inner] } : {} });
+            masked.push({ rect: grown, code: "BACKEND_CANNOT_SHOW", layer: layer2.id, ...finite3(inner) ? { holes: [inner] } : {} });
           } else masked.push({ rect: rect2, code: "BACKEND_CANNOT_SHOW", layer: layer2.id });
         }
         const extra = prepared?.maskLayers?.get(layer2.id);
         if (ok && extra && !masked.some((m) => m.layer === layer2.id && m.code === extra)) masked.push({ rect: extra === "FONT_SUBSTITUTED" && layer2.kind === "text" ? grownText : rect2, code: extra, layer: layer2.id });
         if (layer2.kind === "precomp") {
-          let own;
+          let own2;
           try {
-            own = matOf(shared.layerMatrix(layer2, at2, c.fps > 0 ? c.fps : 30));
+            own2 = matOf(shared.layerMatrix(layer2, frame, fps));
           } catch {
             continue;
           }
-          visit(layer2.comp, (q) => outer(shared.toComp(doc, c.id, layer2.id, applyMat(own, q), at2)), depth + 1);
+          visit(layer2.comp, (q) => outer(shared.toComp(doc, c.id, layer2.id, applyMat(own2, q), frame)), depth + 1, nestedFrame(layer2, frame, fps));
           continue;
         }
         if (ok && layer2.kind !== "adjustment" && layer2.kind !== "null") {
-          const fills = layer2.kind === "text" ? textFills(layer2) : [];
+          const fills = text?.fills ?? [];
           const font = layer2.kind === "text" ? fontPrediction(layer2) : null;
-          const em = layer2.kind === "text" ? textEm(layer2) : null;
-          leaves.push({ id: layer2.id, rect: rect2, text: layer2.kind === "text", ...ungated ? { gate: false } : {}, ...fills.length ? { fills } : {}, ...font ?? {}, ...em ? { em } : {} });
+          const em = text?.em ?? null;
+          leaves.push({ id: layer2.id, rect: rect2, text: layer2.kind === "text", ...ungated ? { gate: false } : {}, ...blur.note ? { gateNote: blur.note } : {}, ...fills.length ? { fills } : {}, ...font ?? {}, ...em ? { em } : {} });
           if (layer2.kind === "text" || seeThrough(layer2)) seeThroughIds.add(layer2.id);
         }
       }
     };
-    visit(comp.id, (q) => q, 0);
+    visit(comp.id, (q) => q, 0, at2);
     for (const d of deferred) {
       const region = rectOf.get(d.of) ?? d.rect;
       const holes = d.holes.filter((h) => h.x < region.x + region.width && h.x + h.width > region.x && h.y < region.y + region.height && h.y + h.height > region.y);
@@ -238999,26 +240546,6 @@ function compareRectsWith(shared, doc, prepared, ignore, at2 = 0) {
   }
   if (ignore) masked.push({ rect: ignore, code: "COMPARE_IGNORED" });
   return { layers, masked, leaves };
-}
-function textFills(layer2) {
-  if (layer2.kind !== "text") return [];
-  const raw = layer2.doc;
-  const d = raw && "k" in raw ? raw.k : raw?.keys?.[0]?.v;
-  const out2 = [];
-  const add = (c) => {
-    if (!Array.isArray(c) || c.length < 3) return;
-    const v = [c[0], c[1], c[2]];
-    if (!out2.some((o) => o.every((x, i2) => Math.abs(x - v[i2]) < 1e-6))) out2.push(v);
-  };
-  add(d?.fill);
-  for (const r of d?.runs ?? []) add(r.fill);
-  return out2;
-}
-function textEm(layer2) {
-  if (layer2.kind !== "text") return null;
-  const raw = layer2.doc;
-  const d = raw && "k" in raw ? raw.k : raw?.keys?.[0]?.v;
-  return typeof d?.size === "number" && d.size > 0 ? d.size : null;
 }
 function withoutPrediction(leaves) {
   return leaves.map(({ fontDelta: _delta, justify: _justify, ...leaf }) => leaf);
@@ -239068,8 +240595,8 @@ function matOf(m) {
 function usesSubstituted(layer2, substituted) {
   if (layer2.kind !== "text") return false;
   const a = layer2.doc;
-  const td = a.k ?? a.keys?.[0]?.v;
-  const ids = td ? [td.font, ...(td.runs ?? []).map((run2) => run2.font)] : [];
+  const docs = a.k ? [a.k] : (a.keys ?? []).map((k) => k.v);
+  const ids = docs.flatMap((td) => td ? [td.font, ...(td.runs ?? []).map((run2) => run2.font)] : []);
   return ids.some((id) => typeof id === "string" && substituted.has(id));
 }
 function readPng(ctx, file) {
@@ -239133,7 +240660,8 @@ async function runRender(ctx) {
     const n = Number(everyArg);
     if (!Number.isInteger(n) || n < 1) throw new CliError(CLI_CODES.usage, `--every expects a positive integer, got ${JSON.stringify(everyArg)}`);
     frames2 = r.sampleFrames(lottie, { every: n });
-  } else frames2 = flag(ctx, "sheet") || flag(ctx, "gif") || flag(ctx, "mp4") ? r.sampleFrames(lottie, { count: 16 }) : [0];
+  } else if (flag(ctx, "sheet")) frames2 = r.sampleFrames(lottie, { count: 16 });
+  else frames2 = flag(ctx, "gif") || flag(ctx, "mp4") ? r.sampleFrames(lottie, { fps: 10 }) : [0];
   if (compareArg !== void 0 && !frames2.includes(compareFrameOf(cmp, lottie))) frames2 = [compareFrameOf(cmp, lottie), ...frames2];
   const total = Math.max(1, Math.round(lottie.op - lottie.ip));
   const outside = frames2.filter((f) => f >= total);
@@ -239165,11 +240693,11 @@ async function runRender(ctx) {
   const choice = stream.choice ?? { backend: "canvaskit", reason: "no frames rendered", losses: [] };
   items.push(...choice.losses.filter((l) => !items.includes(l)));
   (0, import_node_fs36.writeFileSync)(import_node_path33.default.join(outDir, "fidelity.md"), fidelityMd(doc.meta.name, choice.backend, choice.reason, choice.losses, prepared.report));
-  const written = [import_node_path33.default.join(outDir, "frames"), import_node_path33.default.join(outDir, "manifest.json"), import_node_path33.default.join(outDir, "fidelity.md")];
+  const written2 = [import_node_path33.default.join(outDir, "frames"), import_node_path33.default.join(outDir, "manifest.json"), import_node_path33.default.join(outDir, "fidelity.md")];
   if (flag(ctx, "keep-lottie")) {
     const f = import_node_path33.default.join(outDir, `${import_node_path33.default.basename(irFile).replace(/\.aeir\.json$|\.json$/i, "")}.lottie.json`);
     (0, import_node_fs36.writeFileSync)(f, JSON.stringify(lottie) + "\n");
-    written.push(f);
+    written2.push(f);
   }
   if (flag(ctx, "sheet")) {
     const plan = r.planFonts(lottie, prepared.fonts, stage);
@@ -239178,19 +240706,19 @@ async function runRender(ctx) {
     const s = r.sheet(rendered, { fps: lottie.fr, title: doc.meta.name, backend: choice.backend, fidelityCount: choice.losses.length, fallbackTextLayers: n });
     const f = import_node_path33.default.join(outDir, "contact.png");
     (0, import_node_fs36.writeFileSync)(f, s.png);
-    written.push(f);
+    written2.push(f);
     manifest.sheet = { fallbackTextLayers: n, header: n > 0 ? `${n} text layer${n === 1 ? "" : "s"} in fallback font` : "" };
     (0, import_node_fs36.writeFileSync)(import_node_path33.default.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
   }
   if (flag(ctx, "gif")) {
     const f = import_node_path33.default.join(outDir, "motion.gif");
-    (0, import_node_fs36.writeFileSync)(f, r.gif(rendered));
-    written.push(f);
+    (0, import_node_fs36.writeFileSync)(f, r.gif(rendered, { compFps: lottie.fr }));
+    written2.push(f);
   }
   if (flag(ctx, "mp4")) {
     const m = await r.mp4(rendered, { out: import_node_path33.default.join(outDir, "motion.mp4"), fps: lottie.fr });
     items.push(...m.report.map((i2) => ({ ...i2, stage })));
-    if (m.written && m.path) written.push(m.path);
+    if (m.written && m.path) written2.push(m.path);
     else degraded.push("mp4 (no ffmpeg or h264-mp4-encoder)");
   }
   let compareResult;
@@ -239204,7 +240732,7 @@ async function runRender(ctx) {
       if (got.scaled) (0, import_node_fs36.writeFileSync)(import_node_path33.default.join(outDir, `compare-frame-${String(cf).padStart(4, "0")}@${got.result?.scale ?? 1}x.png`), got.scaled);
       if (got.result) {
         compareResult = got.result;
-        written.push(import_node_path33.default.join(outDir, "compare.json"), import_node_path33.default.join(outDir, "diff.png"));
+        written2.push(import_node_path33.default.join(outDir, "compare.json"), import_node_path33.default.join(outDir, "diff.png"));
       }
     } catch (err) {
       items.push(renderErrorItem(r, err, stage));
@@ -239212,7 +240740,7 @@ async function runRender(ctx) {
   }
   const rel = (p) => display(p, ctx.io.cwd);
   const lines = [`${rendered.length} frame(s) on ${choice.backend} (${choice.reason}) into ${rel(import_node_path33.default.join(outDir, "frames"))}`];
-  for (const w2 of written.slice(1)) lines.push(`wrote ${rel(w2)}`);
+  for (const w2 of written2.slice(1)) lines.push(`wrote ${rel(w2)}`);
   if (compareResult) lines.push(`compare frame ${compareFrameOf(cmp, lottie)}: ${compareResult.pass ? "pass" : "FAIL"} (window ${compareResult.windowDiff}/${compareResult.maxWindowDiff}, global ${compareResult.global}, ${compareResult.checked?.layers ?? 0} of ${compareResult.layers.length} layers and ${compareResult.checked?.leaves ?? 0} of ${(compareResult.geometry ?? []).length} leaves checked${textSummary(compareResult)}, worst ${compareResult.worst.slice(0, 3).join(", ") || "none"})`);
   if (choice.losses.length > 0) lines.push(`read ${rel(import_node_path33.default.join(outDir, "fidelity.md"))}: ${choice.losses.length} feature(s) this backend cannot show as AE does`);
   const payload = { manifest };
@@ -239637,7 +241165,7 @@ function runAeIngest(ctx) {
   if (!(0, import_node_fs37.existsSync)(input)) throw new CliError(CLI_CODES.inputUnreadable, `${input} does not exist`);
   const stage = ctx.spec.stage;
   const items = [];
-  const written = [];
+  const written2 = [];
   const outArg = str2(ctx, "out");
   const outDir = outArg !== void 0 ? import_node_path34.default.dirname(resolvePath(ctx, outArg)) : import_node_path34.default.dirname(input);
   const stem = import_node_path34.default.basename(input).replace(/\.(aep|json|txt)$/i, "");
@@ -239664,7 +241192,7 @@ function runAeIngest(ctx) {
         }
         const file = import_node_path34.default.join(outDir, `${stem}.${name}.json`);
         (0, import_node_fs37.writeFileSync)(file, parsed === void 0 ? text2 : JSON.stringify(parsed, null, 2) + "\n");
-        written.push(file);
+        written2.push(file);
         items.push(item2("info", "EVIDENCE_CHANNEL", stage, `channel ${name} (${text2.length} chars from ${read.files.map((f) => display(f, ctx.io.cwd)).join(", ")}) written to ${display(file, ctx.io.cwd)}`, { data: { name, file, chars: text2.length } }));
         if (name === "export" && isExportDoc(parsed)) exportDoc = parsed;
       }
@@ -239687,10 +241215,10 @@ function runAeIngest(ctx) {
   if (exportDoc) items.push(...snapshotItems(ctx, exportDoc, stage));
   items.push(
     item2("error", CLI_CODES.moduleUnavailable, stage, "typing the export into an IR document needs roundtrip.readExport (src/roundtrip, Phase 3); no IR was written", {
-      data: { written, out: outArg ?? null }
+      data: { written: written2, out: outArg ?? null }
     })
   );
-  const text = written.map((f) => `wrote ${display(f, ctx.io.cwd)}`).join("\n");
+  const text = written2.map((f) => `wrote ${display(f, ctx.io.cwd)}`).join("\n");
   return { items, payload: null, text, reportDir: outDir, degraded: ["IR typing (src/roundtrip readExport, Phase 3)"], exitCode: 1 };
 }
 
@@ -239728,9 +241256,9 @@ function moduleErrorItems(err, stage) {
   if (!err || typeof err !== "object") return null;
   const e = err;
   if (e.name !== "McpError" && e.name !== "FigmaError" || typeof e.code !== "string") return null;
-  const own = Array.isArray(e.items) ? e.items.map((i2) => ({ ...i2, stage: i2.stage === "figma" ? stage : i2.stage })) : [];
-  if (own.some((i2) => i2.level === "error")) return own;
-  return [...own, item2("error", e.code, stage, e.message ?? String(e.code), e.data === void 0 ? {} : { data: e.data })];
+  const own2 = Array.isArray(e.items) ? e.items.map((i2) => ({ ...i2, stage: i2.stage === "figma" ? stage : i2.stage })) : [];
+  if (own2.some((i2) => i2.level === "error")) return own2;
+  return [...own2, item2("error", e.code, stage, e.message ?? String(e.code), e.data === void 0 ? {} : { data: e.data })];
 }
 function failed(items, reportDir, extra = {}) {
   const first = items.find((i2) => i2.level === "error");
@@ -239766,8 +241294,8 @@ function stepText(ctx, p, dumpDir) {
 next: aeb import figma ${rel(dumpDir)} --source mcp -o work/<name>.aeir.json`, note: "" };
   }
   const left = `${p.remaining.nodes.length} node request(s) and ${p.remaining.images.length} image(s) still to go, this one included`;
-  const note = `paste the text on stdout into use_figma, save the JSON reply verbatim as ${rel(p.save)} (or pass it to aeb figma mcp ${rel(dumpDir)} --record <reply.json>), run aeb figma ledger --mcp +1, then aeb figma mcp ${rel(dumpDir)} --next; ${left}`;
-  return { text: p.text, note };
+  const note2 = `paste the text on stdout into use_figma, save the JSON reply verbatim as ${rel(p.save)} (or pass it to aeb figma mcp ${rel(dumpDir)} --record <reply.json>), run aeb figma ledger --mcp +1, then aeb figma mcp ${rel(dumpDir)} --next; ${left}`;
+  return { text: p.text, note: note2 };
 }
 async function runFigmaMcp(ctx) {
   const scriptPath = extractorPath();
@@ -239851,8 +241379,8 @@ async function runFigmaMcp(ctx) {
   if (payload.chars !== void 0 && payload.chars > mcp.SCRIPT_WARN) {
     items.push(item2("warn", "MCP_SCRIPT_LONG", stage, `the paste text is ${payload.chars} characters, close to the use_figma limit of ${mcp.SCRIPT_LIMIT}`, { data: { chars: payload.chars } }));
   }
-  const { text, note } = stepText(ctx, payload, dumpDir);
-  if (note) ctx.io.stderr(`${note}
+  const { text, note: note2 } = stepText(ctx, payload, dumpDir);
+  if (note2) ctx.io.stderr(`${note2}
 `);
   return { items, payload, text, reportDir: (0, import_node_fs39.existsSync)(dumpDir) ? dumpDir : null };
 }
@@ -240019,9 +241547,9 @@ function moduleError(err, stage) {
   if (!err || typeof err !== "object") return null;
   const e = err;
   if (typeof e.code !== "string" || !/^(FigmaError|McpError|SvgImportError|LottieError|PlanError|RasterError)$/.test(e.name ?? "")) return null;
-  const own = [...Array.isArray(e.items) ? e.items : [], ...Array.isArray(e.report) ? e.report : []];
-  if (own.some((i2) => i2.level === "error" && i2.code === e.code)) return own;
-  return [...own, item2("error", e.code, stage, e.message ?? e.code)];
+  const own2 = [...Array.isArray(e.items) ? e.items : [], ...Array.isArray(e.report) ? e.report : []];
+  if (own2.some((i2) => i2.level === "error" && i2.code === e.code)) return own2;
+  return [...own2, item2("error", e.code, stage, e.message ?? e.code)];
 }
 function failure(items, reportDir) {
   const first = items.find((i2) => i2.level === "error");
@@ -240344,7 +241872,7 @@ async function runImportLottie(ctx) {
   const text = readText3(file);
   const out2 = irOutPath(ctx, file);
   const baseDir = import_node_path39.default.dirname(file);
-  const refused = [];
+  const refused2 = [];
   const baseReal = (() => {
     try {
       return (0, import_node_fs41.realpathSync)(baseDir);
@@ -240355,7 +241883,7 @@ async function runImportLottie(ctx) {
   const readFile = (rel) => {
     const norm2 = rel.replace(/\\/g, "/");
     if (/^[a-z][a-z0-9+.-]*:/i.test(rel) || import_node_path39.default.isAbsolute(rel) || /^[A-Za-z]:/.test(rel) || norm2.split("/").some((seg) => seg === "..")) {
-      if (!/^data:/i.test(rel)) refused.push(rel);
+      if (!/^data:/i.test(rel)) refused2.push(rel);
       return void 0;
     }
     const p = import_node_path39.default.resolve(baseDir, rel);
@@ -240363,7 +241891,7 @@ async function runImportLottie(ctx) {
       if (!(0, import_node_fs41.existsSync)(p) || !(0, import_node_fs41.statSync)(p).isFile()) return void 0;
       const real = (0, import_node_fs41.realpathSync)(p);
       if (real !== baseReal && !real.startsWith(baseReal + import_node_path39.default.sep)) {
-        refused.push(rel);
+        refused2.push(rel);
         return void 0;
       }
       return new Uint8Array((0, import_node_fs41.readFileSync)(real));
@@ -240399,7 +241927,7 @@ async function runImportLottie(ctx) {
       a.path = target2;
     }
   }
-  for (const rel of [...new Set(refused)]) {
+  for (const rel of [...new Set(refused2)]) {
     doc.report.push({ level: "warn", code: "LOTTIE_ASSET_UNREAD", stage: ctx.spec.stage, message: `image path ${JSON.stringify(rel)} points outside the Lottie file's folder (a URL, an absolute path or a '..' segment); it was not read, and the layer imports as a placeholder`, data: { path: rel, reason: "outside the Lottie folder" } });
   }
   return done(ctx, doc, out2);
@@ -240407,8 +241935,252 @@ async function runImportLottie(ctx) {
 
 // src/cli/ls.ts
 var import_node_path40 = __toESM(require("node:path"), 1);
-init_shared();
+
+// src/motion/ls.ts
 init_ir();
+init_shared();
+
+// src/motion/handles/contents.ts
+var FAMILY = { gradientFill: "gradient", gradientStroke: "gradient" };
+function contentEntries(layer2) {
+  if (layer2.kind !== "shape") return [];
+  const out2 = [];
+  const counters = /* @__PURE__ */ new Map();
+  const next = (family) => {
+    const n = counters.get(family) ?? 0;
+    counters.set(family, n + 1);
+    return `${family}(${n})`;
+  };
+  const stack = [];
+  for (let i2 = layer2.contents.length - 1; i2 >= 0; i2--) stack.push({ item: layer2.contents[i2], pointer: `/contents/${i2}`, depth: 0 });
+  while (stack.length > 0) {
+    const { item: item11, pointer, depth } = stack.pop();
+    const handles = [next(FAMILY[item11.kind] ?? item11.kind)];
+    if (item11.kind === "path" && item11.squircle !== void 0) handles.push(next("rect"));
+    out2.push({ item: item11, pointer, depth, handles });
+    if (item11.kind === "group") {
+      for (let i2 = item11.items.length - 1; i2 >= 0; i2--) stack.push({ item: item11.items[i2], pointer: `${pointer}/items/${i2}`, depth: depth + 1 });
+    }
+  }
+  return out2;
+}
+function itemAt(layer2, family, n) {
+  const handle2 = `${family}(${n})`;
+  return contentEntries(layer2).find((e) => e.handles.includes(handle2));
+}
+function listHandles(layer2) {
+  const names3 = contentEntries(layer2).flatMap((e) => e.handles).filter((h) => /^(fill|stroke|path|rect|gradient)\(/.test(h));
+  return names3.length > 0 ? names3.join(", ") : "nothing addressable";
+}
+
+// src/motion/selectors.ts
+init_model();
+
+// src/motion/errors.ts
+var MotionError = class extends Error {
+  code;
+  at;
+  items;
+  constructor(code2, message, opts = {}) {
+    super(`${code2}: ${message}`);
+    this.name = "MotionError";
+    this.code = code2;
+    this.at = opts.at;
+    this.items = opts.items ?? [];
+  }
+};
+function motionItem(level, code2, message, at2, data2) {
+  const r = { level, code: code2, stage: "motion", message };
+  if (at2 !== void 0) r.at = at2;
+  if (data2 !== void 0) r.data = data2;
+  return r;
+}
+
+// src/motion/selectors.ts
+var ROLES = ["text", "image", "group", "shape", "precomp"];
+function syntax(query, why) {
+  return new MotionError("SELECTOR_SYNTAX", `${JSON.stringify(query)}: ${why}. Forms: Name, A/B/C, A/*, **/Name, #12:50, Name:precomp, :text`);
+}
+function parseQuery(query) {
+  if (typeof query !== "string" || query === "") throw syntax(query, "a selector is a non-empty string");
+  if (query.startsWith("#")) {
+    if (query.length === 1) throw syntax(query, "an id follows #");
+    return { kind: "id", id: query.slice(1) };
+  }
+  let body = query;
+  let role = null;
+  const colon = body.lastIndexOf(":");
+  if (colon >= 0) {
+    const tail = body.slice(colon + 1);
+    if (ROLES.includes(tail)) {
+      role = tail;
+      body = body.slice(0, colon);
+    } else if (colon === 0 || tail === "") {
+      throw syntax(query, `${JSON.stringify(tail)} is not a role (${ROLES.join(", ")})`);
+    }
+  }
+  if (body === "") return { kind: "path", segs: null, slash: false, role };
+  const segs = body.split("/");
+  if (segs.some((s) => s === "")) throw syntax(query, "a path has an empty segment");
+  return { kind: "path", segs, slash: segs.length > 1, role };
+}
+function globOf(seg) {
+  return new RegExp(`^${seg.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`, "s");
+}
+function segMatch(seg, name) {
+  return seg.includes("*") ? globOf(seg).test(name) : seg === name;
+}
+function suffixMatch(pattern, path46) {
+  const rows2 = pattern.length + 1;
+  const cols = path46.length + 1;
+  const ok = Array.from({ length: rows2 }, () => new Array(cols).fill(false));
+  ok[rows2 - 1][cols - 1] = true;
+  for (let i2 = rows2 - 2; i2 >= 0; i2--) {
+    const seg = pattern[i2];
+    const row = ok[i2];
+    const below = ok[i2 + 1];
+    for (let j = cols - 1; j >= 0; j--) {
+      if (seg === "**") row[j] = below[j] || j < cols - 1 && row[j + 1];
+      else row[j] = j < cols - 1 && segMatch(seg, path46[j]) && below[j + 1];
+    }
+  }
+  return ok[0].some(Boolean);
+}
+function selectorName(layer2) {
+  return layer2.helperOf !== void 0 ? layer2.name : layer2.figmaName ?? layer2.name;
+}
+function chainNames(comp, layer2) {
+  const byId = new Map(comp.layers.map((l) => [l.id, l]));
+  const names3 = [selectorName(layer2)];
+  const seen = /* @__PURE__ */ new Set([layer2.id]);
+  let cur = layer2.parent !== void 0 ? byId.get(layer2.parent) : void 0;
+  while (cur !== void 0 && !seen.has(cur.id)) {
+    names3.unshift(selectorName(cur));
+    seen.add(cur.id);
+    cur = cur.parent !== void 0 ? byId.get(cur.parent) : void 0;
+  }
+  return names3;
+}
+function entries(doc, root, nested) {
+  const out2 = [];
+  const stack = [{ comp: root, prefix: [], i: root.layers.length - 1, open: /* @__PURE__ */ new Set([root.id]) }];
+  while (stack.length > 0) {
+    const top = stack[stack.length - 1];
+    if (top.i < 0) {
+      stack.pop();
+      continue;
+    }
+    const layer2 = top.comp.layers[top.i--];
+    const names3 = [...top.prefix, ...chainNames(top.comp, layer2)];
+    out2.push({ layer: layer2, comp: top.comp, names: names3 });
+    if (nested && layer2.kind === "precomp" && !top.open.has(layer2.comp)) {
+      const inner = doc.comps.find((c) => c.id === layer2.comp);
+      if (inner !== void 0) stack.push({ comp: inner, prefix: names3, i: inner.layers.length - 1, open: /* @__PURE__ */ new Set([...top.open, inner.id]) });
+    }
+  }
+  return out2;
+}
+function roleMatch(layer2, role) {
+  switch (role) {
+    case "text":
+      return layer2.kind === "text";
+    case "image":
+      return layer2.kind === "footage";
+    case "group":
+      return isContainer(layer2);
+    case "shape":
+      return layer2.kind === "shape" && layer2.role === "content";
+    case "precomp":
+      return layer2.kind === "precomp";
+  }
+}
+function descendants2(doc, comp, within) {
+  const out2 = /* @__PURE__ */ new Set();
+  const byId = new Map(comp.layers.map((l) => [l.id, l]));
+  for (const l of comp.layers) {
+    const seen = /* @__PURE__ */ new Set([l.id]);
+    let cur = l.parent !== void 0 ? byId.get(l.parent) : void 0;
+    while (cur !== void 0 && !seen.has(cur.id)) {
+      if (cur === within) {
+        out2.add(l);
+        break;
+      }
+      seen.add(cur.id);
+      cur = cur.parent !== void 0 ? byId.get(cur.parent) : void 0;
+    }
+  }
+  if (within.kind === "precomp") {
+    const inner = doc.comps.find((c) => c.id === within.comp);
+    if (inner !== void 0) for (const e of entries(doc, inner, true)) out2.add(e.layer);
+  }
+  return out2;
+}
+function matches(q, e) {
+  const { layer: layer2 } = e;
+  const helper = layer2.helperOf !== void 0;
+  if (q.segs === null) return !helper && q.role !== null && roleMatch(layer2, q.role);
+  if (helper) {
+    const last = q.segs[q.segs.length - 1];
+    if (last !== layer2.name) return false;
+  }
+  if (q.slash) {
+    const path46 = e.names.flatMap((n) => n.split("/"));
+    if (!suffixMatch(q.segs, path46)) return false;
+  } else {
+    const seg = q.segs[0];
+    if (!segMatch(seg === "**" ? "*" : seg, selectorName(layer2))) return false;
+  }
+  return q.role === null || roleMatch(layer2, q.role);
+}
+function idMatch(id, layer2) {
+  if (layer2.id === id || layer2.id === `fig:${id}`) return true;
+  return layer2.helperOf === void 0 && layer2.origin?.figma?.nodeId === id;
+}
+function selectHits(doc, query, opts = {}) {
+  const q = parseQuery(query);
+  const root = opts.comp ?? doc.comps[0];
+  const deep = q.kind === "id" || q.slash || opts.within !== void 0;
+  let list5 = entries(doc, root, deep);
+  if (opts.within !== void 0) {
+    const within = opts.within;
+    const home = list5.find((e) => e.layer === within)?.comp ?? doc.comps.find((c) => c.layers.includes(within));
+    const scope = home !== void 0 ? descendants2(doc, home, within) : /* @__PURE__ */ new Set();
+    list5 = list5.filter((e) => scope.has(e.layer));
+  }
+  const seen = /* @__PURE__ */ new Set();
+  const out2 = [];
+  for (const e of list5) {
+    if (seen.has(e.layer)) continue;
+    if (!(q.kind === "id" ? idMatch(q.id, e.layer) : matches(q, e))) continue;
+    seen.add(e.layer);
+    out2.push({ layer: e.layer, comp: e.comp, path: e.names.join("/") });
+  }
+  return out2;
+}
+function editDistance(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i2 = 1; i2 <= a.length; i2++) {
+    const row = [i2];
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i2 - 1] === b[j - 1] ? 0 : 1;
+      row.push(Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + cost));
+    }
+    prev = row;
+  }
+  return prev[b.length];
+}
+function noMatchError(doc, root, query) {
+  const last = query.replace(/:[a-z]+$/, "").split("/").pop() ?? query;
+  const near3 = entries(doc, root, true).filter((e) => e.layer.helperOf === void 0).map((e) => ({ path: e.names.join("/"), d: editDistance(last.toLowerCase(), selectorName(e.layer).toLowerCase()) })).sort((a, b) => a.d - b.d || a.path.localeCompare(b.path, "en")).slice(0, 6).map((e) => e.path);
+  return new MotionError("SELECTOR_NO_MATCH", `no layer matches ${JSON.stringify(query)} in comp ${root.name}; closest: ${near3.join(", ") || "the comp is empty"}`);
+}
+function ambiguousError(query, hits) {
+  const shown = hits.slice(0, 12).map((h) => h.path);
+  const more = hits.length > shown.length ? `, and ${hits.length - shown.length} more` : "";
+  return new MotionError("SELECTOR_AMBIGUOUS", `${JSON.stringify(query)} matches ${hits.length} layers: ${shown.join(", ")}${more}. Use a longer path or selAll`);
+}
+
+// src/motion/ls.ts
 function valueAt0(track) {
   if ("k" in track) return track.k;
   const keys = track.keys;
@@ -240453,32 +242225,16 @@ function keyedTracks(layer2) {
       continue;
     }
     if ("k" in o) continue;
-    const entries = Object.entries(o);
-    for (let i2 = entries.length - 1; i2 >= 0; i2--) {
-      const [k, child] = entries[i2];
+    const entries2 = Object.entries(o);
+    for (let i2 = entries2.length - 1; i2 >= 0; i2--) {
+      const [k, child] = entries2[i2];
       stack.push({ v: child, ptr: `${ptr}/${escapePointer(k)}` });
     }
   }
   return rows2;
 }
-var HANDLE_KIND = { gradientFill: "gradient", gradientStroke: "gradient" };
 function contentRows(layer2) {
-  if (layer2.kind !== "shape") return [];
-  const rows2 = [];
-  const counters = /* @__PURE__ */ new Map();
-  const stack = [];
-  for (let i2 = layer2.contents.length - 1; i2 >= 0; i2--) stack.push({ item: layer2.contents[i2], ptr: `/contents/${i2}`, depth: 0 });
-  while (stack.length > 0) {
-    const { item: item11, ptr, depth } = stack.pop();
-    const hk = HANDLE_KIND[item11.kind] ?? item11.kind;
-    const n = (counters.get(hk) ?? 0) + 1;
-    counters.set(hk, n);
-    rows2.push({ handle: `${hk}(${n})`, pointer: ptr, kind: item11.kind, name: item11.name, id: item11.id, depth });
-    if (item11.kind === "group") {
-      for (let i2 = item11.items.length - 1; i2 >= 0; i2--) stack.push({ item: item11.items[i2], ptr: `${ptr}/items/${i2}`, depth: depth + 1 });
-    }
-  }
-  return rows2;
+  return contentEntries(layer2).map((e) => ({ handle: e.handles.join(" "), pointer: e.pointer, kind: e.item.kind, name: e.item.name, id: e.item.id, depth: e.depth }));
 }
 function rectOfPoints(pts) {
   const xs = pts.map((p) => p[0]);
@@ -240510,18 +242266,6 @@ function layerBounds(doc, comp, layer2) {
       return { comp: null, parent, note: err.message };
     }
   }
-}
-function layerPath(comp, layer2) {
-  const byId = new Map(comp.layers.map((l) => [l.id, l]));
-  const names3 = [layer2.name];
-  const seen = /* @__PURE__ */ new Set([layer2.id]);
-  let cur = layer2.parent ? byId.get(layer2.parent) : void 0;
-  while (cur && !seen.has(cur.id)) {
-    names3.unshift(cur.name);
-    seen.add(cur.id);
-    cur = cur.parent ? byId.get(cur.parent) : void 0;
-  }
-  return names3.join("/");
 }
 function parentDepth(comp, layer2) {
   const byId = new Map(comp.layers.map((l) => [l.id, l]));
@@ -240570,7 +242314,7 @@ function lsRows(doc, opts = {}) {
       }
       const scale = scaleAt0(layer2);
       const tracks = keyedTracks(layer2);
-      const p = (prefix ? `${prefix}/` : "") + layerPath(comp, layer2);
+      const p = (prefix ? `${prefix}/` : "") + chainNames(comp, layer2).join("/");
       const row = {
         comp: comp.id,
         compName: comp.name,
@@ -240609,7 +242353,7 @@ function lsRows(doc, opts = {}) {
   };
   if (opts.comp !== void 0) {
     const comp = comps.get(opts.comp);
-    if (!comp) throw new CliError(CLI_CODES.usage, `--comp ${opts.comp}: no comp with that id (comps: ${doc.comps.map((c) => c.id).join(", ")})`);
+    if (!comp) throw new Error(`--comp ${opts.comp}: no comp with that id (comps: ${doc.comps.map((c) => c.id).join(", ")})`);
     visit(comp, "", 0);
   } else {
     for (const comp of doc.comps) visit(comp, "", 0);
@@ -240669,6 +242413,8 @@ function formatLs(doc, rows2) {
   flushTable();
   return out2.join("\n");
 }
+
+// src/cli/ls.ts
 function runLs(ctx) {
   const file = resolvePath(ctx, ctx.positionals[0]);
   const doc = readJson(file, "ls");
@@ -240677,13 +242423,3530 @@ function runLs(ctx) {
   }
   const opts = { contents: flag(ctx, "contents"), keys: flag(ctx, "keys") };
   const comp = str2(ctx, "comp");
-  if (comp !== void 0) opts.comp = comp;
+  if (comp !== void 0) {
+    if (!doc.comps.some((c) => c.id === comp)) throw new CliError(CLI_CODES.usage, `--comp ${comp}: no comp with that id (comps: ${doc.comps.map((c) => c.id).join(", ")})`);
+    opts.comp = comp;
+  }
   const layers = lsRows(doc, opts);
   return { items: [], payload: { layers }, text: formatLs(doc, layers), reportDir: import_node_path40.default.dirname(file) };
 }
 
-// src/cli/validate.ts
+// src/cli/motion.ts
+var import_node_fs43 = require("node:fs");
+var import_node_path44 = __toESM(require("node:path"), 1);
+init_ir();
+
+// src/motion/check.ts
+init_matchnames2();
+init_typed_map();
+init_compile();
+init_ease();
+init_kinds();
+function channelNumber(x) {
+  return Math.abs(x) >= 1 ? Number(x.toPrecision(15)) : Number(x.toFixed(14));
+}
+function eq15(a, b) {
+  return channelNumber(a) === channelNumber(b);
+}
+function channelPrecision(doc) {
+  return JSON.parse(JSON.stringify(doc), (_k, v) => typeof v === "number" ? channelNumber(v) : v);
+}
+function clampHandle(h) {
+  const c = (x) => x < 0.01 ? 0.01 : x > 0.99 ? 0.99 : x;
+  return { x: Array.isArray(h.x) ? h.x.map(c) : c(h.x), y: h.y };
+}
+function leavesOf(root) {
+  const byPath = /* @__PURE__ */ new Map();
+  const stack = [{ g: root, path: [] }];
+  while (stack.length > 0) {
+    const { g, path: path46 } = stack.pop();
+    const indexed2 = lookup(g.mn)?.indexed ?? false;
+    g.children.forEach((c, i2) => {
+      const p = [...path46, indexed2 ? `${c.mn}:${i2 + 1}` : c.mn];
+      if (Array.isArray(c.children)) stack.push({ g: c, path: p });
+      else byPath.set(p.join("/"), c);
+    });
+  }
+  return { byPath };
+}
+var readback = (a, b) => Math.abs(a - b) <= 1e-3 * Math.max(1, Math.abs(b));
+function sameValue(kind, a, b) {
+  if (kind === "shape") {
+    const pa = a;
+    const pb = b;
+    if (!pa || !pb || pa.closed !== pb.closed) return false;
+    return ["v", "i", "o"].every((f) => {
+      const x = pa[f];
+      const y = pb[f];
+      if (!Array.isArray(x) || !Array.isArray(y) || x.length !== y.length) return false;
+      return y.every((p, n) => p.every((c, d) => Math.abs((x[n]?.[d] ?? NaN) - c) <= 1e-3));
+    });
+  }
+  if (typeof b === "number") return typeof a === "number" && readback(a, b);
+  if (Array.isArray(b)) {
+    if (!Array.isArray(a) || a.length !== b.length) return false;
+    return b.every((y, n) => {
+      if (typeof y === "number" && kind === "color") return Math.abs(a[n] - y) <= 1 / 255 + 1e-12;
+      return sameValue(kind, a[n], y);
+    });
+  }
+  if (b !== null && typeof b === "object") {
+    if (a === null || typeof a !== "object") return false;
+    return Object.keys(b).every((k) => k === "runs" || sameValue(kind, a[k], b[k]));
+  }
+  return a === b;
+}
+function hasEase(list5, n) {
+  return Array.isArray(list5) ? list5[n] : void 0;
+}
+function infoOf(pointer, layer2, track) {
+  const known = trackInfoOf(pointer, layer2);
+  if (known) return known;
+  if (typeof track.type === "string" && typeof track.mn === "string") return rawTypeInfo(track.type);
+  return trackKind(pointer, track.keys[0]?.v);
+}
+var ZERO_DELTA2 = 1e-7;
+function tokenOf2(layer2) {
+  return (layer2.ae.comment ?? "").split(/\r\n|\r|\n/)[0];
+}
+function checkEases(input) {
+  const { snapshot, expected, actual, run: run2 } = input;
+  const result = { tracks: 0, keys: 0, compared: 0, byTier: { bit: 0, handle: 0, readback: 0, exact: 0 }, failures: [], skipped: [], pass: false };
+  for (const comp of snapshot.doc.comps) {
+    const built = snapshot.build.comps.find((c) => c.id === comp.id);
+    const expComp = expected.comps.find((c) => c.id === comp.id);
+    const actComp = actual.comps.find((c) => c.id === comp.id);
+    for (const layer2 of comp.layers) {
+      const builtLayer = built?.layers.find((l) => l.id === layer2.id);
+      const token = builtLayer ? tokenOf2(builtLayer) : "";
+      let expLeaves;
+      let actLeaves;
+      const leaves = (doc) => {
+        const l = doc?.layers.find((x) => x.identity.token === token);
+        return l ? leavesOf(l.props) : null;
+      };
+      walkTracks(layer2, (track, pointer) => {
+        if (track.keys.length === 0) return;
+        if (!expComp) {
+          result.skipped.push({ pointer, key: -1, field: "track", reason: `comp ${comp.id} is not reached from comps[0], so the build never exports it back` });
+          return;
+        }
+        expLeaves ??= leaves(expComp);
+        actLeaves ??= leaves(actComp);
+        const row = (key, field, tier, want2, got2, ok) => {
+          result.compared++;
+          result.byTier[tier]++;
+          if (!ok) result.failures.push({ comp: comp.id, token, pointer, key, field, tier, expected: want2, actual: got2 });
+        };
+        let matchPath;
+        try {
+          matchPath = toMatchPath(qualifyPointer(layer2, pointer));
+        } catch {
+          result.skipped.push({ pointer, key: -1, field: "track", reason: "the pointer has no matchName path (a raw effect or an extra tree): typed-map does not name it" });
+          return;
+        }
+        result.tracks++;
+        result.keys += track.keys.length;
+        const path46 = matchPath.join("/");
+        const want = expLeaves?.byPath.get(path46);
+        const got = actLeaves?.byPath.get(path46);
+        if (!want?.keys) {
+          row(-1, "expected", "exact", path46, void 0, false);
+          return;
+        }
+        if (!got?.keys) {
+          row(-1, "keys", "exact", track.keys.length, got ? 0 : "leaf missing", false);
+          return;
+        }
+        compareTrack(track.keys, want.keys, got.keys, infoOf(pointer, layer2, track), pointer, row, result, roving(run2, token, path46));
+      });
+    }
+  }
+  result.pass = result.tracks > 0 && result.failures.length === 0;
+  return result;
+}
+function roving(run2, token, path46) {
+  return run2?.layers[token]?.rovingTimes?.[path46];
+}
+function compareTrack(ir, want, got, info, pointer, row, result, rovingTimes) {
+  row(-1, "keys", "exact", ir.length, got.length, ir.length === got.length && want.length === got.length);
+  if (ir.length !== got.length || want.length !== got.length) return;
+  const skip = (key, field, reason) => {
+    result.skipped.push({ pointer, key, field, reason });
+  };
+  let nextRoving = 0;
+  for (let k = 0; k < ir.length; k++) {
+    const w2 = want[k];
+    const g = got[k];
+    const wa = w2.ae;
+    const ga = g.ae;
+    const isRoving = wa.roving === true;
+    if (isRoving) {
+      skip(k, "t", "AE assigns a roving key its time (6.5 step 8)");
+      if (rovingTimes) {
+        const rt = rovingTimes[nextRoving++];
+        row(k, "rovingTime", "readback", rt, g.t, typeof rt === "number" && Math.abs(g.t - rt) <= 1e-4);
+      }
+    } else row(k, "t", "readback", w2.t, g.t, Math.abs(g.t - w2.t) <= 1e-4);
+    row(k, "v", "readback", w2.v, g.v, sameValue(info.kind, g.v, w2.v));
+    row(k, "interpIn", "exact", wa.interpIn, ga?.interpIn, ga?.interpIn === wa.interpIn);
+    row(k, "interpOut", "exact", wa.interpOut, ga?.interpOut, ga?.interpOut === wa.interpOut);
+    if (ir[k].hold === true) row(k, "hold", "exact", "HOLD", ga?.interpOut, ga?.interpOut === "HOLD");
+    if (info.kind === "hold") {
+      skip(k, "eases", "TEXT_DOCUMENT keys take no ease (measured p04)");
+      continue;
+    }
+    if (isRoving) skip(k, "eases", "AE assigns the eases of a roving key with its time (p16 h)");
+    else {
+      for (const side of ["In", "Out"]) {
+        const interp = side === "In" ? wa.interpIn : wa.interpOut;
+        const wl = side === "In" ? wa.easeIn : wa.easeOut;
+        const gl = side === "In" ? ga?.easeIn : ga?.easeOut;
+        row(k, `ease${side}.length`, "exact", info.arity, gl?.length, gl?.length === info.arity);
+        if (want[side === "In" ? k - 1 : k + 1]?.ae?.roving === true) {
+          skip(k, `ease${side}`, "the side facing a roving key is AE's (p04 roving_firstKey reads an influence nobody set, p16 h)");
+          continue;
+        }
+        const literal2 = interp === "BEZIER" && wa.temporalAutoBezier !== true;
+        for (let n = 0; n < info.arity; n++) {
+          const e = hasEase(wl, n) ?? hasEase(wl, 0);
+          const a = hasEase(gl, n);
+          for (const f of ["speed", "influence"]) {
+            const we = e?.[f];
+            const ge = a?.[f];
+            const ok = typeof ge === "number" && (literal2 ? eq15(ge, we) : readback(ge, we));
+            row(k, `${f}${side}[${n}]`, literal2 ? "bit" : "readback", we, ge, ok);
+          }
+        }
+      }
+    }
+    for (const field of ["tanIn", "tanOut"]) {
+      const wt = wa[field];
+      if (!wt) continue;
+      const gt = ga?.[field];
+      wt.forEach((x, n) => row(k, `${field}[${n}]`, "bit", x, gt?.[n], typeof gt?.[n] === "number" && eq15(gt[n], x)));
+    }
+    for (const flag2 of ["temporalContinuous", "temporalAutoBezier", "spatialContinuous", "spatialAutoBezier", "roving"]) {
+      if (wa[flag2] === void 0) continue;
+      row(k, flag2, "exact", wa[flag2], ga?.[flag2], ga?.[flag2] === wa[flag2]);
+    }
+  }
+  if (info.kind !== "hold") compareHandles(ir, want, got, info, skip, row);
+}
+function compareHandles(ir, want, got, info, skip, row) {
+  const kind = info.kind;
+  for (let k = 0; k + 1 < ir.length; k++) {
+    const a = ir[k];
+    const b = ir[k + 1];
+    const wa = want[k].ae;
+    const wb = want[k + 1].ae;
+    if (wa.interpOut !== "BEZIER" || wb.interpIn !== "BEZIER") continue;
+    if (wa.roving === true || wb.roving === true) {
+      skip(k, "handle", "a roving key has no handle of its own (p16 h)");
+      continue;
+    }
+    if (a.easeOut === void 0 && b.easeIn === void 0) {
+      skip(k, "handle", "no handles: an authored ae key, the bit tier covers it");
+      continue;
+    }
+    if (isDiagonal(a.easeOut) && isDiagonal(b.easeIn)) {
+      skip(k, "handle", "a diagonal handle compiles to LINEAR and is compared as LINEAR (P2-29)");
+      continue;
+    }
+    if (wa.temporalAutoBezier === true || wb.temporalAutoBezier === true) {
+      skip(k, "handle", "an auto-Bezier key: AE derives its speed, so the handle is not the IR one (p16 g)");
+      continue;
+    }
+    const ga = got[k].ae;
+    const gb = got[k + 1].ae;
+    const from = got[k].v;
+    const to = got[k + 1].v;
+    const seg = { from, to, tanOut: ga.tanOut, tanIn: gb.tanIn };
+    const pair = aeToHandles({ ...seg, dur: got[k + 1].t - got[k].t, kind, interpOut: ga.interpOut, interpIn: gb.interpIn, easeOut: ga.easeOut, easeIn: gb.easeIn });
+    const refOut = clampHandle(a.easeOut ?? { x: 1 / 6, y: 1 / 6 });
+    const refIn = clampHandle(b.easeIn ?? { x: 5 / 6, y: 5 / 6 });
+    for (let n = 0; n < info.arity; n++) {
+      const size = kind === "spatial" ? spatialLength(seg) : kind === "shape" ? 1 : segmentDelta({ from, to }, kind, n);
+      if (Math.abs(size) < ZERO_DELTA2) {
+        skip(k, `handle[${n}]`, "a zero-delta dimension: its y is unrecoverable (11.1), the bit tier covers it");
+        continue;
+      }
+      const sides = [["Out", refOut, pair.out], ["In", refIn, pair.in]];
+      for (const [side, ref3, back] of sides) {
+        const r = handleAt(ref3, n);
+        const q = handleAt(back, n);
+        row(k, `handle${side}.x[${n}]`, "handle", r.x, q.x, Math.abs(q.x - r.x) <= 1e-3);
+        row(k, `handle${side}.y[${n}]`, "handle", r.y, q.y, Math.abs(q.y - r.y) <= 1e-3);
+      }
+    }
+  }
+}
+
+// src/motion/api.ts
+init_shared();
+
+// src/motion/handles/layer.ts
+init_model();
+init_bounds();
+init_shared();
+init_matrix();
+
+// src/motion/helpers.ts
+init_geometry3();
+
+// src/motion/handles/values.ts
+function invalid(message) {
+  return new MotionError("MOTION_SCRIPT_INVALID", message);
+}
+function notAnimatable(message) {
+  return new MotionError("PROPERTY_NOT_ANIMATABLE", message);
+}
+function isFiniteNumber(v) {
+  return typeof v === "number" && Number.isFinite(v);
+}
+function num7(v, what) {
+  if (!isFiniteNumber(v)) throw invalid(`${what} must be a finite number, got ${show(v)}`);
+  return v;
+}
+function vec23(v, what) {
+  if (!Array.isArray(v) || v.length !== 2 || !isFiniteNumber(v[0]) || !isFiniteNumber(v[1])) {
+    throw invalid(`${what} must be a two-number array, got ${show(v)}`);
+  }
+  return [v[0], v[1]];
+}
+function radii(v, what) {
+  if (isFiniteNumber(v)) return [v, v, v, v];
+  if (Array.isArray(v) && v.length === 4 && v.every(isFiniteNumber)) return [v[0], v[1], v[2], v[3]];
+  throw invalid(`${what} must be a number or [tl, tr, br, bl], got ${show(v)}`);
+}
+function bezier(v, what) {
+  const p = v;
+  const list5 = (a) => Array.isArray(a) && a.every((q) => Array.isArray(q) && q.length === 2 && q.every(isFiniteNumber));
+  if (p === null || typeof p !== "object" || typeof p.closed !== "boolean" || !list5(p.v) || !list5(p.i) || !list5(p.o) || p.v.length !== p.i.length || p.v.length !== p.o.length) {
+    throw invalid(`${what} must be a BezierPath { closed, v, i, o } with equal lengths`);
+  }
+  return { closed: p.closed, v: p.v.map((q) => [q[0], q[1]]), i: p.i.map((q) => [q[0], q[1]]), o: p.o.map((q) => [q[0], q[1]]) };
+}
+function show(v) {
+  if (typeof v === "string") return JSON.stringify(v);
+  if (typeof v === "function") return "a function";
+  try {
+    const s = JSON.stringify(v);
+    return s === void 0 ? String(v) : s.length > 60 ? `${s.slice(0, 57)}...` : s;
+  } catch {
+    return String(v);
+  }
+}
+
+// src/motion/helpers.ts
+var TIME = /^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*(ms|s)\s*$/;
+var QUARTER_FRAME = 0.25;
+function notAFrame(x) {
+  return new MotionError("MOTION_FRAME_NOT_INTEGER", `${show(x)} is not a frame: use an integer, or a time string such as '500ms' or '0.5s'`);
+}
+function exactFrames(x, fps) {
+  const m = TIME.exec(x);
+  if (m === null) throw notAFrame(x);
+  const seconds2 = Number(m[1]) * (m[2] === "ms" ? 1e-3 : 1);
+  return seconds2 * fps;
+}
+function rounded(exact, source, report3) {
+  const frame = Math.round(exact);
+  if (Math.abs(frame - exact) > QUARTER_FRAME) report3("TIME_ROUNDED", `${source} is frame ${exact}, rounded to ${frame}`);
+  return Object.is(frame, -0) ? 0 : frame;
+}
+function toFrames(x, fps, report3) {
+  if (typeof x === "string") return rounded(exactFrames(x, fps), `'${x}'`, report3);
+  if (!isFiniteNumber(x) || !Number.isInteger(x)) throw notAFrame(x);
+  return x;
+}
+function parseColor2(c) {
+  if (typeof c === "string") {
+    const m = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(c);
+    if (m !== null) {
+      const hex3 = m[1];
+      const full = hex3.length === 3 ? [...hex3].map((h) => h + h).join("") : hex3;
+      return [parseInt(full.slice(0, 2), 16) / 255, parseInt(full.slice(2, 4), 16) / 255, parseInt(full.slice(4, 6), 16) / 255];
+    }
+  } else if (Array.isArray(c) && c.length === 3 && c.every((x) => isFiniteNumber(x) && x >= 0 && x <= 1)) {
+    return [c[0], c[1], c[2]];
+  }
+  throw new MotionError("MOTION_COLOR_INVALID", `${show(c)} is not a color: use '#rgb', '#rrggbb' or three sRGB floats in 0..1`);
+}
+function parseContour(d) {
+  if (typeof d !== "string") throw invalid(`path() takes SVG path data, got ${show(d)}`);
+  let contours;
+  try {
+    contours = parsePathData(d);
+  } catch (e) {
+    if (e instanceof GeometryError) throw invalid(`path(): ${e.message}`);
+    throw e;
+  }
+  if (contours.length > 1) {
+    throw new MotionError("MORPH_SUBPATH_MISMATCH", `path() got ${contours.length} contours and takes one: a multi-contour icon is one morphTo per PathItem (P2-11)`);
+  }
+  const only = contours[0];
+  if (only === void 0) throw invalid(`path(): ${show(d)} holds no contour of two or more points`);
+  return bezier(only, "path()");
+}
+function bindHelpers(comp, report3) {
+  const fps = (what) => {
+    const bound = comp();
+    if (bound === null) throw invalid(`${what} needs the comp's frame rate: call it inside the motion() callback, not at the top level of the script`);
+    return bound.fps;
+  };
+  return {
+    t: (x) => toFrames(x, fps("t()"), report3),
+    stagger: (i2, step, o) => {
+      if (!isFiniteNumber(i2)) throw invalid(`stagger(i, ...): i must be a number, got ${show(i2)}`);
+      const text = typeof step === "string" || typeof o?.start === "string";
+      const frames2 = (x) => {
+        if (typeof x === "string") return exactFrames(x, fps("stagger() with a time string"));
+        if (x === void 0) return 0;
+        if (!isFiniteNumber(x)) throw notAFrame(x);
+        return x;
+      };
+      const exact = frames2(o?.start) + i2 * frames2(step);
+      return text ? rounded(exact, `stagger(${i2}, ${show(step)})`, report3) : exact;
+    },
+    color: parseColor2,
+    path: parseContour
+  };
+}
+
+// src/motion/keys.ts
+init_calibration2();
+init_motion();
+init_compile();
+init_cubic();
+init_ease();
+init_spring();
+init_squircle();
+
+// src/motion/ease.ts
+init_cubic();
+init_ease();
+
+// src/motion/penner.ts
+var PENNER_CUBIC = {
+  inSine: [0.12, 0, 0.39, 0],
+  outSine: [0.61, 1, 0.88, 1],
+  inOutSine: [0.37, 0, 0.63, 1],
+  inQuad: [0.11, 0, 0.5, 0],
+  outQuad: [0.5, 1, 0.89, 1],
+  inOutQuad: [0.45, 0, 0.55, 1],
+  inCubic: [0.32, 0, 0.67, 0],
+  outCubic: [0.33, 1, 0.68, 1],
+  inOutCubic: [0.65, 0, 0.35, 1],
+  inQuart: [0.5, 0, 0.75, 0],
+  outQuart: [0.25, 1, 0.5, 1],
+  inOutQuart: [0.76, 0, 0.24, 1],
+  inQuint: [0.64, 0, 0.78, 0],
+  outQuint: [0.22, 1, 0.36, 1],
+  inOutQuint: [0.83, 0, 0.17, 1],
+  inExpo: [0.7, 0, 0.84, 0],
+  outExpo: [0.16, 1, 0.3, 1],
+  inOutExpo: [0.87, 0, 0.13, 1],
+  inCirc: [0.55, 0, 1, 0.45],
+  outCirc: [0, 0.55, 0.45, 1],
+  inOutCirc: [0.85, 0, 0.15, 1],
+  inBack: [0.36, 0, 0.66, -0.56],
+  outBack: [0.34, 1.56, 0.64, 1],
+  inOutBack: [0.68, -0.6, 0.32, 1.6]
+};
+var PENNER_BAKED = ["inElastic", "outElastic", "inOutElastic", "inBounce", "outBounce", "inOutBounce"];
+var PENNER_NAMES = [...Object.keys(PENNER_CUBIC), ...PENNER_BAKED];
+
+// src/motion/ease.ts
+var penner = Object.fromEntries(PENNER_NAMES.map((name) => [name, { kind: "penner", name }]));
+var ease = new Proxy(
+  {
+    ...penner,
+    cubic: (x1, y1, x2, y2) => ({ kind: "cubic", x1, y1, x2, y2 }),
+    ae: (speedIn, influenceIn, speedOut, influenceOut) => ({ kind: "ae", speedIn, influenceIn, speedOut, influenceOut }),
+    aeEasyEase: { kind: "ae", speedIn: 0, influenceIn: 33.33, speedOut: 0, influenceOut: 33.33 },
+    linear: { kind: "linear" },
+    hold: { kind: "hold" }
+  },
+  {
+    get(target2, name, receiver) {
+      if (typeof name === "string" && !(name in target2) && name !== "then" && name !== "toJSON") throw new MotionError("MOTION_EASE_UNKNOWN", `ease.${name} does not exist; the names are ${[...PENNER_NAMES, "cubic", "ae", "aeEasyEase", "linear", "hold"].join(", ")}`);
+      return Reflect.get(target2, name, receiver);
+    }
+  }
+);
+function finite2(what, values) {
+  if (values.some((v) => !Number.isFinite(v))) throw new MotionError("IR_NAN", `${what}(${values.join(", ")}): every argument must be a finite number`);
+}
+function resolveEase(e) {
+  if (e === void 0) return { mode: "linear" };
+  switch (e.kind) {
+    case "linear":
+      return { mode: "linear" };
+    case "hold":
+      return { mode: "hold" };
+    case "cubic":
+      finite2("ease.cubic", [e.x1, e.y1, e.x2, e.y2]);
+      return { mode: "cubic", out: { x: e.x1, y: e.y1 }, in: { x: e.x2, y: e.y2 }, authored: { kind: "cubic", x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2 } };
+    case "penner": {
+      const name = e.name;
+      const c = PENNER_CUBIC[name];
+      if (c) return { mode: "cubic", out: { x: c[0], y: c[1] }, in: { x: c[2], y: c[3] }, authored: { kind: "penner", name } };
+      if (FORMULA[name] === void 0) throw new MotionError("MOTION_EASE_UNKNOWN", `penner ease "${String(name)}" is not in the easings.net table`);
+      return { mode: "bake", fn: (u2) => pennerValue(name, u2), kind: name.endsWith("Elastic") ? "elastic" : "bounce", authored: { kind: "penner", name } };
+    }
+    case "ae": {
+      finite2("ease.ae", [e.speedIn, e.influenceIn, e.speedOut, e.influenceOut]);
+      for (const influence of [e.influenceIn, e.influenceOut]) {
+        if (influence < MIN_INFLUENCE || influence > MAX_INFLUENCE) throw new MotionError("IR_INFLUENCE_RANGE", `ease.ae: influence ${influence} is outside [${MIN_INFLUENCE}, ${MAX_INFLUENCE}]`);
+      }
+      return {
+        mode: "ae",
+        out: { speed: e.speedOut, influence: e.influenceOut },
+        in: { speed: e.speedIn, influence: e.influenceIn },
+        authored: { kind: "ae", speedIn: e.speedIn, influenceIn: e.influenceIn, speedOut: e.speedOut, influenceOut: e.influenceOut }
+      };
+    }
+    case "spring": {
+      finite2("spring", [e.mass, e.stiffness, e.damping, e.velocity]);
+      if (!(e.mass > 0) || !(e.stiffness > 0) || e.damping < 0) {
+        throw new MotionError("MOTION_SPRING_INVALID", `spring: mass and stiffness must be above 0 and damping 0 or above, got mass ${e.mass}, stiffness ${e.stiffness}, damping ${e.damping}`);
+      }
+      const r = { mode: "spring", mass: e.mass, stiffness: e.stiffness, damping: e.damping, velocity: e.velocity };
+      if (e.unverified !== void 0) r.unverified = e.unverified;
+      return r;
+    }
+    default:
+      throw new MotionError("MOTION_EASE_UNKNOWN", `not an ease: ${JSON.stringify(e)}`);
+  }
+}
+var C4 = 2 * Math.PI / 3;
+var C5 = 2 * Math.PI / 4.5;
+function outBounce(u2) {
+  const n1 = 7.5625, d1 = 2.75;
+  if (u2 < 1 / d1) return n1 * u2 * u2;
+  if (u2 < 2 / d1) return n1 * (u2 -= 1.5 / d1) * u2 + 0.75;
+  if (u2 < 2.5 / d1) return n1 * (u2 -= 2.25 / d1) * u2 + 0.9375;
+  return n1 * (u2 -= 2.625 / d1) * u2 + 0.984375;
+}
+var FORMULA = {
+  inElastic: (u2) => -Math.pow(2, 10 * u2 - 10) * Math.sin((u2 * 10 - 10.75) * C4),
+  outElastic: (u2) => Math.pow(2, -10 * u2) * Math.sin((u2 * 10 - 0.75) * C4) + 1,
+  inOutElastic: (u2) => u2 < 0.5 ? -(Math.pow(2, 20 * u2 - 10) * Math.sin((20 * u2 - 11.125) * C5)) / 2 : Math.pow(2, -20 * u2 + 10) * Math.sin((20 * u2 - 11.125) * C5) / 2 + 1,
+  inBounce: (u2) => 1 - outBounce(1 - u2),
+  outBounce,
+  inOutBounce: (u2) => u2 < 0.5 ? (1 - outBounce(1 - 2 * u2)) / 2 : (1 + outBounce(2 * u2 - 1)) / 2
+};
+function pennerValue(name, u2) {
+  if (u2 <= 0) return 0;
+  if (u2 >= 1) return 1;
+  const f = FORMULA[name];
+  if (f) return f(u2);
+  const c = PENNER_CUBIC[name];
+  if (!c) throw new MotionError("MOTION_EASE_UNKNOWN", `penner ease "${String(name)}" is not in the easings.net table`);
+  return bezierEasing(c[0], c[1], c[2], c[3], u2);
+}
+
+// src/motion/keys.ts
+function isKeyed5(track) {
+  return Array.isArray(track.keys);
+}
+function blank2() {
+  return { keys: [], runs: [], every: 1, smooth: false, literal: /* @__PURE__ */ new Map() };
+}
+function note(level, code2, ctx, message, data2) {
+  const at2 = `${ctx.layerId}${ctx.pointer}`;
+  if (ctx.report.some((i2) => i2.code === code2 && i2.at === at2 && i2.message === message)) return;
+  ctx.report.push(motionItem(level, code2, message, at2, data2));
+}
+function same3(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+function round64(v) {
+  const r = Math.round(v * 1e6) / 1e6;
+  return Object.is(r, -0) ? 0 : r;
+}
+function isPath(v) {
+  return !!v && typeof v === "object" && "v" in v && "i" in v && "o" in v;
+}
+function isNumeric(v) {
+  return typeof v === "number" || Array.isArray(v) && v.every((x) => typeof x === "number");
+}
+function roundValue(v) {
+  if (typeof v === "number") return round64(v);
+  if (Array.isArray(v)) return v.map((x) => typeof x === "number" ? round64(x) : x);
+  if (isPath(v)) {
+    const pts = (list5) => list5.map((p) => [round64(p[0]), round64(p[1])]);
+    return { closed: v.closed, v: pts(v.v), i: pts(v.i), o: pts(v.o) };
+  }
+  return v;
+}
+function mix(a, b, p) {
+  if (typeof a === "number" && typeof b === "number") return a + (b - a) * p;
+  if (Array.isArray(a) && Array.isArray(b)) return a.map((x, k) => x + ((b[k] ?? x) - x) * p);
+  if (isPath(a) && isPath(b)) {
+    if (a.v.length !== b.v.length) throw new MotionError("IR_PATH_VERTEX_COUNT", `a path segment runs between ${a.v.length} and ${b.v.length} vertices; equalize them with morphTo`);
+    const pts = (x, y) => x.map((q, n) => mix(q, y[n], p));
+    return { closed: a.closed, v: pts(a.v, b.v), i: pts(a.i, b.i), o: pts(a.o, b.o) };
+  }
+  return p < 1 ? a : b;
+}
+function integerFrame(t, what) {
+  if (!Number.isInteger(t)) throw new MotionError("MOTION_FRAME_NOT_INTEGER", `${what}: frame ${t} is not an integer`);
+}
+function scalarHandles(ctx) {
+  return ctx.info.kind === "spatial" || ctx.info.kind === "shape";
+}
+function makeHandle(x, y, ctx) {
+  if (scalarHandles(ctx)) return { x, y };
+  const n = Math.max(1, ctx.info.arity);
+  return { x: new Array(n).fill(x), y: new Array(n).fill(y) };
+}
+var linearOut = (ctx) => makeHandle(0, 0, ctx);
+var linearIn = (ctx) => makeHandle(1, 1, ctx);
+function storedHandle(h, ctx) {
+  const x = h.x, y = h.y;
+  const kept = x < 0 ? 0 : x > 1 ? 1 : x;
+  if (x !== kept) note("warn", "EASE_HANDLE_CLAMPED", ctx, `cubic handle x ${x} is outside [0, 1]; stored as ${kept}`, { x });
+  else if (x < MIN_HANDLE_X || x > MAX_HANDLE_X) note("info", "EASE_HANDLE_CLAMPED", ctx, `cubic handle x ${x} compiles as ${x < MIN_HANDLE_X ? MIN_HANDLE_X : MAX_HANDLE_X}: influence stays inside AE's range, and the preview keeps ${x}`, { x });
+  return makeHandle(kept, y, ctx);
+}
+function literalSide(e, ctx) {
+  let speed = e.speed;
+  if (ctx.info.kind === "spatial" && speed < 0) {
+    note("warn", "EASE_HANDLE_CLAMPED", ctx, `ae speed ${speed} on a spatial property: AE clamps a negative spatial speed to 0 (measured p04), so 0 is written`, { speed });
+    speed = 0;
+  }
+  const n = Math.max(1, ctx.info.arity);
+  return new Array(n).fill(null).map(() => ({ speed, influence: e.influence }));
+}
+function segmentOf(a, b, ctx) {
+  const hold = a.hold === true || a.ae?.interpOut === "HOLD";
+  const r = { hold };
+  if (a.easeOut) r.out = a.easeOut;
+  if (b.easeIn) r.in = b.easeIn;
+  if (r.out && r.in || hold || ctx.info.kind === "hold" || !(a.ae || b.ae)) return r;
+  const h = aeToHandles({
+    from: a.v,
+    to: b.v,
+    dur: (b.t - a.t) / ctx.fps,
+    kind: ctx.info.kind,
+    interpOut: a.ae?.interpOut ?? "BEZIER",
+    interpIn: b.ae?.interpIn ?? "BEZIER",
+    easeOut: a.ae?.easeOut ?? [],
+    easeIn: b.ae?.easeIn ?? [],
+    tanOut: a.to,
+    tanIn: b.ti
+  });
+  r.out ??= h.out;
+  r.in ??= h.in;
+  return r;
+}
+function setLiteral(p, key, lit) {
+  p.literal.set(key, { ...p.literal.get(key), ...lit });
+}
+function release(p, keys, j, changed, ctx) {
+  const key = keys[j];
+  const ae = key.ae;
+  if (!ae) return;
+  const prev = keys[j - 1], next = keys[j + 1];
+  if (ctx.info.kind !== "hold") {
+    if (changed === "out") {
+      if (next) {
+        const s = segmentOf(key, next, ctx);
+        if (s.hold) key.hold = true;
+        else if (s.out) key.easeOut = s.out;
+      }
+      if (prev && !key.easeIn && ae.interpIn === "BEZIER") setLiteral(p, key, { in: ae.easeIn });
+    } else {
+      if (prev) {
+        const s = segmentOf(prev, key, ctx);
+        if (s.in) key.easeIn = s.in;
+      }
+      if (next && !key.easeOut && ae.interpOut === "BEZIER") setLiteral(p, key, { out: ae.easeOut });
+      if (ae.interpOut === "HOLD") key.hold = true;
+    }
+  }
+  delete key.ae;
+}
+function binaryIndex(keys, f) {
+  let lo = 0, hi = keys.length - 1;
+  while (hi - lo > 1) {
+    const mid = lo + hi >> 1;
+    if (keys[mid].t <= f) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+function progress(o, i2, k, u2) {
+  if (isDiagonal(o) && isDiagonal(i2)) return u2;
+  const co = o ? handleAt(o, k) : { x: 1 / 6, y: 1 / 6 };
+  const ci = i2 ? handleAt(i2, k) : { x: 5 / 6, y: 5 / 6 };
+  return bezierEasing(co.x, co.y, ci.x, ci.y, u2);
+}
+function alongCubic(a, b, to, ti, p) {
+  const p1 = [a[0] + to[0], a[1] + to[1]], p2 = [b[0] + ti[0], b[1] + ti[1]];
+  const N = 200;
+  const points = [a];
+  const length = [0];
+  for (let n2 = 1; n2 <= N; n2 += 1) {
+    const q = cubicPoint(a, p1, p2, b, n2 / N), last = points[n2 - 1];
+    points.push(q);
+    length.push(length[n2 - 1] + Math.hypot(q[0] - last[0], q[1] - last[1]));
+  }
+  const want = p * length[N];
+  let n = 1;
+  while (n < N && length[n] < want) n += 1;
+  const l0 = length[n - 1], l1 = length[n];
+  return mix(points[n - 1], points[n], l1 > l0 ? (want - l0) / (l1 - l0) : 0);
+}
+function evalKeys(keys, f, ctx) {
+  const first = keys[0], last = keys[keys.length - 1];
+  if (f <= first.t) return first.v;
+  if (f >= last.t) return last.v;
+  const j = binaryIndex(keys, f);
+  const a = keys[j], b = keys[j + 1];
+  if (f === a.t) return a.v;
+  if (ctx.info.kind === "hold") return a.v;
+  const s = segmentOf(a, b, ctx);
+  if (s.hold) return a.v;
+  const u2 = (f - a.t) / (b.t - a.t);
+  const perDimension = Array.isArray(a.v) && (ctx.info.kind !== "spatial" || Array.isArray(s.out?.x));
+  if (!perDimension) {
+    const p = progress(s.out, s.in, 0, u2);
+    if ((a.to || b.ti) && p >= 0 && p <= 1) return alongCubic(a.v, b.v, a.to ?? [0, 0], b.ti ?? [0, 0], p);
+    return mix(a.v, b.v, p);
+  }
+  const to = b.v;
+  return a.v.map((x, k) => x + ((to[k] ?? x) - x) * progress(s.out, s.in, k, u2));
+}
+function valueAt(track, frame, ctx) {
+  if (!isKeyed5(track)) return track.k;
+  if (track.keys.length === 0) throw new MotionError("IR_KEY_ORDER", `${ctx.layerId}${ctx.pointer}: a keyed track without keys has no value`);
+  return evalKeys(track.keys, frame, ctx);
+}
+function springParams(s) {
+  const { mass, stiffness, damping, velocity } = s;
+  if (isNumeric(s.from) && isNumeric(s.to)) return { mass, stiffness, damping, velocity, from: s.from, to: s.to };
+  return { mass, stiffness, damping, velocity: 0, from: 0, to: 1 };
+}
+function springSampler(s, ctx) {
+  const params = springParams(s);
+  if (isNumeric(s.from) && isNumeric(s.to)) return (f) => springSample(params, (f - s.at) / ctx.fps);
+  return (f) => mix(s.from, s.to, springScalar(s.mass, s.stiffness, s.damping, 0, 1, 0, (f - s.at) / ctx.fps));
+}
+function samplerOf(run2, anchors, ctx) {
+  const a = anchors[0], b = anchors[anchors.length - 1];
+  const au = run2.authored;
+  if (au?.kind === "spring") return springSampler({ ...au, from: au.from, to: au.to }, ctx);
+  if (au?.kind === "penner" && PENNER_BAKED.includes(au.name)) {
+    const name = au.name;
+    return (f) => mix(a.v, b.v, pennerValue(name, (f - a.t) / (b.t - a.t)));
+  }
+  if (au?.kind === "figmaSpring") {
+    if (au.preset === "CUSTOM") {
+      const bounce = au.bounce ?? 0;
+      return (f) => mix(a.v, b.v, figmaSpring((f - a.t) / (b.t - a.t), bounce, DEFAULT_MOTION_MAP.springEnvelope));
+    }
+    const v = get(`springs.${au.preset}`, "26.5", "mac").value;
+    return springSampler({ from: a.v, to: b.v, at: a.t, mass: v.mass ?? 1, stiffness: v.stiffness, damping: v.damping, velocity: 0 }, ctx);
+  }
+  return (f) => evalKeys(anchors, f, ctx);
+}
+function hasSampler(au) {
+  if (au === void 0) return false;
+  if (au.kind === "penner") return PENNER_BAKED.includes(au.name);
+  return au.kind === "spring" || au.kind === "figmaSpring";
+}
+function restorable(track) {
+  const b = track.baked;
+  if (!b || b.kind === "foreign-dense") return false;
+  if (!track.keys.some((k) => k.t === b.from) || !track.keys.some((k) => k.t === b.to)) return false;
+  if (b.source) return true;
+  const au = track.authored;
+  if (!hasSampler(au)) return false;
+  return !(au.kind === "figmaSpring" && au.preset === "CUSTOM" && b.settled === "compEnd");
+}
+function decode2(track, ctx) {
+  const p = blank2();
+  if (typeof track.expression === "string") p.expression = track.expression;
+  if (!isKeyed5(track)) {
+    p.rest = { v: track.k };
+    return p;
+  }
+  if (track.authored) p.authored = structuredClone(track.authored);
+  const keys = structuredClone(track.keys);
+  const b = track.baked;
+  if (!b) {
+    p.keys = keys;
+    return p;
+  }
+  p.every = b.everyFrame;
+  p.smooth = b.smooth;
+  if (!restorable(track)) {
+    p.keys = keys;
+    p.opaque = structuredClone(b);
+    return p;
+  }
+  const lo = keys.findIndex((k) => k.t === b.from), hi = keys.findIndex((k) => k.t === b.to);
+  release(p, keys, lo, "out", ctx);
+  if (hi !== lo) release(p, keys, hi, "in", ctx);
+  const start = keys[lo], end = keys[hi];
+  let mid;
+  if (b.source) {
+    mid = structuredClone(b.source.keys);
+    p.runs = structuredClone(b.source.runs);
+  } else {
+    const run2 = { kind: b.kind, from: b.from, to: b.to };
+    if (b.settled) run2.settled = b.settled;
+    if (track.authored) run2.authored = structuredClone(track.authored);
+    p.runs = [run2];
+    const au = track.authored;
+    const v0 = au?.kind === "spring" ? au.from : start.v, v1 = au?.kind === "spring" ? au.to : end.v;
+    if (hi === lo) mid = [{ t: b.from, v: v1 }];
+    else mid = [{ t: b.from, v: v0, easeOut: linearOut(ctx) }, { t: b.to, v: v1, easeIn: linearIn(ctx) }];
+  }
+  const head = mid[0], tail = mid[mid.length - 1];
+  delete head.easeIn;
+  delete head.ti;
+  if (start.easeIn) head.easeIn = start.easeIn;
+  if (start.ti) head.ti = start.ti;
+  delete tail.easeOut;
+  delete tail.to;
+  delete tail.hold;
+  if (end.easeOut && hi !== lo) tail.easeOut = end.easeOut;
+  if (end.to) tail.to = end.to;
+  if (end.hold) tail.hold = true;
+  const lit = p.literal.get(start), litEnd = p.literal.get(end);
+  if (lit?.in) setLiteral(p, head, { in: lit.in });
+  if (litEnd?.out) setLiteral(p, tail, { out: litEnd.out });
+  p.keys = [...keys.slice(0, lo), ...mid, ...keys.slice(hi + 1)];
+  return p;
+}
+function bakeRecord(p, ctx) {
+  const first = p.runs[0];
+  if (!first) return p.opaque;
+  if (p.opaque) note("info", "UNBAKE_NO_PROVENANCE", ctx, `one bake record per track: the new bake takes the place of the ${p.opaque.kind} record on frames ${p.opaque.from} to ${p.opaque.to}, whose keys stay`);
+  const last = p.runs[p.runs.length - 1];
+  const info = { kind: first.kind, from: first.from, to: last.to, everyFrame: p.every, smooth: p.smooth };
+  if (last.settled) info.settled = last.settled;
+  const inside = (k) => k.t >= info.from && k.t <= info.to;
+  const plain3 = p.runs.length === 1 && p.keys.filter(inside).length <= 2 && hasSampler(first.authored) && ctx.info.kind !== "shape";
+  if (plain3) return info;
+  const sealed = p.keys.map((k) => ({ ...k }));
+  const literal2 = /* @__PURE__ */ new Map();
+  p.keys.forEach((k, j) => {
+    const lit = p.literal.get(k);
+    if (lit) literal2.set(sealed[j], lit);
+  });
+  sealLiterals(sealed, literal2, ctx);
+  const keys = structuredClone(sealed.filter(inside));
+  keys.forEach((k, j) => {
+    if ((j === 0 || k.easeIn) && (j === keys.length - 1 || k.easeOut)) delete k.ae;
+  });
+  info.source = { keys, runs: structuredClone(p.runs) };
+  return info;
+}
+function slope(before, after, ctx) {
+  const seg = { from: before.v, to: after.v, dur: (after.t - before.t) / ctx.fps };
+  const kind = ctx.info.kind === "hold" ? "oneD" : ctx.info.kind;
+  const out2 = [];
+  for (let k = 0; k < Math.max(1, ctx.info.arity); k += 1) out2.push({ speed: averageSpeed(seg, kind, k), influence: DEFAULT_INFLUENCE });
+  return out2;
+}
+function denseRun(anchors, run2, p, outer, ctx) {
+  const a = anchors[0], b = anchors[anchors.length - 1];
+  if (a === b) return [a];
+  const sample = samplerOf(run2, anchors, ctx);
+  const dense = [a];
+  for (let f = a.t + p.every; f < b.t; f += p.every) dense.push({ t: f, v: roundValue(sample(f)), easeIn: linearIn(ctx), easeOut: linearOut(ctx) });
+  dense.push(b);
+  if (a.ae) {
+    if (!a.easeIn && a.ae.interpIn === "BEZIER") setLiteral(p, a, { in: a.ae.easeIn });
+    delete a.ae;
+  }
+  if (b.ae) {
+    if (!b.easeOut && b.ae.interpOut === "BEZIER") setLiteral(p, b, { out: b.ae.easeOut });
+    if (b.ae.interpOut === "HOLD") b.hold = true;
+    delete b.ae;
+  }
+  a.easeOut = linearOut(ctx);
+  b.easeIn = linearIn(ctx);
+  delete a.hold;
+  delete a.to;
+  delete b.ti;
+  if (p.smooth) {
+    const m = dense.length;
+    dense.forEach((key, q) => {
+      const speeds = slope(dense[Math.max(q - 1, 0)], dense[Math.min(q + 1, m - 1)], ctx);
+      const inner = q > 0 && q < m - 1;
+      const lit = {};
+      if (inner || q === m - 1 || !outer.before) {
+        lit.in = speeds;
+        delete key.easeIn;
+      }
+      if (inner || q === 0 || !outer.after) {
+        lit.out = speeds;
+        delete key.easeOut;
+      }
+      if (lit.in && lit.out) lit.auto = true;
+      setLiteral(p, key, lit);
+    });
+  }
+  return dense;
+}
+function expand(p, ctx) {
+  const out2 = [];
+  const push = (key) => {
+    if (out2[out2.length - 1] !== key) out2.push(key);
+  };
+  const keys = p.keys;
+  let k = 0;
+  for (const run2 of p.runs) {
+    while (keys[k].t < run2.from) push(keys[k++]);
+    const start = k;
+    while (keys[k].t < run2.to) k += 1;
+    const outer = { before: start > 0, after: k < keys.length - 1 };
+    for (const key of denseRun(keys.slice(start, k + 1), run2, p, outer, ctx)) push(key);
+  }
+  for (; k < keys.length; k += 1) push(keys[k]);
+  return out2;
+}
+function sealLiterals(keys, literal2, ctx) {
+  if (literal2.size === 0) return;
+  const compiled3 = {
+    keys: keys.map((k) => {
+      const c = { ...k };
+      delete c.ae;
+      return c;
+    })
+  };
+  compileTrack(compiled3, ctx.info, ctx.fps);
+  keys.forEach((key, j) => {
+    const lit = literal2.get(key);
+    if (!lit) return;
+    const ae = compiled3.keys[j].ae;
+    if (!ae) return;
+    if (lit.out) {
+      ae.easeOut = lit.out;
+      ae.interpOut = "BEZIER";
+      delete key.easeOut;
+    }
+    if (lit.in) {
+      ae.easeIn = lit.in;
+      ae.interpIn = "BEZIER";
+      delete key.easeIn;
+    }
+    if (ae.interpIn === "LINEAR") ae.interpIn = "BEZIER";
+    if (ae.interpOut === "LINEAR") ae.interpOut = "BEZIER";
+    ae.temporalContinuous = lit.auto === true;
+    ae.temporalAutoBezier = lit.auto === true;
+    key.ae = ae;
+  });
+}
+function fillLinear(keys, ctx) {
+  for (let j = 0; j + 1 < keys.length; j += 1) {
+    const a = keys[j], b = keys[j + 1];
+    if (a.hold || a.ae || b.ae || a.easeOut || b.easeIn) continue;
+    a.easeOut = linearOut(ctx);
+    b.easeIn = linearIn(ctx);
+  }
+}
+function encode(p, ctx) {
+  const holdOnly2 = ctx.info.kind === "hold";
+  if (!holdOnly2) fillLinear(p.keys, ctx);
+  const baked = bakeRecord(p, ctx);
+  const keys = expand(p, ctx);
+  if (holdOnly2) {
+    for (const k of keys) {
+      k.hold = true;
+      delete k.easeIn;
+      delete k.easeOut;
+    }
+  } else {
+    sealLiterals(keys, p.literal, ctx);
+  }
+  const out2 = { keys };
+  const authored = p.runs[0]?.authored ?? p.authored;
+  if (authored) out2.authored = authored;
+  if (baked) out2.baked = baked;
+  if (p.expression !== void 0) out2.expression = p.expression;
+  return out2;
+}
+function written(p, ctx) {
+  return { ...encode(p, ctx), owner: "motion" };
+}
+function reformed(p, track, ctx) {
+  const out2 = encode(p, ctx);
+  if (track.owner) out2.owner = track.owner;
+  return out2;
+}
+function edit(track, ctx, fn2) {
+  const p = decode2(track, ctx);
+  fn2(p);
+  return written(p, ctx);
+}
+function addRun(p, run2) {
+  p.runs.push(run2);
+  p.runs.sort((x, y) => x.from - y.from);
+}
+function anchorAt(p, t) {
+  return p.keys.find((k) => k.t === t);
+}
+function flatten4(p, run2, ctx) {
+  const start = p.keys.findIndex((k) => k.t === run2.from), end = p.keys.findIndex((k) => k.t === run2.to);
+  const dense = denseRun(p.keys.slice(start, end + 1), run2, { ...p, smooth: false }, { before: true, after: true }, ctx);
+  p.keys.splice(start, end - start + 1, ...dense);
+  p.runs.splice(p.runs.indexOf(run2), 1);
+  note("info", "UNBAKE_NO_PROVENANCE", ctx, `a key write crossed the ${run2.kind} bake at frames ${run2.from} to ${run2.to}: its keys stay, and unbake can no longer restore them`, { from: run2.from, to: run2.to });
+}
+function replaceRange(p, lo, hi, fresh, ctx) {
+  const head = fresh[0], tail = fresh[fresh.length - 1];
+  if (p.opaque && p.opaque.from <= hi && p.opaque.to >= lo) {
+    note("info", "UNBAKE_NO_PROVENANCE", ctx, `a key write crossed the ${p.opaque.kind} bake at frames ${p.opaque.from} to ${p.opaque.to}: its record is gone`, { from: p.opaque.from, to: p.opaque.to });
+    delete p.opaque;
+    delete p.authored;
+  }
+  for (const run2 of [...p.runs]) {
+    if (run2.from > hi || run2.to < lo) continue;
+    if (run2.to === lo && run2.from < lo && same3(anchorAt(p, lo)?.v, head.v)) continue;
+    if (run2.from === hi && run2.to > hi && same3(anchorAt(p, hi)?.v, tail.v)) continue;
+    flatten4(p, run2, ctx);
+    if (p.runs.length === 0) delete p.authored;
+  }
+  const keys = p.keys;
+  let first = keys.findIndex((k) => k.t >= lo);
+  if (first < 0) first = keys.length;
+  let last = first;
+  while (last < keys.length && keys[last].t <= hi) last += 1;
+  const prev = keys[first - 1], next = keys[last];
+  const removed = keys.slice(first, last);
+  const before = prev && (removed[0] ?? next) ? segmentOf(prev, removed[0] ?? next, ctx) : void 0;
+  const after = next && (removed[removed.length - 1] ?? prev) ? segmentOf(removed[removed.length - 1] ?? prev, next, ctx) : void 0;
+  if (prev) release(p, keys, first - 1, "out", ctx);
+  if (next) release(p, keys, last, "in", ctx);
+  if (prev && before) {
+    if (before.out) prev.easeOut = before.out;
+    if (before.in && !head.easeIn) head.easeIn = structuredClone(before.in);
+  }
+  if (next && after) {
+    if (after.in) next.easeIn = after.in;
+    if (after.hold) tail.hold = true;
+    else if (after.out && !tail.easeOut && !tail.hold) tail.easeOut = structuredClone(after.out);
+  }
+  const replaced = removed[0], ending = removed[removed.length - 1];
+  if (replaced?.ti) head.ti = replaced.ti;
+  if (ending?.to) tail.to = ending.to;
+  keys.splice(first, last - first, ...fresh);
+}
+function cover(p, authored, firstWrite) {
+  if (p.runs.length) return;
+  if (firstWrite && authored) p.authored = authored;
+  else if (!same3(p.authored, authored)) delete p.authored;
+}
+function reportSpring(run2, unverified, ctx) {
+  const data2 = { from: run2.from, to: run2.to, settled: run2.settled };
+  if (run2.settled === "threshold") note("info", "SPRING_SETTLED", ctx, `spring baked from frame ${run2.from} to ${run2.to}: it settled`, data2);
+  else note("info", "SPRING_CLIPPED", ctx, `spring baked from frame ${run2.from} to ${run2.to}: stopped by ${run2.settled === "clipped" ? "its end" : "the comp end"} before it settled, and the last key snaps to the target`, data2);
+  if (unverified !== void 0) note("warn", "SPRING_PRESET_UNVERIFIED", ctx, unverified);
+}
+function springSegment(p, a, b, r, ctx) {
+  a.easeOut = linearOut(ctx);
+  b.easeIn = linearIn(ctx);
+  const span = b.t - a.t;
+  const limit = Math.min(span, Math.max(0, ctx.compEnd - a.t));
+  if (same3(a.v, b.v) || limit < 1) return;
+  const s = { mass: r.mass, stiffness: r.stiffness, damping: r.damping, velocity: r.velocity, from: a.v, to: b.v };
+  const settle = springSettle(springParams(s), ctx.fps, limit);
+  const stop2 = a.t + settle.frame;
+  const settled = settle.settled === "threshold" ? "threshold" : limit === span ? "clipped" : "compEnd";
+  if (stop2 < b.t) {
+    const end = { t: stop2, v: b.v, easeIn: linearIn(ctx), easeOut: linearOut(ctx) };
+    p.keys.splice(p.keys.indexOf(b), 0, end);
+  }
+  const authored = { kind: "spring", ...s, at: a.t, settleFrame: stop2 };
+  if (settled === "clipped") authored.clipped = true;
+  const run2 = { kind: "spring", from: a.t, to: stop2, settled, authored };
+  addRun(p, run2);
+  reportSpring(run2, r.unverified, ctx);
+}
+function shape(p, a, b, r, ctx) {
+  delete a.hold;
+  switch (r.mode) {
+    case "linear":
+      a.easeOut = linearOut(ctx);
+      b.easeIn = linearIn(ctx);
+      return;
+    case "hold":
+      a.hold = true;
+      delete a.easeOut;
+      delete b.easeIn;
+      return;
+    case "cubic":
+      a.easeOut = storedHandle(r.out, ctx);
+      b.easeIn = storedHandle(r.in, ctx);
+      return;
+    case "ae":
+      delete a.easeOut;
+      delete b.easeIn;
+      setLiteral(p, a, { out: literalSide(r.out, ctx) });
+      setLiteral(p, b, { in: literalSide(r.in, ctx) });
+      return;
+    case "bake": {
+      a.easeOut = linearOut(ctx);
+      b.easeIn = linearIn(ctx);
+      addRun(p, { kind: r.kind, from: a.t, to: b.t, authored: r.authored });
+      note("info", "EASE_BAKED", ctx, `${r.kind} ease baked to LINEAR keys from frame ${a.t} to ${b.t}: no single cubic holds it`, { kind: r.kind, from: a.t, to: b.t });
+      return;
+    }
+    case "spring":
+      springSegment(p, a, b, r, ctx);
+      return;
+  }
+}
+function authoredOf(r) {
+  return r.mode === "cubic" || r.mode === "ae" || r.mode === "bake" ? r.authored : void 0;
+}
+function ignored(e, why, ctx) {
+  if (e !== void 0) note("warn", "MOTION_EASE_IGNORED", ctx, `${e.kind} ease ignored: ${why}`);
+}
+function keysFromList(requests, fallback2, ctx) {
+  if (requests.length === 0) throw new MotionError("IR_KEY_ORDER", `${ctx.layerId}${ctx.pointer}: keys() needs at least one key`);
+  requests.forEach((r, j) => {
+    integerFrame(r.t, "keys()");
+    const previous = requests[j - 1];
+    if (previous && !(r.t > previous.t)) throw new MotionError("IR_KEY_ORDER", `${ctx.layerId}${ctx.pointer}: key ${j} at frame ${r.t} does not follow key ${j - 1} at frame ${previous.t}; keys are never sorted for you, and two keys never share a frame`);
+  });
+  const p = blank2();
+  p.keys = requests.map((r) => ({ t: r.t, v: r.v }));
+  const n = requests.length;
+  const lastEase = requests[n - 1].ease;
+  if (lastEase !== void 0) ignored(lastEase, "it shapes the segment leaving a key, and the last key has none", ctx);
+  else if (n === 1) ignored(fallback2, "one key has no segment", ctx);
+  if (ctx.info.kind === "hold") {
+    for (const r of requests) {
+      const e = r.ease ?? fallback2;
+      if (e?.kind !== "hold") ignored(e, "this property takes hold keys only", ctx);
+    }
+    return written(p, ctx);
+  }
+  const resolved = requests.slice(0, n - 1).map((r) => resolveEase(r.ease ?? fallback2));
+  const anchors = p.keys.slice();
+  resolved.forEach((r, j) => shape(p, anchors[j], anchors[j + 1], r, ctx));
+  const one2 = resolved[0] ? authoredOf(resolved[0]) : void 0;
+  if (one2 && resolved.every((r) => same3(authoredOf(r), one2))) p.authored = one2;
+  return written(p, ctx);
+}
+function insertSegment(track, from, to, at2, dur, e, ctx) {
+  integerFrame(at2, "to()");
+  integerFrame(at2 + dur, "to()");
+  if (!(dur > 0)) throw new MotionError("MOTION_DUR_REQUIRED", `${ctx.layerId}${ctx.pointer}: dur ${dur} would put two keys on frame ${at2}; use hold() for a step`);
+  const r = resolveEase(e);
+  if (r.mode === "spring") return springTrack(track, { ...r, from, to, at: at2, dur, clip: true }, ctx).track;
+  return edit(track, ctx, (p) => {
+    const firstWrite = p.rest !== void 0;
+    const a = { t: at2, v: from }, b = { t: at2 + dur, v: to };
+    replaceRange(p, at2, at2 + dur, [a, b], ctx);
+    if (ctx.info.kind === "hold") ignored(e?.kind === "hold" ? void 0 : e, "this property takes hold keys only", ctx);
+    else shape(p, a, b, r, ctx);
+    cover(p, authoredOf(r), firstWrite);
+  });
+}
+function insertKey(track, at2, v, e, ctx) {
+  integerFrame(at2, "to()");
+  const r = resolveEase(e);
+  if (r.mode === "spring") return springTrack(track, { ...r, from: valueAt(track, at2, ctx), to: v, at: at2, clip: false }, ctx).track;
+  return edit(track, ctx, (p) => {
+    const firstWrite = p.rest !== void 0;
+    if (p.rest && at2 > 0) p.keys.push({ t: 0, v: p.rest.v });
+    const key = { t: at2, v };
+    replaceRange(p, at2, at2, [key], ctx);
+    const prev = p.keys[p.keys.indexOf(key) - 1];
+    if (ctx.info.kind === "hold") ignored(e?.kind === "hold" ? void 0 : e, "this property takes hold keys only", ctx);
+    else if (!prev) ignored(e, "no segment arrives at this key", ctx);
+    else if (e !== void 0 || !prev.hold) shape(p, prev, key, r, ctx);
+    cover(p, authoredOf(r), firstWrite);
+  });
+}
+function insertHold(track, frame, v, ctx) {
+  integerFrame(frame, "hold()");
+  return edit(track, ctx, (p) => {
+    if (p.rest) {
+      if (frame > 0 && !same3(p.rest.v, v)) p.keys.push({ t: 0, v: p.rest.v, hold: true });
+      p.keys.push({ t: frame, v, hold: true });
+      return;
+    }
+    replaceRange(p, frame, frame, [{ t: frame, v, hold: true }], ctx);
+    cover(p, void 0, false);
+  });
+}
+function springTrack(track, call, ctx) {
+  const { from, to, at: at2, dur, clip, mass, stiffness, damping, velocity, unverified } = call;
+  integerFrame(at2, "spring()");
+  if (dur !== void 0 && !clip) throw new MotionError("MOTION_SPRING_DUR", `${ctx.layerId}${ctx.pointer}: spring() ran with dur ${dur}, which cuts it short: pass clip: true, or leave dur out to run it to the settle frame`);
+  if (dur !== void 0 && !(Number.isInteger(dur) && dur > 0)) throw new MotionError("MOTION_SPRING_DUR", `${ctx.layerId}${ctx.pointer}: spring() dur ${dur} is not a positive whole number of frames`);
+  resolveEase({ kind: "spring", mass, stiffness, damping, velocity });
+  const room = Math.max(0, ctx.compEnd - at2);
+  const limit = dur === void 0 ? room : Math.min(dur, room);
+  const s = { mass, stiffness, damping, velocity, from, to };
+  const settle = springSettle(springParams(s), ctx.fps, limit);
+  const stop2 = at2 + settle.frame;
+  const settled = settle.settled === "threshold" ? "threshold" : dur !== void 0 && limit === dur ? "clipped" : "compEnd";
+  const authored = { kind: "spring", ...s, at: at2, settleFrame: stop2 };
+  if (settled === "clipped") authored.clipped = true;
+  const run2 = { kind: "spring", from: at2, to: stop2, settled, authored };
+  const out2 = edit(track, ctx, (p) => {
+    const fresh = stop2 === at2 ? [{ t: at2, v: to, hold: true }] : [{ t: at2, v: from }, { t: stop2, v: to }];
+    replaceRange(p, at2, Math.max(stop2, at2 + (dur ?? 0)), fresh, ctx);
+    addRun(p, run2);
+  });
+  reportSpring(run2, unverified, ctx);
+  if (same3(from, to) && velocity !== 0) note("info", "SPRING_SETTLED", ctx, `spring from equals to at frame ${at2}: one hold key, and the velocity ${velocity} is ignored (7.3)`);
+  return { track: out2, settle: stop2 };
+}
+function bakeTrack(track, o, ctx) {
+  if (!isKeyed5(track) || track.keys.length < 2 || ctx.info.kind === "hold") return track;
+  return edit(track, ctx, (p) => {
+    p.every = o.every ?? 1;
+    p.smooth = o.smooth ?? false;
+    const covered = (a, b) => p.runs.some((run2) => run2.from <= a && run2.to >= b);
+    let start;
+    p.keys.forEach((a, j) => {
+      const b = p.keys[j + 1];
+      const gap = b !== void 0 && !a.hold && a.ae?.interpOut !== "HOLD" && !covered(a.t, b.t);
+      if (gap && start === void 0) start = a.t;
+      if (!gap && start !== void 0) {
+        addRun(p, { kind: "manual", from: start, to: a.t });
+        start = void 0;
+      }
+    });
+    if (p.runs.length) note("info", "EASE_BAKED", ctx, `baked to ${p.smooth ? "auto-bezier" : "LINEAR"} keys every ${p.every === 1 ? "frame" : "second frame"}`, { every: p.every, smooth: p.smooth });
+  });
+}
+function unbakeTrack(track, ctx) {
+  if (!restorable(track)) return null;
+  const p = decode2(track, ctx);
+  const out2 = reformed({ ...p, runs: [] }, track, ctx);
+  out2.unbaked = structuredClone(track.baked);
+  return out2;
+}
+function overshoots(h) {
+  if (!h) return false;
+  const ys = Array.isArray(h.y) ? h.y : [h.y];
+  return ys.some((y) => y < 0 || y > 1);
+}
+function bakeSegments(track, bakes, ctx) {
+  const p = decode2(track, ctx);
+  const covered = (a, b) => p.runs.some((run2) => run2.from <= a && run2.to >= b);
+  const fresh = [];
+  p.keys.forEach((a, j) => {
+    const b = p.keys[j + 1];
+    if (b && !a.hold && !covered(a.t, b.t) && bakes(a, b)) fresh.push({ kind: "overshoot", from: a.t, to: b.t });
+  });
+  if (fresh.length === 0) return null;
+  for (const run2 of fresh) addRun(p, run2);
+  note("info", "EASE_BAKED", ctx, `overshoot baked to LINEAR keys on ${fresh.map((run2) => `frames ${run2.from} to ${run2.to}`).join(", ")}: this property cannot hold y outside [0, 1]`, { kind: "overshoot", runs: fresh.length });
+  return reformed(p, track, ctx);
+}
+function segmentOvershoots(a, b) {
+  return overshoots(a.easeOut) || overshoots(b.easeIn);
+}
+function squircleContext(ctx, param) {
+  const arity2 = param === "size" ? 2 : param === "radii" ? 4 : 1;
+  return { ...ctx, info: { kind: arity2 === 1 ? "oneD" : "multiD", arity: arity2 }, separable: false };
+}
+function squircleTrack(tracks, ctx) {
+  const size = squircleContext(ctx, "size"), radii2 = squircleContext(ctx, "radii"), smoothing = squircleContext(ctx, "smoothing");
+  const pathAt = (f) => {
+    const [w2, h] = valueAt(tracks.size, f, size);
+    const s = squirclePath(Math.max(0, w2), Math.max(0, h), valueAt(tracks.radii, f, radii2), valueAt(tracks.smoothing, f, smoothing), { keepDegenerate: true });
+    return { closed: true, v: s.v, i: s.i, o: s.o };
+  };
+  const params = [
+    { track: tracks.size, ctx: size },
+    { track: tracks.radii, ctx: radii2 },
+    { track: tracks.smoothing, ctx: smoothing }
+  ];
+  const frames2 = /* @__PURE__ */ new Set();
+  for (const { track } of params) if (isKeyed5(track)) for (const k of track.keys) frames2.add(k.t);
+  if (frames2.size === 0) return { k: pathAt(0) };
+  note("info", "SQUIRCLE_REGEN", ctx, "the squircle was regenerated at every keyed frame of size, radii and smoothing, 16 vertices kept");
+  const p = blank2();
+  p.keys = [...frames2].sort((x, y) => x - y).map((t) => ({ t, v: pathAt(t) }));
+  const scalar3 = (h) => {
+    const c = handleAt(h, 0);
+    return { x: c.x, y: c.y };
+  };
+  for (let j = 0; j + 1 < p.keys.length; j += 1) {
+    const a = p.keys[j], b = p.keys[j + 1];
+    for (const { track, ctx: c } of params) {
+      if (!isKeyed5(track)) continue;
+      const q = track.keys.findIndex((k) => k.t === a.t);
+      const key = track.keys[q], next = track.keys[q + 1];
+      if (!key || !next) continue;
+      const s = segmentOf(key, next, c);
+      if (s.hold) a.hold = true;
+      else if (s.out && s.in) {
+        a.easeOut = scalar3(s.out);
+        b.easeIn = scalar3(s.in);
+      }
+      break;
+    }
+  }
+  return written(p, ctx);
+}
+
+// src/motion/layers.ts
 var import_node_path41 = __toESM(require("node:path"), 1);
+init_model();
+init_util();
+init_bounds();
+init_shared();
+init_matrix();
+
+// src/motion/handles/timing.ts
+init_compile();
+init_shared();
+init_kinds();
+function hasKeys(doc) {
+  let keyed = false;
+  for (const comp of doc.comps) {
+    for (const layer2 of comp.layers) {
+      walkTracks(layer2, (track) => {
+        if (track.keys.length > 0) keyed = true;
+      });
+    }
+  }
+  return keyed;
+}
+function handlesFromAe(keys, pointer, layer2, fps) {
+  const info = trackInfoOf(pointer, layer2) ?? trackKind(pointer, keys[0]?.v);
+  for (let j = 0; j + 1 < keys.length; j++) {
+    const a = keys[j];
+    const b = keys[j + 1];
+    if (a.ae === void 0 || b.ae === void 0) continue;
+    if (info.kind === "hold") {
+      a.hold = true;
+      continue;
+    }
+    if (a.easeOut !== void 0 && b.easeIn !== void 0) continue;
+    const h = aeToHandles({
+      from: a.v,
+      to: b.v,
+      dur: (b.t - a.t) / fps,
+      kind: info.kind,
+      interpOut: a.ae.interpOut,
+      interpIn: b.ae.interpIn,
+      easeOut: a.ae.easeOut,
+      easeIn: b.ae.easeIn,
+      tanOut: a.ae.tanOut,
+      tanIn: b.ae.tanIn
+    });
+    if (h.hold) a.hold = true;
+    else {
+      a.easeOut ??= h.out;
+      b.easeIn ??= h.in;
+    }
+  }
+  if (info.kind === "hold" && keys.length > 0) keys[keys.length - 1].hold = true;
+  for (const k of keys) delete k.ae;
+}
+function rescaleKeys(state, track, comp, layer2, pointer, factor) {
+  handlesFromAe(track.keys, pointer, layer2, comp.fps);
+  const out2 = [];
+  track.keys.forEach((key, i2) => {
+    const exact = key.t * factor;
+    const t = Math.round(exact);
+    const at2 = `${layer2.id}${pointer}/keys/${i2}`;
+    if (Math.abs(t - exact) > 1e-9) state.report.push(motionItem("info", "TIME_ROUNDED", `"${layer2.name}" ${pointer}: key at frame ${key.t} lands on ${exact} at the new rate, rounded to ${t}`, at2));
+    const prev = out2[out2.length - 1];
+    if (prev !== void 0 && prev.t === t) {
+      state.report.push(motionItem("info", "TIME_ROUNDED", `"${layer2.name}" ${pointer}: two keys landed on frame ${t}, one was dropped`, at2));
+      if (i2 === track.keys.length - 1) out2[out2.length - 1] = { ...key, t };
+      return;
+    }
+    out2.push({ ...key, t });
+  });
+  track.keys = out2;
+  if (track.baked !== void 0) rescaleBake(track.baked, factor);
+  if (track.unbaked !== void 0) rescaleBake(track.unbaked, factor);
+  rescaleAuthored(track.authored, factor);
+}
+function rescaleAuthored(authored, factor) {
+  if (authored === void 0 || authored.kind !== "spring") return;
+  authored.at = Math.round(authored.at * factor);
+  authored.settleFrame = Math.round(authored.settleFrame * factor);
+}
+function rescaleBake(info, factor) {
+  info.from = Math.round(info.from * factor);
+  info.to = Math.round(info.to * factor);
+  if (info.source === void 0) return;
+  for (const key of info.source.keys) key.t = Math.round(key.t * factor);
+  for (const run2 of info.source.runs) {
+    run2.from = Math.round(run2.from * factor);
+    run2.to = Math.round(run2.to * factor);
+    rescaleAuthored(run2.authored, factor);
+  }
+}
+function rescaleMarkers(markers, factor) {
+  for (const m of markers) {
+    m.t = Math.round(m.t * factor);
+    if (m.duration !== void 0) m.duration = Math.round(m.duration * factor);
+  }
+}
+function rescaleRemap(track, factor) {
+  if ("k" in track) track.k *= factor;
+  else for (const key of track.keys) key.v *= factor;
+}
+function setFps(state, fps) {
+  if (typeof fps !== "number" || !Number.isFinite(fps) || fps <= 0) throw new MotionError("MOTION_SCRIPT_INVALID", `comp.fps(n): n must be a positive number, got ${String(fps)}`);
+  const doc = state.doc;
+  if (doc.comps.every((c) => c.fps === fps)) return;
+  if (state.options.noRescale === true && hasKeys(doc)) {
+    throw new MotionError("MOTION_RESCALE_REFUSED", `comp.fps(${fps}) would rescale the keys of this document, and --no-rescale forbids it`);
+  }
+  const factors = new Map(doc.comps.map((c) => [c.id, fps / c.fps]));
+  for (const comp of doc.comps) {
+    const factor = factors.get(comp.id);
+    for (const layer2 of comp.layers) {
+      if (layer2.kind === "precomp" && layer2.timeRemap !== void 0) rescaleRemap(layer2.timeRemap, factors.get(layer2.comp) ?? 1);
+      if (factor === 1) continue;
+      walkTracks(layer2, (track, pointer) => rescaleKeys(state, track, comp, layer2, pointer, factor));
+      layer2.inPoint = Math.round(layer2.inPoint * factor);
+      layer2.outPoint = Math.round(layer2.outPoint * factor);
+      layer2.startTime = Math.round(layer2.startTime * factor);
+      rescaleMarkers(layer2.markers, factor);
+    }
+    if (factor === 1) continue;
+    comp.durationFrames = Math.max(1, Math.round(comp.durationFrames * factor));
+    if (comp.workArea !== void 0) comp.workArea = [Math.round(comp.workArea[0] * factor), Math.round(comp.workArea[1] * factor)];
+    rescaleMarkers(comp.markers, factor);
+    comp.fps = fps;
+  }
+}
+function setDuration(state, frames2) {
+  const comp = state.comp;
+  if (frames2 <= 0) throw new MotionError("MOTION_SCRIPT_INVALID", `comp.duration: a comp lasts at least one frame, got ${frames2}`);
+  const old = comp.durationFrames;
+  if (frames2 === old) return;
+  const cut = [];
+  for (const layer2 of comp.layers) {
+    if (layer2.outPoint > frames2) {
+      layer2.outPoint = Math.max(layer2.inPoint, frames2);
+      cut.push(layer2);
+    } else if (frames2 > old && layer2.outPoint === old) {
+      layer2.outPoint = frames2;
+    }
+  }
+  if (comp.workArea !== void 0) {
+    const [a, b] = comp.workArea;
+    const end = b > frames2 || frames2 > old && b === old ? frames2 : b;
+    const start = Math.min(a, end);
+    comp.workArea = start < end ? [start, end] : [0, frames2];
+  }
+  comp.durationFrames = frames2;
+  if (cut.length > 0) {
+    const names3 = cut.slice(0, 8).map((l) => l.name).join(", ");
+    const more = cut.length > 8 ? `, and ${cut.length - 8} more` : "";
+    state.report.push(motionItem("info", "COMP_CUT", `comp ${comp.name} went from ${old} to ${frames2} frames and cut ${cut.length} layer(s): ${names3}${more}`, comp.id, { layers: cut.map((l) => l.id) }));
+  }
+}
+
+// src/motion/layers.ts
+var LABEL_NEW = 6;
+function scriptBase(state) {
+  return import_node_path41.default.parse(state.script).name;
+}
+function motionLayerId(state, name, occurrence) {
+  return derivedId("motion", scriptBase(state), state.comp.id, name, String(occurrence));
+}
+function freshLayerId(state, name) {
+  for (let n = 0; ; n++) {
+    const id = motionLayerId(state, name, n);
+    if (!state.comp.layers.some((l) => l.id === id)) return id;
+  }
+}
+function baseLayer(state, id, name) {
+  return {
+    id,
+    name,
+    role: "content",
+    inPoint: 0,
+    outPoint: state.comp.durationFrames,
+    startTime: 0,
+    ae: { label: LABEL_NEW, shy: false, guide: false, locked: false, enabled: true },
+    blend: "NORMAL",
+    transform: { anchor: { k: [0, 0] }, scale: { k: [100, 100] }, rotation: { k: 0 }, position: { k: [0, 0] } },
+    opacity: { k: 100 },
+    masks: [],
+    effects: [],
+    styles: [],
+    markers: [],
+    createdBy: { stage: "motion", script: state.script }
+  };
+}
+function stackBlock(comp, layer2) {
+  const block = /* @__PURE__ */ new Set([layer2, ...helpersOf(comp, layer2.id)]);
+  if (!isContainer(layer2)) return block;
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const l of comp.layers) {
+      if (block.has(l)) continue;
+      if ([...block].some((p) => p.id === l.parent || p.id === l.helperOf)) {
+        block.add(l);
+        grew = true;
+      }
+    }
+  }
+  return block;
+}
+function indexBy(comp, anchor, where2) {
+  const indexes = [...stackBlock(comp, anchor)].map((l) => comp.layers.indexOf(l));
+  return where2 === "above" ? Math.min(...indexes) : Math.max(...indexes) + 1;
+}
+function placement2(state, o, what) {
+  const comp = state.comp;
+  if (o?.above !== void 0 && o.below !== void 0) throw invalid(`${what}: above and below cannot both be given`);
+  const side = o?.above !== void 0 ? "above" : o?.below !== void 0 ? "below" : null;
+  if (side === null) return 0;
+  const bound = boundOf(side === "above" ? o?.above : o?.below, `${what}: ${side}`);
+  if (bound.comp !== comp) throw invalid(`${what}: ${side} names a layer of comp ${bound.comp.name}, and this layer goes in ${comp.name}`);
+  return indexBy(comp, bound.layer, side);
+}
+function add(state, layer2, o, what) {
+  const comp = state.comp;
+  const index = placement2(state, o, what);
+  if (o?.parent !== void 0) {
+    const parent = boundOf(o.parent, `${what}: parent`);
+    if (parent.comp !== comp) throw invalid(`${what}: the parent is in comp ${parent.comp.name}, and this layer goes in ${comp.name}`);
+    layer2.parent = parent.layer.id;
+  }
+  comp.layers.splice(index, 0, layer2);
+  return layerHandle(state, { comp, layer: layer2 });
+}
+function solidsFolder(state) {
+  const doc = state.doc;
+  const comp = state.comp;
+  const found = doc.folders.find((f) => f.name === "Solids" && f.parent === comp.folder) ?? doc.folders.find((f) => f.name === "Solids");
+  if (found !== void 0) return found.id;
+  const folder = { id: derivedId("motion-folder", comp.id, "Solids"), name: "Solids" };
+  if (comp.folder !== void 0) folder.parent = comp.folder;
+  doc.folders.push(folder);
+  return folder.id;
+}
+function addSolid(state, name, color2, o) {
+  const comp = state.comp;
+  const size = o?.size === void 0 || o.size === "comp" ? [comp.width, comp.height] : vec23(o.size, `comp.add.solid "${name}" size`);
+  const rgb2 = parseColor2(color2);
+  const id = freshLayerId(state, name);
+  const footage = derivedId("motion-footage", scriptBase(state), comp.id, id);
+  state.doc.footage.push({ id: footage, name, folder: solidsFolder(state), label: LABEL_NEW, source: { kind: "solid", color: rgb2, width: size[0], height: size[1] } });
+  const layer2 = { ...baseLayer(state, id, name), kind: "solid", footage };
+  layer2.transform.anchor = { k: [size[0] / 2, size[1] / 2] };
+  layer2.transform.position = { k: [comp.width / 2, comp.height / 2] };
+  return add(state, layer2, o, `comp.add.solid "${name}"`);
+}
+function groupOf(id, name, items) {
+  return {
+    kind: "group",
+    id,
+    name,
+    enabled: true,
+    items,
+    transform: { anchor: { k: [0, 0] }, position: { k: [0, 0] }, scale: { k: [100, 100] }, rotation: { k: 0 }, skew: { k: 0 }, skewAxis: { k: 0 }, opacity: { k: 100 } }
+  };
+}
+function fillItemDefaults(items, layerId) {
+  let n = 0;
+  const visit = (item11) => {
+    const o = item11;
+    n++;
+    if (typeof o["id"] !== "string") o["id"] = `${layerId}#item-${n}`;
+    if (typeof o["name"] !== "string") o["name"] = `${item11.kind} ${n}`;
+    if (typeof o["enabled"] !== "boolean") o["enabled"] = true;
+    if (item11.kind === "group") item11.items.forEach(visit);
+  };
+  items.forEach(visit);
+  return items;
+}
+function addShape(state, name, items, o) {
+  if (!Array.isArray(items) || items.length === 0) throw invalid(`comp.add.shape "${name}" takes a list of ShapeItem, got ${show(items)}`);
+  const id = freshLayerId(state, name);
+  const layer2 = { ...baseLayer(state, id, name), kind: "shape", contents: fillItemDefaults(structuredClone(items), id) };
+  return add(state, layer2, o, `comp.add.shape "${name}"`);
+}
+function addSquircle(state, name, o) {
+  if (o === void 0 || o === null || typeof o !== "object") throw invalid(`comp.add.squircle "${name}" takes { size, radii, smoothing }, got ${show(o)}`);
+  const what = `comp.add.squircle "${name}"`;
+  const size = vec23(o.size, `${what} size`);
+  const corners = radii(o.radii, `${what} radii`);
+  const smoothing = Math.round(num7(o.smoothing, `${what} smoothing`) * 1e4) / 1e4;
+  const id = freshLayerId(state, name);
+  const sq = squirclePath(size[0], size[1], corners, smoothing, { keepDegenerate: true });
+  const shape2 = { closed: true, v: sq.v, i: sq.i, o: sq.o };
+  const item11 = {
+    kind: "path",
+    id: `${id}#path`,
+    name: "Path 1",
+    enabled: true,
+    path: { k: shape2 },
+    direction: 1,
+    squircle: { size, cornerRadii: corners, smoothing }
+  };
+  const items = [item11];
+  if (o.fill !== void 0) {
+    const fill2 = { kind: "fill", id: `${id}#fill`, name: "Fill 1", enabled: true, color: { k: parseColor2(o.fill) }, opacity: { k: 100 }, fillRule: 1 };
+    items.push(fill2);
+  }
+  const layer2 = { ...baseLayer(state, id, name), kind: "shape", contents: [groupOf(`${id}#group`, name, items)] };
+  layer2.transform.anchor = { k: [size[0] / 2, size[1] / 2] };
+  const at2 = o.at === void 0 ? [state.comp.width / 2, state.comp.height / 2] : vec23(o.at, `${what} at`);
+  layer2.transform.position = { k: at2 };
+  return add(state, layer2, o, what);
+}
+function textDocument2(state, doc, what) {
+  if (doc === null || typeof doc !== "object" || Array.isArray(doc)) throw invalid(`${what} takes a TextDocument (or part of one), got ${show(doc)}`);
+  const d = structuredClone(doc);
+  const font = d.font ?? state.doc.fonts[0]?.id;
+  if (font === void 0) throw invalid(`${what}: the document holds no font to default to; name one with { font }`);
+  const size = d.size ?? 24;
+  const text = (d.text ?? "").replace(/\r\n|\n/g, "\r");
+  return { tracking: 0, leading: size * 1.2, justification: 0, runs: [], fill: [0, 0, 0], ...d, text, font, size };
+}
+function addText(state, name, doc, o) {
+  const what = `comp.add.text "${name}"`;
+  const at2 = vec23(o?.at, `${what} at`);
+  const id = freshLayerId(state, name);
+  const layer2 = { ...baseLayer(state, id, name), kind: "text", doc: { k: textDocument2(state, doc, what) }, animators: [], pivot: "firstBaseline" };
+  layer2.transform.position = { k: at2 };
+  return add(state, layer2, o, what);
+}
+function compHandle(state) {
+  const report3 = (code2, message) => void state.report.push(motionItem("info", code2, `comp ${state.comp.name}: ${message}`, state.comp.id));
+  const handle2 = {
+    fps(n) {
+      setFps(state, n);
+      return handle2;
+    },
+    duration(x) {
+      setDuration(state, toFrames(x, state.comp.fps, report3));
+      return handle2;
+    },
+    add: {
+      null(name, o) {
+        const id = freshLayerId(state, requireName(name, "comp.add.null"));
+        const layer2 = { ...baseLayer(state, id, name), kind: "null" };
+        if (o?.parent === void 0) layer2.transform.position = { k: [state.comp.width / 2, state.comp.height / 2] };
+        return add(state, layer2, o, `comp.add.null "${name}"`);
+      },
+      solid: (name, color2, o) => addSolid(state, requireName(name, "comp.add.solid"), color2, o),
+      shape: (name, items, o) => addShape(state, requireName(name, "comp.add.shape"), items, o),
+      text: (name, doc, o) => addText(state, requireName(name, "comp.add.text"), doc, o),
+      squircle: (name, o) => addSquircle(state, requireName(name, "comp.add.squircle"), o)
+    }
+  };
+  return handle2;
+}
+function requireName(name, what) {
+  if (typeof name !== "string" || name === "") throw invalid(`${what}: a layer needs a name, got ${show(name)}`);
+  return name;
+}
+function compOf(state, layer2) {
+  const comp = state.doc.comps.find((c) => c.layers.includes(layer2));
+  if (comp === void 0) throw invalid(`layer ${layer2.id} is not in the document`);
+  return comp;
+}
+function transformKeyedOrAnimated(layer2) {
+  const t = layer2.transform;
+  const pos = t.position;
+  const moving = "separated" in pos ? isAnimated2(pos.x) || isAnimated2(pos.y) : isAnimated2(pos);
+  return moving || isAnimated2(t.anchor) || isAnimated2(t.scale) || isAnimated2(t.rotation);
+}
+function ancestors2(comp, layer2) {
+  const out2 = [];
+  let id = layer2?.parent;
+  while (id !== void 0) {
+    const up = comp.layers.find((l) => l.id === id);
+    if (up === void 0 || out2.includes(up)) break;
+    out2.push(up);
+    id = up.parent;
+  }
+  return out2;
+}
+function chainFrom(comp, top) {
+  let m = identity();
+  if (top === null) return m;
+  for (const l of [top, ...ancestors2(comp, top)]) m = multiply(layerMatrix2(l, 0, comp.fps), m);
+  return m;
+}
+function parentMatrix(comp, layer2) {
+  const list5 = ancestors2(comp, layer2);
+  const moving = list5.find(transformKeyedOrAnimated);
+  if (moving !== void 0) {
+    throw new MotionError("MOTION_ANIMATED_ANCESTOR", `"${layer2.name}" sits under "${moving.name}", which is animated, so its space means a different place on every frame`, { at: layer2.id });
+  }
+  let m = identity();
+  for (const l of list5) m = multiply(layerMatrix2(l, 0, comp.fps), m);
+  return m;
+}
+function isTranslation2(m) {
+  return Math.abs(m[0][0] - 1) < 1e-9 && Math.abs(m[1][1] - 1) < 1e-9 && Math.abs(m[0][1]) < 1e-9 && Math.abs(m[1][0]) < 1e-9;
+}
+function reparentOne(comp, layer2, oldToNew, parent) {
+  if (isTranslation2(oldToNew)) {
+    translateLayer(layer2, [oldToNew[0][2], oldToNew[1][2]]);
+  } else {
+    const t = layer2.transform;
+    const keyed = ("separated" in t.position ? isKeyed2(t.position.x) || isKeyed2(t.position.y) : isKeyed2(t.position)) || isKeyed2(t.rotation) || isKeyed2(t.scale);
+    if (keyed) {
+      throw new MotionError("PARENT_REBASE_KEYED", `"${layer2.name}" has keyed position, rotation or scale, and the new parent turns or scales it: re-parent before keying, or parent to a layer that only translates`, { at: layer2.id });
+    }
+    const m = multiply(oldToNew, layerMatrix2(layer2, 0, comp.fps));
+    const d = decompose(m);
+    if (Math.abs(d.skew) > 1e-3) {
+      throw new MotionError("PARENT_REBASE_KEYED", `"${layer2.name}": the new parent would shear it by ${d.skew} degrees, which a layer transform cannot hold`, { at: layer2.id });
+    }
+    const anchor = t.anchor;
+    const local = "k" in anchor ? anchor.k : anchor.keys[0].v;
+    const pos = t.position;
+    const before = "separated" in pos ? [pos.x.k, pos.y.k] : pos.k;
+    const landed = apply2(m, local);
+    translateLayer(layer2, [landed[0] - before[0], landed[1] - before[1]]);
+    t.rotation = { k: d.rotation };
+    t.scale = { k: d.scale };
+  }
+  if (parent === null) delete layer2.parent;
+  else layer2.parent = parent.id;
+}
+function reparent(state, layer2, parent) {
+  const comp = compOf(state, layer2);
+  if (parent !== null && !comp.layers.includes(parent)) throw invalid(`"${layer2.name}": a parent lives in the same comp; "${parent.name}" does not`);
+  if (parent === layer2 || parent !== null && ancestors2(comp, parent).includes(layer2)) throw invalid(`"${layer2.name}": parenting to "${parent?.name}" would make a loop`);
+  const oldParent = layer2.parent === void 0 ? null : comp.layers.find((l) => l.id === layer2.parent) ?? null;
+  if (oldParent === parent) return;
+  const animated3 = [...oldParent === null ? [] : [oldParent, ...ancestors2(comp, oldParent)], ...parent === null ? [] : [parent, ...ancestors2(comp, parent)]].find(transformKeyedOrAnimated);
+  if (animated3 !== void 0) {
+    state.report.push(motionItem("warn", "PARENT_REBASE_ANIMATED", `"${layer2.name}": re-based at frame 0 while "${animated3.name}" in the parent chains is animated, so from frame 1 it follows only its new parent`, layer2.id));
+  }
+  let oldToNew;
+  try {
+    oldToNew = multiply(invert2(chainFrom(comp, parent)), chainFrom(comp, oldParent));
+  } catch {
+    throw invalid(`"${layer2.name}": "${parent?.name}" has zero scale at frame 0, so nothing can be re-based onto it`);
+  }
+  const mattes = helpersOf(comp, layer2.id).filter((h) => isMatteRole(h) && h.parent === layer2.parent);
+  reparentOne(comp, layer2, oldToNew, parent);
+  for (const m of mattes) reparentOne(comp, m, oldToNew, parent);
+}
+function moveLayer(moving, anchor, where2) {
+  const comp = moving.comp;
+  if (anchor.comp !== comp) throw invalid(`"${moving.layer.name}" and "${anchor.layer.name}" are in different comps`);
+  const block = stackBlock(comp, moving.layer);
+  if (block.has(anchor.layer)) throw invalid(`"${anchor.layer.name}" is part of what moves with "${moving.layer.name}"`);
+  const list5 = comp.layers.filter((l) => block.has(l));
+  for (const l of list5) comp.layers.splice(comp.layers.indexOf(l), 1);
+  comp.layers.splice(indexBy(comp, anchor.layer, where2), 0, ...list5);
+}
+function cloneInto(state, source, id, name) {
+  const copy = structuredClone(source);
+  copy.id = id;
+  copy.name = name;
+  delete copy.figmaName;
+  delete copy.origin;
+  copy.ae.label = LABEL_NEW;
+  copy.createdBy = { stage: "motion", script: state.script };
+  return copy;
+}
+function duplicateLayer(state, bound, name) {
+  const { comp, layer: layer2 } = bound;
+  const newName = requireName(name, `"${layer2.name}": duplicate()`);
+  const scoped = comp === state.comp ? state : { ...state, comp };
+  const id = freshLayerId(scoped, newName);
+  const copy = cloneInto(state, layer2, id, newName);
+  const helpers = helpersOf(comp, layer2.id).filter((h) => !isMatteRole(h) && h.role !== "bgblur");
+  for (const h of helpers) {
+    const c = cloneInto(state, h, freshLayerId(scoped, `${newName}/${h.name}`), h.name.replace(layer2.figmaName ?? layer2.name, newName));
+    c.helperOf = id;
+    if (c.parent === layer2.id) c.parent = id;
+    comp.layers.splice(comp.layers.indexOf(h), 0, c);
+  }
+  comp.layers.splice(comp.layers.indexOf(layer2), 0, copy);
+  return layerHandle(state, { comp, layer: copy });
+}
+
+// src/motion/morph.ts
+init_cubic();
+var add2 = (a, b) => [a[0] + b[0], a[1] + b[1]];
+var sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+var lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+function segmentCount(p) {
+  return p.closed ? p.v.length : p.v.length - 1;
+}
+function segmentAt(p, j) {
+  const k = (j + 1) % p.v.length;
+  const p0 = p.v[j], p3 = p.v[k];
+  return { p0, p1: add2(p0, p.o[j]), p2: add2(p3, p.i[k]), p3 };
+}
+function lengthOf(c) {
+  return cubicLength(c.p0, c.p1, c.p2, c.p3);
+}
+function signedArea5(p) {
+  const STEPS2 = 16;
+  const points = [];
+  for (let j = 0; j < segmentCount(p); j += 1) {
+    const c = segmentAt(p, j);
+    for (let s = 0; s < STEPS2; s += 1) points.push(cubicPoint(c.p0, c.p1, c.p2, c.p3, s / STEPS2));
+  }
+  if (!p.closed) points.push(p.v[p.v.length - 1]);
+  let area = 0;
+  points.forEach((a, n) => {
+    const b = points[(n + 1) % points.length];
+    area += a[0] * b[1] - b[0] * a[1];
+  });
+  return area / 2;
+}
+function reversed(p) {
+  return { closed: p.closed, v: p.v.slice().reverse(), i: p.o.slice().reverse(), o: p.i.slice().reverse() };
+}
+function fractions(p) {
+  const lengths = [];
+  for (let j = 0; j < segmentCount(p); j += 1) lengths.push(lengthOf(segmentAt(p, j)));
+  const total = lengths.reduce((s, l) => s + l, 0);
+  const out2 = [0];
+  let run2 = 0;
+  for (let j = 1; j < p.v.length; j += 1) {
+    run2 += lengths[j - 1];
+    out2.push(total > 0 ? run2 / total : 0);
+  }
+  return out2;
+}
+function split(p, j, t) {
+  const n = p.v.length;
+  const k = (j + 1) % n;
+  const { p0, p1, p2, p3 } = segmentAt(p, j);
+  const q0 = lerp2(p0, p1, t), q1 = lerp2(p1, p2, t), q2 = lerp2(p2, p3, t);
+  const r0 = lerp2(q0, q1, t), r1 = lerp2(q1, q2, t);
+  const s = lerp2(r0, r1, t);
+  p.o[j] = sub(q0, p0);
+  p.i[k] = sub(q2, p3);
+  p.v.splice(j + 1, 0, s);
+  p.i.splice(j + 1, 0, sub(r0, s));
+  p.o.splice(j + 1, 0, sub(r1, s));
+}
+function parameterAt(c, distance) {
+  const STEPS2 = 200;
+  let run2 = 0;
+  let last = c.p0;
+  for (let s = 1; s <= STEPS2; s += 1) {
+    const q = cubicPoint(c.p0, c.p1, c.p2, c.p3, s / STEPS2);
+    const step = Math.hypot(q[0] - last[0], q[1] - last[1]);
+    if (run2 + step >= distance) return step > 0 ? (s - 1 + (distance - run2) / step) / STEPS2 : (s - 1) / STEPS2;
+    run2 += step;
+    last = q;
+  }
+  return 1;
+}
+function insertAt2(p, fraction) {
+  const lengths = [];
+  for (let j2 = 0; j2 < segmentCount(p); j2 += 1) lengths.push(lengthOf(segmentAt(p, j2)));
+  const total = lengths.reduce((s, l) => s + l, 0);
+  let want = fraction * total;
+  let j = 0;
+  while (j < lengths.length - 1 && want > lengths[j]) {
+    want -= lengths[j];
+    j += 1;
+  }
+  split(p, j, parameterAt(segmentAt(p, j), want));
+}
+function matchArcLength(shorter, longer) {
+  const want = fractions(longer);
+  const gap = (a, b) => {
+    const d = Math.abs(a - b);
+    return shorter.closed ? Math.min(d, 1 - d) : d;
+  };
+  for (let added = shorter.v.length; added < longer.v.length; added += 1) {
+    const have = fractions(shorter);
+    let best = 0, widest = -1;
+    want.forEach((f, q) => {
+      const d = Math.min(...have.map((h) => gap(f, h)));
+      if (d > widest + 1e-9) {
+        widest = d;
+        best = q;
+      }
+    });
+    insertAt2(shorter, want[best]);
+  }
+}
+function matchIndex(shorter, longer) {
+  while (shorter.v.length < longer.v.length) {
+    let longest = 0, length = -1;
+    for (let j = 0; j < segmentCount(shorter); j += 1) {
+      const l = lengthOf(segmentAt(shorter, j));
+      if (l > length) {
+        length = l;
+        longest = j;
+      }
+    }
+    split(shorter, longest, 0.5);
+  }
+}
+function rotateTo(a, b) {
+  const n = b.v.length;
+  let best = 0, least = Infinity;
+  for (let r = 0; r < n; r += 1) {
+    let sum = 0;
+    for (let q = 0; q < n; q += 1) {
+      const x = a.v[q], y = b.v[(q + r) % n];
+      sum += (x[0] - y[0]) ** 2 + (x[1] - y[1]) ** 2;
+    }
+    if (sum < least) {
+      least = sum;
+      best = r;
+    }
+  }
+  const turn = (list5) => [...list5.slice(best), ...list5.slice(0, best)];
+  return { closed: b.closed, v: turn(b.v), i: turn(b.i), o: turn(b.o) };
+}
+function own(p) {
+  const copy = (list5) => list5.map((q) => [q[0], q[1]]);
+  return { closed: p.closed, v: copy(p.v), i: copy(p.i), o: copy(p.o) };
+}
+function clean3(p) {
+  const zero = (x) => Object.is(x, -0) ? 0 : x;
+  const fix = (list5) => list5.map((q) => [zero(q[0]), zero(q[1])]);
+  return { closed: p.closed, v: fix(p.v), i: fix(p.i), o: fix(p.o) };
+}
+function morphPaths(source, target2, o) {
+  if (source.closed !== target2.closed) {
+    throw new MotionError("MORPH_SUBPATH_MISMATCH", `a ${source.closed ? "closed" : "open"} path cannot morph to ${target2.closed ? "a closed" : "an open"} one: a key cannot open or close a contour`);
+  }
+  if (source.v.length < 2 || target2.v.length < 2) throw new MotionError("IR_PATH_TOO_SHORT", `a morph needs two vertices on both paths, got ${source.v.length} and ${target2.v.length}`);
+  const a = own(source);
+  let b = own(target2);
+  if (signedArea5(a) * signedArea5(b) < 0) b = reversed(b);
+  const [shorter, longer] = a.v.length < b.v.length ? [a, b] : [b, a];
+  if (o.correspondence === "index") matchIndex(shorter, longer);
+  else matchArcLength(shorter, longer);
+  if (a.closed) b = rotateTo(a, b);
+  return { from: clean3(a), to: clean3(b) };
+}
+
+// src/motion/handles/property.ts
+init_kinds();
+function reportOnce2(state, level, code2, at2, message) {
+  if (!state.report.some((i2) => i2.code === code2 && i2.at === at2)) state.report.push(motionItem(level, code2, message, at2));
+}
+function sampleOf2(track) {
+  return "k" in track ? track.k : track.keys[0]?.v;
+}
+function keyContext(state, t, track) {
+  const info = t.info ?? trackInfoOf(t.pointer, t.layer) ?? trackKind(t.pointer, sampleOf2(track));
+  return { fps: t.comp.fps, compEnd: t.comp.durationFrames, layerId: t.layer.id, pointer: t.pointer, info, separable: t.separable === true, report: state.report };
+}
+function humanGuard(t, track, force) {
+  const owner = t.guarded?.() ?? track;
+  if (owner.owner === "human" && force !== true) {
+    throw new MotionError("HUMAN_TRACK", `${t.label}: an animator edited these keys (owner human); pass { force: true } to rewrite them`, { at: `${t.layer.id}${t.pointer}` });
+  }
+}
+function isSpring(e) {
+  return e !== void 0 && e.kind === "spring";
+}
+function holdOnly(t, verb) {
+  return notAnimatable(`${t.label}: a text document takes hold keys only, so ${verb} cannot apply; use text.doc.hold(frame, doc)`);
+}
+function propertyHandle(state, get3, o = {}) {
+  const frame = (t, x) => toFrames(x, t.comp.fps, (code2, message) => state.report.push(motionItem("info", code2, `${t.label}: ${message}`, `${t.layer.id}${t.pointer}`)));
+  const begin = (force) => {
+    const t = get3();
+    const track = t.read();
+    humanGuard(t, track, force);
+    return { t, track, ctx: keyContext(state, t, track) };
+  };
+  const commit = (t, track) => {
+    t.touched?.();
+    t.write(track);
+  };
+  const springFrom = (t, track, ctx, from, to, at2, dur, e) => {
+    const r = springTrack(track, { from, to, at: at2, dur, clip: dur !== void 0, mass: e.mass, stiffness: e.stiffness, damping: e.damping, velocity: e.velocity, unverified: e.unverified }, ctx);
+    commit(t, r.track);
+    return r.settle;
+  };
+  const needDur = (t, dur, label2) => {
+    if (dur === void 0) throw new MotionError("MOTION_DUR_REQUIRED", `${t.label}: ${label2} needs dur (only a spring ease ends by itself)`);
+    if (dur <= 0) throw new MotionError("MOTION_DUR_REQUIRED", `${t.label}: dur must be at least one frame, got ${dur}`);
+    return dur;
+  };
+  const add3 = (t, rest, by) => {
+    if (t.family === "number") return rest + t.coerce(by);
+    if (t.family === "vector") {
+      const d = t.coerce(by);
+      return rest.map((x, i2) => x + (d[i2] ?? 0));
+    }
+    throw new MotionError("MOTION_RELATIVE_UNSUPPORTED", `${t.label}: { relative: true } works on numbers and vectors, not on a ${t.family}`);
+  };
+  const handle2 = {
+    keys(ks, opts) {
+      const { t, track, ctx } = begin(opts?.force);
+      if (!Array.isArray(ks) || ks.length === 0) throw invalid(`${t.label}: keys() takes a list of [frame, value, ease?], got ${show(ks)}`);
+      const hold = { kind: "hold" };
+      const fallback2 = t.family === "doc" ? hold : opts?.ease;
+      if (t.family === "doc" && opts?.ease !== void 0 && opts.ease.kind !== "hold") throw holdOnly(t, "an ease");
+      const requests = ks.map((entry, i2) => {
+        if (!Array.isArray(entry) || entry.length < 2 || entry.length > 3) throw invalid(`${t.label}: key ${i2} must be [frame, value, ease?], got ${show(entry)}`);
+        const ease2 = entry[2];
+        if (t.family === "doc" && ease2 !== void 0 && ease2.kind !== "hold") throw holdOnly(t, "an ease");
+        return { t: frame(t, entry[0]), v: t.coerce(entry[1]), ease: ease2 };
+      });
+      const next = keysFromList(requests, fallback2, ctx);
+      const { expression } = track;
+      commit(t, expression === void 0 ? next : { ...next, expression });
+    },
+    from(v, opts) {
+      const to = (a, b) => {
+        const target2 = b === void 0 ? void 0 : { v: a };
+        const options = b === void 0 ? a : b;
+        if (options === null || typeof options !== "object") throw invalid(`from().to() takes { at, dur?, ease? }, got ${show(options)}`);
+        const { t, track, ctx } = begin(options.force);
+        if (t.family === "doc") throw holdOnly(t, "from()");
+        const at2 = frame(t, options.at);
+        const dur = options.dur === void 0 ? void 0 : frame(t, options.dur);
+        const rest = valueAt(track, at2, ctx);
+        const start = opts?.relative === true ? add3(t, rest, v) : t.coerce(v);
+        const end = target2 === void 0 ? rest : t.coerce(target2.v);
+        if (isSpring(options.ease)) {
+          springFrom(t, track, ctx, start, end, at2, dur, options.ease);
+          return;
+        }
+        commit(t, insertSegment(track, start, end, at2, needDur(t, dur, "from().to()"), options.ease, ctx));
+      };
+      return { to };
+    },
+    to(v, opts) {
+      if (opts === void 0 || opts === null || typeof opts !== "object") throw invalid(`to() takes (value, { at, dur?, ease? }), got ${show(opts)}`);
+      const { t, track, ctx } = begin(opts.force);
+      if (t.family === "doc") throw holdOnly(t, "to()");
+      const at2 = frame(t, opts.at);
+      const dur = opts.dur === void 0 ? void 0 : frame(t, opts.dur);
+      let target2 = t.coerce(v);
+      if (opts.space === "comp") {
+        if (t.fromComp === void 0) throw invalid(`${t.label}: space: 'comp' applies to a layer's position only`);
+        target2 = t.fromComp(target2);
+      } else if (opts.space !== void 0 && opts.space !== "parent") {
+        throw invalid(`${t.label}: space is 'comp' or 'parent', got ${show(opts.space)}`);
+      }
+      if (isSpring(opts.ease)) {
+        springFrom(t, track, ctx, valueAt(track, at2, ctx), target2, at2, dur, opts.ease);
+        return;
+      }
+      if (dur !== void 0) {
+        commit(t, insertSegment(track, valueAt(track, at2, ctx), target2, at2, needDur(t, dur, "to()"), opts.ease, ctx));
+        return;
+      }
+      commit(t, insertKey(track, at2, target2, opts.ease, ctx));
+    },
+    hold(f, v, opts) {
+      const { t, track, ctx } = begin(opts?.force);
+      commit(t, insertHold(track, frame(t, f), t.coerce(v), ctx));
+    },
+    spring(call) {
+      if (call === void 0 || call === null || typeof call !== "object") throw invalid(`spring() takes { to, at, stiffness, damping, ... }, got ${show(call)}`);
+      const { t, track, ctx } = begin(call.force);
+      if (t.family === "doc") throw holdOnly(t, "spring()");
+      if (t.family === "path") throw notAnimatable(`${t.label}: a path has no spring() call: it cannot settle on one value; use morphTo, or a spring ease on keys`);
+      const at2 = frame(t, call.at);
+      const dur = call.dur === void 0 ? void 0 : frame(t, call.dur);
+      if (dur !== void 0 && call.clip !== true) {
+        throw new MotionError("MOTION_SPRING_DUR", `${t.label}: spring() ends at its settle frame; dur needs { clip: true } to cut it short`);
+      }
+      const from = call.from === void 0 ? valueAt(track, at2, ctx) : t.coerce(call.from);
+      const r = springTrack(track, {
+        from,
+        to: t.coerce(call.to),
+        at: at2,
+        dur,
+        clip: call.clip === true,
+        mass: call.mass === void 0 ? 1 : num7(call.mass, `${t.label} spring mass`),
+        stiffness: num7(call.stiffness, `${t.label} spring stiffness`),
+        damping: num7(call.damping, `${t.label} spring damping`),
+        velocity: call.velocity === void 0 ? 0 : num7(call.velocity, `${t.label} spring velocity`)
+      }, ctx);
+      commit(t, r.track);
+      return r.settle;
+    },
+    bake(opts) {
+      const { t, track, ctx } = begin(opts?.force);
+      if (t.family === "doc") throw holdOnly(t, "bake()");
+      const bake2 = {};
+      if (opts?.every !== void 0) bake2.every = opts.every;
+      if (opts?.smooth !== void 0) bake2.smooth = opts.smooth;
+      commit(t, bakeTrack(track, bake2, ctx));
+    },
+    abs() {
+      return o.abs === void 0 ? handle2 : o.abs();
+    }
+  };
+  return handle2;
+}
+function refusedHandle(error) {
+  const refuse = () => {
+    throw error();
+  };
+  const handle2 = { keys: refuse, from: refuse, to: refuse, hold: refuse, spring: refuse, bake: refuse, abs: () => handle2 };
+  return handle2;
+}
+
+// src/motion/handles/squircle.ts
+var PARAMS = /* @__PURE__ */ new WeakMap();
+function tracksOf(item11) {
+  let tracks = PARAMS.get(item11);
+  if (tracks === void 0) {
+    const s = item11.squircle;
+    tracks = { size: { k: s.size }, radii: { k: s.cornerRadii }, smoothing: { k: s.smoothing } };
+    PARAMS.set(item11, tracks);
+  }
+  return tracks;
+}
+function squircleTarget(state, base2, item11, name, touched) {
+  const tracks = tracksOf(item11);
+  const ctx = () => keyContext(state, base2, item11.path);
+  const coerce = {
+    size: (v) => vec23(v, `${base2.label} size`),
+    radii: (v) => radii(v, `${base2.label} radii`),
+    smoothing: (v) => num7(v, `${base2.label} smoothing`)
+  };
+  return {
+    comp: base2.comp,
+    layer: base2.layer,
+    pointer: base2.pointer,
+    label: `${base2.label} ${name}`,
+    family: name === "smoothing" ? "number" : "vector",
+    info: squircleContext(ctx(), name).info,
+    read: () => tracks[name],
+    write(track) {
+      tracks[name] = track;
+      item11.path = squircleTrack(tracks, ctx());
+    },
+    coerce: coerce[name],
+    guarded: () => item11.path,
+    touched
+  };
+}
+
+// src/motion/handles/layer.ts
+var LAYERS = /* @__PURE__ */ new WeakMap();
+var PATHS = /* @__PURE__ */ new WeakMap();
+var HANDLES = /* @__PURE__ */ new WeakMap();
+function boundOf(h, what) {
+  const bound = h !== null && typeof h === "object" ? LAYERS.get(h) : void 0;
+  if (bound === void 0) throw invalid(`${what} must be a layer handle from sel() or comp.add, got ${show(h)}`);
+  return bound;
+}
+var quoted = (layer2) => `"${layer2.figmaName ?? layer2.name}"`;
+var EFFECT_NAMES = {
+  dropShadow: "Drop Shadow",
+  gaussianBlur: "Gaussian Blur",
+  fill: "Fill",
+  tint: "Tint",
+  motionTile: "Motion Tile",
+  setMatte: "Set Matte"
+};
+var EFFECT_FIELDS = {
+  dropShadow: { color: "color", opacity: "number", direction: "number", distance: "number", softness: "number" },
+  gaussianBlur: { blurriness: "number" },
+  fill: { color: "color", opacity: "number" },
+  tint: { black: "color", white: "color", amount: "number" },
+  motionTile: { outputWidth: "number", outputHeight: "number", tileCenter: "vector", tileWidth: "number", tileHeight: "number" }
+};
+var STYLE_FIELDS = ["color", "opacity", "angle", "distance", "size", "spread", "choke", "blend"];
+var TEXT_DEFAULTS = { opacity: 100, position: [0, 0], scale: [100, 100], rotation: 0, tracking: 0 };
+function flipSigns(layer2) {
+  const track = layer2.transform.scale;
+  const v = "k" in track ? track.k : track.keys[0]?.v ?? [100, 100];
+  return [v[0] < 0 ? -1 : 1, v[1] < 0 ? -1 : 1];
+}
+function rootItems(layer2) {
+  const only = layer2.contents.length === 1 ? layer2.contents[0] : void 0;
+  return only !== void 0 && only.kind === "group" ? only.items : layer2.contents;
+}
+function trimItemOf(state, layer2) {
+  const items = rootItems(layer2);
+  const prefix = items === layer2.contents ? "/contents" : "/contents/0/items";
+  let at2 = items.findIndex((i2) => i2.kind === "trim");
+  if (at2 < 0) {
+    const geometry = (i2) => i2.kind === "path" || i2.kind === "rect" || i2.kind === "ellipse" || i2.kind === "polystar";
+    let lastPath = -1;
+    items.forEach((item11, i2) => {
+      if (geometry(item11)) lastPath = i2;
+    });
+    if (lastPath < 0) throw notAnimatable(`${quoted(layer2)} has no path to trim`);
+    const trim = { kind: "trim", id: `${layer2.id}#trim`, name: "Trim Paths 1", enabled: true, start: { k: 0 }, end: { k: 100 }, offset: { k: 0 }, multiple: 1 };
+    at2 = lastPath + 1;
+    items.splice(at2, 0, trim);
+    state.report.push(motionItem("info", "TRIM_DIRECTION_UNNORMALIZED", `${quoted(layer2)}: Trim Paths added; path direction stays as imported (P13 is open)`, layer2.id));
+  }
+  return { item: items[at2], pointer: `${prefix}/${at2}`, depth: 0, handles: [] };
+}
+function animatorOf(layer2) {
+  let index = layer2.animators.findIndex((a) => a.name === "aeb");
+  if (index < 0) {
+    index = layer2.animators.length;
+    layer2.animators.push({
+      name: "aeb",
+      selectors: [{ start: { k: 0 }, end: { k: 100 }, offset: { k: 0 }, units: 1, basedOn: 1, shape: 1, mode: 1 }],
+      props: {}
+    });
+  }
+  return { index, animator: layer2.animators[index] };
+}
+function staticStrokeClip(comp, layer2) {
+  const primary = layer2.helperOf !== void 0 ? comp.layers.find((l) => l.id === layer2.helperOf) ?? layer2 : layer2;
+  return [primary, ...helpersOf(comp, primary.id)].some((l) => {
+    const trick = l.origin?.figma?.strokeTrick;
+    return (trick === "mask" || trick === "helper") && l.masks.some((m) => m.derivedFrom !== void 0 && "k" in m.path);
+  });
+}
+function groupChain(layer2, pointer) {
+  let m = [[1, 0, 0], [0, 1, 0]];
+  if (layer2.kind !== "shape") return m;
+  const segs = pointer.split("/").slice(1);
+  let list5 = layer2.contents;
+  for (let i2 = 1; i2 < segs.length; i2 += 2) {
+    const item11 = list5[Number(segs[i2])];
+    if (item11 === void 0 || item11.kind !== "group") break;
+    const g = item11;
+    const at2 = (track) => sampleTrack(track, 0);
+    m = multiply(m, fromTransform({ anchor: at2(g.transform.anchor), position: at2(g.transform.position), scale: at2(g.transform.scale), rotation: at2(g.transform.rotation) }));
+    list5 = g.items;
+  }
+  return m;
+}
+function mapPath(p, m) {
+  const tangent = (t) => [m[0][0] * t[0] + m[0][1] * t[1], m[1][0] * t[0] + m[1][1] * t[1]];
+  return { closed: p.closed, v: p.v.map((q) => apply2(m, q)), i: p.i.map(tangent), o: p.o.map(tangent) };
+}
+function pathSpace(ref3) {
+  const chain2 = parentMatrix(ref3.comp, ref3.layer);
+  return multiply(multiply(chain2, layerMatrix2(ref3.layer, 0, ref3.comp.fps)), groupChain(ref3.layer, ref3.pointer));
+}
+function layerHandle(state, bound) {
+  let handles = HANDLES.get(state);
+  if (handles === void 0) {
+    handles = /* @__PURE__ */ new WeakMap();
+    HANDLES.set(state, handles);
+  }
+  const known = handles.get(bound.layer);
+  if (known !== void 0) return known;
+  const { comp, layer: layer2 } = bound;
+  const name = quoted(layer2);
+  const transformTarget = (field, family, coerce) => {
+    if (field === "anchor" && layer2.kind === "text") {
+      throw new MotionError("TEXT_ANCHOR_LOCKED", `${name}: a text layer's anchor is importer-owned and takes no keys; animate position instead`, { at: layer2.id });
+    }
+    const label2 = `${name} ${field}`;
+    const target2 = {
+      comp,
+      layer: layer2,
+      pointer: `/transform/${field}`,
+      label: label2,
+      family,
+      coerce,
+      read: () => layer2.transform[field],
+      write: (track) => {
+        layer2.transform[field] = track;
+      }
+    };
+    target2.touched = () => cropGuard(field);
+    return target2;
+  };
+  const cropGuard = (field) => {
+    if (layer2.kind !== "footage" || layer2.crop === void 0) {
+      if (layer2.isolate !== false && helpersOf(comp, layer2.id).some((h) => h.role === "matte")) layer2.isolate = "auto";
+      return;
+    }
+    if (layer2.crop.by === "matte" && (field === "scale" || field === "rotation")) {
+      if (layer2.isolate !== false) layer2.isolate = "auto";
+    } else if (layer2.crop.by === "mask") {
+      reportOnce2(state, "warn", "CROP_MOVES_WITH_LAYER", layer2.id, `${name}: the crop is a mask on the image, so it moves with the image's keyed ${field}`);
+    }
+  };
+  const coerceVec = (label2) => (v) => vec23(v, label2);
+  const coerceNum = (label2) => (v) => num7(v, label2);
+  const scaleTarget = (magnitudes) => transformTarget("scale", "vector", (v) => {
+    const [x, y] = vec23(v, `${name} scale`);
+    if (!magnitudes) return [x, y];
+    const [sx, sy] = flipSigns(layer2);
+    return [x * sx, y * sy];
+  });
+  const toParent = (v) => {
+    try {
+      return fromComp(state.doc, comp.id, layer2.id, v);
+    } catch (e) {
+      throw new MotionError("MOTION_ANIMATED_ANCESTOR", `${name}: space: 'comp' needs a static parent chain: ${e.message}`, { at: layer2.id });
+    }
+  };
+  const jointPosition = () => ({
+    comp,
+    layer: layer2,
+    pointer: "/transform/position",
+    label: `${name} position`,
+    family: "vector",
+    separable: true,
+    coerce: coerceVec(`${name} position`),
+    fromComp: toParent,
+    read: () => layer2.transform.position,
+    write: (track) => {
+      layer2.transform.position = track;
+    },
+    touched: () => cropGuard("position")
+  });
+  const axisPosition = (axis) => {
+    const sep = layer2.transform.position;
+    return {
+      comp,
+      layer: layer2,
+      pointer: `/transform/position/${axis}`,
+      label: `${name} position ${axis}`,
+      family: "number",
+      coerce: coerceNum(`${name} position ${axis}`),
+      read: () => sep[axis],
+      write: (track) => {
+        sep[axis] = track;
+      },
+      touched: () => cropGuard("position")
+    };
+  };
+  const positionHandle = () => {
+    const joint = propertyHandle(state, jointPosition);
+    const x = propertyHandle(state, () => axisPosition("x"));
+    const y = propertyHandle(state, () => axisPosition("y"));
+    const separated = () => "separated" in layer2.transform.position;
+    const pick = (v, i2) => vec23(v, `${name} position`)[i2];
+    const axes = (fn2) => [fn2(x, 0), fn2(y, 1)];
+    const comped = (v, o) => o.space === "comp" ? toParent(v) : v;
+    const handle3 = {
+      keys: (ks, o) => {
+        if (!separated()) return joint.keys(ks, o);
+        axes((h, i2) => h.keys(ks.map(([f, v, e]) => e === void 0 ? [f, pick(v, i2)] : [f, pick(v, i2), e]), o));
+      },
+      from: (v, o) => {
+        if (!separated()) return joint.from(v, o);
+        const chains = axes((h, i2) => h.from(pick(v, i2), o));
+        const to = (a, b) => {
+          if (b === void 0) chains.forEach((c) => c.to(a));
+          else chains.forEach((c, i2) => c.to(pick(a, i2), b));
+        };
+        return { to };
+      },
+      to: (v, o) => {
+        if (!separated()) return joint.to(v, o);
+        const inParent = comped(vec23(v, `${name} position`), o);
+        const { space: _space, ...rest } = o;
+        axes((h, i2) => h.to(inParent[i2], rest));
+      },
+      hold: (f, v, o) => {
+        if (!separated()) return joint.hold(f, v, o);
+        axes((h, i2) => h.hold(f, pick(v, i2), o));
+      },
+      spring: (o) => {
+        if (!separated()) return joint.spring(o);
+        return Math.max(...axes((h, i2) => {
+          const { to, from, ...rest } = o;
+          return h.spring({ ...rest, to: pick(to, i2), ...from === void 0 ? {} : { from: pick(from, i2) } });
+        }));
+      },
+      bake: (o) => {
+        if (!separated()) return joint.bake(o);
+        axes((h) => h.bake(o));
+      },
+      abs: () => handle3
+    };
+    return handle3;
+  };
+  const opacityTarget = () => {
+    const container = isContainer(layer2);
+    const fades = comp.layers.some((l) => l.parent === layer2.id || l.helperOf === layer2.id);
+    const helpers = container ? [] : helpersOf(comp, layer2.id).filter((h) => !isMatteRole(h) && h.role !== "bgblur");
+    return {
+      comp,
+      layer: layer2,
+      pointer: "/opacity",
+      label: `${name} opacity`,
+      family: "number",
+      coerce: coerceNum(`${name} opacity`),
+      read: () => layer2.opacity,
+      guarded: () => {
+        const human = helpers.find((h) => "keys" in h.opacity && h.opacity.owner === "human");
+        return human !== void 0 ? human.opacity : layer2.opacity;
+      },
+      touched: () => {
+        const collapsed = layer2.kind === "precomp" && layer2.ae.collapse === true;
+        if ((container && fades || collapsed) && layer2.isolate !== false && layer2.isolate !== "precomp") layer2.isolate = "auto";
+      },
+      write: (track) => {
+        layer2.opacity = track;
+        for (const h of helpers) h.opacity = structuredClone(track);
+      }
+    };
+  };
+  const compOf2 = (holder) => comp.layers.includes(holder) ? comp : state.doc.comps.find((c) => c.layers.includes(holder)) ?? comp;
+  const paintHolder = (role) => {
+    if (layer2.kind === "precomp") {
+      const nested = state.doc.comps.find((c) => c.id === layer2.comp)?.layers.find((l) => l.role === role);
+      return nested ?? layer2;
+    }
+    if (!isGuide(layer2)) return layer2;
+    const helper = helpersOf(comp, layer2.id).find((h) => h.role === role);
+    if (helper === void 0) {
+      const missing3 = role === "bg" ? "a background fill" : "a stroke";
+      throw notAnimatable(`${name} is a guide with no ${role} helper, so it has ${missing3} to animate; its children hold the paint`);
+    }
+    return helper;
+  };
+  const shapeHolder = (family, role) => {
+    const holder = paintHolder(role);
+    if (holder.kind !== "shape") {
+      const hint = holder.kind === "text" ? "; a text layer paints through text.doc" : "";
+      throw notAnimatable(`${name} is a ${holder.kind} layer and has no ${family}(n)${hint}`);
+    }
+    return holder;
+  };
+  const entryOf = (family, n, role) => {
+    if (!Number.isInteger(n) || n < 0) throw invalid(`${name}: ${family}(n) takes a 0-based index, got ${show(n)}`);
+    const holder = shapeHolder(family, role);
+    const entry = itemAt(holder, family, n);
+    if (entry === void 0) throw notAnimatable(`${quoted(holder)} has no ${family}(${n}); it has ${listHandles(holder)}`);
+    return { holder, entry };
+  };
+  const fieldTarget = (holder, item11, pointer, field, label2, family, coerce, fallback2) => ({
+    comp: compOf2(holder),
+    layer: holder,
+    pointer: `${pointer}/${field}`,
+    label: label2,
+    family,
+    coerce,
+    read: () => item11[field] ?? { k: fallback2 },
+    write: (track) => {
+      item11[field] = track;
+    }
+  });
+  const fillHandles = (n) => {
+    const { holder, entry } = entryOf("fill", n, "bg");
+    const item11 = entry.item;
+    const label2 = `${quoted(holder)} fill(${n})`;
+    return {
+      color: propertyHandle(state, () => fieldTarget(holder, item11, entry.pointer, "color", `${label2} color`, "color", parseColor2)),
+      opacity: propertyHandle(state, () => {
+        const target2 = fieldTarget(holder, item11, entry.pointer, "opacity", `${label2} opacity`, "number", coerceNum(`${label2} opacity`));
+        target2.touched = () => {
+          if (holder.origin?.figma?.strokeTrick === "coverInner" || layer2.origin?.figma?.strokeTrick === "coverInner") {
+            reportOnce2(state, "warn", "STROKE_COVER_TRICK", holder.id, `${label2}: this fill covers the inner half of a doubled stroke, so fading it reveals the stroke underneath`);
+          }
+        };
+        return target2;
+      })
+    };
+  };
+  const strokeHandles = (n) => {
+    const { holder, entry } = entryOf("stroke", n, "framestroke");
+    const item11 = entry.item;
+    const label2 = `${quoted(holder)} stroke(${n})`;
+    return {
+      width: propertyHandle(state, () => fieldTarget(holder, item11, entry.pointer, "width", `${label2} width`, "number", coerceNum(`${label2} width`))),
+      color: propertyHandle(state, () => fieldTarget(holder, item11, entry.pointer, "color", `${label2} color`, "color", parseColor2)),
+      dashOffset: propertyHandle(state, () => {
+        if (item11.dashes === void 0 || item11.dashes.length === 0) throw notAnimatable(`${label2} has no dashes, so it has no dash offset to animate`);
+        return fieldTarget(holder, item11, entry.pointer, "dashOffset", `${label2} dashOffset`, "number", coerceNum(`${label2} dashOffset`), 0);
+      })
+    };
+  };
+  const gradientHandles = (n) => {
+    if (!Number.isInteger(n) || n < 0) throw invalid(`${name}: gradient(n) takes a 0-based index, got ${show(n)}`);
+    let holder;
+    let entry;
+    if (isGuide(layer2)) {
+      let left = n;
+      entry = void 0;
+      holder = shapeHolder("gradient", "bg");
+      for (const role of ["bg", "framestroke"]) {
+        const helper = helpersOf(comp, layer2.id).find((h) => h.role === role);
+        if (helper === void 0 || helper.kind !== "shape") continue;
+        const found2 = itemAt(helper, "gradient", left);
+        if (found2 !== void 0) {
+          holder = helper;
+          entry = found2;
+          break;
+        }
+        for (let k = 0; itemAt(helper, "gradient", k) !== void 0; k++) left--;
+      }
+    } else {
+      holder = shapeHolder("gradient", "bg");
+      entry = itemAt(holder, "gradient", n);
+    }
+    if (entry === void 0) throw notAnimatable(`${quoted(holder)} has no gradient(${n}); it has ${listHandles(holder)}`);
+    const found = entry;
+    const item11 = found.item;
+    const owner = holder;
+    const label2 = `${quoted(owner)} gradient(${n})`;
+    return {
+      start: propertyHandle(state, () => fieldTarget(owner, item11, found.pointer, "start", `${label2} start`, "vector", coerceVec(`${label2} start`))),
+      end: propertyHandle(state, () => fieldTarget(owner, item11, found.pointer, "end", `${label2} end`, "vector", coerceVec(`${label2} end`))),
+      opacity: propertyHandle(state, () => fieldTarget(owner, item11, found.pointer, "opacity", `${label2} opacity`, "number", coerceNum(`${label2} opacity`))),
+      colors: refusedHandle(() => new MotionError(
+        "GRADIENT_ANIM_REJECTED",
+        `${label2}: gradient stops cannot be keyed from a script (ADBE Vector Grad Colors is NO_VALUE for setValue); crossfade two gradient fills with fill opacity instead`,
+        { at: `${owner.id}${found.pointer}/stops` }
+      ))
+    };
+  };
+  const clipWarning = (holder, what) => {
+    if (staticStrokeClip(compOf2(holder), holder)) reportOnce2(state, "warn", "STROKE_MASK_STATIC", holder.id, `${quoted(holder)}: ${what} is keyed, but the stroke clip is a mask built from frame 0, so it stays behind`);
+  };
+  const pathBase = (holder, item11, pointer, label2) => ({
+    comp: compOf2(holder),
+    layer: holder,
+    pointer: `${pointer}/path`,
+    label: label2,
+    family: "path",
+    coerce: (v) => bezier(v, label2),
+    read: () => item11.path,
+    write: (track) => {
+      item11.path = track;
+    },
+    touched: () => clipWarning(holder, label2)
+  });
+  const pathHandle = (n) => {
+    const { holder, entry } = entryOf("path", n, "bg");
+    const item11 = entry.item;
+    const label2 = `${quoted(holder)} path(${n})`;
+    const target2 = () => pathBase(holder, item11, entry.pointer, label2);
+    const ref3 = { comp: compOf2(holder), layer: holder, pointer: `${entry.pointer}/path` };
+    const morphTo = (to, o) => {
+      if (o === void 0 || o === null || typeof o !== "object") throw invalid(`${label2}: morphTo(target, { at, dur, ease? }), got ${show(o)}`);
+      const t = target2();
+      const track = t.read();
+      if ("keys" in track && track.owner === "human" && o.force !== true) {
+        throw new MotionError("HUMAN_TRACK", `${label2}: an animator edited these keys (owner human); pass { force: true } to rewrite them`, { at: `${holder.id}${t.pointer}` });
+      }
+      const report3 = (code2, message) => void state.report.push(motionItem("info", code2, `${label2}: ${message}`, `${holder.id}${t.pointer}`));
+      const at2 = toFrames(o.at, t.comp.fps, report3);
+      if (o.dur === void 0) throw new MotionError("MOTION_DUR_REQUIRED", `${label2}: morphTo needs dur`);
+      const dur = toFrames(o.dur, t.comp.fps, report3);
+      if (dur <= 0) throw new MotionError("MOTION_DUR_REQUIRED", `${label2}: dur must be at least one frame, got ${dur}`);
+      const correspondence = o.correspondence ?? "arclength";
+      if (correspondence !== "arclength" && correspondence !== "index") throw invalid(`${label2}: correspondence is 'arclength' or 'index', got ${show(correspondence)}`);
+      const ctx = keyContext(state, t, track);
+      const other = to !== null && typeof to === "object" ? PATHS.get(to) : void 0;
+      let targetPath;
+      if (other !== void 0) {
+        const value = other.layer.kind === "shape" ? itemPath(other) : void 0;
+        if (value === void 0) throw invalid(`${label2}: the morph target is not a path`);
+        const m = multiply(invert2(pathSpace(ref3)), pathSpace(other));
+        targetPath = mapPath(value, m);
+      } else {
+        targetPath = bezier(to, `${label2} morphTo target`);
+      }
+      const { from: a, to: b } = morphPaths(valueAt(track, at2, ctx), targetPath, { correspondence });
+      const next = insertSegment(track, a, b, at2, dur, o.ease, ctx);
+      if ("keys" in next) next.authored = { kind: "morph", from: holder.id, to: other !== void 0 ? other.layer.id : "path", correspondence };
+      t.touched?.();
+      t.write(next);
+    };
+    const handle3 = { ...propertyHandle(state, target2), morphTo };
+    PATHS.set(handle3, ref3);
+    return handle3;
+  };
+  const rectHandles = (n) => {
+    const { holder, entry } = entryOf("rect", n, "bg");
+    const label2 = `${quoted(holder)} rect(${n})`;
+    if (entry.item.kind === "path") {
+      const item12 = entry.item;
+      const base2 = pathBase(holder, item12, entry.pointer, label2);
+      const touched = () => clipWarning(holder, label2);
+      return {
+        size: propertyHandle(state, () => squircleTarget(state, base2, item12, "size", touched)),
+        radii: propertyHandle(state, () => squircleTarget(state, base2, item12, "radii", touched)),
+        smoothing: propertyHandle(state, () => squircleTarget(state, base2, item12, "smoothing", touched)),
+        roundness: refusedHandle(() => notAnimatable(`${label2} is a squircle path, which has no roundness; key rect(${n}).radii`))
+      };
+    }
+    const item11 = entry.item;
+    const refused2 = (what) => notAnimatable(`${label2} is a parametric rect, which has no ${what}; key rect(${n}).roundness, or make a squircle with comp.add.squircle`);
+    return {
+      size: propertyHandle(state, () => {
+        const target2 = fieldTarget(holder, item11, entry.pointer, "size", `${label2} size`, "vector", coerceVec(`${label2} size`));
+        target2.touched = () => clipWarning(holder, `${label2} size`);
+        return target2;
+      }),
+      roundness: propertyHandle(state, () => fieldTarget(holder, item11, entry.pointer, "roundness", `${label2} roundness`, "number", coerceNum(`${label2} roundness`))),
+      radii: refusedHandle(() => refused2("per-corner radii")),
+      smoothing: refusedHandle(() => refused2("corner smoothing"))
+    };
+  };
+  const trimHandle = (field) => propertyHandle(state, () => {
+    if (layer2.kind !== "shape") throw notAnimatable(`${name} is a ${layer2.kind} layer: trim works on shape layers`);
+    if (isGuide(layer2)) throw notAnimatable(`${name} is a guide and draws nothing to trim; trim the shape you see, such as a child or sel('\xBB ${layer2.figmaName ?? layer2.name} stroke')`);
+    const entry = trimItemOf(state, layer2);
+    const label2 = `${name} trim ${field}`;
+    return fieldTarget(layer2, entry.item, entry.pointer, field, label2, "number", coerceNum(label2));
+  });
+  const textLayer3 = (what) => {
+    if (layer2.kind !== "text") throw notAnimatable(`${name} is a ${layer2.kind} layer: ${what} works on text layers`);
+    return layer2;
+  };
+  const animatorHandle = (prop2, family, coerce) => propertyHandle(state, () => {
+    const text = textLayer3(`text.${prop2}`);
+    const { index, animator } = animatorOf(text);
+    return {
+      comp,
+      layer: layer2,
+      pointer: `/animators/${index}/props/${prop2}`,
+      label: `${name} text.${prop2}`,
+      family,
+      coerce,
+      read: () => animator.props[prop2] ?? { k: TEXT_DEFAULTS[prop2] },
+      write: (track) => {
+        animator.props[prop2] = track;
+      }
+    };
+  });
+  const docHandle = () => propertyHandle(state, () => {
+    const text = textLayer3("text.doc");
+    const label2 = `${name} text.doc`;
+    const current2 = () => "k" in text.doc ? text.doc.k : text.doc.keys[0].v;
+    return {
+      comp,
+      layer: layer2,
+      pointer: "/doc",
+      label: label2,
+      family: "doc",
+      // a script cannot read the document, so a partial one fills in from the rest
+      coerce: (v) => {
+        if (v === null || typeof v !== "object" || Array.isArray(v)) throw invalid(`${label2}: a value is a TextDocument (or part of one), got ${show(v)}`);
+        const merged = { ...structuredClone(current2()), ...structuredClone(v) };
+        merged.text = merged.text.replace(/\r\n|\n/g, "\r");
+        return merged;
+      },
+      read: () => text.doc,
+      write: (track) => {
+        text.doc = track;
+      }
+    };
+  });
+  const effectHandles = (query) => {
+    let i2 = layer2.effects.findIndex((e) => e.name === query || e.kind === "raw" && e.matchName === query);
+    if (i2 < 0) i2 = layer2.effects.findIndex((e) => EFFECT_NAMES[e.kind] === query);
+    const effect = layer2.effects[i2];
+    if (effect === void 0) {
+      const names3 = layer2.effects.map((e) => e.name ?? EFFECT_NAMES[e.kind] ?? e.kind);
+      throw notAnimatable(`${name} has no effect ${JSON.stringify(query)}; it has ${names3.length > 0 ? names3.join(", ") : "no effects"}`);
+    }
+    const label2 = `${name} effect ${JSON.stringify(query)}`;
+    const out2 = {};
+    if (effect.kind === "raw") {
+      effect.params.forEach((param, j) => {
+        out2[param.matchName] = propertyHandle(state, () => {
+          const sample = "k" in param.value ? param.value.k : param.value.keys[0]?.v;
+          const array = Array.isArray(sample);
+          const coerce = (v) => array ? structuredClone(v) : num7(v, `${label2} ${param.matchName}`);
+          return fieldTarget(layer2, param, `/effects/${i2}/params/${j}`, "value", `${label2} ${param.matchName}`, array ? "vector" : "number", coerce);
+        });
+      });
+      return out2;
+    }
+    const fields = EFFECT_FIELDS[effect.kind];
+    if (fields === void 0) throw notAnimatable(`${label2} has nothing a key can drive`);
+    for (const [field, family] of Object.entries(fields)) {
+      out2[field] = propertyHandle(state, () => {
+        const flabel = `${label2} ${field}`;
+        const coerce = family === "color" ? parseColor2 : family === "vector" ? (v) => vec23(v, flabel) : (v) => num7(v, flabel);
+        return fieldTarget(layer2, effect, `/effects/${i2}`, field, flabel, family, coerce);
+      });
+    }
+    return out2;
+  };
+  const styleHandles = (kind) => {
+    const out2 = {};
+    const reject = (field) => new MotionError(
+      "STYLE_ANIM_REJECTED",
+      `${name} style ${JSON.stringify(kind)} ${field}: layer styles hold plain numbers and cannot be keyed; add and animate effect('Drop Shadow') instead`,
+      { at: `${layer2.id}/styles/${kind}` }
+    );
+    for (const field of STYLE_FIELDS) out2[field] = refusedHandle(() => reject(field));
+    return out2;
+  };
+  const timeRemap = propertyHandle(state, () => {
+    if (layer2.kind !== "precomp") throw notAnimatable(`${name} is a ${layer2.kind} layer: timeRemap works on precomp layers, sel('X:precomp')`);
+    return {
+      comp,
+      layer: layer2,
+      pointer: "/timeRemap",
+      label: `${name} timeRemap`,
+      family: "number",
+      coerce: coerceNum(`${name} timeRemap`),
+      read: () => layer2.timeRemap ?? { k: 0 },
+      write: (track) => {
+        layer2.timeRemap = track;
+      }
+    };
+  });
+  const scale = propertyHandle(state, () => scaleTarget(true), { abs: () => propertyHandle(state, () => scaleTarget(false)) });
+  const handle2 = {
+    id: layer2.id,
+    position: positionHandle(),
+    anchor: propertyHandle(state, () => transformTarget("anchor", "vector", coerceVec(`${name} anchor`))),
+    scale,
+    rotation: propertyHandle(state, () => transformTarget("rotation", "number", coerceNum(`${name} rotation`))),
+    opacity: propertyHandle(state, opacityTarget),
+    path: pathHandle,
+    fill: fillHandles,
+    stroke: strokeHandles,
+    gradient: gradientHandles,
+    rect: rectHandles,
+    trim: { start: trimHandle("start"), end: trimHandle("end"), offset: trimHandle("offset") },
+    text: {
+      doc: docHandle(),
+      opacity: animatorHandle("opacity", "number", coerceNum(`${name} text.opacity`)),
+      position: animatorHandle("position", "vector", coerceVec(`${name} text.position`)),
+      scale: animatorHandle("scale", "vector", coerceVec(`${name} text.scale`)),
+      rotation: animatorHandle("rotation", "number", coerceNum(`${name} text.rotation`)),
+      tracking: animatorHandle("tracking", "number", coerceNum(`${name} text.tracking`))
+    },
+    effect: effectHandles,
+    style: styleHandles,
+    timeRemap,
+    marker: (frame, text) => {
+      if (typeof text !== "string") throw invalid(`${name}: marker(frame, name) takes a string, got ${show(text)}`);
+      const t = toFrames(frame, comp.fps, (code2, message) => void state.report.push(motionItem("info", code2, `${name} marker: ${message}`, layer2.id)));
+      layer2.markers.push({ t, comment: text });
+    },
+    parentTo: (h) => reparent(state, layer2, h === null ? null : boundOf(h, `${name}: parentTo()`).layer),
+    moveAbove: (h) => moveLayer(bound, boundOf(h, `${name}: moveAbove()`), "above"),
+    moveBelow: (h) => moveLayer(bound, boundOf(h, `${name}: moveBelow()`), "below"),
+    duplicate: (newName) => duplicateLayer(state, bound, newName),
+    helpers: () => helpersOf(comp, layer2.id).reverse().map((h) => layerHandle(state, { comp, layer: h })),
+    isolate: (mode) => {
+      if (mode === "stroke") {
+        throw new MotionError("ISOLATE_STROKE_DEFERRED", `${name}: isolate('stroke') is not built: precomposing one covered shape does not fix a fill fade; use isolate('auto')`, { at: layer2.id });
+      }
+      if (mode !== "auto" && mode !== "precomp" && mode !== false) throw invalid(`${name}: isolate takes 'auto', 'precomp' or false, got ${show(mode)}`);
+      layer2.isolate = mode;
+    }
+  };
+  LAYERS.set(handle2, bound);
+  handles.set(layer2, handle2);
+  return handle2;
+}
+function itemPath(ref3) {
+  if (ref3.layer.kind !== "shape") return void 0;
+  let cur = ref3.layer;
+  for (const seg of ref3.pointer.split("/").slice(1)) cur = cur[seg];
+  const track = cur;
+  return "k" in track ? track.k : track.keys[0]?.v;
+}
+
+// src/motion/api.ts
+var SCRIPTS = /* @__PURE__ */ new WeakSet();
+function isMotionScript(v) {
+  return typeof v === "object" && v !== null && SCRIPTS.has(v);
+}
+function motion(name, fn2) {
+  if (typeof name !== "string" || name === "") throw new MotionError("MOTION_SCRIPT_INVALID", `motion(name, fn): name is the comp's name, got ${show(name)}`);
+  if (typeof fn2 !== "function") throw new MotionError("MOTION_SCRIPT_INVALID", `motion(name, fn): fn is the script's callback, got ${show(fn2)}`);
+  const script = {
+    name,
+    apply(doc, api) {
+      fn2(api);
+      return { doc, report: [] };
+    }
+  };
+  SCRIPTS.add(script);
+  return script;
+}
+var NAMES = new Intl.Collator("en", { numeric: true });
+function layerSet(state, bound) {
+  return {
+    length: bound.length,
+    each(fn2) {
+      if (typeof fn2 !== "function") throw invalid(`each(fn): fn is a function, got ${show(fn2)}`);
+      bound.forEach((b, i2) => fn2(layerHandle(state, b), i2));
+    },
+    sort(by) {
+      const left = (b, axis) => bounds(state.doc, b.comp.id, b.layer.id, { space: "comp", at: 0 })[axis];
+      const order = () => {
+        switch (by) {
+          case "x":
+          case "y":
+            return (a, b) => left(a, by) - left(b, by);
+          case "name":
+            return (a, b) => NAMES.compare(selectorName(a.layer), selectorName(b.layer));
+          case "stack":
+            return (a, b) => a.comp.layers.indexOf(a.layer) - b.comp.layers.indexOf(b.layer);
+          default:
+            throw invalid(`sort(by): by is 'x', 'y', 'name' or 'stack', got ${show(by)}`);
+        }
+      };
+      return layerSet(state, [...bound].sort(order()));
+    },
+    reverse: () => layerSet(state, [...bound].reverse())
+  };
+}
+function createApi(state) {
+  const options = (opts) => {
+    const out2 = { comp: state.comp };
+    if (opts?.within !== void 0) out2.within = boundOf(opts.within, "within").layer;
+    return out2;
+  };
+  const toBound = (h) => ({ comp: h.comp, layer: h.layer });
+  return {
+    comp: compHandle(state),
+    sel(query, opts) {
+      const hits = selectHits(state.doc, query, options(opts));
+      if (hits.length === 0) throw noMatchError(state.doc, state.comp, query);
+      if (hits.length > 1) throw ambiguousError(query, hits);
+      return layerHandle(state, toBound(hits[0]));
+    },
+    selAll(query, opts) {
+      const hits = selectHits(state.doc, query, options(opts));
+      if (hits.length === 0) {
+        state.report.push(motionItem("warn", "SELECTOR_NO_MATCH", noMatchError(state.doc, state.comp, query).message.replace(/^SELECTOR_NO_MATCH: /, ""), state.comp.id));
+      }
+      return layerSet(state, hits.map(toBound));
+    },
+    cue(name, at2, dur) {
+      if (typeof name !== "string" || name === "") throw invalid(`cue(name, at, dur?): name is a string, got ${show(name)}`);
+      const report3 = (code2, message) => void state.report.push(motionItem("info", code2, `cue ${name}: ${message}`, state.comp.id));
+      const marker = { t: toFrames(at2, state.comp.fps, report3), comment: name };
+      if (dur !== void 0) marker.duration = toFrames(dur, state.comp.fps, report3);
+      state.comp.markers.push(marker);
+      state.comp.markers.sort((a, b) => a.t - b.t);
+    }
+  };
+}
+
+// src/motion/spring.ts
+init_calibration2();
+var PRESETS = ["GENTLE", "QUICK", "BOUNCY", "SLOW"];
+var spring = Object.assign(
+  (o) => ({ kind: "spring", mass: o.mass ?? 1, stiffness: o.stiffness, damping: o.damping, velocity: o.velocity ?? 0 }),
+  {
+    bounce: (b) => {
+      if (!(b >= 0 && b <= 1)) throw new MotionError("MOTION_SPRING_INVALID", `spring.bounce(${b}): bounce must be within [0, 1]`);
+      const mass = 1, stiffness = 100, zeta = 1 - b;
+      return {
+        kind: "spring",
+        mass,
+        stiffness,
+        damping: 2 * zeta * Math.sqrt(stiffness * mass),
+        velocity: 0,
+        unverified: `spring.bounce(${b}) maps to zeta ${zeta}, stiffness ${stiffness}, mass ${mass}, a mapping no Figma export has confirmed`
+      };
+    },
+    figma: (preset) => {
+      if (!PRESETS.includes(preset)) throw new MotionError("MOTION_SPRING_INVALID", `spring.figma("${String(preset)}"): the presets are ${PRESETS.join(", ")}`);
+      const v = get(`springs.${preset}`, "26.5", "mac").value;
+      return {
+        kind: "spring",
+        mass: v.mass ?? 1,
+        stiffness: v.stiffness,
+        damping: v.damping,
+        velocity: v.velocity ?? 0,
+        unverified: `spring.figma('${preset}') uses calibration.json placeholders (stiffness ${v.stiffness}, damping ${v.damping}); Figma publishes none`
+      };
+    }
+  }
+);
+
+// src/motion/run.ts
+var import_node_path43 = __toESM(require("node:path"), 1);
+init_compile();
+
+// src/motion/finish.ts
+init_ir();
+init_plan();
+
+// src/motion/bake.ts
+init_matchnames2();
+init_typed_map();
+init_calibration2();
+init_compile();
+
+// src/motion/compile.ts
+init_shared();
+init_compile();
+init_kinds();
+function compileKeys(doc) {
+  return compileAe(doc, { kindOf: (pointer, layer2) => trackInfoOf(pointer, layer2) });
+}
+function trackContext(comp, layer2, pointer, track, report3) {
+  return {
+    fps: comp.fps > 0 ? comp.fps : 30,
+    compEnd: comp.durationFrames,
+    layerId: layer2.id,
+    pointer,
+    info: trackInfoOf(pointer, layer2) ?? trackKind(pointer, track.keys[0]?.v),
+    separable: pointer === "/transform/position",
+    report: report3
+  };
+}
+function replaceTrack(track, next) {
+  const t = track;
+  for (const field of ["keys", "authored", "baked", "unbaked", "expression", "owner"]) delete t[field];
+  Object.assign(t, next);
+}
+function bakeOvershoot(doc, o) {
+  const out2 = structuredClone(doc);
+  const report3 = o.report ?? out2.report;
+  for (const comp of out2.comps) {
+    for (const layer2 of comp.layers) {
+      walkTracks(layer2, (track, pointer) => {
+        if (track.keys.length < 2) return;
+        const ctx = trackContext(comp, layer2, pointer, track, report3);
+        if (ctx.info.kind !== "spatial" && ctx.info.kind !== "shape") return;
+        if (ctx.separable && !o.noSeparate && !track.keys.some((k) => k.ae !== void 0)) return;
+        const bakes = ctx.separable && o.noSeparate ? (a, b) => sideSeparates(a.easeOut) || sideSeparates(b.easeIn) : segmentOvershoots;
+        const next = bakeSegments(track, bakes, ctx);
+        if (next) replaceTrack(track, next);
+      });
+    }
+  }
+  return out2;
+}
+
+// src/motion/bake.ts
+function eachTrack(doc, visit) {
+  for (const comp of doc.comps) {
+    for (const layer2 of comp.layers) walkTracks(layer2, (track, pointer) => visit(track, pointer, layer2, comp));
+  }
+}
+function rangeOf(pointer, layer2) {
+  try {
+    const mp = toMatchPath(qualifyPointer(layer2, pointer));
+    const row = lookup(mp[mp.length - 1].replace(/:\d+$/, ""));
+    if (!row?.range) return null;
+    const cal = row.calibration;
+    const scale = cal && cal.appliedBy === "emitter" && !cal.key.startsWith("commands.") ? get(cal.key, "26.5", "mac").value : 1;
+    return [(row.range[0] ?? -Infinity) / scale, (row.range[1] ?? Infinity) / scale];
+  } catch {
+    return null;
+  }
+}
+function clampBaked(doc, report3) {
+  eachTrack(doc, (track, pointer, layer2) => {
+    const b = track.baked;
+    if (!b) return;
+    const range = rangeOf(pointer, layer2);
+    if (!range) return;
+    const [lo, hi] = range;
+    const clamp2 = (x) => x < lo ? lo : x > hi ? hi : x;
+    let moved = 0;
+    const inside = (k) => k.t > b.from && k.t < b.to;
+    for (const k of track.keys) {
+      if (!inside(k)) continue;
+      if (typeof k.v === "number") {
+        const c = clamp2(k.v);
+        if (c !== k.v) moved += 1;
+        k.v = c;
+      } else if (Array.isArray(k.v) && k.v.every((x) => typeof x === "number")) {
+        const c = k.v.map(clamp2);
+        if (c.some((x, i2) => x !== k.v[i2])) moved += 1;
+        k.v = c;
+      }
+    }
+    if (moved) report3.push(motionItem("info", "BAKE_VALUE_CLAMPED", `${moved} baked key(s) of this ${b.kind} overshoot the AE range [${lo}, ${hi}] and were clamped to it`, `${layer2.id}${pointer}`, { moved, range }));
+  });
+}
+function unbake(doc) {
+  const out2 = structuredClone(doc);
+  eachTrack(out2, (track, pointer, layer2, comp) => {
+    if (!track.baked) return;
+    const next = unbakeTrack(track, trackContext(comp, layer2, pointer, track, out2.report));
+    if (next) replaceTrack(track, next);
+    else out2.report.push(motionItem("warn", "UNBAKE_NO_PROVENANCE", `the ${track.baked.kind} bake on frames ${track.baked.from} to ${track.baked.to} records no ease to rebuild it from; its keys stay as they are`, `${layer2.id}${pointer}`, { kind: track.baked.kind }));
+  });
+  return out2;
+}
+
+// src/motion/finish.ts
+var MOTION_STAGE = { components: "shared", flattenPlainGroups: false, layerBudget: { warn: 150, combine: 400, refuse: 1e3 }, force: false, stage: "motion" };
+function finishMotion(doc, report3, o) {
+  const baked = bakeOvershoot(doc, { noSeparate: o.noSeparate, report: report3 });
+  clampBaked(baked, report3);
+  const compiled3 = compileKeys(baked);
+  const planned = applyPlan(compiled3, planIsolation(compiled3, MOTION_STAGE));
+  report3.push(...planned.report.slice(compiled3.report.length));
+  const out2 = compileKeys(planned);
+  const found = [...validate(out2, "motion"), ...lint(out2, "ae")];
+  report3.push(...found);
+  const errors = found.filter((i2) => i2.level === "error");
+  const first = errors[0];
+  if (first) throw new MotionError("MOTION_LINT_FAILED", `${errors.length} error(s) in the finished document; first ${first.code} at ${first.at ?? "/"}: ${first.message}`, { items: report3 });
+  return out2;
+}
+
+// src/motion/loader.ts
+var import_node_fs42 = require("node:fs");
+var import_node_module4 = __toESM(require("node:module"), 1);
+var import_node_path42 = __toESM(require("node:path"), 1);
+var import_node_util2 = require("node:util");
+var import_node_vm2 = __toESM(require("node:vm"), 1);
+
+// src/motion/handles/boundary.ts
+var MAX_DEPTH2 = 64;
+function isObject(v) {
+  return typeof v === "object" && v !== null || typeof v === "function";
+}
+function createBoundary(intrinsics) {
+  const surfaceOf = /* @__PURE__ */ new WeakMap();
+  const hostOf = /* @__PURE__ */ new WeakMap();
+  const scriptFnOf = /* @__PURE__ */ new WeakMap();
+  const origins = /* @__PURE__ */ new WeakMap();
+  const seal = (s) => {
+    Object.setPrototypeOf(s, null);
+    return Object.freeze(s);
+  };
+  const scriptError = (e) => {
+    if (!(e instanceof Error)) return e;
+    const ce = new intrinsics.error(e.message);
+    ce.name = e.name;
+    const code2 = e.code;
+    if (typeof code2 === "string") ce.code = code2;
+    origins.set(ce, e);
+    return ce;
+  };
+  const toScript = (v) => {
+    if (!isObject(v)) return v;
+    const script = scriptFnOf.get(v);
+    if (script !== void 0) return script;
+    const known = surfaceOf.get(v);
+    if (known !== void 0) return known;
+    if (hostOf.has(v)) return v;
+    if (typeof v === "function") {
+      const fn2 = v;
+      const surface2 = (...args) => {
+        try {
+          return toScript(fn2(...args.map((a) => fromScript(a))));
+        } catch (e) {
+          throw scriptError(e);
+        }
+      };
+      surfaceOf.set(v, surface2);
+      hostOf.set(surface2, v);
+      for (const k of Object.keys(fn2)) surface2[k] = toScript(fn2[k]);
+      return seal(surface2);
+    }
+    if (Array.isArray(v)) {
+      const a = intrinsics.array();
+      for (let i2 = 0; i2 < v.length; i2++) a[i2] = toScript(v[i2]);
+      return a;
+    }
+    const surface = /* @__PURE__ */ Object.create(null);
+    surfaceOf.set(v, surface);
+    hostOf.set(surface, v);
+    for (const k of Object.keys(v)) surface[k] = toScript(v[k]);
+    return Object.freeze(surface);
+  };
+  const hostFunction = (fn2) => {
+    const known = hostOf.get(fn2);
+    if (known !== void 0) return known;
+    const wrapped = (...args) => fromScript(fn2(...args.map((a) => toScript(a))));
+    hostOf.set(fn2, wrapped);
+    scriptFnOf.set(wrapped, fn2);
+    return wrapped;
+  };
+  const fromScript = (v, depth = 0) => {
+    if (!isObject(v)) return v;
+    const host = hostOf.get(v);
+    if (host !== void 0) return host;
+    if (typeof v === "function") return hostFunction(v);
+    if (depth > MAX_DEPTH2) throw new MotionError("MOTION_SCRIPT_INVALID", `a value nests deeper than ${MAX_DEPTH2} levels (or refers to itself)`);
+    if (Array.isArray(v)) {
+      const out3 = [];
+      for (let i2 = 0; i2 < v.length; i2++) out3.push(fromScript(v[i2], depth + 1));
+      return out3;
+    }
+    const then = v.then;
+    if (typeof then === "function") {
+      then.call(v, void 0, () => void 0);
+      throw new MotionError("MOTION_SCRIPT_INVALID", "a promise reached the API: motion scripts run synchronously, so an async callback or an await cannot work");
+    }
+    const out2 = {};
+    for (const k of Object.keys(v)) out2[k] = fromScript(v[k], depth + 1);
+    return out2;
+  };
+  return {
+    toScript,
+    fromScript: (v) => fromScript(v),
+    original: (e) => isObject(e) ? origins.get(e) : void 0
+  };
+}
+
+// src/motion/loader.ts
+var TIMEOUT_MS = 3e4;
+var CONSOLE_LINES = 1e3;
+var SURFACE = ["motion", "ease", "spring", "stagger", "t", "color", "path"];
+var BLOCKED = /* @__PURE__ */ new Set(["require", "process", "globalThis", "eval"]);
+var EXPORT_SLOT = "__aeb_export";
+var ENTER_SLOT = "__aeb_enter";
+var ENTER_SOURCE = `(function (g) { var f = g.${ENTER_SLOT}; delete g.${ENTER_SLOT}; f(); })(this)`;
+var isNode = (v) => typeof v === "object" && v !== null && typeof v.type === "string";
+var FUNCTIONS = /* @__PURE__ */ new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
+function rejected(file, line, what) {
+  return new MotionError("MOTION_IMPORT_REJECTED", `${import_node_path42.default.basename(file)} line ${line}: ${what}. A script imports from 'aeb/motion' only and sees nothing else of Node (7.1)`);
+}
+function invalidScript(file, what) {
+  return new MotionError("MOTION_SCRIPT_INVALID", `${import_node_path42.default.basename(file)}: ${what}`);
+}
+function readSource(file, o) {
+  const ext = import_node_path42.default.extname(file);
+  if (ext !== ".ts" && ext !== ".js") throw invalidScript(file, `a motion script is a .ts or a .js file, not ${ext === "" ? "a file with no extension" : ext}`);
+  let src;
+  try {
+    src = (0, import_node_fs42.readFileSync)(file, "utf8");
+  } catch (e) {
+    throw invalidScript(file, `cannot be read: ${e.message}`);
+  }
+  if (src.charCodeAt(0) === 65279) src = src.slice(1);
+  if (ext === ".js") return src;
+  const strip2 = o.strip === void 0 ? import_node_module4.default.stripTypeScriptTypes : o.strip;
+  if (typeof strip2 !== "function") {
+    throw new MotionError("MOTION_TS_UNSUPPORTED", `${import_node_path42.default.basename(file)}: type stripping needs Node 22.13 or later and this is ${process.version}; write the script as plain .js with the same import line`);
+  }
+  try {
+    return strip2(src, { mode: "strip" });
+  } catch (e) {
+    throw invalidScript(file, `its TypeScript cannot be stripped (only erasable syntax works): ${e.message}`);
+  }
+}
+function checkSurface(file, program) {
+  const body = program["body"];
+  let imports = 0;
+  for (const stmt of body) {
+    if (stmt.type === "ImportDeclaration") {
+      const line = stmt.loc.start.line;
+      const from = stmt["source"].value;
+      if (from !== "aeb/motion") throw rejected(file, line, `import from ${JSON.stringify(from)}`);
+      imports++;
+      if (imports > 1) throw rejected(file, line, `a second import from 'aeb/motion'`);
+      for (const spec of stmt["specifiers"]) {
+        if (spec.type !== "ImportSpecifier") throw rejected(file, line, `a default or namespace import of 'aeb/motion': name what you need, as in import { motion } from 'aeb/motion'`);
+        const name = String(spec["imported"].name ?? spec["imported"].value);
+        const local = spec["local"].name;
+        if (!SURFACE.includes(name)) throw rejected(file, line, `'aeb/motion' has no ${name} (it has ${SURFACE.join(", ")})`);
+        if (local !== name) throw rejected(file, line, `import { ${name} as ${local} }: renaming is not supported, the loader binds the names themselves`);
+      }
+    } else if (stmt.type === "ExportNamedDeclaration" || stmt.type === "ExportAllDeclaration") {
+      throw rejected(file, stmt.loc.start.line, "a named export: a script has one export default");
+    }
+  }
+  if (imports === 0) throw rejected(file, 1, `no import from 'aeb/motion'`);
+  const stack = [{ node: program, inFunction: false }];
+  const found = [];
+  while (stack.length > 0) {
+    const { node, inFunction } = stack.pop();
+    const line = node.loc.start.line;
+    if (node.type === "ImportExpression") {
+      found.push({ at: node.start, fail: () => rejected(file, line, "a dynamic import()") });
+    } else if (node.type === "Identifier" && BLOCKED.has(node["name"])) {
+      found.push({ at: node.start, fail: () => rejected(file, line, `the identifier ${String(node["name"])}`) });
+    } else if (node.type === "Identifier" && node["name"] === EXPORT_SLOT) {
+      found.push({ at: node.start, fail: () => invalidScript(file, `line ${line}: ${EXPORT_SLOT} is reserved for the loader`) });
+    } else if (node.type === "MetaProperty" && node["meta"].name === "import") {
+      found.push({ at: node.start, fail: () => invalidScript(file, `line ${line}: import.meta has no meaning here, a script has no module URL`) });
+    } else if (!inFunction && (node.type === "AwaitExpression" || node.type === "ForOfStatement" && node["await"] === true)) {
+      found.push({ at: node.start, fail: () => invalidScript(file, `line ${line}: top-level await cannot work, the script runs synchronously`) });
+    }
+    const child = inFunction || FUNCTIONS.has(node.type);
+    for (const key of Object.keys(node)) {
+      const v = node[key];
+      if (Array.isArray(v)) {
+        for (const item11 of v) if (isNode(item11)) stack.push({ node: item11, inFunction: child });
+      } else if (isNode(v)) {
+        stack.push({ node: v, inFunction: child });
+      }
+    }
+  }
+  const first = found.sort((a, b) => a.at - b.at)[0];
+  if (first !== void 0) throw first.fail();
+}
+function blank3(src) {
+  return src.replace(/[^\n]/g, " ");
+}
+function wrapSource(src, program) {
+  const cuts = [];
+  for (const stmt of program["body"]) {
+    if (stmt.type === "ImportDeclaration") cuts.push({ start: stmt.start, end: stmt.end, text: blank3(src.slice(stmt.start, stmt.end)) });
+    if (stmt.type === "ExportDefaultDeclaration") {
+      const start = stmt.start;
+      const end = stmt["declaration"].start;
+      cuts.push({ start, end, text: `${EXPORT_SLOT} = ${blank3(src.slice(start, end)).replace(/ /g, "")}` });
+    }
+  }
+  let body = "";
+  let at2 = 0;
+  for (const cut of cuts.sort((a, b) => a.start - b.start)) {
+    body += src.slice(at2, cut.start) + cut.text;
+    at2 = cut.end;
+  }
+  body += src.slice(at2);
+  return `(function (${SURFACE.join(", ")}) { "use strict"; var ${EXPORT_SLOT}; { ${body}
+; } return ${EXPORT_SLOT}; })`;
+}
+function compile(file, src) {
+  let program;
+  try {
+    program = parse3(src, { ecmaVersion: 2022, sourceType: "module", locations: true });
+  } catch (e) {
+    throw invalidScript(file, `does not parse: ${e.message}`);
+  }
+  checkSurface(file, program);
+  return wrapSource(src, program);
+}
+function scriptLine(stack, file) {
+  if (typeof stack !== "string") return null;
+  const at2 = stack.indexOf(`${file}:`);
+  if (at2 < 0) return null;
+  const m = /^:(\d+)/.exec(stack.slice(at2 + file.length));
+  return m === null ? null : Number(m[1]);
+}
+function describe2(e) {
+  try {
+    if (e !== null && typeof e === "object" && "message" in e) return String(e.message);
+    return String(e);
+  } catch {
+    return "an unprintable value";
+  }
+}
+function makeConsole(lines) {
+  let dropped = 0;
+  const write = (level) => (...args) => {
+    if (lines.length >= CONSOLE_LINES) {
+      dropped++;
+      lines[CONSOLE_LINES - 1] = `(${dropped + 1} more console lines dropped)`;
+      return;
+    }
+    const text = args.map((a) => typeof a === "string" ? a : (0, import_node_util2.inspect)(a, { customInspect: false, depth: 4, breakLength: Infinity })).join(" ");
+    lines.push(level === "log" ? text : `${level}: ${text}`);
+  };
+  return { log: write("log"), info: write("info"), warn: write("warn"), error: write("error"), debug: write("debug") };
+}
+function loadScript(file, helpers, o = {}) {
+  const wrapped = compile(file, readSource(file, o));
+  const budget = o.timeoutMs ?? TIMEOUT_MS;
+  const deadline = Date.now() + budget;
+  const remaining = () => Math.max(1, deadline - Date.now());
+  const sandbox = /* @__PURE__ */ Object.create(null);
+  const ctx = import_node_vm2.default.createContext(sandbox, {
+    name: "aeb-motion",
+    codeGeneration: { strings: false, wasm: false },
+    microtaskMode: "afterEvaluate"
+  });
+  const intrinsics = {
+    error: import_node_vm2.default.runInContext("Error", ctx),
+    array: import_node_vm2.default.runInContext("(function () { return []; })", ctx)
+  };
+  const boundary = createBoundary(intrinsics);
+  const lines = [];
+  sandbox["console"] = boundary.toScript(makeConsole(lines));
+  const translate2 = (e) => {
+    if (e?.code === "ERR_SCRIPT_EXECUTION_TIMEOUT") return invalidScript(file, `ran past ${budget / 1e3} s and was stopped`);
+    const host = boundary.original(e) ?? (e instanceof Error ? e : void 0);
+    if (host instanceof MotionError) {
+      const line2 = scriptLine(host.stack, file);
+      if (line2 !== null && !host.message.includes(" (line ")) host.message += ` (line ${line2})`;
+      return host;
+    }
+    const source = host ?? e;
+    const line = scriptLine(source?.stack, file);
+    const out2 = invalidScript(file, `threw${line === null ? "" : ` at line ${line}`}: ${describe2(source)}`);
+    if (host !== void 0) out2.cause = host;
+    return out2;
+  };
+  const runInContext = (fn2) => {
+    let out2;
+    sandbox[ENTER_SLOT] = boundary.toScript(() => {
+      out2 = fn2();
+    });
+    try {
+      import_node_vm2.default.runInContext(ENTER_SOURCE, ctx, { filename: "aeb-motion-entry.js", timeout: remaining() });
+    } catch (e) {
+      throw translate2(e);
+    }
+    return out2;
+  };
+  let factory;
+  try {
+    factory = import_node_vm2.default.runInContext(wrapped, ctx, { filename: file, timeout: remaining() });
+  } catch (e) {
+    if (e?.name === "SyntaxError") throw invalidScript(file, `does not compile: ${describe2(e)}`);
+    throw translate2(e);
+  }
+  const surface = { motion, ease, spring, stagger: helpers.stagger, t: helpers.t, color: helpers.color, path: helpers.path };
+  const script = runInContext(() => boundary.fromScript(factory(...SURFACE.map((name) => boundary.toScript(surface[name])))));
+  if (!isMotionScript(script)) throw invalidScript(file, `export default must be what motion(name, fn) returns, got ${describe2(script)}`);
+  return { script, runInContext, console: lines };
+}
+
+// src/motion/run.ts
+function keysPastEnd(doc, report3) {
+  for (const comp of doc.comps) {
+    for (const layer2 of comp.layers) {
+      walkTracks(layer2, (track, pointer) => {
+        const last = track.keys[track.keys.length - 1];
+        if (track.owner !== "motion" || last === void 0 || last.t <= comp.durationFrames) return;
+        report3.push(motionItem("warn", "MOTION_KEY_PAST_END", `"${layer2.name}" ${pointer}: a key at frame ${last.t} is past the end of comp ${comp.name} (${comp.durationFrames} frames)`, `${layer2.id}${pointer}`));
+      });
+    }
+  }
+}
+function runScript(file, doc, opts = {}, load2 = {}) {
+  const work = structuredClone(doc);
+  const report3 = [];
+  let bound = null;
+  const helpers = bindHelpers(() => bound, (code2, message) => void report3.push(motionItem("info", code2, message)));
+  const script = opts.script ?? file;
+  try {
+    const loaded = loadScript(file, helpers, load2);
+    const comp = work.comps.find((c) => c.name === loaded.script.name);
+    if (comp === void 0) {
+      throw new MotionError("MOTION_COMP_NOT_FOUND", `${import_node_path43.default.basename(file)} animates comp ${JSON.stringify(loaded.script.name)}, and this document holds ${work.comps.map((c) => JSON.stringify(c.name)).join(", ")}`);
+    }
+    bound = comp;
+    const state = { doc: work, comp, report: report3, options: opts, script };
+    const api = createApi(state);
+    try {
+      loaded.runInContext(() => loaded.script.apply(work, api));
+    } finally {
+      for (const line of loaded.console) report3.push(motionItem("info", "MOTION_CONSOLE", line));
+    }
+    keysPastEnd(work, report3);
+    const finished = finishMotion(work, report3, { noSeparate: opts.noSeparate === true });
+    finished.meta.source = { kind: "motion", script, base: doc.id, from: doc.meta.source };
+    finished.report = [...doc.report, ...report3];
+    return finished;
+  } catch (e) {
+    if (e instanceof MotionError && e.items !== report3) e.items.push(...report3);
+    throw e;
+  }
+}
+
+// src/cli/motion.ts
+init_compile();
+var STAGE6 = "motion";
+var FAILURE_ROWS = 50;
+function followAssets(doc, fromFile, toFile, cwd) {
+  if (import_node_path44.default.dirname(fromFile) === import_node_path44.default.dirname(toFile)) return;
+  const root = assetRootFor(doc, fromFile, cwd);
+  for (const asset of doc.assets) {
+    if (import_node_path44.default.isAbsolute(asset.path)) continue;
+    const file = import_node_path44.default.resolve(root, asset.path);
+    if ((0, import_node_fs43.existsSync)(file)) asset.path = import_node_path44.default.relative(import_node_path44.default.dirname(toFile), file).split(import_node_path44.default.sep).join("/");
+  }
+}
+function summaryLines(doc, items) {
+  const count = (code2) => items.filter((i2) => i2.code === code2).length;
+  const lines = [];
+  let baked = 0;
+  for (const comp of doc.comps) for (const layer2 of comp.layers) walkTracks(layer2, (track) => void (baked += "baked" in track ? 1 : 0));
+  const promoted = count("ISOLATE_AUTO");
+  const rounded2 = count("TIME_ROUNDED");
+  if (baked > 0) lines.push(`${baked} track(s) baked (aeb motion unbake restores the authored keys)`);
+  if (promoted > 0) lines.push(`${promoted} isolation precomp(s) promoted`);
+  if (rounded2 > 0) lines.push(`${rounded2} time(s) rounded to a whole frame`);
+  return lines;
+}
+function refused(err, reportDir) {
+  const message = err.message.startsWith(`${err.code}: `) ? err.message.slice(err.code.length + 2) : err.message;
+  const items = [...err.items, item2("error", err.code, STAGE6, message, err.at === void 0 ? {} : { at: err.at })];
+  return { items, payload: null, text: err.message, reportDir, exitCode: 1 };
+}
+function runMotionRun(ctx) {
+  const script = resolvePath(ctx, ctx.positionals[0]);
+  const sceneArg = str2(ctx, "scene");
+  if (sceneArg === void 0) throw new CliError(CLI_CODES.usage, "--scene names the IR document the script animates");
+  if (!(0, import_node_fs43.existsSync)(script)) throw new CliError(CLI_CODES.inputUnreadable, `${display(script, ctx.io.cwd)} does not exist`);
+  const sceneFile = resolvePath(ctx, sceneArg);
+  const scene = readIr(sceneFile, STAGE6);
+  const outFile = irOutPath(ctx, script);
+  const reportDir = import_node_path44.default.dirname(outFile);
+  const invalid2 = validate(scene, STAGE6);
+  if (invalid2.some((i2) => i2.level === "error")) {
+    return { items: invalid2, payload: null, text: `${display(sceneFile, ctx.io.cwd)} does not match the IR schema; run aeb validate on it`, reportDir, exitCode: 1 };
+  }
+  const opts = { script: display(script, ctx.io.cwd) };
+  if (flag(ctx, "no-separate")) opts.noSeparate = true;
+  if (flag(ctx, "no-rescale")) opts.noRescale = true;
+  let out2;
+  try {
+    out2 = runScript(script, scene, opts);
+  } catch (err) {
+    if (err instanceof MotionError) return refused(err, reportDir);
+    throw err;
+  }
+  const items = out2.report.slice(scene.report.length);
+  followAssets(out2, sceneFile, outFile, ctx.io.cwd);
+  writeIr(outFile, out2);
+  const rel = (p) => display(p, ctx.io.cwd);
+  const text = [`wrote ${rel(outFile)}`, ...summaryLines(out2, items), `next: aeb render ${rel(outFile)} --every 5 --sheet --gif, read contact.png with fidelity.md, then aeb build ae ${rel(outFile)}`].join("\n");
+  return { items, payload: out2, text, reportDir };
+}
+function runMotionUnbake(ctx) {
+  const file = resolvePath(ctx, ctx.positionals[0]);
+  const doc = readIr(file, STAGE6);
+  const outFile = irOutPath(ctx, file);
+  const reportDir = import_node_path44.default.dirname(outFile);
+  let out2;
+  try {
+    out2 = unbake(doc);
+  } catch (err) {
+    if (err instanceof MotionError) return refused(err, reportDir);
+    throw err;
+  }
+  const items = out2.report.slice(doc.report.length);
+  const found = [...validate(out2, STAGE6), ...lint(out2, "ae", { stage: STAGE6 })];
+  items.push(...found);
+  const errors = found.filter((i2) => i2.level === "error").length;
+  if (errors > 0) return { items, payload: null, text: `${errors} error(s) in the unbaked document; nothing was written`, reportDir, exitCode: 1 };
+  followAssets(out2, file, outFile, ctx.io.cwd);
+  writeIr(outFile, out2);
+  const restored = items.filter((i2) => i2.code === "UNBAKE_NO_PROVENANCE").length;
+  return { items, payload: out2, text: `wrote ${display(outFile, ctx.io.cwd)}${restored > 0 ? `; ${restored} bake(s) kept their keys (UNBAKE_NO_PROVENANCE)` : ""}`, reportDir };
+}
+function isExportDoc2(v) {
+  return !!v && typeof v === "object" && v.aebExport === 1;
+}
+var VerifyStop = class extends Error {
+  item;
+  constructor(stopItem) {
+    super(stopItem.message);
+    this.item = stopItem;
+  }
+};
+var stop = (code2, message, data2) => new VerifyStop(item2("error", code2, STAGE6, message, data2 === void 0 ? {} : { data: data2 }));
+function parseExport(text, where2) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text.replace(/^﻿/, ""));
+  } catch (err) {
+    throw stop(EVIDENCE_JSON_INVALID, `${where2} is not JSON: ${err.message}`);
+  }
+  if (!isExportDoc2(parsed)) throw stop(EVIDENCE_JSON_INVALID, `${where2} is not an ExportDoc (aebExport: 1 expected)`);
+  return parsed;
+}
+function channelText(read, where2) {
+  try {
+    const text = read();
+    if (text === null) throw stop(EXPORT_MISSING, `${where2} carries no export channel`);
+    return text;
+  } catch (err) {
+    if (err instanceof RifxError) throw new VerifyStop({ level: "error", code: err.code, stage: STAGE6, at: where2, message: err.message, data: err.details });
+    throw err;
+  }
+}
+var evidenceDirs = (bundle) => [import_node_path44.default.join(bundle, "EVIDENCE"), bundle].filter((d) => (0, import_node_fs43.existsSync)(d));
+function newestExport(bundle) {
+  for (const dir of evidenceDirs(bundle)) {
+    const group4 = evidenceAepGroups(dir).filter((g) => g.kind === "export").pop();
+    const json2 = (0, import_node_fs43.readdirSync)(dir).map((f) => ({ f, m: /^export-(\d{2,})\.json$/.exec(f) })).filter((x) => x.m !== null).map((x) => ({ file: import_node_path44.default.join(dir, x.f), seq: Number(x.m[1]) })).sort((a, b) => a.seq - b.seq).pop();
+    if (json2 && (!group4 || json2.seq > group4.seq)) return { doc: parseExport((0, import_node_fs43.readFileSync)(json2.file, "utf8"), import_node_path44.default.basename(json2.file)), files: [json2.file] };
+    if (group4) {
+      const where2 = group4.parts.map((p) => import_node_path44.default.basename(p)).join(" + ");
+      return { doc: parseExport(channelText(() => readChannelParts2(group4.parts, "export"), where2), where2), files: group4.parts };
+    }
+  }
+  return null;
+}
+function namedExport(ctx, file) {
+  if (!(0, import_node_fs43.existsSync)(file)) throw new CliError(CLI_CODES.inputUnreadable, `${display(file, ctx.io.cwd)} does not exist`);
+  const shown = import_node_path44.default.basename(file);
+  if (import_node_path44.default.extname(file).toLowerCase() === ".aep") {
+    const read = (() => {
+      try {
+        return readAepChannel(file);
+      } catch (err) {
+        if (err instanceof RifxError) throw new VerifyStop({ level: "error", code: err.code, stage: STAGE6, at: shown, message: err.message, data: err.details });
+        throw err;
+      }
+    })();
+    const text = read.payloads["export"];
+    if (text === void 0) throw stop(EXPORT_MISSING, `${shown} carries no export channel`);
+    return { doc: parseExport(text, shown), files: read.files };
+  }
+  return { doc: parseExport((0, import_node_fs43.readFileSync)(file, "utf8"), shown), files: [file] };
+}
+function newestRun(bundle) {
+  for (const dir of evidenceDirs(bundle)) {
+    const group4 = evidenceAepGroups(dir).filter((g) => g.kind === "run").pop();
+    const file = import_node_path44.default.join(dir, "run.json");
+    try {
+      const text = group4 ? readChannelParts2(group4.parts, "run") : (0, import_node_fs43.existsSync)(file) ? (0, import_node_fs43.readFileSync)(file, "utf8") : null;
+      if (text !== null) return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+function failureItem(row) {
+  const shown = (v) => JSON.stringify(v) ?? "undefined";
+  return item2("error", "EASE_ROUNDTRIP_FAILED", STAGE6, `${row.token} ${row.pointer} key ${row.key} ${row.field}: expected ${shown(row.expected)}, read ${shown(row.actual)} (tier ${row.tier})`, { at: `${row.token}${row.pointer}`, data: row });
+}
+function checkSummary(r) {
+  const tiers = ["bit", "handle", "readback", "exact"].map((t) => `${r.byTier[t]} ${t}`).join(", ");
+  return `${r.tracks} track(s), ${r.keys} key(s), ${r.compared} comparisons (${tiers}), ${r.skipped.length} skipped`;
+}
+function readJsonFile(file, what) {
+  try {
+    return JSON.parse((0, import_node_fs43.readFileSync)(file, "utf8"));
+  } catch (err) {
+    throw stop("SNAPSHOT_MISSING", `${what} ${file} is not readable JSON: ${err.message}`);
+  }
+}
+function runMotionVerify(ctx) {
+  const bundle = resolvePath(ctx, ctx.positionals[0]);
+  if (!(0, import_node_fs43.existsSync)(bundle) || !(0, import_node_fs43.statSync)(bundle).isDirectory()) throw new CliError(CLI_CODES.inputUnreadable, `${display(bundle, ctx.io.cwd)} is not a bundle directory`);
+  const outArg = str2(ctx, "out");
+  const outDir = outArg !== void 0 ? resolvePath(ctx, outArg) : (0, import_node_fs43.existsSync)(import_node_path44.default.join(bundle, "EVIDENCE")) ? import_node_path44.default.join(bundle, "EVIDENCE") : bundle;
+  const exportArg = str2(ctx, "export");
+  const items = [];
+  try {
+    const found = exportArg !== void 0 ? namedExport(ctx, resolvePath(ctx, exportArg)) : newestExport(bundle);
+    if (!found) throw stop(EXPORT_MISSING, `no export-<nn>.aep or export-<nn>.json in ${display(bundle, ctx.io.cwd)}: run aeb-export.jsx from this bundle first (aeb ae run ${display(import_node_path44.default.join(bundle, "aeb-export.jsx"), ctx.io.cwd)})`);
+    const manifest = readBundleManifest(bundle)?.manifest ?? null;
+    const buildId = manifest?.buildId ?? found.doc.buildId ?? null;
+    const roots = { searchRoots: [bundle, import_node_path44.default.dirname(bundle), import_node_path44.default.dirname(import_node_path44.default.dirname(bundle)), ctx.io.cwd] };
+    const expectedFile = findExpected(bundle, buildId, manifest, roots);
+    const snapshotFile = findSnapshot(bundle, buildId, manifest, expectedFile, roots);
+    if (!expectedFile || !snapshotFile) throw stop("SNAPSHOT_MISSING", `no .aeb/builds/${buildId ?? "<buildId>"}/ snapshot.json and expected.export.json for this bundle: keep the .aeb folder of the build reachable from the bundle or the working directory`, { buildId });
+    const snapshot = readJsonFile(snapshotFile, "snapshot");
+    const expected = readJsonFile(expectedFile, "expected export");
+    if (found.doc.buildId && snapshot.buildId && found.doc.buildId !== snapshot.buildId) {
+      throw stop("BUILD_ID_MISMATCH", `the export came from build ${found.doc.buildId}, the snapshot is build ${snapshot.buildId}`, { export: found.doc.buildId, snapshot: snapshot.buildId });
+    }
+    const run2 = newestRun(bundle);
+    if (!run2) items.push(item2("warn", "EVIDENCE_RUN_MISSING", STAGE6, "no run evidence beside the export, so roving keys stay unchecked (listed in skipped)"));
+    const result = checkEases({ snapshot, expected, actual: channelPrecision(found.doc), ...run2 ? { run: run2 } : {} });
+    (0, import_node_fs43.mkdirSync)(outDir, { recursive: true });
+    const checkFile = import_node_path44.default.join(outDir, "ease-check.json");
+    (0, import_node_fs43.writeFileSync)(checkFile, JSON.stringify({ buildId: snapshot.buildId, export: found.files.map((f) => display(f, ctx.io.cwd)), ...result }, null, 2) + "\n");
+    for (const row of result.failures.slice(0, FAILURE_ROWS)) items.push(failureItem(row));
+    if (result.failures.length > FAILURE_ROWS) items.push(item2("error", "EASE_ROUNDTRIP_FAILED", STAGE6, `and ${result.failures.length - FAILURE_ROWS} more failing row(s); ease-check.json holds them all`, { data: { failures: result.failures.length } }));
+    const counts2 = checkSummary(result);
+    if (result.pass) items.push(item2("info", "EASE_ROUNDTRIP_OK", STAGE6, `every ease round-tripped: ${counts2}`, { data: { tracks: result.tracks, keys: result.keys, compared: result.compared, byTier: result.byTier, skipped: result.skipped.length } }));
+    else if (result.failures.length === 0) items.push(item2("error", "EASE_ROUNDTRIP_FAILED", STAGE6, `nothing was compared: the build holds no keyed track (${counts2})`, { data: { tracks: result.tracks } }));
+    const verdict = result.pass ? "pass" : "FAIL";
+    return { items, payload: result, text: `ease round trip: ${verdict} (${counts2})
+wrote ${display(checkFile, ctx.io.cwd)}`, reportDir: outDir };
+  } catch (err) {
+    if (!(err instanceof VerifyStop)) throw err;
+    items.push(err.item);
+    return { items, payload: null, text: err.message, reportDir: outDir, exitCode: 1 };
+  }
+}
+
+// src/cli/validate.ts
+var import_node_path45 = __toESM(require("node:path"), 1);
 init_ir();
 var AE_VERSION_ABOVE_TARGET = "AE_VERSION_ABOVE_TARGET";
 function isAnimatedLike(v) {
@@ -240692,7 +245955,7 @@ function isAnimatedLike(v) {
 }
 function layerMatchNames(layer2) {
   const names3 = /* @__PURE__ */ new Set();
-  const add = (mn) => {
+  const add3 = (mn) => {
     names3.add(mn.replace(/:\d+$/, ""));
   };
   const stack = [];
@@ -240705,14 +245968,14 @@ function layerMatchNames(layer2) {
     if (ptr.startsWith("/extra")) {
       if (v && typeof v === "object") {
         const mn = v.matchName;
-        if (typeof mn === "string") add(mn);
+        if (typeof mn === "string") add3(mn);
         for (const [k, child] of Object.entries(v)) stack.push({ v: child, ptr: `${ptr}/${escapePointer(k)}` });
       }
       continue;
     }
     if (isAnimatedLike(v)) {
       try {
-        for (const mn of toMatchPath(qualifyPointer(layer2, ptr))) add(mn);
+        for (const mn of toMatchPath(qualifyPointer(layer2, ptr))) add3(mn);
       } catch {
       }
       continue;
@@ -240767,8 +246030,8 @@ function runValidate(ctx) {
   return {
     items,
     payload: items,
-    text: lines.length > 0 ? lines.join("\n") : `${import_node_path41.default.basename(file)}: valid`,
-    reportDir: import_node_path41.default.dirname(file),
+    text: lines.length > 0 ? lines.join("\n") : `${import_node_path45.default.basename(file)}: valid`,
+    reportDir: import_node_path45.default.dirname(file),
     degraded
   };
 }
@@ -240796,10 +246059,11 @@ var REGISTRY = {
   "import png": ready(runImportPng, "available (one footage layer plus the reference plate, through src/svg importSvg)"),
   "fonts doctor": ready(runFontsDoctor, "available (src/fonts doctor)"),
   validate: ready(runValidate),
-  ls: ready(runLs, "available (the CLI listing; motion.ls takes over the selector grammar in Phase 2)"),
-  "motion run": missing2("runScript (src/motion)", "Phase 2"),
-  "motion unbake": missing2("unbake (src/motion)", "Phase 2"),
-  render: ready(runRender, "available (src/lottie project, src/render renderFrames, sheet, gif, mp4 and compare; --tint-substituted is not implemented and says so)"),
+  ls: ready(runLs, "available (src/motion ls: selector paths, contents indexes and keyed tracks)"),
+  "motion run": ready(runMotionRun, "available (src/motion runScript; a .ts script needs Node 22.13, a .js one does not)"),
+  "motion unbake": ready(runMotionUnbake, "available (src/motion unbake)"),
+  "motion verify": ready(runMotionVerify, "available (src/motion checkEases over the export a run of aeb-export.jsx left)"),
+  render: ready(runRender, "available (src/lottie project, src/render renderFrames on skottie-native, canvaskit or the browser, sheet, gif, mp4 and compare; --tint-substituted is not implemented and says so)"),
   preview: ready(runPreview, "available (src/render previewHtml and serve)"),
   verify: ready(runVerify, "available (src/render compare against a Figma PNG or AE evidence frames)"),
   "build ae": ready(runBuildAe, "available (src/build buildAe; --update, --keyed, --single-file and --allow-raw are not supported yet)"),
@@ -240848,7 +246112,7 @@ function normalizeArgv(spec, args) {
   }
   return out2;
 }
-var plain = (md) => md.replace(/`/g, "").replace(/\\\|/g, "|");
+var plain2 = (md) => md.replace(/`/g, "").replace(/\\\|/g, "|");
 function flagLabel(f) {
   const names3 = f.short ? `-${f.short}, --${f.name}` : `--${f.name}`;
   if (f.type === "boolean") return names3;
@@ -240870,9 +246134,9 @@ function commandHelp(spec) {
     const extra = f.note ? ` ${f.note.replace(/^\((.*)\)$/, "[$1]")}` : "";
     const pad4 = label2.length >= width ? `
 ${" ".repeat(width + 2)}` : " ".repeat(width - label2.length);
-    lines.push(`  ${label2}${pad4}${f.help}${plain(extra)}`);
+    lines.push(`  ${label2}${pad4}${f.help}${plain2(extra)}`);
   });
-  lines.push("", `writes: ${plain(spec.writes)}`, `--json: ${plain(spec.json)}`, `status: ${reg ? reg.available() || reg.status.startsWith("not implemented") ? reg.status : `not in this build yet: ${reg.status}` : "unregistered"}`);
+  lines.push("", `writes: ${plain2(spec.writes)}`, `--json: ${plain2(spec.json)}`, `status: ${reg ? reg.available() || reg.status.startsWith("not implemented") ? reg.status : `not in this build yet: ${reg.status}` : "unregistered"}`);
   return lines.join("\n") + "\n";
 }
 function globalHelp() {
@@ -240961,7 +246225,7 @@ async function main(argv, ioIn) {
   let values;
   let positionals;
   try {
-    const parsed = (0, import_node_util2.parseArgs)({ args: normalizeArgv(spec, rest), options: parseOptions(spec), allowPositionals: true, strict: true });
+    const parsed = (0, import_node_util3.parseArgs)({ args: normalizeArgv(spec, rest), options: parseOptions(spec), allowPositionals: true, strict: true });
     values = parsed.values;
     positionals = parsed.positionals;
   } catch (err) {
@@ -240987,8 +246251,8 @@ async function main(argv, ioIn) {
   let reportShown = null;
   if (result.reportDir !== null) {
     try {
-      const written = writeReport(result.reportDir, spec.stage, result.items);
-      reportShown = display(written.md, io.cwd);
+      const written2 = writeReport(result.reportDir, spec.stage, result.items);
+      reportShown = display(written2.md, io.cwd);
     } catch (err) {
       io.stderr(`aeb ${name}: could not write report.json beside the output: ${err.message}
 `);

@@ -7,7 +7,8 @@
 // warning), lint the compiled document, check the calibration the document needs on the target (conservative-mode skips
 // are reported, and refused under --strict-probes), predict substituted fonts and unreachable comps, apply the
 // expression policy of section 15 to the build copy only (Snapshot.doc keeps every expression), read, hash and size the
-// image assets (one bundle file per content hash), toBuildDoc, generate one .ffx per distinct stop list and paint kind,
+// image assets (one bundle file per content hash), toBuildDoc, refuse a value outside AE's range and a keyed track the run
+// could not write as it stands (keyIssues), generate one .ffx per distinct stop list and paint kind,
 // chunk, write the manifest literal, the exporter config and the entry, copy the runtime from runtime/dist (refused with
 // RUNTIME_MISSING when a file is absent), gate every .jsx and the entry's resolved include concatenation (nothing is
 // written when one fails), write the folder, then the snapshot and expected.export.json under .aeb/builds/<buildId>/.
@@ -18,18 +19,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'acorn';
 import { ulid } from 'ulid';
-import type { AeirProject, BuildDoc, BuildResult, GradientStops, Layer, PlanOptions, ReportItem, Snapshot } from '../ir/types.ts';
+import type { AeirProject, BuildDoc, BuildResult, GradientStops, PlanOptions, ReportItem, Snapshot } from '../ir/types.ts';
 import { lint, validate } from '../ir/index.ts';
-import { compileAe, type TrackInfo } from '../shared/index.ts';
-import { lookup } from '../ae/matchnames.ts';
-import { qualifyPointer, toMatchPath } from '../ae/typed-map.ts';
+import { compileAe } from '../shared/index.ts';
+import { walkTracks } from '../shared/compile.ts';
+import { trackInfoOf } from '../ae/track-info.ts';
 import { buildRates, get as calibrationGet, targets as calibrationTargets, targetKey } from '../calibration.ts';
 import { astGate, resolveIncludes, type GateResult } from './ast-gate.ts';
-import { toBuildDoc } from './build-doc.ts';
+import { figmaSource, toBuildDoc } from './build-doc.ts';
 import { chunk, DEFAULT_CHUNK_BYTES, DEFAULT_LINE_CHARS } from './chunk.ts';
 import { lineSeparatorCount } from './escape.ts';
 import { BuildError } from './errors.ts';
-import { expectedExport, valueRangeIssues, fingerprints } from './expected.ts';
+import { expectedExport, keyIssues, valueRangeIssues, fingerprints } from './expected.ts';
 import { findPlaceholders, genFfx } from './ffx.ts';
 import { calibrationCheck, compReport, fontReport, imageSize, planAtBuild, type Planner } from './features.ts';
 import {
@@ -210,38 +211,6 @@ export function expressionForeignGlobals(program: unknown): string[] {
   return [...new Set(used.filter((u) => !declared.has(u) && !AE_EXPRESSION_GLOBALS.has(u)))].sort();
 }
 
-// TrackInfo for compileAe from the matchnames row behind a pointer (typed-map), so the build never relies on a second
-// table; undefined falls back to shared's built-in kinds.
-function kindOf(pointer: string, layer: Layer): TrackInfo | undefined {
-  try {
-    const mp = toMatchPath(qualifyPointer(layer as never, pointer));
-    const row = lookup((mp[mp.length - 1] as string).replace(/:\d+$/, ''));
-    switch (row?.type) {
-      case 'OneD':
-        return { kind: 'oneD', arity: 1 };
-      case 'TwoD':
-        return { kind: 'multiD', arity: 2 };
-      case 'ThreeD':
-        return { kind: 'multiD', arity: 3 };
-      case 'TwoDSpatial':
-        return { kind: 'spatial', arity: 1, tanDims: 2 };
-      case 'ThreeDSpatial':
-        return { kind: 'spatial', arity: 1, tanDims: 3 };
-      case 'Color':
-        return { kind: 'color', arity: 1 };
-      case 'Shape':
-        return { kind: 'shape', arity: 1 };
-      case undefined:
-      case null:
-        return undefined;
-      default:
-        return { kind: 'hold', arity: 0 };
-    }
-  } catch {
-    return undefined;
-  }
-}
-
 function item(level: ReportItem['level'], code: string, message: string, at?: string, extra: Partial<ReportItem> = {}): ReportItem {
   const r: ReportItem = { level, code, stage: STAGE, message, ...extra };
   if (at !== undefined) r.at = at;
@@ -349,7 +318,7 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   // ---- an import that never reached its plan (10.18 refusal, applyPlan threw): the stage-build planner only re-checks
   // CT, so clip precomps, bg layers and the layer budget would silently be skipped
   const planFailed = doc.report.some((r) => r.code === 'PLAN_FAILED' && r.level === 'error');
-  const unplannedFigma = doc.meta.source.kind === 'figma' && doc.plan.length === 0 && doc.comps.some((c) => c.layers.some((l) => l.role === 'group' && l.origin?.figma !== undefined));
+  const unplannedFigma = figmaSource(doc.meta.source) !== null && doc.plan.length === 0 && doc.comps.some((c) => c.layers.some((l) => l.role === 'group' && l.origin?.figma !== undefined));
   if ((planFailed || unplannedFigma) && !opts.force) {
     throw new BuildError('BUILD_UNPLANNED', `the document ${planFailed ? 'carries PLAN_FAILED from its import' : 'is a Figma import whose containers were never planned (doc.plan is empty)'}: re-import it (aeb import figma; past the layer budget, aeb import figma --force) or split the frame into smaller imports. aeb build ae has no --force: only an API caller (BuildOptions.force) builds an unplanned document as it is`);
   }
@@ -364,12 +333,13 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   }
 
   // ---- compile, plan, compile
-  let work = compileAe(doc, { kindOf: (pointer, layer) => kindOf(pointer, layer) });
+  const compileOpts = { kindOf: trackInfoOf };
+  let work = compileAe(doc, compileOpts);
   const planner = opts.planner === null ? null : (opts.planner ?? loadPlanner());
   if (planner) {
     const planned = planAtBuild(work, planner, { force: opts.force ?? false, ...(opts.components ? { components: opts.components } : {}) });
     report.push(...planned.report);
-    if (planned.applied.length) work = compileAe(planned.doc, { kindOf: (pointer, layer) => kindOf(pointer, layer) });
+    if (planned.applied.length) work = compileAe(planned.doc, compileOpts);
   } else {
     report.push(item('warn', 'PLAN_SKIPPED', 'src/plan is not available, so planIsolation (stage build) did not run: CT and isolation are not re-checked and the document is emitted as imported'));
   }
@@ -447,6 +417,11 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   const outOfRange = valueRangeIssues(build, { os, aeTarget });
   if (outOfRange.length && !opts.force) throw new BuildError('IR_VALUE_RANGE', `${outOfRange.length} value(s) lie outside the range After Effects accepts (first: ${outOfRange[0]?.message}); fix the document or its importer`, outOfRange);
   report.push(...outOfRange);
+  // a track the run could not write as the IR holds it fails here, never as a property that silently stays static in AE
+  const keyProblems = keyIssues(build, { os, aeTarget });
+  const keyProblem = keyProblems[0];
+  if (keyProblem && !opts.force) throw new BuildError(keyProblem.code, `${keyProblems.length} keyed track(s) cannot be written (first: ${keyProblem.message}); fix the document or its motion script`, keyProblems);
+  report.push(...keyProblems);
   const files: OutFile[] = [];
   // regenerate each listed preset from the BuildDoc's own paints (the sha already identifies stops and kind)
   for (const p of build.presets) {
@@ -458,9 +433,18 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
     files.push({ rel: p.file, data: buf });
   }
   const chunks = chunk(build, { name, chunkBytes, lineChars });
+  // the ES3 gate's hard file limit: a chunk past it can only be a single layer (or the header), since chunk() keeps a layer
+  // and so its key sets whole, and it is refused here by name rather than as a parse failure of the gate
+  const gateBytes = Math.max(1024 * 1024, chunkBytes);
   for (const c of chunks) {
     if (c.text.length > chunkBytes) {
       const why = c === chunks[0] ? 'the chunk 00 header (meta, folders, footage, fonts, assets, presets) alone exceeds the budget' : 'one layer (or one path definition) alone exceeds the budget';
+      if (c.text.length > gateBytes) {
+        const big = c === chunks[0] ? null : heaviestLayer(build);
+        const hint = big ? `layer "${big.name}" holds about ${big.keys} keys: bake every second frame (bake({ every: 2, smooth: true })), shorten the track, or split the animation across layers` : 'fewer footage items or fonts in one build';
+        const message = `${c.file} is ${c.text.length} bytes, above the ${gateBytes} the ES3 gate takes: ${why}; ${hint}`;
+        throw new BuildError('CHUNK_OVERSIZE', message, [item('error', 'CHUNK_OVERSIZE', message, c.file)]);
+      }
       report.push(item('warn', 'CHUNK_OVERSIZE', `${c.file} is ${c.text.length} bytes, above runtime.chunkBytes ${chunkBytes}: ${why}`, c.file));
     }
     files.push({ rel: c.file, data: c.text, ascii: true });
@@ -653,6 +637,23 @@ function portable(p: string): string {
   const rel = path.relative(process.cwd(), p);
   if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) return rel.split(path.sep).join('/');
   return p.split(path.sep).slice(-3).join('/');
+}
+
+/** The layer with the largest payload, for a refusal that has to name one: only reached on the failure path. */
+function heaviestLayer(build: BuildDoc): { name: string; keys: number } | null {
+  let best: { name: string; keys: number; bytes: number } | null = null;
+  for (const comp of build.comps) {
+    for (const layer of comp.layers) {
+      const bytes = JSON.stringify(layer).length;
+      if (best && bytes <= best.bytes) continue;
+      let keys = 0;
+      walkTracks(layer, (track) => {
+        keys += track.keys.length;
+      });
+      best = { name: layer.name, keys, bytes };
+    }
+  }
+  return best;
 }
 
 function findPaint(build: BuildDoc, sha: string): { stops: GradientStops } | null {

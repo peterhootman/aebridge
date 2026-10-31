@@ -6,10 +6,12 @@ export { renderFrames, collectFrames, renderManifest, sampleFrames } from './fra
 export { pickBackend, backendAvailability, builtinFidelity } from './backend.ts';
 export type { BackendAvailability } from './backend.ts';
 export { compare, compareReport, scaleRect, maxWindowCount, leafGeometry, textVerdict, GEOMETRY_GATES, TEXT_GATES, PIXELMATCH_VERSION, ODIFF_VERSION } from './compare.ts';
-export { fitBoxText, TEXT_FIT_MAX, TEXT_FIT_STEP } from './text-fit.ts';
-export { sheet, frameLabel } from './sheet.ts';
+export { fitBoxText, lottieWebLines, TEXT_FIT_MAX, TEXT_FIT_STEP } from './text-fit.ts';
+export { sheet, frameLabel, fpsLabel } from './sheet.ts';
 export { gif } from './gif.ts';
-export { mp4, findFfmpeg } from './mp4.ts';
+export { mp4, findFfmpeg, holds } from './mp4.ts';
+export { activeAt, documentAt, growRect, leafAtFrame, movesAt, nestedFrame, textAtFrame } from './motion-rects.ts';
+export type { TextAtFrame } from './motion-rects.ts';
 export { previewHtml, layerTree, escapeHtml } from './preview.ts';
 export { serve, resolveUnder } from './serve.ts';
 export type { Served } from './serve.ts';
@@ -19,7 +21,9 @@ export { RenderError, CompareError, errorItem } from './errors.ts';
 export { decodePng, encodePng, compositeOver, boxResample } from './pixels.ts';
 export type { Bitmap } from './pixels.ts';
 export { scriptJson, scriptSource, dataUrl } from './assets.ts';
-export { CANVASKIT_ENGINE } from './backends/canvaskit.ts';
+export { CANVASKIT_ENGINE, canvasKitDocument } from './backends/canvaskit.ts';
+export { openBrowser } from './backends/browser.ts';
+export type { BrowserSession } from './backends/browser.ts';
 export type {
   BackendName, BackendPref, LottieDoc, LottieLayer, LottieAsset, LottieFontFace, RenderOptions, RenderedFrame, RenderStream,
   FidelityFn, RenderManifest, CompareOptions, SheetFrame, SheetOptions, SheetResult, GifOptions, Mp4Options, Mp4Result, PreviewOptions,

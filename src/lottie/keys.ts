@@ -2,23 +2,39 @@
 //
 // IR keys carry Lottie-convention cubic handles (section 3.2): key k's easeOut and key k+1's easeIn are the out and in
 // handles of segment k, which Lottie stores on key k as `o` and `i`. Spatial tangents follow the same split: IR key k's `to`
-// and key k+1's `ti` are Lottie key k's `to` and `ti`. Times are composition frames on both sides. The writer emits the
-// Bodymovin 5.12.2 form (modern keys with a bare `{t, s}` tail, scalars wrapped in one-element `s` arrays, handles and
-// times rounded by round3); the reader follows lottie-web (a property is keyed when `k[0]` is an object with `t`, legacy
-// `e` end values fill a missing `s`, a missing handle index falls back to [0]).
+// and key k+1's `ti` are Lottie key k's `to` and `ti`. Times are composition frames on both sides, also on a layer with a
+// non-zero `st` (measured on CanvasKit, @napi-rs/canvas and lottie-web, 2026-10-31: a key at t lands on comp frame t whatever
+// `st` says). The writer emits the Bodymovin 5.12.2 form (modern keys with a bare `{t, s}` tail, scalars wrapped in
+// one-element `s` arrays) with times, handles and tangents at 6 decimals: Bodymovin's 3 decimals move a value by up to
+// 0.05 % of the segment's delta, which is 0.2 px on a 400 px move and fails the 1e-3 ease check of section 13. The reader
+// follows lottie-web (a property is keyed when `k[0]` is an object with `t`, legacy `e` end values fill a missing `s`, a
+// missing handle index falls back to [0]).
+//
+// Three rules the writer keeps, each measured on the three backends on 2026-10-31:
+//   - A track with one key is written static: lottie-web reads keyframes[1] unguarded and the whole animation stops
+//     drawing, and one key in After Effects is that value everywhere.
+//   - `o` and `i` are both scalars or both per-dimension: lottie-web tests `o.x` alone, so a mixed pair evaluates to NaN.
+//   - Skottie reads element [0] of a handle array for every dimension, so a segment whose dimensions really ease
+//     differently cannot be one Lottie key on two of the three backends. It is sampled to linear keys on every frame, which
+//     all three draw alike at whole frames (onSampled reports it). A dimension that does not move has no ease of its own.
 import type { AeKeyData, Animated, BezierPath, Handle, Keyframe, ReportItem } from '../ir/types.ts';
-import { aeToHandles, round3 } from '../shared/index.ts';
+import { aeToHandles } from '../shared/index.ts';
 import type { EaseKind } from '../shared/index.ts';
+import { bezierEasing } from '../shared/cubic.ts';
+import { handleAt } from '../shared/ease.ts';
 import type { LottieKeyframe, LottieProp, LottieShapePath } from './types.ts';
 
 const DEFAULT_OUT: Handle = { x: 1 / 6, y: 1 / 6 };
 const DEFAULT_IN: Handle = { x: 5 / 6, y: 5 / 6 };
+const SAME_HANDLE = 1e-9;
 
 export interface WriteOptions {
   kind: EaseKind;      // the ease family of the track (spatial and shape keys get scalar handles)
   fps: number;         // the comp's frame rate, for deriving handles from an ae block
   expressions: boolean;
   spatialDims?: 2 | 3; // length of to/ti on spatial tracks (3 on layer Position and Anchor, as Bodymovin writes them)
+  /** Told when a segment whose dimensions ease differently was sampled to one linear key per frame. */
+  onSampled?: (from: number, to: number) => void;
 }
 
 export function isKeyed<T>(a: Animated<T>): a is Extract<Animated<T>, { keys: Keyframe<T>[] }> {
@@ -35,12 +51,18 @@ export function firstValue<T>(a: Animated<T>): T {
   return a.k;
 }
 
-function roundAny(v: number | number[]): number | number[] {
-  return Array.isArray(v) ? round3(v) : round3(v);
+/** 6 decimals, the precision of everything the writer rounds (the header says why not Bodymovin's 3). */
+export function round6(n: number): number {
+  const r = Math.round(n * 1e6) / 1e6;
+  return Object.is(r, -0) ? 0 : r;
+}
+
+function round6All(n: number[]): number[] {
+  return n.map(round6);
 }
 
 function roundHandle(h: Handle): { x: number | number[]; y: number | number[] } {
-  return { x: roundAny(h.x), y: roundAny(h.y) };
+  return { x: Array.isArray(h.x) ? round6All(h.x) : round6(h.x), y: Array.isArray(h.y) ? round6All(h.y) : round6(h.y) };
 }
 
 function scalarHandle(h: Handle): Handle {
@@ -53,22 +75,30 @@ function holdOut(key: Keyframe<unknown>): boolean {
   return key.hold === true || key.ae?.interpOut === 'HOLD';
 }
 
-/** The out and in handles of segment k: stored handles first, else the exact ae block, else the diagonal defaults. */
+/** A key's spatial tangents: the stored ones, else the ae block's (an export read back holds only those). */
+function tangentOut(key: Keyframe<unknown>): number[] | undefined {
+  return key.to ?? key.ae?.tanOut;
+}
+function tangentIn(key: Keyframe<unknown>): number[] | undefined {
+  return key.ti ?? key.ae?.tanIn;
+}
+
+/** The out and in handles of segment k, each side on its own: the stored handle, else the exact ae block, else the diagonal default. */
 export function segmentHandles(keys: Keyframe<unknown>[], k: number, opts: { kind: EaseKind; fps: number }): { o: Handle; i: Handle } {
   const a = keys[k] as Keyframe<unknown>;
   const b = keys[k + 1] as Keyframe<unknown>;
   let o = a.easeOut;
   let i = b.easeIn;
-  if (!o && !i && a.ae && b.ae) {
+  if ((!o || !i) && a.ae && b.ae) {
     const aeA: AeKeyData = a.ae;
     const aeB: AeKeyData = b.ae;
     const h = aeToHandles({
       from: a.v, to: b.v, dur: (b.t - a.t) / (opts.fps > 0 ? opts.fps : 30), kind: opts.kind,
       interpOut: aeA.interpOut, interpIn: aeB.interpIn, easeOut: aeA.easeOut, easeIn: aeB.easeIn,
-      tanOut: a.to, tanIn: b.ti,
+      tanOut: tangentOut(a), tanIn: tangentIn(b),
     });
-    o = h.out;
-    i = h.in;
+    o = o ?? h.out;
+    i = i ?? h.in;
   }
   o = o ?? DEFAULT_OUT;
   i = i ?? DEFAULT_IN;
@@ -77,6 +107,55 @@ export function segmentHandles(keys: Keyframe<unknown>[], k: number, opts: { kin
     i = scalarHandle(i);
   }
   return { o, i };
+}
+
+/** Dimensions of a segment that move, as numbers; a scalar value is one dimension. */
+function movingDims(from: unknown, to: unknown): number[] {
+  const a = Array.isArray(from) ? (from as number[]) : [from as number];
+  const b = Array.isArray(to) ? (to as number[]) : [to as number];
+  const out: number[] = [];
+  for (let d = 0; d < a.length; d++) if (Math.abs((b[d] ?? (a[d] as number)) - (a[d] as number)) > 1e-9) out.push(d);
+  return out;
+}
+
+/**
+ * One scalar pair for a segment, or null when its moving dimensions ease differently. A per-dimension handle may be longer
+ * or shorter than the value (lottie-web falls back to [0]; AE's Scale has 3 eases on 2 IR dimensions).
+ */
+function commonHandles(o: Handle, i: Handle, from: unknown, to: unknown): { o: Handle; i: Handle } | null {
+  if (!Array.isArray(o.x) && !Array.isArray(o.y) && !Array.isArray(i.x) && !Array.isArray(i.y)) return { o, i };
+  const moving = movingDims(from, to);
+  const dims = moving.length ? moving : [0];
+  const first = dims[0] as number;
+  const po = handleAt(o, first);
+  const pi = handleAt(i, first);
+  for (const d of dims) {
+    const qo = handleAt(o, d);
+    const qi = handleAt(i, d);
+    if (Math.abs(qo.x - po.x) > SAME_HANDLE || Math.abs(qo.y - po.y) > SAME_HANDLE || Math.abs(qi.x - pi.x) > SAME_HANDLE || Math.abs(qi.y - pi.y) > SAME_HANDLE) return null;
+  }
+  return { o: { x: po.x, y: po.y }, i: { x: pi.x, y: pi.y } };
+}
+
+/** The values of a per-dimension segment at the whole frames strictly inside it. */
+function sampledFrames(a: Keyframe<unknown>, b: Keyframe<unknown>, o: Handle, i: Handle): { t: number; v: unknown }[] {
+  const from = a.v as number[];
+  const to = b.v as number[];
+  const out: { t: number; v: unknown }[] = [];
+  for (let f = Math.floor(a.t) + 1; f < b.t; f++) {
+    const u = (f - a.t) / (b.t - a.t);
+    out.push({
+      t: f,
+      v: from.map((x, d) => {
+        const end = to[d] ?? x;
+        if (end === x) return x;
+        const po = handleAt(o, d);
+        const pi = handleAt(i, d);
+        return x + (end - x) * bezierEasing(po.x, po.y, pi.x, pi.y, u);
+      }),
+    });
+  }
+  return out;
 }
 
 function pad(v: number[] | undefined, dims: number): number[] {
@@ -102,28 +181,39 @@ export function toLottieProp<T>(
   let prop: LottieProp;
   if (!isKeyed(a)) {
     prop = { a: 0, k: encode(a.k) };
+  } else if (a.keys.length === 1) {
+    prop = { a: 0, k: encode((a.keys[0] as Keyframe<T>).v) };
   } else {
     const keys = a.keys as Keyframe<unknown>[];
     const out: LottieKeyframe[] = [];
     for (let k = 0; k < keys.length; k++) {
       const key = keys[k] as Keyframe<unknown>;
-      const lk: LottieKeyframe = { t: round3(key.t), s: keyEnc(key.v as T) };
-      if (k < keys.length - 1) {
-        if (holdOut(key)) {
-          lk.h = 1;
-        } else {
-          const { o, i } = segmentHandles(keys, k, opts);
-          lk.o = roundHandle(o);
-          lk.i = roundHandle(i);
-          if (opts.kind === 'spatial') {
-            const dims = opts.spatialDims ?? 2;
-            const next = keys[k + 1] as Keyframe<unknown>;
-            lk.to = round3(pad(key.to, dims));
-            lk.ti = round3(pad(next.ti, dims));
-          }
-        }
-      }
+      const lk: LottieKeyframe = { t: round6(key.t), s: keyEnc(key.v as T) };
       out.push(lk);
+      if (k === keys.length - 1) break;
+      if (holdOut(key)) {
+        lk.h = 1;
+        continue;
+      }
+      const { o, i } = segmentHandles(keys, k, opts);
+      const next = keys[k + 1] as Keyframe<unknown>;
+      const common = commonHandles(o, i, key.v, next.v);
+      if (!common) {
+        // the dimensions ease differently: linear keys on every frame, the same on all three backends
+        const inside = sampledFrames(key, next, o, i);
+        lk.o = roundHandle(DEFAULT_OUT);
+        lk.i = roundHandle(DEFAULT_IN);
+        for (const f of inside) out.push({ t: f.t, s: keyEnc(f.v as T), o: roundHandle(DEFAULT_OUT), i: roundHandle(DEFAULT_IN) });
+        opts.onSampled?.(key.t, next.t);
+        continue;
+      }
+      lk.o = roundHandle(common.o);
+      lk.i = roundHandle(common.i);
+      if (opts.kind === 'spatial') {
+        const dims = opts.spatialDims ?? 2;
+        lk.to = round6All(pad(tangentOut(key), dims));
+        lk.ti = round6All(pad(tangentIn(next), dims));
+      }
     }
     prop = { a: 1, k: out };
   }

@@ -1,0 +1,3715 @@
+{
+  "aeir": 1,
+  "id": "cl:0YA055BNVVPTD0YNN9ESB4YAJW",
+  "meta": {
+    "name": "home",
+    "generator": "aebridge/0.1.0 figma import",
+    "created": "2026-10-30T00:00:00.000Z",
+    "pixelScale": 1,
+    "source": {
+      "kind": "figma",
+      "fileKey": "MOTIONEXAMPLE",
+      "version": "1",
+      "nodeIds": [
+        "12:1"
+      ],
+      "access": "mcp",
+      "transformSpace": "parent",
+      "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-1"
+    }
+  },
+  "folders": [
+    {
+      "id": "folder:12:1",
+      "name": "Home"
+    },
+    {
+      "id": "folder:12:1/Precomps",
+      "name": "Precomps",
+      "parent": "folder:12:1"
+    },
+    {
+      "id": "folder:12:1/Footage",
+      "name": "Footage",
+      "parent": "folder:12:1"
+    },
+    {
+      "id": "folder:12:1/Solids",
+      "name": "Solids",
+      "parent": "folder:12:1"
+    },
+    {
+      "id": "folder:12:1/Reference",
+      "name": "Reference",
+      "parent": "folder:12:1"
+    },
+    {
+      "id": "cl:0WBEG8XNJ7YTRCJ300E0SPDMBH",
+      "name": "Precomps",
+      "parent": "folder:12:1"
+    }
+  ],
+  "footage": [],
+  "comps": [
+    {
+      "id": "fig:12:1",
+      "name": "Home",
+      "folder": "folder:12:1",
+      "width": 400,
+      "height": 800,
+      "fps": 30,
+      "durationFrames": 90,
+      "bgColor": [
+        0.96,
+        0.96,
+        0.97
+      ],
+      "workArea": [
+        0,
+        90
+      ],
+      "hideShyLayers": true,
+      "layers": [
+        {
+          "id": "fig:12:21",
+          "name": "Close",
+          "role": "content",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 16,
+            "shy": true,
+            "guide": false,
+            "locked": false,
+            "enabled": false
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                12,
+                12
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                28,
+                32
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:12:21#group",
+              "name": "Close",
+              "enabled": true,
+              "items": [
+                {
+                  "kind": "path",
+                  "id": "fig:12:21#path0",
+                  "name": "Path 1",
+                  "enabled": true,
+                  "path": {
+                    "k": {
+                      "closed": true,
+                      "v": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          12,
+                          9.5
+                        ],
+                        [
+                          24,
+                          0
+                        ],
+                        [
+                          14.5,
+                          12
+                        ],
+                        [
+                          24,
+                          24
+                        ],
+                        [
+                          12,
+                          14.5
+                        ],
+                        [
+                          0,
+                          24
+                        ],
+                        [
+                          9.5,
+                          12
+                        ]
+                      ],
+                      "i": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ]
+                      ],
+                      "o": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ]
+                      ]
+                    }
+                  },
+                  "direction": 1
+                },
+                {
+                  "id": "fig:12:21#fill0",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "kind": "fill",
+                  "color": {
+                    "k": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "opacity": {
+                    "k": 100
+                  },
+                  "fillRule": 1
+                }
+              ],
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              }
+            }
+          ],
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:21",
+              "version": "1",
+              "type": "VECTOR",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-21",
+              "absoluteBoundingBox": {
+                "x": 16,
+                "y": 20,
+                "width": 24,
+                "height": 24
+              },
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "visible": false
+            }
+          }
+        },
+        {
+          "id": "fig:12:20",
+          "name": "Menu",
+          "role": "content",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 8,
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                12,
+                9
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                28,
+                32
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:12:20#group",
+              "name": "Menu",
+              "enabled": true,
+              "items": [
+                {
+                  "kind": "path",
+                  "id": "fig:12:20#path0",
+                  "name": "Path 1",
+                  "enabled": true,
+                  "path": {
+                    "k": {
+                      "closed": true,
+                      "v": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          24,
+                          0
+                        ],
+                        [
+                          24,
+                          2
+                        ],
+                        [
+                          0,
+                          2
+                        ],
+                        [
+                          0,
+                          8
+                        ],
+                        [
+                          24,
+                          8
+                        ],
+                        [
+                          24,
+                          10
+                        ],
+                        [
+                          0,
+                          10
+                        ],
+                        [
+                          0,
+                          16
+                        ],
+                        [
+                          24,
+                          16
+                        ],
+                        [
+                          24,
+                          18
+                        ],
+                        [
+                          0,
+                          18
+                        ]
+                      ],
+                      "i": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ]
+                      ],
+                      "o": [
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0
+                        ]
+                      ]
+                    }
+                  },
+                  "direction": 1
+                },
+                {
+                  "id": "fig:12:20#fill0",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "kind": "fill",
+                  "color": {
+                    "k": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "opacity": {
+                    "k": 100
+                  },
+                  "fillRule": 1
+                }
+              ],
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              }
+            }
+          ],
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:20",
+              "version": "1",
+              "type": "VECTOR",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-20",
+              "absoluteBoundingBox": {
+                "x": 16,
+                "y": 23,
+                "width": 24,
+                "height": 18
+              },
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "visible": true
+            }
+          }
+        },
+        {
+          "id": "fig:12:10",
+          "name": "▽ Header",
+          "role": "group",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 5,
+            "shy": true,
+            "guide": true,
+            "locked": false,
+            "enabled": false
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                200,
+                32
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                200,
+                32
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:10",
+              "version": "1",
+              "type": "GROUP",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-10",
+              "absoluteBoundingBox": {
+                "x": 0,
+                "y": 0,
+                "width": 400,
+                "height": 64
+              },
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "visible": true
+            }
+          },
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:12:10#guide",
+              "name": "Guide",
+              "enabled": true,
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              },
+              "items": [
+                {
+                  "kind": "rect",
+                  "id": "fig:12:10#guide-rect",
+                  "name": "Rectangle Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      400,
+                      64
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      200,
+                      32
+                    ]
+                  },
+                  "roundness": {
+                    "k": 0
+                  },
+                  "direction": 1
+                },
+                {
+                  "kind": "fill",
+                  "id": "fig:12:10#guide-fill",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "color": {
+                    "k": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "opacity": {
+                    "k": 0
+                  },
+                  "fillRule": 1
+                }
+              ]
+            }
+          ],
+          "figmaName": "Header"
+        },
+        {
+          "id": "fig:12:12",
+          "name": "Header title",
+          "role": "content",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 2,
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                0,
+                0
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                56,
+                39
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "kind": "text",
+          "doc": {
+            "k": {
+              "text": "Home",
+              "font": "font:inter-bold",
+              "size": 20,
+              "tracking": 0,
+              "leading": 24,
+              "justification": 0,
+              "runs": [],
+              "fill": [
+                1,
+                1,
+                1
+              ]
+            }
+          },
+          "animators": [],
+          "place": {
+            "target": {
+              "baseline": [
+                56,
+                39
+              ]
+            },
+            "predicted": {
+              "firstBaselineFromTop": 19,
+              "lineCount": 1,
+              "aeFirstBaselineFromTop": 14.38,
+              "lineHeightPx": 24,
+              "contentHeight": 24,
+              "boxSafetyPx": 0
+            },
+            "hardWrapped": false
+          },
+          "pivot": "firstBaseline",
+          "parent": "fig:12:10",
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:12",
+              "version": "1",
+              "type": "TEXT",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-12",
+              "absoluteBoundingBox": {
+                "x": 56,
+                "y": 20,
+                "width": 120,
+                "height": 24.200000000000003
+              },
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "visible": true,
+              "size": {
+                "x": 120,
+                "y": 24.2
+              }
+            }
+          }
+        },
+        {
+          "id": "fig:12:11",
+          "name": "Header bar",
+          "role": "content",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 8,
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                200,
+                32
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                200,
+                32
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:12:11#group",
+              "name": "Header bar",
+              "enabled": true,
+              "items": [
+                {
+                  "kind": "rect",
+                  "id": "fig:12:11#rect",
+                  "name": "Rectangle Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      400,
+                      64
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      200,
+                      32
+                    ]
+                  },
+                  "roundness": {
+                    "k": 0
+                  },
+                  "direction": 1,
+                  "cornerRadii": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                {
+                  "id": "fig:12:11#fill0",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "kind": "fill",
+                  "color": {
+                    "k": [
+                      0.13,
+                      0.16,
+                      0.24
+                    ]
+                  },
+                  "opacity": {
+                    "k": 100
+                  },
+                  "fillRule": 1
+                }
+              ],
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              }
+            }
+          ],
+          "parent": "fig:12:10",
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:11",
+              "version": "1",
+              "type": "RECTANGLE",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-11",
+              "absoluteBoundingBox": {
+                "x": 0,
+                "y": 0,
+                "width": 400,
+                "height": 64
+              },
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "visible": true
+            }
+          }
+        },
+        {
+          "id": "fig:12:40",
+          "name": "Fab",
+          "role": "content",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 8,
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                28,
+                28
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                348,
+                748
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:12:40#group",
+              "name": "Fab",
+              "enabled": true,
+              "items": [
+                {
+                  "kind": "ellipse",
+                  "id": "fig:12:40#ellipse",
+                  "name": "Ellipse Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      56,
+                      56
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      28,
+                      28
+                    ]
+                  },
+                  "direction": 1
+                },
+                {
+                  "id": "fig:12:40#fill0",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "kind": "fill",
+                  "color": {
+                    "k": [
+                      0.18,
+                      0.36,
+                      1
+                    ]
+                  },
+                  "opacity": {
+                    "k": 100
+                  },
+                  "fillRule": 1
+                }
+              ],
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              }
+            }
+          ],
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:40",
+              "version": "1",
+              "type": "ELLIPSE",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-40",
+              "absoluteBoundingBox": {
+                "x": 320,
+                "y": 720,
+                "width": 56,
+                "height": 56
+              },
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "visible": true
+            }
+          }
+        },
+        {
+          "id": "fig:12:60",
+          "name": "Spinner",
+          "role": "group",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 15,
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true,
+            "collapse": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                20,
+                20
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                200,
+                720
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:60",
+              "version": "1",
+              "type": "INSTANCE",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-60",
+              "componentId": "12:61",
+              "absoluteBoundingBox": {
+                "x": 180,
+                "y": 700,
+                "width": 40,
+                "height": 40
+              },
+              "clipsContent": false,
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "visible": true
+            }
+          },
+          "kind": "precomp",
+          "comp": "cl:3WF9VVD6HRS921BD65Z4PDSZGS"
+        },
+        {
+          "id": "fig:12:30",
+          "name": "▽ Card",
+          "role": "group",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 5,
+            "shy": true,
+            "guide": true,
+            "locked": false,
+            "enabled": false
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                180,
+                144
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                200,
+                424
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:30",
+              "version": "1",
+              "type": "FRAME",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-30",
+              "absoluteBoundingBox": {
+                "x": 20,
+                "y": 280,
+                "width": 360,
+                "height": 288
+              },
+              "clipsContent": false,
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "visible": true
+            }
+          },
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:12:30#guide",
+              "name": "Guide",
+              "enabled": true,
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              },
+              "items": [
+                {
+                  "kind": "rect",
+                  "id": "fig:12:30#guide-rect",
+                  "name": "Rectangle Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      360,
+                      288
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      180,
+                      144
+                    ]
+                  },
+                  "roundness": {
+                    "k": 0
+                  },
+                  "direction": 1
+                },
+                {
+                  "kind": "fill",
+                  "id": "fig:12:30#guide-fill",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "color": {
+                    "k": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "opacity": {
+                    "k": 0
+                  },
+                  "fillRule": 1
+                }
+              ]
+            }
+          ],
+          "figmaName": "Card"
+        },
+        {
+          "id": "cl:6BY85NJNKC9S52THEZJHDYFFJ9",
+          "name": "» Card stroke",
+          "role": "framestroke",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 6,
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                180,
+                144
+              ]
+            },
+            "position": {
+              "k": [
+                180,
+                144
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [
+            {
+              "id": "cl:6BY85NJNKC9S52THEZJHDYFFJ9#clip-1",
+              "name": "Fill clip 1",
+              "mode": "ADD",
+              "inverted": false,
+              "path": {
+                "k": {
+                  "closed": true,
+                  "v": [
+                    [
+                      360,
+                      0
+                    ],
+                    [
+                      360,
+                      288
+                    ],
+                    [
+                      0,
+                      288
+                    ],
+                    [
+                      0,
+                      0
+                    ]
+                  ],
+                  "i": [
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      0
+                    ]
+                  ],
+                  "o": [
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      0
+                    ]
+                  ]
+                }
+              },
+              "opacity": {
+                "k": 100
+              },
+              "feather": {
+                "k": [
+                  0,
+                  0
+                ]
+              },
+              "expansion": {
+                "k": 0
+              },
+              "derivedFrom": "fillGeometry"
+            }
+          ],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "helperOf": "fig:12:30",
+          "parent": "fig:12:30",
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:30",
+              "version": "1",
+              "type": "FRAME",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-30",
+              "absoluteBoundingBox": {
+                "x": 20,
+                "y": 280,
+                "width": 360,
+                "height": 288
+              },
+              "clipsContent": false,
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "visible": true,
+              "strokeTrick": "mask"
+            }
+          },
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:12:30#group",
+              "name": "Card",
+              "enabled": true,
+              "items": [
+                {
+                  "kind": "rect",
+                  "id": "fig:12:30#rect",
+                  "name": "Rectangle Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      360,
+                      288
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      180,
+                      144
+                    ]
+                  },
+                  "roundness": {
+                    "k": 0
+                  },
+                  "direction": 1,
+                  "cornerRadii": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                {
+                  "id": "fig:12:30#stroke0",
+                  "name": "Stroke 1",
+                  "enabled": true,
+                  "opacity": {
+                    "k": 100
+                  },
+                  "width": {
+                    "k": 2
+                  },
+                  "cap": 1,
+                  "join": 1,
+                  "miterLimit": 3.999327,
+                  "kind": "stroke",
+                  "color": {
+                    "k": [
+                      0.82,
+                      0.85,
+                      0.9
+                    ]
+                  }
+                }
+              ],
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "fig:12:32",
+          "name": "Card price",
+          "role": "content",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 2,
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                0,
+                0
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                20,
+                66
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "kind": "text",
+          "doc": {
+            "k": {
+              "text": "$12.00",
+              "font": "font:inter-regular",
+              "size": 14,
+              "tracking": 0,
+              "leading": 17,
+              "justification": 0,
+              "runs": [],
+              "fill": [
+                0.09,
+                0.1,
+                0.13
+              ]
+            }
+          },
+          "animators": [],
+          "place": {
+            "target": {
+              "baseline": [
+                20,
+                66
+              ]
+            },
+            "predicted": {
+              "firstBaselineFromTop": 14,
+              "lineCount": 1,
+              "aeFirstBaselineFromTop": 10.066,
+              "lineHeightPx": 17,
+              "contentHeight": 17,
+              "boxSafetyPx": 0
+            },
+            "hardWrapped": false
+          },
+          "pivot": "firstBaseline",
+          "parent": "fig:12:30",
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:32",
+              "version": "1",
+              "type": "TEXT",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-32",
+              "absoluteBoundingBox": {
+                "x": 40,
+                "y": 332,
+                "width": 120,
+                "height": 16.939999999999998
+              },
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "visible": true,
+              "size": {
+                "x": 120,
+                "y": 16.94
+              }
+            }
+          }
+        },
+        {
+          "id": "fig:12:31",
+          "name": "Card title",
+          "role": "content",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 2,
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                0,
+                0
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                20,
+                39
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "kind": "text",
+          "doc": {
+            "k": {
+              "text": "Today",
+              "font": "font:inter-bold",
+              "size": 20,
+              "tracking": 0,
+              "leading": 24,
+              "justification": 0,
+              "runs": [],
+              "fill": [
+                0.09,
+                0.1,
+                0.13
+              ]
+            }
+          },
+          "animators": [],
+          "place": {
+            "target": {
+              "baseline": [
+                20,
+                39
+              ]
+            },
+            "predicted": {
+              "firstBaselineFromTop": 19,
+              "lineCount": 1,
+              "aeFirstBaselineFromTop": 14.38,
+              "lineHeightPx": 24,
+              "contentHeight": 24,
+              "boxSafetyPx": 0
+            },
+            "hardWrapped": false
+          },
+          "pivot": "firstBaseline",
+          "parent": "fig:12:30",
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:31",
+              "version": "1",
+              "type": "TEXT",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-31",
+              "absoluteBoundingBox": {
+                "x": 40,
+                "y": 300,
+                "width": 120,
+                "height": 24.19999999999999
+              },
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "visible": true,
+              "size": {
+                "x": 120,
+                "y": 24.2
+              }
+            }
+          }
+        },
+        {
+          "id": "fig:12:33",
+          "name": "▽ List",
+          "role": "group",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 5,
+            "shy": true,
+            "guide": true,
+            "locked": false,
+            "enabled": false
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                160,
+                92
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                180,
+                176
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "parent": "fig:12:30",
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:33",
+              "version": "1",
+              "type": "FRAME",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-33",
+              "absoluteBoundingBox": {
+                "x": 40,
+                "y": 364,
+                "width": 320,
+                "height": 184
+              },
+              "clipsContent": false,
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "visible": true
+            }
+          },
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:12:33#guide",
+              "name": "Guide",
+              "enabled": true,
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              },
+              "items": [
+                {
+                  "kind": "rect",
+                  "id": "fig:12:33#guide-rect",
+                  "name": "Rectangle Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      320,
+                      184
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      160,
+                      92
+                    ]
+                  },
+                  "roundness": {
+                    "k": 0
+                  },
+                  "direction": 1
+                },
+                {
+                  "kind": "fill",
+                  "id": "fig:12:33#guide-fill",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "color": {
+                    "k": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "opacity": {
+                    "k": 0
+                  },
+                  "fillRule": 1
+                }
+              ]
+            }
+          ],
+          "figmaName": "List"
+        },
+        {
+          "id": "fig:12:37",
+          "name": "Item 4",
+          "role": "content",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 8,
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                160,
+                20
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                160,
+                164
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:12:37#group",
+              "name": "Item 4",
+              "enabled": true,
+              "items": [
+                {
+                  "kind": "rect",
+                  "id": "fig:12:37#rect",
+                  "name": "Rectangle Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      320,
+                      40
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      160,
+                      20
+                    ]
+                  },
+                  "roundness": {
+                    "k": 8
+                  },
+                  "direction": 1,
+                  "cornerRadii": [
+                    8,
+                    8,
+                    8,
+                    8
+                  ]
+                },
+                {
+                  "id": "fig:12:37#fill0",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "kind": "fill",
+                  "color": {
+                    "k": [
+                      0.91,
+                      0.93,
+                      0.97
+                    ]
+                  },
+                  "opacity": {
+                    "k": 100
+                  },
+                  "fillRule": 1
+                }
+              ],
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              }
+            }
+          ],
+          "parent": "fig:12:33",
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:37",
+              "version": "1",
+              "type": "RECTANGLE",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-37",
+              "absoluteBoundingBox": {
+                "x": 40,
+                "y": 508,
+                "width": 320,
+                "height": 40
+              },
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "cornerRadii": [
+                8,
+                8,
+                8,
+                8
+              ],
+              "visible": true
+            }
+          }
+        },
+        {
+          "id": "fig:12:36",
+          "name": "Item 3",
+          "role": "content",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 8,
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                160,
+                20
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                160,
+                116
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:12:36#group",
+              "name": "Item 3",
+              "enabled": true,
+              "items": [
+                {
+                  "kind": "rect",
+                  "id": "fig:12:36#rect",
+                  "name": "Rectangle Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      320,
+                      40
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      160,
+                      20
+                    ]
+                  },
+                  "roundness": {
+                    "k": 8
+                  },
+                  "direction": 1,
+                  "cornerRadii": [
+                    8,
+                    8,
+                    8,
+                    8
+                  ]
+                },
+                {
+                  "id": "fig:12:36#fill0",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "kind": "fill",
+                  "color": {
+                    "k": [
+                      0.91,
+                      0.93,
+                      0.97
+                    ]
+                  },
+                  "opacity": {
+                    "k": 100
+                  },
+                  "fillRule": 1
+                }
+              ],
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              }
+            }
+          ],
+          "parent": "fig:12:33",
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:36",
+              "version": "1",
+              "type": "RECTANGLE",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-36",
+              "absoluteBoundingBox": {
+                "x": 40,
+                "y": 460,
+                "width": 320,
+                "height": 40
+              },
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "cornerRadii": [
+                8,
+                8,
+                8,
+                8
+              ],
+              "visible": true
+            }
+          }
+        },
+        {
+          "id": "fig:12:35",
+          "name": "Item 2",
+          "role": "content",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 8,
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                160,
+                20
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                160,
+                68
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:12:35#group",
+              "name": "Item 2",
+              "enabled": true,
+              "items": [
+                {
+                  "kind": "rect",
+                  "id": "fig:12:35#rect",
+                  "name": "Rectangle Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      320,
+                      40
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      160,
+                      20
+                    ]
+                  },
+                  "roundness": {
+                    "k": 8
+                  },
+                  "direction": 1,
+                  "cornerRadii": [
+                    8,
+                    8,
+                    8,
+                    8
+                  ]
+                },
+                {
+                  "id": "fig:12:35#fill0",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "kind": "fill",
+                  "color": {
+                    "k": [
+                      0.91,
+                      0.93,
+                      0.97
+                    ]
+                  },
+                  "opacity": {
+                    "k": 100
+                  },
+                  "fillRule": 1
+                }
+              ],
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              }
+            }
+          ],
+          "parent": "fig:12:33",
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:35",
+              "version": "1",
+              "type": "RECTANGLE",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-35",
+              "absoluteBoundingBox": {
+                "x": 40,
+                "y": 412,
+                "width": 320,
+                "height": 40
+              },
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "cornerRadii": [
+                8,
+                8,
+                8,
+                8
+              ],
+              "visible": true
+            }
+          }
+        },
+        {
+          "id": "fig:12:34",
+          "name": "Item 1",
+          "role": "content",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 8,
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                160,
+                20
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                160,
+                20
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:12:34#group",
+              "name": "Item 1",
+              "enabled": true,
+              "items": [
+                {
+                  "kind": "rect",
+                  "id": "fig:12:34#rect",
+                  "name": "Rectangle Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      320,
+                      40
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      160,
+                      20
+                    ]
+                  },
+                  "roundness": {
+                    "k": 8
+                  },
+                  "direction": 1,
+                  "cornerRadii": [
+                    8,
+                    8,
+                    8,
+                    8
+                  ]
+                },
+                {
+                  "id": "fig:12:34#fill0",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "kind": "fill",
+                  "color": {
+                    "k": [
+                      0.91,
+                      0.93,
+                      0.97
+                    ]
+                  },
+                  "opacity": {
+                    "k": 100
+                  },
+                  "fillRule": 1
+                }
+              ],
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              }
+            }
+          ],
+          "parent": "fig:12:33",
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:34",
+              "version": "1",
+              "type": "RECTANGLE",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-34",
+              "absoluteBoundingBox": {
+                "x": 40,
+                "y": 364,
+                "width": 320,
+                "height": 40
+              },
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "cornerRadii": [
+                8,
+                8,
+                8,
+                8
+              ],
+              "visible": true
+            }
+          }
+        },
+        {
+          "id": "cl:6TVY407DKBFTXW54089ET55N5B",
+          "name": "» Card bg",
+          "role": "bg",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 16,
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                180,
+                144
+              ]
+            },
+            "position": {
+              "k": [
+                180,
+                144
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "helperOf": "fig:12:30",
+          "parent": "fig:12:30",
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:12:30#group",
+              "name": "Card",
+              "enabled": true,
+              "items": [
+                {
+                  "kind": "rect",
+                  "id": "fig:12:30#rect",
+                  "name": "Rectangle Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      360,
+                      288
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      180,
+                      144
+                    ]
+                  },
+                  "roundness": {
+                    "k": 0
+                  },
+                  "direction": 1,
+                  "cornerRadii": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                {
+                  "id": "fig:12:30#fill0",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "kind": "fill",
+                  "color": {
+                    "k": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "opacity": {
+                    "k": 100
+                  },
+                  "fillRule": 1
+                }
+              ],
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "fig:12:50",
+          "name": "Hero",
+          "role": "content",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 8,
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                180,
+                76
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                200,
+                188
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:12:50#group",
+              "name": "Hero",
+              "enabled": true,
+              "items": [
+                {
+                  "kind": "rect",
+                  "id": "fig:12:50#rect",
+                  "name": "Rectangle Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      360,
+                      152
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      180,
+                      76
+                    ]
+                  },
+                  "roundness": {
+                    "k": 0
+                  },
+                  "direction": 1,
+                  "cornerRadii": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                {
+                  "id": "fig:12:50#fill0",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "kind": "fill",
+                  "color": {
+                    "k": [
+                      0.18,
+                      0.36,
+                      1
+                    ]
+                  },
+                  "opacity": {
+                    "k": 100
+                  },
+                  "fillRule": 1
+                }
+              ],
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              }
+            }
+          ],
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:50",
+              "version": "1",
+              "type": "RECTANGLE",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-50",
+              "absoluteBoundingBox": {
+                "x": 20,
+                "y": 112,
+                "width": 360,
+                "height": 152
+              },
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "visible": true
+            }
+          }
+        },
+        {
+          "id": "cl:06H3R2XT058652J6W7VT5WKY6M",
+          "name": "■ BG",
+          "role": "bg",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 16,
+            "shy": false,
+            "guide": false,
+            "locked": true,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                200,
+                400
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                200,
+                400
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "cl:06H3R2XT058652J6W7VT5WKY6M#group",
+              "name": "Home",
+              "enabled": true,
+              "items": [
+                {
+                  "kind": "rect",
+                  "id": "cl:06H3R2XT058652J6W7VT5WKY6M#rect",
+                  "name": "Rectangle Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      400,
+                      800
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      200,
+                      400
+                    ]
+                  },
+                  "roundness": {
+                    "k": 0
+                  },
+                  "direction": 1,
+                  "cornerRadii": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                {
+                  "id": "cl:06H3R2XT058652J6W7VT5WKY6M#fill0",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "kind": "fill",
+                  "color": {
+                    "k": [
+                      0.96,
+                      0.96,
+                      0.97
+                    ]
+                  },
+                  "opacity": {
+                    "k": 100
+                  },
+                  "fillRule": 1
+                }
+              ],
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              }
+            }
+          ],
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "12:1",
+              "version": "1",
+              "type": "FRAME",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-1",
+              "absoluteBoundingBox": {
+                "x": 0,
+                "y": 0,
+                "width": 400,
+                "height": 800
+              },
+              "clipsContent": true,
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "visible": true
+            }
+          }
+        }
+      ],
+      "markers": [],
+      "origin": {
+        "figma": {
+          "fileKey": "MOTIONEXAMPLE",
+          "nodeId": "12:1",
+          "version": "1",
+          "type": "FRAME",
+          "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-1",
+          "absoluteBoundingBox": {
+            "x": 0,
+            "y": 0,
+            "width": 400,
+            "height": 800
+          },
+          "clipsContent": true,
+          "blendMode": "PASS_THROUGH",
+          "opacity": 1,
+          "strokeAlign": "INSIDE",
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": "cl:3WF9VVD6HRS921BD65Z4PDSZGS",
+      "name": "Spinner",
+      "width": 40,
+      "height": 40,
+      "fps": 30,
+      "durationFrames": 90,
+      "bgColor": [
+        0.96,
+        0.96,
+        0.97
+      ],
+      "hideShyLayers": true,
+      "layers": [
+        {
+          "id": "fig:I12:60;12:63",
+          "name": "Spinner dot",
+          "role": "content",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 8,
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                4,
+                4
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                20,
+                6
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:I12:60;12:63#group",
+              "name": "Spinner dot",
+              "enabled": true,
+              "items": [
+                {
+                  "kind": "ellipse",
+                  "id": "fig:I12:60;12:63#ellipse",
+                  "name": "Ellipse Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      8,
+                      8
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      4,
+                      4
+                    ]
+                  },
+                  "direction": 1
+                },
+                {
+                  "id": "fig:I12:60;12:63#fill0",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "kind": "fill",
+                  "color": {
+                    "k": [
+                      0.18,
+                      0.36,
+                      1
+                    ]
+                  },
+                  "opacity": {
+                    "k": 100
+                  },
+                  "fillRule": 1
+                }
+              ],
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              }
+            }
+          ],
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "I12:60;12:63",
+              "version": "1",
+              "type": "ELLIPSE",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=I12-60%3B12-63",
+              "absoluteBoundingBox": {
+                "x": 196,
+                "y": 702,
+                "width": 8,
+                "height": 8
+              },
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "visible": true
+            }
+          }
+        },
+        {
+          "id": "fig:I12:60;12:62",
+          "name": "Spinner ring",
+          "role": "content",
+          "inPoint": 0,
+          "outPoint": 90,
+          "startTime": 0,
+          "ae": {
+            "label": 8,
+            "shy": false,
+            "guide": false,
+            "locked": false,
+            "enabled": true
+          },
+          "blend": "NORMAL",
+          "transform": {
+            "anchor": {
+              "k": [
+                20,
+                20
+              ]
+            },
+            "scale": {
+              "k": [
+                100,
+                100
+              ]
+            },
+            "rotation": {
+              "k": 0
+            },
+            "position": {
+              "k": [
+                20,
+                20
+              ]
+            }
+          },
+          "opacity": {
+            "k": 100
+          },
+          "masks": [],
+          "effects": [],
+          "styles": [],
+          "markers": [],
+          "kind": "shape",
+          "contents": [
+            {
+              "kind": "group",
+              "id": "fig:I12:60;12:62#group",
+              "name": "Spinner ring",
+              "enabled": true,
+              "items": [
+                {
+                  "kind": "ellipse",
+                  "id": "fig:I12:60;12:62#ellipse",
+                  "name": "Ellipse Path 1",
+                  "enabled": true,
+                  "size": {
+                    "k": [
+                      40,
+                      40
+                    ]
+                  },
+                  "position": {
+                    "k": [
+                      20,
+                      20
+                    ]
+                  },
+                  "direction": 1
+                },
+                {
+                  "id": "fig:I12:60;12:62#fill0",
+                  "name": "Fill 1",
+                  "enabled": true,
+                  "kind": "fill",
+                  "color": {
+                    "k": [
+                      0.82,
+                      0.85,
+                      0.9
+                    ]
+                  },
+                  "opacity": {
+                    "k": 100
+                  },
+                  "fillRule": 1
+                }
+              ],
+              "transform": {
+                "anchor": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "position": {
+                  "k": [
+                    0,
+                    0
+                  ]
+                },
+                "scale": {
+                  "k": [
+                    100,
+                    100
+                  ]
+                },
+                "rotation": {
+                  "k": 0
+                },
+                "skew": {
+                  "k": 0
+                },
+                "skewAxis": {
+                  "k": 0
+                },
+                "opacity": {
+                  "k": 100
+                }
+              }
+            }
+          ],
+          "origin": {
+            "figma": {
+              "fileKey": "MOTIONEXAMPLE",
+              "nodeId": "I12:60;12:62",
+              "version": "1",
+              "type": "ELLIPSE",
+              "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=I12-60%3B12-62",
+              "absoluteBoundingBox": {
+                "x": 180,
+                "y": 700,
+                "width": 40,
+                "height": 40
+              },
+              "blendMode": "PASS_THROUGH",
+              "opacity": 1,
+              "strokeAlign": "INSIDE",
+              "visible": true
+            }
+          }
+        }
+      ],
+      "markers": [],
+      "folder": "cl:0WBEG8XNJ7YTRCJ300E0SPDMBH",
+      "workArea": [
+        0,
+        90
+      ],
+      "comment": "componentId 12:61",
+      "origin": {
+        "figma": {
+          "fileKey": "MOTIONEXAMPLE",
+          "nodeId": "12:60",
+          "version": "1",
+          "type": "INSTANCE",
+          "url": "https://www.figma.com/design/MOTIONEXAMPLE?node-id=12-60",
+          "componentId": "12:61",
+          "clipsContent": false,
+          "blendMode": "PASS_THROUGH",
+          "opacity": 1,
+          "strokeAlign": "INSIDE",
+          "visible": true,
+          "absoluteBoundingBox": {
+            "x": 180,
+            "y": 700,
+            "width": 40,
+            "height": 40
+          }
+        }
+      }
+    }
+  ],
+  "fonts": [
+    {
+      "id": "font:inter-bold",
+      "family": "Inter",
+      "style": "Bold",
+      "weight": 700,
+      "italic": false,
+      "postScriptName": "Inter-Bold"
+    },
+    {
+      "id": "font:inter-regular",
+      "family": "Inter",
+      "style": "Regular",
+      "weight": 400,
+      "italic": false,
+      "postScriptName": "Inter-Regular"
+    }
+  ],
+  "assets": [],
+  "calibration": {
+    "file": "calibration.json",
+    "sha256": "71dc8248c49dbd62adb5040671e02d4492ff6103a857bd351e4d8e8ba0d4c9b8",
+    "assumed": []
+  },
+  "plan": [
+    {
+      "id": "e12fcbe32b244dc996063c63769dc570da7f0a6e74364c8a298f5fb8bf7284aa",
+      "kind": "framePaints",
+      "target": "fig:12:30",
+      "reason": "FRAME_PAINTS_SPLIT",
+      "params": {
+        "bg": "cl:6TVY407DKBFTXW54089ET55N5B",
+        "stroke": "cl:6BY85NJNKC9S52THEZJHDYFFJ9"
+      }
+    },
+    {
+      "id": "5e55a410e2ec4cbcc1cdc2e9934c97ef1d69c3699db293784a65201859774c6b",
+      "kind": "stroke",
+      "target": "cl:6BY85NJNKC9S52THEZJHDYFFJ9",
+      "reason": "STROKE_INSIDE_MASK",
+      "params": {
+        "construction": "a-mask",
+        "masks": [
+          {
+            "id": "cl:6BY85NJNKC9S52THEZJHDYFFJ9#clip-1",
+            "name": "Fill clip 1",
+            "mode": "ADD",
+            "inverted": false,
+            "path": {
+              "k": {
+                "closed": true,
+                "v": [
+                  [
+                    360,
+                    0
+                  ],
+                  [
+                    360,
+                    288
+                  ],
+                  [
+                    0,
+                    288
+                  ],
+                  [
+                    0,
+                    0
+                  ]
+                ],
+                "i": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0
+                  ]
+                ],
+                "o": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0
+                  ]
+                ]
+              }
+            },
+            "opacity": {
+              "k": 100
+            },
+            "feather": {
+              "k": [
+                0,
+                0
+              ]
+            },
+            "expansion": {
+              "k": 0
+            },
+            "derivedFrom": "fillGeometry"
+          }
+        ]
+      }
+    },
+    {
+      "id": "241cd4537a9daf60c28e78ab09ca6ced581c113a3c63796c97c7c89d4ff5e824",
+      "kind": "helperBundle",
+      "target": "fig:12:30",
+      "reason": "HELPER_BUNDLE",
+      "params": {
+        "primary": "fig:12:30",
+        "helpers": [
+          "cl:6BY85NJNKC9S52THEZJHDYFFJ9",
+          "cl:6TVY407DKBFTXW54089ET55N5B"
+        ]
+      }
+    },
+    {
+      "id": "da5829462f03f5213ba0eeaf340cb75e3804a3653216174d51baeea06d1fa64d",
+      "kind": "guide",
+      "target": "fig:12:33",
+      "reason": "GROUP_GUIDE",
+      "params": {
+        "name": "▽ List",
+        "rect": [
+          0,
+          0,
+          320,
+          184
+        ]
+      }
+    },
+    {
+      "id": "aa3749cef1521d6a0dd275a765edcdd73f2f934645fcfb4f6f900e260f675a22",
+      "kind": "guide",
+      "target": "fig:12:10",
+      "reason": "GROUP_GUIDE",
+      "params": {
+        "name": "▽ Header",
+        "rect": [
+          0,
+          0,
+          400,
+          64
+        ]
+      }
+    },
+    {
+      "id": "f5873efe5fa272034d3409072a9f8db9265d3edfdbb0ba3770fbbd0f1f2d8e96",
+      "kind": "precomp",
+      "target": "fig:12:60",
+      "reason": "COMPONENT_PRECOMP",
+      "params": {
+        "size": [
+          40,
+          40
+        ],
+        "anchor": [
+          20,
+          20
+        ],
+        "offset": [
+          0,
+          0
+        ],
+        "ct": true,
+        "members": [
+          "fig:I12:60;12:63",
+          "fig:I12:60;12:62"
+        ]
+      }
+    },
+    {
+      "id": "17e88fe0c333e464196c26c6cfd9e2209c7d48a002c07cd76a8361d2b813308d",
+      "kind": "guide",
+      "target": "fig:12:30",
+      "reason": "GROUP_GUIDE",
+      "params": {
+        "name": "▽ Card",
+        "rect": [
+          0,
+          0,
+          360,
+          288
+        ]
+      }
+    }
+  ],
+  "report": [
+    {
+      "level": "info",
+      "code": "COLOR_PROFILE_ASSUMED",
+      "stage": "import",
+      "message": "the document's color profile is not recorded; colors are treated as sRGB",
+      "data": {
+        "profile": null
+      }
+    },
+    {
+      "level": "info",
+      "code": "HIDDEN_NODE",
+      "stage": "import",
+      "message": "node 12:21 \"Close\" is hidden in Figma: built disabled and shy (label 16)",
+      "at": "fig:12:21"
+    },
+    {
+      "level": "warn",
+      "code": "FONT_SUBSTITUTED",
+      "stage": "import",
+      "message": "font Inter Bold (Inter-Bold) did not resolve to a local file (the fonts module is unavailable); the default metrics stand in, and AE is asked for Inter-Bold, which it substitutes unless the font is installed",
+      "at": "fig:12:12",
+      "data": {
+        "font": {
+          "fontFamily": "Inter",
+          "fontStyle": "Bold",
+          "fontWeight": 700,
+          "italic": false,
+          "fontPostScriptName": "Inter-Bold"
+        }
+      }
+    },
+    {
+      "level": "warn",
+      "code": "FONT_SUBSTITUTED",
+      "stage": "import",
+      "message": "font Inter Regular (Inter-Regular) did not resolve to a local file (the fonts module is unavailable); the default metrics stand in, and AE is asked for Inter-Regular, which it substitutes unless the font is installed",
+      "at": "fig:12:32",
+      "data": {
+        "font": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontWeight": 400,
+          "italic": false,
+          "fontPostScriptName": "Inter-Regular"
+        }
+      }
+    },
+    {
+      "level": "info",
+      "code": "FRAME_PAINTS_SPLIT",
+      "stage": "plan",
+      "at": "fig:12:30",
+      "message": "\"Card\": fills became a bottom bg layer, strokes a top stroke layer",
+      "data": {
+        "layers": [
+          "cl:6BY85NJNKC9S52THEZJHDYFFJ9",
+          "cl:6TVY407DKBFTXW54089ET55N5B"
+        ]
+      }
+    },
+    {
+      "level": "info",
+      "code": "STROKE_INSIDE_MASK",
+      "stage": "plan",
+      "at": "cl:6BY85NJNKC9S52THEZJHDYFFJ9",
+      "message": "\"» Card stroke\": INSIDE stroke as a 2x stroke clipped by 1 same-layer mask(s) from the fill geometry"
+    },
+    {
+      "level": "info",
+      "code": "FRAME_BG_OMITTED",
+      "stage": "plan",
+      "at": "fig:12:33",
+      "message": "\"List\" has no visible fill, so no bg layer was made",
+      "data": {
+        "nodeId": "12:33"
+      }
+    },
+    {
+      "level": "info",
+      "code": "COMPONENT_PRECOMP",
+      "stage": "plan",
+      "at": "fig:12:60",
+      "message": "\"Spinner\" precomposed as \"Spinner\" (40x40, CT on)",
+      "data": {
+        "comp": "cl:3WF9VVD6HRS921BD65Z4PDSZGS",
+        "ct": true,
+        "offset": [
+          0,
+          0
+        ]
+      }
+    }
+  ]
+}

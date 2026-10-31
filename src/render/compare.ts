@@ -303,7 +303,7 @@ export function compare(
     for (let i = 0; i < glyphs.length; i++) if (glyphs[i]) shapeIgnore[i] = 255;
     geometry = opts.leaves.filter((l) => !l.text).map((leaf) => {
       const g = leafGeometry(ref, cand, shapeIgnore, leaf, scale, unit);
-      if (leaf.gate === false && g.pass !== null) return { ...g, pass: null, note: `measured, not gated: the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)${g.pass ? '' : '; it would fail the gate'}` };
+      if (leaf.gate === false && g.pass !== null) return { ...g, pass: null, note: `measured, not gated: ${leaf.gateNote ?? 'the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)'}${g.pass ? '' : '; it would fail the gate'}` };
       return g;
     });
   }
@@ -515,6 +515,7 @@ export interface TextLeaf {
   id: string;
   rect: Rect;
   gate?: boolean;
+  gateNote?: string;
   fills?: [number, number, number][];
   /** Decision R3: the importer's predicted ink-width delta of the installed face, comp px, signed (FONT_METRICS_DIFFER). */
   fontDelta?: number;
@@ -1268,7 +1269,7 @@ export function textVerdict(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scori
     }
   }
   out.excluded = n;
-  if (leaf.gate === false) return { ...out, pass: null, note: `measured, not gated: the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)${ok ? '' : `; it would fail: ${why.join('; ')}`}` };
+  if (leaf.gate === false) return { ...out, pass: null, note: `measured, not gated: ${leaf.gateNote ?? 'the backend shows this layer differently (BACKEND_CANNOT_SHOW warn)'}${ok ? '' : `; it would fail: ${why.join('; ')}`}` };
   out.pass = ok;
   if (!ok) out.note = why.join('; ');
   else if (explained && allow) out.note = `explained by FONT_METRICS_DIFFER (delta ${r3(allow.delta)} px)`;

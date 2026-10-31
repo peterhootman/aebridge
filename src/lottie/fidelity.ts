@@ -92,6 +92,43 @@ function opacityBelow100(p: unknown): boolean {
   return false;
 }
 
+/** True when a keyframe somewhere under `node` has per-dimension handles that differ (Skottie reads element [0] only). */
+function perDimensionEase(node: unknown, depth = 0): boolean {
+  if (depth > 64) return false;
+  if (Array.isArray(node)) return node.some((x) => typeof x === 'object' && x !== null && perDimensionEase(x, depth + 1));
+  if (!isRecord(node)) return false;
+  const differs = (v: unknown): boolean => Array.isArray(v) && v.length > 1 && v.some((x) => x !== v[0]);
+  const o = node['o'];
+  if (typeof node['t'] === 'number' && isRecord(o) && (differs(o['x']) || differs(o['y']))) return true;
+  return Object.values(node).some((v) => typeof v === 'object' && v !== null && perDimensionEase(v, depth + 1));
+}
+
+const staticIs = (p: unknown, v: number): boolean => isRecord(p) && (p['a'] === undefined || p['a'] === 0) && (p['k'] === v || (Array.isArray(p['k']) && p['k'][0] === v));
+
+/** A selector that takes the whole text at full strength at every frame. */
+function fullRange(sel: Rec): boolean {
+  return staticIs(sel['s'], 0) && staticIs(sel['e'], 100) && staticIs(sel['o'], 0) && sel['r'] !== 2 && (sel['sh'] === undefined || sel['sh'] === 1);
+}
+
+const ANIMATOR_PROPS: Record<string, string> = {
+  p: 'text:animator-position', s: 'text:animator-scale', r: 'text:animator-rotation', t: 'text:animator-tracking',
+  fc: 'text:animator-fill', sw: 'text:animator-stroke-width', ls: 'text:animator-line-spacing',
+};
+
+function scanAnimator(an: Rec, at: string, push: (detect: string, at: string, detail?: string) => void): void {
+  const props = isRecord(an['a']) ? (an['a'] as Rec) : {};
+  const sel = isRecord(an['s']) ? (an['s'] as Rec) : {};
+  for (const [k, detect] of Object.entries(ANIMATOR_PROPS)) if (k in props) push(detect, `${at}/a/${k}`);
+  const full = fullRange(sel);
+  if (!full && 't' in props) push('text:range-tracking', `${at}/s`);
+  if (!full && 'o' in props && !staticIs(props['o'], 0)) push('text:range-opacity', `${at}/s`);
+  const shape = sel['sh'];
+  if (shape === 2 || shape === 3 || shape === 4) push('text:selector-ramp', `${at}/s/sh`, `shape ${shape}`);
+  if (shape === 5 || shape === 6) push('text:selector-round', `${at}/s/sh`, `shape ${shape}`);
+  if (sel['r'] === 2) push('text:selector-index', `${at}/s/r`);
+  if (sel['b'] === 2 || sel['b'] === 3 || sel['b'] === 4) push('text:selector-based-on', `${at}/s/b`, `based on ${sel['b']}`);
+}
+
 const DRAWABLE = new Set(['fl', 'st', 'gf', 'gs', 'gr']);
 const KNOWN_SHAPES = new Set(['gr', 'sh', 'rc', 'el', 'sr', 'fl', 'st', 'gf', 'gs', 'mm', 'tm', 'rd', 'op', 'rp', 'tr']);
 
@@ -208,13 +245,19 @@ export function scanFeatures(lottie: LottieAnimation | Rec): Occurrence[] {
       }
       if (raw['ty'] === 5 && isRecord(raw['t'])) {
         const t = raw['t'] as Rec;
-        if (Array.isArray(t['a']) && t['a'].length) push('text:animators', `${at}/t/a`);
+        if (Array.isArray(t['a']) && t['a'].length) {
+          push('text:animators', `${at}/t/a`);
+          (t['a'] as unknown[]).forEach((an, ai) => {
+            if (isRecord(an)) scanAnimator(an, `${at}/t/a/${ai}`, push);
+          });
+        }
         const keys = isRecord(t['d']) && Array.isArray((t['d'] as Rec)['k']) ? ((t['d'] as Rec)['k'] as unknown[]) : [];
         for (const k of keys) {
           const s = isRecord(k) && isRecord(k['s']) ? (k['s'] as Rec) : undefined;
           if (!s) continue;
           if (Array.isArray(s['sz'])) push('text:box', `${at}/t/d`);
           if (Array.isArray(s['sc']) && typeof s['sw'] === 'number' && s['sw'] > 0) push('text:stroke', `${at}/t/d`);
+          if (typeof s['tr'] === 'number' && s['tr'] !== 0) push('text:doc-tracking', `${at}/t/d`, `tr ${s['tr']}`);
           const f = typeof s['f'] === 'string' ? fontByName.get(s['f']) : undefined;
           const key = f ? `${String(f['fFamily'])}\u0000${String(f['fStyle'])}` : '';
           if (f && charFonts.has(key)) push('text:chars', `${at}/t/d`, String(s['f']));
@@ -223,6 +266,7 @@ export function scanFeatures(lottie: LottieAnimation | Rec): Occurrence[] {
       }
       if (Array.isArray(raw['shapes'])) scanShapes(raw['shapes'], `${at}/shapes`, push);
       if (hasExpression(raw)) push('expression', at);
+      if (perDimensionEase({ ks: raw['ks'], shapes: raw['shapes'], ef: raw['ef'], t: raw['t'], masksProperties: raw['masksProperties'], tm: raw['tm'] })) push('ease:per-dimension', at);
     });
   }
   return out;

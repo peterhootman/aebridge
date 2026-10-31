@@ -8,6 +8,13 @@
 //   IR_REF_CYCLE          a parent chain, folder chain or precomp graph that loops
 //   IR_MATTE_ORDER        a track matte that is not above its consumer (layers[0] is the top)
 //   IR_KEY_ORDER          keyframe times not strictly ascending
+//   IR_KEY_EMPTY          a keyed track with no keys (sampleTrack and the planner throw on one, and it says nothing a static value would not)
+//   KEY_OUTSIDE_COMP      keys before frame 0 or after the comp's last frame (warn; a key exactly at durationFrames is allowed, P2-21)
+//   IR_TRACK_UNMAPPED     a keyed track at a pointer that names no After Effects property, so the build has nowhere to write it
+//   IR_TRACK_NOT_KEYABLE  a keyed track on a property matchnames.json says cannot take keys
+//   IR_VALUE_RANGE        a key value outside the property's AE range (the build refuses the same value; lint says so at motion time)
+//   OPACITY_INERT         keyed opacity on a layer that renders nothing, a guide handle left unpromoted or a null (warn)
+//   SPATIAL_SPEED_NEGATIVE a negative speed on a spatial property: AE clamps it to 0 (warn, measured p04)
 //   IR_HANDLE_RANGE       a cubic handle whose x is outside [0, 1]
 //   IR_PATH_LENGTHS       a BezierPath whose v, i and o lengths differ
 //   IR_PATH_TOO_SHORT     a BezierPath with fewer than two vertices
@@ -44,6 +51,8 @@ import type {
   TextDocument,
   Vec2,
 } from './types.ts';
+import { lookup } from '../ae/matchnames.ts';
+import { qualifyPointer, toMatchPath } from '../ae/typed-map.ts';
 import { defaultArity, type ArityResolver } from './arity.ts';
 import { escapePointer } from './walk.ts';
 import enums from './enums.json' with { type: 'json' };
@@ -260,14 +269,14 @@ class Linter {
         cursor = idx === undefined ? undefined : comp.layers[idx]?.parent;
       }
 
-      this.checkLayer(layer, lp, refs.fontIds);
+      this.checkLayer(layer, lp, refs.fontIds, comp);
       if (layer.origin?.figma !== undefined) this.checkAabb(doc, comp, layer, lp, indexById, refs);
     });
   }
 
   // ----------------------------------------------------------------------------------------------- per layer
 
-  checkLayer(layer: Layer, lp: string, fontIds: Set<string>): void {
+  checkLayer(layer: Layer, lp: string, fontIds: Set<string>, comp: Comp): void {
     const name = `layer "${layer.name}"`;
 
     if (layer.kind === 'text') {
@@ -282,11 +291,16 @@ class Linter {
       }
     }
 
+    // AE parenting never passes opacity on, and neither a guide nor a null draws anything to fade.
+    if (isKeyed(layer.opacity) && (layer.ae.guide === true || layer.kind === 'null')) {
+      this.report('warn', 'OPACITY_INERT', `${lp}/opacity`, `${name}: this ${layer.kind === 'null' ? 'null' : 'guide'} draws nothing, so its opacity keys fade nothing; opacity on a group handle isolates it unless isolate(false) said not to`);
+    }
+
     this.checkMaskModes(layer, lp);
     if (layer.extra !== undefined) layer.extra.forEach((group, i) => this.checkGroupOrder(group, `${lp}/extra/${i}`));
 
     // Every animated property of the typed model, by layer-relative pointer.
-    this.scanAnimated(layer, '', (value, rel) => this.checkProperty(layer, lp, rel, value, fontIds));
+    this.scanAnimated(layer, '', (value, rel) => this.checkProperty(layer, lp, rel, value, fontIds, comp));
 
     // Static paths outside animated properties.
     if (layer.kind === 'footage' && layer.crop?.maskPath !== undefined) this.checkPath(layer.crop.maskPath, `${lp}/crop/maskPath`);
@@ -302,7 +316,7 @@ class Linter {
   }
 
   scanAnimated(node: unknown, rel: string, cb: (value: Animated<unknown>, rel: string) => void, depth = 0): void {
-    if (depth > 16) return;
+    if (depth > 256) return;
     if (Array.isArray(node)) {
       node.forEach((child, i) => this.scanAnimated(child, `${rel}/${i}`, cb, depth + 1));
       return;
@@ -316,7 +330,7 @@ class Linter {
     }
   }
 
-  checkProperty(layer: Layer, lp: string, rel: string, value: Animated<unknown>, fontIds: Set<string>): void {
+  checkProperty(layer: Layer, lp: string, rel: string, value: Animated<unknown>, fontIds: Set<string>, comp: Comp): void {
     const pointer = `${lp}${rel}`;
     const name = `layer "${layer.name}"`;
     if (!isKeyed(value)) {
@@ -326,8 +340,13 @@ class Linter {
       return;
     }
     const keys = value.keys;
+    if (keys.length === 0) {
+      this.report('error', 'IR_KEY_EMPTY', pointer, `${name}: a keyed track with no keys; a track with nothing to say is a static value`);
+      return;
+    }
     const isText = rel === '/doc';
     const arity = isText ? 0 : this.arity(rel, layer);
+    this.checkTrack(layer, rel, pointer, keys, comp);
     let vertexCount: number | undefined;
     keys.forEach((key, i) => {
       const kp = `${pointer}/keys/${i}`;
@@ -369,22 +388,64 @@ class Linter {
       }
       if (isTextDocument(key.v)) this.checkTextDocument(key.v, `${kp}/v`, name, fontIds);
     });
-    if (rel === '/transform/scale' || rel.endsWith('/transform/scale')) this.checkScaleFlip(keys as Keyframe<Vec2>[], pointer, name);
+    if (rel === '/transform/scale' || rel.endsWith('/transform/scale') || rel.endsWith('/props/scale')) this.checkScaleFlip(keys as Keyframe<Vec2>[], pointer, name);
+  }
+
+  /** What the build would otherwise reach and fail on, or silently not do, for one keyed track. */
+  checkTrack(layer: Layer, rel: string, pointer: string, keys: Keyframe<unknown>[], comp: Comp): void {
+    const name = `layer "${layer.name}"`;
+    // a roving key's t is advisory (AE assigns it, measured p04)
+    const outside = keys.filter((key) => key.ae?.roving !== true && (key.t < 0 || key.t > comp.durationFrames));
+    if (outside.length > 0) {
+      this.report('warn', 'KEY_OUTSIDE_COMP', pointer, `${name}: ${outside.length} key(s) lie outside comp "${comp.name}", frames 0 to ${comp.durationFrames} (first at frame ${(outside[0] as Keyframe<unknown>).t}); the comp never plays them`, { frames: outside.map((key) => key.t) });
+    }
+    // a raw effect's parameters are matchName trees of their own, the typed map has no row to judge them by
+    if (/^\/effects\/\d+\/params\//.test(rel)) return;
+    let mn: string;
+    try {
+      const path = toMatchPath(qualifyPointer(layer as never, rel));
+      mn = (path[path.length - 1] as string).replace(/:\d+$/, '');
+    } catch {
+      this.report('error', 'IR_TRACK_UNMAPPED', pointer, `${name}: ${rel} names no After Effects property, so keys there have nowhere to go`);
+      return;
+    }
+    const row = lookup(mn);
+    if (row === undefined) {
+      this.report('error', 'IR_TRACK_UNMAPPED', pointer, `${name}: ${rel} maps to ${mn}, which src/ae/matchnames.json does not list`);
+      return;
+    }
+    if (row.keyable === false) {
+      this.report('error', 'IR_TRACK_NOT_KEYABLE', pointer, `${name}: ${mn} cannot take keys`);
+      return;
+    }
+    if (row.type === 'TwoDSpatial' || row.type === 'ThreeDSpatial') {
+      const k = keys.findIndex((key) => [...(key.ae?.easeIn ?? []), ...(key.ae?.easeOut ?? [])].some((ease) => ease.speed < 0));
+      if (k !== -1) this.report('warn', 'SPATIAL_SPEED_NEGATIVE', `${pointer}/keys/${k}`, `${name}: a negative speed on ${mn}; After Effects clamps it to 0 (measured p04), so the segment will not read back`);
+    }
+    // effects (0..1 in the IR, 0..255 in AE), time remap (frames, seconds) and colors are in other units than the row's range
+    const range = (row as { range?: [number | null, number | null] | null }).range;
+    if (!Array.isArray(range) || rel.startsWith('/effects/') || rel === '/timeRemap' || row.type === 'Color') return;
+    const [lo, hi] = range;
+    const beyond = (x: unknown): boolean => typeof x === 'number' && ((lo !== null && x < lo - 1e-9) || (hi !== null && x > hi + 1e-9));
+    const k = keys.findIndex((key) => (Array.isArray(key.v) ? key.v.some(beyond) : beyond(key.v)));
+    if (k !== -1) {
+      this.report('error', 'IR_VALUE_RANGE', `${pointer}/keys/${k}`, `${name}: key ${k} of ${mn} is ${JSON.stringify((keys[k] as Keyframe<unknown>).v)}, outside After Effects' range [${lo ?? '-inf'}, ${hi ?? 'inf'}] (src/ae/matchnames.json); a baked spring or overshoot is the usual way here`, { range });
+    }
   }
 
   checkScaleFlip(keys: Keyframe<Vec2>[], pointer: string, name: string): void {
-    for (let i = 1; i < keys.length; i++) {
-      const a = keys[i - 1]?.v;
-      const b = keys[i]?.v;
-      if (!Array.isArray(a) || !Array.isArray(b)) continue;
-      for (let axis = 0; axis < Math.min(a.length, b.length); axis++) {
-        const x = a[axis] ?? 0;
-        const y = b[axis] ?? 0;
-        if (x !== 0 && y !== 0 && Math.sign(x) !== Math.sign(y)) {
-          this.report('warn', 'FLIP_SIGN_CHANGED', `${pointer}/keys/${i}`, `${name}: scale key ${i} flips the ${axis === 0 ? 'x' : 'y'} axis (${x} to ${y})`);
+    const sign: number[] = [];
+    keys.forEach((key, i) => {
+      if (!Array.isArray(key.v)) return;
+      key.v.forEach((v, axis) => {
+        const was = sign[axis];
+        if (v === 0) return; // a key on zero is the way through, not a sign: the next non-zero key says whether it flipped
+        if (was !== undefined && was !== Math.sign(v)) {
+          this.report('warn', 'FLIP_SIGN_CHANGED', `${pointer}/keys/${i}`, `${name}: scale key ${i} flips the ${axis === 0 ? 'x' : 'y'} axis (to ${v})`);
         }
-      }
-    }
+        sign[axis] = Math.sign(v);
+      });
+    });
   }
 
   checkPath(path: BezierPath, pointer: string): void {

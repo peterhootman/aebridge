@@ -65,6 +65,8 @@ class Stream implements RenderStream {
       this.choice = choice;
     }
     this.report.push(...dedupe(local));
+    const chosen = this.choice as BackendChoice;
+    this.report.push(item('info', 'BACKEND_CHOSEN', 'render', `${chosen.backend} (${run.engine}): ${chosen.reason}`, { data: { backend: chosen.backend, engine: run.engine, reason: chosen.reason, losses: chosen.losses.filter((l) => l.level === 'loss').length } }));
     this.engine = run.engine;
     this.width = run.width;
     this.height = run.height;
@@ -111,6 +113,7 @@ export function renderManifest(stream: RenderStream, doc: LottieDoc, frames: num
   const choice = stream.choice ?? { backend: 'canvaskit', reason: 'not started', losses: [] };
   return {
     backend: choice.backend,
+    reason: choice.reason,
     engine: stream.engine,
     frames,
     fps: doc.fr,
@@ -121,9 +124,21 @@ export function renderManifest(stream: RenderStream, doc: LottieDoc, frames: num
   };
 }
 
-/** Evenly sampled frames over [ip, op): `count` frames (default 16), or every n-th, always including the first. */
-export function sampleFrames(doc: Pick<LottieDoc, 'ip' | 'op'>, opts: { count?: number; every?: number } = {}): number[] {
+/**
+ * Comp frames to render, always including the first: `every` n-th, `fps` frames per second of comp time whatever the comp's
+ * rate (the 10 fps of motion.gif), else `count` evenly over [ip, op) (default 16).
+ */
+export function sampleFrames(doc: Pick<LottieDoc, 'ip' | 'op'> & Partial<Pick<LottieDoc, 'fr'>>, opts: { count?: number; every?: number; fps?: number } = {}): number[] {
   const total = Math.max(1, Math.round(doc.op - doc.ip));
+  if (opts.fps && opts.fps > 0 && doc.fr && doc.fr > 0) {
+    const out = new Set<number>();
+    for (let i = 0; ; i++) {
+      const f = Math.round((i * doc.fr) / opts.fps);
+      if (f >= total) break;
+      out.add(f);
+    }
+    return [...out];
+  }
   if (opts.every && opts.every > 0) {
     const out: number[] = [];
     for (let f = 0; f < total; f += Math.round(opts.every)) out.push(f);

@@ -297,6 +297,9 @@
             },
             "base": {
               "type": "string"
+            },
+            "from": {
+              "$ref": "#/$defs/SourceInfo"
             }
           },
           "required": [
@@ -1236,6 +1239,9 @@
             "baked": {
               "$ref": "#/$defs/BakeInfo"
             },
+            "unbaked": {
+              "$ref": "#/$defs/BakeInfo"
+            },
             "expression": {
               "type": "string"
             },
@@ -1599,14 +1605,7 @@
       "type": "object",
       "properties": {
         "kind": {
-          "type": "string",
-          "enum": [
-            "spring",
-            "bounce",
-            "elastic",
-            "overshoot",
-            "foreign-dense"
-          ]
+          "$ref": "#/$defs/BakeKind"
         },
         "from": {
           "type": "number"
@@ -1631,6 +1630,9 @@
             "clipped",
             "compEnd"
           ]
+        },
+        "source": {
+          "$ref": "#/$defs/BakeSource"
         }
       },
       "required": [
@@ -1639,6 +1641,102 @@
         "to",
         "everyFrame",
         "smooth"
+      ],
+      "additionalProperties": false
+    },
+    "BakeKind": {
+      "type": "string",
+      "enum": [
+        "spring",
+        "bounce",
+        "elastic",
+        "overshoot",
+        "foreign-dense",
+        "manual"
+      ]
+    },
+    "BakeSource": {
+      "type": "object",
+      "properties": {
+        "keys": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Keyframe%3Cunknown%3E"
+          }
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BakeRun"
+          }
+        }
+      },
+      "required": [
+        "keys",
+        "runs"
+      ],
+      "additionalProperties": false
+    },
+    "Keyframe<unknown>": {
+      "type": "object",
+      "properties": {
+        "t": {
+          "type": "number"
+        },
+        "v": {},
+        "easeOut": {
+          "$ref": "#/$defs/Handle"
+        },
+        "easeIn": {
+          "$ref": "#/$defs/Handle"
+        },
+        "hold": {
+          "type": "boolean"
+        },
+        "to": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "ti": {
+          "$ref": "#/$defs/Vec2"
+        },
+        "ae": {
+          "$ref": "#/$defs/AeKeyData"
+        }
+      },
+      "required": [
+        "t",
+        "v"
+      ],
+      "additionalProperties": false
+    },
+    "BakeRun": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/BakeKind"
+        },
+        "from": {
+          "type": "number"
+        },
+        "to": {
+          "type": "number"
+        },
+        "settled": {
+          "type": "string",
+          "enum": [
+            "threshold",
+            "clipped",
+            "compEnd"
+          ]
+        },
+        "authored": {
+          "$ref": "#/$defs/Authored"
+        }
+      },
+      "required": [
+        "kind",
+        "from",
+        "to"
       ],
       "additionalProperties": false
     },
@@ -1672,6 +1770,9 @@
               "$ref": "#/$defs/Authored"
             },
             "baked": {
+              "$ref": "#/$defs/BakeInfo"
+            },
+            "unbaked": {
               "$ref": "#/$defs/BakeInfo"
             },
             "expression": {
@@ -1817,6 +1918,9 @@
               "$ref": "#/$defs/Authored"
             },
             "baked": {
+              "$ref": "#/$defs/BakeInfo"
+            },
+            "unbaked": {
               "$ref": "#/$defs/BakeInfo"
             },
             "expression": {
@@ -2140,6 +2244,9 @@
             "baked": {
               "$ref": "#/$defs/BakeInfo"
             },
+            "unbaked": {
+              "$ref": "#/$defs/BakeInfo"
+            },
             "expression": {
               "type": "string"
             },
@@ -2236,6 +2343,9 @@
               "$ref": "#/$defs/Authored"
             },
             "baked": {
+              "$ref": "#/$defs/BakeInfo"
+            },
+            "unbaked": {
               "$ref": "#/$defs/BakeInfo"
             },
             "expression": {
@@ -2542,38 +2652,6 @@
       "required": [
         "mn",
         "type"
-      ],
-      "additionalProperties": false
-    },
-    "Keyframe<unknown>": {
-      "type": "object",
-      "properties": {
-        "t": {
-          "type": "number"
-        },
-        "v": {},
-        "easeOut": {
-          "$ref": "#/$defs/Handle"
-        },
-        "easeIn": {
-          "$ref": "#/$defs/Handle"
-        },
-        "hold": {
-          "type": "boolean"
-        },
-        "to": {
-          "$ref": "#/$defs/Vec2"
-        },
-        "ti": {
-          "$ref": "#/$defs/Vec2"
-        },
-        "ae": {
-          "$ref": "#/$defs/AeKeyData"
-        }
-      },
-      "required": [
-        "t",
-        "v"
       ],
       "additionalProperties": false
     },
@@ -3839,6 +3917,9 @@
               "$ref": "#/$defs/Authored"
             },
             "baked": {
+              "$ref": "#/$defs/BakeInfo"
+            },
+            "unbaked": {
               "$ref": "#/$defs/BakeInfo"
             },
             "expression": {
@@ -5578,6 +5659,9 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "lift": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -6121,7 +6205,8 @@
                     "opacity",
                     "effects",
                     "blend",
-                    "matte"
+                    "matte",
+                    "isolate"
                   ]
                 }
               },
@@ -6198,6 +6283,9 @@
               "type": "object",
               "properties": {
                 "value": {
+                  "type": "number"
+                },
+                "pass": {
                   "type": "number"
                 }
               },

@@ -147,12 +147,16 @@ AEB.setFlags = function (ctx, layer, L) {
 // Layer transform and opacity (section 6.5 for keys). The text routine may override a static anchor (box
 // text, section 10.13).
 AEB.writeTransform = function (ctx, layer, L, info, anchorOverride) {
-  var t = L.transform || {}, base = [AEB.LAYER_TRANSFORM], pos = t.position;
-  AEB.writeAnimated(ctx, AEB.locator(layer, base.concat(['ADBE Anchor Point'])),
-    anchorOverride ? { k: anchorOverride } : t.anchor, AEB.propInfo(info, base.concat(['ADBE Anchor Point'])));
-  if (pos && pos.separated === true) {
+  var t = L.transform || {}, base = [AEB.LAYER_TRANSFORM], pos = t.position, separated = !!pos && pos.separated === true;
+  if (separated) {
+    // before any key of the transform (6.5 step 2): un-separating later would lose eases (measured p04)
     ctx.step = 'transform separate';
     AEB.resolve(layer, base.concat(['ADBE Position'])).dimensionsSeparated = true;
+    ctx.step = 'transform';
+  }
+  AEB.writeAnimated(ctx, AEB.locator(layer, base.concat(['ADBE Anchor Point'])),
+    anchorOverride ? { k: anchorOverride } : t.anchor, AEB.propInfo(info, base.concat(['ADBE Anchor Point'])));
+  if (separated) {
     AEB.writeAnimated(ctx, AEB.locator(layer, base.concat(['ADBE Position_0'])), pos.x, AEB.propInfo(info, base.concat(['ADBE Position_0'])));
     AEB.writeAnimated(ctx, AEB.locator(layer, base.concat(['ADBE Position_1'])), pos.y, AEB.propInfo(info, base.concat(['ADBE Position_1'])));
   } else {
@@ -185,7 +189,8 @@ AEB.propInfo = function (info, path, extra) {
   return o;
 };
 
-// Builds one layer: create, identity, flags, timing, content by kind, transform, masks, effects, markers.
+// Builds one layer: create, identity, flags, content by kind, transform, the text placement and then its animators
+// (keyed tracking must not disturb the baseline readback, P2-25), masks, effects, markers, timing.
 AEB.buildLayer = function (ctx, comp, cIR, L, token, rec) {
   var fps = Number(cIR.fps) || 30, layer, info, anchor = null;
   ctx.step = 'create';
@@ -216,6 +221,10 @@ AEB.buildLayer = function (ctx, comp, cIR, L, token, rec) {
   if (L.kind === 'text') {
     ctx.step = 'text placement';
     AEB.textReadback(ctx, layer, L, info, anchor);
+    if (L.animators && L.animators.length) {
+      ctx.step = 'text animators';
+      AEB.writeAnimators(ctx, layer, L, info);
+    }
   }
   if (L.masks && L.masks.length) {
     ctx.step = 'masks';

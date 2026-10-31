@@ -87,6 +87,8 @@ export interface Owner {
    * while startTime is 0 and stretch 100 and shifts the layer afterwards; layers implement this, comps do not.
    */
   _keyTimeUnverified?(): string | null;
+  /** The comp's duration in seconds, on owners that live in a comp. */
+  _compDuration?(): number;
 }
 
 let ROW_VERSION_CACHE = new Map<string, boolean>();
@@ -921,9 +923,12 @@ export class PropertyApi extends PropertyBaseApi {
     if (times.length !== values.length) throw paramError('setValuesAtTimes', 2, 'Array is not of the correct length.');
     const hold = p.pvt === 'TEXT_DOCUMENT' || p.pvt === 'MARKER';
     this._checkKeyTime('setValuesAtTimes');
+    if (p.ancestor('ADBE Text Animator')) this._host._trap('animator-keys-unmeasured', this._path(), `${times.length} key(s) on ${p.mn}`);
+    const end = p.owner._compDuration?.();
     for (let i = 0; i < times.length; i++) {
       const t = this._host._keyTime(Number(times[i]));
       if (!Number.isFinite(t)) throw paramError('setValuesAtTimes', 1, `Value ${String(times[i])} is not a finite number.`);
+      if (end !== undefined && p.pvt !== 'MARKER' && t >= end - 1e-9) this._host._trap('key-at-comp-end', this._path(), `key at ${t} s of a ${end} s comp`);
       let v: unknown;
       if (p.pvt === 'TEXT_DOCUMENT') v = this._host._textIn(p, values[i], (p.keys[0]?.v as TextState | undefined) ?? (p.value as TextState));
       else if (p.pvt === 'MARKER') {
@@ -995,6 +1000,7 @@ export class PropertyApi extends PropertyBaseApi {
       this._host._violation('LINEAR_REASSERT_AFTER_EASE', `setInterpolationTypeAtKey(${Number(k)}, LINEAR, LINEAR) after setTemporalEaseAtKey discards the ease (measured p04); never re-assert LINEAR (6.5 step 6)`, this._path());
       this._host._trap('linear-reassert-discards-ease', this._path(), `key ${Number(k)}`);
     }
+    if ((a === 'HOLD') !== (b === 'HOLD')) this._host._trap('one-sided-hold', this._path(), `key ${Number(k)} ${a}/${b}`);
     applySide(p, key, 'in', a);
     applySide(p, key, 'out', b);
     if (a === 'LINEAR' && b === 'LINEAR') key.eased = false;
@@ -1015,12 +1021,14 @@ export class PropertyApi extends PropertyBaseApi {
     }
     const ins = easeList(inEase, p.arity, 2);
     const outs = outEase === undefined ? ins : easeList(outEase, p.arity, 3);
+    if (p.pvt === 'TwoD') this._host._trap('ease-arity-twod', this._path(), `${p.mn} took 2 eases`);
     const clampSpatial = (list: Ease[]): Ease[] =>
       list.map((e) => {
         if (p.spatial && e.speed < 0) {
           this._host._trap('spatial-negative-speed', this._path(), `speed ${e.speed} stored as 0`);
           return { speed: 0, influence: e.influence };
         }
+        if (e.speed < 0 && p.pvt !== 'OneD') this._host._trap('negative-speed-unmeasured', this._path(), `speed ${e.speed} stored on ${p.pvt}`);
         return e;
       });
     if (key.inType !== 'BEZIER' || key.outType !== 'BEZIER') this._host._trap('ease-linear-to-bezier', this._path(), `key ${Number(k)} ${key.inType}/${key.outType} -> BEZIER/BEZIER`);
@@ -1035,13 +1043,25 @@ export class PropertyApi extends PropertyBaseApi {
     return this._key('keyTemporalContinuous', k).tCont;
   }
   setTemporalContinuousAtKey(k: unknown, v: unknown): void {
-    this._key('setTemporalContinuousAtKey', k).tCont = Boolean(v);
+    const key = this._key('setTemporalContinuousAtKey', k);
+    const on = Boolean(v);
+    if (on && !key.tCont && key.inEase && key.outEase && key.inEase.some((e, i) => e.speed !== key.outEase?.[i]?.speed)) {
+      // pessimistic (not measured, p16 g): a continuous key has one tangent, so the flag alone averages the two speeds
+      const out = key.outEase;
+      const mean = key.inEase.map((e, i) => (e.speed + (out[i]?.speed ?? e.speed)) / 2);
+      key.inEase = key.inEase.map((e, i) => ({ speed: mean[i] as number, influence: e.influence }));
+      key.outEase = out.map((e, i) => ({ speed: mean[i] as number, influence: e.influence }));
+      this._host._trap('continuous-equalizes-speeds', this._path(), `key ${Number(k)}`);
+    }
+    key.tCont = on;
   }
   keyTemporalAutoBezier(k: unknown): boolean {
     return this._key('keyTemporalAutoBezier', k).tAuto;
   }
   setTemporalAutoBezierAtKey(k: unknown, v: unknown): void {
-    this._key('setTemporalAutoBezierAtKey', k).tAuto = Boolean(v);
+    const key = this._key('setTemporalAutoBezierAtKey', k);
+    key.tAuto = Boolean(v);
+    if (key.tAuto && (Number(k) === 1 || Number(k) === this._p.keys.length)) this._host._trap('auto-bezier-end-key', this._path(), `key ${Number(k)} of ${this._p.keys.length}`);
   }
   keySpatialContinuous(k: unknown): boolean {
     this._spatial();
@@ -1136,6 +1156,13 @@ export class PropertyApi extends PropertyBaseApi {
       const join = p.parent?.prop('ADBE Vector Offset Line Join');
       const jv = join ? (join.value !== undefined ? join.value : join.defaultValue) : 1;
       if (jv !== undefined && Number(jv) !== 1) throw aeError(HIDDEN, 'offset-miter-hidden-without-miter-join');
+    }
+    const triple = /^ADBE Text (Percent|Index) (Start|End|Offset)$/.exec(p.mn);
+    if (triple) {
+      // pessimistic (not measured, p16 f): Units hides the triple it does not name, the way Line Join hides Miter Limit
+      const units = p.parent?.group('ADBE Text Range Advanced')?.prop('ADBE Text Range Units');
+      const named = units && Number(units.value) === 2 ? 'Index' : 'Percent';
+      if (triple[1] !== named) throw aeError(HIDDEN, 'selector-hidden-triple');
     }
     if (p.mn === 'ADBE Position' && p.separated) throw aeError(HIDDEN, 'position-hidden-when-joined');
     if (/^ADBE Position_[012]$/.test(p.mn) && !(p.parent?.prop('ADBE Position')?.separated ?? false)) throw aeError(HIDDEN, 'position-hidden-when-joined');

@@ -1,0 +1,212 @@
+// The harness of src/motion/check.ts must be able to fail (contract section 4): every compared field is pushed past its
+// tolerance here and has to fail with its name and tier, and a change inside the tolerance has to pass. The documents come from
+// a real build and a real run in the fake, on a few cells of the matrix.
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { buildAndRun, REPO, type BuiltRun } from '../fake-ae/test-helpers.ts';
+import type { AeKeyData, ExportDoc, Keyframe, PropertyGroup, RawProperty, Snapshot } from '../../src/ir/types.ts';
+import { channelPrecision, checkEases, clampHandle, eq15 } from '../../src/motion/check.ts';
+import { buildEaseMatrix } from './build-ease-matrix.ts';
+
+const CELLS = [
+  '1D Rotation cubic inSine', '1D Rotation linear', '1D Opacity hold', 'Scale ae', 'Scale cubic inExpo', 'COLOR Fill custom', 'SHAPE Path custom', 'Spatial Position custom',
+  'Spatial Group Position custom', 'Time Remap ae', 'Effect Shadow Opacity custom', 'TEXT_DOCUMENT hold', 'Roving extra', 'Asymmetric flags extra', 'Zero-delta dimension extra',
+  'Smooth bake extra', 'Hold both sides extra',
+];
+
+let built: BuiltRun;
+let actual: ExportDoc;
+
+before(() => {
+  const doc = buildEaseMatrix();
+  doc.comps[0]!.layers = doc.comps[0]!.layers.filter((l) => CELLS.includes(l.name));
+  assert.equal(doc.comps[0]!.layers.length, CELLS.length);
+  built = buildAndRun(doc);
+  actual = channelPrecision(built.run.export);
+});
+after(() => built.cleanup());
+
+const check = (a: ExportDoc = actual, snapshot: Snapshot = built.snapshot, run = built.run.run): ReturnType<typeof checkEases> => checkEases({ snapshot, expected: built.expected, actual: a, run });
+
+function leafOf(doc: ExportDoc, layer: string, mn: string): RawProperty {
+  for (const comp of doc.comps) {
+    const l = comp.layers.find((x) => x.identity.name === layer);
+    if (!l) continue;
+    const stack: PropertyGroup[] = [l.props];
+    while (stack.length > 0) {
+      for (const c of (stack.pop() as PropertyGroup).children) {
+        if (c.mn === mn && !Array.isArray((c as PropertyGroup).children)) return c as RawProperty;
+        if (Array.isArray((c as PropertyGroup).children)) stack.push(c as PropertyGroup);
+      }
+    }
+  }
+  throw new Error(`no leaf ${mn} on ${layer}`);
+}
+
+const key = (leaf: RawProperty, k: number): Keyframe<unknown> & { ae: AeKeyData } => (leaf.keys as (Keyframe<unknown> & { ae: AeKeyData })[])[k] as Keyframe<unknown> & { ae: AeKeyData };
+
+test('the run it all starts from passes, and it compared every tier', () => {
+  const c = check();
+  assert.deepEqual(c.failures, []);
+  assert.equal(c.pass, true);
+  for (const tier of ['bit', 'handle', 'readback', 'exact'] as const) assert.ok(c.byTier[tier] > 0, tier);
+  assert.equal(c.tracks, CELLS.length);
+});
+
+const ROTATE = ['1D Rotation cubic inSine', 'ADBE Rotate Z'] as const;
+const POSITION = ['Spatial Position custom', 'ADBE Position'] as const;
+
+interface Mutation {
+  name: string;
+  at: readonly [string, string];
+  mutate: (l: RawProperty) => void;
+  field: string;
+  tier: 'bit' | 'handle' | 'readback' | 'exact';
+}
+
+// every row of the "What is compared" table of contract section 4
+const FAILS: Mutation[] = [
+  { name: 'key count', at: ROTATE, mutate: (l) => void l.keys?.pop(), field: 'keys', tier: 'exact' },
+  { name: 't past 1e-4 s', at: ROTATE, mutate: (l) => { key(l, 1).t += 2e-4; }, field: 't', tier: 'readback' },
+  { name: 'v past 1e-3 relative', at: ROTATE, mutate: (l) => { key(l, 1).v = 40 * 1.0011; }, field: 'v', tier: 'readback' },
+  { name: 'a color past 1/255', at: ['COLOR Fill custom', 'ADBE Vector Fill Color'], mutate: (l) => { (key(l, 1).v as number[])[0]! += 2 / 255; }, field: 'v', tier: 'readback' },
+  { name: 'a path vertex past 1e-3', at: ['SHAPE Path custom', 'ADBE Vector Shape'], mutate: (l) => { (key(l, 1).v as { v: number[][] }).v[2]![0]! += 2e-3; }, field: 'v', tier: 'readback' },
+  { name: 'a path tangent past 1e-3', at: ['SHAPE Path custom', 'ADBE Vector Shape'], mutate: (l) => { (key(l, 1).v as { o: number[][] }).o[1]![1]! += 2e-3; }, field: 'v', tier: 'readback' },
+  { name: 'the text of a document', at: ['TEXT_DOCUMENT hold', 'ADBE Text Document'], mutate: (l) => { (key(l, 1).v as { text: string }).text = 'Tw0'; }, field: 'v', tier: 'readback' },
+  { name: 'interpIn', at: ROTATE, mutate: (l) => { key(l, 1).ae.interpIn = 'LINEAR'; }, field: 'interpIn', tier: 'exact' },
+  { name: 'interpOut', at: ROTATE, mutate: (l) => { key(l, 0).ae.interpOut = 'HOLD'; }, field: 'interpOut', tier: 'exact' },
+  { name: 'hold: true read as LINEAR', at: ['1D Opacity hold', 'ADBE Opacity'], mutate: (l) => { key(l, 0).ae.interpOut = 'LINEAR'; }, field: 'hold', tier: 'exact' },
+  { name: 'ease list length', at: ['Scale ae', 'ADBE Scale'], mutate: (l) => void key(l, 0).ae.easeOut.pop(), field: 'easeOut.length', tier: 'exact' },
+  { name: 'BEZIER speed in the 15th digit', at: ['Scale ae', 'ADBE Scale'], mutate: (l) => { key(l, 0).ae.easeOut[2]!.speed = 12.5000000000001; }, field: 'speedOut[2]', tier: 'bit' },
+  { name: 'BEZIER influence in the 15th digit', at: ROTATE, mutate: (l) => { key(l, 1).ae.easeIn[0]!.influence += 1e-11; }, field: 'influenceIn[0]', tier: 'bit' },
+  { name: 'a LINEAR side past 1e-3 relative', at: ['1D Rotation linear', 'ADBE Rotate Z'], mutate: (l) => { key(l, 0).ae.easeOut[0]!.speed = 60 * 1.0011; }, field: 'speedOut[0]', tier: 'readback' },
+  { name: 'a HOLD side influence', at: ['1D Opacity hold', 'ADBE Opacity'], mutate: (l) => { key(l, 0).ae.easeOut[0]!.influence = 40; }, field: 'influenceOut[0]', tier: 'readback' },
+  { name: 'tanOut', at: POSITION, mutate: (l) => { key(l, 0).ae.tanOut![1]! += 1e-11; }, field: 'tanOut[1]', tier: 'bit' },
+  { name: 'tanIn', at: POSITION, mutate: (l) => { key(l, 1).ae.tanIn![0]! += 1e-11; }, field: 'tanIn[0]', tier: 'bit' },
+  { name: 'temporalContinuous', at: ['Asymmetric flags extra', 'ADBE Position'], mutate: (l) => { key(l, 0).ae.temporalContinuous = false; }, field: 'temporalContinuous', tier: 'exact' },
+  { name: 'temporalAutoBezier', at: ['Smooth bake extra', 'ADBE Rotate Z'], mutate: (l) => { key(l, 3).ae.temporalAutoBezier = false; }, field: 'temporalAutoBezier', tier: 'exact' },
+  { name: 'spatialContinuous', at: ['Asymmetric flags extra', 'ADBE Position'], mutate: (l) => { key(l, 0).ae.spatialContinuous = false; }, field: 'spatialContinuous', tier: 'exact' },
+  { name: 'spatialAutoBezier', at: POSITION, mutate: (l) => { key(l, 0).ae.spatialAutoBezier = true; }, field: 'spatialAutoBezier', tier: 'exact' },
+  { name: 'roving', at: ['Roving extra', 'ADBE Position'], mutate: (l) => { key(l, 1).ae.roving = false; }, field: 'roving', tier: 'exact' },
+  { name: 'the side of a roving row that faces away from it', at: ['Roving extra', 'ADBE Position'], mutate: (l) => { key(l, 0).ae.easeIn[0]!.influence = 7; }, field: 'influenceIn[0]', tier: 'bit' },
+  { name: 'an AE-derived speed on an auto-Bezier key', at: ['Smooth bake extra', 'ADBE Rotate Z'], mutate: (l) => { key(l, 3).ae.easeOut[0]!.speed += 5; }, field: 'speedOut[0]', tier: 'readback' },
+  { name: 'a scaled track (time remap)', at: ['Time Remap ae', 'ADBE Time Remapping'], mutate: (l) => { key(l, 0).ae.easeOut[0]!.speed *= 30; }, field: 'speedOut[0]', tier: 'bit' },
+  { name: 'a scaled track (effect opacity)', at: ['Effect Shadow Opacity custom', 'ADBE Drop Shadow-0002'], mutate: (l) => { key(l, 1).v = (key(l, 1).v as number) / 255; }, field: 'v', tier: 'readback' },
+];
+
+for (const m of FAILS) {
+  test(`fails on ${m.name}`, () => {
+    const a = structuredClone(actual);
+    m.mutate(leafOf(a, m.at[0], m.at[1]));
+    const c = check(a);
+    assert.equal(c.pass, false);
+    assert.ok(c.failures.some((f) => f.field === m.field && f.tier === m.tier), JSON.stringify(c.failures.slice(0, 4)));
+  });
+}
+
+const PASSES: Omit<Mutation, 'field' | 'tier'>[] = [
+  { name: 't inside 1e-4 s (the float32 keyTime drift measured p04)', at: ROTATE, mutate: (l) => { key(l, 1).t += 5e-5; } },
+  { name: 'v inside 1e-3 relative', at: ROTATE, mutate: (l) => { key(l, 1).v = 40 * 1.0005; } },
+  { name: 'a color inside 1/255', at: ['COLOR Fill custom', 'ADBE Vector Fill Color'], mutate: (l) => { (key(l, 1).v as number[])[0]! += 0.5 / 255; } },
+  { name: 'a LINEAR side reading 16.667 for 100/6', at: ['1D Rotation linear', 'ADBE Rotate Z'], mutate: (l) => { key(l, 0).ae.easeOut[0]!.influence = 16.667; } },
+  { name: 'the eases of a roving key, which AE assigns', at: ['Roving extra', 'ADBE Position'], mutate: (l) => { key(l, 1).ae.easeOut[0]!.influence = 9; } },
+  { name: 'the sides facing a roving key, which AE rewrites (p04 roving_firstKey)', at: ['Roving extra', 'ADBE Position'], mutate: (l) => { key(l, 0).ae.easeOut[0]!.influence = 19.637; key(l, 2).ae.easeIn[0]!.influence = 7; } },
+];
+
+for (const m of PASSES) {
+  test(`passes with ${m.name}`, () => {
+    const a = structuredClone(actual);
+    m.mutate(leafOf(a, m.at[0], m.at[1]));
+    assert.deepEqual(check(a).failures, []);
+  });
+}
+
+function irLayer(s: Snapshot, name: string): Record<string, unknown> {
+  return s.doc.comps[0]!.layers.find((l) => l.name === name) as unknown as Record<string, unknown>;
+}
+
+test('the handle tier compares the IR handle with what the exported speeds recover: x and y, out and in, each dimension', () => {
+  const nudge = (at: 'easeOut' | 'easeIn', axis: 'x' | 'y', by: number): ReturnType<typeof check> => {
+    const s = structuredClone(built.snapshot);
+    const track = (irLayer(s, '1D Rotation cubic inSine')['transform'] as { rotation: { keys: Keyframe<number>[] } }).rotation;
+    const k = track.keys[at === 'easeOut' ? 0 : 1] as Keyframe<number>;
+    (k[at] as { x: number[]; y: number[] })[axis][0]! += by;
+    return check(actual, s);
+  };
+  for (const at of ['easeOut', 'easeIn'] as const) {
+    for (const axis of ['x', 'y'] as const) {
+      const c = nudge(at, axis, 2e-3);
+      assert.deepEqual(c.failures.map((f) => [f.field, f.tier]), [[`handle${at === 'easeOut' ? 'Out' : 'In'}.${axis}[0]`, 'handle']]);
+      assert.equal(nudge(at, axis, 5e-4).pass, true);
+    }
+  }
+});
+
+test('the handle reference is the clamped handle: an x of 0 compiled to 0.01 is not a failure (P2-29)', () => {
+  assert.deepEqual(clampHandle({ x: [0, 1], y: [0.5, 0.5] }), { x: [0.01, 0.99], y: [0.5, 0.5] });
+  assert.deepEqual(clampHandle({ x: 0.3, y: -0.5 }), { x: 0.3, y: -0.5 });
+});
+
+test('a zero-delta dimension skips its handle and keeps the bit tier; only y is compared on the zero-delta Scale', () => {
+  const c = check();
+  const skipped = c.skipped.filter((s) => s.pointer === '/transform/scale' && s.field.startsWith('handle[')).map((s) => s.field);
+  assert.ok(skipped.includes('handle[0]') && skipped.includes('handle[2]') && !skipped.includes('handle[1]'), skipped.join());
+  const a = structuredClone(actual);
+  key(leafOf(a, 'Zero-delta dimension extra', 'ADBE Scale'), 0).ae.easeOut[0]!.speed = 1;
+  assert.deepEqual(check(a).failures.map((f) => f.field), ['speedOut[0]']);
+});
+
+test('roving keys: t and eases are skipped, and rovingTimes is the check when run.json is given', () => {
+  const c = check();
+  assert.ok(c.skipped.some((s) => s.key === 1 && s.field === 't'));
+  assert.ok(c.skipped.some((s) => s.key === 1 && s.field === 'eases'));
+  const a = structuredClone(actual);
+  key(leafOf(a, 'Roving extra', 'ADBE Position'), 1).t += 0.5;
+  assert.deepEqual(check(a).failures.map((f) => [f.field, f.tier]), [['rovingTime', 'readback']]);
+  assert.equal(checkEases({ snapshot: built.snapshot, expected: built.expected, actual: a }).pass, true, 'without run.json nothing can judge a roving time');
+});
+
+test('a missing leaf, a missing layer and a missing comp fail; a document with no keyed track never reads as passed', () => {
+  const a = structuredClone(actual);
+  const layer = a.comps[0]!.layers.find((l) => l.identity.name === '1D Rotation linear')!;
+  layer.props.children = layer.props.children.filter((c) => c.mn !== 'ADBE Transform Group');
+  assert.ok(check(a).failures.some((f) => f.field === 'keys' && f.actual === 'leaf missing'));
+  const b = structuredClone(actual);
+  b.comps[0]!.layers = b.comps[0]!.layers.filter((l) => l.identity.name !== '1D Rotation linear');
+  assert.ok(check(b).failures.some((f) => f.field === 'keys' && f.actual === 'leaf missing'));
+  const d = structuredClone(actual);
+  d.comps = [];
+  assert.ok(check(d).failures.length >= CELLS.length);
+  const s = structuredClone(built.snapshot);
+  s.doc.comps = [];
+  const empty = check(actual, s);
+  assert.deepEqual([empty.tracks, empty.failures.length, empty.pass], [0, 0, false]);
+});
+
+test('float32 stored speeds fail the bit tier and nothing else: the decision P2-3 keeps open for p16 b', () => {
+  const a = JSON.parse(JSON.stringify(built.run.export), (k, v: unknown) => (k === 'speed' && typeof v === 'number' ? Math.fround(v) : v)) as ExportDoc;
+  const c = check(channelPrecision(a));
+  assert.ok(c.failures.length > 0);
+  assert.deepEqual([...new Set(c.failures.map((f) => f.tier))], ['bit']);
+});
+
+test('eq15 and channelPrecision hold what ExtendScript String(number) writes: 15 significant digits and 14 decimals (probe p04 drift)', () => {
+  const p04 = JSON.parse(readFileSync(path.join(REPO, 'probes', 'ae-26.5-macos', 'results', 'p04_ease.json'), 'utf8')) as { drift: Record<string, { frameRate_read: number; frameDuration_read: number }> };
+  const cut = (n: number): number => (channelPrecision({ n } as unknown as ExportDoc) as unknown as { n: number }).n;
+  // the printed numbers below 1 have 13 significant digits, not 15: all five rates, 14 decimals
+  for (const [fps, row] of Object.entries(p04.drift)) {
+    const rate = Number(fps.replace('fps_', ''));
+    assert.equal(cut(1 / rate), row.frameDuration_read, fps);
+    assert.ok(eq15(1 / rate, row.frameDuration_read), fps);
+    assert.equal(cut(row.frameRate_read), row.frameRate_read, `${fps}: a printed number survives the cut`);
+  }
+  assert.equal(cut(1 / 3), 0.33333333333333);
+  assert.equal(cut(1000 / 3), 333.333333333333);
+  assert.equal(cut(-3e-7), -3e-7);
+  assert.equal(cut(cut(1 / 7)), cut(1 / 7), 'idempotent');
+  assert.ok(eq15(33.33, 33.33));
+  assert.ok(!eq15(33.33, 33.3300000000001));
+  assert.ok(!eq15(0.1, 0.10000000000002));
+});

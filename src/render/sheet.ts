@@ -25,7 +25,12 @@ function checker(w: number, h: number, size = 8): Bitmap {
   return out;
 }
 
-/** The label stamped on a tile: frame number and time in seconds, e.g. `15  0.50S`. */
+/** A frame rate for the header: at most 3 decimals, so 23.976023976 prints 23.976. */
+export function fpsLabel(fps: number): string {
+  return String(Math.round(fps * 1000) / 1000);
+}
+
+/** The label stamped on a tile: comp frame number and time in seconds at the comp's rate, e.g. `15  0.50S`. */
 export function frameLabel(frame: number, fps: number): string {
   const t = fps > 0 ? frame / fps : 0;
   return `${frame}  ${t.toFixed(2)}s`;
@@ -33,7 +38,7 @@ export function frameLabel(frame: number, fps: number): string {
 
 export function sheetHeaderLines(frames: SheetFrame[], opts: SheetOptions, size: [number, number]): string[] {
   const first = [opts.title ?? 'aeb render', opts.backend ? `[${opts.backend}]` : ''].filter(Boolean).join('  ');
-  const parts = [`${opts.fps} FPS`, `${size[0]}x${size[1]}`, `${frames.length} FRAMES`];
+  const parts = [`${fpsLabel(opts.fps)} FPS`, `${size[0]}x${size[1]}`, `${frames.length} FRAMES`];
   if (opts.fidelityCount !== undefined) parts.push(`FIDELITY ${opts.fidelityCount}`);
   const lines = [first, parts.join('  ')];
   if (opts.fallbackTextLayers && opts.fallbackTextLayers > 0) lines.push(`${opts.fallbackTextLayers} text layer${opts.fallbackTextLayers === 1 ? '' : 's'} in fallback font`);

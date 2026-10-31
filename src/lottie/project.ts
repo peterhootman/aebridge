@@ -12,11 +12,12 @@ import type {
   ReportItem, RGB, ShapeGroup, ShapeItem, ShapeLayer, TextAnimator, TextDocument, TextLayer, Vec2,
 } from '../ir/types.ts';
 import { round3 } from '../shared/index.ts';
+import { get as calibration } from '../calibration.ts';
 import { layerMatrix } from '../shared/bounds.ts';
 import { apply as applyMat, fromTransform, multiply } from '../shared/matrix.ts';
 import type { Mat2x3 } from '../shared/types.ts';
 import type { EaseKind } from '../shared/index.ts';
-import { encodeColor, encodePath, firstValue, isKeyed, toLottieProp, type WriteOptions } from './keys.ts';
+import { encodeColor, encodePath, firstValue, isKeyed, round6, toLottieProp, type WriteOptions } from './keys.ts';
 import { buildGlyphs, lottieFontNames, type GlyphBuild, type LottieFontNames } from './glyphs.ts';
 import { bmOf, EFFECT, EV, LAYER_TYPE, lottieMaskMode, lottieMatteType } from './tables.ts';
 import { item } from './report.ts';
@@ -41,6 +42,7 @@ interface Ctx {
   opts: ProjectOptions;
   report: ReportItem[];
   fr: number;
+  compFps: number; // the frame rate of the comp being projected: an ae block's speeds are per second of that comp
   names: Map<string, LottieFontNames>;
   fontsUsed: Set<string>;
   glyphs: GlyphBuild | undefined;
@@ -63,6 +65,7 @@ export function project(doc: AeirProject, opts: ProjectOptions = {}): ProjectRes
     opts,
     report: [],
     fr: root.fps > 0 ? root.fps : 30,
+    compFps: root.fps > 0 ? root.fps : 30,
     names: lottieFontNames(doc.fonts),
     fontsUsed: new Set(),
     glyphs: undefined,
@@ -87,12 +90,14 @@ export function project(doc: AeirProject, opts: ProjectOptions = {}): ProjectRes
     }
   }
 
-  const [ip, op] = root.workArea ?? [0, root.durationFrames];
+  // Section 8: ip is 0, so a frame number is a comp frame on all three backends, in the contact sheet and against AE's
+  // frame-<n>.png. The work area is not the comp's length: AE's render queue reads it, the preview shows the whole comp
+  // (comp.duration() can leave a stale, longer one behind).
   const lottie: LottieAnimation = {
     v: LOTTIE_VERSION,
     fr: ctx.fr,
-    ip,
-    op,
+    ip: 0,
+    op: root.durationFrames,
     w: root.width,
     h: root.height,
     nm: root.name,
@@ -130,8 +135,13 @@ function compIndex(doc: AeirProject, id: string): number {
 
 // ------------------------------------------------------------------------------------------------------------ props
 
-function w(ctx: Ctx, kind: EaseKind, spatialDims?: 2 | 3): WriteOptions {
-  const out: WriteOptions = { kind, fps: ctx.fr, expressions: ctx.opts.expressions === true };
+function w(ctx: Ctx, kind: EaseKind, at: string, spatialDims?: 2 | 3): WriteOptions {
+  const out: WriteOptions = {
+    kind, fps: ctx.compFps, expressions: ctx.opts.expressions === true,
+    onSampled: (from, to) => {
+      ctx.report.push(item('info', 'EASE_DIMENSIONS_SAMPLED', STAGE, `the dimensions of the segment at ${at}, frames ${from} to ${to}, ease differently; Skottie reads one ease per segment, so the preview plays one linear key per frame there (After Effects gets the eases as written)`, at, { from, to }));
+    },
+  };
   if (spatialDims) out.spatialDims = spatialDims;
   return out;
 }
@@ -144,27 +154,30 @@ function noteTrack(ctx: Ctx, a: Animated<unknown>, at: string): void {
   if (isKeyed(a) && a.baked) {
     ctx.report.push(item('info', 'BAKED_TRACK', STAGE, `the track at ${at} is baked (${a.baked.kind}, frames ${a.baked.from} to ${a.baked.to}); the preview plays the baked keys`, at, { kind: a.baked.kind, from: a.baked.from, to: a.baked.to }));
   }
+  if (isKeyed(a) && a.keys.some((k) => k.ae?.roving === true)) {
+    ctx.report.push(item('warn', 'IR_LOTTIE_UNSUPPORTED', STAGE, `the track at ${at} has a roving key: After Effects assigns its time from the path's speed and Lottie has no roving keys, so the preview plays it at its stored frame`, at, { feature: 'roving' }));
+  }
 }
 
 function scalarProp(ctx: Ctx, a: Animated<number>, at: string, scale = 1): LottieProp {
   noteTrack(ctx, a as Animated<unknown>, at);
-  return toLottieProp(a, (v) => v * scale, w(ctx, 'oneD'));
+  return toLottieProp(a, (v) => v * scale, w(ctx, 'oneD', at));
 }
 
 function vecProp(ctx: Ctx, a: Animated<Vec2>, at: string, kind: EaseKind, third?: number): LottieProp {
   noteTrack(ctx, a as Animated<unknown>, at);
   const enc = (v: Vec2): number[] => (third === undefined ? [v[0], v[1]] : [v[0], v[1], third]);
-  return toLottieProp(a, enc, w(ctx, kind, third === undefined ? 2 : 3));
+  return toLottieProp(a, enc, w(ctx, kind, at, third === undefined ? 2 : 3));
 }
 
 function colorProp(ctx: Ctx, a: Animated<RGB>, at: string): LottieProp {
   noteTrack(ctx, a as Animated<unknown>, at);
-  return toLottieProp(a, (v) => encodeColor(v), w(ctx, 'color'));
+  return toLottieProp(a, (v) => encodeColor(v), w(ctx, 'color', at));
 }
 
 function pathProp(ctx: Ctx, a: Animated<BezierPath>, at: string): LottieProp {
   noteTrack(ctx, a as Animated<unknown>, at);
-  return toLottieProp(a, (v) => encodePath(v), w(ctx, 'shape'), (v) => [encodePath(v)]);
+  return toLottieProp(a, (v) => encodePath(v), w(ctx, 'shape', at), (v) => [encodePath(v)]);
 }
 
 const staticProp = (k: unknown): LottieProp => ({ a: 0, k });
@@ -179,6 +192,7 @@ function blendBm(ctx: Ctx, blend: string | undefined, at: string, what: string):
 }
 
 function projectLayers(ctx: Ctx, comp: Comp, ci: number, offset = 0): LottieLayer[] {
+  ctx.compFps = comp.fps > 0 ? comp.fps : ctx.fr;
   const split = stencilSplit(ctx, comp, ci, offset);
   if (split !== null) comp = split;
   const base = `/comps/${ci}/layers`;
@@ -436,16 +450,21 @@ function stencilSplit(ctx: Ctx, comp: Comp, ci: number, offset: number): Comp | 
   const fps = comp.fps > 0 ? comp.fps : 30;
   for (const [k, l] of above.entries()) {
     if (l.parent === undefined || !belowIds.has(l.parent)) continue;
-    // the parent is inside the stencil precomp: harmless when its chain is the identity (the root frame stroke on `■ BG`)
+    // the parent is inside the stencil precomp: harmless when its chain is the identity at every frame (the root frame
+    // stroke on `■ BG`); a keyed ancestor is identity at frame 0 at most, so it never counts
     let m: Mat2x3 = [[1, 0, 0], [0, 1, 0]];
+    let keyed = false;
     let p = comp.layers.find((x) => x.id === l.parent);
     const seen = new Set<string>();
     while (p !== undefined && !seen.has(p.id)) {
       seen.add(p.id);
+      const pt = p.transform;
+      const pos = 'separated' in pt.position ? [pt.position.x, pt.position.y] : [pt.position];
+      if ([pt.anchor, pt.scale, pt.rotation, ...pos].some((a) => isKeyed(a as Animated<unknown>) && (a as { keys: unknown[] }).keys.length > 1)) keyed = true;
       m = multiply(layerMatrix(p, 0, fps), m);
       p = p.parent !== undefined ? comp.layers.find((x) => x.id === p?.parent) : undefined;
     }
-    const identity = Math.abs(m[0][0] - 1) < 1e-9 && Math.abs(m[1][1] - 1) < 1e-9 && Math.abs(m[0][1]) < 1e-9 && Math.abs(m[1][0]) < 1e-9 && Math.abs(m[0][2]) < 1e-9 && Math.abs(m[1][2]) < 1e-9;
+    const identity = !keyed && Math.abs(m[0][0] - 1) < 1e-9 && Math.abs(m[1][1] - 1) < 1e-9 && Math.abs(m[0][1]) < 1e-9 && Math.abs(m[1][0]) < 1e-9 && Math.abs(m[0][2]) < 1e-9 && Math.abs(m[1][2]) < 1e-9;
     if (!identity) {
       ctx.report.push(item('loss', 'IR_LOTTIE_UNSUPPORTED', STAGE, `layer "${l.name}" sits above the Stencil Alpha layer "${stencil.name}" but its parent is below it, inside the preview's stencil precomp; the preview drops the parent link`, `/comps/${ci}/layers/${k + offset}/parent`, { feature: 'stencil', layer: l.id }));
     }
@@ -552,6 +571,13 @@ function ev(ty: number, nm: string, mn: string, ix: number, v: LottieProp): Lott
   return { ty, nm, mn, ix, v };
 }
 
+/**
+ * Blurriness in the preview engines' own law. Skottie and lottie-web turn it into a sigma of 0.3 per unit, AE's Gaussian Blur 2
+ * of 0.2805 (effects.aeBlurSigmaFactor, measured p13 on 26.5), so a layer blur is written scaled to land on AE's sigma.
+ */
+const ENGINE_BLUR_SIGMA = 0.3;
+const BLUR_LAW = (calibration('effects.aeBlurSigmaFactor', '26.5', 'mac').value as number) / ENGINE_BLUR_SIGMA;
+
 // Repeat Edge Pixels is projected as the IR says. Measured on AE 26.5 (Phase 1 UI Card run, handoff/ui-card-01): a
 // shape layer's blur with the checkbox on is clamped to the shape's content bounds (a sharp-edged plate), exactly as
 // Skottie draws it, so the preview shows what AE shows. Importers that want a glow past the shape set repeatEdge false.
@@ -581,7 +607,7 @@ function projectEffects(ctx: Ctx, effects: Effect[], at: string, layerName: stri
         out.push({
           ty: EFFECT.gaussianBlur.ty, nm: nm || 'Gaussian Blur', mn, ix: i + 1, en: 1, np: 3,
           ef: [
-            ev(EV.slider, 'Blurriness', `${mn}-0001`, 1, scalarProp(ctx, e.blurriness, `${eat}/blurriness`)),
+            ev(EV.slider, 'Blurriness', `${mn}-0001`, 1, scalarProp(ctx, e.blurriness, `${eat}/blurriness`, BLUR_LAW)),
             ev(EV.dropdown, 'Blur Dimensions', `${mn}-0002`, 2, staticProp(e.dimensions)),
             ev(EV.checkbox, 'Repeat Edge Pixels', `${mn}-0003`, 3, staticProp(e.repeatEdge ? 1 : 0)),
           ],
@@ -838,7 +864,7 @@ function textDoc(ctx: Ctx, d: TextDocument, layer: TextLayer, at: string): Lotti
   const out: LottieTextDocument = {
     s: d.size,
     f: names?.fName ?? d.font,
-    t: d.text,
+    t: d.text.replace(/\r\n|\n/g, '\r'), // lottie-web breaks a line only on \r and \u0003; \n would be a missing glyph
     j: d.justification,
     tr: d.tracking,
     lh: d.leading,
@@ -883,17 +909,23 @@ function projectText(ctx: Ctx, layer: TextLayer, at: string): LottieLayer['t'] &
     ctx.report.push(item('loss', 'BACKEND_CANNOT_SHOW', STAGE, `text layer "${layer.name}": ${n} styled run(s) collapse to the base style in every preview backend`, `${at}/doc`, { feature: 'text-runs', layer: layer.id, backend: 'all', level: 'no' }));
   }
   return {
-    d: { k: docs.map((x) => ({ s: textDoc(ctx, x.d, layer, at), t: round3(x.t) })) },
+    d: { k: docs.map((x) => ({ s: textDoc(ctx, x.d, layer, at), t: round6(x.t) })) },
     p: {},
     m: { g: 1, a: staticProp([0, 0]) },
     a: layer.animators.map((a, i) => projectAnimator(ctx, a, `${at}/animators/${i}`, layer.name)),
   };
 }
 
+/**
+ * One text animator (P2-25: one per layer, one selector, AE's values). lottie-web and Skottie read `t` as px added to the
+ * advance, `o` as the opacity at full selection, `p` as an offset and `s` as percent, the same as Bodymovin writes AE's
+ * numbers; docs/fidelity.json has the measured cell of each property, selector shape and partial range. A property Lottie
+ * has no place for never reaches this point: the IR's animator properties are all named here.
+ */
 function projectAnimator(ctx: Ctx, a: TextAnimator, at: string, layerName: string): Record<string, unknown> {
   const sel = a.selectors[0];
   if (a.selectors.length > 1 || (sel && sel.mode !== 1)) {
-    ctx.report.push(item('loss', 'IR_LOTTIE_UNSUPPORTED', STAGE, `text animator "${a.name}" on "${layerName}" uses ${a.selectors.length > 1 ? 'more than one selector' : 'a selector mode other than Add'}; Lottie animators take one Add selector`, at, { feature: 'textSelector' }));
+    ctx.report.push(item('loss', 'IR_LOTTIE_UNSUPPORTED', STAGE, `text animator "${a.name}" on "${layerName}" uses ${a.selectors.length > 1 ? 'more than one selector' : 'a selector mode other than Add'}; Lottie animators take one Add selector (a Bodymovin mode is ignored by every backend, measured), so the preview draws the first selector in Add mode`, at, { feature: 'textSelector' }));
   }
   const s: Record<string, unknown> = sel
     ? {
@@ -906,15 +938,16 @@ function projectAnimator(ctx: Ctx, a: TextAnimator, at: string, layerName: strin
   const p = a.props;
   const num = (v: unknown): number => (Array.isArray(v) ? Number(v[0] ?? 0) : Number(v));
   const vec = (v: unknown, third: number): number[] => (Array.isArray(v) ? [Number(v[0] ?? 0), Number(v[1] ?? 0), third] : [Number(v), Number(v), third]);
-  if (p.opacity) props['o'] = toLottieProp(p.opacity, num, w(ctx, 'oneD'));
-  if (p.position) props['p'] = toLottieProp(p.position, (v) => vec(v, 0), w(ctx, 'spatial', 3));
-  if (p.scale) props['s'] = toLottieProp(p.scale, (v) => vec(v, 100), w(ctx, 'multiD'));
-  if (p.rotation) props['r'] = toLottieProp(p.rotation, num, w(ctx, 'oneD'));
-  if (p.tracking) props['t'] = toLottieProp(p.tracking, num, w(ctx, 'oneD'));
-  if (p.fillColor) props['fc'] = toLottieProp(p.fillColor, (v) => (Array.isArray(v) ? [Number(v[0]), Number(v[1]), Number(v[2]), 1] : [0, 0, 0, 1]), w(ctx, 'color'));
-  if (p.strokeWidth) props['sw'] = toLottieProp(p.strokeWidth, num, w(ctx, 'oneD'));
-  if (p.lineSpacing) props['ls'] = toLottieProp(p.lineSpacing, (v) => (Array.isArray(v) ? Number(v[1] ?? v[0] ?? 0) : Number(v)), w(ctx, 'oneD'));
-  for (const [k, v] of Object.entries(p)) if (v) noteTrack(ctx, v as Animated<unknown>, `${at}/props/${k}`);
+  const propAt = (k: string): string => `${at}/props/${k}`;
+  if (p.opacity) props['o'] = toLottieProp(p.opacity, num, w(ctx, 'oneD', propAt('opacity')));
+  if (p.position) props['p'] = toLottieProp(p.position, (v) => vec(v, 0), w(ctx, 'spatial', propAt('position'), 3));
+  if (p.scale) props['s'] = toLottieProp(p.scale, (v) => vec(v, 100), w(ctx, 'multiD', propAt('scale')));
+  if (p.rotation) props['r'] = toLottieProp(p.rotation, num, w(ctx, 'oneD', propAt('rotation')));
+  if (p.tracking) props['t'] = toLottieProp(p.tracking, num, w(ctx, 'oneD', propAt('tracking')));
+  if (p.fillColor) props['fc'] = toLottieProp(p.fillColor, (v) => (Array.isArray(v) ? [Number(v[0]), Number(v[1]), Number(v[2]), 1] : [0, 0, 0, 1]), w(ctx, 'color', propAt('fillColor')));
+  if (p.strokeWidth) props['sw'] = toLottieProp(p.strokeWidth, num, w(ctx, 'oneD', propAt('strokeWidth')));
+  if (p.lineSpacing) props['ls'] = toLottieProp(p.lineSpacing, (v) => (Array.isArray(v) ? Number(v[1] ?? v[0] ?? 0) : Number(v)), w(ctx, 'oneD', propAt('lineSpacing')));
+  for (const [k, v] of Object.entries(p)) if (v) noteTrack(ctx, v as Animated<unknown>, propAt(k));
   return { nm: a.name, s, a: props };
 }
 

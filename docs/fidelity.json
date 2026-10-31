@@ -1,19 +1,19 @@
 {
-  "$comment": "The preview support matrix (ARCHITECTURE.md section 8). Runtime source for lottie.fidelity() and render.pickBackend; docs/fidelity.md is generated from it (node --experimental-strip-types src/lottie/fidelity-md.ts --write). Each feature names a detect key that src/lottie/fidelity.ts scanFeatures() finds in a Lottie animation. Cells with evidence \"measured\" on canvaskit are re-checked by src/lottie/probes.test.ts, which fails when CanvasKit disagrees.",
-  "version": 1,
-  "updated": "2026-10-28",
+  "$comment": "The preview support matrix (ARCHITECTURE.md section 8). Runtime source for lottie.fidelity() and render.pickBackend; docs/fidelity.md is generated from it (node --experimental-strip-types src/lottie/fidelity-md.ts --write). Each feature names a detect key that src/lottie/fidelity.ts scanFeatures() finds in a Lottie animation. Cells with evidence \"measured\" are re-checked by a committed test that fails when the engine disagrees: src/lottie/probes.test.ts on canvaskit, test/backends/probes.test.ts on skottie-native and the browser. A probe compares a backend with what Lottie asks for; only the rows that say so have been compared with After Effects. Text animator keys have never run on After Effects: probe p16 f is written and not run.",
+  "version": 2,
+  "updated": "2026-10-31",
   "backends": {
     "canvaskit": {
       "engine": "Skottie in canvaskit-wasm 0.42.0, full build, vendored in dist/vendor",
       "role": "default"
     },
     "skottie-native": {
-      "engine": "Skottie in @napi-rs/canvas 1.0.13 LottieAnimation (optional dependency)",
-      "role": "faster, same engine"
+      "engine": "Skottie in @napi-rs/canvas 1.0.13 LottieAnimation (optional dependency), a newer build than the vendored CanvasKit",
+      "role": "promoted over canvaskit when installed: faster, the same engine"
     },
     "browser": {
       "engine": "lottie-web 5.13.0 SVG renderer in the installed Chrome or Edge",
-      "role": "expressions, merge-path-free scenes, the Bodymovin reference"
+      "role": "expressions, mask expansion and any scene the fidelity scan says it shows better; the Bodymovin reference"
     }
   },
   "levels": {
@@ -35,12 +35,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "the SVG renderer sets opacity on the group <g> element"
         }
       },
@@ -55,17 +54,17 @@
         "canvaskit": {
           "level": "yes",
           "evidence": "measured",
-          "note": "intersect measured"
+          "note": "intersect and subtract measured: the first listed path is the base, the rule AE is taken to follow (likely, P13)"
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured",
+          "note": "the same as canvaskit: the first listed path is the base"
         },
         "browser": {
           "level": "no",
-          "evidence": "verified",
-          "note": "lottie-web registers no mm modifier (modules/full.js); the paths draw unmerged"
+          "evidence": "measured",
+          "note": "the paths draw unmerged; lottie-web registers no mm modifier (modules/full.js)"
         }
       },
       "ir": "MergeItem from Figma boolean operations",
@@ -83,12 +82,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified"
+          "evidence": "measured"
         }
       },
       "ir": "Layer.matte; the projection puts a td copy directly above every consumer",
@@ -106,12 +104,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "tp is read since lottie-web 5.10.0"
         }
       },
@@ -130,12 +127,11 @@
         },
         "skottie-native": {
           "level": "partial",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "lottie-web never draws a td layer"
         }
       },
@@ -154,12 +150,11 @@
         },
         "skottie-native": {
           "level": "partial",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "no",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "lottie-web ignores sy"
         }
       },
@@ -172,19 +167,19 @@
       "detect": "effect:25",
       "support": {
         "canvaskit": {
-          "level": "yes",
+          "level": "partial",
           "evidence": "measured",
-          "note": "direction 135, distance 30 lands down and right"
+          "note": "drawn where AE draws it, softer: the engine's softness law is not AE's (Calibration frame 55:4, section 8), a Phase 1 finding"
         },
         "skottie-native": {
-          "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "level": "partial",
+          "evidence": "measured",
+          "note": "drawn where AE draws it, softer: the engine's softness law is not AE's (Calibration frame 55:4, section 8), a Phase 1 finding"
         },
         "browser": {
-          "level": "yes",
-          "evidence": "verified",
-          "note": "SVGDropShadowEffect"
+          "level": "partial",
+          "evidence": "measured",
+          "note": "lottie-web's filter is sized to the layer's own box, so the page widens it (src/render/assets.ts); softness follows SVGDropShadowEffect, not AE"
         }
       },
       "ir": "Effect dropShadow (Figma DROP_SHADOW on a layer that needs an effect)",
@@ -198,17 +193,17 @@
         "canvaskit": {
           "level": "yes",
           "evidence": "measured",
-          "note": "blur radius versus After Effects blurriness not compared"
+          "note": "the projection scales blurriness by 0.2805 / 0.3 (AE's sigma, measured p13, over the engine's)"
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured",
+          "note": "the projection scales blurriness by 0.2805 / 0.3"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified",
-          "note": "SVGGaussianBlurEffect"
+          "evidence": "measured",
+          "note": "the projection scales blurriness by 0.2805 / 0.3, the same 0.3 law in SVGGaussianBlurEffect"
         }
       },
       "ir": "Effect gaussianBlur (Figma LAYER_BLUR)",
@@ -225,12 +220,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "SVGFillFilter"
         }
       },
@@ -248,12 +242,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "SVGTintEffect"
         }
       },
@@ -295,12 +288,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "no",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "blendModes.js maps only 0 to 15 onto CSS mix-blend-mode"
         }
       },
@@ -319,12 +311,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "CSS mix-blend-mode"
         }
       },
@@ -343,13 +334,12 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "partial",
           "evidence": "verified",
-          "note": "mix-blend-mode on the path element for bm 1 to 15; 16 and 17 are ignored"
+          "note": "multiply measured; mix-blend-mode on the path element for bm 1 to 15, 16 and 17 ignored"
         }
       },
       "ir": "ShapeItemBase.blend",
@@ -367,12 +357,11 @@
         },
         "skottie-native": {
           "level": "no",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "feMorphology in mask.js"
         }
       },
@@ -391,12 +380,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "no",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "mask.js handles add, subtract, intersect and none; the others draw as add"
         }
       },
@@ -415,12 +403,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified"
+          "evidence": "measured"
         }
       },
       "ir": "GradientFillItem highlightLength, highlightAngle (elliptical Figma radials)",
@@ -438,12 +425,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified"
+          "evidence": "measured"
         }
       },
       "ir": "ProjectOptions.images 'dataUrl' (preview.html); the default is named assets with the bytes in the asset map",
@@ -461,12 +447,11 @@
         },
         "skottie-native": {
           "level": "no",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "the full lottie-web build evaluates expressions"
         }
       },
@@ -484,12 +469,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified"
+          "evidence": "measured"
         }
       },
       "ir": "PrecompLayer.timeRemap",
@@ -506,12 +490,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "DashProperty"
         }
       },
@@ -529,12 +512,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "RepeaterModifier"
         }
       },
@@ -552,12 +534,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "OffsetPathModifier"
         }
       },
@@ -575,12 +556,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "TrimModifier"
         }
       },
@@ -598,12 +578,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "RoundCornersModifier"
         }
       },
@@ -622,12 +601,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie rule as canvaskit; the projection adds the composition glyph"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "FontManager.getCharData matches ch, style and fFamily; no kerning"
         }
       },
@@ -646,12 +624,12 @@
         },
         "skottie-native": {
           "level": "partial",
-          "evidence": "likely",
-          "note": "falls back to system fonts, so a missing face is substituted silently"
+          "evidence": "measured",
+          "note": "draws a system font without the bytes, so a missing face is substituted silently"
         },
         "browser": {
           "level": "partial",
-          "evidence": "verified",
+          "evidence": "measured",
           "note": "CSS family lookup; a missing family is substituted silently"
         }
       },
@@ -660,25 +638,377 @@
     },
     {
       "id": "text-animators",
-      "title": "text animators",
+      "title": "text animators (opacity, full selection)",
       "detect": "text:animators",
       "support": {
         "canvaskit": {
           "level": "yes",
           "evidence": "measured",
-          "note": "opacity over the full range measured; other properties and selector shapes not"
+          "note": "parity with After Effects unmeasured: p16 f"
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified"
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
         }
       },
-      "ir": "TextLayer.animators (Phase 2)",
+      "ir": "TextLayer.animators (P2-25)",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "ease-per-dimension",
+      "title": "per-dimension eases on one key",
+      "detect": "ease:per-dimension",
+      "support": {
+        "canvaskit": {
+          "level": "partial",
+          "evidence": "measured",
+          "note": "reads element [0] of the handle arrays for every dimension"
+        },
+        "skottie-native": {
+          "level": "partial",
+          "evidence": "measured",
+          "note": "reads element [0] of the handle arrays for every dimension"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "measured"
+        }
+      },
+      "ir": "never written by the projection: a segment whose moving dimensions ease differently is sampled to one linear key per frame (EASE_DIMENSIONS_SAMPLED); foreign Lottie only",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-doc-tracking",
+      "title": "text document tracking (tr)",
+      "detect": "text:doc-tracking",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "Skottie in CanvasKit 0.42 ignores tr; the backend writes a full-range tracking animator, which lays out identically, measured at left, centre and right, point and box. Box text line breaks stay untracked"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "measured"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "measured"
+        }
+      },
+      "ir": "TextDocument.tracking",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-animator-position",
+      "title": "text animator Position",
+      "detect": "text:animator-position",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
+        }
+      },
+      "ir": "TextAnimator.props.position",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-animator-scale",
+      "title": "text animator Scale",
+      "detect": "text:animator-scale",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
+        }
+      },
+      "ir": "TextAnimator.props.scale",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-animator-rotation",
+      "title": "text animator Rotation",
+      "detect": "text:animator-rotation",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
+        }
+      },
+      "ir": "TextAnimator.props.rotation",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-animator-tracking",
+      "title": "text animator Tracking over the whole text",
+      "detect": "text:animator-tracking",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "px added per glyph, the first glyph of a line stays; parity with After Effects unmeasured: p16 f"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "px added per glyph, the first glyph of a line stays; parity with After Effects unmeasured: p16 f"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "px added per glyph, the first glyph of a line stays; parity with After Effects unmeasured: p16 f"
+        }
+      },
+      "ir": "TextAnimator.props.tracking (the section 7 example)",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-animator-fill",
+      "title": "text animator Fill Color",
+      "detect": "text:animator-fill",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
+        }
+      },
+      "ir": "TextAnimator.props.fillColor",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-animator-stroke-width",
+      "title": "text animator Stroke Width",
+      "detect": "text:animator-stroke-width",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "needs a document stroke to widen; parity with After Effects unmeasured: p16 f"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "needs a document stroke to widen; parity with After Effects unmeasured: p16 f"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "needs a document stroke to widen; parity with After Effects unmeasured: p16 f"
+        }
+      },
+      "ir": "TextAnimator.props.strokeWidth",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-animator-line-spacing",
+      "title": "text animator Line Spacing",
+      "detect": "text:animator-line-spacing",
+      "support": {
+        "canvaskit": {
+          "level": "no",
+          "evidence": "measured",
+          "note": "ls is carried and has no effect"
+        },
+        "skottie-native": {
+          "level": "no",
+          "evidence": "measured",
+          "note": "ls is carried and has no effect"
+        },
+        "browser": {
+          "level": "no",
+          "evidence": "measured",
+          "note": "lottie-web has no ls animator property"
+        }
+      },
+      "ir": "TextAnimator.props.lineSpacing",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-range-tracking",
+      "title": "tracking on part of the text",
+      "detect": "text:range-tracking",
+      "support": {
+        "canvaskit": {
+          "level": "partial",
+          "evidence": "measured",
+          "note": "tracking 20 on two of four glyphs: the glyphs after the range keep 30 px (AE's Before and After split), lottie-web keeps 20; parity with After Effects unmeasured: p16 f"
+        },
+        "skottie-native": {
+          "level": "partial",
+          "evidence": "measured",
+          "note": "the same as canvaskit"
+        },
+        "browser": {
+          "level": "partial",
+          "evidence": "measured",
+          "note": "adds the tracking after each selected glyph, so the glyphs after the range keep 20 px"
+        }
+      },
+      "ir": "TextAnimator.props.tracking with a partial or keyed selector",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-range-opacity",
+      "title": "a partial text selection on a non-zero opacity target",
+      "detect": "text:range-opacity",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "a linear mix, alpha 191 at half strength of a 50 % target; parity with After Effects unmeasured: p16 f"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "a linear mix; parity with After Effects unmeasured: p16 f"
+        },
+        "browser": {
+          "level": "partial",
+          "evidence": "measured",
+          "note": "multiplies the target by the strength first: alpha 159 where the linear mix is 191; a target of 0 is exact"
+        }
+      },
+      "ir": "TextAnimator.props.opacity with a partial or keyed selector",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-selector-ramp",
+      "title": "range selector shapes Ramp Up, Ramp Down, Triangle",
+      "detect": "text:selector-ramp",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "parity with After Effects unmeasured: p16 f"
+        }
+      },
+      "ir": "RangeSelector.shape 2, 3, 4",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-selector-round",
+      "title": "range selector shapes Round and Smooth",
+      "detect": "text:selector-round",
+      "support": {
+        "canvaskit": {
+          "level": "partial",
+          "evidence": "measured",
+          "note": "the curve differs from lottie-web by up to 2 px at an amplitude of 32; neither is compared with AE: p16 f"
+        },
+        "skottie-native": {
+          "level": "partial",
+          "evidence": "measured",
+          "note": "the same as canvaskit"
+        },
+        "browser": {
+          "level": "partial",
+          "evidence": "measured",
+          "note": "the curve differs from Skottie by up to 2 px at an amplitude of 32; neither is compared with AE: p16 f"
+        }
+      },
+      "ir": "RangeSelector.shape 5, 6",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-selector-index",
+      "title": "range selector in Index units",
+      "detect": "text:selector-index",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "measured"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "measured"
+        }
+      },
+      "ir": "RangeSelector.units 2",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-selector-based-on",
+      "title": "range selector based on words, lines or characters excluding spaces",
+      "detect": "text:selector-based-on",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "measured"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "measured"
+        }
+      },
+      "ir": "RangeSelector.basedOn 2, 3, 4",
       "fixture": "src/lottie/probes.ts"
     },
     {
@@ -693,13 +1023,12 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
-          "level": "partial",
+          "level": "yes",
           "evidence": "measured",
-          "note": "fix round 2: lottie-web draws the chars[] glyphs of box text (the UI Card's box text draws; the earlier 'no' was pageDocument leaving chars[] under the face's old family, src/render/assets.ts); line breaks are lottie-web's own and are not fitted (render.fitBoxText runs on Skottie)"
+          "note": "the page draws the chars[] glyphs; lottieWebLines runs lottie-web's own break loop, so render.fitBoxText holds the predicted lines here too"
         }
       },
       "ir": "TextDocument.box: the box centred on the layer origin (10.13), ps = [-w/2, -h/2 + firstBaselineFromTop - ascent * size / 100] so the baseline lands on the anchor (section 8)",
@@ -716,12 +1045,11 @@
         },
         "skottie-native": {
           "level": "yes",
-          "evidence": "likely",
-          "note": "same Skottie engine as canvaskit; not yet probed on @napi-rs/canvas"
+          "evidence": "measured"
         },
         "browser": {
           "level": "yes",
-          "evidence": "verified"
+          "evidence": "measured"
         }
       },
       "ir": "TextDocument.stroke",
@@ -755,20 +1083,23 @@
       "detect": "shape:unknown",
       "support": {
         "canvaskit": {
-          "level": "unmeasured",
-          "evidence": "likely"
+          "level": "partial",
+          "evidence": "measured",
+          "note": "pucker and bloat is drawn; twist, zig zag and any unknown ty are skipped and the rest of the group draws"
         },
         "skottie-native": {
-          "level": "unmeasured",
-          "evidence": "likely"
+          "level": "partial",
+          "evidence": "measured",
+          "note": "the same as canvaskit"
         },
         "browser": {
           "level": "partial",
-          "evidence": "verified",
-          "note": "pucker and bloat and zig zag are drawn; twist is ignored"
+          "evidence": "measured",
+          "note": "pucker and bloat and zig zag are drawn; twist and any unknown ty are skipped"
         }
       },
-      "ir": "foreign Lottie only"
+      "ir": "foreign Lottie only",
+      "fixture": "src/lottie/probes.ts"
     },
     {
       "id": "adjustment-layer",
@@ -864,7 +1195,7 @@
     },
     {
       "row": "Per-character styling",
-      "ours": "runs through characterRange on 24.3+ (10.13); animators in Phase 2",
+      "ours": "runs through characterRange on 24.3+ (10.13); animators with range selectors in Phase 2 (preview: test/backends/text-animator; AE keys: p16 f, not run)",
       "phase": 1,
       "fixture": "test/fake-ae/phase1.test.ts 'text runs: the 60-text order on 24.3+'; test/fixtures/figma/mcp/ui-card 6:20 (two styled runs, built in AE on the Phase 1 live run); test/fake-ae/phase1-hostile-figma.test.ts (TEXT_RUNS_SKIPPED at 24.0)",
       "status": "proven"

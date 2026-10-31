@@ -4,7 +4,7 @@
 // rule is applied to layer Position first: the joint ThreeD_SPATIAL property carries one scalar ease
 // per side and only 0 <= y <= 1, so per-dimension or overshooting handles move the track to
 // `{ separated: true, x, y }` with `ae.dimensionsSeparated = true` and two OneD tracks.
-import type { AeEase, AeKeyData, AeirProject, Animated, Handle, Keyframe, Layer } from '../ir/types.ts';
+import type { AeEase, AeKeyData, AeirProject, Animated, Authored, BakeInfo, Handle, Keyframe, Layer } from '../ir/types.ts';
 import { defaultEase, handleAt, handlesToAe, isDiagonal } from './ease.ts';
 import { rawTypeInfo, trackKind, type TrackInfo } from './kinds.ts';
 import type { HandleSegment } from './types.ts';
@@ -60,6 +60,32 @@ function axisHandle(h: Handle | undefined, k: number): Handle | undefined {
   return { x: [c.x], y: [c.y] };
 }
 
+// Whether one side of a joint Position cannot stay on the joint property: per-dimension handles, or y outside [0, 1].
+export function sideSeparates(h: Handle | undefined): boolean {
+  return !sharesOneEase(h) || hasYOutside01(h);
+}
+
+function axisKey(key: Keyframe<unknown>, k: number): Keyframe<number> {
+  const out: Keyframe<number> = { t: key.t, v: (key.v as number[])[k] ?? 0 };
+  const eo = axisHandle(key.easeOut, k), ei = axisHandle(key.easeIn, k);
+  if (eo) out.easeOut = eo;
+  if (ei) out.easeIn = ei;
+  if (key.hold) out.hold = true;
+  return out;
+}
+
+function axisAuthored(a: Authored, k: number): Authored {
+  if (a.kind !== 'spring') return a;
+  return { ...a, from: (a.from as number[])[k] ?? 0, to: (a.to as number[])[k] ?? 0 };
+}
+
+// What a bake recorded in Position values, as one axis of them: unbake runs on the separated tracks.
+function axisBake(b: BakeInfo, k: number): BakeInfo {
+  if (!b.source) return b;
+  const runs = b.source.runs.map((run) => (run.authored ? { ...run, authored: axisAuthored(run.authored, k) } : run));
+  return { ...b, source: { keys: b.source.keys.map((key) => axisKey(key, k)), runs } };
+}
+
 // The joint-spatial versus separated-dimensions rule for a layer's Position.
 export function applySeparatedRule(layer: Layer): void {
   const pos = layer.transform.position;
@@ -74,21 +100,12 @@ export function applySeparatedRule(layer: Layer): void {
   }
   const keys = pos.keys;
   if (keys.some((k) => k.ae !== undefined)) return;   // ae blocks were written for the joint property
-  const needs = flagged || keys.some((k) =>
-    !sharesOneEase(k.easeOut) || !sharesOneEase(k.easeIn) || hasYOutside01(k.easeOut) || hasYOutside01(k.easeIn));
+  const needs = flagged || keys.some((k) => sideSeparates(k.easeOut) || sideSeparates(k.easeIn));
   if (!needs) return;
   const axis = (k: number): Animated<number> => {
-    const out: Keyframe<number>[] = keys.map((key) => {
-      const kf: Keyframe<number> = { t: key.t, v: key.v[k] ?? 0 };
-      const eo = axisHandle(key.easeOut, k), ei = axisHandle(key.easeIn, k);
-      if (eo) kf.easeOut = eo;
-      if (ei) kf.easeIn = ei;
-      if (key.hold) kf.hold = true;
-      return kf;
-    });
-    const track: Animated<number> = { keys: out };
-    if (pos.authored) track.authored = pos.authored;
-    if (pos.baked) track.baked = pos.baked;
+    const track: Animated<number> = { keys: keys.map((key) => axisKey(key, k)) };
+    if (pos.authored) track.authored = axisAuthored(pos.authored, k);
+    if (pos.baked) track.baked = axisBake(pos.baked, k);
     if (pos.owner) track.owner = pos.owner;
     if (pos.expression !== undefined) track.expression = pos.expression;
     return track;

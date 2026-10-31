@@ -166,13 +166,14 @@ test('invalid input is refused with a RenderError code', () => {
   assert.throws(() => renderFrames(minimalJson(), { frames: [0], scale: 0, fonts: [], assets: {} }), { code: 'RENDER_FRAME_INVALID' });
 });
 
-test('pickBackend: canvaskit by default, browser for expressions when available, fallback items otherwise', () => {
+test('pickBackend: skottie-native promoted when installed, else canvaskit, browser for expressions when available, fallback items otherwise', () => {
   const doc = parseLottie(minimalJson());
   const all = { canvaskit: true, 'skottie-native': true, browser: true };
   const none = { canvaskit: true, 'skottie-native': false, browser: false };
   const plain = pickBackend(doc, 'auto', { availability: all });
-  assert.equal(plain.backend, 'canvaskit');
+  assert.equal(plain.backend, 'skottie-native');
   assert.deepEqual(plain.losses, []);
+  assert.equal(pickBackend(doc, 'auto', { availability: none }).backend, 'canvaskit');
   const expr = structuredClone(doc);
   (expr.layers[3]!.ks as { r: Record<string, unknown> }).r.x = 'time * 10';
   const viaBrowser = pickBackend(expr, 'auto', { availability: all });
@@ -193,6 +194,9 @@ test('manifest and frame sampling', async () => {
   const doc = parseLottie(minimalJson());
   assert.deepEqual(sampleFrames(doc, { count: 4 }), [0, 20, 39, 59]);
   assert.deepEqual(sampleFrames(doc, { every: 20 }), [0, 20, 40]);
+  assert.deepEqual(sampleFrames({ ip: 0, op: 12, fr: 30 }, { fps: 10 }), [0, 3, 6, 9]);
+  assert.deepEqual(sampleFrames({ ip: 0, op: 12, fr: 29.97 }, { fps: 10 }), [0, 3, 6, 9]);
+  assert.deepEqual(sampleFrames({ ip: 0, op: 12, fr: 12.5 }, { fps: 10 }), [0, 1, 3, 4, 5, 6, 8, 9, 10, 11]);
   assert.equal(sampleFrames(doc).length, 16);
   const stream = renderFrames(doc, { frames: [0], scale: 1, fonts: [], assets: {}, backend: 'canvaskit' });
   await collectFrames(stream);
@@ -211,7 +215,7 @@ for (const backend of ['skottie-native', 'browser'] as const) {
   test(`${backend} backend agrees with the scene model outside the text box`, async (t) => {
     const avail = backendAvailability();
     if (!avail[backend]) {
-      t.skip(`${backend} is not available here`);
+      t.skip(`skipped: ${backend} is not available here (an optional package or a browser is missing)`);
       return;
     }
     const font = anyFont('Helvetica-Regular');
@@ -230,7 +234,7 @@ for (const backend of ['skottie-native', 'browser'] as const) {
 
 test('browser and canvaskit frames agree through compare() at scale 2 (text box masked)', async (t) => {
   if (!backendAvailability().browser) {
-    t.skip('browser backend is not available here');
+    t.skip('skipped: the browser backend needs puppeteer-core and a Chrome or Edge, and this machine lacks one');
     return;
   }
   const opts = { frames: [30], scale: 2, fonts: [], assets: {} };
@@ -262,15 +266,91 @@ test('a browser that cannot start falls through to canvaskit with BACKEND_FALLBA
   assert.match(fb!.message, /RemoteDebuggingAllowed/);
 });
 
-test('pickBackend auto with the measured table: canvaskit unless the browser shows strictly more of the scene', () => {
+test('pickBackend auto with the measured table: Skottie unless the browser shows strictly more of the scene, native over wasm', () => {
   const doc = parseLottie(minimalJson());
   const all = { canvaskit: true, 'skottie-native': true, browser: true };
+  const noNative = { ...all, 'skottie-native': false };
   const loss = (n: number) => Array.from({ length: n }, (_, k) => ({ level: 'loss' as const, code: 'BACKEND_CANNOT_SHOW', stage: 'render', message: `gap ${k}` }));
-  // a Figma scene with tp mattes and a blur: both measured on CanvasKit, merge paths missing on the browser
+  // a Figma scene with tp mattes and a blur: both measured on Skottie, merge paths missing on the browser
   const figmaLike = pickBackend(doc, 'auto', { availability: all, fidelity: (_d, b) => (b === 'browser' ? loss(1) : []) });
-  assert.equal(figmaLike.backend, 'canvaskit');
+  assert.equal(figmaLike.backend, 'skottie-native');
+  assert.match(figmaLike.reason, /@napi-rs\/canvas/);
+  assert.equal(pickBackend(doc, 'auto', { availability: noNative, fidelity: (_d, b) => (b === 'browser' ? loss(1) : []) }).backend, 'canvaskit');
   const foreign = pickBackend(doc, 'auto', { availability: all, fidelity: (_d, b) => (b === 'browser' ? [] : loss(2)) });
   assert.equal(foreign.backend, 'browser');
+  assert.match(foreign.reason, /2 fewer loss/);
+  const tie = pickBackend(doc, 'auto', { availability: all, fidelity: () => loss(1) });
+  assert.equal(tie.backend, 'skottie-native', 'a tie stays on Skottie');
+  assert.equal(tie.losses.length, 1, 'the losses listed are the chosen backend\'s');
   const noBrowser = pickBackend(doc, 'auto', { availability: { ...all, browser: false }, fidelity: (_d, b) => (b === 'browser' ? [] : loss(2)) });
-  assert.equal(noBrowser.backend, 'canvaskit');
+  assert.equal(noBrowser.backend, 'skottie-native');
+  assert.match(noBrowser.reason, /no browser backend/);
+  // the wasm build wins only when the table gives it fewer losses
+  const wasmBetter = pickBackend(doc, 'auto', { availability: all, fidelity: (_d, b) => (b === 'skottie-native' ? loss(2) : b === 'canvaskit' ? loss(1) : loss(3)) });
+  assert.equal(wasmBetter.backend, 'canvaskit');
+});
+
+test('the choice is recorded: BACKEND_CHOSEN in the report and the reason in the manifest', async () => {
+  const doc = parseLottie(minimalJson());
+  const stream = renderFrames(doc, { frames: [0], scale: 1, fonts: [], assets: {}, backend: 'canvaskit' });
+  await collectFrames(stream);
+  const chosen = stream.report.find((r) => r.code === 'BACKEND_CHOSEN');
+  assert.ok(chosen, JSON.stringify(stream.report));
+  assert.equal(chosen.level, 'info');
+  assert.deepEqual((chosen.data as { backend: string }).backend, 'canvaskit');
+  assert.match(renderManifest(stream, doc, [0], 1).reason, /requested: --backend canvaskit/);
+});
+
+test('backend selection on the measured table: what each scene gets and what the choice lists', async () => {
+  const { fidelity } = await import('../lottie/index.ts');
+  const table = (doc: LottieDoc, b: 'canvaskit' | 'skottie-native' | 'browser'): ReturnType<typeof fidelity> => fidelity(doc as never, b);
+  const all = { canvaskit: true, 'skottie-native': true, browser: true };
+  const wasmOnly = { canvaskit: true, 'skottie-native': false, browser: false };
+  const sp = (k: unknown): { a: 0; k: unknown } => ({ a: 0, k });
+  const layer = (extra: Record<string, unknown>): LottieDoc['layers'][number] => ({ ty: 4, nm: 'L', ln: 'cl:x', ks: {}, ip: 0, op: 10, st: 0, shapes: [], ...extra });
+  const scene = (extra: Record<string, unknown>): LottieDoc => ({ fr: 30, ip: 0, op: 10, w: 10, h: 10, layers: [layer(extra)] });
+  const pick = (doc: LottieDoc, availability = all): ReturnType<typeof pickBackend> => pickBackend(doc, 'auto', { availability, fidelity: table });
+  const features = (c: ReturnType<typeof pickBackend>): string[] => c.losses.map((l) => (l.data as { feature: string }).feature);
+
+  // a plain scene stays on Skottie, and on the wasm build when the native one is not installed
+  assert.equal(pick(scene({})).backend, 'skottie-native');
+  assert.equal(pick(scene({}), wasmOnly).backend, 'canvaskit');
+  // what Skottie cannot draw and lottie-web can sends the scene to the browser, with the loss in the reason
+  const expr = pick(scene({ ks: { o: { a: 0, k: 100, x: 'value' } } }));
+  assert.equal(expr.backend, 'browser');
+  assert.match(expr.reason, /lottie-web 1 fewer/);
+  const mask = pick(scene({ masksProperties: [{ mode: 'a', inv: false, pt: sp({}), o: sp(100), x: sp(-5) }] }));
+  assert.equal(mask.backend, 'browser', 'mask expansion');
+  // merge paths and blend Add stay on Skottie: the browser has the loss there
+  const merge = pick(scene({ shapes: [{ ty: 'gr', it: [{ ty: 'mm', mm: 1 }, { ty: 'tr' }] }] }));
+  assert.equal(merge.backend, 'skottie-native');
+  assert.deepEqual(features(merge), []);
+  // a scene with one loss on each side stays on Skottie, and lists Skottie's loss
+  const both = pick(scene({ shapes: [{ ty: 'gr', it: [{ ty: 'mm', mm: 1 }, { ty: 'tr' }] }], masksProperties: [{ mode: 'a', inv: false, pt: sp({}), o: sp(100), x: sp(-5) }] }));
+  assert.equal(both.backend, 'skottie-native');
+  assert.deepEqual(features(both), ['mask-expansion']);
+  // text animators are measured on Skottie now: they stay there, and what shows differently is listed at warn
+  const selector = { t: 0, xe: sp(0), ne: sp(0), a: sp(100), b: 1, rn: 0, sh: 5, r: 1, sm: sp(100), s: sp(0), e: sp(50), o: sp(0) };
+  const text = pick(scene({ ty: 5, t: { d: { k: [] }, a: [{ nm: 'a', s: selector, a: { t: sp(10), p: sp([0, 1, 0]) } }] } }));
+  assert.equal(text.backend, 'skottie-native');
+  assert.deepEqual(text.losses.map((l) => [l.level, (l.data as { feature: string }).feature]).sort(), [['warn', 'text-range-tracking'], ['warn', 'text-selector-round']]);
+  // an unavailable browser: Skottie, its losses still listed, nothing silent
+  const noBrowser = pick(scene({ ks: { o: { a: 0, k: 100, x: 'value' } } }), { ...all, browser: false });
+  assert.equal(noBrowser.backend, 'skottie-native');
+  assert.deepEqual(noBrowser.losses.map((l) => l.code), ['BACKEND_FALLBACK', 'BACKEND_CANNOT_SHOW'], 'the banner, then the gap');
+  assert.equal((noBrowser.losses[1]?.data as { feature: string }).feature, 'expressions');
+  // an explicit backend is taken as asked, with its own list
+  const asked = pickBackend(scene({ shapes: [{ ty: 'gr', it: [{ ty: 'mm', mm: 1 }, { ty: 'tr' }] }] }), 'browser', { availability: all, fidelity: table });
+  assert.equal(asked.backend, 'browser');
+  assert.deepEqual(features(asked), ['merge-paths']);
+});
+
+test('the render stream reports BACKEND_CANNOT_SHOW for what the chosen backend cannot show', async () => {
+  const { fidelity } = await import('../lottie/index.ts');
+  const doc = parseLottie(minimalJson());
+  (doc.layers[3] as { masksProperties?: unknown[] }).masksProperties = [{ mode: 'a', inv: false, pt: { a: 0, k: { c: true, v: [[0, 0], [400, 0], [400, 300]], i: [[0, 0], [0, 0], [0, 0]], o: [[0, 0], [0, 0], [0, 0]] } }, o: { a: 0, k: 100 }, x: { a: 0, k: -4 } }];
+  const stream = renderFrames(doc, { frames: [0], scale: 1, fonts: [], assets: {}, backend: 'canvaskit', fidelity: (d, b) => fidelity(d as never, b) });
+  await collectFrames(stream);
+  const manifest = renderManifest(stream, doc, [0], 1);
+  assert.ok(manifest.fidelity.some((l) => l.code === 'BACKEND_CANNOT_SHOW' && l.level === 'loss' && (l.data as { feature: string }).feature === 'mask-expansion'), JSON.stringify(manifest.fidelity));
 });

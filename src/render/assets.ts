@@ -128,4 +128,21 @@ export function scriptSource(js: string): string {
   return js.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 }
 
+/**
+ * Script for the two lottie-web pages. Its effect filters are sized to the filtered layer's own bounding box (or 300 % of
+ * it for a blur), so a drop shadow past the shape never drew (measured on the probe: ink only inside the shape's box,
+ * 2026-10-31). aebWidenFilters gives every sized filter a region of several comps, in the layer's own space.
+ */
+export const WIDEN_FILTERS = `function aebWidenFilters(stage, w, h) {
+  var list = stage.querySelectorAll('filter[x]');
+  for (var i = 0; i < list.length; i++) {
+    var f = list[i];
+    f.setAttribute('filterUnits', 'userSpaceOnUse');
+    f.setAttribute('x', String(-2 * w));
+    f.setAttribute('y', String(-2 * h));
+    f.setAttribute('width', String(5 * w));
+    f.setAttribute('height', String(5 * h));
+  }
+}`;
+
 export { firstFamily };

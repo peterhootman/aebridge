@@ -13,6 +13,12 @@
 //     tangents of the property's dimension (p04);
 //   - File.open('w') throws with the write preference off (p01); project.save and saveFrameToPng work;
 //   - setting leading turns autoLeading off; '\n' reads back as '\r' (p03).
+//   - Phase 2 key surface: a key reads temporal continuous false, spatial continuous true (p04); a negative spatial speed
+//     is stored as 0 (p04); auto-Bezier replaces a key's eases (p04 flags_set_true); roving rewrites the influence facing
+//     it on both neighbours (p04 roving_firstKey); timeRemapEnabled makes two keys at the in and out points (documented);
+//     animator properties arrive through addProperty, Tracking Amount brings Tracking Type (p06). Pessimistic on
+//     purpose, because nothing measured them: continuous true alone equalizes the speeds, and the selector triple Units
+//     does not name is hidden, so a write to it throws.
 //   - Phase 1 surface: selection (layers and properties; a new layer becomes the only selected layer, likely),
 //     executeCommand 2004 and 9000..9008 acting on the active comp only (the pessimistic case of P12: a command
 //     against a closed comp does nothing until openInViewer), layer styles switched on only by the command
@@ -251,7 +257,7 @@ export class TextDocumentM {
 
 // ------------------------------------------------------------------ property tree
 
-interface Key {
+export interface Key {
   t: number; v: unknown; inI: number; outI: number; inE: { speed: number; influence: number }[]; outE: { speed: number; influence: number }[];
   eased: boolean; tin: number[]; tout: number[]; roving: boolean; tcont: boolean; tauto: boolean; scont: boolean; sauto: boolean;
 }
@@ -284,6 +290,10 @@ class GroupNode extends Node {
   add(n: Node): void { n.parent = this; this.children.push(n); }
 }
 
+// The group animator properties are added to: empty at first and, like an indexed group, a sibling insertion
+// invalidates held references (the table lists every child, so `indexed` is false there).
+const ANIMATOR_PROPS = 'ADBE Text Animator Properties';
+
 function rowDefault(row: MatchRow, pvt: string): unknown {
   if (row.default !== null && row.default !== undefined && typeof row.default !== 'string') return clone(row.default);
   if (pvt === 'SHAPE') return new ShapeM();
@@ -300,7 +310,7 @@ function instantiate(mn: string): Node {
     const pvt = TYPE_TO_PVT[row.type as string] ?? 'CUSTOM_VALUE';
     return new PropNode(mn, row.name, pvt, rowDefault(row, pvt));
   }
-  const g = new GroupNode(mn, row.name, row.indexed === true);
+  const g = new GroupNode(mn, row.name, row.indexed === true || mn === ANIMATOR_PROPS);
   if (!g.indexed) {
     for (const c of childrenOf(mn)) g.add(instantiate(c.mn));
     if (mn === 'ADBE Vector Stroke Dashes') for (const c of g.children) (c as PropNode).hidden = true;
@@ -348,6 +358,10 @@ export class MockAE {
   forcePresetCase: 'newLayer' | 'newGroup' | null = null;
   /** When false, executeCommand does nothing at all (an unverifiable command). */
   commandsWork = true;
+  /** p16 c, the bad answer: naming BEZIER beside a HOLD side discards that side's ease. */
+  bezierReassertDiscardsEase = false;
+  /** Runs after every call that writes keys, so a test can make AE store something else than was written. */
+  afterKeyCall: ((mn: string, keys: Key[]) => void) | null = null;
   undoDepth = 0;
   context: vm.Context;
   project: Dict;
@@ -678,7 +692,7 @@ class LayerM {
   source: unknown = null;
   nullLayer: boolean;
   adjustmentLayer = false;
-  timeRemapEnabled = false;
+  private _timeRemap = false;
   trackMatteType = ENUMS['TrackMatteType']!['NO_TRACK_MATTE']!;
   trackMatteLayer: LayerM | null = null;
   selected = false;
@@ -711,6 +725,14 @@ class LayerM {
   }
   get matchName(): string { return this.root.mn; }
   get index(): number { return this.containingComp.layerList.indexOf(this) + 1; }
+  get timeRemapEnabled(): boolean { return this._timeRemap; }
+  /** AE makes two keys at the layer's in and out points, so a write must clear them first (6.5 step 1). */
+  set timeRemapEnabled(v: boolean) {
+    this._timeRemap = v;
+    this.ae.calls.push(`timeRemapEnabled ${v}`);
+    const p = this.root.children.find((c) => c.mn === 'ADBE Time Remapping') as PropNode | undefined;
+    if (v && p) p.keys = [newKey(this.inPoint, 0, 'OneD'), newKey(this.outPoint, this.outPoint - this.inPoint, 'OneD')];
+  }
   get locked(): boolean { return this._locked; }
   set locked(v: boolean) { this._locked = v; this.ae.calls.push(`locked ${this.name} ${v}`); }
   get numProperties(): number { return this.root.children.length; }
@@ -838,10 +860,36 @@ function groupImpl(ae: MockAE, g: GroupNode): Dict {
       if (!childrenOf(g.mn).some((c) => c.mn === mn)) throw new Error(`mock: ${mn} is not a child of ${g.mn}`);
       const n = instantiate(mn);
       g.epoch++;
+      if (g.mn === ANIMATOR_PROPS) {
+        if (mn === 'ADBE Text Tracking Type') throw new Error(`mock: ${mn} is not addable (p06)`);
+        if (g.children.some((c) => c.mn === mn)) throw new Error(`mock: ${mn} is already present`);
+        if (mn === 'ADBE Text Tracking Amount') g.add(instantiate('ADBE Text Tracking Type'));
+      }
       g.add(n);
       return handle(ae, n);
     },
     remove: () => { if (g.parent) { g.parent.children.splice(g.parent.children.indexOf(g), 1); g.parent.epoch++; } },
+  };
+}
+
+const HIDDEN = 'Can not "set value" with this property, because the property or a parent property is hidden';
+
+// The Percent or Index triple of a range selector that Units does not name (pessimistic, p16 f).
+function hiddenTriple(n: PropNode): boolean {
+  const sel = n.parent;
+  if (!sel || sel.mn !== 'ADBE Text Selector' || !/^ADBE Text (Percent|Index) /.test(n.mn)) return false;
+  const adv = sel.children.find((c) => c.mn === 'ADBE Text Range Advanced') as GroupNode;
+  const units = (adv.children.find((c) => c.mn === 'ADBE Text Range Units') as PropNode).value;
+  return n.mn.startsWith('ADBE Text Index') ? units !== 2 : units === 2;
+}
+
+// A key as setValuesAtTimes leaves it: LINEAR (TEXT_DOCUMENT HOLD), influence 16.667, flags as p04 read them.
+function newKey(t: number, v: unknown, pvt: string): Key {
+  const hold = pvt === 'TEXT_DOCUMENT' ? KIT['HOLD']! : KIT['LINEAR']!;
+  const ease = (): { speed: number; influence: number }[] => Array.from({ length: ARITY[pvt] ?? 1 }, () => ({ speed: 0, influence: 16.666667 }));
+  return {
+    t, v, inI: hold, outI: hold, inE: ease(), outE: ease(), eased: false, tin: new Array(DIMS[pvt] ?? 1).fill(0), tout: new Array(DIMS[pvt] ?? 1).fill(0),
+    roving: false, tcont: false, tauto: false, scont: true, sauto: false,
   };
 }
 
@@ -915,7 +963,7 @@ function propImpl(ae: MockAE, n: PropNode): Dict {
       ae.calls.push(`dimensionsSeparated ${n.mn} ${v}`);
     },
     setValue(v: unknown) {
-      if (n.hidden) throw new Error('Can not "set value" with this property, because the property or a parent property is hidden');
+      if (n.hidden || hiddenTriple(n)) throw new Error(HIDDEN);
       if (n.pvt === 'NO_VALUE') throw new Error('Can not get or set a value from this property ... PropertyValueType.NO_VALUE');
       checkValue(n, v);
       n.value = storeValue(v);
@@ -929,23 +977,21 @@ function propImpl(ae: MockAE, n: PropNode): Dict {
       ae.calls.push(`setValueAtTime ${n.mn} ${t}`);
     },
     setValuesAtTimes(times: number[], values: unknown[]) {
-      if (n.hidden) throw new Error('Can not "set value" with this property, because the property or a parent property is hidden');
+      if (n.hidden || hiddenTriple(n)) throw new Error(HIDDEN);
       const ts = arr(times) as number[], vs = arr(values);
       if (ts.length !== vs.length) throw new Error('mock: times and values differ in length');
-      const d = dimsOf();
       ts.forEach((t, i) => {
         checkValue(n, vs[i]);
-        const ease = Array.from({ length: ARITY[n.pvt] ?? 1 }, () => ({ speed: 0, influence: 16.666667 }));
-        n.keys.push({
-          t, v: storeValue(vs[i]), inI: isText() ? KIT['HOLD']! : KIT['LINEAR']!, outI: isText() ? KIT['HOLD']! : KIT['LINEAR']!,
-          inE: clone(ease), outE: clone(ease), eased: false, tin: new Array(d).fill(0), tout: new Array(d).fill(0), roving: false,
-          tcont: false, tauto: false, scont: true, sauto: false,
-        });
+        // a key on a time a key already holds replaces it, so the count shows a collapsed pair
+        const at = n.keys.findIndex((x) => Math.abs(x.t - t) < 1e-9);
+        const key = newKey(t, storeValue(vs[i]), n.pvt);
+        if (at >= 0) n.keys[at] = key; else n.keys.push(key);
       });
       n.keys.sort((a, b) => a.t - b.t);
       ae.calls.push(`setValuesAtTimes ${n.mn} ${JSON.stringify(ts)} ${JSON.stringify(vs.map((v) => (v instanceof ShapeM ? 'shape' : v instanceof TextDocumentM ? 'doc' : storeValue(v))))}`);
+      ae.afterKeyCall?.(n.mn, n.keys);
     },
-    removeKey(k: number) { n.keys.splice(k - 1, 1); },
+    removeKey(k: number) { n.keys.splice(k - 1, 1); ae.calls.push(`removeKey ${n.mn} ${k}`); },
     keyTime: (k: number) => key(k).t,
     keyValue: (k: number) => readValue(key(k).v),
     keyInInterpolationType: (k: number) => key(k).inI,
@@ -966,21 +1012,39 @@ function propImpl(ae: MockAE, n: PropNode): Dict {
         ae.violations.push(`LINEAR re-assert after an ease on ${n.mn} key ${k}`);
         x.eased = false;
       }
+      if (ae.bezierReassertDiscardsEase && x.eased) {
+        if (inT === KIT['BEZIER'] && o === KIT['HOLD']) x.inE = x.inE.map(() => ({ speed: 0, influence: 16.666667 }));
+        if (o === KIT['BEZIER'] && inT === KIT['HOLD']) x.outE = x.outE.map(() => ({ speed: 0, influence: 16.666667 }));
+      }
       x.inI = inT; x.outI = o;
       ae.calls.push(`setInterpolationTypeAtKey ${n.mn} ${k} ${ENUM_NAMES['KeyframeInterpolationType']![inT - KIT['LINEAR']!]} ${ENUM_NAMES['KeyframeInterpolationType']![o - KIT['LINEAR']!]}`);
+      ae.afterKeyCall?.(n.mn, n.keys);
     },
     setTemporalEaseAtKey(k: number, inE: unknown[], outE?: unknown[]) {
       if (isText()) throw new Error('BEZIER interpolation required for ease, but not permitted');
       const a = ARITY[n.pvt] ?? 1, i = arr(inE), o = arr(outE ?? inE);
       if (i.length !== a || o.length !== a) throw new Error(`Value array does not have ${a} elements`);
       const x = key(k);
-      x.inE = i.map((e) => ({ speed: (e as KeyframeEaseM).speed, influence: (e as KeyframeEaseM).influence }));
-      x.outE = o.map((e) => ({ speed: (e as KeyframeEaseM).speed, influence: (e as KeyframeEaseM).influence }));
+      const spatial = n.pvt === 'TwoD_SPATIAL' || n.pvt === 'ThreeD_SPATIAL';
+      const stored = (e: unknown) => ({ speed: spatial ? Math.max(0, (e as KeyframeEaseM).speed) : (e as KeyframeEaseM).speed, influence: (e as KeyframeEaseM).influence });
+      x.inE = i.map(stored);
+      x.outE = o.map(stored);
       x.inI = KIT['BEZIER']!; x.outI = KIT['BEZIER']!; x.eased = true; x.tauto = false;
       ae.calls.push(`setTemporalEaseAtKey ${n.mn} ${k} ${JSON.stringify(x.inE)} ${JSON.stringify(x.outE)}`);
+      ae.afterKeyCall?.(n.mn, n.keys);
     },
-    setTemporalContinuousAtKey: (k: number, v: boolean) => { key(k).tcont = v; },
-    setTemporalAutoBezierAtKey: (k: number, v: boolean) => { key(k).tauto = v; },
+    setTemporalContinuousAtKey(k: number, v: boolean) {
+      const x = key(k);
+      x.tcont = v;
+      if (v) x.outE = x.outE.map((e, j) => ({ ...e, speed: x.inE[j]!.speed }));
+      ae.calls.push(`setTemporalContinuousAtKey ${n.mn} ${k} ${v}`);
+    },
+    setTemporalAutoBezierAtKey(k: number, v: boolean) {
+      const x = key(k);
+      x.tauto = v;
+      if (v) { const auto = (): { speed: number; influence: number }[] => x.inE.map(() => ({ speed: 16.667, influence: 16.666667 })); x.inE = auto(); x.outE = auto(); }
+      ae.calls.push(`setTemporalAutoBezierAtKey ${n.mn} ${k} ${v}`);
+    },
     setSpatialTangentsAtKey(k: number, a: unknown[], b: unknown[]) {
       const d = dimsOf();
       if (!(n.pvt === 'TwoD_SPATIAL' || n.pvt === 'ThreeD_SPATIAL')) throw new Error('mock: not a spatial property');
@@ -989,12 +1053,19 @@ function propImpl(ae: MockAE, n: PropNode): Dict {
       ae.calls.push(`setSpatialTangentsAtKey ${n.mn} ${k} ${JSON.stringify(arr(a))} ${JSON.stringify(arr(b))}`);
     },
     setSpatialContinuousAtKey: (k: number, v: boolean) => { key(k).scont = v; ae.calls.push(`setSpatialContinuousAtKey ${n.mn} ${k} ${v}`); },
-    setSpatialAutoBezierAtKey: (k: number, v: boolean) => { key(k).sauto = v; },
+    setSpatialAutoBezierAtKey: (k: number, v: boolean) => { key(k).sauto = v; ae.calls.push(`setSpatialAutoBezierAtKey ${n.mn} ${k} ${v}`); },
     setRovingAtKey(k: number, v: boolean) {
       if (k === 1 || k === n.keys.length) return;
       const x = key(k);
       x.roving = v;
-      if (v) x.t = (n.keys[k - 2]!.t + n.keys[k]!.t) / 2 - 0.0123;
+      if (v) {
+        x.t = (n.keys[k - 2]!.t + n.keys[k]!.t) / 2 - 0.0123;
+        const prev = key(k - 1), next = key(k + 1);
+        prev.outE = prev.outE.map((e) => ({ ...e, influence: e.influence * 0.19637 }));
+        next.inE = next.inE.map((e) => ({ ...e, influence: e.influence * 0.19637 }));
+      }
+      ae.calls.push(`setRovingAtKey ${n.mn} ${k} ${v}`);
+      ae.afterKeyCall?.(n.mn, n.keys);
     },
   };
 }

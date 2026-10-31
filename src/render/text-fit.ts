@@ -4,6 +4,9 @@
 // every box text layer of a projected Lottie, the text alone is drawn by CanvasKit at a very large leading (so lines are
 // separate ink bands) and the bands are counted. When Skottie breaks more lines than the IR predicts, the box is widened in
 // 0.25 px steps up to 2 px until it does not; TEXT_REFLOW_RISK (info) names the widening, (warn) a box that still breaks.
+// lottie-web breaks lines itself, from the chars[] advances alone: lottieWebLines is that loop (TextProperty.completeTextData),
+// and the same widening keeps its lines too, so the browser backend's box text holds the predicted lines. Nothing is
+// rendered for it, since the advances decide everything.
 import { createRasterSurface, loadCanvasKit, renderAnimationFrame } from '../canvaskit/index.ts';
 import { canvasKitAssets } from './backends/canvaskit.ts';
 import { item } from './errors.ts';
@@ -78,8 +81,55 @@ export function composedLines(centres: readonly number[], lh: number, text: stri
 }
 
 /**
- * Widens each box text's `sz[0]` (in place) until Skottie breaks no more lines than `predicted` says (keyed by the IR
- * layer id), up to TEXT_FIT_MAX px. Returns the report items. Layers without a prediction are left alone.
+ * The lines lottie-web composes for a box text at `width`: the break loop of TextProperty.completeTextData, chars[] advances
+ * at the document's size plus tracking, a line ends at the last space (or mid-word when it has none). null when a character
+ * has no chars[] entry, since the page then measures with canvas text.
+ */
+export function lottieWebLines(doc: LottieDoc, s: Rec, width: number): number | null {
+  const f = doc.fonts?.list?.find((x) => x.fName === s['f']);
+  if (!f) return null;
+  const advance = new Map<string, number>();
+  for (const c of (doc.chars ?? []) as { ch?: string; fFamily?: string; style?: string; w?: number }[]) {
+    if (c.fFamily === f.fFamily && c.style === f.fStyle && typeof c.ch === 'string' && typeof c.w === 'number') advance.set(c.ch, c.w);
+  }
+  const size = typeof s['s'] === 'number' ? s['s'] : 12;
+  const tracking = ((typeof s['tr'] === 'number' ? s['tr'] : 0) / 1000) * size;
+  const raw = typeof s['t'] === 'string' ? s['t'] : '';
+  const text = Array.from(s['ca'] === 1 ? raw.toUpperCase() : raw);
+  let lines = 1;
+  let lineWidth = 0;
+  let lastSpace = -1;
+  let len = text.length;
+  for (let i = 0; i < len; i++) {
+    const ch = text[i] as string;
+    const code = ch.codePointAt(0);
+    let newline = false;
+    if (ch === ' ') lastSpace = i;
+    else if (code === 13 || code === 3) {
+      lineWidth = 0;
+      newline = true;
+      lines++;
+    }
+    const w = advance.get(ch);
+    if (w === undefined && !newline) return null;
+    const cLength = newline ? 0 : ((w as number) * size) / 100;
+    if (lineWidth + cLength > width && ch !== ' ') {
+      if (lastSpace === -1) len++;
+      else i = lastSpace;
+      lines++;
+      text.splice(i, lastSpace === i ? 1 : 0, '\r');
+      lastSpace = -1;
+      lineWidth = 0;
+    } else {
+      lineWidth += cLength + tracking;
+    }
+  }
+  return lines;
+}
+
+/**
+ * Widens each box text's `sz[0]` (in place) until Skottie and lottie-web break no more lines than `predicted` says (keyed by
+ * the IR layer id), up to TEXT_FIT_MAX px. Returns the report items. Layers without a prediction are left alone.
  */
 export async function fitBoxText(doc: LottieDoc, predicted: ReadonlyMap<string, number>, fonts: RenderFont[], assets: Record<string, Uint8Array>, stage = 'render'): Promise<ReportItem[]> {
   const out: ReportItem[] = [];
@@ -125,11 +175,14 @@ export async function fitBoxText(doc: LottieDoc, predicted: ReadonlyMap<string, 
         }
       };
       const w0 = sz[0] as number;
-      const lines = count(w0);
-      if (lines < 0 || lines <= want) continue;
+      const web = (width: number): number => lottieWebLines(doc, s, width) ?? 0;
+      const measured = count(w0);
+      if (measured < 0) continue;
+      const lines = Math.max(measured, web(w0));
+      if (lines <= want) continue;
       let fit: number | null = null;
       for (let add = TEXT_FIT_STEP; add <= TEXT_FIT_MAX + 1e-9; add += TEXT_FIT_STEP) {
-        if (count(w0 + add) <= want) {
+        if (Math.max(count(w0 + add), web(w0 + add)) <= want) {
           fit = add;
           break;
         }
@@ -145,9 +198,9 @@ export async function fitBoxText(doc: LottieDoc, predicted: ReadonlyMap<string, 
           if (j === 1) p[0] = (p[0] as number) - fit; // right: the right edge stays
           else if (j === 2) p[0] = (p[0] as number) - fit / 2; // centre
         }
-        out.push(item('info', 'TEXT_REFLOW_RISK', stage, `text "${name}": Skottie broke ${lines} lines in the ${w0} px box where the import predicts ${want}; the preview box is ${fit} px wider so the preview keeps the predicted lines (After Effects composes its own)`, { at: b.ln, data: { preview: true, lines, predicted: want, widened: fit } }));
+        out.push(item('info', 'TEXT_REFLOW_RISK', stage, `text "${name}": ${measured > want ? 'Skottie' : 'lottie-web'} broke ${lines} lines in the ${w0} px box where the import predicts ${want}; the preview box is ${fit} px wider so the preview keeps the predicted lines (After Effects composes its own)`, { at: b.ln, data: { preview: true, lines, predicted: want, widened: fit } }));
       } else {
-        out.push(item('warn', 'TEXT_REFLOW_RISK', stage, `text "${name}": Skottie breaks ${lines} lines where the import predicts ${want}, even ${TEXT_FIT_MAX} px wider; the preview's line breaks differ from After Effects'`, { at: b.ln, data: { preview: true, lines, predicted: want } }));
+        out.push(item('warn', 'TEXT_REFLOW_RISK', stage, `text "${name}": ${measured > want ? 'Skottie' : 'lottie-web'} breaks ${lines} lines where the import predicts ${want}, even ${TEXT_FIT_MAX} px wider; the preview's line breaks differ from After Effects'`, { at: b.ln, data: { preview: true, lines, predicted: want } }));
       }
     }
   }

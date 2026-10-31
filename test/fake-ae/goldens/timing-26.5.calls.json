@@ -2038,7 +2038,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge 0.1.0 build 01JBTIMING0FAKEAE000000000\rlayers 3, built 3, failed 0, skipped 0, text 1, substituted fonts 0\rpresets 0, preset failures 0, 71 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference o...(1934 chars)",
+    "aebridge 0.1.0 build 01JBTIMING0FAKEAE000000000\rlayers 3, built 3, failed 0, skipped 0, text 1, substituted fonts 0\rpresets 0, preset failures 0, 74 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference o...(1934 chars)",
     {
      "multiline": true,
      "readonly": true,
@@ -2256,7 +2256,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 1, layers 3, properties 79, keys 5, new tokens 0, channel folders, 208 ms\rdelta export is not implemented in this exporter; the export is full\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <...(284 chars)",
+    "aebridge export 0.1.0\rcomps 1, layers 3, properties 79, keys 5, new tokens 0, channel folders, 209 ms\rdelta export is not implemented in this exporter; the export is full\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <...(284 chars)",
     {
      "multiline": true,
      "readonly": true,

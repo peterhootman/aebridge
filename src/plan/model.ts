@@ -19,7 +19,7 @@
 import type { AeirProject, Comp, FillItem, GradientFillItem, GradientStrokeItem, Layer, ShapeItem, StrokeItem, Vec2 } from '../ir/types.ts';
 import { bounds, sampleTrack } from '../shared/bounds.ts';
 import { apply, fromTransform, hasPaintItems, mul, type Mat } from './geometry.ts';
-import { firstValue, isKeyed, staticTransform, transformKeyTimes } from './util.ts';
+import { firstValue, isKeyed, keyTimes, staticTransform, transformKeyTimes } from './util.ts';
 
 export const CONTAINER_TYPES = new Set(['GROUP', 'FRAME', 'SECTION', 'COMPONENT', 'COMPONENT_SET', 'INSTANCE']);
 export const FRAME_LIKE = new Set(['FRAME', 'COMPONENT', 'COMPONENT_SET', 'INSTANCE', 'SECTION']);
@@ -256,11 +256,36 @@ export interface Box {
   y1: number;
 }
 
-/** Frames at which a set of layers (and their ancestors) may move: 0 plus every transform key time. */
-export function motionFrames(comp: Comp, ids: Iterable<string>): number[] {
+/** Every key time anywhere on a layer: transform, contents, masks, effects, the text document and its animators. */
+function allKeyTimes(layer: Layer): number[] {
+  const out: number[] = [];
+  const stack: unknown[] = [layer.transform, layer.opacity, layer.masks, layer.effects];
+  if (layer.kind === 'shape') stack.push(layer.contents);
+  if (layer.kind === 'text') stack.push(layer.doc, layer.animators);
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (Array.isArray(node)) stack.push(...node);
+    else if (typeof node === 'object' && node !== null) {
+      if (Array.isArray((node as { keys?: unknown }).keys)) out.push(...keyTimes(node as never));
+      else if (!('k' in node)) for (const value of Object.values(node)) stack.push(value);
+    }
+  }
+  return out;
+}
+
+// the frames an isolation precomp is measured at, at most: a long comp is not walked frame by frame
+const DENSE_STEPS = 240;
+
+/**
+ * Frames at which a set of layers (and their ancestors) may move: 0 plus every transform key time. `dense` (the motion
+ * stage) takes every animated property's keys and every frame between them, because a segment can leave the hull of its
+ * end keys (an overshoot, a turn) and a path or a stroke can grow with no transform key at all.
+ */
+export function motionFrames(comp: Comp, ids: Iterable<string>, dense = false): number[] {
   const frames = new Set<number>([0]);
   for (const id of ids) {
     let layer = comp.layers.find((l) => l.id === id);
+    if (dense && layer !== undefined) for (const t of allKeyTimes(layer)) frames.add(t);
     const seen = new Set<string>();
     while (layer !== undefined && !seen.has(layer.id)) {
       seen.add(layer.id);
@@ -269,7 +294,41 @@ export function motionFrames(comp: Comp, ids: Iterable<string>): number[] {
       layer = pid === undefined ? undefined : comp.layers.find((l) => l.id === pid);
     }
   }
+  if (dense && frames.size > 1) {
+    const lo = Math.min(...frames);
+    const hi = Math.max(...frames);
+    const step = Math.max(1, Math.ceil((hi - lo) / DENSE_STEPS));
+    for (let f = lo; f < hi; f += step) frames.add(f);
+  }
   return [...frames].sort((a, b) => a - b);
+}
+
+/**
+ * How far a text animator can carry glyphs past the document's own extent, which one em of padding does not cover: `all`
+ * every way (the largest position offset, the growth of the largest scale) and `along` the line only (the largest tracking
+ * on every character, capped at the comp's width). Whether AE's Tracking Amount is px, as contract P2-25 says, or 1/1000 em
+ * is unmeasured (probe p16 f); the px reading is the larger one, and a precomp that is too wide clips nothing.
+ */
+function animatorReach(comp: Comp, layer: Layer & { kind: 'text' }, extent: number): { all: number; along: number } {
+  const values = (track: unknown): number[] => {
+    if (track === undefined) return [];
+    const list = isKeyed(track as never) ? (track as { keys: { v: unknown }[] }).keys.map((k) => k.v) : [(track as { k: unknown }).k];
+    return list.flatMap((v) => (typeof v === 'number' ? [v] : Array.isArray(v) ? (v as number[]) : []));
+  };
+  const chars = firstValue(layer.doc).text.length;
+  let all = 0;
+  let along = 0;
+  for (const animator of layer.animators) {
+    all += Math.max(0, ...values(animator.props.position).map(Math.abs));
+    all += Math.max(0, ...values(animator.props.scale).map((v) => ((Math.abs(v) - 100) / 100) * extent));
+    along += Math.min(Math.max(0, ...values(animator.props.tracking).map(Math.abs)) * chars, comp.width);
+  }
+  return { all, along };
+}
+
+export interface UnionOptions {
+  dense?: boolean; // the motion stage: see motionFrames
+  matrix?: (layer: Layer, frame: number) => Mat | null; // a layer's local-to-space matrix, when it is not chainTo
 }
 
 /**
@@ -277,9 +336,9 @@ export function motionFrames(comp: Comp, ids: Iterable<string>): number[] {
  * for comp space), over every frame a member or an ancestor is keyed. Text extents are padded by one em on every side
  * because point-text ink is predicted, not measured, and a clipped glyph is worse than a larger precomp.
  */
-export function unionBounds(doc: AeirProject, comp: Comp, ids: string[], space: string | undefined): Box | null {
+export function unionBounds(doc: AeirProject, comp: Comp, ids: string[], space: string | undefined, opts: UnionOptions = {}): Box | null {
   let box: Box | null = null;
-  const frames = motionFrames(comp, ids);
+  const frames = motionFrames(comp, ids, opts.dense === true);
   for (const id of ids) {
     const layer = comp.layers.find((l) => l.id === id);
     if (layer === undefined) continue;
@@ -293,14 +352,20 @@ export function unionBounds(doc: AeirProject, comp: Comp, ids: string[], space: 
       if (r === null) continue;
       if (r.width === 0 && r.height === 0 && layer.kind !== 'precomp') continue;
       let pad = 0;
+      let padX = 0;
       if (layer.kind === 'text') pad = 'k' in layer.doc ? layer.doc.k.size : (layer.doc.keys[0]?.v.size ?? 0);
-      const m = chainTo(comp, layer, space, frame);
+      if (layer.kind === 'text' && opts.dense === true && layer.animators.length > 0) {
+        const reach = animatorReach(comp, layer, Math.max(r.width, r.height));
+        pad += reach.all;
+        padX = reach.along;
+      }
+      const m = opts.matrix !== undefined ? opts.matrix(layer, frame) : chainTo(comp, layer, space, frame);
       if (m === null) continue;
       const corners: Vec2[] = [
-        [r.x - pad, r.y - pad],
-        [r.x + r.width + pad, r.y - pad],
-        [r.x + r.width + pad, r.y + r.height + pad],
-        [r.x - pad, r.y + r.height + pad],
+        [r.x - pad - padX, r.y - pad],
+        [r.x + r.width + pad + padX, r.y - pad],
+        [r.x + r.width + pad + padX, r.y + r.height + pad],
+        [r.x - pad - padX, r.y + r.height + pad],
       ];
       for (const c of corners) {
         const p = apply(m, c);
@@ -352,9 +417,9 @@ export function containerMembers(comp: Comp, id: string): string[] {
  * The whole-pixel frame of a container's isolation precomp in the container's own space (10.8): the union of its members'
  * bounds and render bounds, extended to the frame rectangle for frame-like containers, or the node rectangle when empty.
  */
-export function containerFrame(doc: AeirProject, comp: Comp, layer: Layer, members: string[]): { offset: Vec2; size: Vec2 } {
+export function containerFrame(doc: AeirProject, comp: Comp, layer: Layer, members: string[], opts: UnionOptions = {}): { offset: Vec2; size: Vec2 } {
   const [w, h] = nodeSize(layer);
-  let box = unionBounds(doc, comp, members, layer.id);
+  let box = unionBounds(doc, comp, members, layer.id, opts);
   const type = figmaType(layer) ?? 'GROUP';
   if (box === null) box = { x0: 0, y0: 0, x1: w, y1: h };
   else if (FRAME_LIKE.has(type)) box = { x0: Math.min(box.x0, 0), y0: Math.min(box.y0, 0), x1: Math.max(box.x1, w), y1: Math.max(box.y1, h) };
@@ -362,11 +427,36 @@ export function containerFrame(doc: AeirProject, comp: Comp, layer: Layer, membe
 }
 
 /** The whole-pixel frame of a bundle precomp in its parent's space: the members' union, or the primary's node box. */
-export function bundleFrame(doc: AeirProject, comp: Comp, ids: string[], primary: Layer): { offset: Vec2; size: Vec2 } {
-  const box = unionBounds(doc, comp, ids, primary.parent);
+export function bundleFrame(doc: AeirProject, comp: Comp, ids: string[], primary: Layer, opts: UnionOptions = {}): { offset: Vec2; size: Vec2 } {
+  const box = unionBounds(doc, comp, ids, primary.parent, opts);
   if (box !== null) return pixelFrame(box);
   const t = staticTransform(primary).position;
   const [w, h] = nodeSize(primary);
   return pixelFrame({ x0: t[0] - w / 2, y0: t[1] - h / 2, x1: t[0] + w / 2, y1: t[1] + h / 2 });
+}
+
+/** True when `layer` hangs under `ancestor` through parent links. */
+export function hangsUnder(comp: Comp, layer: Layer, ancestor: string): boolean {
+  const seen = new Set<string>([layer.id]);
+  let pid = layer.parent;
+  while (pid !== undefined && !seen.has(pid)) {
+    if (pid === ancestor) return true;
+    seen.add(pid);
+    pid = comp.layers.find((l) => l.id === pid)?.parent;
+  }
+  return false;
+}
+
+/**
+ * The whole-pixel frame of a lifted bundle precomp (apply.ts) in the primary's own local space: the primary, what hangs
+ * under it, and its mattes, whose transforms are copies of the primary's rest pose (10.14), so their local space is its.
+ */
+export function liftedFrame(doc: AeirProject, comp: Comp, primary: Layer, ids: string[]): { offset: Vec2; size: Vec2 } {
+  const identity: Mat = [1, 0, 0, 1, 0, 0];
+  const matrix = (layer: Layer, frame: number): Mat | null => (layer.id === primary.id || !hangsUnder(comp, layer, primary.id) ? identity : chainTo(comp, layer, primary.id, frame));
+  const box = unionBounds(doc, comp, ids, primary.id, { dense: true, matrix });
+  if (box !== null) return pixelFrame(box);
+  const [w, h] = nodeSize(primary);
+  return pixelFrame({ x0: 0, y0: 0, x1: w, y1: h });
 }
 

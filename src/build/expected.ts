@@ -27,13 +27,16 @@
 //   `needs-human: add the <style> layer style to <layer name>` (left out with assumeDefaults); `AEB FAILED AT` and the
 //   other `needs-human:` notes come from failures and are not predicted.
 // - markers are listed in time order, as AE reads them back (a marker property is keyed by time).
-import type { BuildDoc, Comp, ExportDoc, ExportLayer, FontRef, Layer, PropertyGroup, RawProperty, ReportItem } from '../ir/types.ts';
-import { lookup, rows } from '../ae/matchnames.ts';
+import type { AeKeyData, BuildDoc, Comp, ExportDoc, ExportLayer, FontRef, Keyframe, Layer, PropertyGroup, RawProperty, ReportItem } from '../ir/types.ts';
+import { lookup, rows, type MatchRow } from '../ae/matchnames.ts';
+import { qualifyPointer } from '../ae/typed-map.ts';
 import { get as calibrationGet, targetKey, targets as calibrationTargets } from '../calibration.ts';
+import { walkTracks } from '../shared/compile.ts';
+import { isBezierPath } from './build-doc.ts';
 import { calibrationEntry, LAYER_STYLE_ORDER } from './manifest.ts';
 import { fingerprint } from './fingerprint.ts';
 import { emittedValue } from './escape.ts';
-import { layerLeaves, nativeMarkers, styleName, type Leaf, type LeafContext } from './leaves.ts';
+import { layerLeaves, nativeMarkers, styleName, type Leaf, type LeafContext, type NativeKey } from './leaves.ts';
 
 export interface ExpectedOptions {
   os?: string; // default 'mac'
@@ -401,6 +404,104 @@ export function valueRangeIssues(build: BuildDoc, opts: ExpectedOptions = {}): R
           break;
         }
       }
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- keyed tracks the run could not write
+
+const INTERP = new Set(['LINEAR', 'BEZIER', 'HOLD']);
+/** RawProperty types 92-extra does not write (AEB.EXTRA_SKIP_TYPES): a keyed one would only be logged in the run. */
+const EXTRA_UNWRITTEN = new Set(['LayerIndex', 'MaskIndex', 'Custom', 'NoValue', 'TextDocument']);
+/** Pointers of tracks that carry their own matchNames and never pass through typed-map: raw effect params, extra trees. */
+const RAW_TRACK = /^\/(extra\/|effects\/\d+\/params\/)/;
+
+const finite = (x: unknown): boolean => typeof x === 'number' && Number.isFinite(x);
+
+/** What is wrong with an AE-native key value for a row; null when the runtime can write it. */
+function valueProblem(row: MatchRow, v: unknown): string | null {
+  if (v === undefined || v === null) return 'has no value After Effects can hold';
+  switch (row.type) {
+    case 'OneD':
+      return finite(v) ? null : `holds ${JSON.stringify(v)?.slice(0, 40)}, not a number`;
+    case 'TwoD':
+    case 'ThreeD':
+    case 'TwoDSpatial':
+    case 'ThreeDSpatial':
+    case 'Color':
+      return Array.isArray(v) && v.length === row.dims && v.every(finite) ? null : `holds ${JSON.stringify(v)?.slice(0, 40)}, not ${row.dims} numbers`;
+    case 'Shape':
+      return isBezierPath(v) && v.v.length > 0 && v.i.length === v.v.length && v.o.length === v.v.length ? null : 'holds no path with equal v, i and o';
+    case 'TextDocument':
+      return typeof (v as { text?: unknown }).text === 'string' ? null : 'holds no text document';
+    default:
+      return null;
+  }
+}
+
+/** What is wrong with a compiled key's `ae` block; null when the runtime has all it reads (section 6.5). */
+function aeProblem(ae: AeKeyData | undefined, textDocument: boolean): string | null {
+  if (!ae) return 'has no ae block';
+  if (!INTERP.has(ae.interpIn) || !INTERP.has(ae.interpOut)) return `names interpolation ${ae.interpIn}/${ae.interpOut}`;
+  if (textDocument) return ae.interpIn === 'HOLD' && ae.interpOut === 'HOLD' ? null : `is ${ae.interpIn}/${ae.interpOut}; a text document key is HOLD on both sides (6.5)`;
+  const sides: ['easeIn' | 'easeOut', string][] = [['easeIn', ae.interpIn], ['easeOut', ae.interpOut]];
+  for (const [side, interp] of sides) {
+    if (interp !== 'BEZIER') continue;
+    const list = ae[side];
+    if (!Array.isArray(list) || list.length === 0) return `is BEZIER with an empty ${side}, which the runtime would write as speed 0`;
+    if (!list.every((e) => finite(e.speed) && finite(e.influence))) return `has a ${side} entry without a finite speed and influence`;
+  }
+  return null;
+}
+
+/**
+ * What lint and the schema cannot see about the keyed tracks of a BuildDoc, before anything is written; they refuse an empty
+ * track (IR_KEY_EMPTY), a pointer with no property (IR_TRACK_UNMAPPED), an unkeyable row (IR_TRACK_NOT_KEYABLE) and a wrong
+ * ease count on a typed track (IR_EASE_ARITY) first. This reads the document the way the runtime will, by the row's type.
+ * KEY_INCOMPLETE: a key lacks what the runtime reads: a value of the wrong shape (an animator property's type allows any
+ * vector), a BEZIER side with no ease on a raw track (the runtime would write speed 0), a text document key that is not
+ * HOLD, or no `ae` block at all, which means a stage skipped compileAe. TRACK_NOT_EMITTED: a keyed `extra` property of a
+ * type the runtime does not write, or a track no leaf covers, so expected would not hold it and the fake could not see it
+ * dropped. One item per track, naming the first bad key and how many there are.
+ */
+export function keyIssues(build: BuildDoc, opts: ExpectedOptions = {}): ReportItem[] {
+  const out: ReportItem[] = [];
+  const add = (level: ReportItem['level'], code: string, layer: Layer, pointer: string, what: string): void => {
+    out.push({ level, code, stage: 'build', at: `${layer.id} ${pointer}`, message: `layer "${layer.name}" ${pointer}: ${what}`, data: { layer: layer.id, pointer } });
+  };
+  for (const comp of build.comps) {
+    const ctx = contextFor(build, comp, opts, false);
+    for (const layer of comp.layers) {
+      let keyed: Map<string, Leaf>;
+      try {
+        keyed = new Map(layerLeaves(layer, ctx).leaves.filter((l) => l.keys).map((l) => [l.pointer, l]));
+      } catch {
+        continue; // a dangling path ref: expectedExport reports it by name
+      }
+      walkTracks(layer, (track, pointer) => {
+        const keys = track.keys as (Keyframe<unknown> & NativeKey)[];
+        const raw = RAW_TRACK.test(pointer);
+        if (raw && track.type !== undefined && EXTRA_UNWRITTEN.has(track.type)) return add('error', 'TRACK_NOT_EMITTED', layer, pointer, `the runtime does not write a keyed ${track.type} extra property`);
+        let leaf: Leaf | undefined;
+        let row: MatchRow | undefined;
+        if (!raw) {
+          try {
+            leaf = keyed.get(qualifyPointer(layer as never, pointer));
+          } catch {
+            leaf = undefined;
+          }
+          row = leaf ? lookup(leaf.mn) : undefined;
+          if (!leaf || !row) return add('error', 'TRACK_NOT_EMITTED', layer, pointer, 'no property leaf covers this track, so it would never reach AE or expected.export.json');
+        }
+        const problems: string[] = [];
+        keys.forEach((key, i) => {
+          const why = !finite(key.t) ? 'has no finite time' : ((row && valueProblem(row, leaf?.keys?.[i]?.v)) ?? aeProblem(key.ae, row?.type === 'TextDocument'));
+          if (why) problems.push(`key ${i} ${why}`);
+        });
+        if (problems.length) add('error', 'KEY_INCOMPLETE', layer, pointer, `${problems[0]}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ''}`);
+        return undefined;
+      });
     }
   }
   return out;

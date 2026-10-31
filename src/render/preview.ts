@@ -4,8 +4,9 @@
 // a layer list whose checkboxes hide layers (CSS visibility on the layer's SVG group, re-applied after each drawn
 // frame because lottie-web owns `display`). Images are embedded as data URLs (e: 1). Nothing is fetched, so the
 // same file works from `aeb preview --serve`, from disk and as a Claude Artifact.
-import { pageDocument, scriptJson, scriptSource } from './assets.ts';
+import { pageDocument, scriptJson, scriptSource, WIDEN_FILTERS } from './assets.ts';
 import { parseLottie, walkLayers } from './lottie-scan.ts';
+import { fpsLabel } from './sheet.ts';
 import { lottieWebSource } from './vendor.ts';
 import type { LottieDoc, PreviewOptions } from './types.ts';
 
@@ -95,17 +96,21 @@ const SCRIPT = `
       if (node && node.style) node.style.visibility = hidden[key] ? 'hidden' : '';
     }
   }
+  // between two frames while playing (lottie-web subframes), and at most the last frame: currentFrame runs up to op
   function show() {
-    var f = Math.round(anim.currentFrame);
+    var f = Math.min(total - 1, Math.floor(anim.currentFrame));
     scrub.value = String(f);
     label.textContent = 'frame ' + f + ' / ' + (total - 1) + '  ' + (f / doc.fr).toFixed(2) + ' s';
   }
   anim.addEventListener('drawnFrame', applyHidden);
   anim.addEventListener('enterFrame', show);
-  anim.addEventListener('complete', function () { play.textContent = 'Play'; });
+  anim.addEventListener('complete', function () { play.textContent = 'Play'; show(); });
   scrub.addEventListener('input', function () { anim.goToAndStop(Number(scrub.value), true); play.textContent = 'Play'; applyHidden(); show(); });
   play.addEventListener('click', function () {
-    if (anim.isPaused) { anim.play(); play.textContent = 'Pause'; } else { anim.pause(); play.textContent = 'Play'; }
+    if (!anim.isPaused) { anim.pause(); play.textContent = 'Play'; return; }
+    // a finished animation that does not loop would complete again at once: start over
+    if (!anim.loop && anim.currentFrame >= total - 1) anim.goToAndPlay(0, true); else anim.play();
+    play.textContent = 'Pause';
   });
   loop.addEventListener('change', function () { anim.loop = loop.checked; });
   var list = document.getElementById('layers');
@@ -124,6 +129,7 @@ const SCRIPT = `
     list.appendChild(li);
   });
   function ready() {
+    aebWidenFilters(document.getElementById('stage'), doc.w, doc.h);
     anim.goToAndStop(0, true);
     show();
     if (data.autoplay) { anim.play(); play.textContent = 'Pause'; }
@@ -165,13 +171,13 @@ export function previewHtml(lottie: LottieDoc | string | Uint8Array, opts: Previ
     '</head>',
     '<body>',
     '<div id="fontError" role="alert"></div>',
-    `<header><h1>${escapeHtml(title)}</h1><span class="meta">${doc.w}x${doc.h}, ${doc.fr} fps, ${Math.round(doc.op - doc.ip)} frames, lottie-web svg</span></header>`,
+    `<header><h1>${escapeHtml(title)}</h1><span class="meta">${doc.w}x${doc.h}, ${fpsLabel(doc.fr)} fps, ${Math.round(doc.op - doc.ip)} frames, lottie-web svg</span></header>`,
     '<main><div id="left"><div id="stageWrap"><div id="stage"></div></div>',
     '<div id="controls"><button id="play" type="button">Play</button><input id="scrub" type="range" min="0" max="0" step="1" value="0" aria-label="frame"><span id="frame">frame 0</span><label><input id="loop" type="checkbox"> loop</label></div></div>',
     '<aside><h2>Layers</h2><ul id="layers"></ul></aside></main>',
     `<script>${lottieJs}</script>`,
     `<script type="application/json" id="aeb-data">${payload}</script>`,
-    `<script>${SCRIPT}</script>`,
+    `<script>${WIDEN_FILTERS}\n${SCRIPT}</script>`,
     '</body>',
     '</html>',
     '',
