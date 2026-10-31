@@ -94,10 +94,10 @@ test('whole-text shift: the registration reads the move, within 0.1 px, and 0.75
   assert.equal(r.text?.gates.shift, TEXT_GATES.shift);
 });
 
-test('another glyph inside the same outer box fails the local ink, with the bbox and the centroid unmoved', () => {
+test('another glyph inside the same outer box fails the local ink, with the bbox and the shift unmoved', () => {
   const { t } = verdict(scene(), scene({ other: [7] }));
   assert.deepEqual(t.bbox, [0, 0, 0, 0]);
-  assert.ok(Math.abs((t.centroid as number[])[0]!) < TEXT_GATES.centroid, JSON.stringify(t));
+  assert.ok(Math.abs((t.shift as number[])[0]!) < TEXT_GATES.shift, JSON.stringify(t));
   assert.equal(t.pass, false);
   assert.ok((t.localInk as number) > TEXT_GATES.localInk, JSON.stringify(t));
   assert.match(t.note ?? '', /the ink differs by .* in its worst em window/);
@@ -113,14 +113,14 @@ test('one weight heavier fails the ink ratio even where the box holds', () => {
   assert.equal(light.t.pass, false);
 });
 
-test('a line moved inside a paragraph fails, its share of the whole box and centroid being small', () => {
+test('a line moved inside a paragraph fails, its share of the whole box and shift being small', () => {
   const rect = { x: 28, y: 18, width: 122, height: 56 };
   const para = (lines: NonNullable<Scene['lines']>) => scene({ lines });
   const ref = para([{}, { n: 9 }, { n: 11 }, { n: 8 }]);
   for (const moved of [[{}, { n: 9, dx: 3 }, { n: 11 }, { n: 8 }], [{}, { n: 9 }, { n: 11 }, { n: 8, dx: 4 }], [{}, { n: 11 }, { n: 9 }, { n: 8 }]] as NonNullable<Scene['lines']>[]) {
     const { t } = verdict(ref, para(moved), undefined, rect);
     assert.deepEqual(t.lines, [4, 4]);
-    assert.ok(Math.abs((t.centroid as number[])[0]!) < TEXT_GATES.centroid, JSON.stringify(t));
+    assert.ok(Math.abs((t.shift as number[])[0]!) < TEXT_GATES.shift, JSON.stringify(t));
     assert.equal(t.pass, false, JSON.stringify(t));
     assert.ok((t.localInk as number) > TEXT_GATES.localInk);
   }
@@ -169,7 +169,7 @@ test('a neighbouring text is not stray ink, and a stray pixel or two is not a de
   assert.equal(r.text?.layers[1]?.pass, false);
 });
 
-test('a preview candidate only reads the identity gates; the D1 gates stay', () => {
+test('a preview candidate only reads the identity gates; the D1 gates and the shift stay', () => {
   const ref = scene();
   const cand = scene({ other: [7], weight: 0.25 });
   const r = compare(encodePng(ref), encodePng(cand), [], [], { threshold: 0.1, scale: 1, textIdentity: false, leaves: [{ id: 't', rect: { x: 28, y: 18, width: 122, height: 14 }, text: true, em: 10 }] });
@@ -177,6 +177,7 @@ test('a preview candidate only reads the identity gates; the D1 gates stay', () 
   assert.equal(t?.pass, true, JSON.stringify(t));
   assert.ok((t?.localInk as number) > TEXT_GATES.localInk);
   assert.equal(r.text?.gates.inkRatio, undefined);
+  assert.equal(r.text?.gates.shift, TEXT_GATES.shift);
   assert.equal(compare(encodePng(ref), encodePng(scene({ dx: 2 })), [], [], { threshold: 0.1, scale: 1, textIdentity: false, leaves: [{ id: 't', rect: { x: 28, y: 18, width: 122, height: 14 }, text: true, em: 10 }] }).pass, false);
 });
 

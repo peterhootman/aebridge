@@ -15537,7 +15537,7 @@ var init_run_schema = __esm({
               }
             },
             layers: {
-              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-61423-62710-src_ir_types.ts-61403-62714-src_ir_types.ts-61251-62715-src_ir_types.ts-60769-64358-src_ir_types.ts-0-71791%3E"
+              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-61423-62710-src_ir_types.ts-61403-62714-src_ir_types.ts-61251-62715-src_ir_types.ts-60769-64358-src_ir_types.ts-0-72074%3E"
             },
             warnings: {
               type: "array",
@@ -15851,7 +15851,7 @@ var init_run_schema = __esm({
           ],
           additionalProperties: false
         },
-        "Record<string,structure-src_ir_types.ts-61423-62710-src_ir_types.ts-61403-62714-src_ir_types.ts-61251-62715-src_ir_types.ts-60769-64358-src_ir_types.ts-0-71791>": {
+        "Record<string,structure-src_ir_types.ts-61423-62710-src_ir_types.ts-61403-62714-src_ir_types.ts-61251-62715-src_ir_types.ts-60769-64358-src_ir_types.ts-0-72074>": {
           type: "object",
           additionalProperties: {
             type: "object",
@@ -210880,7 +210880,7 @@ function compare(a, b, layers, masked, opts) {
   const glyphs2 = new Uint8Array(ignore.length);
   if (textLeaves.length > 0) {
     text = {
-      gates: { bbox: TEXT_GATES.bbox, centroid: TEXT_GATES.centroid, lines: "equal", color: TEXT_GATES.color, ...opts.textIdentity !== false ? { shift: TEXT_GATES.shift, inkRatio: TEXT_GATES.inkRatio, localInk: TEXT_GATES.localInk, colorOff: TEXT_GATES.colorOff, strayInk: TEXT_GATES.strayInk } : {}, ...opts.textPixels ? { pixelsScored: true } : {} },
+      gates: { bbox: TEXT_GATES.bbox, shift: TEXT_GATES.shift, lines: "equal", color: TEXT_GATES.color, ...opts.textIdentity !== false ? { inkRatio: TEXT_GATES.inkRatio, localInk: TEXT_GATES.localInk, colorOff: TEXT_GATES.colorOff, strayInk: TEXT_GATES.strayInk } : {}, ...opts.textPixels ? { pixelsScored: true } : {} },
       // --text-pixels keeps the passing text in the scores: the verdicts mark a throwaway copy instead
       layers: textLeaves.map(
         (leaf) => textVerdict(
@@ -211101,7 +211101,7 @@ function leafGeometry(ref3, cand, ignore, leaf, scale, unit = 1) {
   const bg = ringColor(ref3, x, y, w2, h);
   const a = inkOf(ref3, ignore, bg, x, y, w2, h);
   const b = inkOf(cand, ignore, bg, x, y, w2, h);
-  const gates = leaf.text ? GEOMETRY_GATES.text : GEOMETRY_GATES.shape;
+  const gates = GEOMETRY_GATES.shape;
   const r36 = (v) => Math.round(v * 1e3) / 1e3;
   if (a.centroid && b.centroid) out2.centroid = [r36((b.centroid[0] - a.centroid[0]) / scale), r36((b.centroid[1] - a.centroid[1]) / scale)];
   if (a.bbox && b.bbox) out2.edges = [0, 1, 2, 3].map((k) => r36((b.bbox[k] - a.bbox[k]) / scale));
@@ -211643,17 +211643,14 @@ function textVerdict(ref3, cand, ignore, scoring, leaf, scale, others = [], glyp
   if (allow) out2.fontDelta = r36(allow.delta);
   const within = (d, gate, shift2) => d >= Math.min(0, shift2) - gate - 1e-9 && d <= Math.max(0, shift2) + gate + 1e-9;
   const bboxOk = (relax) => !out2.bbox || out2.bbox.every((d, k) => within(d, TEXT_GATES.bbox * unit, relax && allow ? allow.edges[k] : 0));
-  const centroidOk = (relax) => !out2.centroid || out2.centroid.every((d, k) => within(d, TEXT_GATES.centroid * unit, relax && allow && k === 0 ? allow.centroidX : 0));
-  const strictOk = bboxOk(false) && centroidOk(false);
-  const relaxedOk = bboxOk(true) && centroidOk(true);
+  const shiftOk = (relax) => !out2.shift || out2.shift.every((d, k) => within(d, TEXT_GATES.shift * unit, relax && allow && k === 0 ? allow.shiftX : 0));
+  const strictOk = bboxOk(false) && shiftOk(false);
+  const relaxedOk = bboxOk(true) && shiftOk(true);
   if (out2.bbox && !bboxOk(true)) why.push(`ink bbox moved ${out2.bbox.join(", ")} px (left, top, right, bottom; gate ${TEXT_GATES.bbox * unit} px${allow ? `, plus the predicted ${r36(allow.delta)} px of FONT_METRICS_DIFFER on the ${allow.side}` : ""})`);
-  if (out2.centroid && !centroidOk(true)) why.push(`ink centroid moved ${out2.centroid.join(", ")} px (gate ${TEXT_GATES.centroid * unit} px${allow && allow.centroidX !== 0 ? `, plus ${r36(allow.centroidX)} px across for FONT_METRICS_DIFFER` : ""})`);
+  if (out2.shift && !shiftOk(true)) why.push(`the ink moved ${out2.shift.join(", ")} px as a whole (gate ${TEXT_GATES.shift * unit} px${allow && allow.shiftX !== 0 ? `, plus ${r36(allow.shiftX)} px across for FONT_METRICS_DIFFER` : ""})`);
   if (out2.lines[0] !== out2.lines[1]) why.push(`${out2.lines[1]} line(s) drawn where the reference has ${out2.lines[0]}`);
   const identity2 = opts.identity !== false;
   if (identity2 && agreement) {
-    const across = allow ? allow.centroidX : 0;
-    const shift2 = out2.shift;
-    if (!within(shift2[0], TEXT_GATES.shift * unit, across) || Math.abs(shift2[1]) > TEXT_GATES.shift * unit + 1e-9) why.push(`the ink moved ${shift2.join(", ")} px as a whole (gate ${TEXT_GATES.shift * unit} px${across !== 0 ? `, plus ${r36(across)} px across for FONT_METRICS_DIFFER` : ""})`);
     if (!allow && Math.abs(agreement.inkRatio - 1) > TEXT_GATES.inkRatio) why.push(`${out2.inkRatio} of the reference's ink (gate ${r36(1 - TEXT_GATES.inkRatio)} to ${r36(1 + TEXT_GATES.inkRatio)}: another weight or something added)`);
     if (out2.strayInk > TEXT_GATES.strayInk) why.push(`${out2.strayInk} pixel(s) of ink just outside the text's box (gate ${TEXT_GATES.strayInk})`);
     if (!allow && agreement.localInk > TEXT_GATES.localInk) why.push(`the ink differs by ${out2.localInk} in its worst em window (gate ${TEXT_GATES.localInk}: other glyphs, or glyphs or lines moved inside the text)`);
@@ -211730,9 +211727,9 @@ function fontAllowance(leaf) {
   const d = leaf.fontDelta;
   if (typeof d !== "number" || !Number.isFinite(d) || d === 0) return null;
   const j = leaf.justify ?? 0;
-  if (j === 1) return { delta: d, edges: [-d, 0, 0, 0], centroidX: -d / 2, side: "left edge" };
-  if (j === 2) return { delta: d, edges: [-d / 2, 0, d / 2, 0], centroidX: 0, side: "left and right edges (half each)" };
-  return { delta: d, edges: [0, 0, d, 0], centroidX: d / 2, side: "right edge" };
+  if (j === 1) return { delta: d, edges: [-d, 0, 0, 0], shiftX: -d / 2, side: "left edge" };
+  if (j === 2) return { delta: d, edges: [-d / 2, 0, d / 2, 0], shiftX: 0, side: "left and right edges (half each)" };
+  return { delta: d, edges: [0, 0, d, 0], shiftX: d / 2, side: "right edge" };
 }
 function writeOutputs(outDir, ref3, cand, diffRgba, result, scale) {
   (0, import_node_fs33.mkdirSync)(outDir, { recursive: true });
@@ -211791,7 +211788,7 @@ function compareReport(result, stage = "render") {
     const g = result.text.gates;
     const explained = passed.filter((t) => t.explained);
     out2.push(
-      item8("info", "COMPARE_TEXT_GEOMETRY", stage, `${passed.length} of ${texts.length} text layer(s) pass on geometry (ink bbox ${g.bbox} px, centroid ${g.centroid} px, equal line count${g.color !== void 0 ? `, ink-core colour ${g.color} levels` : ""}${g.localInk !== void 0 ? `, whole-text shift ${g.shift} px, ink ratio ${g.inkRatio}, local ink ${g.localInk}, colour position ${g.colorOff}, stray ink ${g.strayInk} px` : ""})${explained.length ? ` (${explained.map((t) => `${t.id} explained by FONT_METRICS_DIFFER (delta ${t.fontDelta} px)`).join(", ")})` : ""}${failText.length ? `, ${failText.length} fail` : ""}; the glyph pixels of the passing ones (${excluded} frame px) are excluded from the per-layer ratio and the window gate`, {
+      item8("info", "COMPARE_TEXT_GEOMETRY", stage, `${passed.length} of ${texts.length} text layer(s) pass on geometry (ink bbox ${g.bbox} px, whole-text shift ${g.shift} px, equal line count${g.color !== void 0 ? `, ink-core colour ${g.color} levels` : ""}${g.localInk !== void 0 ? `, ink ratio ${g.inkRatio}, local ink ${g.localInk}, colour position ${g.colorOff}, stray ink ${g.strayInk} px` : ""})${explained.length ? ` (${explained.map((t) => `${t.id} explained by FONT_METRICS_DIFFER (delta ${t.fontDelta} px)`).join(", ")})` : ""}${failText.length ? `, ${failText.length} fail` : ""}; the glyph pixels of the passing ones (${excluded} frame px) are excluded from the per-layer ratio and the window gate`, {
         data: { gates: g, pass: passed.map((t) => t.id), fail: failText.map((t) => t.id), unchecked: texts.filter((t) => t.pass === null).map((t) => t.id), excluded, ...explained.length ? { explained: explained.map((t) => ({ id: t.id, fontDelta: t.fontDelta })) } : {} }
       })
     );
@@ -211821,7 +211818,7 @@ function compareReport(result, stage = "render") {
     if (g.centroid) parts.push(`ink centroid moved ${g.centroid[0]}, ${g.centroid[1]} px`);
     if (g.edges) parts.push(`ink edges moved ${g.edges.join(", ")} px (left, top, right, bottom)`);
     if (g.note) parts.push(g.note);
-    out2.push(item8("warn", "COMPARE_GEOMETRY", stage, `${g.text ? "text" : "layer"} ${g.id}: ${parts.join("; ")} (gate ${g.text ? GEOMETRY_GATES.text.centroid : GEOMETRY_GATES.shape.centroid} px centroid, ${g.text ? GEOMETRY_GATES.text.edge : GEOMETRY_GATES.shape.edge} px edges)`, { at: g.id, data: g }));
+    out2.push(item8("warn", "COMPARE_GEOMETRY", stage, `layer ${g.id}: ${parts.join("; ")} (gate ${GEOMETRY_GATES.shape.centroid} px centroid, ${GEOMETRY_GATES.shape.edge} px edges)`, { at: g.id, data: g }));
   }
   for (const t of failText) {
     if (t.colorFail) {
@@ -211829,7 +211826,7 @@ function compareReport(result, stage = "render") {
       const place2 = (t.colorOff ?? 0) > TEXT_GATES.colorOff ? [`${t.colorOff} of the core pixels in the worst em window in another colour than the reference's there (gate ${TEXT_GATES.colorOff})`] : [];
       out2.push(item8("warn", "COMPARE_TEXT_COLOR", stage, `text ${t.id}: ${[...bad.map((c) => c.cand ? `fill ${c.fill} drawn ${c.cand}, the reference ${c.ref} (${c.diff} levels)` : `no ink in fill ${c.fill}, the reference draws ${c.ref}`), ...place2].join("; ")} (gate ${TEXT_GATES.color} levels on the ink core)`, { at: t.id, data: { colors: t.colors, colorOff: t.colorOff, gate: TEXT_GATES.color } }));
     }
-    out2.push(item8("warn", "COMPARE_GEOMETRY", stage, `text ${t.id}: ${t.note ?? "geometry failed"} (text gates: ink bbox ${TEXT_GATES.bbox} px, centroid ${TEXT_GATES.centroid} px, equal line count, ink-core colour ${TEXT_GATES.color} levels, and against an AE frame whole-text shift ${TEXT_GATES.shift} px, ink ratio ${TEXT_GATES.inkRatio}, local ink ${TEXT_GATES.localInk}, colour position ${TEXT_GATES.colorOff}, stray ink ${TEXT_GATES.strayInk} px; its pixels stay in the scores)`, { at: t.id, data: { ...t, text: true } }));
+    out2.push(item8("warn", "COMPARE_GEOMETRY", stage, `text ${t.id}: ${t.note ?? "geometry failed"} (text gates: ink bbox ${TEXT_GATES.bbox} px, whole-text shift ${TEXT_GATES.shift} px, equal line count, ink-core colour ${TEXT_GATES.color} levels, and against an AE frame ink ratio ${TEXT_GATES.inkRatio}, local ink ${TEXT_GATES.localInk}, colour position ${TEXT_GATES.colorOff}, stray ink ${TEXT_GATES.strayInk} px; its pixels stay in the scores)`, { at: t.id, data: { ...t, text: true } }));
   }
   for (const l of result.layers) {
     if (l.pass !== false) continue;
@@ -211857,8 +211854,8 @@ var init_compare = __esm({
     DEFAULT_WINDOW = 16;
     DEFAULT_MAX_WINDOW_DIFF = 28;
     DEFAULT_LAYER_RATIO = 0.02;
-    TEXT_GATES = { bbox: 1, centroid: 1, color: 16, shift: 0.75, inkRatio: 0.1, localInk: 0.15, colorOff: 0.25, strayInk: 6 };
-    GEOMETRY_GATES = { shape: { centroid: 0.5, edge: 1 }, text: { centroid: TEXT_GATES.centroid, edge: TEXT_GATES.bbox } };
+    TEXT_GATES = { bbox: 1, shift: 0.75, color: 16, inkRatio: 0.1, localInk: 0.15, colorOff: 0.25, strayInk: 6 };
+    GEOMETRY_GATES = { shape: { centroid: 0.5, edge: 1 } };
     INK = 0.1;
     LINE_ROW = 0.35;
     TEXT_INK = 0.15;
@@ -234147,7 +234144,7 @@ function renderSummary(res) {
     const d = i2.data ?? {};
     for (const t of d.text ?? []) if (t.pass !== true) textRows.push(`| ${mdCell(d.frame)} | ${mdCell(d.against)} | ${mdCell(t.id)} | ${t.pass === false ? "FAIL" : "not gated"} | ${mdCell(t.note ?? "")} |`);
   }
-  if (textRows.length > 0) L.push("", "Text layers that did not pass on geometry (ink bbox 1 px, centroid 0.75 px, equal line count; the passing ones are excluded from the pixel scores):", "", "| Frame | Against | Layer | Verdict | Why |", "|---|---|---|---|---|", ...textRows);
+  if (textRows.length > 0) L.push("", "Text layers that did not pass on geometry (ink bbox 1 px, whole-text shift 0.75 px, equal line count; the passing ones are excluded from the pixel scores):", "", "| Frame | Against | Layer | Verdict | Why |", "|---|---|---|---|---|", ...textRows);
   L.push("");
   L.push("## Report items", "");
   if (res.items.length === 0) L.push("None.");

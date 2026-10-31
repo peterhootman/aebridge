@@ -151,12 +151,12 @@ export interface CompareOptions {
    * reference pixel farthest from the colour around the rect stands in. A text leaf's `fontDelta` (comp px, signed:
    * TextPlacement.predicted.fontWidthDeltaPx, the importer's FONT_METRICS_DIFFER prediction) and `justify` (the IR
    * justification, 0 left, 1 right, 2 centre, 3 justified) let the D1 bbox gate allow that predicted width on the edge away
-   * from the justification point, and nothing else (decision R3, 12.7).
+   * from the justification point and the shift gate half of it in that direction, and nothing else (decision R3, 12.7).
    */
   leaves?: { id: string; rect: Rect; text: boolean; gate?: boolean; fills?: [number, number, number][]; fontDelta?: number; justify?: number; em?: number }[];
   /**
-   * The identity gates of a text leaf (whole-text shift, ink ratio, local ink, colour position, 12.7): on unless false. False
-   * for a preview candidate: Skia sets the line with its own spacing, so those readings are kept and not gated.
+   * The identity gates of a text leaf (ink ratio, local ink, colour position, stray ink, 12.7): on unless false. False for a
+   * preview candidate: Skia draws its own ink, so those readings are kept and not gated. The shift is gated either way (R1b).
    */
   textIdentity?: boolean;
   /**

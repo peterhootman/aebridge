@@ -38,7 +38,11 @@ SVG or PNG export.
 
 ## Status
 
-Phases 0 and 1 are built: a Figma frame becomes an editable After Effects project. Phase 1's exit gate is open on two text layers that await a spec-owner ruling (`docs/ARCHITECTURE.md` section 13). The build
+Phases 0 and 1 are built: a Figma frame becomes an editable After Effects project. Phase 1's exit criterion as written is met
+(2026-10-30, `docs/ARCHITECTURE.md` section 13): the four fixture frames with a Figma export build live on After Effects 26.5 with no
+failed layer, each passes `aeb evidence ingest --preview none --figma` with exit 0 (all 25 text layers), and no text reads back another
+style or string. The fifth frame, Root, has no Figma export and is checked against the preview. The preview is not the gate: Skia still
+sets two Motion texts about 1 px off Figma's and fails them there. The build
 specification is `docs/ARCHITECTURE.md`; the research behind it is under `docs/research/`; the live
 After Effects measurements are under `probes/ae-26.5-macos/`.
 

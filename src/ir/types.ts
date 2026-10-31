@@ -1524,8 +1524,9 @@ export interface CompareResult {
   }[];
   // Text is gated geometrically, not by raw pixels (Figma, Skia and After Effects rasterize glyphs differently): a text
   // leaf passes when its ink bounding box matches within `gates.bbox` comp px on every edge (1 px at 1x, 2 frame px at
-  // 2x), its ink centroid within `gates.centroid` comp px on each axis, both images draw the same number of lines (ink
-  // bands inside the leaf's own rect) and, per fill, the ink core's colour is within `gates.color` levels. Ink is
+  // 2x), its registered whole-text move within `gates.shift` comp px on each axis (decision R1b: the gated position, for
+  // every candidate), both images draw the same number of lines (ink bands inside the leaf's own rect) and, per fill, the
+  // ink core's colour is within `gates.color` levels; against an After Effects frame also the identity gates. Ink is
   // coverage toward the text's fills over a backdrop estimated per pixel from the reference (glyphs inpainted), so a
   // gradient or glass backdrop is not ink. Once a text leaf passes, its glyph cores in either image (grown by one frame
   // pixel per unit of scale) are excluded from the per-layer ratio, the global score and the window gate (`excluded`
@@ -1533,8 +1534,8 @@ export interface CompareResult {
   // scored and fails the compare. Absent when no text leaves were given.
   text?: {
     // pixelsScored: --text-pixels kept the passing text in the pixel scores (`excluded` then counts what would have left)
-    // shift to strayInk: the identity gates, absent when the compare only reads them (a preview candidate)
-    gates: { bbox: number; centroid: number; lines: 'equal'; color?: number; shift?: number; inkRatio?: number; localInk?: number; colorOff?: number; strayInk?: number; pixelsScored?: boolean };
+    // inkRatio to strayInk: the identity gates, absent when the compare only reads them (a preview candidate)
+    gates: { bbox: number; shift: number; lines: 'equal'; color?: number; inkRatio?: number; localInk?: number; colorOff?: number; strayInk?: number; pixelsScored?: boolean };
     layers: {
       id: string;
       // ink bands inside the leaf's own rect in the reference and the candidate (pixels a neighbouring text leaf owns
@@ -1542,15 +1543,17 @@ export interface CompareResult {
       lines: [number, number] | null;
       // left, top, right, bottom ink-bbox edge deltas, candidate minus reference, comp px
       bbox: [number, number, number, number] | null;
-      // the gated centroid: of the ink footprint (decision R1: the mean position of the pixels whose coverage passes the
-      // ink threshold, unweighted by intensity); fringe weight and raster phase move it, so it is not a position; comp px
+      // the ink footprint's centroid delta, for reading only (not gated, decision R1b): the mean position of the pixels whose
+      // coverage passes the ink threshold, unweighted by intensity; fringe weight and raster phase move it; comp px
       centroid: [number, number] | null;
       // the ink-mass centroid delta, for reading only (not gated); comp px
       massCentroid?: [number, number] | null;
-      // the identity readings (12.7): the whole-text move that registers the candidate on the reference, comp px; its total
-      // ink over the reference's; the worst em window of what still differs (0 equal, 1 nothing shared); the share of core
-      // pixels in another colour than the reference's in the worst em window; pixels of ink just outside the text's region
+      // the gated position (decision R1b, every candidate): the whole-text move that registers the candidate on the reference,
+      // comp px, absent when one image has no ink
       shift?: [number, number];
+      // the identity readings (12.7), gated against an After Effects frame, reported for a preview candidate: its total ink
+      // over the reference's; the worst em window of what still differs (0 equal, 1 nothing shared); the share of core pixels
+      // in another colour than the reference's in the worst em window; pixels of ink just outside the text's region
       inkRatio?: number;
       localInk?: number;
       colorOff?: number;
@@ -1561,7 +1564,7 @@ export interface CompareResult {
       // true when the colour condition failed (the reason is in note)
       colorFail?: boolean;
       // decision R3: the importer's predicted ink-width delta of the installed face (FONT_METRICS_DIFFER), comp px; the bbox
-      // gate allowed it on the edge away from the justification point (and the centroid up to half of it on that axis)
+      // gate allowed it on the edge away from the justification point (and the shift up to half of it on that axis)
       fontDelta?: number;
       // true when the text passed only because of that allowance (note: 'explained by FONT_METRICS_DIFFER (delta X px)')
       explained?: boolean;

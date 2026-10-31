@@ -83,14 +83,14 @@ function geometryFailing(res: CompareResult): string[] {
 }
 
 /**
- * Text layers that fail their D1 geometry. On the preview the expected cause is the rasterization (Skia against Figma, with
+ * Text layers that fail their D1 geometry. On the preview the expected cause is the line setting (Skia against Figma, with
  * Inter 3.19, Figma's own build) or, with another Inter installed, the font build: either way a failing text starts where
- * Figma's does (left and top ink edges equal) and differs only in width or footprint.
+ * Figma's does (left and top ink edges equal) and differs only in width or in how its glyphs are spaced.
  */
 function textFailingOnWidthOnly(res: CompareResult): string[] {
-  // (decision R1 made the gated centroid the unweighted footprint: Skia's anti-aliasing against Figma's can move it past
-  // the 1 px gate with no ink edge moved, as on Motion 9:6 in the preview; such a text still starts where
-  // Figma's does, so it is counted here with the width-only failures)
+  // (decision R1b gates the registered shift on a preview candidate too: Motion 9:6 sets its glyphs after the first about
+  // 1 px right of Figma's with no ink edge moved; such a text still starts where Figma's does, so it is counted here with
+  // the width-only failures)
   const fail = (res.text?.layers ?? []).filter((t) => t.pass === false);
   for (const t of fail) {
     assert.ok(t.bbox && t.bbox[0] === 0 && Math.abs(t.bbox[1]) <= 1 && Math.abs(t.bbox[3]) <= 1 && t.lines && t.lines[0] === t.lines[1], `text ${t.id} fails on more than its width: ${JSON.stringify(t)}`);
@@ -198,7 +198,7 @@ test('Feature Grid: imports, validates and matches Figma at 2x on every layer', 
   assert.deepEqual(geometryFailing(res), [], JSON.stringify((res.geometry ?? []).filter((g) => !g.pass)));
   if (!missing) {
     // D1: with Inter 3.19, Figma's build, the importer predicts no width (no FONT_METRICS_DIFFER) and every text passes the
-    // preview's gates at 1 px (7:30 reads -0.92 px); another Inter build may fail up to two on width
+    // preview's gates (the largest shift is 7:16 at +0.425 px); another Inter build may fail up to two on width
     const fgDoc = JSON.parse(readFileSync(path.join(dir, 'feature-grid.aeir.json'), 'utf8')) as AeirProject;
     assert.ok(textFailingOnWidthOnly(res).length <= (figmaBuildInstalled(fgDoc) ? 0 : 2), JSON.stringify(res.text));
     assert.ok((res.text?.layers ?? []).filter((x) => x.pass === true).length >= 6, JSON.stringify(res.text));
@@ -250,9 +250,18 @@ test('Motion: the card fades with its texts, and the resting frame matches Figma
     // text is judged in CompareResult.text (D1): the body starts where Figma's does; only its width differs
     const body = (cres.text?.layers ?? []).find((g) => g.id === 'fig:9:7');
     assert.ok(body?.bbox && body.bbox[0] === 0 && body.bbox[1] === 0 && body.bbox[3] === 0, `the body text starts where Figma's does; only its width differs: ${JSON.stringify(body)}`);
-    // what is left is the preview's own drawing, not the font's width: Skia draws 9:7 1.5 px wider than Figma, and 9:6 fails
-    // the R1 footprint centroid in its rasterization with no edge moved
     assert.ok(textFailingOnWidthOnly(cres).every((id) => id === 'fig:9:7' || id === 'fig:9:6'), JSON.stringify(cres.text));
+    if (figmaBuildInstalled(doc)) {
+      // decision R1b gates the shift on a preview candidate and Skia's honest text fails it here; the gate is not loosened, the
+      // readings are pinned so a change to either shows. They are the preview's own line setting, a real move and not raster
+      // noise: in 9:6 the first glyph is in place and the rest of the line sits about 1 px right (both words register at
+      // +0.875 px), in 9:7 all five words register at +1 to +1.25 px and the line ends 1.5 px wider than Figma's
+      const moved = Object.fromEntries((cres.text?.layers ?? []).filter((x) => x.pass === false).map((x) => [x.id, { shift: x.shift, bbox: x.bbox, note: x.note }]));
+      assert.deepEqual(moved, {
+        'fig:9:6': { shift: [0.8, 0], bbox: [0, -0.5, 0, 0], note: 'the ink moved 0.8, 0 px as a whole (gate 0.75 px)' },
+        'fig:9:7': { shift: [1.175, 0], bbox: [0, 0, 1.5, 0], note: 'ink bbox moved 0, 0, 1.5, 0 px (left, top, right, bottom; gate 1 px); the ink moved 1.175, 0 px as a whole (gate 0.75 px)' },
+      });
+    }
     const differ = doc.report.filter((i) => i.code === 'FONT_METRICS_DIFFER' && (i.data as { node: string }).node === '9:7');
     if (figmaBuildInstalled(doc)) {
       assert.deepEqual(differ, [], 'Figma\'s own build needs no prediction');
@@ -264,6 +273,69 @@ test('Motion: the card fades with its texts, and the resting frame matches Figma
   // frame 0 differs (the card and its texts are transparent, the badge is hidden): the compare is not vacuous
   const first = render.compare(ref, frames.find((f) => f.frame === 0)?.png as Uint8Array, rest, masked, { threshold: 0.1, scale: 2, maxWindowDiff: 56 });
   assert.ok(first.global > 2 * res.global, `frame 0 global ${first.global}, resting ${res.global}`);
+});
+
+/**
+ * Figma's own @2x export of the UI Card frame box-filtered to 1x, with nothing else in the frame touched; `move2x` moves the
+ * subtitle's row (6:20) by whole 2x pixels first, so a move renders without any resampling softness.
+ */
+function figmaDown2x(move2x = 0): Uint8Array {
+  const src = render.decodePng(new Uint8Array(readFileSync(path.join(SCREENS, 'ui-card@2x.png'))));
+  const [x0, y0, w, h] = [32, 20, 360, 520]; // the frame inside the render bounds (D4)
+  const moved = new Uint8Array(src.data);
+  for (let j = 386; j < 432; j++) {
+    for (let k = 184; k < 624; k++) {
+      const to = ((j + 2 * y0) * src.width + k + 2 * x0) * 4;
+      const from = ((j + 2 * y0) * src.width + k + 2 * x0 - move2x) * 4;
+      for (let c = 0; c < 4; c++) moved[to + c] = src.data[from + c] as number;
+    }
+  }
+  const data = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      for (let c = 0; c < 4; c++) {
+        let sum = 0;
+        for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) sum += moved[(((y + y0) * 2 + dy) * src.width + (x + x0) * 2 + dx) * 4 + c] as number;
+        data[(y * w + x) * 4 + c] = Math.round(sum / 4);
+      }
+    }
+  }
+  return render.encodePng({ width: w, height: h, data });
+}
+
+test('Control (decision R1b): Figma\'s @2x box-filtered to 1x passes against Figma\'s @1x with 6:20 at the footprint R1 failed, and a real move fails', async () => {
+  const dir = tempDir('aeb-preview-');
+  await importAndValidate(dir, 'ui-card');
+  const judge = async (name: string, png: Uint8Array) => {
+    writeFileSync(path.join(dir, `${name}.png`), png);
+    const r = await run(['verify', 'ui-card.aeir.json', '--against', 'figma', path.join(SCREENS, 'ui-card@1x.png'), '--candidate', `${name}.png`, '-o', name], dir);
+    const res = JSON.parse(readFileSync(path.join(dir, name, 'compare.json'), 'utf8')) as CompareResult;
+    const row = (res.text?.layers ?? []).find((t) => t.id === 'fig:6:20');
+    assert.ok(row, 'the subtitle 6:20 is measured');
+    return { r, res, row };
+  };
+  // the same file at two scales, no After Effects and no Skia: the footprint reads what AE's frame reads (-1.404 px)
+  const self = await judge('self', figmaDown2x());
+  assert.equal(self.r.code, 0, self.r.stderr);
+  assert.equal(self.res.pass, true, JSON.stringify(self.res.text));
+  assert.equal(self.row.pass, true, JSON.stringify(self.row));
+  assert.deepEqual(self.row.bbox, [-1, 0, 0, 0]);
+  assert.equal(self.row.centroid?.[0], -1.265);
+  assert.equal(self.row.massCentroid?.[0], -0.058);
+  assert.deepEqual(self.row.shift, [0, 0]);
+  assert.ok((self.res.text?.layers ?? []).every((t) => t.pass === true), JSON.stringify(self.res.text));
+  // a real move, whole 2x pixels before the box filter: 0.5 px passes where the footprint reads -1.91 px, the wrong sign, and
+  // 1 px fails where the footprint reads -0.265 px
+  const half = await judge('half', figmaDown2x(1));
+  assert.equal(half.row.pass, true, JSON.stringify(half.row));
+  assert.equal(half.row.centroid?.[0], -1.91);
+  assert.deepEqual(half.row.shift, [0.5, 0]);
+  const whole = await judge('whole', figmaDown2x(2));
+  assert.equal(whole.r.code, 1);
+  assert.equal(whole.row.pass, false, JSON.stringify(whole.row));
+  assert.equal(whole.row.centroid?.[0], -0.265);
+  assert.deepEqual(whole.row.shift, [1, 0]);
+  assert.equal(whole.row.note, 'the ink moved 1, 0 px as a whole (gate 0.75 px)');
 });
 
 test('Root (research dump): imports and validates with every layer on its Figma box', async () => {

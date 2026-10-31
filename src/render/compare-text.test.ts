@@ -1,10 +1,10 @@
-// Decision D1 on synthetic text: a text leaf is gated on its geometry (ink bbox 1 px at 1x, ink footprint centroid
-// 1 px, equal line count), its ink leaves the pixel scores once that passes, and a failure is COMPARE_FAILED with the
-// reason. The "glyphs" are anti-aliased stems and bars drawn with exact box coverage, so sub-pixel shifts render as a
+// Decision D1 on synthetic text: a text leaf is gated on its geometry (ink bbox 1 px at 1x, registered whole-text shift
+// 0.75 px, decision R1b, equal line count), its ink leaves the pixel scores once that passes, and a failure is COMPARE_FAILED
+// with the reason. The "glyphs" are anti-aliased stems and bars drawn with exact box coverage, so sub-pixel shifts render as a
 // rasterizer would draw them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compare, compareReport, TEXT_GATES } from './compare.ts';
+import { compare, compareReport, fontAllowance, TEXT_GATES } from './compare.ts';
 import { blank, encodePng, type Bitmap } from './pixels.ts';
 
 const W = 160;
@@ -93,7 +93,7 @@ test('a text-like glyph run shifted 2 px fails its geometry, keeps its pixels an
   assert.equal(t.pass, false);
   assert.deepEqual(t.bbox, [2, 0, 2, 0]);
   assert.match(t.note ?? '', /ink bbox moved 2, 0, 2, 0 px/);
-  assert.match(t.note ?? '', /ink centroid moved 2/);
+  assert.match(t.note ?? '', /the ink moved 2, 0 px as a whole/);
   assert.equal(t.excluded, 0);
   assert.equal(r.pass, false);
   assert.ok(r.layers[0]!.diffPixels > 0, 'a failing text stays in the pixel scores');
@@ -115,14 +115,43 @@ test('an extra line fails the line count', () => {
   assert.deepEqual(verdict(run(textScene({ lines: 2, dx: 0.3 }), { ref: textScene({ lines: 2 }) })).lines, [2, 2]);
 });
 
-test('a heavier run beside a lighter one moves the ink mass but not the gated footprint centroid', () => {
+test('a heavier run beside a lighter one moves the ink mass but not the gated shift', () => {
   // stems and bars 0.2 px heavier in the second half of the line (as AE draws a Regular run beside a Bold one heavier
-  // than Figma does): the mass centroid moves past the gate, the footprint's stays well inside it
+  // than Figma does): the mass centroid reads a move, the registered shift stays inside its gate
   const r = run(textScene({ heavierRun: 0.2 }));
   const t = verdict(r);
-  assert.ok(Math.abs(t.massCentroid![0]) > TEXT_GATES.centroid, JSON.stringify(t));
-  assert.ok(Math.abs(t.centroid![0]) <= TEXT_GATES.centroid, JSON.stringify(t));
+  assert.ok(Math.abs(t.massCentroid![0]) > TEXT_GATES.shift, JSON.stringify(t));
+  assert.ok(Math.abs(t.shift![0]) <= TEXT_GATES.shift, JSON.stringify(t));
   assert.equal(t.pass, true, JSON.stringify(t));
+});
+
+/**
+ * Stems set on whole pixels with a fringe of coverage 0.13, just under the ink threshold; `over` lifts the fringe of one
+ * stem of glyph 10 to 0.17, just over it. Nothing moves and the ink barely changes, but the footprint gains that column.
+ */
+function fringeScene(over: boolean): Bitmap {
+  const b = blank(W, H, [255, 255, 255, 255]);
+  const ink: [number, number, number] = [30, 30, 40];
+  for (let g = 0; g < 12; g++) {
+    const x = 30 + g * 8;
+    paint(b, x, 20, x + 1 + (over && g === 10 ? 0.17 : 0.13), 29, ink);
+    paint(b, x + 4, 20, x + 5.13, 29, ink);
+  }
+  return b;
+}
+
+test('decision R1b: a footprint centroid reading of 1.4 px with shift 0 passes, and the reading stays in the result', () => {
+  const r = run(fringeScene(true), { ref: fringeScene(false) });
+  const t = verdict(r);
+  assert.ok(Math.abs(t.centroid![0]) >= 1.4, JSON.stringify(t));
+  assert.ok(Math.abs(t.massCentroid![0]) < 0.1, JSON.stringify(t));
+  assert.deepEqual(t.shift, [0, 0]);
+  assert.deepEqual(t.bbox, [0, 0, 0, 0]);
+  assert.equal(t.pass, true, JSON.stringify(t));
+  assert.equal(r.pass, true);
+  assert.deepEqual(Object.keys(TEXT_GATES).sort(), ['bbox', 'color', 'colorOff', 'inkRatio', 'localInk', 'shift', 'strayInk']);
+  assert.equal(r.text?.gates.shift, TEXT_GATES.shift);
+  assert.ok(!('centroid' in (r.text?.gates ?? {})), 'no centroid gate in the result');
 });
 
 test('the text gates are in comp pixels: a 1.4 frame px shift passes at 2x and fails at 1x', () => {
@@ -133,23 +162,26 @@ test('the text gates are in comp pixels: a 1.4 frame px shift passes at 2x and f
   assert.match(verdict(at1).note ?? '', /the ink moved 1\.\d+, 0 px as a whole/);
 });
 
-test('a uniform shift of 1 px passes the capped centroid gate and the bbox gate, and fails the whole-text shift', () => {
-  // the centroid gate equals the bbox gate at the ruling's cap, and a passing text leaves the pixel scores, so nothing but
-  // the registered shift sees this move
-  assert.equal(TEXT_GATES.centroid, TEXT_GATES.bbox);
+test('a real 1 px move of a whole text passes the bbox gate and fails on the shift, for every candidate', () => {
+  // the bbox gate allows 1 px and a passing text leaves the pixel scores, so nothing but the registered shift sees this move
   const r = run(textScene({ dx: 1 }));
   const t = verdict(r);
   assert.equal(t.pass, false, JSON.stringify(t));
   assert.deepEqual(t.bbox, [1, 0, 1, 0]);
   assert.deepEqual(t.centroid, [1, 0]);
   assert.deepEqual(t.shift, [1, 0]);
-  assert.match(t.note ?? '', /the ink moved 1, 0 px as a whole \(gate 0\.75 px\)/);
-  assert.ok(!/centroid/.test(t.note ?? ''), 'the centroid gate alone would pass it');
-  // the preview is only read: the same move passes there, and the reading stays
+  assert.equal(t.note, 'the ink moved 1, 0 px as a whole (gate 0.75 px)');
+  assert.equal(t.excluded, 0);
+  // decision R1b: the shift is gated on a preview candidate too; the other identity gates are absent there
   const preview = compare(encodePng(textScene()), encodePng(textScene({ dx: 1 })), layers, [], { threshold: 0.1, scale: 1, leaves: [{ id: 'label', rect: RECT, text: true }], textIdentity: false });
-  assert.equal(verdict(preview).pass, true, JSON.stringify(verdict(preview)));
-  assert.deepEqual(verdict(preview).shift, [1, 0]);
+  assert.equal(verdict(preview).pass, false, JSON.stringify(verdict(preview)));
+  assert.equal(verdict(preview).note, 'the ink moved 1, 0 px as a whole (gate 0.75 px)');
+  assert.equal(preview.pass, false);
+  assert.equal(preview.text?.gates.shift, TEXT_GATES.shift);
   assert.equal(preview.text?.gates.localInk, undefined);
+  // and down
+  const down = run(textScene({ dy: 1 }));
+  assert.equal(verdict(down).note, 'the ink moved 0, 1 px as a whole (gate 0.75 px)');
 });
 
 test('a masked or empty text leaf is not measured and never fails', () => {
@@ -270,9 +302,8 @@ test('a neighbouring text whose glyphs reach into this leaf\'s box is not counte
 
 // Decision R3: a width the importer predicted before After Effects ran (FONT_METRICS_DIFFER, TextPlacement.predicted
 // .fontWidthDeltaPx) is allowed on the edge away from the justification point, exactly that much plus the 1 px gate, and
-// nowhere else; without a prediction the gate stays strict. The glyphs sit at a fractional pitch: the R1 footprint centroid
-// counts the pixels over the ink threshold, so a line whose glyphs all sit on whole pixels draws fewer of them than the same
-// line shifted, and a pitch of whole pixels would make the reference an outlier.
+// nowhere else; without a prediction the gate stays strict. The glyphs sit at a fractional pitch, at varied sub-pixel phases
+// as real text sets them.
 const P = 8.13;
 const sceneP = (o: TextOpts = {}): Bitmap => textScene({ pitch: P, ...o });
 const runFont = (cand: Bitmap, leafExtra: { fontDelta?: number; justify?: number }) =>
@@ -309,7 +340,7 @@ test('R3: the same 2 px on the anchor edge fails, and so does a text that only m
   const rightAligned = verdict(runFont(sceneP({ stretch: 2, dx: -2 }), { fontDelta: 2, justify: 1 }));
   assert.equal(rightAligned.pass, true, JSON.stringify(rightAligned));
   assert.equal(verdict(runFont(sceneP({ stretch: 2 }), { fontDelta: 2, justify: 1 })).pass, false);
-  // centred: half on each side; the centroid gets no allowance (a centred text that grows does not move its centre)
+  // centred: half on each side; the shift gets no allowance (a centred text that grows does not move its centre)
   const centred = verdict(runFont(sceneP({ stretch: 2, dx: -1 }), { fontDelta: 2, justify: 2 }));
   assert.equal(centred.pass, true, JSON.stringify(centred));
   assert.equal(verdict(runFont(sceneP({ stretch: 2 }), { fontDelta: 2, justify: 2 })).pass, false, 'all of it on one side of a centred text');
@@ -317,6 +348,35 @@ test('R3: the same 2 px on the anchor edge fails, and so does a text that only m
   const narrower = verdict(runFont(sceneP({ stretch: -2 }), { fontDelta: -2, justify: 0 }));
   assert.equal(narrower.pass, true, JSON.stringify(narrower));
   assert.equal(verdict(runFont(sceneP({ stretch: 2 }), { fontDelta: -2, justify: 0 })).pass, false, 'a narrower prediction does not allow a wider text');
+});
+
+test('R3: the allowance widens the shift by half the predicted delta, away from the anchor, and nothing more', () => {
+  assert.equal(fontAllowance({ fontDelta: 2, justify: 0 })?.shiftX, 1);
+  assert.equal(fontAllowance({ fontDelta: -2, justify: 0 })?.shiftX, -1);
+  assert.equal(fontAllowance({ fontDelta: 2, justify: 1 })?.shiftX, -1);
+  assert.equal(fontAllowance({ fontDelta: 2, justify: 2 })?.shiftX, 0);
+  assert.equal(fontAllowance({ fontDelta: 2, justify: 3 })?.shiftX, 1);
+  assert.equal(fontAllowance({}), null);
+  const leftAligned = { fontDelta: 2, justify: 0 };
+  // wider by 2 px and moved 0.5 px: the shift is past the strict gate, inside 1 + 0.75, and only the allowance passes it
+  const inside = verdict(runFont(sceneP({ stretch: 2, dx: 0.5 }), leftAligned));
+  assert.ok(inside.shift![0] > TEXT_GATES.shift && inside.shift![0] <= 1.75, JSON.stringify(inside));
+  assert.equal(inside.pass, true, JSON.stringify(inside));
+  assert.equal(inside.explained, true);
+  // moved 1 px: the bbox gate still holds every edge, the shift is past 1 + 0.75
+  const past = verdict(runFont(sceneP({ stretch: 2, dx: 1 }), leftAligned));
+  assert.ok(past.bbox!.every((d, k) => Math.abs(d) <= TEXT_GATES.bbox + (k === 2 ? 2 : 0)), JSON.stringify(past));
+  assert.equal(past.pass, false, JSON.stringify(past));
+  assert.equal(past.note, 'the ink moved 1.8, 0 px as a whole (gate 0.75 px, plus 1 px across for FONT_METRICS_DIFFER)');
+  // toward the anchor there is no allowance, and none down
+  const back = verdict(runFont(sceneP({ dx: -1 }), leftAligned));
+  assert.equal(back.note, 'the ink moved -1, 0 px as a whole (gate 0.75 px, plus 1 px across for FONT_METRICS_DIFFER)');
+  const down = verdict(runFont(sceneP({ dy: 1 }), leftAligned));
+  assert.equal(down.note, 'the ink moved 0, 1 px as a whole (gate 0.75 px, plus 1 px across for FONT_METRICS_DIFFER)');
+  // the same text on the strict gate: a move within the strict shift gate is not explained
+  const strict = verdict(runFont(sceneP({ dx: 0.5 }), leftAligned));
+  assert.equal(strict.pass, true, JSON.stringify(strict));
+  assert.equal(strict.explained, undefined);
 });
 
 test('R3: without a prediction the bbox gate stays strict', () => {
