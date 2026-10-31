@@ -41,8 +41,9 @@ SVG or PNG export.
 Phases 0 and 1 are built: a Figma frame becomes an editable After Effects project. Phase 1's exit criterion as written is met
 (2026-10-30, `docs/ARCHITECTURE.md` section 13): the four fixture frames with a Figma export build live on After Effects 26.5 with no
 failed layer, each passes `aeb evidence ingest --preview none --figma` with exit 0 (all 25 text layers), and no text reads back another
-style or string. The fifth frame, Root, has no Figma export and is checked against the preview. The preview is not the gate: Skia still
-sets two Motion texts about 1 px off Figma's and fails them there. The build
+style or string. The fifth frame, Root, has no Figma export and is checked against the preview. The preview is not the gate: Skia sets two Motion
+texts (9:7, 9:6) about 1 px off Figma's and fails them at 1x and 2x, and sets the tracked UI Card badge (6:10) narrower, which fails
+at 2x. The build
 specification is `docs/ARCHITECTURE.md`; the research behind it is under `docs/research/`; the live
 After Effects measurements are under `probes/ae-26.5-macos/`.
 

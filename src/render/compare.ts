@@ -347,7 +347,7 @@ export function compare(
  *
  * The identity gates, against an After Effects frame only, carry what position cannot, set on the 25 texts of the Phase 1 frames,
  * AE against Figma (docs/dev-notes/phase1-closeout-ae.md section 10): `inkRatio`, total ink within 10 percent, reads 0.998 to 1.055
- * and one weight either way reads 0.85 or 1.14 and up; `localInk` reads at most 0.115, a different glyph 0.15 and up (a look-alike
+ * and one weight either way reads 0.85 or 1.14 and up; `localInk` reads at most 0.138 (the rotated badge, 0.115 elsewhere), a different glyph 0.15 and up (a look-alike
  * at 1x can read less, the string readback TEXT_CONTENT_MISMATCH closes that); `colorOff` reads 0; `strayInk` reads 0 and counts
  * pixels. With a FONT_METRICS_DIFFER prediction the face is another build and its outlines differ, so `inkRatio` and `localInk`
  * are read and not gated (R3).

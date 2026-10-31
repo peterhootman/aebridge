@@ -60,7 +60,7 @@ function figmaBuildInstalled(doc: AeirProject): boolean {
  * The CLI exit status follows the compare: 0 when every gate passes; otherwise 1 with one COMPARE_FAILED that names no
  * failing layer ratio and no failing shape leaf (only text whose face differs from Figma's, and the window it keeps scored).
  */
-function assertExitFollowsGates(r: { code: number; stderr: string }, dir: string, out: string, res: CompareResult): void {
+function assertExitFollowsGates(r: { code: number; stderr: string }, dir: string, out: string, res: CompareResult, heldByText: string[] = []): void {
   if (res.pass) {
     assert.equal(r.code, 0, r.stderr);
     return;
@@ -70,12 +70,21 @@ function assertExitFollowsGates(r: { code: number; stderr: string }, dir: string
   const report = JSON.parse(readFileSync(path.join(dir, out, 'report.json'), 'utf8')) as { code: string; data?: { layers?: string[]; leaves?: string[]; text?: { id: string }[] } }[];
   const failed = report.find((i) => i.code === 'COMPARE_FAILED');
   assert.ok(failed, 'a failed gate is COMPARE_FAILED');
-  assert.deepEqual([failed.data?.layers, failed.data?.leaves], [[], []], `only text (and the window) may fail: ${JSON.stringify(failed.data)}`);
+  assert.deepEqual([failed.data?.layers, failed.data?.leaves], [heldByText, []], `only text (and the window and any layer it keeps scored) may fail: ${JSON.stringify(failed.data)}`);
   assert.ok((failed.data?.text ?? []).length > 0, 'a failing window here comes with the failing text that keeps it scored');
 }
 
 function failing(res: CompareResult): string[] {
   return res.layers.filter((l) => l.pass === false).map((l) => l.id);
+}
+
+/**
+ * The layers a failing text keeps scored. Skia sets the badge's tracked "NEW" (6:10) about 1.5 px narrower than Figma, a real
+ * difference the compare saw only once the rect held the whole word (it had cut the W at the 0.55 em estimate): at 2x that fails
+ * the 1 px edge gate, its glyphs stay scored, and its rotated precomp 6:9 goes just past the 2 percent layer ratio.
+ */
+function heldByBadge(res: CompareResult): string[] {
+  return (res.text?.layers ?? []).some((t) => t.id === 'fig:6:10' && t.pass === false) ? ['fig:6:9'] : [];
 }
 
 function geometryFailing(res: CompareResult): string[] {
@@ -121,8 +130,8 @@ test('UI Card: imports, validates and matches Figma at 2x on every layer and eve
   const r = await run(['render', 'ui-card.aeir.json', '-o', 'r2', '--frames', '0', '--compare', path.join(SCREENS, 'ui-card@2x.png'), '--json'], dir);
   const res = JSON.parse(readFileSync(path.join(dir, 'r2', 'compare.json'), 'utf8')) as CompareResult;
   // the exit status follows the gates: 0 when the compare passes, else 1 with COMPARE_FAILED naming the cause, which may
-  // only be text (the installed face against Figma's) or the window those failing texts keep scored
-  assertExitFollowsGates(r, dir, 'r2', res);
+  // only be text (the installed face against Figma's, or Skia's setting of the badge) or what those failing texts keep scored
+  assertExitFollowsGates(r, dir, 'r2', res, heldByBadge(res));
   assert.equal(res.scale, 2, 'a 2x reference is compared against a 2x re-render, not a resample');
   assert.equal(res.resampled, false);
   assert.ok(r.stdout.includes('COMPARE_REFERENCE_CROPPED') || readFileSync(path.join(dir, 'r2', 'report.json'), 'utf8').includes('COMPARE_REFERENCE_CROPPED'));
@@ -138,11 +147,14 @@ test('UI Card: imports, validates and matches Figma at 2x on every layer and eve
     assert.ok(res.masked.some((m) => /FONT_SUBSTITUTED/.test(m.code)), JSON.stringify(res.masked));
   } else {
     assert.ok((res.text?.layers ?? []).filter((t) => t.pass === true).length >= 10, JSON.stringify(res.text));
-    // with Figma's build no UI Card text fails the D1 gates in the preview; another Inter build may fail up to two on width
-    assert.ok(textFailingOnWidthOnly(res).length <= (figmaBuildInstalled(doc) ? 0 : 2), JSON.stringify(res.text));
+    // with Figma's build the only UI Card text that fails the D1 gates in the preview is the badge, which Skia sets narrower
+    // (heldByBadge); another Inter build may fail up to two more on width
+    const widthOnly = textFailingOnWidthOnly(res);
+    if (figmaBuildInstalled(doc)) assert.deepEqual(widthOnly, ['fig:6:10'], JSON.stringify(res.text));
+    else assert.ok(widthOnly.length <= 3, JSON.stringify(res.text));
   }
   assert.ok(res.global < 0.01, `global ${res.global}`);
-  assert.deepEqual(failing(res), [], JSON.stringify(res.layers.filter((l) => !l.pass)));
+  assert.deepEqual(failing(res), heldByBadge(res), JSON.stringify(res.layers.filter((l) => !l.pass)));
   // the subtitle's collapsed runs and the glass chip's background blur are BACKEND_CANNOT_SHOW, masked and listed
   const maskedLayers = res.masked.filter((m) => m.code === 'BACKEND_CANNOT_SHOW').map((m) => m.layer);
   if (!fontsGone) assert.ok(maskedLayers.includes('fig:6:20'), JSON.stringify(res.masked));
@@ -174,9 +186,9 @@ test('UI Card imported at --scale 2: the 2x render-bounds export is cropped to t
   assert.equal(res.scale, 1, 'the comp is already at the export scale: no re-render');
   assert.equal(res.maxWindowDiff, 56, '28 x pixelScale');
   assert.ok(readFileSync(path.join(dir, 'r', 'report.json'), 'utf8').includes('COMPARE_REFERENCE_CROPPED'));
-  assert.deepEqual(failing(res), [], JSON.stringify(res.layers.filter((l) => !l.pass)));
+  assert.deepEqual(failing(res), heldByBadge(res), JSON.stringify(res.layers.filter((l) => !l.pass)));
   assert.deepEqual(geometryFailing(res), [], JSON.stringify((res.geometry ?? []).filter((g) => g.pass === false)));
-  assertExitFollowsGates(r, dir, 'r', res);
+  assertExitFollowsGates(r, dir, 'r', res, heldByBadge(res));
 });
 
 test('Feature Grid: imports, validates and matches Figma at 2x on every layer', async (t) => {
@@ -255,10 +267,11 @@ test('Motion: the card fades with its texts, and the resting frame matches Figma
       // decision R1b gates the shift on a preview candidate and Skia's honest text fails it here; the gate is not loosened, the
       // readings are pinned so a change to either shows. They are the preview's own line setting, a real move and not raster
       // noise: in 9:6 the first glyph is in place and the rest of the line sits about 1 px right (both words register at
-      // +0.875 px), in 9:7 all five words register at +1 to +1.25 px and the line ends 1.5 px wider than Figma's
+      // +0.875 px, and the shift reads 0.925 since the rect holds the last glyph, it read 0.8 with the k cut at the estimate),
+      // in 9:7 all five words register at +1 to +1.25 px and the line ends 1.5 px wider than Figma's
       const moved = Object.fromEntries((cres.text?.layers ?? []).filter((x) => x.pass === false).map((x) => [x.id, { shift: x.shift, bbox: x.bbox, note: x.note }]));
       assert.deepEqual(moved, {
-        'fig:9:6': { shift: [0.8, 0], bbox: [0, -0.5, 0, 0], note: 'the ink moved 0.8, 0 px as a whole (gate 0.75 px)' },
+        'fig:9:6': { shift: [0.925, -0.025], bbox: [0, -0.5, 1, 0], note: 'the ink moved 0.925, -0.025 px as a whole (gate 0.75 px)' },
         'fig:9:7': { shift: [1.175, 0], bbox: [0, 0, 1.5, 0], note: 'ink bbox moved 0, 0, 1.5, 0 px (left, top, right, bottom; gate 1 px); the ink moved 1.175, 0 px as a whole (gate 0.75 px)' },
       });
     }
@@ -277,17 +290,18 @@ test('Motion: the card fades with its texts, and the resting frame matches Figma
 
 /**
  * Figma's own @2x export of the UI Card frame box-filtered to 1x, with nothing else in the frame touched; `move2x` moves the
- * subtitle's row (6:20) by whole 2x pixels first, so a move renders without any resampling softness.
+ * subtitle's row (6:20, or `box`, x y w h in 2x px of the frame) by that many 2x pixels first, so a whole number renders without
+ * any resampling softness; a half pixel is the mean of its two neighbours.
  */
-function figmaDown2x(move2x = 0): Uint8Array {
+function figmaDown2x(move2x = 0, box: [number, number, number, number] = [184, 386, 440, 46]): Uint8Array {
   const src = render.decodePng(new Uint8Array(readFileSync(path.join(SCREENS, 'ui-card@2x.png'))));
   const [x0, y0, w, h] = [32, 20, 360, 520]; // the frame inside the render bounds (D4)
   const moved = new Uint8Array(src.data);
-  for (let j = 386; j < 432; j++) {
-    for (let k = 184; k < 624; k++) {
+  const [lo, hi] = [Math.floor(move2x), Math.ceil(move2x)];
+  for (let j = box[1]; j < box[1] + box[3]; j++) {
+    for (let k = box[0]; k < box[0] + box[2]; k++) {
       const to = ((j + 2 * y0) * src.width + k + 2 * x0) * 4;
-      const from = ((j + 2 * y0) * src.width + k + 2 * x0 - move2x) * 4;
-      for (let c = 0; c < 4; c++) moved[to + c] = src.data[from + c] as number;
+      for (let c = 0; c < 4; c++) moved[to + c] = Math.round(((src.data[to - lo * 4 + c] as number) + (src.data[to - hi * 4 + c] as number)) / 2);
     }
   }
   const data = new Uint8Array(w * h * 4);
@@ -338,6 +352,34 @@ test('Control (decision R1b): Figma\'s @2x box-filtered to 1x passes against Fig
   assert.equal(whole.row.note, 'the ink moved 1, 0 px as a whole (gate 0.75 px)');
 });
 
+test('A true move of a text past the 0.55 em estimate reads what it is: "248" moved 1 px reads 1 and fails, and 0.5, 1.25 and 1.5 px read exactly', async () => {
+  const dir = tempDir('aeb-preview-');
+  const doc = await importAndValidate(dir, 'ui-card');
+  const { leaves } = await compareRects(doc, null);
+  const rect = leaves.find((l) => l.id === 'fig:6:23')?.rect;
+  // 3 x 0.55 em of 18 px is 29.7 px; the ink ends at 34.3 px, so the 8 was cut and a true +1 px read 0.5 (and strayInk fired)
+  assert.ok(rect && rect.width >= 36, JSON.stringify(rect));
+  const box: [number, number, number, number] = [2 * Math.floor(rect.x) - 8, 2 * Math.floor(rect.y) - 8, 2 * Math.ceil(rect.width) + 16, 2 * Math.ceil(rect.height) + 16];
+  const judge = async (name: string, png: Uint8Array): Promise<{ code: number; row: NonNullable<CompareResult['text']>['layers'][number] }> => {
+    writeFileSync(path.join(dir, `${name}.png`), png);
+    const r = await run(['verify', 'ui-card.aeir.json', '--against', 'figma', path.join(SCREENS, 'ui-card@1x.png'), '--candidate', `${name}.png`, '-o', name], dir);
+    const res = JSON.parse(readFileSync(path.join(dir, name, 'compare.json'), 'utf8')) as CompareResult;
+    const row = (res.text?.layers ?? []).find((t) => t.id === 'fig:6:23');
+    assert.ok(row, 'the text is measured');
+    return { code: r.code, row };
+  };
+  const one = await judge('one', figmaDown2x(2, box));
+  assert.equal(one.code, 1);
+  assert.deepEqual(one.row.shift, [1, 0]);
+  assert.equal(one.row.pass, false, JSON.stringify(one.row));
+  assert.match(one.row.note ?? '', /the ink moved 1, 0 px as a whole \(gate 0\.75 px\)/);
+  for (const [px, pass] of [[0.5, true], [1.25, false], [1.5, false]] as const) {
+    const { row } = await judge(`m${px}`, figmaDown2x(px * 2, box));
+    assert.deepEqual(row.shift, [px, 0], JSON.stringify(row));
+    assert.equal(row.pass, pass, JSON.stringify(row));
+  }
+});
+
 test('Root (research dump): imports and validates with every layer on its Figma box', async () => {
   const dir = tempDir('aeb-preview-');
   const doc = await importAndValidate(dir, 'root');
@@ -352,7 +394,7 @@ test('compare masks: substituted text nested in precomps is masked at its main-c
   // the name (6:19) lives in the Name Stack clip precomp inside the Header precomp; the badge label (6:10) in a rotated one
   for (const id of ['fig:6:19', 'fig:6:20', 'fig:6:13', 'fig:6:10', 'fig:6:52']) assert.ok(ids.includes(id), `${id} masked: ${ids.join(', ')}`);
   const name = masked.find((m) => m.layer === 'fig:6:19')?.rect;
-  // Figma: the name's box is at x 98, y 171 in the card (absoluteBoundingBox 298, 371 minus the frame's 200, 200); the
-  // mask is that box grown by 2 px (a substituted face's glyphs overshoot the line box)
-  assert.ok(name && Math.abs(name.x + 2 - 98) < 1 && Math.abs(name.y + 2 - 171) < 2 && Math.abs(name.width - 4 - 121) < 1, JSON.stringify(name));
+  // Figma: the name's box is at x 98, y 171 in the card (absoluteBoundingBox 298, 371 minus the frame's 200, 200) and 124 wide
+  // (the 0.55 em estimate is 121); the mask is that box grown by 2 px (a substituted face's glyphs overshoot the line box)
+  assert.ok(name && Math.abs(name.x + 2 - 98) < 1 && Math.abs(name.y + 2 - 171) < 2 && Math.abs(name.width - 4 - 124) < 1, JSON.stringify(name));
 });

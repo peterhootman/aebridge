@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AeirProject, Layer, Vec2 } from '../ir/types.ts';
+import type { AeirProject, Layer, TextDocument, TextLayer, Vec2 } from '../ir/types.ts';
 import { bounds, fromComp, sampleTrack, toComp } from './bounds.ts';
 import { comp, fill, group, k, layerBase, nullLayer, project, rect, shapeLayer, stroke, textDoc, textLayer } from './test-helpers.ts';
 
@@ -61,6 +61,71 @@ test('bounds: text box and point text with the pivot at the baseline', () => {
   assert.ok(Math.abs(pt.y + 15) < 1e-9);
   assert.ok(pt.width > 40 && pt.width < 80, `estimated width ${pt.width}`);
   assert.ok(Math.abs(pt.height - 20) < 1e-9);
+});
+
+test('bounds: point text from a Figma node holds the node box and its ink, and is never narrower than the estimate', () => {
+  const doc = buildDoc();
+  const pt = doc.comps[0]?.layers.find((l) => l.id === 'pt') as TextLayer;
+  const text = pt.doc as { k: TextDocument };
+  const estimate = bounds(doc, 'main', 'pt', { space: 'layer' });
+  const predicted = { firstBaselineFromTop: 15, lineCount: 1, aeFirstBaselineFromTop: 11, lineHeightPx: 20, contentHeight: 20, boxSafetyPx: 0 };
+  pt.place = { target: { baseline: [0, 0] }, predicted, hardWrapped: false };
+  const figma = (box: { width: number; height: number }, ink?: { x: number; y: number; width: number; height: number }): void => {
+    pt.origin = { figma: { fileKey: 'k', nodeId: '1:1', version: 'v', type: 'TEXT', url: '', absoluteBoundingBox: { x: 100, y: 200, ...box }, ...(ink ? { absoluteRenderBounds: { x: 100 + ink.x, y: 200 + ink.y, width: ink.width, height: ink.height } } : {}) } } as never;
+  };
+  // no prediction is lost: a node narrower than the estimate keeps the estimate (a motion script lengthened the string)
+  figma({ width: estimate.width - 10, height: 20 });
+  near(bounds(doc, 'main', 'pt', { space: 'layer' }), estimate);
+  // wider than the estimate: the node's box
+  figma({ width: estimate.width + 10, height: 20 });
+  near(bounds(doc, 'main', 'pt', { space: 'layer' }), { ...estimate, width: estimate.width + 10 });
+  // ink past the box on every side (an italic's overhang, a tall mark) is held; the top is measured from the first baseline
+  figma({ width: estimate.width + 10, height: 20 }, { x: -2, y: -1, width: estimate.width + 16, height: 24 });
+  near(bounds(doc, 'main', 'pt', { space: 'layer' }), { x: -2, y: -16, width: estimate.width + 16, height: 24 });
+  // the justification point stays where it is
+  figma({ width: estimate.width + 10, height: 20 });
+  text.k = { ...text.k, justification: 2 };
+  near(bounds(doc, 'main', 'pt', { space: 'layer' }), { ...estimate, x: -(estimate.width + 10) / 2, width: estimate.width + 10 });
+  text.k = { ...text.k, justification: 1 };
+  near(bounds(doc, 'main', 'pt', { space: 'layer' }), { ...estimate, x: -(estimate.width + 10), width: estimate.width + 10 });
+  text.k = { ...text.k, justification: 0 };
+  // a turn on the layer or any ancestor makes the box axis-aligned in page space: its width is read back, both sides of 45 degrees
+  const w = estimate.width + 30;
+  for (const deg of [15, 40, 60, 90]) {
+    const [c, s] = [Math.abs(Math.cos(deg * Math.PI / 180)), Math.abs(Math.sin(deg * Math.PI / 180))];
+    figma({ width: w * c + 20 * s, height: w * s + 20 * c });
+    assert.ok(Math.abs(bounds(doc, 'main', 'pt', { space: 'layer' }).width - w) < 1e-6, `${deg} degrees`);
+  }
+  // pixelScale: the Figma box is in Figma px, the rect in comp px
+  doc.meta.pixelScale = 2;
+  predicted.contentHeight = 40;
+  figma({ width: estimate.width + 10, height: 20 });
+  assert.ok(Math.abs(bounds(doc, 'main', 'pt', { space: 'layer' }).width - 2 * (estimate.width + 10)) < 1e-9);
+});
+
+test('bounds: the node size tells a turned text; a leadingTrim box shorter than its layout keeps its ink', () => {
+  const doc = buildDoc();
+  const pt = doc.comps[0]?.layers.find((l) => l.id === 'pt') as TextLayer;
+  const text = pt.doc as { k: TextDocument };
+  // the Italianno Z of zashari_home.json: leadingTrim CAP_HEIGHT, node 34 x 43, laid out 94 high, ink 60.5 wide reaching 57.4
+  text.k = { ...text.k, text: 'Z', size: 75, tracking: 0, justification: 0 };
+  const estimate = bounds(doc, 'main', 'pt', { space: 'layer' });
+  pt.place = { target: { baseline: [0, 0] }, predicted: { firstBaselineFromTop: 43, lineCount: 1, aeFirstBaselineFromTop: 56, lineHeightPx: 94, contentHeight: 94, boxSafetyPx: 0 }, hardWrapped: false };
+  const figma = (box: { x: number; y: number; width: number; height: number }, size?: { x: number; y: number }): void => {
+    const ink = { x: box.x - 3.1, y: box.y + 2, width: 60.5, height: 41 };
+    pt.origin = { figma: { fileKey: 'k', nodeId: '1:1', version: 'v', type: 'TEXT', url: '', absoluteBoundingBox: box, absoluteRenderBounds: ink, ...(size ? { size } : {}) } } as never;
+  };
+  const box = { x: 100, y: 200, width: 34, height: 43 };
+  figma(box, { x: 34, y: 43 });
+  const held = bounds(doc, 'main', 'pt', { space: 'layer' });
+  assert.ok(Math.abs(held.x + 3.1) < 1e-9 && Math.abs(held.x + held.width - 57.4) < 1e-9, `the ink is held: ${JSON.stringify(held)}`);
+  assert.ok(estimate.width < 57.4, 'the estimate alone would cut the Z');
+  // a snapshot with no size falls back to the laid-out height, reads the trimmed box as turned and keeps the box and the estimate
+  figma(box);
+  assert.ok(bounds(doc, 'main', 'pt', { space: 'layer' }).width < 50);
+  // a node with the same box turned by 90 degrees: the size says so, the width is the node's, the ink is not read
+  figma({ x: 100, y: 200, width: 43, height: 34 }, { x: 34, y: 43 });
+  near(bounds(doc, 'main', 'pt', { space: 'layer' }), { ...estimate, width: Math.max(estimate.width, 34), height: 94 });
 });
 
 test('bounds: cropped footage, plain footage and a precomp layer', () => {

@@ -69,6 +69,8 @@ export interface EvidenceFrame {
   exists: boolean;
   written: boolean | null;
   manual: boolean;
+  /** On disk but older than this run, so not this run's evidence (EVIDENCE_FRAME_STALE); `exists` is false. */
+  stale?: boolean;
 }
 
 export interface CompareHookContext {
@@ -81,6 +83,8 @@ export interface CompareHookContext {
   /** Where the snapshot was read from (its folder anchors relative asset paths). */
   snapshotFile?: string;
   preview?: string;
+  /** Frame numbers on disk but older than this run (EVIDENCE_FRAME_STALE), so a caller can say why one was not compared. */
+  staleFrames: number[];
 }
 
 export interface EvidenceOptions {
@@ -788,6 +792,7 @@ export function readEvidence(dir: string, opts: EvidenceOptions = {}): EvidenceR
     listed.add(file);
     const full = path.join(evidenceDir, file);
     let exists = existsSync(full);
+    let stale = false;
     // saveFrameToPng writes asynchronously: wait for a file from THIS run, not merely for a file
     if (f.written && !(exists && fresh(full))) {
       const step = 250;
@@ -804,9 +809,10 @@ export function readEvidence(dir: string, opts: EvidenceOptions = {}): EvidenceR
         }),
       );
       exists = false;
+      stale = true;
     }
     const manual = exists && !f.written;
-    frames.push({ n: f.n, file, path: full, exists, written: !!f.written, manual });
+    frames.push({ n: f.n, file, path: full, exists, written: !!f.written, manual, ...(stale ? { stale } : {}) });
     if (manual) items.push(item('info', 'EVIDENCE_FRAMES_MANUAL', `${file} was saved by hand (saveFrameToPng did not write it); accepted by name`, { at: file }));
     if (!exists && !items.some((i) => i.code === 'EVIDENCE_FRAME_STALE' && i.at === file)) {
       items.push(
@@ -842,7 +848,7 @@ export function readEvidence(dir: string, opts: EvidenceOptions = {}): EvidenceR
   // results are the index, written as compare-index.json so compare.json always means one CompareResult)
   const present = frames.filter((f) => f.exists);
   if (opts.compareFrames) {
-    const ctx: CompareHookContext = { bundleDir, evidenceDir, run, expected, snapshot, ...(snapFile ? { snapshotFile: snapFile } : {}), ...(opts.preview === undefined ? {} : { preview: opts.preview }) };
+    const ctx: CompareHookContext = { bundleDir, evidenceDir, run, expected, snapshot, staleFrames: frames.filter((f) => f.stale).map((f) => f.n), ...(snapFile ? { snapshotFile: snapFile } : {}), ...(opts.preview === undefined ? {} : { preview: opts.preview }) };
     const out = opts.compareFrames(present, ctx);
     items.push(...out.items);
     if (out.results !== undefined && opts.write !== false) writeFileSync(path.join(evidenceDir, 'compare-index.json'), `${JSON.stringify(out.results, null, 1)}\n`);

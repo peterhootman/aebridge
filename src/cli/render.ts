@@ -5,7 +5,7 @@
 // lottie.project (Bodymovin with chars[] outlines) -> render.renderFrames on the chosen backend, with the lottie
 // module's fidelity() as the backend feature table and the projection's image and font assets under the exact `p` and
 // fName keys it wrote. render.compare is the per-layer pixel diff of 12.7 (a = reference, b = candidate).
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { AeirProject, CompareResult, LayerStyle, ReportItem } from '../ir/index.ts';
@@ -860,7 +860,7 @@ export function previewDirFor(ctx: CommandContext): string | null {
   return null;
 }
 
-type HookContext = { snapshot?: { doc?: AeirProject } | null; snapshotFile?: string; evidenceDir?: string; run?: { layers?: Record<string, { font?: { status?: string; isSubstitute?: boolean; location?: string } }> } };
+type HookContext = { snapshot?: { doc?: AeirProject } | null; snapshotFile?: string; evidenceDir?: string; staleFrames?: number[]; run?: { layers?: Record<string, { font?: { status?: string; isSubstitute?: boolean; location?: string } }> } };
 
 /** Layer ids whose font AE substituted (run.json is keyed by identity token aeb:<id>). */
 function aeSubstituted(run: HookContext['run']): Set<string> {
@@ -870,6 +870,16 @@ function aeSubstituted(run: HookContext['run']): Set<string> {
     if (f && (f.isSubstitute || f.status === 'substitute' || f.status === 'missing')) out.add(token.replace(/^aeb:/, ''));
   }
   return out;
+}
+
+/** Two spellings of one file: slashes and case, then the real path when both are on this machine (a Windows 8.3 name, a link). */
+function sameFile(a: string, b: string): boolean {
+  if (path.normalize(a).toLowerCase() === path.normalize(b).toLowerCase()) return true;
+  try {
+    return realpathSync.native(a) === realpathSync.native(b);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -887,7 +897,7 @@ export function stalePredictions(doc: AeirProject, run: HookContext['run'], stag
       const raw = layer.doc as unknown as { k?: { font?: string }; keys?: { v?: { font?: string } }[] };
       const want = files.get((raw.k ?? raw.keys?.[0]?.v)?.font ?? '');
       const got = run?.layers?.[`aeb:${layer.id}`]?.font?.location;
-      if (!want || !got || path.normalize(want).toLowerCase() === path.normalize(got).toLowerCase()) continue;
+      if (!want || !got || sameFile(want, got)) continue;
       ids.add(layer.id);
       items.push(item('warn', 'FONT_PREDICTION_STALE', stage, `layer ${layer.id}: the import predicted its width with ${want}, After Effects drew ${got}, so the compare allows nothing for it; import again on the machine that runs After Effects`, { at: layer.id, data: { predicted: want, drew: got } }));
     }
@@ -1032,7 +1042,8 @@ export async function evidenceCompareHook(
         const stale = stalePredictions(doc, hookCtx?.run, stage);
         items.push(...stale.items);
         if (!f) {
-          items.push(item('error', 'EVIDENCE_COMPARE_SKIPPED', stage, `the AE frames were not compared with the Figma export: no evidence frame ${want} (the run saved ${frames.map((x) => x.n).join(', ') || 'none'}); the gate did not run`));
+          const why = hookCtx?.staleFrames?.includes(want) ? `frame-${want}.png is older than this run, so it is not this run's evidence (EVIDENCE_FRAME_STALE)` : `no evidence frame ${want} (the run saved ${frames.map((x) => x.n).join(', ') || 'none'})`;
+          items.push(item('error', 'EVIDENCE_COMPARE_SKIPPED', stage, `the AE frames were not compared with the Figma export: ${why}; the gate did not run`));
         } else {
           try {
             const outDir = path.join(path.dirname(f.path), 'verify-figma');

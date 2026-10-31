@@ -385,6 +385,10 @@ lane's `src/` changes.
 
 ## 9. Re-measured with Inter 3.19, the centroid gate, and the exit gate (2026-10-30)
 
+**Pointer (2026-10-30): decision R1b superseded this section's conclusions.** The registered shift is the gated text position and the
+footprint centroid gates nothing, so the exit criterion is met (`docs/ARCHITECTURE.md` sections 13 and 20 item 52). The measurements below
+stand; "not met" and the gate as ruled here do not.
+
 AE 26.5x89 on macOS 26.5.1, Inter 3.19 installed (18 static OTFs in ~/Library/Fonts). `npm run build`, then five launches through
 `node bin/aeb.js ae run`, one at a time, each exit 0, no modal, AE never activated, `dist/` current (no `AEB_DEV`).
 
@@ -517,6 +521,10 @@ handoff/ folders, measurements under the session scratchpad; the two sweeps ran 
 
 ## 10. Exit review: the identity gates (2026-10-30)
 
+**Pointer (2026-10-30): decision R1b superseded this section's conclusions.** 6:20 and 9:7 pass, the exit criterion is met, and `shift` is
+the D1 position gate, not an identity gate (`docs/ARCHITECTURE.md` sections 13 and 20 item 52). The table below is the state before
+R1b; section 11 has the final readings.
+
 Two review lenses (a loophole hunt with real modules and real frames, and an evidence and consistency pass) ran over section 9. This
 section is what was fixed and why the numbers are what they are. R1, R2, R3, `TEXT_INK`, the bbox gate and the 1 px centroid gate are
 unchanged; everything below tightens.
@@ -623,3 +631,38 @@ goldens were regenerated and differ from the previous ones only in the folder co
 `FONT_MATCH_APPROXIMATE` the figma stage.
 
 Process: no git commit, push, checkout, stash or reset was run. One AE launch, through `aeb ae run`, AE never activated.
+
+## 11. Last fixes: text rects from real ink, the Windows failure, the live string readback (2026-10-30)
+
+Text rects (`src/shared/bounds.ts`, `docs/ARCHITECTURE.md` section 20 item 53): a point-text layer from Figma now holds the union of the
+0.55 em estimate, the node's measured box and its render bounds. Re-judged on the existing evidence with no gate changed; every frame
+keeps its verdict, and only two readings moved: `strayInk` 0 on all 25 texts (it read 2 on 6:30 and 6:10 and 3 on 6:24, which were pieces of
+cut glyphs) and `localInk` 0.138 on 6:10 (0.108 with its W cut).
+
+| Frame | Bundle | `evidence ingest` exit | Window | Layers | Leaves | Text | Worst `localInk` | `inkRatio` | Worst `shift` | `strayInk` |
+|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|
+| UI Card | handoff/ui-card-08 | 0 | 5/28 | 24/24 | 26/26 | 14/14 | 0.138 | 0.998 to 1.047 | 0.1 | 0 |
+| Feature Grid | handoff/feature-grid-07 | 0 | 0/28 | 5/5 | 18/18 | 8/8 | 0.115 | 1.018 to 1.055 | 0.05 | 0 |
+| Motion, last frame | handoff/motion-04 | 0 | 0/28 | 4/4 | 3/3 | 3/3 | 0.073 | 1.009 to 1.047 | 0.05 | 0 |
+| Calibration | handoff/calibration-04 | 0 | 0/28 | 22/22 | 20/20 | no text | | | | |
+| Root against the preview | handoff/root-05 | 0 | 0/28 | 15/15 | 13/13 | no text | | | | |
+
+The verifier's scripts on the fixed code: a true +0.5, +1, +1.25, +1.5 and -1 px, Figma's @2x moved and box-filtered, read exactly on
+Message, Welcome back, 248, 72% and Maya Okafor. `test/figma/preview-integration.test.ts` keeps that case on 248. Its whole matrix, 1325 moves of the 25 texts on
+both routes: worst read error 0.2 px (0.5 before), none of the 800 moves of 1 px or more passes the AE gates, and seven of 0.8 px read 0.75
+and pass, inside the gate. `aeb verify --candidate` on the review's defect frames: 27 fail, both controls pass. 31 of 186 look-alike swaps pass the pixel gates (29 before the rects).
+
+Preview side, what the cut had hidden: UI Card fails at 2x on 6:10 alone (bbox 0, 0.5, -1.5, 0; Skia sets NEW narrower, checked by eye on the
+crops) and passes at 1x; Motion fails on 9:7 and 9:6 at both 1x and 2x (9:6 reads 0.85 px at 1x, 0.925 px at 2x). The preview is not the gate.
+
+Windows CI (section 20 item 53): the test copied its frame with `fs.copyFileSync`, which keeps the source's modified time on Windows, so
+ingest refused the frame as stale and the `--figma` compare did not run. Not a path bug. Reproduced on macOS by setting the copy's time;
+confirmed on Windows only by the next CI run.
+
+Live: AE was running with handoff/ui-card-08/ui-card.aep open, saved, 22 items, read by a read-only script whose answer is the name of a
+frame it exported. (`File()` reads a path as URI-encoded, so a percent-encoded name writes nothing: the first attempt exported no frame.)
+Feature Grid and Motion rebuilt into handoff/feature-grid-07 and handoff/motion-04, es3-gate 10 files 0 problems, fake AE 0 failed, 0 violations
+at 26.5x89, 25.1, 24.6, 24.0, 0 export diffs at 26.5. One live launch each through `node bin/aeb.js ae run`: exit 0, 1368 ms and 708 ms, AE
+build 808 ms and 245 ms, 40 of 40 and 10 of 10 built, no modal, AE not activated. All 11 strings read back equal to the IR's, so
+`TEXT_CONTENT_MISMATCH` covers all 25 texts through `evidence ingest`; with every IR string changed on a copy of the snapshot it fires on all
+11 (and on the 14 of ui-card-08). The readings equal those of feature-grid-06 and motion-03 on every text.

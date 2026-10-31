@@ -686,6 +686,7 @@ export interface Origin {
     absoluteBoundingBox?: { x: number; y: number; width: number; height: number } | null;
     // TEXT_REFLOW_RISK uses round(renderBounds.h / L)
     absoluteRenderBounds?: { x: number; y: number; width: number; height: number } | null;
+    size?: { x: number; y: number }; // text only: the node's own size, Figma px; bounds() tells a turned node by it
     clipsContent?: boolean;
     blendMode?: string;
     opacity?: number;

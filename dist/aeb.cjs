@@ -8902,6 +8902,22 @@ var init_schema = __esm({
                     }
                   ]
                 },
+                size: {
+                  type: "object",
+                  properties: {
+                    x: {
+                      type: "number"
+                    },
+                    y: {
+                      type: "number"
+                    }
+                  },
+                  required: [
+                    "x",
+                    "y"
+                  ],
+                  additionalProperties: false
+                },
                 clipsContent: {
                   type: "boolean"
                 },
@@ -15537,7 +15553,7 @@ var init_run_schema = __esm({
               }
             },
             layers: {
-              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-61423-62710-src_ir_types.ts-61403-62714-src_ir_types.ts-61251-62715-src_ir_types.ts-60769-64358-src_ir_types.ts-0-72074%3E"
+              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-61540-62827-src_ir_types.ts-61520-62831-src_ir_types.ts-61368-62832-src_ir_types.ts-60886-64475-src_ir_types.ts-0-72191%3E"
             },
             warnings: {
               type: "array",
@@ -15851,7 +15867,7 @@ var init_run_schema = __esm({
           ],
           additionalProperties: false
         },
-        "Record<string,structure-src_ir_types.ts-61423-62710-src_ir_types.ts-61403-62714-src_ir_types.ts-61251-62715-src_ir_types.ts-60769-64358-src_ir_types.ts-0-72074>": {
+        "Record<string,structure-src_ir_types.ts-61540-62827-src_ir_types.ts-61520-62831-src_ir_types.ts-61368-62832-src_ir_types.ts-60886-64475-src_ir_types.ts-0-72191>": {
           type: "object",
           additionalProperties: {
             type: "object",
@@ -18509,7 +18525,37 @@ function itemsExtent(items, m, inheritedHalf, frame, fps) {
   }
   return e;
 }
-function textExtent(layer2, frame) {
+function figmaTextSpan(doc, layer2) {
+  const fig = layer2.origin?.figma;
+  const bb = fig?.absoluteBoundingBox;
+  const ps = doc.meta.pixelScale;
+  const predicted = layer2.place?.predicted;
+  if (!bb || !(bb.width > 0) || !(bb.height > 0) || !(ps > 0) || !predicted) return null;
+  const W2 = bb.width * ps;
+  const H2 = bb.height * ps;
+  const h = predicted.contentHeight;
+  const size = fig?.size;
+  const turned = size ? Math.abs(bb.width - size.x) >= 0.01 || Math.abs(bb.height - size.y) >= 0.01 : Math.abs(H2 - h) >= 0.01;
+  if (!turned) {
+    const rb = fig?.absoluteRenderBounds;
+    if (!rb || !(rb.width > 0) || !(rb.height > 0)) return { width: W2, ink: null };
+    const left = (rb.x - bb.x) * ps;
+    const top = (rb.y - bb.y) * ps - predicted.firstBaselineFromTop;
+    return { width: W2, ink: { x: [left, left + rb.width * ps], y: [top, top + rb.height * ps] } };
+  }
+  if (size) return { width: size.x * ps, ink: null };
+  let lo = W2 >= H2 ? 0 : Math.PI / 4;
+  let hi = lo + Math.PI / 4;
+  for (let i2 = 0; i2 < 48; i2 += 1) {
+    const t = (lo + hi) / 2;
+    if (W2 * Math.sin(t) - H2 * Math.cos(t) + h * Math.cos(2 * t) < 0) lo = t;
+    else hi = t;
+  }
+  const c = Math.cos(lo);
+  const s = Math.sin(lo);
+  return { width: c >= s ? (W2 - h * s) / c : (H2 - h * c) / s, ink: null };
+}
+function textExtent(project2, layer2, frame) {
   const doc = "k" in layer2.doc ? layer2.doc.k : sampleTextDoc(layer2.doc, frame);
   const place2 = layer2.place;
   if (doc.box) {
@@ -18525,9 +18571,20 @@ function textExtent(layer2, frame) {
   const descent = doc.size * 0.25;
   const leading = doc.leading > 0 ? doc.leading : doc.size * 1.2;
   const height = place2?.predicted.contentHeight ?? ascent + descent + (lineCount - 1) * leading;
-  const left = doc.justification === 2 || doc.justification === 5 ? -width / 2 : doc.justification === 1 || doc.justification === 4 ? -width : 0;
-  const top = -ascent;
-  return { min: [left, top], max: [left + width, top + height] };
+  const pin = doc.justification === 2 || doc.justification === 5 ? 0.5 : doc.justification === 1 || doc.justification === 4 ? 1 : 0;
+  const leftOf = (w2) => pin === 0 ? 0 : -w2 * pin;
+  const e = { min: [leftOf(width), -ascent], max: [leftOf(width) + width, height - ascent] };
+  const fig = figmaTextSpan(project2, layer2);
+  if (fig) {
+    const left = leftOf(fig.width);
+    e.min[0] = Math.min(e.min[0], left + Math.min(0, fig.ink?.x[0] ?? 0));
+    e.max[0] = Math.max(e.max[0], left + Math.max(fig.width, fig.ink?.x[1] ?? 0));
+    if (fig.ink) {
+      e.min[1] = Math.min(e.min[1], fig.ink.y[0]);
+      e.max[1] = Math.max(e.max[1], fig.ink.y[1]);
+    }
+  }
+  return e;
 }
 function sampleTextDoc(track, frame) {
   if ("k" in track) return track.k;
@@ -18561,7 +18618,7 @@ function layerExtent(doc, layer2, frame, fps) {
     case "shape":
       return itemsExtent(layer2.contents, identity(), 0, frame, fps);
     case "text":
-      return textExtent(layer2, frame);
+      return textExtent(doc, layer2, frame);
     case "footage": {
       const [w2, h] = footageSize(doc, layer2.footage);
       return { min: [0, 0], max: [w2, h] };
@@ -59900,7 +59957,7 @@ function textLayer(ctx, cc, node, o) {
   setTransform(layer2, { anchor, position: targetComp, scale: d.bake ? [Math.sign(d.scale[0]) * 100, Math.sign(d.scale[1]) * 100] : d.scale, rotation: d.rotation });
   const opacity = (node.opacity ?? 1) * (fill2 ? fill2.alpha : 1);
   layer2.opacity = { k: round6(opacity * 100) };
-  layer2.origin = origin(ctx, node);
+  layer2.origin = origin(ctx, node, node.size ? { size: { x: node.size.x, y: node.size.y } } : {});
   return layer2;
 }
 function figmaInkX(node) {
@@ -234024,6 +234081,7 @@ function readEvidence(dir, opts = {}) {
     listed.add(file);
     const full = import_node_path3.default.join(evidenceDir, file);
     let exists = (0, import_node_fs4.existsSync)(full);
+    let stale = false;
     if (f.written && !(exists && fresh(full))) {
       const step = 250;
       for (let waited = 0; !(exists && fresh(full)) && waited < (opts.frameWaitMs ?? FRAME_WAIT_MS); waited += step) {
@@ -234039,9 +234097,10 @@ function readEvidence(dir, opts = {}) {
         })
       );
       exists = false;
+      stale = true;
     }
     const manual = exists && !f.written;
-    frames2.push({ n: f.n, file, path: full, exists, written: !!f.written, manual });
+    frames2.push({ n: f.n, file, path: full, exists, written: !!f.written, manual, ...stale ? { stale } : {} });
     if (manual) items.push(item("info", "EVIDENCE_FRAMES_MANUAL", `${file} was saved by hand (saveFrameToPng did not write it); accepted by name`, { at: file }));
     if (!exists && !items.some((i2) => i2.code === "EVIDENCE_FRAME_STALE" && i2.at === file)) {
       items.push(
@@ -234073,7 +234132,7 @@ function readEvidence(dir, opts = {}) {
   res.frames = frames2;
   const present = frames2.filter((f) => f.exists);
   if (opts.compareFrames) {
-    const ctx = { bundleDir, evidenceDir, run: run2, expected, snapshot, ...snapFile ? { snapshotFile: snapFile } : {}, ...opts.preview === void 0 ? {} : { preview: opts.preview } };
+    const ctx = { bundleDir, evidenceDir, run: run2, expected, snapshot, staleFrames: frames2.filter((f) => f.stale).map((f) => f.n), ...snapFile ? { snapshotFile: snapFile } : {}, ...opts.preview === void 0 ? {} : { preview: opts.preview } };
     const out2 = opts.compareFrames(present, ctx);
     items.push(...out2.items);
     if (out2.results !== void 0 && opts.write !== false) (0, import_node_fs4.writeFileSync)(import_node_path3.default.join(evidenceDir, "compare-index.json"), `${JSON.stringify(out2.results, null, 1)}
@@ -239299,6 +239358,14 @@ function aeSubstituted(run2) {
   }
   return out2;
 }
+function sameFile(a, b) {
+  if (import_node_path33.default.normalize(a).toLowerCase() === import_node_path33.default.normalize(b).toLowerCase()) return true;
+  try {
+    return import_node_fs36.realpathSync.native(a) === import_node_fs36.realpathSync.native(b);
+  } catch {
+    return false;
+  }
+}
 function stalePredictions(doc, run2, stage) {
   const ids = /* @__PURE__ */ new Set();
   const items = [];
@@ -239309,7 +239376,7 @@ function stalePredictions(doc, run2, stage) {
       const raw = layer2.doc;
       const want = files.get((raw.k ?? raw.keys?.[0]?.v)?.font ?? "");
       const got = run2?.layers?.[`aeb:${layer2.id}`]?.font?.location;
-      if (!want || !got || import_node_path33.default.normalize(want).toLowerCase() === import_node_path33.default.normalize(got).toLowerCase()) continue;
+      if (!want || !got || sameFile(want, got)) continue;
       ids.add(layer2.id);
       items.push(item2("warn", "FONT_PREDICTION_STALE", stage, `layer ${layer2.id}: the import predicted its width with ${want}, After Effects drew ${got}, so the compare allows nothing for it; import again on the machine that runs After Effects`, { at: layer2.id, data: { predicted: want, drew: got } }));
     }
@@ -239428,7 +239495,8 @@ async function evidenceCompareHook(previewDir, stage, opts = {}) {
         const stale = stalePredictions(doc, hookCtx?.run, stage);
         items.push(...stale.items);
         if (!f) {
-          items.push(item2("error", "EVIDENCE_COMPARE_SKIPPED", stage, `the AE frames were not compared with the Figma export: no evidence frame ${want} (the run saved ${frames2.map((x) => x.n).join(", ") || "none"}); the gate did not run`));
+          const why = hookCtx?.staleFrames?.includes(want) ? `frame-${want}.png is older than this run, so it is not this run's evidence (EVIDENCE_FRAME_STALE)` : `no evidence frame ${want} (the run saved ${frames2.map((x) => x.n).join(", ") || "none"})`;
+          items.push(item2("error", "EVIDENCE_COMPARE_SKIPPED", stage, `the AE frames were not compared with the Figma export: ${why}; the gate did not run`));
         } else {
           try {
             const outDir = import_node_path33.default.join(import_node_path33.default.dirname(f.path), "verify-figma");
@@ -240321,7 +240389,7 @@ async function runImportLottie(ctx) {
     for (const a of doc.assets) if (a.path === rel) a.path = target2;
   }
   for (const a of doc.assets) {
-    if (import_node_path39.default.isAbsolute(a.path) && a.path.startsWith(assetDir)) continue;
+    if (import_node_path39.default.isAbsolute(a.path) && a.path.startsWith(assetDir + import_node_path39.default.sep)) continue;
     if (embedded.has(a.path) || /^[a-z][a-z0-9+.-]*:/i.test(a.path)) continue;
     const bytes = readFile(a.path);
     if (bytes) {

@@ -540,6 +540,22 @@
                 }
               ]
             },
+            "size": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            },
             "clipsContent": {
               "type": "boolean"
             },

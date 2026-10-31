@@ -5,7 +5,7 @@
 // checks that the runtime warns and `evidence ingest` reports TEXT_REFLOW_RISK as an error (10.13).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { buildAe } from '../../src/build/index.ts';
@@ -173,11 +173,14 @@ test('against Figma a face AE substituted is judged like any other text: no mask
   const run = JSON.parse(JSON.stringify(r.run)) as typeof r.run;
   run.layers['aeb:fig:9:7']!.font = { name: 'Inter-Regular', status: 'substitute', isSubstitute: true, candidates: ['Inter-Regular'], chosen: 'Times New Roman' };
   writeFileSync(path.join(ev, 'run.json'), JSON.stringify(run));
-  // the export's own pixels pass that text; the export with the text of 9:7 moved 3 px right does not
-  copyFileSync(figma, path.join(ev, 'frame-59.png'));
+  // the export's own pixels pass that text; the export with the text of 9:7 moved 3 px right does not. The frame is written,
+  // not copied: fs.copyFileSync on Windows keeps the fixture's modified time, and a frame older than the run is stale
+  writeFileSync(path.join(ev, 'frame-59.png'), readFileSync(figma));
   const ingest = async (): Promise<{ pass: boolean; masked: unknown[]; text: { layers: { id: string; pass: boolean | null }[] } }> => {
-    await cli(['evidence', 'ingest', bundle, '--timeout', '0', '--preview', 'none', '--figma', figma, '--compare-frame', 'last'], dir);
-    return JSON.parse(readFileSync(path.join(ev, 'verify-figma', 'compare.json'), 'utf8'));
+    const out = await cli(['evidence', 'ingest', bundle, '--timeout', '0', '--preview', 'none', '--figma', figma, '--compare-frame', 'last'], dir);
+    const compare = path.join(ev, 'verify-figma', 'compare.json');
+    assert.ok(existsSync(compare), `evidence ingest wrote no compare.json (exit ${out.code}):\n${out.stdout}\n${out.stderr}`);
+    return JSON.parse(readFileSync(compare, 'utf8'));
   };
   const same = await ingest();
   assert.equal(same.pass, true);
@@ -190,4 +193,25 @@ test('against Figma a face AE substituted is judged like any other text: no mask
   assert.deepEqual(res.masked, [], 'nothing is masked for its font');
   assert.equal(res.text.layers.find((t) => t.id === 'fig:9:7')?.pass, false);
   assert.equal(res.pass, false);
+});
+
+test('a frame older than the run is not compared with Figma, and the failed gate says that is why', async () => {
+  const { dir, bundle } = await importBuild('motion');
+  const r = runBundle(bundle, { appVersion: APP, outDir: bundle });
+  const ev = path.join(bundle, 'EVIDENCE');
+  mkdirSync(ev, { recursive: true });
+  const figma = path.join(REPO, 'test', 'fixtures', 'figma', 'screens', 'motion@1x.png');
+  writeFileSync(path.join(ev, 'run.json'), JSON.stringify(r.run));
+  // what fs.copyFileSync leaves on Windows: the source's bytes under the source's time
+  writeFileSync(path.join(ev, 'frame-59.png'), readFileSync(figma));
+  const old = new Date(Math.min(statSync(figma).mtimeMs, Date.now() - 60_000));
+  utimesSync(path.join(ev, 'frame-59.png'), old, old);
+  const out = await cli(['evidence', 'ingest', bundle, '--timeout', '0', '--preview', 'none', '--figma', figma, '--compare-frame', 'last', '--json'], dir);
+  const items = JSON.parse(out.stdout) as { code: string; level: string; message: string }[];
+  assert.equal(out.code, 1);
+  assert.equal(items.find((i) => i.code === 'EVIDENCE_FRAME_STALE')?.level, 'warn');
+  const skipped = items.find((i) => i.code === 'EVIDENCE_COMPARE_SKIPPED');
+  assert.equal(skipped?.level, 'error');
+  assert.match(skipped?.message ?? '', /frame-59\.png is older than this run/);
+  assert.equal(existsSync(path.join(ev, 'verify-figma', 'compare.json')), false);
 });

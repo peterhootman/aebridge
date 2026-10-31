@@ -525,7 +525,7 @@ export function textLayer(ctx: ImportCtx, cc: CompCtx, node: FNode, o: TextOpts)
   setTransform(layer, { anchor, position: targetComp, scale: d.bake ? [Math.sign(d.scale[0]) * 100, Math.sign(d.scale[1]) * 100] : d.scale, rotation: d.rotation });
   const opacity = (node.opacity ?? 1) * (fill ? fill.alpha : 1);
   layer.opacity = { k: round6(opacity * 100) };
-  layer.origin = origin(ctx, node);
+  layer.origin = origin(ctx, node, node.size ? { size: { x: node.size.x, y: node.size.y } } : {});
   return layer;
 }
 

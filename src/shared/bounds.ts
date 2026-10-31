@@ -1,6 +1,6 @@
 // Layer bounds and the parent-chain conversion every stage shares (section 4, shared row):
-// shape = path extent plus half the stroke width per stroke paint; text = the box, or the predicted
-// ink for point text, with the pivot at the baseline; footage = the source's pixel grid [0, 0, w, h] (the layer
+// shape = path extent plus half the stroke width per stroke paint; text = the box, or for point text the union of
+// the predicted ink and the Figma node's measured box and ink, with the pivot at the baseline; footage = the source's pixel grid [0, 0, w, h] (the layer
 // transform already carries crop.placement and the export scale, the convention src/figma, src/svg, src/plan, the
 // projection and runtime/70-footage share, so the placement is not applied a second time);
 // precomp = the nested comp's size; `effects: true` adds shadow distance plus softness and blur
@@ -251,7 +251,49 @@ function itemsExtent(items: ShapeItem[], m: Mat2x3, inheritedHalf: number, frame
   return e;
 }
 
-function textExtent(layer: TextLayer, frame: number): Extent {
+/**
+ * The measured span of a Figma text node in its own frame, comp px, or null when the layer carries no Figma box: `width` is
+ * the node's, `ink` the x and y extents relative to its top left corner, and null when the node is turned. Point text is what
+ * a WIDTH_AND_HEIGHT node becomes, and such a node hugs its text, so the width is the string's real width, side bearings
+ * included. absoluteBoundingBox is axis-aligned in page space and the turn can sit on any ancestor (a rotated frame becomes a
+ * precomp layer of another comp), so origin.figma.size tells a turned node (its box differs from its own size) and gives the
+ * width. A snapshot from before that field reads the box back instead: W = w cos t + h sin t and H = w sin t + h cos t, with
+ * h the laid-out height, leave W sin t - H cos t + h cos 2t = 0 to solve for t; the laid-out height is the node's only when
+ * no leadingTrim shrinks it, so a trimmed node reads as turned there. The axis-aligned absoluteRenderBounds of a turned node
+ * is not used: it cannot be turned back without the ink's own shape.
+ */
+function figmaTextSpan(doc: AeirProject, layer: TextLayer): { width: number; ink: { x: [number, number]; y: [number, number] } | null } | null {
+  const fig = layer.origin?.figma;
+  const bb = fig?.absoluteBoundingBox;
+  const ps = doc.meta.pixelScale;
+  const predicted = layer.place?.predicted;
+  if (!bb || !(bb.width > 0) || !(bb.height > 0) || !(ps > 0) || !predicted) return null;
+  const W = bb.width * ps;
+  const H = bb.height * ps;
+  const h = predicted.contentHeight;
+  const size = fig?.size;
+  const turned = size ? Math.abs(bb.width - size.x) >= 0.01 || Math.abs(bb.height - size.y) >= 0.01 : Math.abs(H - h) >= 0.01;
+  if (!turned) {
+    const rb = fig?.absoluteRenderBounds;
+    if (!rb || !(rb.width > 0) || !(rb.height > 0)) return { width: W, ink: null };
+    const left = (rb.x - bb.x) * ps;
+    const top = (rb.y - bb.y) * ps - predicted.firstBaselineFromTop;
+    return { width: W, ink: { x: [left, left + rb.width * ps], y: [top, top + rb.height * ps] } };
+  }
+  if (size) return { width: size.x * ps, ink: null };
+  let lo = W >= H ? 0 : Math.PI / 4;
+  let hi = lo + Math.PI / 4;
+  for (let i = 0; i < 48; i += 1) {
+    const t = (lo + hi) / 2;
+    if (W * Math.sin(t) - H * Math.cos(t) + h * Math.cos(2 * t) < 0) lo = t;
+    else hi = t;
+  }
+  const c = Math.cos(lo);
+  const s = Math.sin(lo);
+  return { width: c >= s ? (W - h * s) / c : (H - h * c) / s, ink: null };
+}
+
+function textExtent(project: AeirProject, layer: TextLayer, frame: number): Extent {
   const doc = 'k' in layer.doc ? layer.doc.k : (sampleTextDoc(layer.doc, frame));
   const place = layer.place;
   if (doc.box) {
@@ -260,9 +302,11 @@ function textExtent(layer: TextLayer, frame: number): Extent {
     const [w, h] = doc.box.size;
     return { min: [-w / 2, -h / 2], max: [w / 2, h / 2] };
   }
-  // Point text: the baseline runs through the origin at the justification point. Without resolved
-  // font metrics the ink is predicted from the document (0.55 em per character plus tracking); the
-  // fonts module refines this once metrics exist.
+  // Point text: the baseline runs through the origin at the justification point. The prediction from the document (0.55 em
+  // per character plus tracking, no font metrics) runs short of real ink by up to 9 px on the Phase 1 frames, and the compare
+  // cuts glyphs at the rect (12.7), so a layer from Figma gets the node's measured box and ink on top of it. The prediction
+  // stays the floor, so a string a motion script lengthened keeps the width it predicts, and all a layer without a Figma
+  // node has.
   const lines = doc.text.split(/\r|\u0003/);
   const lineCount = Math.max(1, place?.predicted.lineCount ?? lines.length);
   const longest = lines.reduce((n, l) => Math.max(n, l.length), 0);
@@ -272,9 +316,20 @@ function textExtent(layer: TextLayer, frame: number): Extent {
   const descent = doc.size * 0.25;
   const leading = doc.leading > 0 ? doc.leading : doc.size * 1.2;
   const height = place?.predicted.contentHeight ?? ascent + descent + (lineCount - 1) * leading;
-  const left = doc.justification === 2 || doc.justification === 5 ? -width / 2 : doc.justification === 1 || doc.justification === 4 ? -width : 0;
-  const top = -ascent;
-  return { min: [left, top], max: [left + width, top + height] };
+  const pin = doc.justification === 2 || doc.justification === 5 ? 0.5 : doc.justification === 1 || doc.justification === 4 ? 1 : 0;
+  const leftOf = (w: number): number => (pin === 0 ? 0 : -w * pin);
+  const e: Extent = { min: [leftOf(width), -ascent], max: [leftOf(width) + width, height - ascent] };
+  const fig = figmaTextSpan(project, layer);
+  if (fig) {
+    const left = leftOf(fig.width);
+    e.min[0] = Math.min(e.min[0], left + Math.min(0, fig.ink?.x[0] ?? 0));
+    e.max[0] = Math.max(e.max[0], left + Math.max(fig.width, fig.ink?.x[1] ?? 0));
+    if (fig.ink) {
+      e.min[1] = Math.min(e.min[1], fig.ink.y[0]);
+      e.max[1] = Math.max(e.max[1], fig.ink.y[1]);
+    }
+  }
+  return e;
 }
 
 function sampleTextDoc(track: Animated<TextDocument>, frame: number): TextDocument {
@@ -314,7 +369,7 @@ function layerExtent(doc: AeirProject, layer: Layer, frame: number, fps: number)
     case 'shape':
       return itemsExtent(layer.contents, identity(), 0, frame, fps);
     case 'text':
-      return textExtent(layer, frame);
+      return textExtent(doc, layer, frame);
     case 'footage': {
       // the footage layer's own space is the image's pixel grid; crop.placement (image px to node px) is already
       // folded into the layer transform, so applying it here would scale and offset a placed image twice

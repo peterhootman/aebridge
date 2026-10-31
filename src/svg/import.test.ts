@@ -500,7 +500,7 @@ test('hostile SVG: oversized, malformed, deep, non-SVG and use-bomb inputs fail 
   let bomb = '<defs><rect id="l0" width="1" height="1" fill="red"/>';
   for (let i = 1; i <= 6; i += 1) bomb += `<g id="l${i}">${Array.from({ length: 10 }, (_, j) => `<use href="#l${i - 1}" x="${j}"/>`).join('')}</g>`;
   bomb += '</defs><use href="#l6"/>';
-  const t0 = Date.now();
+  const cpu0 = process.cpuUsage();
   let outcome = '';
   try {
     const { doc } = importSvgDetailed(`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">${bomb}</svg>`, { fontIndex: EMPTY });
@@ -513,7 +513,9 @@ test('hostile SVG: oversized, malformed, deep, non-SVG and use-bomb inputs fail 
     outcome = 'refused';
   }
   assert.ok(outcome, 'the bomb either imports within the budgets or is refused');
-  assert.ok(Date.now() - t0 < 30_000, 'bounded time');
+  // CPU time, not wall time: the budget is the importer's, and a loaded machine stretched this 6 s test past 600 s of wall time
+  const cpu = process.cpuUsage(cpu0);
+  assert.ok((cpu.user + cpu.system) / 1e6 < 30, 'bounded CPU time');
   // above the refuse budget without --force the import refuses
   const many = Array.from({ length: 1100 }, (_, i) => `<rect x="${i % 100}" y="${Math.floor(i / 100)}" width="1" height="1" fill="red"/>`).join('');
   assert.equal(code(() => importSvgDetailed(`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="20">${many}</svg>`, { fontIndex: EMPTY })), 'SVG_TOO_COMPLEX');

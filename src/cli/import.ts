@@ -470,7 +470,7 @@ export async function runImportLottie(ctx: CommandContext): Promise<CommandResul
   // external images inside the Lottie's folder are copied into the IR's assets folder, so the build never reads outside
   // the IR's own tree; anything else stays a path the build refuses (ASSET_PATH_UNSAFE) and imports as a placeholder
   for (const a of doc.assets) {
-    if (path.isAbsolute(a.path) && a.path.startsWith(assetDir)) continue;
+    if (path.isAbsolute(a.path) && a.path.startsWith(assetDir + path.sep)) continue;
     if (embedded.has(a.path) || /^[a-z][a-z0-9+.-]*:/i.test(a.path)) continue;
     const bytes = readFile(a.path);
     if (bytes) {

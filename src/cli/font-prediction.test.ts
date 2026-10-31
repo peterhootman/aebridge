@@ -3,6 +3,9 @@
 // text keeps the strict D1 bbox gate.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import type { AeirProject } from '../ir/types.ts';
 import { fontPrediction, stalePredictions, withoutPrediction } from './render.ts';
 import type { Layer } from '../ir/types.ts';
@@ -40,4 +43,24 @@ test('a prediction is bound to the file it was made with: another file in run.js
   assert.deepEqual([...stale.ids], ['fig:9:7']);
   assert.equal(stale.items[0]?.code, 'FONT_PREDICTION_STALE');
   assert.equal(stale.items[0]?.level, 'warn');
+});
+
+test('another spelling of the same font file is not stale; two real files are', { skip: process.platform === 'win32' && 'links need a privilege on Windows' }, () => {
+  const dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'aeb-font-path-'));
+  try {
+    const file = path.join(dir, 'Inter-Regular.otf');
+    const other = path.join(dir, 'Inter-Medium.otf');
+    writeFileSync(file, 'a');
+    writeFileSync(other, 'b');
+    const link = path.join(dir, 'link');
+    symlinkSync(dir, link);
+    const layer = { ...textLayer({ fontWidthDeltaPx: 1.5 }), id: 'fig:1:1', doc: { k: { justification: 0, font: 'font:a' } } };
+    const doc = { fonts: [{ id: 'font:a', resolved: { file } }], comps: [{ layers: [layer] }] } as unknown as AeirProject;
+    const run = (location: string) => ({ layers: { 'aeb:fig:1:1': { font: { status: 'found', location } } } });
+    assert.deepEqual(stalePredictions(doc, run(path.join(link, 'Inter-Regular.otf')), 'evidence').items, []);
+    assert.equal(stalePredictions(doc, run(path.join(link, 'Inter-Medium.otf')), 'evidence').items[0]?.code, 'FONT_PREDICTION_STALE');
+    assert.equal(stalePredictions(doc, run(other), 'evidence').items[0]?.code, 'FONT_PREDICTION_STALE');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

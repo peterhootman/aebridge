@@ -367,6 +367,28 @@ test('a frame left by an earlier run of the bundle is stale, not this run\'s evi
   assert.deepEqual(res.frames.map((f) => [f.n, f.exists]), [[0, true], [15, false]]);
 });
 
+test('a frame copied with its source\'s time is stale on every platform: the time decides, whatever wrote the file', () => {
+  // Windows CopyFile keeps the source's modified time, POSIX copies stamp the copy, so fs.copyFileSync over a fixture yields a
+  // fresh file on macOS and Linux and an old one on Windows. The time is set by hand here so all three run this case.
+  const fx = makeBundle();
+  const source = new Date(Date.now() - 300_000);
+  utimesSync(path.join(fx.evidence, 'frame-15.png'), source, source);
+  let seen: { stale: number[]; frames: number[] } | null = null;
+  const res = readEvidence(fx.bundle, {
+    frameWaitMs: 0,
+    compareFrames: (frames, ctx) => {
+      seen = { stale: ctx.staleFrames, frames: frames.map((f) => f.n) };
+      return { items: [] };
+    },
+  });
+  assert.deepEqual(seen, { stale: [15], frames: [0] }, 'the hook is told which frame was refused and why it is not in its list');
+  assert.equal(res.frames.find((f) => f.n === 15)?.stale, true);
+  assert.equal(res.frames.find((f) => f.n === 0)?.stale, undefined);
+  // the same bytes written by this run count
+  writeFileSync(path.join(fx.evidence, 'frame-15.png'), readFileSync(path.join(fx.evidence, 'frame-15.png')));
+  assert.deepEqual(readEvidence(fx.bundle, { frameWaitMs: 0 }).frames.map((f) => [f.n, f.exists]), [[0, true], [15, true]]);
+});
+
 test('textReadbackItems: a line-count mismatch is an error, a first baseline more than 0.5 px off is a warn', async () => {
   const { textReadbackItems } = await import('./evidence.ts');
   const layer = (token: string, lineCount: number, box?: number[]) => ({
