@@ -26,11 +26,35 @@ before(() => {
 });
 after(() => built.cleanup());
 
+/**
+ * Every place two JSON values differ, by path. Numbers compare at 1e-12 relative, because Math.sin and ** can differ in the last
+ * bit between V8 versions and the committed file was written on one of them: byte equality failed on Node 22.12 alone.
+ */
+function jsonDiffs(a: unknown, b: unknown, at: string, out: string[]): string[] {
+  if (typeof a === 'number' && typeof b === 'number') {
+    if (Math.abs(a - b) > 1e-12 * Math.max(1, Math.abs(a), Math.abs(b))) out.push(`${at}: ${a} against ${b}`);
+  } else if (Array.isArray(a) && Array.isArray(b) && a.length === b.length) {
+    a.forEach((v, i) => jsonDiffs(v, b[i], `${at}/${i}`, out));
+  } else if (a !== null && b !== null && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) {
+    const left = a as Record<string, unknown>;
+    const right = b as Record<string, unknown>;
+    for (const key of new Set([...Object.keys(left), ...Object.keys(right)])) jsonDiffs(left[key], right[key], `${at}/${key}`, out);
+  } else if (a !== b) out.push(`${at}: ${JSON.stringify(a)} against ${JSON.stringify(b)}`);
+  return out;
+}
+
 test('the committed fixture is what the generator writes (apart from the calibration hash)', () => {
   const doc = buildEaseMatrix();
   const committed = fixture();
   committed.calibration.sha256 = doc.calibration.sha256;
-  assert.equal(JSON.stringify(committed), JSON.stringify(doc));
+  assert.deepEqual(jsonDiffs(committed, doc, '', []).slice(0, 20), []);
+});
+
+test('jsonDiffs ignores a last-bit difference and names anything larger', () => {
+  assert.deepEqual(jsonDiffs({ a: [0.30000000000000004] }, { a: [0.3] }, '', []), []);
+  assert.deepEqual(jsonDiffs({ a: [0.3001] }, { a: [0.3] }, '', []), ['/a/0: 0.3001 against 0.3']);
+  assert.deepEqual(jsonDiffs({ a: 1 }, { b: 1 }, '', []), ['/a: 1 against undefined', '/b: undefined against 1']);
+  assert.deepEqual(jsonDiffs({ a: [1] }, { a: [1, 2] }, '', []), ['/a: [1] against [1,2]']);
 });
 
 // The contract's table: columns linear, hold, Penner cubic, Back, Elastic and Bounce, custom cubic, ae, aeEasyEase, spring ease, .spring.
