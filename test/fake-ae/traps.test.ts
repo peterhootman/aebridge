@@ -236,9 +236,13 @@ test('spatial-negative-speed, spatial-tangent-arity, position-third-element: Pos
     ({ type: pos.propertyValueType === PropertyValueType.ThreeD_SPATIAL, len: pos.value.length, key: pos.keyValue(2), speed: pos.keyOutTemporalEase(1)[0].speed,
        lin: [lin, pos.keyOutTemporalEase(2)[0].speed], t2: t2, tan: [pos.keyInSpatialTangent(2), pos.keyOutSpatialTangent(2)],
        flags: [pos.keySpatialContinuous(1), pos.keySpatialAutoBezier(1)] })`);
-  assert.deepEqual(value, {
-    // a LINEAR side reads the segment's path length per second: 50 px/s straight, longer once the out tangent bends it
-    type: true, len: 3, key: [100, 0, 0], speed: 0, lin: [50, 52.3995154651834],
+  // a LINEAR side reads the segment's path length per second: 50 px/s straight, longer once the out tangent bends it. The fake sums
+  // that length with Math.hypot, which differs in the last bit between V8 versions, so it compares at 1e-12: exact failed on Node 22.12.
+  const { lin, ...rest } = value as { lin: [number, number] } & Record<string, unknown>;
+  assert.equal(lin[0], 50);
+  assert.ok(Math.abs(lin[1] - 52.3995154651834) < 1e-12, String(lin[1]));
+  assert.deepEqual(rest, {
+    type: true, len: 3, key: [100, 0, 0], speed: 0,
     t2: `ERR Error: ${AE}Unable to call “setSpatialTangentsAtKey” because of parameter 2. Value array does not have 3 elements.`,
     tan: [[10, 20, 0], [30, 40, 0]], flags: [true, false],
   });
