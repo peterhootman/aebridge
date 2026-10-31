@@ -409,7 +409,8 @@
     return 'set';
   });
 
-  // ---- Inner: a time-remapped precomp, the two default keys cleared first (6.5 step 1)
+  // ---- Inner: a time-remapped precomp, its two default keys replaced (6.5 step 1). Removing the last key switches remapping
+  // off (measured p16 e), so one stays until the new ones are in.
   var innerComp = proj.items.addComp('Inner comp', 160, 90, 1, D.comp.duration, fps);
   innerComp.parentFolder = folder;
   innerComp.layers.addSolid([1, 1, 1], 'fill', 160, 90, 1);
@@ -419,10 +420,9 @@
   inner.timeRemapEnabled = true;
   var tr = inner.property('ADBE Time Remapping');
   T['time-remap-two-keys'] = tr.numKeys;
-  while (tr.numKeys) {
-    tr.removeKey(tr.numKeys);
-  }
+  tr.removeKey(1);
   tr.setValuesAtTimes([0, 1], [0, 0.5]);
+  tr.removeKey(tr.numKeys);
 
   // ---- a scratch comp for the destructive preset traps (no aeb marker, so the exporter skips it)
   var scratch = proj.items.addComp('scratch', 120, 80, 1, 1, fps);

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { buildAndRun, REPO, type BuiltRun } from '../fake-ae/test-helpers.ts';
 import type { AeKeyData, ExportDoc, Keyframe, PropertyGroup, RawProperty, Snapshot } from '../../src/ir/types.ts';
-import { channelPrecision, checkEases, clampHandle, eq15 } from '../../src/motion/check.ts';
+import { channelPrecision, checkEases, clampHandle, derivedNoise, eq15, eqAeNumber, eqTangent } from '../../src/motion/check.ts';
 import { buildEaseMatrix } from './build-ease-matrix.ts';
 
 const CELLS = [
@@ -81,13 +81,15 @@ const FAILS: Mutation[] = [
   { name: 'ease list length', at: ['Scale ae', 'ADBE Scale'], mutate: (l) => void key(l, 0).ae.easeOut.pop(), field: 'easeOut.length', tier: 'exact' },
   { name: 'BEZIER speed in the 15th digit', at: ['Scale ae', 'ADBE Scale'], mutate: (l) => { key(l, 0).ae.easeOut[2]!.speed = 12.5000000000001; }, field: 'speedOut[2]', tier: 'bit' },
   { name: 'BEZIER influence in the 15th digit', at: ROTATE, mutate: (l) => { key(l, 1).ae.easeIn[0]!.influence += 1e-11; }, field: 'influenceIn[0]', tier: 'bit' },
+  { name: 'BEZIER influence one ulp off that AE\'s percent trip does not explain', at: ['Scale ae', 'ADBE Scale'], mutate: (l) => { const e = key(l, 0).ae.easeOut[2]!; e.influence = e.influence * (1 + 2 ** -51); }, field: 'influenceOut[2]', tier: 'bit' },
+  { name: 'a written side beside a roving key: roving on leaves it alone (p16 h)', at: ['Roving extra', 'ADBE Position'], mutate: (l) => { key(l, 0).ae.easeOut[0]!.influence = 19.637; }, field: 'influenceOut[0]', tier: 'bit' },
   { name: 'a LINEAR side past 1e-3 relative', at: ['1D Rotation linear', 'ADBE Rotate Z'], mutate: (l) => { key(l, 0).ae.easeOut[0]!.speed = 60 * 1.0011; }, field: 'speedOut[0]', tier: 'readback' },
   { name: 'a HOLD side influence', at: ['1D Opacity hold', 'ADBE Opacity'], mutate: (l) => { key(l, 0).ae.easeOut[0]!.influence = 40; }, field: 'influenceOut[0]', tier: 'readback' },
-  { name: 'tanOut', at: POSITION, mutate: (l) => { key(l, 0).ae.tanOut![1]! += 1e-11; }, field: 'tanOut[1]', tier: 'bit' },
-  { name: 'tanIn', at: POSITION, mutate: (l) => { key(l, 1).ae.tanIn![0]! += 1e-11; }, field: 'tanIn[0]', tier: 'bit' },
-  { name: 'temporalContinuous', at: ['Asymmetric flags extra', 'ADBE Position'], mutate: (l) => { key(l, 0).ae.temporalContinuous = false; }, field: 'temporalContinuous', tier: 'exact' },
+  { name: 'tanOut, one float32 step off', at: POSITION, mutate: (l) => { key(l, 0).ae.tanOut![1]! += 1e-5; }, field: 'tanOut[1]', tier: 'bit' },
+  { name: 'tanIn, one float32 step off', at: POSITION, mutate: (l) => { key(l, 1).ae.tanIn![0]! += 1e-5; }, field: 'tanIn[0]', tier: 'bit' },
+  { name: 'temporalContinuous', at: ['Asymmetric flags extra', 'ADBE Position'], mutate: (l) => { key(l, 1).ae.temporalContinuous = false; }, field: 'temporalContinuous', tier: 'exact' },
   { name: 'temporalAutoBezier', at: ['Smooth bake extra', 'ADBE Rotate Z'], mutate: (l) => { key(l, 3).ae.temporalAutoBezier = false; }, field: 'temporalAutoBezier', tier: 'exact' },
-  { name: 'spatialContinuous', at: ['Asymmetric flags extra', 'ADBE Position'], mutate: (l) => { key(l, 0).ae.spatialContinuous = false; }, field: 'spatialContinuous', tier: 'exact' },
+  { name: 'spatialContinuous', at: ['Asymmetric flags extra', 'ADBE Position'], mutate: (l) => { key(l, 1).ae.spatialContinuous = false; }, field: 'spatialContinuous', tier: 'exact' },
   { name: 'spatialAutoBezier', at: POSITION, mutate: (l) => { key(l, 0).ae.spatialAutoBezier = true; }, field: 'spatialAutoBezier', tier: 'exact' },
   { name: 'roving', at: ['Roving extra', 'ADBE Position'], mutate: (l) => { key(l, 1).ae.roving = false; }, field: 'roving', tier: 'exact' },
   { name: 'the side of a roving row that faces away from it', at: ['Roving extra', 'ADBE Position'], mutate: (l) => { key(l, 0).ae.easeIn[0]!.influence = 7; }, field: 'influenceIn[0]', tier: 'bit' },
@@ -112,7 +114,7 @@ const PASSES: Omit<Mutation, 'field' | 'tier'>[] = [
   { name: 'a color inside 1/255', at: ['COLOR Fill custom', 'ADBE Vector Fill Color'], mutate: (l) => { (key(l, 1).v as number[])[0]! += 0.5 / 255; } },
   { name: 'a LINEAR side reading 16.667 for 100/6', at: ['1D Rotation linear', 'ADBE Rotate Z'], mutate: (l) => { key(l, 0).ae.easeOut[0]!.influence = 16.667; } },
   { name: 'the eases of a roving key, which AE assigns', at: ['Roving extra', 'ADBE Position'], mutate: (l) => { key(l, 1).ae.easeOut[0]!.influence = 9; } },
-  { name: 'the sides facing a roving key, which AE rewrites (p04 roving_firstKey)', at: ['Roving extra', 'ADBE Position'], mutate: (l) => { key(l, 0).ae.easeOut[0]!.influence = 19.637; key(l, 2).ae.easeIn[0]!.influence = 7; } },
+  { name: 'a tangent as AE stores it, float32 (ruling L-2)', at: POSITION, mutate: (l) => { const t = key(l, 0).ae.tanOut!; t[1] = Math.fround(t[1]! + 1e-9); } },
 ];
 
 for (const m of PASSES) {
@@ -185,11 +187,64 @@ test('a missing leaf, a missing layer and a missing comp fail; a document with n
   assert.deepEqual([empty.tracks, empty.failures.length, empty.pass], [0, 0, false]);
 });
 
-test('float32 stored speeds fail the bit tier and nothing else: the decision P2-3 keeps open for p16 b', () => {
+test('a speed cut to float32 fails the bit tier and nothing else: AE keeps doubles, so the tier can hold to them (p17 b_stored, ruling L-1)', () => {
   const a = JSON.parse(JSON.stringify(built.run.export), (k, v: unknown) => (k === 'speed' && typeof v === 'number' ? Math.fround(v) : v)) as ExportDoc;
   const c = check(channelPrecision(a));
   assert.ok(c.failures.length > 0);
   assert.deepEqual([...new Set(c.failures.map((f) => f.tier))], ['bit']);
+});
+
+test('channelPrecision carries speeds and influences whole and cuts the rest, which is what the exporter sends (ruling L-1)', () => {
+  const doc = { speed: 8.333333333333334, influence: 100 / 6, v: 8.333333333333334 } as unknown as ExportDoc;
+  assert.deepEqual(channelPrecision(doc), { speed: 8.333333333333334, influence: 100 / 6, v: 8.33333333333333 });
+});
+
+test('eqAeNumber is equality of doubles plus the percent trip AE really makes: the numbers p16 b and p17 b_stored read', () => {
+  assert.ok(eqAeNumber(8.333333333333334, 8.333333333333334));
+  assert.ok(!eqAeNumber(8.333333333333332, 8.333333333333334), 'one ulp the trip does not explain fails');
+  assert.ok(eqAeNumber(1.7180339887498948, 1.718033988749895));
+  assert.ok(eqAeNumber(22.752475842498534, 22.75247584249853), 'x / 100 * 100 would not reach this one, x * 0.01 * 100 does');
+  assert.ok(eqAeNumber(3.1381142857142859, 3.1381142857142854));
+  assert.ok(eqAeNumber(12345.678901234567 * 0.01 * 100, 12345.678901234567));
+  // and every value p17 swept lands on what the probe counted: 19 of 120 influences move, 20 of 120 speeds
+  let influences = 0;
+  let speeds = 0;
+  for (let i = 1; i <= 120; i++) {
+    const s = i * i * 0.7131 + i / 7;
+    const f = 0.1 + (i * 1.6180339887498949) % 99.8;
+    if (f * 0.01 * 100 !== f) influences++;
+    if (s * 0.01 * 100 !== s) speeds++;
+  }
+  assert.deepEqual([influences, speeds], [19, 20]);
+});
+
+test('eqTangent compares what AE can hold, float32 (ruling L-2): the p17 reading passes, a real difference fails', () => {
+  assert.ok(eqTangent(0.3333333432674408, 1 / 3));
+  assert.ok(eqTangent(8.3333330154418945, 8.333333333333334));
+  assert.ok(eqTangent(Number((0.3333333432674408).toFixed(14)), 1 / 3), 'through the 15-digit channel');
+  assert.ok(!eqTangent(0.33333337306976318, 1 / 3), 'the next float32 up');
+});
+
+test('derivedNoise is one float32 ulp over the segment, in the units of the track (ruling L-4)', () => {
+  const key = (t: number, v: unknown): { t: number; v: unknown } => ({ t, v });
+  const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-12;
+  const ulp300 = 2 ** (8 - 23);
+  assert.ok(near(derivedNoise('oneD', [key(0, 300), key(1 / 30, 301)], 0), ulp300 * 30));
+  assert.ok(near(derivedNoise('spatial', [key(0, [300, 0, 0]), key(1 / 30, [301, 0, 0])], 0), ulp300 * 30 * Math.sqrt(3)));
+  assert.ok(near(derivedNoise('color', [key(0, [0.9, 0, 0, 1]), key(1, [0.1, 0, 0, 1])], 1), (2 ** -24 * 255 * 2) / 1 * 2));
+  assert.equal(derivedNoise('shape', [key(0, { v: [] }), key(1, { v: [] })], 0), 0, 'a SHAPE speed is 1 whatever the values');
+  assert.ok(derivedNoise('oneD', [key(0, 10), key(1, 20)], 0) < 2e-6, 'on a plain segment it is nothing next to the tolerance');
+});
+
+test('eq15 and channelPrecision hold what ExtendScript String(number) writes, the whole table p17 a_forms printed', () => {
+  const p17 = JSON.parse(readFileSync(path.join(REPO, 'probes', 'ae-26.5-macos', 'results', 'p17_precision.json'), 'utf8')) as { a_forms: { stringRule: [number, string, string, string][] } };
+  const cut = (n: number): number => (channelPrecision({ n } as unknown as ExportDoc) as unknown as { n: number }).n;
+  for (const [p, a, b, c] of p17.a_forms.stringRule) {
+    if (p > 14) continue; // from 1e15 up String prints integers in its own way, and nothing the bridge writes lands there
+    assert.equal(cut(1.2345678901234567 * 10 ** p), Number(a), `10^${p}`);
+    assert.equal(cut(-1.2345678901234567 * 10 ** p), Number(b), `-10^${p}`);
+    assert.equal(cut(9.876543210987654 * 10 ** p), Number(c), `9.87 x 10^${p}`);
+  }
 });
 
 test('eq15 and channelPrecision hold what ExtendScript String(number) writes: 15 significant digits and 14 decimals (probe p04 drift)', () => {

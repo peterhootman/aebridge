@@ -1,7 +1,9 @@
 // 80-keys: static values, keyframes in the measured call order, and the IR-to-AE value conversion.
 //
 // Section 6.5 (measured, probe p04), per property:
-//   1. clear first when keys may exist (update mode, time remapping): removeKey from the highest index;
+//   1. clear first when keys may exist (update mode): removeKey from the highest index. Time remapping cannot be cleared:
+//      removing its last key switches remapping off and hides the property (measured p16 e), so AEB.parkKey leaves one key
+//      past the new ones until they are in (info.keepOne);
 //   2. separated dimensions are switched on by the caller (45-layer) before any key;
 //   3. all keys at once with setValuesAtTimes(t / fps, values) (on a layer whose IR startTime or stretch is not the
 //      default, (t - startTime) x 100 / stretch / fps, written before 45-layer shifts the layer); Position gets a third element 0 (ADBE
@@ -11,11 +13,13 @@
 //      already and accept nothing else, so steps 4 to 7 are skipped for them;
 //   5. keys with a BEZIER side: setTemporalEaseAtKey(k, easeIn, easeOut) with the literal ae numbers (the
 //      call switches LINEAR and HOLD sides to BEZIER by itself), then setInterpolationTypeAtKey(k, in, out)
-//      only when the other side is HOLD (the call has no one-sided form, so the BEZIER side is named again; that
-//      this keeps its ease is likely, p16 c, and the readback fails the layer if it does not); ease array lengths
-//      follow the live propertyValueType (1 for OneD, the spatial types, COLOR and SHAPE; 2 for TwoD; 3 for
-//      ThreeD), padding with the first ease or trimming, with EASE_ARITY_ADJUSTED; the continuous and auto-Bezier
-//      flags the block names, auto-Bezier last, since AE derives the ease from then on (p04 flags_set_true);
+//      only when the other side is HOLD (the call has no one-sided form, so the BEZIER side is named again, and it keeps
+//      its ease on OneD, ThreeD, spatial and COLOR, measured p16 c; the HOLD side reads speed 0 while it is HOLD); ease array
+//      lengths follow the live propertyValueType (1 for OneD, the spatial types, COLOR and SHAPE; 2 for TwoD; 3 for
+//      ThreeD, TwoD and TwoD_SPATIAL measured p16 j), padding with the first ease or trimming, with EASE_ARITY_ADJUSTED; the
+//      continuous and auto-Bezier flags the block names. setTemporalContinuousAtKey(k, true) overwrites the out speed with
+//      the in speed and a second ease brings it back with the flag still true (measured p16 g, p17), which is why the ease
+//      goes on twice. Auto-Bezier goes last, since AE derives the ease from then on and reads the key continuous;
 //   6. LINEAR is never re-asserted: a LINEAR re-assert after an ease discards the ease (measured), so keys
 //      that are LINEAR on both sides stay exactly as setValuesAtTimes made them, and a key that is LINEAR on
 //      one side and BEZIER on the other stays BEZIER on both, with the linear side's ease (compileAe writes
@@ -26,10 +30,11 @@
 //      sub-frame keys), and on every key this run touched both interpolation types and, on each BEZIER side,
 //      every ease entry; a roving key must read keyRoving true, and its AE-assigned time goes to
 //      run.json.layers[token].rovingTimes[matchPath]. A count, time, type or influence mismatch fails the layer. A
-//      speed mismatch is EASE_SPEED_READBACK, a warning: step 8 of the spec judges influence, p16 d asks whether AE
-//      clamps a negative COLOR or Scale speed, and `aeb motion verify` compares every speed at the bit tier anyway.
-//      Not compared: the side of a key facing a roving key, which AE re-derives (p04 roving_firstKey: an out
-//      influence of 100 read 19.637 after the neighbour roved), and the eases of an auto-Bezier key.
+//      speed mismatch is EASE_SPEED_READBACK, a warning: step 8 of the spec judges influence, AE clamps a negative COLOR,
+//      SHAPE or spatial speed to 0 (measured p16 d, p17 j; TwoD and ThreeD keep it), which only a hand-written ae block can
+//      still ask for, and `aeb motion verify` compares every speed at the bit tier anyway. Not compared: the eases of a
+//      roving key and of an auto-Bezier key. The side facing a roving key is compared: roving on leaves the neighbours'
+//      eases alone, and the 19.637 p04 read came from turning roving off again, which the bridge never does (p16 h).
 // Dense baked tracks: all keys go in with one setValuesAtTimes (20,001 keys in about 500 ms, measured p04), and a key
 // that is LINEAR on both sides gets no per-key ease call and only its time read back.
 // Speeds are value units per second (COLOR 255 x RGBA norm, SHAPE 1 per segment), influence in [0.1, 100]
@@ -179,10 +184,13 @@ AEB.writeAnimated = function (ctx, getProp, anim, info) {
   } else {
     v = AEB.staticOf(anim);
     if (v !== undefined) {
-      if (info.clear) {
-        AEB.clearKeys(getProp());
+      if (info.keepOne) {
+        // one key is that value everywhere; a keyed property refuses setValue (measured p17 c_remap)
+        AEB.keepOneKey(getProp());
+        getProp().setValueAtKey(1, AEB.convertValue(ctx, info, pvtName, mn, v));
+      } else {
+        AEB.safeSet(ctx, getProp(), AEB.convertValue(ctx, info, pvtName, mn, v), info);
       }
-      AEB.safeSet(ctx, getProp(), AEB.convertValue(ctx, info, pvtName, mn, v), info);
     }
   }
   if (anim && typeof anim === 'object' && typeof anim.expression === 'string' && anim.expression.length) {
@@ -200,8 +208,49 @@ AEB.clearKeys = function (p) {
   }
 };
 
+AEB.keepOneKey = function (p) {
+  while (p.numKeys > 1) {
+    p.removeKey(p.numKeys);
+  }
+};
+
+// Leaves p with a single key that no new key can land on, so the old keys and their eases are gone and the property stays
+// switched on. Measured p17 c_remap: a key past the layer's end is accepted, removing the first of two leaves the other,
+// and the new keys go in beside it. writeKeys removes it again once they are in.
+AEB.parkKey = function (p, times) {
+  var free, i;
+  AEB.keepOneKey(p);
+  free = p.keyTime(1) + 1;
+  for (i = 0; i < times.length; i++) {
+    if (times[i] >= free) {
+      free = times[i] + 1;
+    }
+  }
+  p.setValueAtTime(free, p.keyValue(1));
+  p.removeKey(1);
+};
+
+// A speed or an influence out of a chunk. Number(x) and parseFloat(x) are not the identity on a number in ExtendScript: a double whose
+// 15-digit form is whole snaps to that whole number, so Number(31.999999999999996) is 32 (p25, 396 of 396 rows; every other operation
+// leaves it alone). Those two fields are compared as doubles (ruling L-1), so a number stays as it came. The build writes a value the
+// literal parser could misread as the pair [m, k], meaning m / 2^k (src/build/escape.ts, ruling L-9): each halving is exact.
+AEB.dataNumber = function (x) {
+  var v, k;
+  if (typeof x === 'number') {
+    return x;
+  }
+  if (AEB.isArray(x)) {
+    v = x[0];
+    for (k = x[1]; k > 0; k--) {
+      v /= 2;
+    }
+    return v;
+  }
+  return Number(x);
+};
+
 AEB.clampInfluence = function (x) {
-  x = Number(x);
+  x = AEB.dataNumber(x);
   if (!(x >= 0.1)) {
     return 0.1;
   }
@@ -210,7 +259,7 @@ AEB.clampInfluence = function (x) {
 
 // The KeyframeEase list for one side, at the live arity. Records the adjustment once per property.
 AEB.easeList = function (ctx, list, arity, info, state) {
-  var src = (list && list.length) ? list : [{ speed: 0, influence: 16.667 }], out = [], i, e, inf;
+  var src = (list && list.length) ? list : [{ speed: 0, influence: 16.667 }], out = [], i, e, inf, given;
   if (src.length !== arity && !state.arityLogged) {
     state.arityLogged = true;
     ctx.run.easeArityAdjusted.push({ token: info.token, matchPath: AEB.matchPath(info.path || []), from: src.length, to: arity });
@@ -218,12 +267,13 @@ AEB.easeList = function (ctx, list, arity, info, state) {
   }
   for (i = 0; i < arity; i++) {
     e = src[i < src.length ? i : 0];
-    inf = AEB.clampInfluence(e.influence);
-    if (inf !== Number(e.influence) && !state.influenceLogged) {
+    given = AEB.dataNumber(e.influence);
+    inf = AEB.clampInfluence(given);
+    if (inf !== given && !state.influenceLogged) {
       state.influenceLogged = true;
-      AEB.warn(ctx, 'layer', 'IR_INFLUENCE_RANGE', info.layer, AEB.matchPath(info.path || []) + ': influence ' + e.influence + ' clamped to ' + inf);
+      AEB.warn(ctx, 'layer', 'IR_INFLUENCE_RANGE', info.layer, AEB.matchPath(info.path || []) + ': influence ' + given + ' clamped to ' + inf);
     }
-    out.push(new KeyframeEase((Number(e.speed) || 0) * (typeof info.scale === 'number' ? info.scale : 1), inf));
+    out.push(new KeyframeEase((AEB.dataNumber(e.speed) || 0) * (typeof info.scale === 'number' ? info.scale : 1), inf));
   }
   return out;
 };
@@ -239,14 +289,19 @@ AEB.writeKeys = function (ctx, getProp, keys, info, pvtName, mn) {
   var n = keys.length, p, i, k, ae, times = [], values = [], hasBez, hasHold;
   var arity = AEB.easeArity(pvtName), dims = AEB.spatialDims(pvtName), state = {}, setIn = [], setOut = [];
   p = getProp();
-  if (info.clear || ctx.mode === 'update') {
-    AEB.clearKeys(p);
-  }
   for (i = 0; i < n; i++) {
     times.push(AEB.keySeconds(keys[i].t, info));
     values.push(AEB.convertValue(ctx, info, pvtName, mn, keys[i].v));
   }
+  if (info.keepOne) {
+    AEB.parkKey(p, times);
+  } else if (ctx.mode === 'update') {
+    AEB.clearKeys(p);
+  }
   p.setValuesAtTimes(times, values);
+  if (info.keepOne) {
+    p.removeKey(p.numKeys);
+  }
   AEB.readbackCount(p, n, info);
   if (pvtName === 'TEXT_DOCUMENT') {
     AEB.readbackKeys(ctx, getProp, keys, info, null, null);
@@ -401,10 +456,10 @@ AEB.readbackKeys = function (ctx, getProp, keys, info, setIn, setOut) {
       }
       continue;
     }
-    if (AEB.interpRead(ae, 'in') === 'BEZIER' && !AEB.isRoving(keys, i - 1, spatial)) {
+    if (AEB.interpRead(ae, 'in') === 'BEZIER') {
       AEB.readbackEase(ctx, p.keyInTemporalEase(k), setIn[i], 'in', k, info, state);
     }
-    if (AEB.interpRead(ae, 'out') === 'BEZIER' && !AEB.isRoving(keys, i + 1, spatial)) {
+    if (AEB.interpRead(ae, 'out') === 'BEZIER') {
       AEB.readbackEase(ctx, p.keyOutTemporalEase(k), setOut[i], 'out', k, info, state);
     }
   }

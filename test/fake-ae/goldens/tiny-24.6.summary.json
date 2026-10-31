@@ -29,7 +29,7 @@
   "ease-linear-to-bezier": true,
   "ease-arity": "ERR Error: After Effects error: Unable to call “setTemporalEaseAtKey” because of parameter 2. Value array does not have 1 elements.",
   "influence-range": "ERR Error: After Effects error: Unable to call “Constructor” because of parameter 2. Value 0 out of range 0.1 to 100.",
-  "setvalue-keyed": "ERR Error: After Effects error: Unable to call “setValue” because the property has keyframes. Use setValueAtTime or setValueAtKey.",
+  "setvalue-keyed": "ERR Error: After Effects error: Can not call setValue() on a property with keyframes. Use setValueAtTime() or setValueAtKey() instead.",
   "key-readback": [
    0,
    15,
@@ -194,7 +194,7 @@
    "substitutedFonts": 1,
    "presets": 1,
    "presetFailures": 0,
-   "ms": 115.5
+   "ms": 115.3
   },
   "presets": [
    {

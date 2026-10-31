@@ -7,7 +7,7 @@ import { ApiObject } from '../api.ts';
 import type { FakeAe } from '../host.ts';
 import { AeError, aeError, LQ, paramError, RQ } from '../types.ts';
 import { enumName, interpName, interpValue, MaskFeatherFalloff, MaskMode, MaskMotionBlur, PropertyType, pvtValue, type Interp, type Pvt } from './enums.ts';
-import { cloneKey, cloneValue, freezeRovingKey, newKey, reportedEase, retimeRovingRun, valueAtTime, type Key, type ValueKind } from './keys.ts';
+import { cloneKey, cloneValue, freezeRovingKey, newKey, percentTrip, reportedEase, retimeRovingRun, valueAtTime, type Key, type ValueKind } from './keys.ts';
 import { cloneTextState, defaultTextState, normalizeBreaks, TextDocumentApi, type TextState } from './text.ts';
 import { KeyframeEaseApi, MarkerValueApi, ShapeApi, type Ease } from './values.ts';
 
@@ -42,11 +42,30 @@ const ADD_RULES: Record<string, (r: MatchRow) => boolean> = {
   'ADBE Effect Parade': (r) => r.container === 'effect',
   'ADBE Text Animators': (r) => r.mn === 'ADBE Text Animator',
   'ADBE Text Selectors': (r) => r.container === 'selectors',
-  // 25 of 26 animator properties are addable; Tracking Type comes with Tracking Amount (measured p06)
+  // all 103 exist from the start (ANIMATOR_PROPS); addProperty un-hides one. Tracking Type comes with Tracking Amount (measured p06)
   'ADBE Text Animator Properties': (r) => r.container === 'animatorProp' && r.mn !== 'ADBE Text Tracking Type',
   // the seven Dashes children always exist but stay hidden until addProperty names them (measured p12)
   'ADBE Vector Stroke Dashes': (r) => r.container === 'dashes',
 };
+// ADBE Text Animator Properties lists these from the moment the animator exists, in this order, a named group (measured p16 f
+// props_order). The table holds 25 of them; the rest are stubs nothing writes, and the exporter leaves them out.
+const ANIMATOR_PROPS = [
+  'ADBE Text Anchor Point 3D', 'ADBE Text Position 3D', 'ADBE Text Scale 3D', 'ADBE Text Skew', 'ADBE Text Skew Axis', 'ADBE Text Rotation X',
+  'ADBE Text Rotation Y', 'ADBE Text Rotation', 'ADBE Text Opacity', 'ADBE Text Fill Opacity', 'ADBE Text Stroke Opacity', 'ADBE Text Fill Color',
+  'ADBE Text Stroke Color', 'ADBE Text Fill Hue', 'ADBE Text Stroke Hue', 'ADBE Text Fill Saturation', 'ADBE Text Stroke Saturation',
+  'ADBE Text Fill Brightness', 'ADBE Text Stroke Brightness',
+  ...['Front', 'Bevel', 'Side', 'Back'].flatMap((part) => [
+    'RGB', 'Hue', 'Sat', 'Bright', 'Opacity', 'Ambient', 'Diffuse', 'Specular', 'Shininess', 'Metal', 'Reflection', 'Gloss', 'Fresnel', 'Xparency', 'XparRoll', 'IOR',
+  ].map((x) => `ADBE 3DText ${part} ${x}`)),
+  'ADBE 3DText Bevel Depth', 'ADBE 3DText Extrude Depth', 'ADBE Text Stroke Width', 'ADBE Text Line Anchor', 'ADBE Text Track Type', 'ADBE Text Tracking Amount',
+  'ADBE Text Character Change Type', 'ADBE Text Character Range', 'ADBE Text Character Replace', 'ADBE Text Character Offset', 'ADBE Text Line Spacing',
+  'ADBE Text Blur', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `ADBE Text VF Axis ${n}`),
+];
+
+function animatorStub(mn: string): MatchRow {
+  return { ...(ROWS.get('ADBE Text Skew') as MatchRow), mn, name: mn, range: null, ir: null, default: mn === 'ADBE Text Track Type' ? 1 : 0 };
+}
+
 // Effects AE accepts that the table does not model (measured canAddProperty true, p06).
 const EXTRA_EFFECTS = new Set(['ADBE Set Matte2']);
 
@@ -86,7 +105,9 @@ export interface Owner {
    * on a layer with a non-zero startTime (or a stretch) is unmeasured (3.1, probe P12), so the bridge writes keys only
    * while startTime is 0 and stretch 100 and shifts the layer afterwards; layers implement this, comps do not.
    */
-  _keyTimeUnverified?(): string | null;
+  /** The last key of ADBE Time Remapping went: AE switches remapping off (measured p16 e). */
+  _remapCleared?(): void;
+  _timeRemapOn?(): boolean;
   /** The comp's duration in seconds, on owners that live in a comp. */
   _compDuration?(): number;
 }
@@ -396,8 +417,14 @@ export function buildGroup(owner: Owner, mn: string, parent: GroupNode | null, n
     g.enabled = false; // all ten styles exist disabled on every layer (measured p07)
   }
   if (mn === 'ADBE Blend Options Group' || mn === 'ADBE Layer Styles') g.enabled = false;
-  const startsEmpty = ADD_RULES[mn] !== undefined && mn !== 'ADBE Vector Stroke Dashes';
-  if (!startsEmpty) {
+  const startsEmpty = ADD_RULES[mn] !== undefined && mn !== 'ADBE Vector Stroke Dashes' && mn !== 'ADBE Text Animator Properties';
+  if (mn === 'ADBE Text Animator Properties') {
+    for (const child of ANIMATOR_PROPS) {
+      const node = buildProp(owner, ROWS.get(child) ?? animatorStub(child), g);
+      node.hidden = true;
+      g.children.push(node);
+    }
+  } else if (!startsEmpty) {
     for (const r of childRows(owner._host, mn)) {
       if (r.mn === 'ADBE Effect Built In Params' && !(row?.container === 'effect' || EXTRA_EFFECTS.has(mn))) continue;
       g.children.push(r.kind === 'group' ? buildGroup(owner, r.mn, g) : buildProp(owner, r, g));
@@ -637,10 +664,10 @@ export function addPropertyTo(host: FakeAe, g: GroupNode, name: string): TreeNod
     invalidateUnder(host, g);
     return e;
   }
-  if (g.mn === 'ADBE Vector Stroke Dashes') {
-    // the count stays 7; addProperty un-hides the named child and returns it (measured p12)
-    // and, because nothing is inserted, the references it returned before stay valid (p12: Dash 1 and Gap 1
-    // were set through their returned objects after Offset was added)
+  if (g.mn === 'ADBE Vector Stroke Dashes' || g.mn === 'ADBE Text Animator Properties') {
+    // the count stays 7 (Dashes, measured p12) or 103 (Animator Properties, measured p16 f, p17): addProperty un-hides the
+    // named child and returns it, twice without complaint, and because nothing is inserted the references it returned
+    // before stay valid (p12: Dash 1 and Gap 1 set after Offset was added; p16 f: a held Tracking Amount)
     const child = g.prop(r.mn) as PropNode;
     child.hidden = false;
     return child;
@@ -648,24 +675,17 @@ export function addPropertyTo(host: FakeAe, g: GroupNode, name: string): TreeNod
   let node: TreeNode;
   if (r.kind === 'group') node = buildGroup(g.owner, r.mn, g, nextInstanceName(g, r.mn, r));
   else node = buildProp(g.owner, r, g);
-  if (g.mn === 'ADBE Text Animator Properties') {
-    // canonical order, Tracking Type before Tracking Amount (measured p06)
-    if (g.find(r.mn)) throw paramError('addProperty', 1, `${LQ}${name}${RQ} is already present.`);
-    const order = childRows(host, g.mn).map((x) => x.mn);
-    const extra: TreeNode[] = [node];
-    if (r.mn === 'ADBE Text Tracking Amount' && !g.find('ADBE Text Tracking Type')) {
-      const tt = ROWS.get('ADBE Text Tracking Type');
-      if (tt) extra.unshift(buildProp(g.owner, tt, g));
-    }
-    for (const x of extra) {
-      const at = order.indexOf(x.mn);
-      let i = g.children.findIndex((c) => order.indexOf(c.mn) > at);
-      if (i < 0) i = g.children.length;
-      g.children.splice(i, 0, x);
-    }
-  } else g.children.push(node);
+  g.children.push(node);
   invalidateUnder(host, g);
   return node;
+}
+
+/** ADBE Text Range Units hides the triple it does not name (measured p16 f, p17 e_props). */
+function hiddenTriple(p: PropNode): boolean {
+  const triple = /^ADBE Text (Percent|Index) (Start|End|Offset)$/.exec(p.mn);
+  if (!triple) return false;
+  const units = p.parent?.group('ADBE Text Range Advanced')?.prop('ADBE Text Range Units');
+  return triple[1] !== (units && Number(units.value) === 2 ? 'Index' : 'Percent');
 }
 
 export class PropertyGroupApi extends PropertyBaseApi {
@@ -752,6 +772,9 @@ export class MaskPropertyGroupApi extends PropertyGroupApi {
 
 const NOT_SPATIAL = 'This property does not have a spatial PropertyValueType (ThreeD_SPATIAL or TwoD_SPATIAL).';
 const HIDDEN = `Can not ${LQ}set value${RQ} with this property, because the property or a parent property is hidden.`;
+// Speeds AE keeps as fractions of 100 (measured p17 b_stored on Scale, p16 b on Opacity; Rotation, Position, Rect Size, Path and
+// Fill Color store the number as given). Other percent properties were not run.
+const PERCENT_SPEED = new Set(['ADBE Scale', 'ADBE Opacity']);
 
 export class PropertyApi extends PropertyBaseApi {
   get _p(): PropNode {
@@ -813,7 +836,9 @@ export class PropertyApi extends PropertyBaseApi {
     return out;
   }
   get canSetExpression(): boolean {
-    return this._p.pvt !== 'NO_VALUE';
+    // false on what is hidden: an animator property nobody added, the selector triple Units does not name, and Tracking Type,
+    // which comes with Tracking Amount and stays false (measured p17 e_props)
+    return this._p.pvt !== 'NO_VALUE' && !this._p.hidden && !hiddenTriple(this._p);
   }
   get expression(): string {
     if (this._p.pvt === 'NO_VALUE') throw aeError('Can not set expression or expressionEnabled on this property.', 'grad-colors-no-value');
@@ -899,7 +924,7 @@ export class PropertyApi extends PropertyBaseApi {
     const p = this._p;
     this._checkWritable('setValue');
     if (p.keys.length > 0) {
-      throw aeError(`Unable to call ${LQ}setValue${RQ} because the property has keyframes. Use setValueAtTime or setValueAtKey.`, 'setvalue-keyed');
+      throw aeError('Can not call setValue() on a property with keyframes. Use setValueAtTime() or setValueAtKey() instead.', 'setvalue-keyed');
     }
     if (p.pvt === 'TEXT_DOCUMENT') {
       p.value = this._host._textIn(p, v, p.value as TextState);
@@ -910,10 +935,6 @@ export class PropertyApi extends PropertyBaseApi {
   setValueAtTime(t: unknown, v: unknown): void {
     this.setValuesAtTimes([t], [v]);
   }
-  private _checkKeyTime(member: string): void {
-    const why = this._p.owner._keyTimeUnverified?.() ?? null;
-    if (why) this._host._violation('KEY_TIME_UNVERIFIED', `${member} on ${this._p.mn} while ${why}: whether AE reads the time as layer or composition time is unmeasured (3.1, P12); write keys at startTime 0 and stretch 100, then shift the layer`, this._path());
-  }
   setValuesAtTimes(times: unknown, values: unknown): void {
     const p = this._p;
     this._checkWritable('setValuesAtTimes');
@@ -922,7 +943,6 @@ export class PropertyApi extends PropertyBaseApi {
     if (!Array.isArray(values)) throw paramError('setValuesAtTimes', 2, 'Value is not an array.');
     if (times.length !== values.length) throw paramError('setValuesAtTimes', 2, 'Array is not of the correct length.');
     const hold = p.pvt === 'TEXT_DOCUMENT' || p.pvt === 'MARKER';
-    this._checkKeyTime('setValuesAtTimes');
     if (p.ancestor('ADBE Text Animator')) this._host._trap('animator-keys-unmeasured', this._path(), `${times.length} key(s) on ${p.mn}`);
     const end = p.owner._compDuration?.();
     for (let i = 0; i < times.length; i++) {
@@ -949,7 +969,6 @@ export class PropertyApi extends PropertyBaseApi {
   addKey(t: unknown): number {
     const p = this._p;
     if (!p.keyable() && p.pvt !== 'MARKER') throw aeError(`Can not create keyframes on ${p.mn}; it can not vary over time.`);
-    this._checkKeyTime('addKey');
     const time = this._host._keyTime(Number(t));
     const v = p.pvt === 'NO_VALUE' ? undefined : p.keys.length > 0 ? cloneValue(p.pvt === 'TEXT_DOCUMENT' ? holdText(p, time) : valueAtTime(p.kind, p.keys, time, p.arity)) : cloneValue(p.value);
     return upsertKey(p, time, v, p.pvt === 'TEXT_DOCUMENT') + 1;
@@ -957,6 +976,10 @@ export class PropertyApi extends PropertyBaseApi {
   removeKey(k: unknown): void {
     this._key('removeKey', k);
     this._p.keys.splice(Number(k) - 1, 1);
+    if (this._p.keys.length === 0 && this._p.mn === 'ADBE Time Remapping') {
+      this._p.owner._remapCleared?.();
+      this._host._trap('time-remap-last-key', this._path(), 'the last key removed: remapping is off');
+    }
   }
   nearestKeyIndex(t: unknown): number {
     const p = this._p;
@@ -1022,20 +1045,25 @@ export class PropertyApi extends PropertyBaseApi {
     const ins = easeList(inEase, p.arity, 2);
     const outs = outEase === undefined ? ins : easeList(outEase, p.arity, 3);
     if (p.pvt === 'TwoD') this._host._trap('ease-arity-twod', this._path(), `${p.mn} took 2 eases`);
-    const clampSpatial = (list: Ease[]): Ease[] =>
+    // a negative speed goes to 0 on the families whose speed is a length: spatial (p04), COLOR and SHAPE (measured p16 d, p17 j)
+    const store = (list: Ease[]): Ease[] =>
       list.map((e) => {
+        const influence = percentTrip(e.influence);
         if (p.spatial && e.speed < 0) {
           this._host._trap('spatial-negative-speed', this._path(), `speed ${e.speed} stored as 0`);
-          return { speed: 0, influence: e.influence };
+          return { speed: 0, influence };
         }
-        if (e.speed < 0 && p.pvt !== 'OneD') this._host._trap('negative-speed-unmeasured', this._path(), `speed ${e.speed} stored on ${p.pvt}`);
-        return e;
+        if ((p.pvt === 'COLOR' || p.pvt === 'SHAPE') && e.speed < 0) {
+          this._host._trap('negative-speed-clamped', this._path(), `speed ${e.speed} stored as 0 on ${p.pvt}`);
+          return { speed: 0, influence };
+        }
+        return { speed: PERCENT_SPEED.has(p.mn) ? percentTrip(e.speed) : e.speed, influence };
       });
     if (key.inType !== 'BEZIER' || key.outType !== 'BEZIER') this._host._trap('ease-linear-to-bezier', this._path(), `key ${Number(k)} ${key.inType}/${key.outType} -> BEZIER/BEZIER`);
     key.inType = 'BEZIER';
     key.outType = 'BEZIER';
-    key.inEase = clampSpatial(ins);
-    key.outEase = clampSpatial(outs);
+    key.inEase = store(ins);
+    key.outEase = store(outs);
     key.tAuto = false;
     key.eased = true;
   }
@@ -1045,12 +1073,10 @@ export class PropertyApi extends PropertyBaseApi {
   setTemporalContinuousAtKey(k: unknown, v: unknown): void {
     const key = this._key('setTemporalContinuousAtKey', k);
     const on = Boolean(v);
-    if (on && !key.tCont && key.inEase && key.outEase && key.inEase.some((e, i) => e.speed !== key.outEase?.[i]?.speed)) {
-      // pessimistic (not measured, p16 g): a continuous key has one tangent, so the flag alone averages the two speeds
-      const out = key.outEase;
-      const mean = key.inEase.map((e, i) => (e.speed + (out[i]?.speed ?? e.speed)) / 2);
-      key.inEase = key.inEase.map((e, i) => ({ speed: mean[i] as number, influence: e.influence }));
-      key.outEase = out.map((e, i) => ({ speed: mean[i] as number, influence: e.influence }));
+    if (on && key.inEase && key.outEase && key.inEase.some((e, i) => e.speed !== key.outEase?.[i]?.speed)) {
+      // the in speed wins, the influences stay, on a key that read false and on one that already read true (measured p16 g, p17 g)
+      const ins = key.inEase;
+      key.outEase = key.outEase.map((e, i) => ({ speed: ins[i]?.speed ?? e.speed, influence: e.influence }));
       this._host._trap('continuous-equalizes-speeds', this._path(), `key ${Number(k)}`);
     }
     key.tCont = on;
@@ -1061,6 +1087,12 @@ export class PropertyApi extends PropertyBaseApi {
   setTemporalAutoBezierAtKey(k: unknown, v: unknown): void {
     const key = this._key('setTemporalAutoBezierAtKey', k);
     key.tAuto = Boolean(v);
+    if (key.tAuto) {
+      // both sides BEZIER and the key continuous, a LINEAR key included (measured p16 g, p17 f_auto)
+      key.inType = 'BEZIER';
+      key.outType = 'BEZIER';
+      key.tCont = true;
+    }
     if (key.tAuto && (Number(k) === 1 || Number(k) === this._p.keys.length)) this._host._trap('auto-bezier-end-key', this._path(), `key ${Number(k)} of ${this._p.keys.length}`);
   }
   keySpatialContinuous(k: unknown): boolean {
@@ -1095,7 +1127,7 @@ export class PropertyApi extends PropertyBaseApi {
       if (!Array.isArray(v) || v.length !== d || v.some((x) => typeof x !== 'number' || !Number.isFinite(x))) {
         throw paramError('setSpatialTangentsAtKey', n, `Value array does not have ${d} elements.`, 'spatial-tangent-arity');
       }
-      return [...(v as number[])];
+      return (v as number[]).map((x) => Math.fround(x)); // float32 (measured p17 b_values: 1/3 reads 0.3333333432674408)
     };
     key.inTan = check(inTan, 2);
     key.outTan = outTan === undefined ? [...key.inTan] : check(outTan, 3);
@@ -1146,6 +1178,9 @@ export class PropertyApi extends PropertyBaseApi {
     const p = this._p;
     if (p.pvt === 'NO_VALUE') throw noValue(p);
     if (p.hidden) throw aeError(HIDDEN, 'dash-hidden');
+    if (p.mn === 'ADBE Time Remapping' && p.owner._timeRemapOn?.() === false) {
+      throw aeError(`Can not ${LQ}${method === 'setValuesAtTimes' ? 'set value at times' : 'set value'}${RQ} with this property, because the property or a parent property is hidden.`, 'time-remap-last-key');
+    }
     if (p.mn === 'ADBE Vector Stroke Miter Limit') {
       const join = p.parent?.prop('ADBE Vector Stroke Line Join');
       const jv = join ? (join.value !== undefined ? join.value : join.defaultValue) : 1;
@@ -1157,13 +1192,7 @@ export class PropertyApi extends PropertyBaseApi {
       const jv = join ? (join.value !== undefined ? join.value : join.defaultValue) : 1;
       if (jv !== undefined && Number(jv) !== 1) throw aeError(HIDDEN, 'offset-miter-hidden-without-miter-join');
     }
-    const triple = /^ADBE Text (Percent|Index) (Start|End|Offset)$/.exec(p.mn);
-    if (triple) {
-      // pessimistic (not measured, p16 f): Units hides the triple it does not name, the way Line Join hides Miter Limit
-      const units = p.parent?.group('ADBE Text Range Advanced')?.prop('ADBE Text Range Units');
-      const named = units && Number(units.value) === 2 ? 'Index' : 'Percent';
-      if (triple[1] !== named) throw aeError(HIDDEN, 'selector-hidden-triple');
-    }
+    if (hiddenTriple(p)) throw aeError(HIDDEN, 'selector-hidden-triple');
     if (p.mn === 'ADBE Position' && p.separated) throw aeError(HIDDEN, 'position-hidden-when-joined');
     if (/^ADBE Position_[012]$/.test(p.mn) && !(p.parent?.prop('ADBE Position')?.separated ?? false)) throw aeError(HIDDEN, 'position-hidden-when-joined');
     if (p.pvt === 'CUSTOM_VALUE') throw aeError(`Can not ${method} on a custom-value property.`);
@@ -1321,7 +1350,7 @@ export function coerce(host: FakeAe, p: PropNode, v: unknown, method: string, pa
       const x = typeof v === 'boolean' ? Number(v) : v;
       if (typeof x !== 'number' || !Number.isFinite(x)) throw paramError(method, param, `Value ${String(v)} is not a finite number.`);
       rangeCheck(p, x, method, param);
-      return x;
+      return p.pvt === 'OneD' ? Math.fround(x) : x; // float32 (measured p17 b_values: 1/3 reads 0.3333333432674408)
     }
     case 'TwoD':
     case 'TwoD_SPATIAL':
@@ -1341,7 +1370,7 @@ export function coerce(host: FakeAe, p: PropNode, v: unknown, method: string, pa
       if ((p.pvt === 'TwoD' || p.pvt === 'TwoD_SPATIAL') && a.length === 3) a.pop();
       if (a.length !== d) throw paramError(method, param, 'Array is not of the correct length.');
       for (const x of a) rangeCheck(p, x, method, param);
-      return a;
+      return a.map((x) => Math.fround(x)); // float32 as well (measured p17 b_values, p18 color_value)
     }
     case 'SHAPE': {
       if (!(v instanceof ShapeApi)) throw paramError(method, param, 'Value is not a Shape.');

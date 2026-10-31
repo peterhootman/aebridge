@@ -1123,7 +1123,7 @@
    "kind": "trap",
    "target": "layer#2/ADBE Transform Group/ADBE Opacity",
    "member": "setvalue-keyed",
-   "value": "After Effects error: Unable to call “setValue” because the property has keyframes. Use setValueAtTime or setValueAtKey.",
+   "value": "After Effects error: Can not call setValue() on a property with keyframes. Use setValueAtTime() or setValueAtKey() instead.",
    "trap": "setvalue-keyed"
   },
   {
@@ -1131,7 +1131,7 @@
    "kind": "throw",
    "target": "layer#2/ADBE Transform Group/ADBE Opacity",
    "member": "setValue",
-   "error": "Error: After Effects error: Unable to call “setValue” because the property has keyframes. Use setValueAtTime or setValueAtKey.",
+   "error": "Error: After Effects error: Can not call setValue() on a property with keyframes. Use setValueAtTime() or setValueAtKey() instead.",
    "args": [
     50
    ]
@@ -2555,16 +2555,6 @@
    "target": "layer#11/ADBE Time Remapping",
    "member": "removeKey",
    "args": [
-    2
-   ],
-   "result": null
-  },
-  {
-   "run": "build",
-   "kind": "call",
-   "target": "layer#11/ADBE Time Remapping",
-   "member": "removeKey",
-   "args": [
     1
    ],
    "result": null
@@ -2583,6 +2573,16 @@
      0,
      0.5
     ]
+   ],
+   "result": null
+  },
+  {
+   "run": "build",
+   "kind": "call",
+   "target": "layer#11/ADBE Time Remapping",
+   "member": "removeKey",
+   "args": [
+    3
    ],
    "result": null
   },
@@ -3219,7 +3219,7 @@
    "member": "channel-folders",
    "value": {
     "channel": "export",
-    "folders": 457
+    "folders": 458
    }
   },
   {

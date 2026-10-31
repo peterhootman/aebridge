@@ -16,6 +16,10 @@
 // for them yet (docs/dev-notes/phase1-requests-runtime.md asks for `attrs`). They are written as
 // `attrs: { maskMode, inverted, locked }` on the Mask Atom group only when the config sets groupAttrs: true, so a
 // default export stays inside the committed schema.
+// ADBE Text Animator Properties lists all 103 properties from the moment the animator exists, a named group whose count
+// never moves (measured p16 f), and addProperty only un-hides the one it names. canSetExpression is the one attribute that
+// tells them apart: true on an added property, false on the rest and on Tracking Type (p17 e_props; enabled, active, elided,
+// isModified and canAddProperty all read the same). So only those go out, or every animator would add 103 leaves.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.X.TOP = {
@@ -72,6 +76,13 @@ AEB.X.keep = function (fr, p, separated) {
   }
   if (fr.mode === 'text' && fr.depth === 1) {
     return AEB.X.has(AEB.X.TEXT_KEEP, mn);
+  }
+  if (fr.mode === 'text' && String(fr.src.matchName) === 'ADBE Text Animator Properties') {
+    try {
+      return p.canSetExpression === true;
+    } catch (e0) {
+      return false;
+    }
   }
   if (fr.mode === 'effects' && fr.depth === 2 && AEB.X.has(AEB.X.EFFECT_SKIP, mn)) {
     return false;

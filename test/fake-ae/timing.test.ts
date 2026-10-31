@@ -1,8 +1,8 @@
 // Two Phase 0 variants the hand-written fixture never exercises, run end to end (buildAe, the fake, the runtime's own
 // exporter, compareExports against expected.export.json):
 //   1. a layer with a non-zero startTime and a stretch (section 3.1: keys are written while the layer still has
-//      startTime 0 and stretch 100, then the layer is shifted; the fake raises KEY_TIME_UNVERIFIED for any key written
-//      on a shifted layer, because whether AE reads that time as layer or composition time is unmeasured until P12);
+//      startTime 0 and stretch 100, then the layer is shifted; keyTime and setValuesAtTimes both speak composition time, so
+//      the keys travel with the layer, measured p17 i_stretch);
 //   2. a three-key track whose ae blocks come from compileAe, linear into the middle key and eased out of it (section
 //      6.5: AE holds no LINEAR-on-one-side key once eased, so the IR must already say BEZIER on both sides);
 //   3. a payload above runtime.evidenceMaxBytes, so run.json and the export are split into part files the way
@@ -76,15 +76,21 @@ test('startTime and stretch: keys and layer markers are written before the shift
   }
 });
 
-test('the old order (startTime set before the keys) is a KEY_TIME_UNVERIFIED violation in the fake', async () => {
+test('keyTime and setValuesAtTimes read composition time on a shifted, stretched layer, the numbers of p17 i_stretch', async () => {
   const { snippet } = await import('./test-helpers.ts');
-  const r = snippet(
-    "var c = app.project.items.addComp('t', 100, 100, 1, 2, 30); var l = c.layers.addShape(); l.startTime = 0.2;" +
-      " l.property('ADBE Transform Group').property('ADBE Opacity').setValuesAtTimes([0.4], [50]);",
-    { failOnViolation: false },
+  const { value } = snippet(
+    "var c = app.project.items.addComp('t', 400, 300, 1, 2, 30); var l = c.layers.addShape();" +
+      " var r = l.property('ADBE Transform Group').property('ADBE Rotate Z'), m = l.property('ADBE Marker'), mv = new MarkerValue('m'); mv.duration = 0.5;" +
+      " m.setValueAtTime(0.3, mv); r.setValuesAtTimes([0.3, 0.9], [0, 60]); l.stretch = 50; var s = [m.keyTime(1), r.keyTime(2)]; l.startTime = 0.5;" +
+      " var o = l.property('ADBE Transform Group').property('ADBE Opacity'); o.setValuesAtTimes([0.65, 0.95], [10, 90]);" +
+      " [s, m.keyTime(1), r.keyTime(1), r.keyTime(2), m.keyValue(1).duration, o.keyTime(1), o.keyTime(2)]",
   );
-  assert.equal(r.error, null);
-  assert.equal(r.fake.log.violations[0]?.code, 'KEY_TIME_UNVERIFIED');
+  const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-12;
+  const [stretched, marker, k1, k2, duration, o1, o2] = value as [number[], number, number, number, number, number, number];
+  assert.ok(near(stretched[0] as number, 0.15) && near(stretched[1] as number, 0.45));
+  assert.ok(near(marker, 0.65) && near(k1, 0.65) && near(k2, 0.95), 'the keys and the marker followed the stretch and the shift');
+  assert.equal(duration, 0.5, 'the marker duration reads unscaled');
+  assert.ok(near(o1, 0.65) && near(o2, 0.95), 'a key written after the shift lands on the composition time it names');
 });
 
 test('run.json and the export above runtime.evidenceMaxBytes are split into self-contained parts and read back', () => {

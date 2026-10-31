@@ -7852,8 +7852,8 @@ var require_discriminator = __commonJS({
           if (!tagRequired)
             throw new Error(`discriminator: "${tagName}" must be required`);
           return oneOfMapping;
-          function hasRequired({ required }) {
-            return Array.isArray(required) && required.includes(tagName);
+          function hasRequired({ required: required2 }) {
+            return Array.isArray(required2) && required2.includes(tagName);
           }
           function addMappings(sch, i2) {
             if (sch.const) {
@@ -21114,9 +21114,9 @@ function precompose(doc, spec) {
   } else {
     for (const plate of comp.layers.filter((l) => set.has(l.id) && l.role === "bgblur" && l.kind === "adjustment")) {
       const tops2 = comp.layers.filter((l) => set.has(l.id) && l.role !== "bgblur" && (l.parent === void 0 || !set.has(l.parent)));
-      const moved = plateTransform(comp, plate, set, tops2[0]?.parent);
-      if (moved !== void 0) {
-        plateMoves.set(plate.id, moved);
+      const moved2 = plateTransform(comp, plate, set, tops2[0]?.parent);
+      if (moved2 !== void 0) {
+        plateMoves.set(plate.id, moved2);
         set.delete(plate.id);
       }
     }
@@ -25649,8 +25649,8 @@ var require_webidl = __commonJS({
           });
         }
         for (const options of converters) {
-          const { key, defaultValue, required, converter } = options;
-          if (required === true) {
+          const { key, defaultValue, required: required2, converter } = options;
+          if (required2 === true) {
             if (dictionary == null || !Object.hasOwn(dictionary, key)) {
               throw webidl.errors.exception({
                 header: prefix,
@@ -25663,7 +25663,7 @@ var require_webidl = __commonJS({
           if (hasDefault && value === void 0) {
             value = defaultValue();
           }
-          if (required || hasDefault || value !== void 0) {
+          if (required2 || hasDefault || value !== void 0) {
             value = converter(value, prefix, `${argument}.${key}`);
             if (options.allowedValues && !options.allowedValues.includes(value)) {
               throw webidl.errors.exception({
@@ -61453,11 +61453,102 @@ function leafAtFrame(layer2, frame, siblings = []) {
 function growRect(r, x, y = x) {
   return x > 0 || y > 0 ? { x: r.x - x, y: r.y - y, width: r.width + 2 * x, height: r.height + 2 * y } : r;
 }
-var numberAt, NEUTRAL, isKeyed3;
+function ownMotion(layer2) {
+  let lo = Infinity;
+  let hi = -Infinity;
+  walkTracks(layer2, (track, pointer) => {
+    if (!MOVING.test(pointer)) return;
+    for (const k of track.keys) {
+      lo = Math.min(lo, k.t);
+      hi = Math.max(hi, k.t);
+    }
+  });
+  return lo <= hi ? [lo, hi] : null;
+}
+function motionSpan(comp, layer2) {
+  const byId = new Map(comp.layers.map((l) => [l.id, l]));
+  let span = null;
+  const seen = /* @__PURE__ */ new Set();
+  for (let cur = layer2; cur !== void 0 && !seen.has(cur.id); cur = cur.parent !== void 0 ? byId.get(cur.parent) : void 0) {
+    seen.add(cur.id);
+    const own2 = ownMotion(cur);
+    if (own2 !== null) span = span === null ? own2 : [Math.min(span[0], own2[0]), Math.max(span[1], own2[1])];
+  }
+  return span;
+}
+function pastEdges(doc, comp, layer2, frame) {
+  let r;
+  try {
+    r = bounds(doc, comp.id, layer2.id, { space: "comp", at: frame });
+  } catch {
+    return null;
+  }
+  let { x, width } = r;
+  const { y, height } = r;
+  let growY = 0;
+  if (layer2.kind === "text") {
+    const grown = textAtFrame(layer2, frame, comp.fps, comp.layers);
+    growY = grown.growY;
+    const movers = grown.active.filter((a) => a !== "opacity" && a !== "fillColor");
+    if (movers.length === 1 && movers[0] === "tracking" && documentAt(layer2, frame).justification === 0) width += grown.growX;
+    else {
+      x -= grown.growX;
+      width += 2 * grown.growX;
+    }
+  }
+  return [-x, growY - y, x + width - comp.width, y + height + growY - comp.height].map((v) => Math.max(0, v));
+}
+function seenEdges(doc, parent, host) {
+  try {
+    const r = bounds(doc, parent.id, host.id, { space: "comp", at: 0 });
+    return [r.x >= 0, r.y >= 0, r.x + r.width <= parent.width, r.y + r.height <= parent.height];
+  } catch {
+    return [true, true, true, true];
+  }
+}
+function clippedByComp(doc) {
+  const cut = /* @__PURE__ */ new Map();
+  for (const c of doc.comps) {
+    for (const l of c.layers) {
+      if (l.kind !== "precomp" || l.ae.collapse === true) continue;
+      const seen = seenEdges(doc, c, l);
+      cut.set(l.comp, (cut.get(l.comp) ?? [false, false, false, false]).map((v, i2) => v || seen[i2]));
+    }
+  }
+  const out2 = [];
+  for (const comp of doc.comps) {
+    const edges = cut.get(comp.id);
+    if (edges === void 0) continue;
+    for (const layer2 of comp.layers) {
+      if (layer2.kind === "null" || layer2.ae.enabled === false || isContainer(layer2) || isMatteRole(layer2)) continue;
+      const span = motionSpan(comp, layer2);
+      if (span === null) continue;
+      const step = Math.max(1, Math.ceil((span[1] - span[0]) / CLIP_SAMPLES));
+      const rows2 = [];
+      for (let f = span[0]; ; f = Math.min(f + step, span[1])) {
+        if (activeAt(layer2, f)) {
+          const past = pastEdges(doc, comp, layer2, f);
+          if (past !== null) rows2.push({ frame: f, past });
+        }
+        if (f >= span[1]) break;
+      }
+      if (rows2.length === 0) continue;
+      const rest = [0, 1, 2, 3].map((i2) => Math.min(...rows2.map((r) => r.past[i2])));
+      const over = rows2.map((r) => ({ frame: r.frame, by: Math.max(...r.past.map((v, i2) => edges[i2] === true ? v - rest[i2] : 0)) })).filter((r) => r.by > CLIP_SLACK);
+      const first = over[0];
+      const last = over[over.length - 1];
+      if (first !== void 0 && last !== void 0) out2.push({ comp, layer: layer2, from: first.frame, to: last.frame, by: Math.max(...over.map((r) => r.by)) });
+    }
+  }
+  return out2;
+}
+var numberAt, NEUTRAL, isKeyed3, MOVING, CLIP_SAMPLES, CLIP_SLACK;
 var init_motion_rects = __esm({
   "src/render/motion-rects.ts"() {
     "use strict";
+    init_model();
     init_bounds();
+    init_compile();
     numberAt = (a, frame, fps) => {
       if (!a) return [];
       const v = sampleTrack(a, frame, fps);
@@ -61465,6 +61556,9 @@ var init_motion_rects = __esm({
     };
     NEUTRAL = { opacity: [100], position: [0, 0], scale: [100, 100], rotation: [0], tracking: [0], strokeWidth: [0], lineSpacing: [0, 0] };
     isKeyed3 = (a) => "keys" in a;
+    MOVING = /^\/(transform|animators)\/|\/path$/;
+    CLIP_SAMPLES = 60;
+    CLIP_SLACK = 0.5;
   }
 });
 
@@ -208171,9 +208265,9 @@ var init_probes = __esm({
           const inner = { ddd: 0, ind: 1, ty: 4, nm: "mover", sr: 1, ks: T([0, 0], { p: { a: 1, k: [{ t: 0, s: [0, 0, 0], o: { x: 0, y: 0 }, i: { x: 1, y: 1 } }, { t: 10, s: [100, 0, 0] }] } }), ao: 0, ip: 0, op: 20, st: 0, bm: 0, shapes: [rectGroup(0, 50, 50, 50, RED)] };
           const pre = { ddd: 0, ind: 1, ty: 0, nm: "pre", refId: "c", w: W, h: H, sr: 1, ks: T([0, 0]), ao: 0, ip: 0, op: 20, st: 0, bm: 0, tm: sp(10 / 30) };
           const f = await render(anim([pre], { assets: [{ id: "c", layers: [inner] }], op: 20 }), {}, 0);
-          const moved = f.px(125, 75), start = f.px(25, 75);
-          const ok = moved[3] > 245 && start[3] < 10;
-          return { detect: this.detect, level: ok ? "yes" : "no", observed: `frame 0 remapped to 10: x 125 ${fmt(moved)}, x 25 ${fmt(start)}` };
+          const moved2 = f.px(125, 75), start = f.px(25, 75);
+          const ok = moved2[3] > 245 && start[3] < 10;
+          return { detect: this.detect, level: ok ? "yes" : "no", observed: `frame 0 remapped to 10: x 125 ${fmt(moved2)}, x 25 ${fmt(start)}` };
         }
       },
       {
@@ -208322,8 +208416,8 @@ var init_probes = __esm({
           if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
           const base2 = inkStarts(await render(plain(ctx), {}, 0));
           const tr = inkStarts(await render(plain(ctx, { tr: 500 }), {}, 0));
-          const moved = (tr[1] ?? 0) - (base2[1] ?? 0);
-          return { detect: this.detect, level: Math.abs(moved - 15) <= 2 ? "yes" : "no", observed: `tr 500 at 30 px moved the second glyph ${moved} px (expected 15)` };
+          const moved2 = (tr[1] ?? 0) - (base2[1] ?? 0);
+          return { detect: this.detect, level: Math.abs(moved2 - 15) <= 2 ? "yes" : "no", observed: `tr 500 at 30 px moved the second glyph ${moved2} px (expected 15)` };
         }
       },
       {
@@ -208368,9 +208462,9 @@ var init_probes = __esm({
           if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
           const base2 = inkStarts(await render(plain(ctx), {}, 0));
           const got = inkStarts(await render(animated2(ctx, { t: sp(20) }), {}, 0));
-          const moved = (got[1] ?? 0) - (base2[1] ?? 0);
+          const moved2 = (got[1] ?? 0) - (base2[1] ?? 0);
           const third = (got[2] ?? 0) - (base2[2] ?? 0);
-          return { detect: this.detect, level: Math.abs(moved - 20) <= 1 && Math.abs(third - 40) <= 1 ? "yes" : "no", observed: `tracking 20 over the whole text: second glyph +${moved}, third +${third} px` };
+          return { detect: this.detect, level: Math.abs(moved2 - 20) <= 1 && Math.abs(third - 40) <= 1 ? "yes" : "no", observed: `tracking 20 over the whole text: second glyph +${moved2}, third +${third} px` };
         }
       },
       {
@@ -234451,6 +234545,35 @@ function jsNumber(n) {
   if (n === 0) return "0";
   return String(n);
 }
+function exactPair(n) {
+  const bits = new DataView(new ArrayBuffer(8));
+  bits.setFloat64(0, Math.abs(n));
+  const hi = bits.getUint32(0);
+  const biased = hi >>> 20 & 2047;
+  let mantissa = BigInt((hi & 1048575) + (biased ? 1048576 : 0)) << 32n | BigInt(bits.getUint32(4));
+  let halvings = 1075 - (biased || 1);
+  while (mantissa % 2n === 0n) {
+    mantissa /= 2n;
+    halvings--;
+  }
+  return [Number(mantissa) * Math.sign(n), halvings];
+}
+function literalIsUnsafe(text) {
+  if (/e/i.test(text)) return true;
+  if ((text.split(".")[1] ?? "").length > 17) return true;
+  return text.replace(/^-/, "").replace(".", "").replace(/^0+/, "").length > 15;
+}
+function isExactField(path46) {
+  const field = path46[path46.length - 1];
+  const list5 = path46[path46.length - 3];
+  return (field === "speed" || field === "influence") && (list5 === "easeIn" || list5 === "easeOut");
+}
+function exactToken(n) {
+  if (!Number.isFinite(n) || Number.isInteger(n)) return null;
+  if (!literalIsUnsafe(String(n))) return null;
+  const [m, k] = exactPair(n);
+  return `[${m},${k}]`;
+}
 var RawElements = class {
   items;
   constructor(items) {
@@ -234564,6 +234687,11 @@ function literalLines(value, opts = {}) {
   const where2 = () => "/" + path46.join("/");
   const seen = /* @__PURE__ */ new Set();
   const open = (v) => {
+    const exact = typeof v === "number" && isExactField(path46) ? exactToken(v) : null;
+    if (exact !== null) {
+      w2.token(exact);
+      return;
+    }
     if (scalar(w2, v, where2)) return;
     const o = v;
     if (seen.has(o)) throw new TypeError(`literal: cycle at ${where2()}`);
@@ -237625,19 +237753,19 @@ function nameFromDir(dir) {
 // src/build/build-doc.ts
 function placeMarkers(aeb, markers) {
   const taken = /* @__PURE__ */ new Set([aeb.t]);
-  const moved = [];
+  const moved2 = [];
   const list5 = [aeb];
   for (const m of markers) {
     let t = m.t;
     if (taken.has(t)) {
       t = Math.floor(t) + 1;
       while (taken.has(t)) t++;
-      moved.push({ from: m.t, to: t, comment: m.comment });
+      moved2.push({ from: m.t, to: t, comment: m.comment });
     }
     taken.add(t);
     list5.push(t === m.t ? m : { ...m, t });
   }
-  return { list: list5, moved };
+  return { list: list5, moved: moved2 };
 }
 var TOKEN_LINE = /^aeb:(fig|cl|ae|svg|lt):/;
 var OWN_MARKER = /^(needs-human:|spring k=)/;
@@ -240622,14 +240750,26 @@ async function renderAtScale(r, prepared, scale, backend = "auto", frame = 0) {
   const frames2 = await r.collectFrames(stream);
   return { png: frames2.find((f) => f.frame === frame)?.png, items: [...stream.report] };
 }
-function fidelityMd(name, backend, reason, losses, projection) {
+function fidelityRows(losses, projection) {
+  return [...losses, ...projection.filter((i2) => i2.level !== "info" || i2.code === "TEXT_REFLOW_RISK")];
+}
+function clipItem(clip, stage) {
+  const { comp, layer: layer2 } = clip;
+  const frames2 = clip.from === clip.to ? `frame ${clip.from}` : `frames ${clip.from} to ${clip.to}`;
+  return item2("warn", "MOTION_CLIPPED_BY_COMP", stage, `"${layer2.figmaName ?? layer2.name}" goes ${Math.round(clip.by * 10) / 10} px past the edge of comp ${comp.name} (${comp.width}x${comp.height}) on ${frames2}, and a comp cuts what leaves it, in After Effects as in this preview: keep the move inside, or key the precomp layer instead of what is in it`, { at: `${comp.id}/${layer2.id}`, data: { comp: comp.id, layer: layer2.id, from: clip.from, to: clip.to, by: clip.by } });
+}
+function fidelityMd(name, backend, reason, rows2, clips = []) {
   const cell2 = (s) => s.replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
   const lines = [`# Preview fidelity: ${name}`, "", `Backend: ${backend} (${reason}). What this preview cannot show or shows differently from After Effects; the full support matrix is docs/fidelity.md.`, ""];
-  const rows2 = [...losses, ...projection.filter((i2) => i2.level !== "info" || i2.code === "TEXT_REFLOW_RISK")];
   if (rows2.length === 0) lines.push("Nothing in this scene is outside what the backend shows.", "");
   else {
     lines.push("| Level | Code | At | Message |", "|---|---|---|---|");
     for (const i2 of rows2) lines.push(`| ${i2.level} | \`${i2.code}\` | ${i2.at ? `\`${cell2(i2.at)}\`` : ""} | ${cell2(i2.message)} |`);
+    lines.push("");
+  }
+  if (clips.length > 0) {
+    lines.push("## Cut by a comp edge", "", "Not a preview difference: the sheet shows what After Effects will. A clipped frame or a precomp is a window, and these keyed layers leave it.", "");
+    for (const c of clips) lines.push(`- ${cell2(c.message)}`);
     lines.push("");
   }
   return lines.join("\n");
@@ -240692,7 +240832,10 @@ async function runRender(ctx) {
   (0, import_node_fs36.writeFileSync)(import_node_path33.default.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
   const choice = stream.choice ?? { backend: "canvaskit", reason: "no frames rendered", losses: [] };
   items.push(...choice.losses.filter((l) => !items.includes(l)));
-  (0, import_node_fs36.writeFileSync)(import_node_path33.default.join(outDir, "fidelity.md"), fidelityMd(doc.meta.name, choice.backend, choice.reason, choice.losses, prepared.report));
+  const fidelity2 = fidelityRows(choice.losses, prepared.report);
+  const clips = clippedByComp(doc).map((c) => clipItem(c, stage));
+  items.push(...clips);
+  (0, import_node_fs36.writeFileSync)(import_node_path33.default.join(outDir, "fidelity.md"), fidelityMd(doc.meta.name, choice.backend, choice.reason, fidelity2, clips));
   const written2 = [import_node_path33.default.join(outDir, "frames"), import_node_path33.default.join(outDir, "manifest.json"), import_node_path33.default.join(outDir, "fidelity.md")];
   if (flag(ctx, "keep-lottie")) {
     const f = import_node_path33.default.join(outDir, `${import_node_path33.default.basename(irFile).replace(/\.aeir\.json$|\.json$/i, "")}.lottie.json`);
@@ -240703,11 +240846,11 @@ async function runRender(ctx) {
     const plan = r.planFonts(lottie, prepared.fonts, stage);
     const substitutedText = doc.comps.flatMap((c) => c.layers).filter((l) => usesSubstituted(l, prepared.substituted)).length;
     const n = Math.max(plan.fallbackTextLayers, substitutedText);
-    const s = r.sheet(rendered, { fps: lottie.fr, title: doc.meta.name, backend: choice.backend, fidelityCount: choice.losses.length, fallbackTextLayers: n });
+    const s = r.sheet(rendered, { fps: lottie.fr, title: doc.meta.name, backend: choice.backend, fidelityCount: fidelity2.length, fallbackTextLayers: n });
     const f = import_node_path33.default.join(outDir, "contact.png");
     (0, import_node_fs36.writeFileSync)(f, s.png);
     written2.push(f);
-    manifest.sheet = { fallbackTextLayers: n, header: n > 0 ? `${n} text layer${n === 1 ? "" : "s"} in fallback font` : "" };
+    manifest.sheet = { fallbackTextLayers: n, fidelity: fidelity2.length, header: n > 0 ? `${n} text layer${n === 1 ? "" : "s"} in fallback font` : "" };
     (0, import_node_fs36.writeFileSync)(import_node_path33.default.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
   }
   if (flag(ctx, "gif")) {
@@ -240742,7 +240885,8 @@ async function runRender(ctx) {
   const lines = [`${rendered.length} frame(s) on ${choice.backend} (${choice.reason}) into ${rel(import_node_path33.default.join(outDir, "frames"))}`];
   for (const w2 of written2.slice(1)) lines.push(`wrote ${rel(w2)}`);
   if (compareResult) lines.push(`compare frame ${compareFrameOf(cmp, lottie)}: ${compareResult.pass ? "pass" : "FAIL"} (window ${compareResult.windowDiff}/${compareResult.maxWindowDiff}, global ${compareResult.global}, ${compareResult.checked?.layers ?? 0} of ${compareResult.layers.length} layers and ${compareResult.checked?.leaves ?? 0} of ${(compareResult.geometry ?? []).length} leaves checked${textSummary(compareResult)}, worst ${compareResult.worst.slice(0, 3).join(", ") || "none"})`);
-  if (choice.losses.length > 0) lines.push(`read ${rel(import_node_path33.default.join(outDir, "fidelity.md"))}: ${choice.losses.length} feature(s) this backend cannot show as AE does`);
+  if (fidelity2.length > 0) lines.push(`read ${rel(import_node_path33.default.join(outDir, "fidelity.md"))}: ${fidelity2.length} thing(s) this preview cannot show as AE does`);
+  if (clips.length > 0) lines.push(`${clips.length} keyed layer(s) go past the edge of their comp, which cuts them in AE too; ${rel(import_node_path33.default.join(outDir, "fidelity.md"))} names them`);
   const payload = { manifest };
   if (compareResult) payload.compare = compareResult;
   return { items, payload, text: lines.join("\n"), reportDir: outDir, degraded };
@@ -242169,10 +242313,29 @@ function editDistance(a, b) {
   }
   return prev[b.length];
 }
+function closestName(name, known) {
+  let best = null;
+  let score = Math.max(2, Math.ceil(name.length / 3)) + 1;
+  for (const k of known) {
+    const d = editDistance(name.toLowerCase(), k.toLowerCase());
+    if (d < score) {
+      score = d;
+      best = k;
+    }
+  }
+  return best;
+}
 function noMatchError(doc, root, query) {
+  const roleTail = /:([a-z]+)$/.exec(query)?.[1];
   const last = query.replace(/:[a-z]+$/, "").split("/").pop() ?? query;
-  const near3 = entries(doc, root, true).filter((e) => e.layer.helperOf === void 0).map((e) => ({ path: e.names.join("/"), d: editDistance(last.toLowerCase(), selectorName(e.layer).toLowerCase()) })).sort((a, b) => a.d - b.d || a.path.localeCompare(b.path, "en")).slice(0, 6).map((e) => e.path);
-  return new MotionError("SELECTOR_NO_MATCH", `no layer matches ${JSON.stringify(query)} in comp ${root.name}; closest: ${near3.join(", ") || "the comp is empty"}`);
+  const ranked = entries(doc, root, true).filter((e) => e.layer.helperOf === void 0).map((e) => ({ path: e.names.join("/"), comp: e.comp, d: editDistance(last.toLowerCase(), selectorName(e.layer).toLowerCase()) })).sort((a, b) => a.d - b.d || a.path.localeCompare(b.path, "en"));
+  const nested = !query.includes("/") ? ranked.filter((e) => e.d === 0 && e.comp !== root).map((e) => e.path) : [];
+  const near3 = ranked.slice(0, 6).map((e) => e.path);
+  const parts = [`no layer matches ${JSON.stringify(query)} in comp ${root.name}`];
+  if (nested.length > 0) parts.push(`a name with no / searches this comp's own layers, and ${JSON.stringify(last)} is in a nested comp: write sel(${JSON.stringify(nested[0])})${nested.length > 1 ? ` (or one of ${nested.length} such paths)` : ""}`);
+  else parts.push(`closest: ${near3.join(", ") || "the comp is empty"}`);
+  if (roleTail !== void 0 && !ROLES.includes(roleTail)) parts.push(`:${roleTail} is not a role (${ROLES.join(", ")})`);
+  return new MotionError("SELECTOR_NO_MATCH", parts.join("; "));
 }
 function ambiguousError(query, hits) {
   const shown = hits.slice(0, 12).map((h) => h.path);
@@ -242443,13 +242606,20 @@ init_compile();
 init_ease();
 init_kinds();
 function channelNumber(x) {
-  return Math.abs(x) >= 1 ? Number(x.toPrecision(15)) : Number(x.toFixed(14));
+  const a = Math.abs(x);
+  return a >= 1 || a > 0 && a < 1e-6 ? Number(x.toPrecision(15)) : Number(x.toFixed(14));
 }
 function eq15(a, b) {
   return channelNumber(a) === channelNumber(b);
 }
 function channelPrecision(doc) {
-  return JSON.parse(JSON.stringify(doc), (_k, v) => typeof v === "number" ? channelNumber(v) : v);
+  return JSON.parse(JSON.stringify(doc), (k, v) => typeof v === "number" && k !== "speed" && k !== "influence" ? channelNumber(v) : v);
+}
+function eqAeNumber(actual, expected) {
+  return actual === expected || actual === expected * 0.01 * 100;
+}
+function eqTangent(actual, expected) {
+  return eq15(Math.fround(actual), Math.fround(expected));
 }
 function clampHandle(h) {
   const c = (x) => x < 0.01 ? 0.01 : x > 0.99 ? 0.99 : x;
@@ -242470,6 +242640,23 @@ function leavesOf(root) {
   return { byPath };
 }
 var readback = (a, b) => Math.abs(a - b) <= 1e-3 * Math.max(1, Math.abs(b));
+var numbersOf = (v) => typeof v === "number" ? [v] : Array.isArray(v) ? v.filter((x) => typeof x === "number") : [];
+function derivedNoise(kind, keys, k) {
+  if (kind === "shape" || kind === "hold") return 0;
+  let noise = 0;
+  for (const j of [k - 1, k]) {
+    const a = keys[j];
+    const b = keys[j + 1];
+    if (!a || !b || b.t <= a.t) continue;
+    const values = [...numbersOf(a.v), ...numbersOf(b.v)];
+    const peak = Math.max(1e-30, ...values.map(Math.abs));
+    const ulp = 2 ** (Math.floor(Math.log2(peak)) - 23);
+    const parts = numbersOf(a.v).length;
+    const norm2 = kind === "spatial" ? Math.sqrt(parts) : kind === "color" ? 255 * Math.sqrt(parts) : 1;
+    noise = Math.max(noise, ulp * norm2 / (b.t - a.t));
+  }
+  return noise;
+}
 function sameValue(kind, a, b) {
   if (kind === "shape") {
     const pa = a;
@@ -242603,18 +242790,21 @@ function compareTrack(ir, want, got, info, pointer, row, result, rovingTimes) {
         const wl = side === "In" ? wa.easeIn : wa.easeOut;
         const gl = side === "In" ? ga?.easeIn : ga?.easeOut;
         row(k, `ease${side}.length`, "exact", info.arity, gl?.length, gl?.length === info.arity);
-        if (want[side === "In" ? k - 1 : k + 1]?.ae?.roving === true) {
-          skip(k, `ease${side}`, "the side facing a roving key is AE's (p04 roving_firstKey reads an influence nobody set, p16 h)");
+        if (interp !== "BEZIER" && want[side === "In" ? k - 1 : k + 1]?.ae?.roving === true) {
+          skip(k, `ease${side}`, "a LINEAR side facing a roving key reads a segment AE re-timed (p16 h)");
           continue;
         }
         const literal2 = interp === "BEZIER" && wa.temporalAutoBezier !== true;
+        const slack = literal2 ? 0 : derivedNoise(info.kind, want, k);
+        const outer = side === "In" ? k === 0 : k === ir.length - 1;
         for (let n = 0; n < info.arity; n++) {
           const e = hasEase(wl, n) ?? hasEase(wl, 0);
           const a = hasEase(gl, n);
           for (const f of ["speed", "influence"]) {
-            const we = e?.[f];
+            const we = f === "speed" && outer ? 0 : e?.[f];
             const ge = a?.[f];
-            const ok = typeof ge === "number" && (literal2 ? eq15(ge, we) : readback(ge, we));
+            const derived = (x) => readback(x, we) || f === "speed" && Math.abs(x - we) <= 1e-3 * Math.max(1, Math.abs(we)) + slack;
+            const ok = typeof ge === "number" && (literal2 ? eqAeNumber(ge, we) : derived(ge));
             row(k, `${f}${side}[${n}]`, literal2 ? "bit" : "readback", we, ge, ok);
           }
         }
@@ -242624,7 +242814,7 @@ function compareTrack(ir, want, got, info, pointer, row, result, rovingTimes) {
       const wt = wa[field];
       if (!wt) continue;
       const gt = ga?.[field];
-      wt.forEach((x, n) => row(k, `${field}[${n}]`, "bit", x, gt?.[n], typeof gt?.[n] === "number" && eq15(gt[n], x)));
+      wt.forEach((x, n) => row(k, `${field}[${n}]`, "bit", x, gt?.[n], typeof gt?.[n] === "number" && eqTangent(gt[n], x)));
     }
     for (const flag2 of ["temporalContinuous", "temporalAutoBezier", "spatialContinuous", "spatialAutoBezier", "roving"]) {
       if (wa[flag2] === void 0) continue;
@@ -242714,6 +242904,10 @@ function vec23(v, what) {
   }
   return [v[0], v[1]];
 }
+function required(v, option, verb) {
+  if (v === void 0) throw new MotionError("MOTION_FRAME_NOT_INTEGER", `${verb} needs ${option}: the frame it starts on, as an integer or a time string such as '500ms'`);
+  return v;
+}
 function radii(v, what) {
   if (isFiniteNumber(v)) return [v, v, v, v];
   if (Array.isArray(v) && v.length === 4 && v.every(isFiniteNumber)) return [v[0], v[1], v[2], v[3]];
@@ -242723,7 +242917,7 @@ function bezier(v, what) {
   const p = v;
   const list5 = (a) => Array.isArray(a) && a.every((q) => Array.isArray(q) && q.length === 2 && q.every(isFiniteNumber));
   if (p === null || typeof p !== "object" || typeof p.closed !== "boolean" || !list5(p.v) || !list5(p.i) || !list5(p.o) || p.v.length !== p.i.length || p.v.length !== p.o.length) {
-    throw invalid(`${what} must be a BezierPath { closed, v, i, o } with equal lengths`);
+    throw invalid(`${what} must be a BezierPath { closed, v, i, o } with equal lengths, got ${show(v)}. Make one from SVG path data with path('M0 0 L10 0 ...'), imported from 'aeb/motion'`);
   }
   return { closed: p.closed, v: p.v.map((q) => [q[0], q[1]]), i: p.i.map((q) => [q[0], q[1]]), o: p.o.map((q) => [q[0], q[1]]) };
 }
@@ -243247,11 +243441,16 @@ function bakeRecord(p, ctx) {
   info.source = { keys, runs: structuredClone(p.runs) };
   return info;
 }
-function slope(before, after, ctx) {
-  const seg = { from: before.v, to: after.v, dur: (after.t - before.t) / ctx.fps };
+function slope(before, key, after, ctx) {
   const kind = ctx.info.kind === "hold" ? "oneD" : ctx.info.kind;
+  const a = { from: before.v, to: key.v, dur: (key.t - before.t) / ctx.fps };
+  const b = { from: key.v, to: after.v, dur: (after.t - key.t) / ctx.fps };
+  const dur = a.dur + b.dur;
   const out2 = [];
-  for (let k = 0; k < Math.max(1, ctx.info.arity); k += 1) out2.push({ speed: averageSpeed(seg, kind, k), influence: DEFAULT_INFLUENCE });
+  for (let k = 0; k < Math.max(1, ctx.info.arity); k += 1) {
+    const speed = dur > 0 ? (averageSpeed(a, kind, k) * a.dur + averageSpeed(b, kind, k) * b.dur) / dur : 0;
+    out2.push({ speed, influence: DEFAULT_INFLUENCE });
+  }
   return out2;
 }
 function denseRun(anchors, run2, p, outer, ctx) {
@@ -243278,15 +243477,16 @@ function denseRun(anchors, run2, p, outer, ctx) {
   if (p.smooth) {
     const m = dense.length;
     dense.forEach((key, q) => {
-      const speeds = slope(dense[Math.max(q - 1, 0)], dense[Math.min(q + 1, m - 1)], ctx);
+      const speeds = slope(dense[Math.max(q - 1, 0)], key, dense[Math.min(q + 1, m - 1)], ctx);
       const inner = q > 0 && q < m - 1;
       const lit = {};
+      const none2 = speeds.map((e) => ({ ...e, speed: 0 }));
       if (inner || q === m - 1 || !outer.before) {
-        lit.in = speeds;
+        lit.in = q === 0 ? none2 : speeds;
         delete key.easeIn;
       }
       if (inner || q === 0 || !outer.after) {
-        lit.out = speeds;
+        lit.out = q === m - 1 ? none2 : speeds;
         delete key.easeOut;
       }
       if (lit.in && lit.out) lit.auto = true;
@@ -244332,6 +244532,123 @@ function morphPaths(source, target2, o) {
   return { from: clean3(a), to: clean3(b) };
 }
 
+// src/motion/handles/boundary.ts
+var MAX_DEPTH2 = 64;
+var QUIET = /* @__PURE__ */ new Set(["then", "catch", "finally", "toJSON", "constructor", "prototype", "__proto__", "toString", "toLocaleString", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable"]);
+var LABELS = /* @__PURE__ */ new WeakMap();
+function labelApi(host, label2) {
+  LABELS.set(host, label2);
+}
+function missingName(host, name, known) {
+  const label2 = LABELS.get(host) ?? { name: "this object", code: "MOTION_SCRIPT_INVALID" };
+  const near3 = closestName(name, known);
+  const hint = near3 === null ? "" : ` Did you mean ${near3}?`;
+  return new MotionError(label2.code, `${label2.name} has no ${JSON.stringify(name)}.${hint} It has ${known.join(", ") || "nothing a script can read"}`);
+}
+function isObject(v) {
+  return typeof v === "object" && v !== null || typeof v === "function";
+}
+function createBoundary(intrinsics) {
+  const surfaceOf = /* @__PURE__ */ new WeakMap();
+  const hostOf = /* @__PURE__ */ new WeakMap();
+  const scriptFnOf = /* @__PURE__ */ new WeakMap();
+  const origins = /* @__PURE__ */ new WeakMap();
+  const seal = (s) => {
+    Object.setPrototypeOf(s, null);
+    return Object.freeze(s);
+  };
+  const strict = (target2, host) => new Proxy(target2, {
+    get(t, name, receiver) {
+      if (typeof name !== "string" || name in t || QUIET.has(name)) return Reflect.get(t, name, receiver);
+      try {
+        void Reflect.get(host, name);
+      } catch (e) {
+        throw scriptError(e);
+      }
+      throw scriptError(missingName(host, name, Object.keys(t)));
+    }
+  });
+  const scriptError = (e) => {
+    if (!(e instanceof Error)) return e;
+    const ce = new intrinsics.error(e.message);
+    ce.name = e.name;
+    const code2 = e.code;
+    if (typeof code2 === "string") ce.code = code2;
+    origins.set(ce, e);
+    return ce;
+  };
+  const toScript = (v) => {
+    if (!isObject(v)) return v;
+    const script = scriptFnOf.get(v);
+    if (script !== void 0) return script;
+    const known = surfaceOf.get(v);
+    if (known !== void 0) return known;
+    if (hostOf.has(v)) return v;
+    if (typeof v === "function") {
+      const fn2 = v;
+      const surface2 = (...args) => {
+        try {
+          return toScript(fn2(...args.map((a) => fromScript(a))));
+        } catch (e) {
+          throw scriptError(e);
+        }
+      };
+      const members = Object.keys(fn2);
+      const shown = members.length > 0 ? strict(surface2, v) : surface2;
+      surfaceOf.set(v, shown);
+      hostOf.set(shown, v);
+      for (const k of members) surface2[k] = toScript(fn2[k]);
+      seal(surface2);
+      return shown;
+    }
+    if (Array.isArray(v)) {
+      const a = intrinsics.array();
+      for (let i2 = 0; i2 < v.length; i2++) a[i2] = toScript(v[i2]);
+      return a;
+    }
+    const target2 = /* @__PURE__ */ Object.create(null);
+    const surface = strict(target2, v);
+    surfaceOf.set(v, surface);
+    hostOf.set(surface, v);
+    for (const k of Object.keys(v)) target2[k] = toScript(v[k]);
+    Object.freeze(target2);
+    return surface;
+  };
+  const hostFunction = (fn2) => {
+    const known = hostOf.get(fn2);
+    if (known !== void 0) return known;
+    const wrapped = (...args) => fromScript(fn2(...args.map((a) => toScript(a))));
+    hostOf.set(fn2, wrapped);
+    scriptFnOf.set(wrapped, fn2);
+    return wrapped;
+  };
+  const fromScript = (v, depth = 0) => {
+    if (!isObject(v)) return v;
+    const host = hostOf.get(v);
+    if (host !== void 0) return host;
+    if (typeof v === "function") return hostFunction(v);
+    if (depth > MAX_DEPTH2) throw new MotionError("MOTION_SCRIPT_INVALID", `a value nests deeper than ${MAX_DEPTH2} levels (or refers to itself)`);
+    if (Array.isArray(v)) {
+      const out3 = [];
+      for (let i2 = 0; i2 < v.length; i2++) out3.push(fromScript(v[i2], depth + 1));
+      return out3;
+    }
+    const then = v.then;
+    if (typeof then === "function") {
+      then.call(v, void 0, () => void 0);
+      throw new MotionError("MOTION_SCRIPT_INVALID", "a promise reached the API: motion scripts run synchronously, so an async callback or an await cannot work");
+    }
+    const out2 = {};
+    for (const k of Object.keys(v)) out2[k] = fromScript(v[k], depth + 1);
+    return out2;
+  };
+  return {
+    toScript,
+    fromScript: (v) => fromScript(v),
+    original: (e) => isObject(e) ? origins.get(e) : void 0
+  };
+}
+
 // src/motion/handles/property.ts
 init_kinds();
 function reportOnce2(state, level, code2, at2, message) {
@@ -244410,7 +244727,7 @@ function propertyHandle(state, get3, o = {}) {
         if (options === null || typeof options !== "object") throw invalid(`from().to() takes { at, dur?, ease? }, got ${show(options)}`);
         const { t, track, ctx } = begin(options.force);
         if (t.family === "doc") throw holdOnly(t, "from()");
-        const at2 = frame(t, options.at);
+        const at2 = frame(t, required(options.at, "at", `${t.label}: from().to()`));
         const dur = options.dur === void 0 ? void 0 : frame(t, options.dur);
         const rest = valueAt(track, at2, ctx);
         const start = opts?.relative === true ? add3(t, rest, v) : t.coerce(v);
@@ -244427,7 +244744,7 @@ function propertyHandle(state, get3, o = {}) {
       if (opts === void 0 || opts === null || typeof opts !== "object") throw invalid(`to() takes (value, { at, dur?, ease? }), got ${show(opts)}`);
       const { t, track, ctx } = begin(opts.force);
       if (t.family === "doc") throw holdOnly(t, "to()");
-      const at2 = frame(t, opts.at);
+      const at2 = frame(t, required(opts.at, "at", `${t.label}: to()`));
       const dur = opts.dur === void 0 ? void 0 : frame(t, opts.dur);
       let target2 = t.coerce(v);
       if (opts.space === "comp") {
@@ -244455,7 +244772,7 @@ function propertyHandle(state, get3, o = {}) {
       const { t, track, ctx } = begin(call.force);
       if (t.family === "doc") throw holdOnly(t, "spring()");
       if (t.family === "path") throw notAnimatable(`${t.label}: a path has no spring() call: it cannot settle on one value; use morphTo, or a spring ease on keys`);
-      const at2 = frame(t, call.at);
+      const at2 = frame(t, required(call.at, "at", `${t.label}: spring()`));
       const dur = call.dur === void 0 ? void 0 : frame(t, call.dur);
       if (dur !== void 0 && call.clip !== true) {
         throw new MotionError("MOTION_SPRING_DUR", `${t.label}: spring() ends at its settle frame; dur needs { clip: true } to cut it short`);
@@ -244487,6 +244804,7 @@ function propertyHandle(state, get3, o = {}) {
       return o.abs === void 0 ? handle2 : o.abs();
     }
   };
+  labelApi(handle2, { name: "this property handle", code: "MOTION_SCRIPT_INVALID" });
   return handle2;
 }
 function refusedHandle(error) {
@@ -244629,6 +244947,14 @@ function mapPath(p, m) {
 function pathSpace(ref3) {
   const chain2 = parentMatrix(ref3.comp, ref3.layer);
   return multiply(multiply(chain2, layerMatrix2(ref3.layer, 0, ref3.comp.fps)), groupChain(ref3.layer, ref3.pointer));
+}
+function centreOf(p) {
+  const xs = p.v.map((q) => q[0]);
+  const ys = p.v.map((q) => q[1]);
+  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+}
+function moved(p, by) {
+  return { ...p, v: p.v.map((q) => [q[0] + by[0], q[1] + by[1]]) };
 }
 function layerHandle(state, bound) {
   let handles = HANDLES.get(state);
@@ -244942,12 +245268,23 @@ function layerHandle(state, bound) {
       if (other !== void 0) {
         const value = other.layer.kind === "shape" ? itemPath(other) : void 0;
         if (value === void 0) throw invalid(`${label2}: the morph target is not a path`);
-        const m = multiply(invert2(pathSpace(ref3)), pathSpace(other));
-        targetPath = mapPath(value, m);
+        targetPath = mapPath(value, multiply(invert2(morphSpace(ref3, label2)), morphSpace(other, label2)));
       } else {
         targetPath = bezier(to, `${label2} morphTo target`);
       }
-      const { from: a, to: b } = morphPaths(valueAt(track, at2, ctx), targetPath, { correspondence });
+      const source = valueAt(track, at2, ctx);
+      const inPlace = o.inPlace;
+      if (inPlace !== void 0 && typeof inPlace !== "boolean") throw invalid(`${label2}: inPlace is true or false, got ${show(inPlace)}`);
+      const [cx, cy] = centreOf(source);
+      const [tx, ty] = centreOf(targetPath);
+      if (inPlace === true) {
+        targetPath = moved(targetPath, [cx - tx, cy - ty]);
+      } else {
+        const away = Math.hypot(tx - cx, ty - cy);
+        const span = Math.max(...source.v.map((q) => Math.hypot(q[0] - cx, q[1] - cy)));
+        if (away > Math.max(span, 1)) report3("MORPH_TRAVELS", `the target sits ${Math.round(away)} px away, so the shape travels there as it morphs; pass { inPlace: true } to morph where it stands`);
+      }
+      const { from: a, to: b } = morphPaths(source, targetPath, { correspondence });
       const next = insertSegment(track, a, b, at2, dur, o.ease, ctx);
       if ("keys" in next) next.authored = { kind: "morph", from: holder.id, to: other !== void 0 ? other.layer.id : "path", correspondence };
       t.touched?.();
@@ -245136,7 +245473,17 @@ function layerHandle(state, bound) {
   };
   LAYERS.set(handle2, bound);
   handles.set(layer2, handle2);
+  labelApi(handle2, { name, code: "PROPERTY_NOT_ANIMATABLE" });
   return handle2;
+}
+function morphSpace(ref3, label2) {
+  try {
+    return pathSpace(ref3);
+  } catch (e) {
+    if (!(e instanceof MotionError) || e.code !== "MOTION_ANIMATED_ANCESTOR") throw e;
+    const why = e.message.replace(/^MOTION_ANIMATED_ANCESTOR: /, "");
+    throw new MotionError(e.code, `${label2} morphTo: ${why}. A morph reads both paths when this line runs, so write it above the line that keys that layer, or pass a value from path('M...') as the target`, { at: ref3.layer.id });
+  }
 }
 function itemPath(ref3) {
   if (ref3.layer.kind !== "shape") return void 0;
@@ -245303,7 +245650,7 @@ function bakeOvershoot(doc, o) {
       walkTracks(layer2, (track, pointer) => {
         if (track.keys.length < 2) return;
         const ctx = trackContext(comp, layer2, pointer, track, report3);
-        if (ctx.info.kind !== "spatial" && ctx.info.kind !== "shape") return;
+        if (ctx.info.kind !== "spatial" && ctx.info.kind !== "shape" && ctx.info.kind !== "color") return;
         if (ctx.separable && !o.noSeparate && !track.keys.some((k) => k.ae !== void 0)) return;
         const bakes = ctx.separable && o.noSeparate ? (a, b) => sideSeparates(a.easeOut) || sideSeparates(b.easeIn) : segmentOvershoots;
         const next = bakeSegments(track, bakes, ctx);
@@ -245340,21 +245687,21 @@ function clampBaked(doc, report3) {
     if (!range) return;
     const [lo, hi] = range;
     const clamp2 = (x) => x < lo ? lo : x > hi ? hi : x;
-    let moved = 0;
+    let moved2 = 0;
     const inside = (k) => k.t > b.from && k.t < b.to;
     for (const k of track.keys) {
       if (!inside(k)) continue;
       if (typeof k.v === "number") {
         const c = clamp2(k.v);
-        if (c !== k.v) moved += 1;
+        if (c !== k.v) moved2 += 1;
         k.v = c;
       } else if (Array.isArray(k.v) && k.v.every((x) => typeof x === "number")) {
         const c = k.v.map(clamp2);
-        if (c.some((x, i2) => x !== k.v[i2])) moved += 1;
+        if (c.some((x, i2) => x !== k.v[i2])) moved2 += 1;
         k.v = c;
       }
     }
-    if (moved) report3.push(motionItem("info", "BAKE_VALUE_CLAMPED", `${moved} baked key(s) of this ${b.kind} overshoot the AE range [${lo}, ${hi}] and were clamped to it`, `${layer2.id}${pointer}`, { moved, range }));
+    if (moved2) report3.push(motionItem("info", "BAKE_VALUE_CLAMPED", `${moved2} baked key(s) of this ${b.kind} overshoot the AE range [${lo}, ${hi}] and were clamped to it`, `${layer2.id}${pointer}`, { moved: moved2, range }));
   });
 }
 function unbake(doc) {
@@ -245391,98 +245738,6 @@ var import_node_module4 = __toESM(require("node:module"), 1);
 var import_node_path42 = __toESM(require("node:path"), 1);
 var import_node_util2 = require("node:util");
 var import_node_vm2 = __toESM(require("node:vm"), 1);
-
-// src/motion/handles/boundary.ts
-var MAX_DEPTH2 = 64;
-function isObject(v) {
-  return typeof v === "object" && v !== null || typeof v === "function";
-}
-function createBoundary(intrinsics) {
-  const surfaceOf = /* @__PURE__ */ new WeakMap();
-  const hostOf = /* @__PURE__ */ new WeakMap();
-  const scriptFnOf = /* @__PURE__ */ new WeakMap();
-  const origins = /* @__PURE__ */ new WeakMap();
-  const seal = (s) => {
-    Object.setPrototypeOf(s, null);
-    return Object.freeze(s);
-  };
-  const scriptError = (e) => {
-    if (!(e instanceof Error)) return e;
-    const ce = new intrinsics.error(e.message);
-    ce.name = e.name;
-    const code2 = e.code;
-    if (typeof code2 === "string") ce.code = code2;
-    origins.set(ce, e);
-    return ce;
-  };
-  const toScript = (v) => {
-    if (!isObject(v)) return v;
-    const script = scriptFnOf.get(v);
-    if (script !== void 0) return script;
-    const known = surfaceOf.get(v);
-    if (known !== void 0) return known;
-    if (hostOf.has(v)) return v;
-    if (typeof v === "function") {
-      const fn2 = v;
-      const surface2 = (...args) => {
-        try {
-          return toScript(fn2(...args.map((a) => fromScript(a))));
-        } catch (e) {
-          throw scriptError(e);
-        }
-      };
-      surfaceOf.set(v, surface2);
-      hostOf.set(surface2, v);
-      for (const k of Object.keys(fn2)) surface2[k] = toScript(fn2[k]);
-      return seal(surface2);
-    }
-    if (Array.isArray(v)) {
-      const a = intrinsics.array();
-      for (let i2 = 0; i2 < v.length; i2++) a[i2] = toScript(v[i2]);
-      return a;
-    }
-    const surface = /* @__PURE__ */ Object.create(null);
-    surfaceOf.set(v, surface);
-    hostOf.set(surface, v);
-    for (const k of Object.keys(v)) surface[k] = toScript(v[k]);
-    return Object.freeze(surface);
-  };
-  const hostFunction = (fn2) => {
-    const known = hostOf.get(fn2);
-    if (known !== void 0) return known;
-    const wrapped = (...args) => fromScript(fn2(...args.map((a) => toScript(a))));
-    hostOf.set(fn2, wrapped);
-    scriptFnOf.set(wrapped, fn2);
-    return wrapped;
-  };
-  const fromScript = (v, depth = 0) => {
-    if (!isObject(v)) return v;
-    const host = hostOf.get(v);
-    if (host !== void 0) return host;
-    if (typeof v === "function") return hostFunction(v);
-    if (depth > MAX_DEPTH2) throw new MotionError("MOTION_SCRIPT_INVALID", `a value nests deeper than ${MAX_DEPTH2} levels (or refers to itself)`);
-    if (Array.isArray(v)) {
-      const out3 = [];
-      for (let i2 = 0; i2 < v.length; i2++) out3.push(fromScript(v[i2], depth + 1));
-      return out3;
-    }
-    const then = v.then;
-    if (typeof then === "function") {
-      then.call(v, void 0, () => void 0);
-      throw new MotionError("MOTION_SCRIPT_INVALID", "a promise reached the API: motion scripts run synchronously, so an async callback or an await cannot work");
-    }
-    const out2 = {};
-    for (const k of Object.keys(v)) out2[k] = fromScript(v[k], depth + 1);
-    return out2;
-  };
-  return {
-    toScript,
-    fromScript: (v) => fromScript(v),
-    original: (e) => isObject(e) ? origins.get(e) : void 0
-  };
-}
-
-// src/motion/loader.ts
 var TIMEOUT_MS = 3e4;
 var CONSOLE_LINES = 1e3;
 var SURFACE = ["motion", "ease", "spring", "stagger", "t", "color", "path"];
@@ -245513,10 +245768,16 @@ function readSource(file, o) {
   if (typeof strip2 !== "function") {
     throw new MotionError("MOTION_TS_UNSUPPORTED", `${import_node_path42.default.basename(file)}: type stripping needs Node 22.13 or later and this is ${process.version}; write the script as plain .js with the same import line`);
   }
+  const emit = process.emitWarning;
+  process.emitWarning = ((w2, ...rest) => {
+    if (!String(w2).includes("stripTypeScriptTypes")) emit.call(process, w2, ...rest);
+  });
   try {
     return strip2(src, { mode: "strip" });
   } catch (e) {
     throw invalidScript(file, `its TypeScript cannot be stripped (only erasable syntax works): ${e.message}`);
+  } finally {
+    process.emitWarning = emit;
   }
 }
 function checkSurface(file, program) {
@@ -245682,6 +245943,7 @@ function loadScript(file, helpers, o = {}) {
     if (e?.name === "SyntaxError") throw invalidScript(file, `does not compile: ${describe2(e)}`);
     throw translate2(e);
   }
+  labelApi(spring, { name: "spring", code: "MOTION_SCRIPT_INVALID" });
   const surface = { motion, ease, spring, stagger: helpers.stagger, t: helpers.t, color: helpers.color, path: helpers.path };
   const script = runInContext(() => boundary.fromScript(factory(...SURFACE.map((name) => boundary.toScript(surface[name])))));
   if (!isMotionScript(script)) throw invalidScript(file, `export default must be what motion(name, fn) returns, got ${describe2(script)}`);

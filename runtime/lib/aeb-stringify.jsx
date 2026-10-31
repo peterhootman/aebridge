@@ -12,7 +12,15 @@
 // Node parses the result with JSON.parse; U+2028 and U+2029 inside strings come out escaped, which is legal
 // JSON and never reaches ExtendScript source.
 //
-// Exposes AEB.stringify(value, depthCap), AEB.quote(string), AEB.isArray(value) and AEB.crc32(asciiString).
+// A plain number is written with String(number), which on AE 26.5 keeps 15 significant digits at most, 14 decimals below
+// 1 and 15 significant digits again below 1e-6 (measured p16 a, p17 a_forms). toFixed, toPrecision, toExponential and
+// toSource stop at the same digits and pad with zeros, and toString(2) and (16) drop the fraction, so nothing native prints
+// what a double holds. AEB.exact(v) marks a number that has to survive: AE keeps speeds and influences as doubles (p17
+// b_stored), so the exporter writes those with AEB.exactText, 17 significant digits worked out from the bits. At about
+// 0.1 ms a number on 26.5 (p20) it is for the fields that need it, not for every number in an export.
+//
+// Exposes AEB.stringify(value, depthCap), AEB.quote(string), AEB.isArray(value), AEB.crc32(asciiString), AEB.exact(number)
+// and AEB.exactText(number).
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 if (typeof AEB !== 'object' || AEB === null) {
@@ -69,12 +77,144 @@ AEB.quote = function (s) {
   return out.join('');
 };
 
+AEB.EXACT_LIMB = 10000000;
+
+AEB.exactMul = function (limbs, factor) {
+  var carry = 0, i, x, base = AEB.EXACT_LIMB;
+  for (i = 0; i < limbs.length; i++) {
+    x = limbs[i] * factor + carry;
+    carry = Math.floor(x / base);
+    limbs[i] = x - carry * base;
+  }
+  while (carry > 0) {
+    limbs.push(carry % base);
+    carry = Math.floor(carry / base);
+  }
+};
+
+AEB.exactZeros = function (n) {
+  var s = '';
+  while (n-- > 0) {
+    s += '0';
+  }
+  return s;
+};
+
+// The decimal digits of a positive double, whole: m x 2^e with m a 53-bit integer, multiplied out in limbs of base 1e7.
+// Returns { digits, point }: digits with the decimal point `point` places in. Every step is exact in doubles.
+AEB.exactDigits = function (v) {
+  var m = v, e = 0, limbs = [], k = 0, i, t, digits;
+  while (m >= 9007199254740992) {
+    m /= 2;
+    e++;
+  }
+  while (m < 4503599627370496) {
+    m *= 2;
+    e--;
+  }
+  while (e < 0 && m % 2 === 0) {
+    m /= 2;
+    e++;
+  }
+  while (m > 0) {
+    i = m % AEB.EXACT_LIMB;
+    limbs.push(i);
+    m = (m - i) / AEB.EXACT_LIMB;
+  }
+  if (e < 0) {
+    k = -e;
+    for (i = k; i >= 10; i -= 10) {
+      AEB.exactMul(limbs, 9765625);
+    }
+    if (i > 0) {
+      AEB.exactMul(limbs, Math.pow(5, i));
+    }
+  } else {
+    for (i = e; i >= 20; i -= 20) {
+      AEB.exactMul(limbs, 1048576);
+    }
+    if (i > 0) {
+      AEB.exactMul(limbs, Math.pow(2, i));
+    }
+  }
+  digits = String(limbs[limbs.length - 1]);
+  for (i = limbs.length - 2; i >= 0; i--) {
+    t = String(limbs[i]);
+    digits += AEB.exactZeros(7 - t.length) + t;
+  }
+  return { digits: digits, point: digits.length - k };
+};
+
+// A number as JSON text that parses back to the same double in a correct parser (Node's): 17 significant digits, the same
+// answer as toPrecision(17) in Node, checked over 200,014 doubles and on 26.5 over 64 (p17 exactSample). ExtendScript's own
+// parseFloat is not such a parser, it misread 295 of 2,000 of these strings by an ulp, so nothing here tests a shorter
+// form with it. An integer below 1e15 needs none of this.
+AEB.exactText = function (v) {
+  var neg, d, digits, point, i, up;
+  if (!isFinite(v)) {
+    return 'null';
+  }
+  if (v === 0) {
+    return '0';
+  }
+  if (Math.floor(v) === v && Math.abs(v) < 1e15) {
+    return String(v);
+  }
+  neg = v < 0;
+  d = AEB.exactDigits(neg ? -v : v);
+  digits = d.digits;
+  point = d.point;
+  if (digits.length > 17) {
+    up = digits.charCodeAt(17) >= 53;
+    digits = digits.substring(0, 17);
+    for (i = 16; up && i >= 0; i--) {
+      if (digits.charAt(i) === '9') {
+        digits = digits.substring(0, i) + '0' + digits.substring(i + 1);
+      } else {
+        digits = digits.substring(0, i) + String(digits.charCodeAt(i) - 47) + digits.substring(i + 1);
+        up = false;
+      }
+    }
+    if (up) {
+      digits = '1' + digits.substring(0, 16);
+      point++;
+    }
+  }
+  i = digits.length;
+  while (i > 1 && digits.charAt(i - 1) === '0') {
+    i--;
+  }
+  digits = digits.substring(0, i);
+  if (point > 21 || point < -5) {
+    digits = digits.charAt(0) + (digits.length > 1 ? '.' + digits.substring(1) : '') + 'e' + (point > 0 ? '+' : '-') + Math.abs(point - 1);
+  } else if (point <= 0) {
+    digits = '0.' + AEB.exactZeros(-point) + digits;
+  } else if (digits.length <= point) {
+    digits += AEB.exactZeros(point - digits.length);
+  } else {
+    digits = digits.substring(0, point) + '.' + digits.substring(point);
+  }
+  return (neg ? '-' : '') + digits;
+};
+
+AEB.ExactNumber = function (v) {
+  this.v = v;
+};
+
+// Marks a number for AEB.exactText when it is serialized.
+AEB.exact = function (v) {
+  return new AEB.ExactNumber(v);
+};
+
 // Serializes a primitive. Returns the JSON text, null for a container (object or array) and undefined for a
 // value JSON cannot carry (undefined, a function).
 AEB.stringifyPrimitive = function (v) {
   var t = typeof v;
   if (v === null) {
     return 'null';
+  }
+  if (v instanceof AEB.ExactNumber) {
+    return AEB.exactText(v.v);
   }
   if (t === 'undefined' || t === 'function') {
     return undefined;

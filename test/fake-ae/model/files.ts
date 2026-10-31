@@ -10,6 +10,7 @@ import { ApiObject } from '../api.ts';
 import type { FakeAe } from '../host.ts';
 import { AeError } from '../types.ts';
 import { normalizeVirtual, realToVirtual, virtualBase, virtualParent } from '../vfs.ts';
+import { parseLikeExtendScript } from '../es-number.ts';
 
 export const PERMISSION_DENIED = 'Permission denied (is Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network enabled?)';
 
@@ -209,6 +210,12 @@ export class FileApi extends FsEntryApi {
     const s = this._buf.slice(this._pos, this._pos + n);
     this._pos += s.length;
     if (this._mode === 'r' && /\.jsx$/i.test(this._vpath)) this._host._noteScriptRead(this._vpath, s);
+    // a data chunk is evaled, and V8 would parse what ExtendScript's parser misreads
+    if (this._mode === 'r' && /\.data\.\d{2,}\.jsx$/i.test(this._vpath)) {
+      const read = parseLikeExtendScript(s);
+      if (read.moved > 0) this._host._trap('literal-parser-misreads', this._vpath, `${read.moved} decimal literal(s) came back another double`);
+      return read.text;
+    }
     return s;
   }
   readln(): string {

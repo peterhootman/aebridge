@@ -425,8 +425,14 @@ test('every: 2, smooth: BEZIER, auto, continuous, speed the Catmull-Rom slope, i
   const mid = t.keys[2] as Keyframe<number>;
   assert.deepEqual(mid.ae?.easeIn, [{ speed: 300, influence: DEFAULT_INFLUENCE }], '10 units a frame, 30 fps');
   assert.deepEqual(mid.ae?.easeOut, mid.ae?.easeIn);
-  // continuous means one speed through a key, the outermost keys included (the fake and AE read it back so)
-  for (const k of [t.keys[0], t.keys[4]]) assert.deepEqual(k?.ae?.easeIn, k?.ae?.easeOut);
+  // an end key has its one segment on one side and speed 0 past the track's end (measured p17 f_auto)
+  assert.deepEqual((t.keys[0]?.ae?.easeOut as AeEase[])[0]?.speed, 300);
+  assert.deepEqual((t.keys[0]?.ae?.easeIn as AeEase[])[0]?.speed, 0);
+  assert.deepEqual((t.keys[4]?.ae?.easeIn as AeEase[])[0]?.speed, 300);
+  assert.deepEqual((t.keys[4]?.ae?.easeOut as AeEase[])[0]?.speed, 0);
+  // the two lengths add on a corner, not the chord (measured p17 f_auto: 66.667 px/s where the chord would read 47.1)
+  const corner = keyed(bakeTrack(keysFromList<Vec2>([{ t: 0, v: [0, 0] }, { t: 2, v: [60, 0] }, { t: 4, v: [60, 60] }], undefined, ctx(POSITION)), { every: 2, smooth: true }, ctx(POSITION)));
+  assert.ok(Math.abs(((corner.keys[1]?.ae?.easeOut as AeEase[])[0]?.speed as number) - 900) < 1e-9, '120 px over 4 frames at 30 fps');
   const curved = keyed(bakeTrack(keysFromList<Vec2>([{ t: 0, v: [0, 0] }, { t: 10, v: [90, 0] }], ease.inOutSine, ctx(POSITION)), { every: 2, smooth: true }, ctx(POSITION)));
   for (const k of curved.keys) {
     for (const e of [...(k.ae?.easeIn as AeEase[]), ...(k.ae?.easeOut as AeEase[])]) assert.ok(e.speed >= 0, 'no negative spatial speed');

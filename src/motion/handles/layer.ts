@@ -14,6 +14,7 @@ import { insertSegment, valueAt } from '../keys.ts';
 import { duplicateLayer, moveLayer, parentMatrix, reparent } from '../layers.ts';
 import { morphPaths } from '../morph.ts';
 import type { MotionState } from '../types.ts';
+import { labelApi } from './boundary.ts';
 import { itemAt, listHandles, type ContentEntry, type ItemFamily } from './contents.ts';
 import { keyContext, propertyHandle, refusedHandle, reportOnce, type Target } from './property.ts';
 import { squircleTarget } from './squircle.ts';
@@ -144,6 +145,18 @@ function mapPath(p: BezierPath, m: Mat2x3): BezierPath {
 function pathSpace(ref: PathRef): Mat2x3 {
   const chain = parentMatrix(ref.comp, ref.layer);
   return multiply(multiply(chain, layerMatrix(ref.layer, 0, ref.comp.fps)), groupChain(ref.layer, ref.pointer));
+}
+
+/** The middle of a path's vertices: tangents stay out of it, this only has to say where a shape sits. */
+function centreOf(p: BezierPath): Vec2 {
+  const xs = p.v.map((q) => q[0]);
+  const ys = p.v.map((q) => q[1]);
+  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+}
+
+/** A morph target with its middle moved onto `to`. */
+function moved(p: BezierPath, by: Vec2): BezierPath {
+  return { ...p, v: p.v.map((q) => [q[0] + by[0], q[1] + by[1]]) };
 }
 
 export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
@@ -460,12 +473,24 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
         // 7.4 step 1: read both in their own layer space and carry the target into the source's
         const value = other.layer.kind === 'shape' ? itemPath(other) : undefined;
         if (value === undefined) throw invalid(`${label}: the morph target is not a path`);
-        const m = multiply(invert(pathSpace(ref)), pathSpace(other));
-        targetPath = mapPath(value, m);
+        targetPath = mapPath(value, multiply(invert(morphSpace(ref, label)), morphSpace(other, label)));
       } else {
         targetPath = bezier(to, `${label} morphTo target`);
       }
-      const { from: a, to: b } = morphPaths(valueAt(track, at, ctx), targetPath, { correspondence });
+      const source = valueAt(track, at, ctx);
+      // `inPlace` waits on the field in PathHandle (src/ir/types.ts, phase2-requests-live.md); a script is never type-checked
+      const inPlace = (o as { inPlace?: unknown }).inPlace;
+      if (inPlace !== undefined && typeof inPlace !== 'boolean') throw invalid(`${label}: inPlace is true or false, got ${show(inPlace)}`);
+      const [cx, cy] = centreOf(source);
+      const [tx, ty] = centreOf(targetPath);
+      if (inPlace === true) {
+        targetPath = moved(targetPath, [cx - tx, cy - ty]);
+      } else {
+        const away = Math.hypot(tx - cx, ty - cy);
+        const span = Math.max(...source.v.map((q) => Math.hypot(q[0] - cx, q[1] - cy)));
+        if (away > Math.max(span, 1)) report('MORPH_TRAVELS', `the target sits ${Math.round(away)} px away, so the shape travels there as it morphs; pass { inPlace: true } to morph where it stands`);
+      }
+      const { from: a, to: b } = morphPaths(source, targetPath, { correspondence });
       const next = insertSegment(track, a, b, at, dur, o.ease, ctx);
       if ('keys' in next) next.authored = { kind: 'morph', from: holder.id, to: other !== undefined ? other.layer.id : 'path', correspondence };
       t.touched?.();
@@ -656,7 +681,19 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
   };
   LAYERS.set(handle, bound);
   handles.set(layer, handle);
+  labelApi(handle, { name, code: 'PROPERTY_NOT_ANIMATABLE' });
   return handle;
+}
+
+/** pathSpace, with what to do when a chain is animated: the order of the lines is the script's to change. */
+function morphSpace(ref: PathRef, label: string): Mat2x3 {
+  try {
+    return pathSpace(ref);
+  } catch (e) {
+    if (!(e instanceof MotionError) || e.code !== 'MOTION_ANIMATED_ANCESTOR') throw e;
+    const why = e.message.replace(/^MOTION_ANIMATED_ANCESTOR: /, '');
+    throw new MotionError(e.code, `${label} morphTo: ${why}. A morph reads both paths when this line runs, so write it above the line that keys that layer, or pass a value from path('M...') as the target`, { at: ref.layer.id });
+  }
 }
 
 function itemPath(ref: PathRef): BezierPath | undefined {

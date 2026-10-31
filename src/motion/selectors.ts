@@ -237,16 +237,36 @@ function editDistance(a: string, b: string): number {
   return prev[b.length] as number;
 }
 
+/** The name in `known` a misspelt `name` most likely meant, or null when none is near. */
+export function closestName(name: string, known: readonly string[]): string | null {
+  let best: string | null = null;
+  let score = Math.max(2, Math.ceil(name.length / 3)) + 1;
+  for (const k of known) {
+    const d = editDistance(name.toLowerCase(), k.toLowerCase());
+    if (d < score) {
+      score = d;
+      best = k;
+    }
+  }
+  return best;
+}
+
 /** SELECTOR_NO_MATCH: the query and the paths nearest to it, so the message can be acted on without running aeb ls. */
 export function noMatchError(doc: AeirProject, root: Comp, query: string): MotionError {
+  const roleTail = /:([a-z]+)$/.exec(query)?.[1];
   const last = query.replace(/:[a-z]+$/, '').split('/').pop() ?? query;
-  const near = entries(doc, root, true)
+  const ranked = entries(doc, root, true)
     .filter((e) => e.layer.helperOf === undefined)
-    .map((e) => ({ path: e.names.join('/'), d: editDistance(last.toLowerCase(), selectorName(e.layer).toLowerCase()) }))
-    .sort((a, b) => a.d - b.d || a.path.localeCompare(b.path, 'en'))
-    .slice(0, 6)
-    .map((e) => e.path);
-  return new MotionError('SELECTOR_NO_MATCH', `no layer matches ${JSON.stringify(query)} in comp ${root.name}; closest: ${near.join(', ') || 'the comp is empty'}`);
+    .map((e) => ({ path: e.names.join('/'), comp: e.comp, d: editDistance(last.toLowerCase(), selectorName(e.layer).toLowerCase()) }))
+    .sort((a, b) => a.d - b.d || a.path.localeCompare(b.path, 'en'));
+  // P2-14: a bare name searches the bound comp only, so the commonest miss is a layer that exists one comp down
+  const nested = !query.includes('/') ? ranked.filter((e) => e.d === 0 && e.comp !== root).map((e) => e.path) : [];
+  const near = ranked.slice(0, 6).map((e) => e.path);
+  const parts = [`no layer matches ${JSON.stringify(query)} in comp ${root.name}`];
+  if (nested.length > 0) parts.push(`a name with no / searches this comp's own layers, and ${JSON.stringify(last)} is in a nested comp: write sel(${JSON.stringify(nested[0])})${nested.length > 1 ? ` (or one of ${nested.length} such paths)` : ''}`);
+  else parts.push(`closest: ${near.join(', ') || 'the comp is empty'}`);
+  if (roleTail !== undefined && !(ROLES as readonly string[]).includes(roleTail)) parts.push(`:${roleTail} is not a role (${ROLES.join(', ')})`);
+  return new MotionError('SELECTOR_NO_MATCH', parts.join('; '));
 }
 
 export function ambiguousError(query: string, hits: SelectHit[]): MotionError {

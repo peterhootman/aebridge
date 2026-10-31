@@ -237,6 +237,33 @@ Keys on animator properties are unmeasured: p06 proved they can be added, not ke
 
 **P2-36. `space: 'comp'`.** Ruling: `fromComp` at frame 0; any animated ancestor is `MOTION_ANIMATED_ANCESTOR`. Unlike `parentTo` this is the spec's hard error, since the target would mean a different place at every frame.
 
+**Rulings of the live stage (2026-10-31).** Measured on AE 26.5 by p16 to p25, `probes/ae-26.5-macos/REPORT.md` sections 15 and 16. These win over the P2 rulings they name.
+
+**L-1. The bit tier on a speed or an influence is equality of doubles, and the channel carries them whole.** P2-3 and `eq15` are replaced for these two fields. Measured: AE stores doubles (120 values on 6 properties at 3 rates), the exporter's `String(number)` stops at 15 digits and so does every native formatter (`toPrecision(17)` prints `0.33333333333333000`), so nothing short of arithmetic prints them. `AEB.exact` marks them, `AEB.exactText` writes 17 significant digits from the bits (64 of 64 against Node on 26.5). No tolerance: `eqAeNumber` is `a === b || a === b * 0.01 * 100`, the second term being the one thing AE does to them, keeping an influence or a percent property's speed as a fraction, which moves 19 of 120 influences and 20 of 120 Scale speeds by one ulp and is reproduced count for count by that expression. A mutation of one ulp the trip does not explain fails (`test/motion/check.test.ts`). The handle tier 1e-3 is untouched.
+
+**L-2. The bit tier on a spatial tangent compares float32.** Measured: tangents are float32 (1/3 reads 0.3333333432674408, 178,956,971 double ulps away, 8.333333333333334 reads 8.3333330154418945), so `eq15` could not hold on any tangent float32 cannot represent. `eqTangent` is `eq15(fround(a), fround(b))`: what AE can hold, and one float32 step still fails. The 15-digit channel carries a float32 whole, so tangents stay plain numbers.
+
+**L-3. COLOR overshoot bakes, the P2-8 row moves.** Measured: a negative COLOR speed reads 0 (-120 on Fill and Stroke, -30 on Text Fill Color), so a Back ease on a color would lose its overshoot silently. Back on COLOR and on text animator `fillColor` routes to `overshoot`, so the matrix cells COLOR Fill and Animator Fill go from H to B. P2-8's last row is now: OneD, TwoD, ThreeD stay BEZIER (Scale -30 and Rect Size -30 are stored, Tracking -100 and Text Scale -50 too).
+
+**L-4. A speed AE derives gets one float32 ulp over the segment on top of the 11.3 tolerance.** Applies to LINEAR sides and auto-Bezier keys, never to a speed the bridge wrote. Measured: AE keeps values as float32 and derives these from them. At 300 px one ulp is 3.1e-5, over one frame at 30 fps 9.2e-4 px/s, and the tolerance on a slow segment is 1e-3: with float32 values in the fake, 7 segments of the 1,200-key stress track came out up to 1.11e-3 off (`src/build/motion.test.ts`). That number is the fake's, from AE's measured float32, not a live reading; the old double-valued fake could not show it at all, and live AE should. `derivedNoise` is that bound: one ulp of the larger end, over the shortest segment beside the key, in the track's speed units. It is 0 on SHAPE and under 2e-6 on a plain segment.
+
+**L-5. The side past an end key is compared with speed 0.** Measured: AE reads 0 there on every family whatever was written, and keeps the influence (p19, p16 j). Compile already writes 0. A hand-written block that asks otherwise gets `EASE_SPEED_READBACK` and no gate failure.
+
+**L-6. The sides facing a roving key are compared.** P2-33's reason is gone: roving on leaves a neighbour's eases alone, and the rewrite p04 saw comes from turning it off again, which the bridge never does (p16 h). `checkEases` and the runtime's readback now compare a BEZIER side beside a roving key at its usual tier; a LINEAR side there still reads a re-timed segment and stays skipped. Eases of the roving key itself stay skipped.
+
+**L-7. Time remap keys are replaced through a parked key.** Measured: removing the last key switches remapping off and every write then throws, so "clear then write" (6.5 step 1) could not work; default keys sit at the layer's start and start plus source duration, not its in and out points. `AEB.parkKey` leaves one key past the new ones, so nothing can collide and an update carries no old ease; `writeKeys` removes it after `setValuesAtTimes`. A static remap is one key, through `setValueAtKey`. Run on 26.5 by p20.
+
+**L-8. A smooth bake writes the speeds AE will read.** P2-24's "Catmull-Rom slope" holds on plain values. Measured: on spatial and COLOR the two segments' lengths add (66.667 px/s against a chord's 47.1), and an end key reads 0 on its outer side. `slope` in `keys.ts` is the two segments' average speeds weighted by duration, 0 past either end. Those keys compare at the readback tier, so a wrong number would have failed live.
+
+**L-9. A speed or an influence reaches AE as the double the build wrote, or the bit tier means nothing.** No tolerance moved; this is what makes L-1's equal doubles reachable. Found by the first live export of the section 7 example: one row of 2,922 failed, an influence of 31.999999999999996 reading 32. L-1 assumed ExtendScript carries a number unchanged from the data chunk to `KeyframeEase`, and it does not, for two unrelated reasons (`REPORT.md` section 16):
+
+- `Number(x)` and `parseFloat(x)` on a number snap it to a whole number when it rounds to one at 15 significant digits (p25, 396 of 396 rows), so `AEB.clampInfluence` and `AEB.easeList` moved it. The key itself is innocent: 133 of 133 values on both sides of a first, middle and last key follow the trip (p22). Ruling: nothing on the path of a speed or an influence calls either one on a number. `AEB.dataNumber` is the guard.
+- The source-literal parser is not correctly rounded: 251 of 2,277 real speeds and influences arrived another double, up to 43 ulps off, all of them over 15 significant digits (p21; in a real chunk 50 of 826 speeds, p24). Ruling: an ease's `speed` and `influence` stay a literal only where the parser is safe by construction, 15 significant digits or fewer, 17 fraction digits or fewer, no exponent. Anything else goes out as the pair `[m, k]`, an integer under 2^53 and a count of halvings, and `AEB.dataNumber` turns it back: each halving is exact, whatever the parser does to a long literal. This does not rely on the fitted model of the parser (`test/fake-ae/es-number.ts`), which exists so the fake can fail. A pair keeps a chunk pure data, so section 15's rule stands and both gates are unchanged: a first version wrote `m/2^k` as an expression, which ran on 26.5 and which `scripts/es3-gate.mjs` rightly refused. Only those two fields change shape, and only inside `easeIn` and `easeOut`; every other number is float32 in AE and stays a literal.
+
+The fake models both, measured row for row (`test/fake-ae/es-number.test.ts`). Neither failure could reach the fake before, because V8 is correctly rounded and its `Number` is the identity.
+
+The exporter writes only added animator properties: `ADBE Text Animator Properties` lists all 103 from the start and `canSetExpression` is the one attribute that tells (p17). Tracking Amount is px added between characters at any size, as P2-25 says (p17: 100 px a gap at sizes 100 and 50), so `animatorReach` stands. Keys on a shifted or stretched layer read composition time (p17), so the open P12 item of `45-layer` is closed and the runtime's order stands.
+
 ## 3. Interfaces
 
 The code is the contract. `src/ir/types.ts` holds what a script sees; `src/motion/types.ts` holds what the modules pass each other. Additive edits made there: `SourceInfo` motion `from`, `FromChain`, `ColorValue`, `PennerName`, `Ease` kind `penner`, `gradient(n).colors`, `LayerHandle.isolate`. Schemas are regenerated.
@@ -352,14 +379,14 @@ For every keyed track in `snapshot.doc`, by layer token and `toMatchPath(qualify
 | `v` | `expected` | 11.3: scalars 1e-3 x max(1, abs), colors 1/255, paths 1e-3 per vertex, text exact | readback |
 | `interpIn`, `interpOut` | `expected` | equal strings | exact |
 | ease list length | property arity (1, 2 or 3) | equal | exact |
-| speed and influence on a BEZIER side, every entry | `expected` `ae` | `eq15` | **bit** |
-| speed and influence on a LINEAR or HOLD side | `expected` `ae` | 1e-3 x max(1, abs): AE derives these, nobody wrote them | readback |
-| `tanIn`, `tanOut` | `expected` `ae` | `eq15` per element | bit |
+| speed and influence on a BEZIER side, every entry | `expected` `ae`; speed 0 past an end key (L-5) | `eqAeNumber`: equal doubles, or the percent trip (L-1) | **bit** |
+| speed and influence on a LINEAR or HOLD side | `expected` `ae` | 1e-3 x max(1, abs): AE derives these, nobody wrote them; a speed also gets `derivedNoise` (L-4) | readback |
+| `tanIn`, `tanOut` | `expected` `ae` | `eqTangent`: equal as float32 (L-2) | bit |
 | `temporalContinuous`, `temporalAutoBezier`, `spatialContinuous`, `spatialAutoBezier`, `roving` | `expected`, only flags the block names | equal | exact |
 | Handles, each BEZIER segment, each dimension | `clampHandle(IR handle)` against `aeToHandles` of the exported pair | absolute 1e-3 on x and y | **handle** |
 | `hold: true` | IR | `interpOut` is `HOLD` | exact |
 
-Skipped, each row listed in `skipped` with its reason: the handle compare on a zero-delta dimension, on a key with no handles (an authored `ae` key, whose tier is `bit`), and on a diagonal handle (compared as LINEAR); `t` and eases on a roving key (AE assigns both, checked against `run.json.layers[token].rovingTimes` when a run is given); all eases on TEXT_DOCUMENT.
+Skipped, each row listed in `skipped` with its reason: the handle compare on a zero-delta dimension, on a key with no handles (an authored `ae` key, whose tier is `bit`), and on a diagonal handle (compared as LINEAR); `t` and eases on a roving key (AE assigns both, checked against `run.json.layers[token].rovingTimes` when a run is given); a LINEAR side facing a roving key (L-6); all eases on TEXT_DOCUMENT.
 
 A test must mutate each compared field past its tolerance and see `checkEases` fail. A harness that cannot fail is not a gate.
 
@@ -379,14 +406,14 @@ Cells: **H** BEZIER with handles, tiers bit and handle. **L** LINEAR. **O** HOLD
 | Spatial: shape group Position (TwoD_SPATIAL, 1) | L | O | H | B | B | H | A | A | B | B |
 | Separated Position (OneD x 2) | L | O | H | H | B | H | A | A | B | B |
 | Scale (ThreeD, 3) | L | O | H | H | B | H | A | A | B | B |
-| COLOR: fill (COLOR, 1) | L | O | H | H | B | H | A | A | B | B |
+| COLOR: fill (COLOR, 1) | L | O | H | B (L-3) | B | H | A | A | B | B |
 | SHAPE: path (SHAPE, 1) | L | O | H | B | B | H | A | A | B | n |
 | Time remap (OneD scaled 1/fps, 1) | L | O | H | H | B | H | A | A | B | B |
 | Effect: Drop Shadow opacity (OneD scaled 255, 1) | L | O | H | H | B | H | A | A | B | B |
 | Text animator: tracking (OneD, 1) | L | O | H | H | B | H | A | A | B | B |
 | Text animator: Position (ThreeD_SPATIAL, 1) | L | O | H | B | B | H | A | A | B | B |
 | Text animator: Scale (ThreeD, 3) | L | O | H | H | B | H | A | A | B | B |
-| Text animator: fillColor (COLOR, 1) | L | O | H | H | B | H | A | A | B | B |
+| Text animator: fillColor (COLOR, 1) | L | O | H | B (L-3) | B | H | A | A | B | B |
 | TEXT_DOCUMENT (hold only) | n | O | n | n | n | n | n | n | n | n |
 
 A column stands for its whole family: every Penner row runs on 1D, and the 8-row spread below on the rest. Penner cubic spread: `inSine`, `outQuint`, `inOutCubic`, `inExpo`, `outExpo`, `inCirc`, `outCirc` (both clamp), `inOutQuart`. Back: all three.
@@ -397,7 +424,7 @@ Extra rows that are not eases:
 |---|---|---|
 | Roving | 3-key Position, `ae.roving: true` on the middle key | `roving`, first and last `t`, `rovingTimes` |
 | Hold, both sides | key with `hold: true`, next key HOLD in | interp, `v` at both |
-| One-sided hold: BEZIER in, HOLD out | 3 keys, cubic into key 2, `hold` on key 2 | key 2 interp, in ease bit tier. **Likely, p16 c** |
+| One-sided hold: BEZIER in, HOLD out | 3 keys, cubic into key 2, `hold` on key 2 | key 2 interp, in ease bit tier. Measured p16 c |
 | One-sided hold: HOLD in, BEZIER out | the key after a hold, cubic out | same |
 | LINEAR in, BEZIER out | 3 keys | key 2 reads BEZIER both sides (compile names it, 6.5 step 6) |
 | Asymmetric flags | `temporalContinuous: true`, `spatialContinuous: true` | flags |
@@ -447,7 +474,7 @@ Nobody edits a file outside their row. Each module writes `docs/dev-notes/phase2
 
 ## 7. For the live stage
 
-`probes/ae-26.5-macos/scripts/p16_motion.jsx`, written by runtime-keys, run later, one script at a time. Each item names the ruling it settles.
+`probes/ae-26.5-macos/scripts/p16_motion.jsx`, written by runtime-keys, run on 2026-10-31 with p17 to p20 behind it: `probes/ae-26.5-macos/REPORT.md` section 15 holds the answers, rulings L-1 to L-8 in section 2 what they changed. Each item names the ruling it settled.
 
 | Item | Question | Settles |
 |---|---|---|

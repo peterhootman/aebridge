@@ -306,8 +306,9 @@ export function motionFrames(comp: Comp, ids: Iterable<string>, dense = false): 
 /**
  * How far a text animator can carry glyphs past the document's own extent, which one em of padding does not cover: `all`
  * every way (the largest position offset, the growth of the largest scale) and `along` the line only (the largest tracking
- * on every character, capped at the comp's width). Whether AE's Tracking Amount is px, as contract P2-25 says, or 1/1000 em
- * is unmeasured (probe p16 f); the px reading is the larger one, and a precomp that is too wide clips nothing.
+ * on every character, capped at the comp's width). AE's Tracking Amount is px added between characters at any font size, as
+ * contract P2-25 says (measured p17 d_tracking: 100 adds 100 px a gap at sizes 100 and 50, where a document's tracking of 100 adds
+ * 10 and 5). Ten characters have nine gaps, so counting every character is one gap wide, which clips nothing.
  */
 function animatorReach(comp: Comp, layer: Layer & { kind: 'text' }, extent: number): { all: number; along: number } {
   const values = (track: unknown): number[] => {

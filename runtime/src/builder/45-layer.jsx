@@ -255,13 +255,15 @@ AEB.buildLayer = function (ctx, comp, cIR, L, token, rec) {
   return layer;
 };
 
-// Precomp time remapping: AE creates two keys at the layer's in and out points when it is enabled, so the
-// keys are always cleared first (section 6.5 step 1). The IR holds frames; AE wants seconds.
+// Precomp time remapping: AE creates two keys when it is enabled, at the layer's start and at the start plus the source's
+// duration (measured p17 c_remap, not the in and out points), and they cannot simply be cleared, since removing the last key
+// switches remapping off and the property then refuses every write (measured p16 e). keepOne replaces them through
+// AEB.parkKey (80-keys). The IR holds frames; AE wants seconds.
 AEB.writeTimeRemap = function (ctx, layer, L, info) {
   var fps = info.fps;
   layer.timeRemapEnabled = true;
   AEB.writeAnimated(ctx, AEB.locator(layer, ['ADBE Time Remapping']), L.timeRemap, AEB.propInfo(info, ['ADBE Time Remapping'], {
-    clear: true,
+    keepOne: true,
     scale: 1 / fps
   }));
 };

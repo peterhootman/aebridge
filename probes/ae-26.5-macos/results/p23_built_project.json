@@ -1,0 +1,50 @@
+{
+ "probe": "p23_built_project",
+ "app_version": "26.5x89",
+ "exists": true,
+ "card": {
+  "Home/Card": {
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inSpeed": "0",
+     "inInf": "16.666666666666668",
+     "outSpeed": "505.05050505050502",
+     "outInf": "33",
+     "inType": "BEZIER",
+     "outType": "BEZIER"
+    },
+    {
+     "t": "0.59999999999999998",
+     "v": "100",
+     "inSpeed": "0",
+     "inInf": "32",
+     "outSpeed": "0",
+     "outInf": "16.666666666666668",
+     "inType": "BEZIER",
+     "outType": "BEZIER"
+    }
+   ]
+  },
+  "Card/» Card stroke": {
+   "numKeys": 0,
+   "keys": []
+  },
+  "Card/Card price": {
+   "numKeys": 0,
+   "keys": []
+  },
+  "Card/Card title": {
+   "numKeys": 0,
+   "keys": []
+  },
+  "Card/» Card bg": {
+   "numKeys": 0,
+   "keys": []
+  }
+ },
+ "elapsed_ms": 1052,
+ "png_files_at_end": {}
+}

@@ -250,7 +250,7 @@ test('arity: a short list is padded with the first ease, a long one trimmed, EAS
   assert.deepEqual((nodeAt(mock, ['ADBE Transform Group', 'ADBE Rotate Z'])['keys'] as Key[])[0]!.outE, [{ speed: 0, influence: 30 }]);
 });
 
-test('roving: tangents, then the keys rove, the time reaches rovingTimes, and the sides AE re-derives are not compared', () => {
+test('roving: tangents, then the keys rove, the time reaches rovingTimes, and the sides beside it are compared (p16 h)', () => {
   const ease = (i: number) => [{ speed: 100, influence: i }];
   const tan = { tanIn: [0, 0, 0], tanOut: [0, 0, 0] };
   const doc = everyTrack();
@@ -267,8 +267,10 @@ test('roving: tangents, then the keys rove, the time reaches rovingTimes, and th
   assert.equal(keys[1]!.roving, true);
   assert.equal(run['layers']['aeb:fig:2:1']['rovingTimes']['ADBE Transform Group/ADBE Position'][0], keys[1]!.t);
   assert.ok(ae.calls.indexOf('setRovingAtKey ADBE Position 2 true') > ae.calls.indexOf('setSpatialTangentsAtKey ADBE Position 3 [0,0,0] [0,0,0]'));
-  // what p04 read: the influence facing the roved key changes, which is not a failed build
-  assert.ok(keys[0]!.outE[0]!.influence < 20);
+  // roving on leaves the neighbours alone; p04's 19.637 came from turning it off again (p16 h)
+  assert.equal(keys[0]!.outE[0]!.influence, 100);
+  const moved = build(compile(doc), (m) => { m.afterKeyCall = (mn, ks) => { if (mn === 'ADBE Position' && ks[1]?.roving && ks[0]) ks[0].outE[0]!.influence = 19.637; }; });
+  assert.match(moved.run['layers']['aeb:fig:2:1']['failed']['error'], /KEY_READBACK.*key 1 out influence reads 19\.637/);
   // a key that does not rove when asked is a failure, and the mock keeps the other layers
   const stuck = build(compile(doc), (m) => { m.afterKeyCall = (mn, ks) => { if (mn === 'ADBE Position' && ks[1]) ks[1].roving = false; }; });
   assert.match(stuck.run['layers']['aeb:fig:2:1']['failed']['error'], /KEY_READBACK.*key 2 is not roving/);
@@ -354,25 +356,27 @@ test('continuous true is written with the ease standing, auto-Bezier last, and A
   assert.match(refused.run['layers']['aeb:fig:2:1']['failed']['error'], /KEY_READBACK.*key 2 is not auto-Bezier/);
 });
 
-test('time remap: enabled, AE\'s two default keys cleared highest first, seconds, then the transform', () => {
+test('time remap: enabled, one key parked past the new ones so remapping stays on (p16 e), seconds, then the transform', () => {
   const { ae } = build(compile(everyTrack()));
   const on = ae.calls.indexOf('timeRemapEnabled true');
   assert.ok(on > 0);
-  assert.deepEqual(ae.calls.slice(on + 1, on + 4).map((c) => c.split(' [')[0]), ['removeKey ADBE Time Remapping 2', 'removeKey ADBE Time Remapping 1', 'setValuesAtTimes ADBE Time Remapping']);
-  assert.ok(ae.calls[on + 3]!.endsWith('[0,0.5,1] [0,0.5,1.5]'), ae.calls[on + 3]!);
+  assert.deepEqual(ae.calls.slice(on + 1, on + 6).map((c) => c.split(' [')[0]), [
+    'removeKey ADBE Time Remapping 2', 'setValueAtTime ADBE Time Remapping 2', 'removeKey ADBE Time Remapping 1', 'setValuesAtTimes ADBE Time Remapping', 'removeKey ADBE Time Remapping 4',
+  ]);
+  assert.ok(ae.calls[on + 4]!.endsWith('[0,0.5,1] [0,0.5,1.5]'), ae.calls[on + 4]!);
   const keys = nodeAt(layerOf(ae, 'Remapped'), ['ADBE Time Remapping'])['keys'] as Key[];
   assert.deepEqual(keys.map((x) => x.t), [0, 0.5, 1]);
   assert.ok(ae.calls.indexOf('setValuesAtTimes ADBE Time Remapping [0,0.5,1] [0,0.5,1.5]') < ae.calls.findIndex((c, i) => i > on && c.startsWith('setValue ADBE Scale')));
 });
 
-test('time remap: a static value clears the keys too; a shifted layer keys at layer time, its values untouched', () => {
+test('time remap: a static value is one key holding it, since a keyed property refuses setValue; a shifted layer keys at layer time, its values untouched', () => {
   const doc = everyTrack();
   doc['comps'][0]['layers'][3]['timeRemap'] = k(30);
   const fixed = build(compile(doc));
   assert.equal(fixed.run['summary']['failed'], 0, JSON.stringify(warnings(fixed.run)));
   const p = nodeAt(layerOf(fixed.ae, 'Remapped'), ['ADBE Time Remapping']);
-  assert.equal(p['keys'].length, 0);
-  assert.equal(p['value'], 1);
+  assert.deepEqual((p['keys'] as Key[]).map((x) => x.v), [1]);
+  assert.ok(fixed.ae.calls.includes('setValueAtKey ADBE Time Remapping 1'));
   const shifted = everyTrack();
   const layer = shifted['comps'][0]['layers'][3];
   layer['startTime'] = 6;

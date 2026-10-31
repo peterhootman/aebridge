@@ -6,6 +6,7 @@
 // ExtendScript), and arrays the script passes in become Node arrays before the model stores them. Errors the
 // model raises are rethrown as the script realm's Error or ReferenceError with an ExtendScript-style `line`.
 import vm from 'node:vm';
+import { esLiteral, esSnap } from './es-number.ts';
 
 export interface Realm {
   ctx: vm.Context;
@@ -73,6 +74,27 @@ const DETERMINISM = `(function (g, nowFn, rnd) {
   g.Math.random = rnd;
 })`;
 
+// Number(x) and parseFloat(x) are not the identity on a number in ExtendScript, and neither is correctly rounded on a string (es-number.ts,
+// measured p21, p25). Everything else about the two is V8's, new Number(x) included: its valueOf reads x unchanged (p25).
+const NUMBER_READS = `(function (g, snap, literal) {
+  var RN = g.Number, rp = g.parseFloat;
+  var read = function (v) {
+    if (typeof v === 'number') { return snap(v); }
+    if (typeof v === 'string' && /^\\s*-?\\d*\\.\\d+\\s*$/.test(v)) { return literal(v.replace(/\\s/g, '')); }
+    return RN(v);
+  };
+  var N = function (v) {
+    if (this instanceof N) { return new RN(arguments.length ? v : 0); }
+    return arguments.length ? read(v) : 0;
+  };
+  var names = ['MAX_VALUE', 'MIN_VALUE', 'NaN', 'NEGATIVE_INFINITY', 'POSITIVE_INFINITY'], i;
+  N.prototype = RN.prototype;
+  for (i = 0; i < names.length; i++) { N[names[i]] = RN[names[i]]; }
+  RN.prototype.constructor = N;
+  g.Number = N;
+  g.parseFloat = function (v) { return typeof v === 'number' ? snap(v) : (typeof v === 'string' && /^\\s*-?\\d*\\.\\d+\\s*$/.test(v)) ? literal(v.replace(/\\s/g, '')) : rp(v); };
+})`;
+
 // ExtendScript errors carry `line` (the probes read e.line). The getter reads the first stack frame that points
 // into a script the fake evaluated and maps it back through the include table.
 const LINE_GETTER = `(function (g, lineOf) {
@@ -87,7 +109,7 @@ const LINE_GETTER = `(function (g, lineOf) {
   install(g.Error.prototype);
 })`;
 
-export function createRealm(name: string, nowFn: () => number, rnd: () => number, lineOf: (stack: string) => number | null): Realm {
+export function createRealm(name: string, nowFn: () => number, rnd: () => number, lineOf: (stack: string) => number | null, numberMoved: (from: number, to: number) => void = () => {}): Realm {
   const ctx = vm.createContext({}, { name, codeGeneration: { strings: true, wasm: false } });
   // Capture the intrinsics before stripping (Object.defineProperty is needed for the line getter).
   const g = vm.runInContext('this', ctx) as Record<string, unknown>;
@@ -106,6 +128,12 @@ export function createRealm(name: string, nowFn: () => number, rnd: () => number
   };
   (vm.runInContext(DETERMINISM, ctx) as (g: unknown, n: unknown, r: unknown) => void)(g, nowFn, rnd);
   vm.runInContext(STRIP, ctx);
+  const snap = (x: number): number => {
+    const read = esSnap(x);
+    if (read !== x) numberMoved(x, read);
+    return read;
+  };
+  (vm.runInContext(NUMBER_READS, ctx) as (g: unknown, s: unknown, l: unknown) => void)(g, snap, esLiteral);
   return realm;
 }
 

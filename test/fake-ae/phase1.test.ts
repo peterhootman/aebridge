@@ -344,7 +344,7 @@ test('layer styles: 9000..9008 switch a style on only for a selected layer in th
     nothing: 0,
     on: ['ADBE Blend Options Group', 'dropShadow/enabled', 'innerShadow/enabled'],
     other: [],
-    values: [50, 12, [0.1, 0.2, 0.3, 1]],
+    values: [50, 12, [Math.fround(0.1), Math.fround(0.2), Math.fround(0.3), 1]], // float32 (measured p17 b_values, p18)
     direct: `ERR Error: ${AE}Can not set “enabled” on a layer style; use the layer-style menu commands (9000..9008) with one layer selected.`,
     ids: [9000, 9001, 9008],
   });

@@ -10,6 +10,7 @@
 // at every style boundary while expected keeps the IR's sparse overrides (11.1).
 import { lookup } from '../../src/ae/matchnames.ts';
 import { fromMatchPath } from '../../src/ae/typed-map.ts';
+import { derivedNoise } from '../../src/motion/check.ts';
 import type { ExportDoc, PropertyGroup, RawProperty } from '../../src/ir/types.ts';
 
 export interface ExportDiff {
@@ -93,6 +94,25 @@ function contains(actual: unknown, expected: unknown, kind: 'time' | 'color' | '
     return;
   }
   if (actual !== expected) diffs.push(`${at}: ${JSON.stringify(actual)} vs ${JSON.stringify(expected)}`);
+}
+
+/**
+ * A keyed leaf: `contains`, with the speeds AE derives from its float32 values allowed that noise (ruling L-4, derivedNoise). Only a
+ * key's speed moves by it, and only where the plain tolerance failed, so a literal ease is as tight as ever in practice.
+ */
+function containsKeys(actual: unknown, expected: { t: number; v: unknown }[], kind: 'time' | 'color' | 'ease' | 'path' | 'scalar', diffs: string[]): void {
+  const found: string[] = [];
+  contains(actual, expected, kind, 'keys', found);
+  const noiseKind = kind === 'color' ? 'color' : Array.isArray(expected[0]?.v) && (expected[0]?.v as unknown[]).length === 3 ? 'spatial' : 'oneD';
+  for (const line of found) {
+    const m = /^keys\[(\d+)\]\.ae\.ease(?:In|Out)\[\d+\]\.speed: (-?[\d.e+-]+) vs (-?[\d.e+-]+)$/.exec(line);
+    if (m) {
+      const a = Number(m[2]);
+      const b = Number(m[3]);
+      if (Math.abs(a - b) <= 1e-3 * Math.max(1, Math.abs(b)) + derivedNoise(noiseKind, expected, Number(m[1]))) continue;
+    }
+    diffs.push(line);
+  }
 }
 
 const RUNTIME_NOTE = /^(needs-human:|AEB FAILED AT)/;
@@ -229,7 +249,7 @@ export function compareExports(actual: ExportDoc, expected: ExportDoc): ExportDi
             contains(got, rest, kind, `keys[${i}]`, ld2);
             if (v !== null && typeof v === 'object') containsText(got?.v, v as Record<string, unknown>, `keys[${i}].v`, ld2);
           });
-        } else if (leaf.keys !== undefined) contains(a.leaf.keys, leaf.keys, kind, 'keys', ld2);
+        } else if (leaf.keys !== undefined) containsKeys(a.leaf.keys, leaf.keys, kind, ld2);
         else if (leaf.value !== undefined) contains(a.leaf.value, leaf.value, kind, 'value', ld2);
         if (leaf.expression !== undefined && a.leaf.expression !== leaf.expression) ld2.push(`expression ${JSON.stringify(a.leaf.expression)} vs ${JSON.stringify(leaf.expression)}`);
         for (const m of ld2) out.push({ ...base, why: m });

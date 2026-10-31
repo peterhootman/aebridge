@@ -1,0 +1,182 @@
+{
+ "probe": "p20_runtime_smoke",
+ "app_version": "26.5x89",
+ "exact_writer": {
+  "third": "0.33333333333333331",
+  "speed": "{\"speed\":8.3333333333333339,\"influence\":16.666666666666668,\"v\":8.33333333333333,\"a\":[0,12.5,-3.25]}",
+  "sample": [
+   "0.15655714285714284",
+   "0.34051428571428571",
+   "0.55187142857142857",
+   "0.79062857142857146",
+   "1.0567857142857142",
+   "1.3503428571428571",
+   "1.6713",
+   "2.0196571428571426",
+   "2.3954142857142857",
+   "2.7985714285714289",
+   "3.2291285714285713",
+   "3.6870857142857143",
+   "4.1724428571428573",
+   "4.6852",
+   "5.2253571428571428",
+   "5.7929142857142857"
+  ],
+  "ms_per_1000": 94
+ },
+ "remap_key_at_zero": {
+  "parked": [
+   [
+    "2",
+    "0",
+    "LINEAR",
+    "LINEAR"
+   ]
+  ],
+  "written": [
+   [
+    "0",
+    "0",
+    "LINEAR",
+    "LINEAR"
+   ],
+   [
+    "0.5",
+    "0.5",
+    "LINEAR",
+    "LINEAR"
+   ],
+   [
+    "1",
+    "1.5",
+    "LINEAR",
+    "LINEAR"
+   ]
+  ],
+  "enabled": true,
+  "numKeys": 3,
+  "first_ease": [
+   {
+    "speed": 1,
+    "influence": 16.666666667
+   }
+  ]
+ },
+ "remap_no_key_at_zero": {
+  "parked": [
+   [
+    "2",
+    "0",
+    "LINEAR",
+    "LINEAR"
+   ]
+  ],
+  "written": [
+   [
+    "0.5",
+    "0",
+    "LINEAR",
+    "LINEAR"
+   ],
+   [
+    "1",
+    "2",
+    "LINEAR",
+    "LINEAR"
+   ]
+  ],
+  "enabled": true,
+  "numKeys": 2,
+  "first_ease": [
+   {
+    "speed": 4,
+    "influence": 16.666666667
+   }
+  ]
+ },
+ "remap_at_comp_end": {
+  "parked": [
+   [
+    "3",
+    "0",
+    "LINEAR",
+    "LINEAR"
+   ]
+  ],
+  "written": [
+   [
+    "0",
+    "0",
+    "LINEAR",
+    "LINEAR"
+   ],
+   [
+    "2",
+    "1",
+    "LINEAR",
+    "LINEAR"
+   ]
+  ],
+  "enabled": true,
+  "numKeys": 2,
+  "first_ease": [
+   {
+    "speed": 0.5,
+    "influence": 16.666666667
+   }
+  ]
+ },
+ "remap_past_the_old_keys": {
+  "parked": [
+   [
+    "6",
+    "0",
+    "LINEAR",
+    "LINEAR"
+   ]
+  ],
+  "written": [
+   [
+    "1",
+    "0",
+    "LINEAR",
+    "LINEAR"
+   ],
+   [
+    "5",
+    "3",
+    "LINEAR",
+    "LINEAR"
+   ]
+  ],
+  "enabled": true,
+  "numKeys": 2,
+  "first_ease": [
+   {
+    "speed": 0.75,
+    "influence": 16.666666667
+   }
+  ]
+ },
+ "remap_static": {
+  "keys": [
+   [
+    "0",
+    "1.5",
+    "LINEAR",
+    "LINEAR"
+   ]
+  ],
+  "enabled": true,
+  "valueAt2": 1.5
+ },
+ "animator_filter": {
+  "kept": [
+   "ADBE Text Fill Color",
+   "ADBE Text Tracking Amount"
+  ],
+  "numKeys": 2
+ },
+ "elapsed_ms": 6287,
+ "png_files_at_end": {}
+}

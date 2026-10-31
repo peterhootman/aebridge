@@ -274,11 +274,6 @@ export abstract class LayerApi extends ApiObject implements Owner {
       for (const k of (n as PropNode).keys) k.t = f(k.t);
     }
   }
-  _keyTimeUnverified(): string | null {
-    if (this._startTime !== 0) return `layer startTime is ${this._startTime} s`;
-    if (this._stretch !== 100) return `layer stretch is ${this._stretch}`;
-    return null;
-  }
   get inPoint(): number {
     return this._inPoint;
   }
@@ -298,8 +293,14 @@ export abstract class LayerApi extends ApiObject implements Owner {
     const s = Number(v);
     const old = this._stretch;
     this._stretch = s;
-    // composition time = startTime + layer time x stretch / 100: keys scale about startTime
-    if (s !== old && old !== 0 && Number.isFinite(s)) this._mapKeyTimes((t) => this._startTime + ((t - this._startTime) * s) / old);
+    // composition time = startTime + layer time x stretch / 100: keys, and the in and out points, scale about startTime
+    // (measured p17 i_stretch: stretch 50 on a 2 s layer, then startTime 0.5, reads 0.5 to 1.5)
+    if (s !== old && old !== 0 && Number.isFinite(s)) {
+      const scale = (t: number): number => this._startTime + ((t - this._startTime) * s) / old;
+      this._mapKeyTimes(scale);
+      this._inPoint = scale(this._inPoint);
+      this._outPoint = scale(this._outPoint);
+    }
   }
   // ---- parenting
   get parent(): LayerApi | null {
@@ -582,6 +583,12 @@ export class AVLayerApi extends LayerApi {
   get canSetTimeRemapEnabled(): boolean {
     return this._kind === 'precomp' || (this._kind === 'footage' && !((this._source as FootageItemApi | null)?._isStill ?? true));
   }
+  _remapCleared(): void {
+    this._timeRemapEnabled = false;
+  }
+  _timeRemapOn(): boolean {
+    return this._timeRemapEnabled;
+  }
   get timeRemapEnabled(): boolean {
     return this._timeRemapEnabled;
   }
@@ -592,9 +599,11 @@ export class AVLayerApi extends LayerApi {
     this._timeRemapEnabled = on;
     const tr = this._root.prop('ADBE Time Remapping') as PropNode;
     if (on) {
-      // two default keys at the layer's in and out points (documented; section 6.5 step 1)
-      tr.keys = [newKey(this._inPoint, this._inPoint - this._startTime, 0, false), newKey(this._outPoint, this._outPoint - this._startTime, 0, false)];
-      this._host._trap('time-remap-two-keys', tr.path(), `keys at ${this._inPoint} and ${this._outPoint} s`);
+      // two default keys, at the layer's start and at the start plus the source's duration, in and out points aside (measured
+      // p16 e, p17 c_remap: a 3 s source at startTime 0.5 trimmed to 1..2 s reads 0 at 0.5 s and 3 at 3.5 s)
+      const dur = (this._source as { _duration?: number; duration?: number } | null)?.duration ?? this._outPoint - this._startTime;
+      tr.keys = [newKey(this._startTime, 0, 0, false), newKey(this._startTime + dur, dur, 0, false)];
+      this._host._trap('time-remap-two-keys', tr.path(), `keys at ${this._startTime} and ${this._startTime + dur} s`);
     } else tr.keys = [];
   }
   // ---- track mattes (23.0+ API, measured p10)

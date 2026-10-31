@@ -212,7 +212,7 @@ const ROWS: Row[] = [
     place: (id, name, t) => nullLayer(id, name, (l) => { l.transform.scale = t; }),
   },
   {
-    name: 'COLOR Fill', from: [0.3, 0.35, 0.4], to: [0.7, 0.5, 0.6], handle: dimHandle(1), aeDims: 1, back: 'H', penner: SPREAD, baked: BAKED_SPREAD, dotSpring: true,
+    name: 'COLOR Fill', from: [0.3, 0.35, 0.4], to: [0.7, 0.5, 0.6], handle: dimHandle(1), aeDims: 1, back: 'B', penner: SPREAD, baked: BAKED_SPREAD, dotSpring: true,
     place: (id, name, t) => shapeLayer(id, name, [groupItem(id, [rectItem(id, { k: [20, 20] }), fillItem(id, t)])]),
   },
   {
@@ -244,7 +244,7 @@ const ROWS: Row[] = [
     place: (id, name, t) => textLayer(id, name, { k: textDoc('Aa') }, animator('scale', t)),
   },
   {
-    name: 'Animator Fill', from: [0.3, 0.35, 0.4], to: [0.7, 0.5, 0.6], handle: dimHandle(1), aeDims: 1, back: 'H', penner: SPREAD, baked: BAKED_SPREAD, dotSpring: true,
+    name: 'Animator Fill', from: [0.3, 0.35, 0.4], to: [0.7, 0.5, 0.6], handle: dimHandle(1), aeDims: 1, back: 'B', penner: SPREAD, baked: BAKED_SPREAD, dotSpring: true,
     place: (id, name, t) => textLayer(id, name, { k: textDoc('Aa') }, animator('fillColor', t)),
   },
 ];
@@ -390,8 +390,10 @@ function flagKeys(): Keyframe<Vec2>[] {
   const row = ROWS.find((r) => r.name === 'Spatial Anchor') as Row;
   const flags: Partial<AeKeyData> = { temporalContinuous: true, spatialContinuous: true };
   return [
-    { t: 0, v: [0, 0], ae: literalBlock(row, { speed: 10, influence: 40 }, { speed: 20, influence: 60 }, flags) },
-    { t: SEG, v: [100, 50], ae: literalBlock(row, { speed: 30, influence: 60 }, { speed: 5, influence: 40 }, flags) },
+    // speed 0 past either end, which is all AE reads there (p19); the unequal speeds a continuous key must keep sit in the middle
+    { t: 0, v: [0, 0], ae: literalBlock(row, { speed: 0, influence: 40 }, { speed: 25, influence: 60 }, flags) },
+    { t: SEG, v: [100, 50], ae: literalBlock(row, { speed: 10, influence: 40 }, { speed: 20, influence: 60 }, flags) },
+    { t: 2 * SEG, v: [200, 80], ae: literalBlock(row, { speed: 30, influence: 60 }, { speed: 0, influence: 40 }, flags) },
   ];
 }
 
@@ -412,7 +414,7 @@ function fabSpring(): Animated<Vec2> {
   };
 }
 
-/** `every: 2, smooth: true` (P2-24): BEZIER auto-Bezier keys on the interior, the Catmull-Rom slope at influence 16.667. */
+/** `every: 2, smooth: true` (P2-24): BEZIER auto-Bezier keys, the Catmull-Rom slope at influence 16.667, 0 past either end (p17 f_auto). */
 function smoothKeys(): Keyframe<number>[] {
   const fn = BAKERS.outElastic as (u: number) => number;
   const frames: number[] = [];
@@ -424,7 +426,9 @@ function smoothKeys(): Keyframe<number>[] {
     const hi = Math.min(frames.length - 1, i + 1);
     const slope = (((val[hi] as number) - (val[lo] as number)) / ((frames[hi] as number) - (frames[lo] as number))) * FPS;
     const ease: AeEase = { speed: slope, influence: 100 / 6 };
-    keys.push({ t: f, v: val[i] as number, ae: { interpIn: 'BEZIER', interpOut: 'BEZIER', easeIn: [{ ...ease }], easeOut: [{ ...ease }], temporalAutoBezier: true } });
+    const outer: AeEase = { speed: 0, influence: 100 / 6 };
+    const block = { interpIn: 'BEZIER', interpOut: 'BEZIER', easeIn: [i === 0 ? outer : { ...ease }], easeOut: [i === frames.length - 1 ? outer : { ...ease }], temporalContinuous: true, temporalAutoBezier: true } as const;
+    keys.push({ t: f, v: val[i] as number, ae: { ...block, easeIn: [...block.easeIn], easeOut: [...block.easeOut] } });
   });
   return keys;
 }

@@ -14,7 +14,7 @@ import { type CommandContext, type CommandResult, flag, numberFlag, resolvePath,
 import { assetBytes, assetRootFor, frameList, readIr, rectFlag } from './files.ts';
 import { CLI_CODES, CliError, item } from './report.ts';
 import { display } from './paths.ts';
-import { activeAt, growRect, leafAtFrame, nestedFrame, textAtFrame } from '../render/motion-rects.ts';
+import { activeAt, clippedByComp, growRect, leafAtFrame, nestedFrame, textAtFrame, type CompClip } from '../render/motion-rects.ts';
 
 type RenderModule = typeof import('../render/index.ts');
 type LottieDoc = import('../render/index.ts').LottieDoc;
@@ -540,15 +540,30 @@ async function renderAtScale(r: RenderModule, prepared: Prepared, scale: number,
   return { png: frames.find((f) => f.frame === frame)?.png, items: [...stream.report] };
 }
 
-function fidelityMd(name: string, backend: string, reason: string, losses: readonly ReportItem[], projection: readonly ReportItem[]): string {
+/** The rows of fidelity.md: what the sheet header counts, so the header and the file never disagree. */
+export function fidelityRows(losses: readonly ReportItem[], projection: readonly ReportItem[]): ReportItem[] {
+  // non-info projection items, plus every preview line-break item (a widened preview box is worth knowing about)
+  return [...losses, ...projection.filter((i) => i.level !== 'info' || i.code === 'TEXT_REFLOW_RISK')];
+}
+
+function clipItem(clip: CompClip, stage: string): ReportItem {
+  const { comp, layer } = clip;
+  const frames = clip.from === clip.to ? `frame ${clip.from}` : `frames ${clip.from} to ${clip.to}`;
+  return item('warn', 'MOTION_CLIPPED_BY_COMP', stage, `"${layer.figmaName ?? layer.name}" goes ${Math.round(clip.by * 10) / 10} px past the edge of comp ${comp.name} (${comp.width}x${comp.height}) on ${frames}, and a comp cuts what leaves it, in After Effects as in this preview: keep the move inside, or key the precomp layer instead of what is in it`, { at: `${comp.id}/${layer.id}`, data: { comp: comp.id, layer: layer.id, from: clip.from, to: clip.to, by: clip.by } });
+}
+
+function fidelityMd(name: string, backend: string, reason: string, rows: readonly ReportItem[], clips: readonly ReportItem[] = []): string {
   const cell = (s: string): string => s.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|');
   const lines = [`# Preview fidelity: ${name}`, '', `Backend: ${backend} (${reason}). What this preview cannot show or shows differently from After Effects; the full support matrix is docs/fidelity.md.`, ''];
-  // non-info projection items, plus every preview line-break item (a widened preview box is worth knowing about)
-  const rows = [...losses, ...projection.filter((i) => i.level !== 'info' || i.code === 'TEXT_REFLOW_RISK')];
   if (rows.length === 0) lines.push('Nothing in this scene is outside what the backend shows.', '');
   else {
     lines.push('| Level | Code | At | Message |', '|---|---|---|---|');
     for (const i of rows) lines.push(`| ${i.level} | \`${i.code}\` | ${i.at ? `\`${cell(i.at)}\`` : ''} | ${cell(i.message)} |`);
+    lines.push('');
+  }
+  if (clips.length > 0) {
+    lines.push('## Cut by a comp edge', '', 'Not a preview difference: the sheet shows what After Effects will. A clipped frame or a precomp is a window, and these keyed layers leave it.', '');
+    for (const c of clips) lines.push(`- ${cell(c.message)}`);
     lines.push('');
   }
   return lines.join('\n');
@@ -620,7 +635,10 @@ export async function runRender(ctx: CommandContext): Promise<CommandResult> {
   writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   const choice = stream.choice ?? { backend: 'canvaskit', reason: 'no frames rendered', losses: [] };
   items.push(...choice.losses.filter((l) => !items.includes(l)));
-  writeFileSync(path.join(outDir, 'fidelity.md'), fidelityMd(doc.meta.name, choice.backend, choice.reason, choice.losses, prepared.report));
+  const fidelity = fidelityRows(choice.losses, prepared.report);
+  const clips = clippedByComp(doc).map((c) => clipItem(c, stage));
+  items.push(...clips);
+  writeFileSync(path.join(outDir, 'fidelity.md'), fidelityMd(doc.meta.name, choice.backend, choice.reason, fidelity, clips));
   const written: string[] = [path.join(outDir, 'frames'), path.join(outDir, 'manifest.json'), path.join(outDir, 'fidelity.md')];
 
   if (flag(ctx, 'keep-lottie')) {
@@ -634,11 +652,11 @@ export async function runRender(ctx: CommandContext): Promise<CommandResult> {
     // fallback bytes under the missing face's name), so the substituted IR text layers count too (section 8)
     const substitutedText = doc.comps.flatMap((c) => c.layers).filter((l) => usesSubstituted(l, prepared.substituted)).length;
     const n = Math.max(plan.fallbackTextLayers, substitutedText);
-    const s = r.sheet(rendered, { fps: lottie.fr, title: doc.meta.name, backend: choice.backend, fidelityCount: choice.losses.length, fallbackTextLayers: n });
+    const s = r.sheet(rendered, { fps: lottie.fr, title: doc.meta.name, backend: choice.backend, fidelityCount: fidelity.length, fallbackTextLayers: n });
     const f = path.join(outDir, 'contact.png');
     writeFileSync(f, s.png);
     written.push(f);
-    manifest.sheet = { fallbackTextLayers: n, header: n > 0 ? `${n} text layer${n === 1 ? '' : 's'} in fallback font` : '' };
+    manifest.sheet = { fallbackTextLayers: n, fidelity: fidelity.length, header: n > 0 ? `${n} text layer${n === 1 ? '' : 's'} in fallback font` : '' };
     writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   }
   if (flag(ctx, 'gif')) {
@@ -675,7 +693,8 @@ export async function runRender(ctx: CommandContext): Promise<CommandResult> {
   const lines = [`${rendered.length} frame(s) on ${choice.backend} (${choice.reason}) into ${rel(path.join(outDir, 'frames'))}`];
   for (const w of written.slice(1)) lines.push(`wrote ${rel(w)}`);
   if (compareResult) lines.push(`compare frame ${compareFrameOf(cmp, lottie)}: ${compareResult.pass ? 'pass' : 'FAIL'} (window ${compareResult.windowDiff}/${compareResult.maxWindowDiff}, global ${compareResult.global}, ${compareResult.checked?.layers ?? 0} of ${compareResult.layers.length} layers and ${compareResult.checked?.leaves ?? 0} of ${(compareResult.geometry ?? []).length} leaves checked${textSummary(compareResult)}, worst ${compareResult.worst.slice(0, 3).join(', ') || 'none'})`);
-  if (choice.losses.length > 0) lines.push(`read ${rel(path.join(outDir, 'fidelity.md'))}: ${choice.losses.length} feature(s) this backend cannot show as AE does`);
+  if (fidelity.length > 0) lines.push(`read ${rel(path.join(outDir, 'fidelity.md'))}: ${fidelity.length} thing(s) this preview cannot show as AE does`);
+  if (clips.length > 0) lines.push(`${clips.length} keyed layer(s) go past the edge of their comp, which cuts them in AE too; ${rel(path.join(outDir, 'fidelity.md'))} names them`);
   const payload: { manifest: unknown; compare?: CompareResult } = { manifest };
   if (compareResult) payload.compare = compareResult;
   return { items, payload, text: lines.join('\n'), reportDir: outDir, degraded };

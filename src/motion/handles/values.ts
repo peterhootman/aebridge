@@ -27,6 +27,12 @@ export function vec2(v: unknown, what: string): Vec2 {
   return [v[0], v[1]];
 }
 
+/** A required frame option: `undefined is not a frame` would not say which option is missing. */
+export function required<T>(v: T | undefined, option: string, verb: string): T {
+  if (v === undefined) throw new MotionError('MOTION_FRAME_NOT_INTEGER', `${verb} needs ${option}: the frame it starts on, as an integer or a time string such as '500ms'`);
+  return v;
+}
+
 /** Corner radii: one number for all four, or [tl, tr, br, bl]. */
 export function radii(v: unknown, what: string): [number, number, number, number] {
   if (isFiniteNumber(v)) return [v, v, v, v];
@@ -38,7 +44,7 @@ export function bezier(v: unknown, what: string): BezierPath {
   const p = v as Partial<BezierPath> | null;
   const list = (a: unknown): a is Vec2[] => Array.isArray(a) && a.every((q) => Array.isArray(q) && q.length === 2 && q.every(isFiniteNumber));
   if (p === null || typeof p !== 'object' || typeof p.closed !== 'boolean' || !list(p.v) || !list(p.i) || !list(p.o) || p.v.length !== p.i.length || p.v.length !== p.o.length) {
-    throw invalid(`${what} must be a BezierPath { closed, v, i, o } with equal lengths`);
+    throw invalid(`${what} must be a BezierPath { closed, v, i, o } with equal lengths, got ${show(v)}. Make one from SVG path data with path('M0 0 L10 0 ...'), imported from 'aeb/motion'`);
   }
   return { closed: p.closed, v: p.v.map((q) => [q[0], q[1]]), i: p.i.map((q) => [q[0], q[1]]), o: p.o.map((q) => [q[0], q[1]]) };
 }

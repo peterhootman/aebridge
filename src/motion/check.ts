@@ -2,8 +2,8 @@
 // AE. It compares an ExportDoc with the build that produced it; nothing here knows how the ExportDoc arrived.
 //
 // The tiers: 'exact' is equality, 'readback' the 11.3 tolerances (what AE derives or stores with rounding), 'bit' the number
-// rule below for what the bridge wrote literally, 'handle' 1e-3 absolute on the cubic handles the forward formulas recover
-// from the exported speed and influence. Everything left out is listed in `skipped` with the rule that says so.
+// rules below for what the bridge wrote literally (rulings L-1 and L-2), 'handle' 1e-3 absolute on the cubic handles the forward
+// formulas recover from the exported speed and influence. Everything left out is listed in `skipped` with the rule that says so.
 import { lookup } from '../ae/matchnames.ts';
 import { trackInfoOf } from '../ae/track-info.ts';
 import { qualifyPointer, toMatchPath } from '../ae/typed-map.ts';
@@ -45,23 +45,38 @@ export interface EaseCheckInput {
 }
 
 /**
- * A number as the live channel carries it. ExtendScript's String(number) writes at most 15 significant digits and at most 14
- * decimals: probe output printed by String(v) reads 29.9700012207031 and 667.334000667334, but 0.03336670003337, 0.01666666666667
- * and 0.00004170837508, which are 13 and 10 significant digits (p04 drift, evidence.jsx prints numbers with String). P2-3 names
- * only the first limit; below 1 the second one is the one that bites, so it is applied here too. Idempotent.
+ * A number as ExtendScript's String(number) writes it, measured over 1.23e-9 to 9.9e22 (p17 a_forms): 15 significant digits from 1
+ * up, 14 decimals below 1 down to 1e-6 (0.33333333333333, 0.00000123456789), 15 significant digits again below that
+ * (3.33333333333333e-7). Idempotent. toPrecision(17) and every other native formatter stop at the same digits.
  */
 function channelNumber(x: number): number {
-  return Math.abs(x) >= 1 ? Number(x.toPrecision(15)) : Number(x.toFixed(14));
+  const a = Math.abs(x);
+  return a >= 1 || (a > 0 && a < 1e-6) ? Number(x.toPrecision(15)) : Number(x.toFixed(14));
 }
 
-/** The tier 'bit' equality: equal after both are cut to what ExtendScript's String(number) writes (P2-3). */
+/** Equal after both are cut to what String(number) writes: what the exporter's plain numbers can be held to. */
 export function eq15(a: number, b: number): boolean {
   return channelNumber(a) === channelNumber(b);
 }
 
-/** Every number in an ExportDoc cut to what live AE's channel carries, which the fake's Node String() does not do. */
+/** Every number in an ExportDoc as live AE's channel carries it. Speeds and influences go out exact (AEB.exact, ruling L-1). */
 export function channelPrecision(doc: ExportDoc): ExportDoc {
-  return JSON.parse(JSON.stringify(doc), (_k, v: unknown) => (typeof v === 'number' ? channelNumber(v) : v)) as ExportDoc;
+  return JSON.parse(JSON.stringify(doc), (k, v: unknown) => (typeof v === 'number' && k !== 'speed' && k !== 'influence' ? channelNumber(v) : v)) as ExportDoc;
+}
+
+/**
+ * The tier 'bit' on a speed or an influence (ruling L-1). AE keeps both as doubles, the exporter carries them whole, so this is
+ * equality of doubles, no tolerance. One thing moves them: AE holds an influence, and a speed on a percent property, as a
+ * fraction, x * 0.01 in and * 100 out, measured to shift 19 of 120 influences and 20 of 120 Scale speeds by one ulp
+ * (p17 b_stored, and that expression reproduces each count). So the number AE would hand back counts too.
+ */
+export function eqAeNumber(actual: number, expected: number): boolean {
+  return actual === expected || actual === expected * 0.01 * 100;
+}
+
+/** The tier 'bit' on a spatial tangent (ruling L-2): AE keeps those as float32 (p17 b_values: 1/3 reads 0.3333333432674408). */
+export function eqTangent(actual: number, expected: number): boolean {
+  return eq15(Math.fround(actual), Math.fround(expected));
 }
 
 /** The handle compileAe actually compiled: x clamped to [0.01, 0.99]. The round trip compares against this, not the authored x (P2-29). */
@@ -91,6 +106,32 @@ function leavesOf(root: PropertyGroup): Leaves {
 }
 
 const readback = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-3 * Math.max(1, Math.abs(b));
+
+const numbersOf = (v: unknown): number[] => (typeof v === 'number' ? [v] : Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number') : []);
+
+/**
+ * Ruling L-4: how far a speed AE derives can sit from the same speed worked out in doubles. AE keeps key values as float32 (p17
+ * b_values), a LINEAR side reads their difference over the segment, and on dense keys that difference is a few ulps: at 300 px one
+ * ulp is 3.1e-5, over one frame at 30 fps 9.2e-4 px/s, which is the whole of the 11.3 tolerance on a slow segment. The bound is one
+ * ulp of the larger end per segment (each end rounds by half), over the shortest segment beside the key, scaled to speed units
+ * (the norm of the components on spatial, 255 x that on COLOR). 0 on SHAPE, whose speed is 1 whatever the values.
+ */
+export function derivedNoise(kind: EaseKind | 'hold', keys: { t: number; v: unknown }[], k: number): number {
+  if (kind === 'shape' || kind === 'hold') return 0;
+  let noise = 0;
+  for (const j of [k - 1, k]) {
+    const a = keys[j];
+    const b = keys[j + 1];
+    if (!a || !b || b.t <= a.t) continue;
+    const values = [...numbersOf(a.v), ...numbersOf(b.v)];
+    const peak = Math.max(1e-30, ...values.map(Math.abs));
+    const ulp = 2 ** (Math.floor(Math.log2(peak)) - 23);
+    const parts = numbersOf(a.v).length;
+    const norm = kind === 'spatial' ? Math.sqrt(parts) : kind === 'color' ? 255 * Math.sqrt(parts) : 1;
+    noise = Math.max(noise, (ulp * norm) / (b.t - a.t));
+  }
+  return noise;
+}
 
 /** 11.3: scalars 1e-3 x max(1, abs), colors 1/255, paths 1e-3 per vertex, text exact. A TextDocument is compared in full but for runs. */
 function sameValue(kind: EaseKind | 'hold', a: unknown, b: unknown): boolean {
@@ -238,19 +279,25 @@ function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey
         const wl = side === 'In' ? wa.easeIn : wa.easeOut;
         const gl = side === 'In' ? ga?.easeIn : ga?.easeOut;
         row(k, `ease${side}.length`, 'exact', info.arity, gl?.length, gl?.length === info.arity);
-        if ((want[side === 'In' ? k - 1 : k + 1]?.ae as AeKeyData | undefined)?.roving === true) {
-          skip(k, `ease${side}`, 'the side facing a roving key is AE\'s (p04 roving_firstKey reads an influence nobody set, p16 h)');
+        // roving on leaves a neighbour's written ease alone (p16 h: only turning it off again rewrites them, and nothing here
+        // does), but a LINEAR side reads the segment's average, and the segment moved with the key
+        if (interp !== 'BEZIER' && (want[side === 'In' ? k - 1 : k + 1]?.ae as AeKeyData | undefined)?.roving === true) {
+          skip(k, `ease${side}`, 'a LINEAR side facing a roving key reads a segment AE re-timed (p16 h)');
           continue;
         }
         // AE derives the speed of an auto-Bezier key from its neighbours, nobody's literal number survives (p04 flags_set_true, p16 g)
         const literal = interp === 'BEZIER' && wa.temporalAutoBezier !== true;
+        const slack = literal ? 0 : derivedNoise(info.kind, want, k);
+        // past the first or last key AE reads speed 0 whatever was written, on every family, and keeps the influence (p19)
+        const outer = side === 'In' ? k === 0 : k === ir.length - 1;
         for (let n = 0; n < info.arity; n++) {
           const e = hasEase(wl, n) ?? hasEase(wl, 0);
           const a = hasEase(gl, n);
           for (const f of ['speed', 'influence'] as const) {
-            const we = e?.[f] as number;
+            const we = f === 'speed' && outer ? 0 : (e?.[f] as number);
             const ge = a?.[f];
-            const ok = typeof ge === 'number' && (literal ? eq15(ge, we) : readback(ge, we));
+            const derived = (x: number): boolean => readback(x, we) || (f === 'speed' && Math.abs(x - we) <= 1e-3 * Math.max(1, Math.abs(we)) + slack);
+            const ok = typeof ge === 'number' && (literal ? eqAeNumber(ge, we) : derived(ge));
             row(k, `${f}${side}[${n}]`, literal ? 'bit' : 'readback', we, ge, ok);
           }
         }
@@ -260,7 +307,7 @@ function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey
       const wt = wa[field];
       if (!wt) continue;
       const gt = ga?.[field];
-      wt.forEach((x, n) => row(k, `${field}[${n}]`, 'bit', x, gt?.[n], typeof gt?.[n] === 'number' && eq15(gt[n] as number, x)));
+      wt.forEach((x, n) => row(k, `${field}[${n}]`, 'bit', x, gt?.[n], typeof gt?.[n] === 'number' && eqTangent(gt[n] as number, x)));
     }
     for (const flag of ['temporalContinuous', 'temporalAutoBezier', 'spatialContinuous', 'spatialAutoBezier', 'roving'] as const) {
       if (wa[flag] === undefined) continue;

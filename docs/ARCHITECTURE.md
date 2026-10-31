@@ -1463,7 +1463,7 @@ Nothing is left for the spec owner to decide on Phase 1's exit: R1 was closed by
 
 ## 21. Phase 2 integration
 
-Amendments made on 2026-10-31 when Phase 2 was wired together, base commit 420485e. The reasoning stays in `docs/dev-notes/phase2-contracts.md` (rulings P2-1 to P2-36) and in the `docs/dev-notes/phase2-requests-<module>.md` files; this section is the record of what they change. Where a clause above disagrees with an item here, this section wins. **Nothing in this section has run on After Effects**: every item is proven against the fake and the mock at most, and what only a live run can settle is listed in `docs/dev-notes/phase2-live-cases.md` and `probes/ae-26.5-macos/scripts/p16_motion.jsx`.
+Amendments made on 2026-10-31 when Phase 2 was wired together, base commit 420485e. The reasoning stays in `docs/dev-notes/phase2-contracts.md` (rulings P2-1 to P2-36) and in the `docs/dev-notes/phase2-requests-<module>.md` files; this section is the record of what they change. Where a clause above disagrees with an item here, this section wins. When this was written nothing here had run on After Effects; items 30 to 42 record what p16 to p25 measured on 26.5 (`probes/ae-26.5-macos/REPORT.md` sections 15 and 16, rulings L-1 to L-9 in `docs/dev-notes/phase2-contracts.md` section 2). What still only a bundle can settle is listed in `docs/dev-notes/phase2-live-cases.md`.
 
 Commands (5.4):
 
@@ -1509,7 +1509,7 @@ Sections 8 and 10:
 22. 8, backends: `auto` is Skottie, native when installed; the browser only for strictly fewer losses; `BACKEND_CHOSEN` and a manifest `reason` record the choice. Text animators, `tp` and effects 20 to 35 are measured on Skottie, so they no longer move a scene to the browser. CanvasKit 0.42 ignores a document's `tr`, so the backend writes a tracking animator. lottie-web's effect filter is widened, or a drop shadow past the shape does not draw. `docs/fidelity.json` is v2, with the skottie-native and browser columns measured by `test/backends/probes.test.ts`.
 23. 8, compare: `verify --against ae` follows the frame into nested comps through time remap, start time and stretch, drops a layer outside its in and out points, reads text at the frame (keyed document, fill animator, the rect grown by what an animator moves), and marks motion blur on a moving layer `gate: false` with a note (`src/render/motion-rects.ts`).
 24. 10.8: a keyed bundle is lifted: the precomp layer takes the primary's whole transform with its keys, the nested comp is the primary's local space and the primary sits neutral inside it, so mattes turn with it and a re-run writes to the same layer. Motion-stage sizing samples every frame between keys and every animated property. An `ISOLATE_AUTO` precomp goes at its bottom member's index (P2-16), with `startTime` 0, no stretch, and in and out points spanning its members.
-25. 10, text: P2-25. Tracking Amount is read as px added, by all three preview engines and by `animatorReach`; the unit in After Effects is unmeasured.
+25. 10, text: P2-25. Tracking Amount is read as px added, by all three preview engines and by `animatorReach`, and measured so on 26.5 (item 38).
 
 Section 11:
 
@@ -1520,5 +1520,22 @@ Section 11:
 Section 12:
 
 29. Item 2: `test/fake-ae/call-order.test.ts` breaks the built bundle on purpose (LINEAR re-assert, ease arity, uncleared time remap, separation, tangent length, the HOLD side, selector order, exporter losses). `test/motion/exit.test.ts` runs the whole loop through the CLI. Each assumption of the fake is a tagged trap in `test/fake-ae/traps.json` with the p16 letter that settles it.
+
+Live measurements on 26.5, p16 to p25 (2026-10-31). These win over the clauses they name:
+
+30. 6.5 and 11.3, L-1: AE stores speeds and influences as doubles. `String(number)` and every native formatter stop at 15 digits, so the exporter writes those two fields with `AEB.exact`, 17 digits worked out from the bits, and the bit tier is `eqAeNumber`, equal doubles or AE's own trip `x * 0.01 * 100` (19 of 120 influences, 20 of 120 Scale speeds move one ulp by it). No tolerance. P2-3 stands for the other numbers: `channelPrecision` cuts them to 15 digits, 14 decimals below 1, 15 digits again below 1e-6.
+31. 6.5, L-2: key values and spatial tangents are float32, key times doubles. The tangent bit tier is `eqTangent`, equality as float32.
+32. 7.2 and P2-8, L-3: a negative speed is stored as 0 on COLOR and SHAPE as on spatial, and kept on OneD, TwoD and ThreeD. A Back ease on a color bakes `overshoot`.
+33. 11.3, L-4: a speed AE derives (LINEAR side, auto-Bezier key) gets `derivedNoise` on top of the tolerance, one float32 ulp over the segment, because AE works it out from float32 values.
+34. 6.5, L-5: the side past an end key reads speed 0 on every family, the influence kept.
+35. 6.5 step 8 and P2-33, L-6: roving on leaves the neighbours' eases alone, and turning it off rewrites them. The readback and `checkEases` compare a BEZIER side beside a roving key.
+36. 6.5 step 1, L-7: enabling time remap makes keys at the layer's start and start plus source duration. Removing the last key switches it off, so `AEB.parkKey` replaces them.
+37. 6.5 step 5: one-sided HOLD keeps the BEZIER side's ease (OneD, ThreeD, spatial, COLOR); the HOLD side reads speed 0 and gets its ease back if it returns to BEZIER. TwoD takes 2 eases, TwoD_SPATIAL 1 with 2-element tangents. `setTemporalContinuousAtKey(k, true)` copies the in speed over the out speed and the second ease restores it with the flag still true, so item 13's second ease is needed. Auto-Bezier makes a key continuous and BEZIER on both sides.
+38. 10, text: Tracking Amount is px between characters at any font size (100 adds 100 px a gap at sizes 100 and 50; a document's tracking of 100 adds 10 and 5). `ADBE Text Animator Properties` is a named group of 103 hidden properties from the start, `addProperty` un-hides one, `canSetExpression` is what tells, and the exporter writes only those.
+39. 7.2 and P2-24, L-8: an auto-Bezier key's speed is its two segments' average speeds weighted by duration, so the lengths add on spatial and COLOR, and 0 past either end.
+40. 3.1 and P12: `keyTime` and `setValuesAtTimes` speak composition time on a shifted, stretched layer. The runtime's order stands. Ease speeds do not rescale and a marker's duration reads unscaled.
+41. 11.1: the folder channel carried 8,559 folders in the shape of the ease matrix's export (three parts of 2,622 and one of 693, each saved and removed) in 11.5 s on a near-empty project, about 780 folders/s.
+
+42. 6.3 and 11.3, L-9: a number reaches ExtendScript unchanged only if the bridge takes care. `Number(x)` and `parseFloat(x)` on a number snap it to a whole number when it rounds to one at 15 significant digits (`Number(31.999999999999996)` is 32, 396 of 396 rows, p25), so nothing on the path of a speed or an influence calls them. The source-literal parser is not correctly rounded (251 of 2,277 real numbers wrong, up to 43 ulps, p21), so an ease's `speed` or `influence` of more than 15 significant digits, more than 17 fraction digits or with an exponent goes out as the pair `[m, k]`, an integer under 2^53 and a count of halvings, which `AEB.dataNumber` turns back. A chunk stays pure data and both gates are unchanged. AE's key is innocent: 133 of 133 values on both sides follow L-1's trip (p22). No tolerance moved.
 
 Deferred to Phase 3 or later, with the reason: the `--tint-substituted`, `--outline-missing` and `--hard-wrap` flags and `aeb build ae --single-file` and `--allow-raw` keep reporting what they reported (no module of Phase 2 named them, and each says so at run time); `isolate('stroke')` (P2-27); signed-area normalization for Trim (P2-34, waits on P13); curved Position in `sampleTrack` (item 10); one layer past 1 MB of keys (item 12).

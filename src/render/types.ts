@@ -120,7 +120,7 @@ export interface RenderManifest {
    */
   support?: { table: string; backend: BackendName; cells: Record<string, string> };
   /** With --sheet: the fallback-font count the contact sheet's header prints, and that header line. */
-  sheet?: { fallbackTextLayers: number; header: string };
+  sheet?: { fallbackTextLayers: number; fidelity?: number; header: string };
 }
 
 export interface CompareOptions {

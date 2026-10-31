@@ -67,14 +67,14 @@ const TABLE: Record<string, string> = {
   'Spatial Group Position': 'L O H B B H A A B B',
   'Separated Position': 'L O H H B H A A B B',
   Scale: 'L O H H B H A A B B',
-  'COLOR Fill': 'L O H H B H A A B B',
+  'COLOR Fill': 'L O H B B H A A B B',
   'SHAPE Path': 'L O H B B H A A B n',
   'Time Remap': 'L O H H B H A A B B',
   'Effect Shadow Opacity': 'L O H H B H A A B B',
   'Animator Tracking': 'L O H H B H A A B B',
   'Animator Position': 'L O H B B H A A B B',
   'Animator Scale': 'L O H H B H A A B B',
-  'Animator Fill': 'L O H H B H A A B B',
+  'Animator Fill': 'L O H B B H A A B B',
 };
 
 function familyOf(column: string): number {
@@ -139,7 +139,7 @@ test('every ease round-trips: bit-exact through the ae block, handles within 1e-
   const reasons = new Set(result.skipped.map((s) => s.reason.replace(/:.*/, '')));
   assert.deepEqual([...reasons].sort(), [
     'AE assigns a roving key its time (6.5 step 8)', 'AE assigns the eases of a roving key with its time (p16 h)', 'TEXT_DOCUMENT keys take no ease (measured p04)',
-    'a roving key has no handle of its own (p16 h)', 'a zero-delta dimension', 'no handles', 'the side facing a roving key is AE\'s (p04 roving_firstKey reads an influence nobody set, p16 h)',
+    'a roving key has no handle of its own (p16 h)', 'a zero-delta dimension', 'no handles',
   ]);
 });
 
@@ -190,13 +190,26 @@ test('each cell took the route the table names, seen in the compiled document an
   assert.equal(actual.comps[0]!.layers.find((x) => x.identity.name === 'Spatial Position back inBack')?.flags.dimensionsSeparated, true);
 });
 
+test('the exporter leaves out the animator properties nobody added, or 103 leaves would go out per animator (p16 f, p17 e_props)', () => {
+  const l = actual.comps[0]!.layers.find((x) => x.identity.name === 'Animator Tracking ae');
+  assert.ok(l);
+  const groups: PropertyGroup[] = [l.props];
+  const found: string[][] = [];
+  while (groups.length > 0) {
+    const g = groups.pop() as PropertyGroup;
+    if (g.mn === 'ADBE Text Animator Properties') found.push(g.children.map((c) => c.mn));
+    for (const c of g.children) if (Array.isArray((c as PropertyGroup).children)) groups.push(c as PropertyGroup);
+  }
+  assert.deepEqual(found, [['ADBE Text Tracking Amount']]);
+});
+
 test('literal ae numbers are read back as typed: scaled by the emitter on time remap and effect opacity, per element on Scale', () => {
   const ae = (layer: string, mn: string, k: number): AeKeyData => (actualLeaves(layer).get(mn)?.keys as Keyframe<unknown>[])[k]?.ae as AeKeyData;
   assert.deepEqual(ae('Scale ae', 'ADBE Scale', 0).easeOut, new Array(3).fill({ speed: 12.5, influence: 75 }));
   assert.deepEqual(ae('2D Rect Size ae', 'ADBE Vector Rect Size', 1).easeIn, new Array(2).fill({ speed: 7.25, influence: 33.33 }));
   assert.deepEqual(ae('Animator Scale ae', 'ADBE Text Scale 3D', 0).easeOut, new Array(3).fill({ speed: 12.5, influence: 75 }));
   assert.deepEqual(ae('1D Rotation aeEasyEase', 'ADBE Rotate Z', 0).easeOut, [{ speed: 0, influence: 33.33 }]);
-  assert.equal(ae('Time Remap ae', 'ADBE Time Remapping', 0).easeOut[0]?.speed, Number((12.5 / 30).toFixed(14)));
+  assert.equal(ae('Time Remap ae', 'ADBE Time Remapping', 0).easeOut[0]?.speed, 12.5 * (1 / 30), 'exact: speeds cross the channel whole (ruling L-1)');
   assert.equal(ae('Effect Shadow Opacity ae', 'ADBE Drop Shadow-0002', 0).easeOut[0]?.speed, 12.5 * 255);
 });
 
@@ -209,10 +222,10 @@ test('the extra rows: holds, one-sided keys, flags, the spring marker and the sm
   assert.deepEqual(keys('Hold one side, BEZIER in extra', 'ADBE Rotate Z').map(sides)[1], ['BEZIER', 'HOLD']);
   assert.deepEqual(keys('Hold one side, BEZIER out extra', 'ADBE Rotate Z').map(sides)[1], ['HOLD', 'BEZIER']);
   assert.deepEqual(keys('LINEAR in BEZIER out extra', 'ADBE Rotate Z').map(sides)[1], ['BEZIER', 'BEZIER']);
-  assert.ok(built.run.calls.traps['one-sided-hold'], 'the fake recorded that it assumed the one-sided HOLD');
-  const flags = keys('Asymmetric flags extra', 'ADBE Position')[0]?.ae;
+  assert.ok(built.run.calls.traps['one-sided-hold'], 'the one-sided HOLD went through the measured path (p16 c)');
+  const flags = keys('Asymmetric flags extra', 'ADBE Position')[1]?.ae;
   assert.deepEqual([flags?.temporalContinuous, flags?.spatialContinuous, flags?.easeOut[0], flags?.easeIn[0]], [true, true, { speed: 20, influence: 60 }, { speed: 10, influence: 40 }]);
-  assert.ok(built.run.calls.traps['continuous-equalizes-speeds'], 'the flag averaged them, the runtime wrote the ease again');
+  assert.ok(built.run.calls.traps['continuous-equalizes-speeds'], 'the flag copied the in speed, the runtime wrote the ease again (p16 g)');
 
   const spring = actualLeaves('Baked spring extra');
   const skeys = spring.get('ADBE Position')?.keys as Keyframe<number[]>[];

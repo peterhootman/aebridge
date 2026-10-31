@@ -3,15 +3,18 @@
 // 45-layer calls this once, after the text placement, so keyed tracking cannot disturb the baseline readback.
 // Order, per IR animator, the one p06 ran: addProperty the animator on ADBE Text Animators, then its selectors on ADBE
 // Text Selectors, then its properties on ADBE Text Animator Properties, in p06's order. The animator and each selector
-// are re-fetched by propertyIndex through a lazy locator after their addProperty (6.2); an animator property is
-// addressed by its matchName, which a sibling insertion cannot shift. Tracking Type is not addable, it arrives with
-// Tracking Amount (measured p06).
+// are re-fetched by propertyIndex through a lazy locator after their addProperty (6.2). ADBE Text Animator Properties is a
+// named group that lists all 103 properties from the start, in AE's own order: addProperty only un-hides the one it names,
+// in any order, twice without complaint, and a held reference survives it (measured p16 f, p17 e_props). Until then
+// setValue on one throws the hidden-property error. Tracking Type is not addable, it arrives with Tracking Amount (p06).
 // A selector writes its Advanced values first and Units before the triple: only the triple Units names is written, ADBE
-// Text Percent Start, End, Offset for units 1 and ADBE Text Index Start, End, Offset for units 2. A static value equal to
-// the default p06 measured is left alone, so the full-range selector of P2-25 touches nothing unmeasured.
-// Values are AE's: tracking px added, opacity the target at full selection, position an offset (P2-25). Keys go through
-// AEB.writeAnimated, the call order of 6.5 with the arities of the live propertyValueType. Keying these properties is
-// unmeasured: p06 proved they can be added, not keyed (p16 f, docs/dev-notes/phase2-live-cases.md).
+// Text Percent Start, End, Offset for units 1 and ADBE Text Index Start, End, Offset for units 2, the other one throwing the
+// hidden-property error (measured p16 f). A static value equal to the default p06 measured is left alone, so the
+// full-range selector of P2-25 touches nothing it need not.
+// Values are AE's: tracking px added between characters, at any font size (measured p17 d_tracking), opacity the target at
+// full selection, position an offset (P2-25). Keys go through AEB.writeAnimated, the call order of 6.5 with the arities of
+// the live propertyValueType, and they behave like any key of that type (measured p16 f, p17 j: a negative speed stands on
+// Tracking and Scale 3D, and is clamped to 0 on Position 3D and Fill Color).
 // A failure is TEXT_ANIMATOR_FAILED plus layers[token].failed: it is rethrown, so the layer's containment in 45-layer
 // records it and the rest of the build goes on.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */

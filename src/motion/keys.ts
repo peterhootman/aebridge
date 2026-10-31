@@ -386,12 +386,22 @@ function bakeRecord<T>(p: Plan<T>, ctx: KeyContext): BakeInfo | undefined {
   return info;
 }
 
-/** Catmull-Rom slope at a dense key, in the speed units of the track. */
-function slope<T>(before: Keyframe<T>, after: Keyframe<T>, ctx: KeyContext): AeEase[] {
-  const seg = { from: before.v, to: after.v, dur: (after.t - before.t) / ctx.fps };
+/**
+ * The speed AE reads on an auto-Bezier key, in the speed units of the track (measured p17 f_auto on OneD, ThreeD, spatial, COLOR
+ * and SHAPE): the two segments' average speeds weighted by their durations. On a plain value that is the Catmull-Rom slope
+ * (next - prev) / dt; on spatial and COLOR the two lengths add up, so it is not the chord's speed; SHAPE reads 1. An end key has one
+ * segment, and `before` or `after` is the key itself.
+ */
+function slope<T>(before: Keyframe<T>, key: Keyframe<T>, after: Keyframe<T>, ctx: KeyContext): AeEase[] {
   const kind = ctx.info.kind === 'hold' ? 'oneD' : ctx.info.kind;
+  const a = { from: before.v, to: key.v, dur: (key.t - before.t) / ctx.fps };
+  const b = { from: key.v, to: after.v, dur: (after.t - key.t) / ctx.fps };
+  const dur = a.dur + b.dur;
   const out: AeEase[] = [];
-  for (let k = 0; k < Math.max(1, ctx.info.arity); k += 1) out.push({ speed: averageSpeed(seg, kind, k), influence: DEFAULT_INFLUENCE });
+  for (let k = 0; k < Math.max(1, ctx.info.arity); k += 1) {
+    const speed = dur > 0 ? (averageSpeed(a, kind, k) * a.dur + averageSpeed(b, kind, k) * b.dur) / dur : 0;
+    out.push({ speed, influence: DEFAULT_INFLUENCE });
+  }
   return out;
 }
 
@@ -420,17 +430,19 @@ function denseRun<T>(anchors: Keyframe<T>[], run: BakeRun, p: Plan<T>, outer: { 
   if (p.smooth) {
     const m = dense.length;
     dense.forEach((key, q) => {
-      const speeds = slope(dense[Math.max(q - 1, 0)] as Keyframe<T>, dense[Math.min(q + 1, m - 1)] as Keyframe<T>, ctx);
+      const speeds = slope(dense[Math.max(q - 1, 0)] as Keyframe<T>, key, dense[Math.min(q + 1, m - 1)] as Keyframe<T>, ctx);
       // auto-bezier makes a key continuous, one speed through both sides (p04): a side that faces a neighbour's segment is the
-      // neighbour's, so the end of a run stays plain unless nothing is there
+      // neighbour's, so the end of a run stays plain unless nothing is there. The side past the track's first or last key reads
+      // speed 0, not the slope (measured p17 f_auto).
       const inner = q > 0 && q < m - 1;
       const lit: Literal = {};
+      const none = speeds.map((e) => ({ ...e, speed: 0 }));
       if (inner || q === m - 1 || !outer.before) {
-        lit.in = speeds;
+        lit.in = q === 0 ? none : speeds;
         delete key.easeIn;
       }
       if (inner || q === 0 || !outer.after) {
-        lit.out = speeds;
+        lit.out = q === m - 1 ? none : speeds;
         delete key.easeOut;
       }
       if (lit.in && lit.out) lit.auto = true;

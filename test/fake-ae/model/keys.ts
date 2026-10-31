@@ -2,14 +2,22 @@
 //
 // - Keys made by setValuesAtTimes are LINEAR on both sides, temporal continuous and auto-bezier false; spatial
 //   keys come with zero tangents, spatial continuous true and spatial auto-bezier false (measured).
-// - A LINEAR side reads the segment's average speed with influence 16.667 (Opacity 0->100 over 1 s reads 100;
-//   spatial speeds are path length per second; COLOR is 255 x the RGBA delta norm per second; SHAPE reads 1 per
-//   segment regardless of duration); the first key's in and the last key's out read speed 0 (measured).
-// - A HOLD side with no ease of its own reads speed 0, influence 16.667 (measured hold_key3).
+// - A LINEAR side reads the segment's average speed with AE's default influence, 16.666666666999998 (Opacity 0->100 over 1 s
+//   reads 100; spatial speeds are path length per second; COLOR is 255 x the RGBA delta norm per second; SHAPE reads 1 per
+//   segment regardless of duration); the first key's in and the last key's out read speed 0 (measured p04, p17 b_values). A
+//   LINEAR in side after a HOLD out reads speed 0 (measured p16 c, p17 j).
+// - A HOLD side reads speed 0 at the default influence whatever ease the key holds, and the ease comes back when the side
+//   goes BEZIER again (measured p16 c, p17 j).
 // - A side made BEZIER by setInterpolationTypeAtKey without an ease reads speed 0, influence 0 (measured
-//   bezier_default on Position and SHAPE); with temporal auto-bezier on, speed is the Catmull-Rom slope with
-//   influence 16.667 (measured flags_set_true: (50 - 0) / (3 - 0) = 16.667).
+//   bezier_default on Position and SHAPE); with temporal auto-bezier on, see autoEase.
+// - The side past the first or last key reads speed 0 whatever was written, on every value family; its influence stands, and
+//   the written speed is still there if the key stops being an end key (measured p16 j, p19).
+// - A LINEAR side of a roving key reads the whole run's average (measured p17 h_roving: 200 px over 4 s reads 50 both sides).
 // - TEXT_DOCUMENT keys are HOLD and read [0, 0] eases (measured sourceText).
+// - Speeds and influences are doubles. AE holds an influence, and a speed on a percent property (Scale, Opacity), as a fraction:
+//   x * 0.01 going in and * 100 coming out, which moves 19 of 120 influences and 20 of 120 Scale speeds by one ulp and
+//   nothing else (measured p17 b_stored, percentTrip). Key values and spatial tangents are float32, key times doubles
+//   (measured p17 b_values, p18).
 import type { Ease } from './values.ts';
 import type { Interp } from './enums.ts';
 
@@ -35,6 +43,12 @@ export interface Key {
 }
 
 export type ValueKind = 'scalar' | 'vector' | 'spatial' | 'color' | 'shape' | 'text' | 'marker' | 'none';
+
+/** What a LINEAR or HOLD side reads (measured p17 b_values, exact digits; p04 printed it rounded to 16.667). */
+export const DEFAULT_INFLUENCE = 16.666666666999998;
+
+/** What AE does to a number it keeps as a fraction: fits every count and example of p17 b_stored and p16 b. */
+export const percentTrip = (x: number): number => x * 0.01 * 100;
 
 export function newKey(t: number, v: unknown, spatialDims: number, hold: boolean): Key {
   return {
@@ -122,7 +136,26 @@ export function segmentSpeed(kind: ValueKind, a: Key, b: Key, arity: number): nu
   return new Array<number>(arity).fill(0);
 }
 
-const round3 = (x: number): number => Math.round(x * 1000) / 1000;
+const zeroSide = (n: number): Ease[] => new Array(n).fill(0).map(() => ({ speed: 0, influence: DEFAULT_INFLUENCE }));
+
+/**
+ * An auto-Bezier key (measured p17 f_auto on OneD, ThreeD, spatial, COLOR and SHAPE, keys at 0, 1, 3 and 4 s): one speed through
+ * both sides, the two segments' average speeds weighted by their durations, which is (next - prev) / dt on a plain value
+ * but the sum of the two lengths on spatial and COLOR, and 1 on SHAPE. An end key has only its one segment on the side that
+ * faces it, and its outer side reads speed 0.
+ */
+function autoEase(kind: ValueKind, keys: Key[], i: number, side: 'in' | 'out', n: number): Ease[] {
+  const k = keys[i] as Key;
+  const prev = keys[i - 1];
+  const next = keys[i + 1];
+  if ((side === 'in' && !prev) || (side === 'out' && !next)) return zeroSide(n);
+  const before = prev ? segmentSpeed(kind, prev, k, n) : null;
+  const after = next ? segmentSpeed(kind, k, next, n) : null;
+  if (!before || !after) return (before ?? after ?? new Array<number>(n).fill(0)).map((s) => ({ speed: s, influence: DEFAULT_INFLUENCE }));
+  const da = k.t - (prev as Key).t;
+  const db = (next as Key).t - k.t;
+  return before.map((s, d) => ({ speed: (s * da + (after[d] ?? 0) * db) / (da + db), influence: DEFAULT_INFLUENCE }));
+}
 
 /** The eases keyInTemporalEase / keyOutTemporalEase return for key index i (0-based). */
 export function reportedEase(kind: ValueKind, keys: Key[], i: number, side: 'in' | 'out', arity: number): Ease[] {
@@ -132,26 +165,26 @@ export function reportedEase(kind: ValueKind, keys: Key[], i: number, side: 'in'
   const type = side === 'in' ? k.inType : k.outType;
   const stored = side === 'in' ? k.inEase : k.outEase;
   if (type === 'BEZIER') {
-    if (k.tAuto) {
-      const prev = keys[i - 1];
-      const next = keys[i + 1];
-      const lo = prev ?? k;
-      const hi = next ?? k;
-      const sp = prev || next ? segmentSpeed(kind, lo, hi, n) : new Array<number>(n).fill(0);
-      return sp.map((s) => ({ speed: round3(s), influence: 16.667 }));
-    }
-    if (stored) return stored.map((e) => ({ ...e }));
+    if (k.tAuto) return autoEase(kind, keys, i, side, n);
+    const outer = (side === 'in' && i === 0) || (side === 'out' && i === keys.length - 1);
+    if (stored) return stored.map((e) => (outer ? { speed: 0, influence: e.influence } : { ...e }));
     return new Array(n).fill(0).map(() => ({ speed: 0, influence: 0 }));
   }
-  if (type === 'HOLD') {
-    if (stored) return stored.map((e) => ({ ...e }));
-    return new Array(n).fill(0).map(() => ({ speed: 0, influence: 16.667 }));
-  }
-  // LINEAR: the adjacent segment's average speed; 0 at the ends
+  if (type === 'HOLD') return zeroSide(n);
+  // LINEAR: the adjacent segment's average speed; 0 at the ends and after a HOLD
   const other = side === 'in' ? keys[i - 1] : keys[i + 1];
-  if (!other) return new Array(n).fill(0).map(() => ({ speed: 0, influence: 16.667 }));
+  if (!other || (side === 'in' && other.outType === 'HOLD')) return zeroSide(n);
+  if (k.roving) {
+    let a = i - 1;
+    while (a > 0 && (keys[a] as Key).roving) a--;
+    let b = i + 1;
+    while (b < keys.length - 1 && (keys[b] as Key).roving) b++;
+    let len = 0;
+    for (let m = a; m < b; m++) len += spatialLength(asVec((keys[m] as Key).v), (keys[m] as Key).outTan, (keys[m + 1] as Key).inTan, asVec((keys[m + 1] as Key).v));
+    return [{ speed: len / ((keys[b] as Key).t - (keys[a] as Key).t), influence: DEFAULT_INFLUENCE }];
+  }
   const sp = side === 'in' ? segmentSpeed(kind, other, k, n) : segmentSpeed(kind, k, other, n);
-  return sp.map((s) => ({ speed: round3(s), influence: 16.667 }));
+  return sp.map((s) => ({ speed: s, influence: DEFAULT_INFLUENCE }));
 }
 
 function cubic(p0: number, p1: number, p2: number, p3: number, u: number): number {
@@ -267,8 +300,8 @@ export function freezeRovingKey(kind: ValueKind, keys: Key[], i: number, m: numb
   const rightDur = kj.t - km.t;
   km.inType = 'BEZIER';
   km.outType = 'BEZIER';
-  km.inEase = [{ speed: r3(speed), influence: r3(leftDur > 0 ? ((ts.left[3] - ts.left[2]) / leftDur) * 100 : 16.667) }];
-  km.outEase = [{ speed: r3(speed), influence: r3(rightDur > 0 ? ((ts.right[1] - ts.right[0]) / rightDur) * 100 : 16.667) }];
+  km.inEase = [{ speed: r3(speed), influence: r3(leftDur > 0 ? ((ts.left[3] - ts.left[2]) / leftDur) * 100 : DEFAULT_INFLUENCE) }];
+  km.outEase = [{ speed: r3(speed), influence: r3(rightDur > 0 ? ((ts.right[1] - ts.right[0]) / rightDur) * 100 : DEFAULT_INFLUENCE) }];
   if (ki.outType === 'BEZIER' && leftDur > 0) ki.outEase = [{ speed: eo.speed, influence: r3(((ts.left[1] - ts.left[0]) / leftDur) * 100) }];
   if (kj.inType === 'BEZIER' && rightDur > 0) kj.inEase = [{ speed: ei.speed, influence: r3(((ts.right[3] - ts.right[2]) / rightDur) * 100) }];
 }

@@ -1,0 +1,75 @@
+{
+ "probe": "p18_channel",
+ "app_version": "26.5x89",
+ "color_value": {
+  "equal": [
+   false,
+   false,
+   false
+  ],
+  "float32_bits": [
+   true,
+   true
+  ],
+  "read15": [
+   "0.33333334326744",
+   "0.20000000298023",
+   "0.69999998807907"
+  ]
+ },
+ "ramp": {
+  "parts": [
+   {
+    "folders": 600,
+    "ms_600": 678,
+    "ms_folders": 678,
+    "ms_save": 79,
+    "bytes": 300063,
+    "ms_remove": 54,
+    "numItems_after": 1
+   },
+   {
+    "folders": 2622,
+    "ms_600": 184,
+    "ms_2000": 1986,
+    "ms_folders": 3418,
+    "ms_save": 89,
+    "bytes": 1069981,
+    "ms_remove": 260,
+    "numItems_after": 1
+   },
+   {
+    "folders": 2622,
+    "ms_600": 210,
+    "ms_2000": 1954,
+    "ms_folders": 3339,
+    "ms_save": 85,
+    "bytes": 1071084,
+    "ms_remove": 259,
+    "numItems_after": 1
+   },
+   {
+    "folders": 2622,
+    "ms_600": 207,
+    "ms_2000": 1944,
+    "ms_folders": 3330,
+    "ms_save": 86,
+    "bytes": 1072187,
+    "ms_remove": 261,
+    "numItems_after": 1
+   },
+   {
+    "folders": 693,
+    "ms_600": 208,
+    "ms_folders": 267,
+    "ms_save": 38,
+    "bytes": 340270,
+    "ms_remove": 49,
+    "numItems_after": 1
+   }
+  ],
+  "ms_all": 12300
+ },
+ "elapsed_ms": 12759,
+ "png_files_at_end": {}
+}

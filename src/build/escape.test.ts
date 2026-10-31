@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { parse } from 'acorn';
-import { emittedValue, ESCAPED_SEPARATOR, GATE_GUARDS, jsNumber, jsString, literalLines, varStatement } from './escape.ts';
+import { emittedValue, ESCAPED_SEPARATOR, exactPair, exactValue, GATE_GUARDS, jsNumber, jsString, literalLines, varStatement } from './escape.ts';
 import { astGate } from './ast-gate.ts';
 
 // Deterministic PRNG so a failure reproduces.
@@ -104,6 +104,36 @@ test('jsNumber: finite only, -0 as 0, exponents are ES3 literals', () => {
   assert.equal(jsNumber(-2.5), '-2.5');
   for (const bad of [NaN, Infinity, -Infinity]) assert.throws(() => jsNumber(bad), TypeError);
   for (const n of [1e21, 1e-7, -2.5, 123456789.125]) assert.equal(vm.runInNewContext(`(${jsNumber(n)})`), n);
+});
+
+test('exactPair: m under 2^53, and halving it k times gives back any double with a fraction', () => {
+  const rand = mulberry32(11);
+  const samples = [31.999999999999996, -93.00786311723193, 1 / 3, 100 / 6, 1e-300 / 7, 5e-324, 2 ** -60 + 2 ** -112];
+  for (let i = 0; i < 20000; i++) samples.push((rand() - 0.5) * 10 ** Math.floor(rand() * 30 - 20));
+  for (const n of samples.filter((x) => !Number.isInteger(x))) {
+    const [m, k] = exactPair(n);
+    assert.ok(Number.isSafeInteger(m), String(m));
+    assert.equal(exactValue([m, k]), n);
+  }
+});
+
+test('an ease speed or influence the parser could misread goes out as a pair of integers; every other number stays a literal (p21)', () => {
+  const out = (value: unknown): string => literalLines(value).join('\n');
+  // the two forms that failed live
+  assert.equal(out({ easeIn: [{ speed: 0, influence: 31.999999999999996 }] }), '{"easeIn":[{"speed":0,"influence":[9007199254740991,48]}]}');
+  assert.equal(out({ easeOut: [{ speed: -93.00786311723193, influence: 50 }] }), '{"easeOut":[{"speed":[-6544846526207685,46],"influence":50}]}');
+  // what the parser reads safely stays a literal: short numbers, whole numbers, 15 digits
+  for (const n of [0.1, 33.33, 16.667, 12345.678, 0.00653334017988949, 100, -300]) assert.equal(out({ easeIn: [{ speed: n }] }), `{"easeIn":[{"speed":${n}}]}`);
+  // over 17 fraction digits with 15 significant ones: the parser cuts at 17, so a short number is not enough
+  assert.match(out({ easeIn: [{ speed: 0.00000123456789012345 }] }), /"speed":\[\d+,\d+\]/);
+  // an exponent form was never measured
+  assert.match(out({ easeIn: [{ speed: 1e-7 }] }), /"speed":\[\d+,\d+\]/);
+  // the same digits anywhere else are data the runtime reads as a number: a value, a field of that name outside an ease
+  assert.equal(out({ v: 31.999999999999996, speed: 31.999999999999996, easeIn: [{ other: 31.999999999999996 }] }), '{"v":31.999999999999996,"speed":31.999999999999996,"easeIn":[{"other":31.999999999999996}]}');
+  // a chunk stays pure data: the gate needs no arithmetic for it
+  const text = varStatement('AEB_DATA_00', { easeIn: [{ speed: 1 / 3, influence: 100 / 6 }] });
+  assert.ok(astGate('t.data.00.jsx', { text }).ok, text);
+  assert.doesNotMatch(text, /\d\/\d/);
 });
 
 test('literalLines: long strings split across lines with + and every line stays within the limit', () => {

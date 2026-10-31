@@ -6,12 +6,15 @@
 // as AE reports them (3 elements on Position, measured p04), the spatial flags and roving. Every call is
 // guarded on its own: TEXT_DOCUMENT keys reject ease reads, and a property that refuses one field still
 // exports the others. Node converts the ae blocks to handles with the forward formulas.
+// Speeds and influences go out exact (AEB.exact, lib/aeb-stringify.jsx): AE keeps them as doubles and String(number) stops
+// at 15 digits, so the exit's bit tier could otherwise only ever compare 15 of them (p17 b_stored, ruling L-1). Values and
+// spatial tangents do not need it: AE keeps those as float32 (p17 b_values), which 15 digits carry whole.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.X.eases = function (list) {
   var out = [], i;
   for (i = 0; list && i < list.length; i++) {
-    out.push({ speed: list[i].speed, influence: list[i].influence });
+    out.push({ speed: AEB.exact(list[i].speed), influence: AEB.exact(list[i].influence) });
   }
   return out;
 };

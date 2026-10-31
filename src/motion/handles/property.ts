@@ -10,7 +10,8 @@ import { MotionError, motionItem } from '../errors.ts';
 import { toFrames } from '../helpers.ts';
 import { bakeTrack, insertHold, insertKey, insertSegment, keysFromList, springTrack, valueAt } from '../keys.ts';
 import type { KeyContext, KeyRequest, MotionState } from '../types.ts';
-import { invalid, notAnimatable, num, show } from './values.ts';
+import { labelApi } from './boundary.ts';
+import { invalid, notAnimatable, num, required, show } from './values.ts';
 
 export interface Target<T> {
   comp: Comp;
@@ -134,7 +135,7 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
         if (options === null || typeof options !== 'object') throw invalid(`from().to() takes { at, dur?, ease? }, got ${show(options)}`);
         const { t, track, ctx } = begin(options.force);
         if (t.family === 'doc') throw holdOnly(t, 'from()');
-        const at = frame(t, options.at);
+        const at = frame(t, required(options.at, 'at', `${t.label}: from().to()`));
         const dur = options.dur === undefined ? undefined : frame(t, options.dur);
         const rest = valueAt(track, at, ctx);
         const start = opts?.relative === true ? add(t, rest, v) : t.coerce(v);
@@ -152,7 +153,7 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
       if (opts === undefined || opts === null || typeof opts !== 'object') throw invalid(`to() takes (value, { at, dur?, ease? }), got ${show(opts)}`);
       const { t, track, ctx } = begin(opts.force);
       if (t.family === 'doc') throw holdOnly(t, 'to()');
-      const at = frame(t, opts.at);
+      const at = frame(t, required(opts.at, 'at', `${t.label}: to()`));
       const dur = opts.dur === undefined ? undefined : frame(t, opts.dur);
       let target = t.coerce(v);
       if (opts.space === 'comp') {
@@ -182,7 +183,7 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
       const { t, track, ctx } = begin(call.force);
       if (t.family === 'doc') throw holdOnly(t, 'spring()');
       if (t.family === 'path') throw notAnimatable(`${t.label}: a path has no spring() call: it cannot settle on one value; use morphTo, or a spring ease on keys`);
-      const at = frame(t, call.at);
+      const at = frame(t, required(call.at, 'at', `${t.label}: spring()`));
       const dur = call.dur === undefined ? undefined : frame(t, call.dur);
       if (dur !== undefined && call.clip !== true) {
         throw new MotionError('MOTION_SPRING_DUR', `${t.label}: spring() ends at its settle frame; dur needs { clip: true } to cut it short`);
@@ -212,6 +213,7 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
       return o.abs === undefined ? handle : o.abs();
     },
   };
+  labelApi(handle, { name: 'this property handle', code: 'MOTION_SCRIPT_INVALID' });
   return handle;
 }
 

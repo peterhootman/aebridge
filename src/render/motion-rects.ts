@@ -12,8 +12,10 @@
 //     COMPARE_UNCHECKED lists it, so a gate that could not be judged never reads as passed.
 //
 // A layer outside its in and out points at the frame draws nothing in either image and has no rect to score.
-import type { Animated, Layer, PrecompLayer, RGB, TextAnimator, TextDocument, TextLayer } from '../ir/types.ts';
-import { sampleTrack } from '../shared/bounds.ts';
+import type { AeirProject, Animated, Comp, Layer, PrecompLayer, RGB, TextAnimator, TextDocument, TextLayer } from '../ir/types.ts';
+import { isContainer, isMatteRole } from '../plan/model.ts';
+import { bounds, sampleTrack } from '../shared/bounds.ts';
+import { walkTracks } from '../shared/compile.ts';
 
 type Rect = { x: number; y: number; width: number; height: number };
 
@@ -174,3 +176,119 @@ export function growRect(r: Rect, x: number, y: number = x): Rect {
   return x > 0 || y > 0 ? { x: r.x - x, y: r.y - y, width: r.width + 2 * x, height: r.height + 2 * y } : r;
 }
 
+
+// ------------------------------------------------------------------------------------------- what a comp edge cuts
+
+/** A keyed layer that leaves the comp it sits in: a CT-off precomp cuts it there, in After Effects as in every preview. */
+export interface CompClip {
+  comp: Comp;
+  layer: Layer;
+  /** The first and last frame of that comp on which the layer is past where it rests. */
+  from: number;
+  to: number;
+  /** The most it goes past that, in comp px. */
+  by: number;
+}
+
+const MOVING = /^\/(transform|animators)\/|\/path$/;
+const CLIP_SAMPLES = 60;
+const CLIP_SLACK = 0.5;
+
+function ownMotion(layer: Layer): [number, number] | null {
+  let lo = Infinity;
+  let hi = -Infinity;
+  walkTracks(layer, (track, pointer) => {
+    if (!MOVING.test(pointer)) return;
+    for (const k of track.keys) {
+      lo = Math.min(lo, k.t);
+      hi = Math.max(hi, k.t);
+    }
+  });
+  return lo <= hi ? [lo, hi] : null;
+}
+
+/** The frames over which a layer can move: its own keys and those of its parent chain. */
+function motionSpan(comp: Comp, layer: Layer): [number, number] | null {
+  const byId = new Map(comp.layers.map((l) => [l.id, l] as const));
+  let span: [number, number] | null = null;
+  const seen = new Set<string>();
+  for (let cur: Layer | undefined = layer; cur !== undefined && !seen.has(cur.id); cur = cur.parent !== undefined ? byId.get(cur.parent) : undefined) {
+    seen.add(cur.id);
+    const own = ownMotion(cur);
+    if (own !== null) span = span === null ? own : [Math.min(span[0], own[0]), Math.max(span[1], own[1])];
+  }
+  return span;
+}
+
+/** How far the layer's rect reaches past each side of the comp at a frame: left, top, right, bottom. */
+function pastEdges(doc: AeirProject, comp: Comp, layer: Layer, frame: number): number[] | null {
+  let r: { x: number; y: number; width: number; height: number };
+  try {
+    r = bounds(doc, comp.id, layer.id, { space: 'comp', at: frame });
+  } catch {
+    return null; // a layer the bounds cannot measure says nothing here
+  }
+  let { x, width } = r;
+  const { y, height } = r;
+  let growY = 0;
+  if (layer.kind === 'text') {
+    const grown = textAtFrame(layer, frame, comp.fps, comp.layers);
+    growY = grown.growY;
+    // tracking grows a line away from its alignment edge; anything else can reach either way
+    const movers = grown.active.filter((a) => a !== 'opacity' && a !== 'fillColor');
+    if (movers.length === 1 && movers[0] === 'tracking' && documentAt(layer, frame).justification === 0) width += grown.growX;
+    else {
+      x -= grown.growX;
+      width += 2 * grown.growX;
+    }
+  }
+  return [-x, growY - y, x + width - comp.width, y + height + growY - comp.height].map((v) => Math.max(0, v));
+}
+
+/** Which edges of a nested comp a viewer can see: left, top, right, bottom. A precomp wider than its parent has no right edge to cut at. */
+function seenEdges(doc: AeirProject, parent: Comp, host: Layer): boolean[] {
+  try {
+    const r = bounds(doc, parent.id, host.id, { space: 'comp', at: 0 });
+    return [r.x >= 0, r.y >= 0, r.x + r.width <= parent.width, r.y + r.height <= parent.height];
+  } catch {
+    return [true, true, true, true];
+  }
+}
+
+/** Every keyed layer that goes past a visible edge of a comp nested without collapse, beyond what it overhangs at rest. */
+export function clippedByComp(doc: AeirProject): CompClip[] {
+  const cut = new Map<string, boolean[]>();
+  for (const c of doc.comps) {
+    for (const l of c.layers) {
+      if (l.kind !== 'precomp' || l.ae.collapse === true) continue;
+      const seen = seenEdges(doc, c, l);
+      cut.set(l.comp, (cut.get(l.comp) ?? [false, false, false, false]).map((v, i) => v || (seen[i] as boolean)));
+    }
+  }
+  const out: CompClip[] = [];
+  for (const comp of doc.comps) {
+    const edges = cut.get(comp.id);
+    if (edges === undefined) continue;
+    for (const layer of comp.layers) {
+      if (layer.kind === 'null' || layer.ae.enabled === false || isContainer(layer) || isMatteRole(layer)) continue;
+      const span = motionSpan(comp, layer);
+      if (span === null) continue;
+      const step = Math.max(1, Math.ceil((span[1] - span[0]) / CLIP_SAMPLES));
+      const rows: { frame: number; past: number[] }[] = [];
+      for (let f = span[0]; ; f = Math.min(f + step, span[1])) {
+        if (activeAt(layer, f)) {
+          const past = pastEdges(doc, comp, layer, f);
+          if (past !== null) rows.push({ frame: f, past });
+        }
+        if (f >= span[1]) break;
+      }
+      if (rows.length === 0) continue;
+      const rest = [0, 1, 2, 3].map((i) => Math.min(...rows.map((r) => r.past[i] as number)));
+      const over = rows.map((r) => ({ frame: r.frame, by: Math.max(...r.past.map((v, i) => (edges[i] === true ? v - (rest[i] as number) : 0))) })).filter((r) => r.by > CLIP_SLACK);
+      const first = over[0];
+      const last = over[over.length - 1];
+      if (first !== undefined && last !== undefined) out.push({ comp, layer, from: first.frame, to: last.frame, by: Math.max(...over.map((r) => r.by)) });
+    }
+  }
+  return out;
+}

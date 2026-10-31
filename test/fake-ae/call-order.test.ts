@@ -69,10 +69,17 @@ test('the wrong ease arity for a ThreeD or TwoD property is the measured AE erro
   });
 });
 
-test('time remap keys not cleared: AE\'s two default keys stay and the readback fails the layer (6.5 step 1)', () => {
-  withBroken(runtime(/clear: true,\s*scale: 1 \/ fps/, 'scale: 1 / fps'), (b) => {
+test('time remap keys not replaced: AE\'s two default keys stay and the readback fails the layer (6.5 step 1)', () => {
+  withBroken(runtime(/keepOne: true,\s*scale: 1 \/ fps/, 'scale: 1 / fps'), (b) => {
     assert.ok(b.run.calls.traps['time-remap-two-keys']);
     assert.match(failedLayers(b).join(), /KEY_READBACK/);
+  });
+});
+
+test('time remap cleared to no keys, what 6.5 step 1 used to say: remapping goes off and the layer fails (measured p16 e)', () => {
+  withBroken(runtime(/AEB\.parkKey\(p, times\);/, 'AEB.clearKeys(p);'), (b) => {
+    assert.ok(b.run.calls.traps['time-remap-last-key']);
+    assert.match(failedLayers(b).join(), /hidden/);
   });
 });
 
@@ -109,7 +116,7 @@ test('the selector triple before Units is refused (pessimistic, P2-25): the anim
 });
 
 test('an exporter that rounds eases fails the bit tier and passes readback, as a print with 3 decimals would', () => {
-  withBroken(exporter('out.push({ speed: list[i].speed, influence: list[i].influence });', 'out.push({ speed: Math.round(list[i].speed * 1000) / 1000, influence: Math.round(list[i].influence * 1000) / 1000 });'), (b) => {
+  withBroken(exporter('out.push({ speed: AEB.exact(list[i].speed), influence: AEB.exact(list[i].influence) });', 'out.push({ speed: Math.round(list[i].speed * 1000) / 1000, influence: Math.round(list[i].influence * 1000) / 1000 });'), (b) => {
     const c = harness(b);
     assert.equal(c.pass, false);
     assert.deepEqual([...new Set(c.failures.map((f) => f.tier))], ['bit']);

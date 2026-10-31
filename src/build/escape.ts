@@ -112,6 +112,58 @@ export function jsNumber(n: number): string {
   return String(n);
 }
 
+/**
+ * [m, k], meaning m / 2^k: the exact form of a double, m an odd integer below 2^53, so the parser reads it whole and halving it k
+ * times in ExtendScript gives back n exactly.
+ */
+export function exactPair(n: number): [number, number] {
+  const bits = new DataView(new ArrayBuffer(8));
+  bits.setFloat64(0, Math.abs(n));
+  const hi = bits.getUint32(0);
+  const biased = (hi >>> 20) & 0x7ff;
+  let mantissa = (BigInt((hi & 0xfffff) + (biased ? 0x100000 : 0)) << 32n) | BigInt(bits.getUint32(4));
+  let halvings = 1075 - (biased || 1);
+  while (mantissa % 2n === 0n) {
+    mantissa /= 2n;
+    halvings--;
+  }
+  return [Number(mantissa) * Math.sign(n), halvings];
+}
+
+/** The number an [m, k] stands for, as AEB.dataNumber works it out. */
+export function exactValue(pair: readonly [number, number]): number {
+  let v = pair[0];
+  for (let k = pair[1]; k > 0; k--) v /= 2;
+  return v;
+}
+
+/** True when ExtendScript's literal parser cannot be trusted with this text: over 15 significant digits, over 17 fraction digits, or an exponent. */
+function literalIsUnsafe(text: string): boolean {
+  if (/e/i.test(text)) return true;
+  if ((text.split('.')[1] ?? '').length > 17) return true;
+  return text.replace(/^-/, '').replace('.', '').replace(/^0+/, '').length > 15;
+}
+
+/**
+ * A key's speed or influence, the two numbers AE stores as doubles and the gate compares as doubles (ruling L-1). A chunk reaches
+ * ExtendScript through a literal parser that is not correctly rounded: it reads the digits as one integer and divides once, cutting
+ * at 17 fraction digits, and 251 of 2,277 real speeds and influences came back wrong, by up to 43 ulps (p21; 15 digits or fewer were
+ * all right). So a literal that risks it goes out as the pair [m, k], which AEB.dataNumber turns back into the same double (ruling
+ * L-9). A pair keeps a chunk pure data: nothing in it is computed until the runtime reads it. A whole number has nothing to lose.
+ */
+function isExactField(path: readonly string[]): boolean {
+  const field = path[path.length - 1];
+  const list = path[path.length - 3];
+  return (field === 'speed' || field === 'influence') && (list === 'easeIn' || list === 'easeOut');
+}
+
+function exactToken(n: number): string | null {
+  if (!Number.isFinite(n) || Number.isInteger(n)) return null;
+  if (!literalIsUnsafe(String(n))) return null;
+  const [m, k] = exactPair(n);
+  return `[${m},${k}]`;
+}
+
 // ---------------------------------------------------------------- literal writer
 
 /** Pre-serialized array elements (each a list of lines), spliced into an array literal as is. */
@@ -256,6 +308,11 @@ export function literalLines(value: unknown, opts: WriterOptions & { prefix?: st
   const seen = new Set<object>();
 
   const open = (v: unknown): void => {
+    const exact = typeof v === 'number' && isExactField(path) ? exactToken(v) : null;
+    if (exact !== null) {
+      w.token(exact);
+      return;
+    }
     if (scalar(w, v, where)) return;
     const o = v as object;
     if (seen.has(o)) throw new TypeError(`literal: cycle at ${where()}`);

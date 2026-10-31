@@ -15,7 +15,7 @@ import type { MotionScript } from '../ir/types.ts';
 import { isMotionScript, motion } from './api.ts';
 import { ease } from './ease.ts';
 import { MotionError } from './errors.ts';
-import { createBoundary, type Boundary, type ContextIntrinsics } from './handles/boundary.ts';
+import { createBoundary, labelApi, type Boundary, type ContextIntrinsics } from './handles/boundary.ts';
 import type { MotionHelpers } from './helpers.ts';
 import { spring } from './spring.ts';
 
@@ -74,10 +74,17 @@ function readSource(file: string, o: LoadOptions): string {
   if (typeof strip !== 'function') {
     throw new MotionError('MOTION_TS_UNSUPPORTED', `${path.basename(file)}: type stripping needs Node 22.13 or later and this is ${process.version}; write the script as plain .js with the same import line`);
   }
+  // Node says ExperimentalWarning on stderr the first time; on every run a reader takes it for a fault of the script
+  const emit = process.emitWarning;
+  process.emitWarning = ((w: string | Error, ...rest: unknown[]): void => {
+    if (!String(w).includes('stripTypeScriptTypes')) (emit as (...a: unknown[]) => void).call(process, w, ...rest);
+  }) as typeof process.emitWarning;
   try {
     return strip(src, { mode: 'strip' });
   } catch (e) {
     throw invalidScript(file, `its TypeScript cannot be stripped (only erasable syntax works): ${(e as Error).message}`);
+  } finally {
+    process.emitWarning = emit;
   }
 }
 
@@ -262,6 +269,7 @@ export function loadScript(file: string, helpers: MotionHelpers, o: LoadOptions 
     throw translate(e);
   }
 
+  labelApi(spring, { name: 'spring', code: 'MOTION_SCRIPT_INVALID' });
   const surface: Record<(typeof SURFACE)[number], unknown> = { motion, ease, spring, stagger: helpers.stagger, t: helpers.t, color: helpers.color, path: helpers.path };
   const script = runInContext(() => boundary.fromScript(factory(...SURFACE.map((name) => boundary.toScript(surface[name])))));
   if (!isMotionScript(script)) throw invalidScript(file, `export default must be what motion(name, fn) returns, got ${describe(script)}`);

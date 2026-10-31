@@ -14,11 +14,12 @@
 //   - File.open('w') throws with the write preference off (p01); project.save and saveFrameToPng work;
 //   - setting leading turns autoLeading off; '\n' reads back as '\r' (p03).
 //   - Phase 2 key surface: a key reads temporal continuous false, spatial continuous true (p04); a negative spatial speed
-//     is stored as 0 (p04); auto-Bezier replaces a key's eases (p04 flags_set_true); roving rewrites the influence facing
-//     it on both neighbours (p04 roving_firstKey); timeRemapEnabled makes two keys at the in and out points (documented);
-//     animator properties arrive through addProperty, Tracking Amount brings Tracking Type (p06). Pessimistic on
-//     purpose, because nothing measured them: continuous true alone equalizes the speeds, and the selector triple Units
-//     does not name is hidden, so a write to it throws.
+//     is stored as 0, COLOR and SHAPE too (p04, p16 d); auto-Bezier replaces a key's eases (p04 flags_set_true); roving moves
+//     the key and leaves its neighbours' eases alone (p16 h); timeRemapEnabled makes two keys at the layer's start and
+//     the start plus the source's duration, and removing the last one switches remapping off (p16 e, p17 c_remap);
+//     animator properties arrive through addProperty, Tracking Amount brings Tracking Type (p06). The mock lists only the
+//     added ones, where AE lists all 103 hidden (test/fake-ae models that); continuous true copies the in speed over the
+//     out speed (p16 g), and the selector triple Units does not name is hidden, so a write to it throws (p16 f).
 //   - Phase 1 surface: selection (layers and properties; a new layer becomes the only selected layer, likely),
 //     executeCommand 2004 and 9000..9008 acting on the active comp only (the pessimistic case of P12: a command
 //     against a closed comp does nothing until openInViewer), layer styles switched on only by the command
@@ -726,12 +727,22 @@ class LayerM {
   get matchName(): string { return this.root.mn; }
   get index(): number { return this.containingComp.layerList.indexOf(this) + 1; }
   get timeRemapEnabled(): boolean { return this._timeRemap; }
-  /** AE makes two keys at the layer's in and out points, so a write must clear them first (6.5 step 1). */
+  /** AE makes two keys at the layer's start and the start plus the source's duration (measured p17 c_remap). */
   set timeRemapEnabled(v: boolean) {
     this._timeRemap = v;
     this.ae.calls.push(`timeRemapEnabled ${v}`);
     const p = this.root.children.find((c) => c.mn === 'ADBE Time Remapping') as PropNode | undefined;
-    if (v && p) p.keys = [newKey(this.inPoint, 0, 'OneD'), newKey(this.outPoint, this.outPoint - this.inPoint, 'OneD')];
+    if (v && p) {
+      const dur = this.outPoint - this.inPoint;
+      p.hidden = false;
+      p.keys = [newKey(this.startTime, 0, 'OneD'), newKey(this.startTime + dur, dur, 'OneD')];
+    }
+  }
+  /** Removing the last key of Time Remapping switches it off and hides the property (measured p16 e). */
+  remapCleared(): void {
+    this._timeRemap = false;
+    const p = this.root.children.find((c) => c.mn === 'ADBE Time Remapping') as PropNode | undefined;
+    if (p) p.hidden = true;
   }
   get locked(): boolean { return this._locked; }
   set locked(v: boolean) { this._locked = v; this.ae.calls.push(`locked ${this.name} ${v}`); }
@@ -953,6 +964,7 @@ function propImpl(ae: MockAE, n: PropNode): Dict {
     get propertyIndex() { return n.parent ? n.parent.children.indexOf(n) + 1 : 0; },
     get value() { if (n.pvt === 'NO_VALUE') throw new Error('Can not get or set a value from this property'); return readValue(n.keys.length ? n.keys[0]!.v : n.value); },
     get numKeys() { return n.keys.length; },
+    get canSetExpression() { return n.pvt !== 'NO_VALUE' && !n.hidden && !hiddenTriple(n); },
     get expression() { return n.expression; },
     set expression(v: string) { n.expression = String(v); },
     get expressionEnabled() { return n.expression.length > 0; },
@@ -991,7 +1003,15 @@ function propImpl(ae: MockAE, n: PropNode): Dict {
       ae.calls.push(`setValuesAtTimes ${n.mn} ${JSON.stringify(ts)} ${JSON.stringify(vs.map((v) => (v instanceof ShapeM ? 'shape' : v instanceof TextDocumentM ? 'doc' : storeValue(v))))}`);
       ae.afterKeyCall?.(n.mn, n.keys);
     },
-    removeKey(k: number) { n.keys.splice(k - 1, 1); ae.calls.push(`removeKey ${n.mn} ${k}`); },
+    removeKey(k: number) {
+      n.keys.splice(k - 1, 1);
+      ae.calls.push(`removeKey ${n.mn} ${k}`);
+      if (n.keys.length === 0 && n.mn === 'ADBE Time Remapping') (ownerLayer(ae, n) as unknown as { remapCleared(): void }).remapCleared();
+    },
+    setValueAtKey(k: number, v: unknown) {
+      key(k).v = storeValue(v);
+      ae.calls.push(`setValueAtKey ${n.mn} ${k}`);
+    },
     keyTime: (k: number) => key(k).t,
     keyValue: (k: number) => readValue(key(k).v),
     keyInInterpolationType: (k: number) => key(k).inI,
@@ -1026,7 +1046,8 @@ function propImpl(ae: MockAE, n: PropNode): Dict {
       if (i.length !== a || o.length !== a) throw new Error(`Value array does not have ${a} elements`);
       const x = key(k);
       const spatial = n.pvt === 'TwoD_SPATIAL' || n.pvt === 'ThreeD_SPATIAL';
-      const stored = (e: unknown) => ({ speed: spatial ? Math.max(0, (e as KeyframeEaseM).speed) : (e as KeyframeEaseM).speed, influence: (e as KeyframeEaseM).influence });
+      const clamped = spatial || n.pvt === 'COLOR' || n.pvt === 'SHAPE';
+      const stored = (e: unknown) => ({ speed: clamped ? Math.max(0, (e as KeyframeEaseM).speed) : (e as KeyframeEaseM).speed, influence: (e as KeyframeEaseM).influence });
       x.inE = i.map(stored);
       x.outE = o.map(stored);
       x.inI = KIT['BEZIER']!; x.outI = KIT['BEZIER']!; x.eased = true; x.tauto = false;
@@ -1058,12 +1079,7 @@ function propImpl(ae: MockAE, n: PropNode): Dict {
       if (k === 1 || k === n.keys.length) return;
       const x = key(k);
       x.roving = v;
-      if (v) {
-        x.t = (n.keys[k - 2]!.t + n.keys[k]!.t) / 2 - 0.0123;
-        const prev = key(k - 1), next = key(k + 1);
-        prev.outE = prev.outE.map((e) => ({ ...e, influence: e.influence * 0.19637 }));
-        next.inE = next.inE.map((e) => ({ ...e, influence: e.influence * 0.19637 }));
-      }
+      if (v) x.t = (n.keys[k - 2]!.t + n.keys[k]!.t) / 2 - 0.0123;
       ae.calls.push(`setRovingAtKey ${n.mn} ${k} ${v}`);
       ae.afterKeyCall?.(n.mn, n.keys);
     },

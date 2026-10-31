@@ -15,7 +15,13 @@
 // (section 15: scripts are Claude's or the user's own code). A deliberate attacker with the same process still has V8 and
 // Node internals to look for, such as a future CallSite leak or a bug in contextify, and a script can always exhaust memory.
 // Anything that needs real isolation must run scripts in a separate process.
+//
+// A surface is strict: a script is stripped, never type-checked, so reading a name an API object does not have must say so at
+// that line. Plain JS would hand back undefined, and `ease: ease.outQuintic` would then be a silent straight line (P2-10) and
+// `sel('Fab').opacitty.keys(...)` a TypeError that names neither the layer nor the verb. The get trap is host code, and what it
+// throws crosses the line like any other error.
 import { MotionError } from '../errors.ts';
+import { closestName } from '../selectors.ts';
 
 export interface Boundary {
   toScript(v: unknown): unknown;
@@ -33,6 +39,29 @@ export interface ContextIntrinsics {
 
 const MAX_DEPTH = 64;
 
+/** Names a language feature reads on any object: `await`, JSON.stringify, String(x). They stay undefined, never an error. */
+const QUIET = new Set(['then', 'catch', 'finally', 'toJSON', 'constructor', 'prototype', '__proto__', 'toString', 'toLocaleString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf', 'propertyIsEnumerable']);
+
+/** How a host object is named when a script reads something it does not have, and the code that refusal carries. */
+export interface ApiLabel {
+  name: string;
+  code: string;
+}
+
+const LABELS = new WeakMap<object, ApiLabel>();
+
+/** Names `host` in the strict surface's refusal: `labelApi(handle, { name: '"Fab"', code: 'PROPERTY_NOT_ANIMATABLE' })`. */
+export function labelApi(host: object, label: ApiLabel): void {
+  LABELS.set(host, label);
+}
+
+function missingName(host: object, name: string, known: string[]): MotionError {
+  const label = LABELS.get(host) ?? { name: 'this object', code: 'MOTION_SCRIPT_INVALID' };
+  const near = closestName(name, known);
+  const hint = near === null ? '' : ` Did you mean ${near}?`;
+  return new MotionError(label.code, `${label.name} has no ${JSON.stringify(name)}.${hint} It has ${known.join(', ') || 'nothing a script can read'}`);
+}
+
 function isObject(v: unknown): v is object {
   return (typeof v === 'object' && v !== null) || typeof v === 'function';
 }
@@ -47,6 +76,21 @@ export function createBoundary(intrinsics: ContextIntrinsics): Boundary {
     Object.setPrototypeOf(s, null);
     return Object.freeze(s);
   };
+
+  /** The surface of `host` over `target`, which the caller fills and freezes. */
+  const strict = <T extends object>(target: T, host: object): T =>
+    new Proxy(target, {
+      get(t, name, receiver) {
+        if (typeof name !== 'string' || name in t || QUIET.has(name)) return Reflect.get(t, name, receiver) as unknown;
+        try {
+          // `ease` is a host Proxy with its own refusal (MOTION_EASE_UNKNOWN), and it knows its names better than this does
+          void Reflect.get(host, name);
+        } catch (e) {
+          throw scriptError(e);
+        }
+        throw scriptError(missingName(host, name, Object.keys(t)));
+      },
+    });
 
   const scriptError = (e: unknown): unknown => {
     // an error the script threw through a host frame (a callback of each()) is already its own, and a primitive is harmless
@@ -76,21 +120,27 @@ export function createBoundary(intrinsics: ContextIntrinsics): Boundary {
           throw scriptError(e);
         }
       };
-      surfaceOf.set(v, surface);
-      hostOf.set(surface, v);
-      for (const k of Object.keys(fn)) (surface as unknown as Record<string, unknown>)[k] = toScript((fn as unknown as Record<string, unknown>)[k]);
-      return seal(surface);
+      // a function with members (spring.bounce, spring.figma) is strict like an object; a plain one has nothing to misspell
+      const members = Object.keys(fn);
+      const shown = members.length > 0 ? strict(surface, v) : surface;
+      surfaceOf.set(v, shown);
+      hostOf.set(shown, v);
+      for (const k of members) (surface as unknown as Record<string, unknown>)[k] = toScript((fn as unknown as Record<string, unknown>)[k]);
+      seal(surface);
+      return shown;
     }
     if (Array.isArray(v)) {
       const a = intrinsics.array();
       for (let i = 0; i < v.length; i++) a[i] = toScript(v[i]);
       return a;
     }
-    const surface = Object.create(null) as Record<string, unknown>;
+    const target = Object.create(null) as Record<string, unknown>;
+    const surface = strict(target, v);
     surfaceOf.set(v, surface);
     hostOf.set(surface, v);
-    for (const k of Object.keys(v)) surface[k] = toScript((v as Record<string, unknown>)[k]);
-    return Object.freeze(surface);
+    for (const k of Object.keys(v)) target[k] = toScript((v as Record<string, unknown>)[k]);
+    Object.freeze(target);
+    return surface;
   };
 
   const hostFunction = (fn: (...args: unknown[]) => unknown): object => {

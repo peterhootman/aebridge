@@ -13,7 +13,7 @@
 // across chunks, so a key set is never split, however dense. 200 layers of 300 spring keys hold (src/build/motion.test.ts).
 import vm from 'node:vm';
 import type { BezierPath, BuildDoc, Comp } from '../ir/types.ts';
-import { literalLines, memberLines, RawElements, RawMembers, varStatement } from './escape.ts';
+import { exactValue, literalLines, memberLines, RawElements, RawMembers, varStatement } from './escape.ts';
 import { bundleName } from './slug.ts';
 
 export const DEFAULT_CHUNK_BYTES = 262144;
@@ -172,6 +172,23 @@ function splitComp(comp: Comp, avail: number, w: { lineChars: number }): Piece[]
   return parts;
 }
 
+/** An ease's speed or influence written as [m, k] (escape.ts) back to its number, as AEB.dataNumber does. Iterative: a document can nest deep. */
+function restoreExactNumbers(root: unknown): void {
+  const stack: unknown[] = [root];
+  while (stack.length) {
+    const v = stack.pop();
+    if (v === null || typeof v !== 'object') continue;
+    const o = v as Record<string, unknown>;
+    if (!Array.isArray(o)) {
+      for (const field of ['speed', 'influence']) {
+        const x = o[field];
+        if (Array.isArray(x)) o[field] = exactValue(x as [number, number]);
+      }
+    }
+    for (const child of Object.values(o)) stack.push(child);
+  }
+}
+
 /**
  * The Node model of the runtime's assembly (section 6.3): evaluate each chunk in a fresh context, take chunk 00's header,
  * merge `defs` from every chunk, append `comps` in chunk order and concatenate continuations by id and layerFrom.
@@ -188,6 +205,7 @@ export function unchunk(chunks: readonly (string | ChunkFile)[]): BuildDoc {
     const data = (ctx as Record<string, unknown>)[chunkVarName(n)] as Record<string, unknown> | undefined;
     if (!data || typeof data !== 'object') throw new Error(`unchunk: chunk ${n} does not declare ${chunkVarName(n)}`);
     const plain = JSON.parse(JSON.stringify(data)) as Record<string, unknown>;
+    restoreExactNumbers(plain);
     if (n === 0) {
       doc = plain;
     }

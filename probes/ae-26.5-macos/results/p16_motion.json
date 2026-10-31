@@ -1,0 +1,2242 @@
+{
+ "probe": "p16_motion",
+ "app_version": "26.5x89",
+ "a_number_channel": {
+  "str_third": "0.33333333333333",
+  "str_large": "1234567.12345679",
+  "str_thirtieth": "0.03333333333333",
+  "str_half_range": "0.12345678901235",
+  "str_small": "3.33333333333333e-7",
+  "prec17": "0.33333333333333000",
+  "prec17_roundtrip": false,
+  "literal_17_digits_equal": true,
+  "str_roundtrip": false
+ },
+ "b_stored_precision": [
+  {
+   "setSpeed": "8.3333333333333300",
+   "readSpeed": "8.3333333333333300",
+   "equalSpeed": true,
+   "setInf": "33.330000000000000",
+   "readInf": "33.330000000000000",
+   "equalInf": true
+  },
+  {
+   "setSpeed": "0.33333333333333000",
+   "readSpeed": "0.33333333333333000",
+   "equalSpeed": true,
+   "setInf": "16.666666666666700",
+   "readInf": "16.666666666666700",
+   "equalInf": true
+  },
+  {
+   "setSpeed": "16.666666666666700",
+   "readSpeed": "16.666666666666700",
+   "equalSpeed": true,
+   "setInf": "16.666666666666700",
+   "readInf": "16.666666666666700",
+   "equalInf": true
+  },
+  {
+   "setSpeed": "12345.678901234600",
+   "readSpeed": "12345.678901234600",
+   "equalSpeed": false,
+   "setInf": "99.999990000000000",
+   "readInf": "99.999990000000000",
+   "equalInf": true
+  },
+  {
+   "setSpeed": "0.0000012345678900000000",
+   "readSpeed": "0.0000012345678900000000",
+   "equalSpeed": true,
+   "setInf": "0.100000000000000000",
+   "readInf": "0.100000000000000000",
+   "equalInf": true
+  },
+  {
+   "setSpeed": "27500.123456789000",
+   "readSpeed": "27500.123456789000",
+   "equalSpeed": true,
+   "setInf": "33.330000000000000",
+   "readInf": "33.330000000000000",
+   "equalInf": true
+  }
+ ],
+ "c_one_sided_hold": {
+  "oneD": {
+   "before": {
+    "t": "1.0000000000000000",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "20.000000000000000",
+      "influence": "60.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "bez_in_hold_out": {
+    "t": "1.0000000000000000",
+    "inT": "BEZIER",
+    "outT": "HOLD",
+    "inE": [
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "key3_in_after": {
+    "t": "2.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "10.000000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "hold_in_bez_out": {
+    "t": "2.0000000000000000",
+    "inT": "HOLD",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "40.000000000000000",
+      "influence": "70.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "key2_out_after": {
+    "t": "1.0000000000000000",
+    "inT": "BEZIER",
+    "outT": "HOLD",
+    "inE": [
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "hold_in_lin_out": {
+    "t": "3.0000000000000000",
+    "inT": "HOLD",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "lin_in_hold_out": {
+    "t": "0",
+    "inT": "LINEAR",
+    "outT": "HOLD",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  },
+  "threeD": {
+   "before": {
+    "t": "1.0000000000000000",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     },
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     },
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "20.000000000000000",
+      "influence": "60.000000000000000"
+     },
+     {
+      "speed": "20.000000000000000",
+      "influence": "60.000000000000000"
+     },
+     {
+      "speed": "20.000000000000000",
+      "influence": "60.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "bez_in_hold_out": {
+    "t": "1.0000000000000000",
+    "inT": "BEZIER",
+    "outT": "HOLD",
+    "inE": [
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     },
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     },
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "key3_in_after": {
+    "t": "2.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "-10.00000000000000000",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "-10.00000000000000000",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "hold_in_bez_out": {
+    "t": "2.0000000000000000",
+    "inT": "HOLD",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "40.000000000000000",
+      "influence": "70.000000000000000"
+     },
+     {
+      "speed": "40.000000000000000",
+      "influence": "70.000000000000000"
+     },
+     {
+      "speed": "40.000000000000000",
+      "influence": "70.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "key2_out_after": {
+    "t": "1.0000000000000000",
+    "inT": "BEZIER",
+    "outT": "HOLD",
+    "inE": [
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     },
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     },
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "hold_in_lin_out": {
+    "t": "3.0000000000000000",
+    "inT": "HOLD",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "lin_in_hold_out": {
+    "t": "0",
+    "inT": "LINEAR",
+    "outT": "HOLD",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  },
+  "spatial": {
+   "before": {
+    "t": "1.0000000000000000",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "20.000000000000000",
+      "influence": "60.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "bez_in_hold_out": {
+    "t": "1.0000000000000000",
+    "inT": "BEZIER",
+    "outT": "HOLD",
+    "inE": [
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "key3_in_after": {
+    "t": "2.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "10.000000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "hold_in_bez_out": {
+    "t": "2.0000000000000000",
+    "inT": "HOLD",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "40.000000000000000",
+      "influence": "70.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "key2_out_after": {
+    "t": "1.0000000000000000",
+    "inT": "BEZIER",
+    "outT": "HOLD",
+    "inE": [
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "hold_in_lin_out": {
+    "t": "3.0000000000000000",
+    "inT": "HOLD",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "lin_in_hold_out": {
+    "t": "0",
+    "inT": "LINEAR",
+    "outT": "HOLD",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  },
+  "color": {
+   "before": {
+    "t": "1.0000000000000000",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "20.000000000000000",
+      "influence": "60.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "bez_in_hold_out": {
+    "t": "1.0000000000000000",
+    "inT": "BEZIER",
+    "outT": "HOLD",
+    "inE": [
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "key3_in_after": {
+    "t": "2.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "441.67295593006400",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "hold_in_bez_out": {
+    "t": "2.0000000000000000",
+    "inT": "HOLD",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "40.000000000000000",
+      "influence": "70.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "key2_out_after": {
+    "t": "1.0000000000000000",
+    "inT": "BEZIER",
+    "outT": "HOLD",
+    "inE": [
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "hold_in_lin_out": {
+    "t": "3.0000000000000000",
+    "inT": "HOLD",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "lin_in_hold_out": {
+    "t": "0",
+    "inT": "LINEAR",
+    "outT": "HOLD",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  }
+ },
+ "d_speeds": {
+  "color_positive_255": {
+   "t": "0",
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    {
+     "speed": "0",
+     "influence": "50.000000000000000"
+    }
+   ],
+   "outE": [
+    {
+     "speed": "255.00000000000000",
+     "influence": "50.000000000000000"
+    }
+   ],
+   "tAuto": false,
+   "tCont": false
+  },
+  "color_negative": {
+   "t": "0",
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    {
+     "speed": "0",
+     "influence": "50.000000000000000"
+    }
+   ],
+   "outE": [
+    {
+     "speed": "0",
+     "influence": "50.000000000000000"
+    }
+   ],
+   "tAuto": false,
+   "tCont": false
+  },
+  "scale_negative": {
+   "t": "0",
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    {
+     "speed": "0",
+     "influence": "50.000000000000000"
+    },
+    {
+     "speed": "0",
+     "influence": "50.000000000000000"
+    },
+    {
+     "speed": "0",
+     "influence": "50.000000000000000"
+    }
+   ],
+   "outE": [
+    {
+     "speed": "-30.00000000000000000",
+     "influence": "50.000000000000000"
+    },
+    {
+     "speed": "-30.00000000000000000",
+     "influence": "50.000000000000000"
+    },
+    {
+     "speed": "-30.00000000000000000",
+     "influence": "50.000000000000000"
+    }
+   ],
+   "tAuto": false,
+   "tCont": false
+  },
+  "twoD_negative": {
+   "t": "0",
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    {
+     "speed": "0",
+     "influence": "50.000000000000000"
+    },
+    {
+     "speed": "0",
+     "influence": "50.000000000000000"
+    }
+   ],
+   "outE": [
+    {
+     "speed": "-30.00000000000000000",
+     "influence": "50.000000000000000"
+    },
+    {
+     "speed": "-30.00000000000000000",
+     "influence": "50.000000000000000"
+    }
+   ],
+   "tAuto": false,
+   "tCont": false
+  },
+  "shape_negative": {
+   "t": "0",
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    {
+     "speed": "0",
+     "influence": "50.000000000000000"
+    }
+   ],
+   "outE": [
+    {
+     "speed": "0",
+     "influence": "50.000000000000000"
+    }
+   ],
+   "tAuto": false,
+   "tCont": false
+  }
+ },
+ "e_comp_end": {
+  "transform": {
+   "numKeys": 2,
+   "duration": "2.0000000000000000",
+   "last": "2.0000000000000000",
+   "atEnd": "88.500000000000000"
+  },
+  "remap_default": {
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "16.666666667000000"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "1.0000000000000000",
+       "influence": "16.666666667000000"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "3.0000000000000000",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "1.0000000000000000",
+       "influence": "16.666666667000000"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "16.666666667000000"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    }
+   ]
+  },
+  "remap_cleared": {
+   "numKeys": 0,
+   "enabled": false
+  },
+  "remap_write": "ERR Error: After Effects error: Can not “set value at times” with this property, because the property or a parent property is hidden.",
+  "negative_layer_time": {
+   "numKeys": 2,
+   "first": "-0.50000000000000000"
+  }
+ },
+ "f_text_animators": {
+  "animator_name": "aeb",
+  "selectors_before": 0,
+  "props_type": "named",
+  "props_before": 103,
+  "held_after_sibling": "ADBE Text Tracking Amount",
+  "props_order": [
+   "ADBE Text Anchor Point 3D",
+   "ADBE Text Position 3D",
+   "ADBE Text Scale 3D",
+   "ADBE Text Skew",
+   "ADBE Text Skew Axis",
+   "ADBE Text Rotation X",
+   "ADBE Text Rotation Y",
+   "ADBE Text Rotation",
+   "ADBE Text Opacity",
+   "ADBE Text Fill Opacity",
+   "ADBE Text Stroke Opacity",
+   "ADBE Text Fill Color",
+   "ADBE Text Stroke Color",
+   "ADBE Text Fill Hue",
+   "ADBE Text Stroke Hue",
+   "ADBE Text Fill Saturation",
+   "ADBE Text Stroke Saturation",
+   "ADBE Text Fill Brightness",
+   "ADBE Text Stroke Brightness",
+   "ADBE 3DText Front RGB",
+   "ADBE 3DText Front Hue",
+   "ADBE 3DText Front Sat",
+   "ADBE 3DText Front Bright",
+   "ADBE 3DText Front Opacity",
+   "ADBE 3DText Front Ambient",
+   "ADBE 3DText Front Diffuse",
+   "ADBE 3DText Front Specular",
+   "ADBE 3DText Front Shininess",
+   "ADBE 3DText Front Metal",
+   "ADBE 3DText Front Reflection",
+   "ADBE 3DText Front Gloss",
+   "ADBE 3DText Front Fresnel",
+   "ADBE 3DText Front Xparency",
+   "ADBE 3DText Front XparRoll",
+   "ADBE 3DText Front IOR",
+   "ADBE 3DText Bevel RGB",
+   "ADBE 3DText Bevel Hue",
+   "ADBE 3DText Bevel Sat",
+   "ADBE 3DText Bevel Bright",
+   "ADBE 3DText Bevel Opacity",
+   "ADBE 3DText Bevel Ambient",
+   "ADBE 3DText Bevel Diffuse",
+   "ADBE 3DText Bevel Specular",
+   "ADBE 3DText Bevel Shininess",
+   "ADBE 3DText Bevel Metal",
+   "ADBE 3DText Bevel Reflection",
+   "ADBE 3DText Bevel Gloss",
+   "ADBE 3DText Bevel Fresnel",
+   "ADBE 3DText Bevel Xparency",
+   "ADBE 3DText Bevel XparRoll",
+   "ADBE 3DText Bevel IOR",
+   "ADBE 3DText Side RGB",
+   "ADBE 3DText Side Hue",
+   "ADBE 3DText Side Sat",
+   "ADBE 3DText Side Bright",
+   "ADBE 3DText Side Opacity",
+   "ADBE 3DText Side Ambient",
+   "ADBE 3DText Side Diffuse",
+   "ADBE 3DText Side Specular",
+   "ADBE 3DText Side Shininess",
+   "ADBE 3DText Side Metal",
+   "ADBE 3DText Side Reflection",
+   "ADBE 3DText Side Gloss",
+   "ADBE 3DText Side Fresnel",
+   "ADBE 3DText Side Xparency",
+   "ADBE 3DText Side XparRoll",
+   "ADBE 3DText Side IOR",
+   "ADBE 3DText Back RGB",
+   "ADBE 3DText Back Hue",
+   "ADBE 3DText Back Sat",
+   "ADBE 3DText Back Bright",
+   "ADBE 3DText Back Opacity",
+   "ADBE 3DText Back Ambient",
+   "ADBE 3DText Back Diffuse",
+   "ADBE 3DText Back Specular",
+   "ADBE 3DText Back Shininess",
+   "ADBE 3DText Back Metal",
+   "ADBE 3DText Back Reflection",
+   "ADBE 3DText Back Gloss",
+   "ADBE 3DText Back Fresnel",
+   "ADBE 3DText Back Xparency",
+   "ADBE 3DText Back XparRoll",
+   "ADBE 3DText Back IOR",
+   "ADBE 3DText Bevel Depth",
+   "ADBE 3DText Extrude Depth",
+   "ADBE Text Stroke Width",
+   "ADBE Text Line Anchor",
+   "ADBE Text Track Type",
+   "ADBE Text Tracking Amount",
+   "ADBE Text Character Change Type",
+   "ADBE Text Character Range",
+   "ADBE Text Character Replace",
+   "ADBE Text Character Offset",
+   "ADBE Text Line Spacing",
+   "ADBE Text Blur",
+   "ADBE Text VF Axis 1",
+   "ADBE Text VF Axis 2",
+   "ADBE Text VF Axis 3",
+   "ADBE Text VF Axis 4",
+   "ADBE Text VF Axis 5",
+   "ADBE Text VF Axis 6",
+   "ADBE Text VF Axis 7",
+   "ADBE Text VF Axis 8"
+  ],
+  "tracking": [
+   {
+    "t": "0",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "-100.00000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   {
+    "t": "1.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "-200.00000000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  ],
+  "position_roving": {
+   "t": "1.0000000000000000",
+   "inT": "LINEAR",
+   "outT": "LINEAR",
+   "inE": [
+    {
+     "speed": "50.000000000000000",
+     "influence": "16.666666667000000"
+    }
+   ],
+   "outE": [
+    {
+     "speed": "50.000000000000000",
+     "influence": "16.666666667000000"
+    }
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": false,
+   "sCont": true,
+   "inTan": [
+    0,
+    0,
+    0
+   ],
+   "outTan": [
+    0,
+    0,
+    0
+   ],
+   "roving": true
+  },
+  "position": [
+   {
+    "t": "0",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "50.000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     10,
+     0,
+     0
+    ],
+    "roving": false
+   },
+   {
+    "t": "1.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "50.000000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "50.000000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": true
+   },
+   {
+    "t": "2.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "50.000000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   }
+  ],
+  "scale": [
+   {
+    "t": "0",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "40.000000000000000"
+     },
+     {
+      "speed": "0",
+      "influence": "40.000000000000000"
+     },
+     {
+      "speed": "0",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "-50.00000000000000000",
+      "influence": "40.000000000000000"
+     },
+     {
+      "speed": "-50.00000000000000000",
+      "influence": "40.000000000000000"
+     },
+     {
+      "speed": "-50.00000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   {
+    "t": "1.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "-50.00000000000000000",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "-50.00000000000000000",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     },
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  ],
+  "fill": [
+   {
+    "t": "0",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "100.00000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   {
+    "t": "1.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "360.62445840513900",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  ],
+  "percent_start": [
+   {
+    "t": "0",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "100.00000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   {
+    "t": "1.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "100.00000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  ],
+  "index_while_units_1": "ERR Error: After Effects error: Can not “set value” with this property, because the property or a parent property is hidden.",
+  "units_2": 2,
+  "index_while_units_2": [
+   {
+    "t": "0",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "4.0000000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   {
+    "t": "1.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "4.0000000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  ],
+  "percent_while_units_2": "ERR Error: After Effects error: Can not “set value” with this property, because the property or a parent property is hidden.",
+  "advanced": [
+   3,
+   2,
+   2
+  ],
+  "tracking_baseline": [
+   0,
+   0,
+   1032.98803710938,
+   0
+  ]
+ },
+ "g_flags_after_ease": {
+  "auto_after_ease": {
+   "t": "1.0000000000000000",
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    {
+     "speed": "25.000000000000000",
+     "influence": "16.666666667000000"
+    }
+   ],
+   "outE": [
+    {
+     "speed": "25.000000000000000",
+     "influence": "16.666666667000000"
+    }
+   ],
+   "tAuto": true,
+   "tCont": true
+  },
+  "neighbours_auto": [
+   {
+    "t": "0",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "100.00000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   {
+    "t": "2.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "-50.00000000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  ],
+  "ease_on_auto": {
+   "t": "1.0000000000000000",
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    {
+     "speed": "10.000000000000000",
+     "influence": "40.000000000000000"
+    }
+   ],
+   "outE": [
+    {
+     "speed": "30.000000000000000",
+     "influence": "60.000000000000000"
+    }
+   ],
+   "tAuto": false,
+   "tCont": true
+  },
+  "continuous_after_unequal_ease": {
+   "t": "1.0000000000000000",
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    {
+     "speed": "10.000000000000000",
+     "influence": "40.000000000000000"
+    }
+   ],
+   "outE": [
+    {
+     "speed": "10.000000000000000",
+     "influence": "60.000000000000000"
+    }
+   ],
+   "tAuto": false,
+   "tCont": true
+  },
+  "ease_after_continuous": {
+   "t": "1.0000000000000000",
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    {
+     "speed": "10.000000000000000",
+     "influence": "40.000000000000000"
+    }
+   ],
+   "outE": [
+    {
+     "speed": "30.000000000000000",
+     "influence": "60.000000000000000"
+    }
+   ],
+   "tAuto": false,
+   "tCont": true
+  },
+  "shape": {
+   "t": "1.0000000000000000",
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    {
+     "speed": "1.0000000000000000",
+     "influence": "16.666666667000000"
+    }
+   ],
+   "outE": [
+    {
+     "speed": "1.0000000000000000",
+     "influence": "16.666666667000000"
+    }
+   ],
+   "tAuto": true,
+   "tCont": true
+  }
+ },
+ "h_roving": {
+  "before": [
+   {
+    "t": "0",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "50.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "300.00000000000000",
+      "influence": "100.00000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   },
+   {
+    "t": "2.0000000000000000",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "300.00000000000000",
+      "influence": "100.00000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "50.000000000000000",
+      "influence": "50.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   },
+   {
+    "t": "4.0000000000000000",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "50.000000000000000",
+      "influence": "50.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "50.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   }
+  ],
+  "roved": [
+   {
+    "t": "0",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "50.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "300.00000000000000",
+      "influence": "100.00000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   },
+   {
+    "t": "0.60611979166667000",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "300.00000000000000",
+      "influence": "100.00000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "50.000000000000000",
+      "influence": "50.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": true
+   },
+   {
+    "t": "4.0000000000000000",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "50.000000000000000",
+      "influence": "50.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "50.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   }
+  ],
+  "unroved": [
+   {
+    "t": "0",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "50.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "300.00000000000000",
+      "influence": "26.802179155782200"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   },
+   {
+    "t": "0.60611979166667000",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "84.191439063455400",
+      "influence": "39.864487510884500"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "84.191439063455500",
+      "influence": "22.097030446083400"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   },
+   {
+    "t": "4.0000000000000000",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "50.000000000000000",
+      "influence": "44.569636220583200"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "50.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0,
+     0
+    ],
+    "roving": false
+   }
+  ]
+ },
+ "i_channel_size": {
+  "ms_600": 643,
+  "count": 2622,
+  "ms_total": 8864,
+  "ms_remove": 426
+ },
+ "j_arity": {
+  "rect_size_pvt": "TwoD",
+  "twoD_one_ease": "ERR Error: After Effects error: Unable to call “setTemporalEaseAtKey” because of parameter 2. Value array does not have 2 elements.",
+  "twoD_two_eases": {
+   "t": "0",
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    {
+     "speed": "0",
+     "influence": "40.000000000000000"
+    },
+    {
+     "speed": "0",
+     "influence": "50.000000000000000"
+    }
+   ],
+   "outE": [
+    {
+     "speed": "3.0000000000000000",
+     "influence": "60.000000000000000"
+    },
+    {
+     "speed": "4.0000000000000000",
+     "influence": "70.000000000000000"
+    }
+   ],
+   "tAuto": false,
+   "tCont": false
+  },
+  "group_position_pvt": "TwoD_SPATIAL",
+  "twoD_spatial_ease": {
+   "t": "0",
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    {
+     "speed": "0",
+     "influence": "50.000000000000000"
+    }
+   ],
+   "outE": [
+    {
+     "speed": "10.000000000000000",
+     "influence": "50.000000000000000"
+    }
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": false,
+   "sCont": true,
+   "inTan": [
+    0,
+    0
+   ],
+   "outTan": [
+    0,
+    0
+   ],
+   "roving": false
+  },
+  "twoD_spatial_tangents": {
+   "t": "0",
+   "inT": "BEZIER",
+   "outT": "BEZIER",
+   "inE": [
+    {
+     "speed": "0",
+     "influence": "50.000000000000000"
+    }
+   ],
+   "outE": [
+    {
+     "speed": "10.000000000000000",
+     "influence": "50.000000000000000"
+    }
+   ],
+   "tAuto": false,
+   "tCont": false,
+   "sAuto": false,
+   "sCont": false,
+   "inTan": [
+    0,
+    0
+   ],
+   "outTan": [
+    3,
+    4
+   ],
+   "roving": false
+  }
+ },
+ "k_dashes": {
+  "dash": [
+   {
+    "t": "0",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "4.0000000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   {
+    "t": "1.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "4.0000000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  ],
+  "dash_ref_after_sibling": "ADBE Vector Stroke Dash 1",
+  "gap": [
+   {
+    "t": "0",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "2.0000000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   {
+    "t": "1.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "2.0000000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  ],
+  "offset": [
+   {
+    "t": "0",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "8.0000000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   {
+    "t": "1.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "8.0000000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  ]
+ },
+ "l_text_keys": {
+  "numKeys": 2,
+  "first": "one",
+  "second": "two",
+  "k1": {
+   "t": "0",
+   "inT": "HOLD",
+   "outT": "HOLD",
+   "inE": [
+    {
+     "speed": "0",
+     "influence": "0"
+    }
+   ],
+   "outE": [
+    {
+     "speed": "0",
+     "influence": "0"
+    }
+   ],
+   "tAuto": false,
+   "tCont": false
+  }
+ },
+ "m_gradient_keys": {
+  "before": [
+   {
+    "t": "0",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0
+    ],
+    "outTan": [
+     3,
+     4
+    ],
+    "roving": false
+   },
+   {
+    "t": "1.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "50.348773894439200",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0
+    ],
+    "roving": false
+   }
+  ],
+  "numLayers": 12,
+  "after": [
+   {
+    "t": "0",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "10.000000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0
+    ],
+    "outTan": [
+     3,
+     4
+    ],
+    "roving": false
+   },
+   {
+    "t": "1.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "50.348773894439200",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false,
+    "sAuto": false,
+    "sCont": true,
+    "inTan": [
+     0,
+     0
+    ],
+    "outTan": [
+     0,
+     0
+    ],
+    "roving": false
+   }
+  ]
+ },
+ "n_effect_keys": {
+  "drop_shadow_opacity": [
+   {
+    "t": "0",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "100.00000000000000",
+      "influence": "40.000000000000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   {
+    "t": "1.0000000000000000",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "255.00000000000000",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666667000000"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  ]
+ },
+ "o_marker_stretch": {
+  "time": "0.40000000000000000",
+  "duration": "0.50000000000000000",
+  "comment": "spring k=220 c=18 m=1 v=0 settle=47"
+ },
+ "elapsed_ms": 10281,
+ "png_files_at_end": {}
+}

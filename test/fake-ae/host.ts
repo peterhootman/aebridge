@@ -538,7 +538,7 @@ export class FakeAe {
   }
 
   private makeRealm(label: string): Realm {
-    const realm = createRealm(`fake-ae:${label}`, () => EPOCH + this._now, this.rng, (stack) => this.lineOf(stack)?.line ?? null);
+    const realm = createRealm(`fake-ae:${label}`, () => EPOCH + this._now, this.rng, (stack) => this.lineOf(stack)?.line ?? null, (from, to) => this._trap('number-call-snaps', 'script', `Number(${from}) reads ${to}`));
     this.realm = realm;
     this.ctorNames = new Map();
     this.installGlobals(realm);

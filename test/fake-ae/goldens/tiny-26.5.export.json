@@ -106,13 +106,13 @@
            "easeIn": [
             {
              "speed": 0,
-             "influence": 16.667
+             "influence": 16.666666666999998
             }
            ],
            "easeOut": [
             {
              "speed": 0.5,
-             "influence": 16.667
+             "influence": 16.666666666999998
             }
            ],
            "temporalContinuous": false,
@@ -128,13 +128,13 @@
            "easeIn": [
             {
              "speed": 0.5,
-             "influence": 16.667
+             "influence": 16.666666666999998
             }
            ],
            "easeOut": [
             {
              "speed": 0,
-             "influence": 16.667
+             "influence": 16.666666666999998
             }
            ],
            "temporalContinuous": false,
@@ -4306,13 +4306,13 @@
              "easeIn": [
               {
                "speed": 160,
-               "influence": 16.667
+               "influence": 16.666666666999998
               }
              ],
              "easeOut": [
               {
                "speed": 0,
-               "influence": 16.667
+               "influence": 16.666666666999998
               }
              ],
              "temporalContinuous": false,
@@ -5244,14 +5244,14 @@
              "interpOut": "LINEAR",
              "easeIn": [
               {
-               "speed": 271.228,
-               "influence": 16.667
+               "speed": 105.90169943749473,
+               "influence": 16.666666666999998
               }
              ],
              "easeOut": [
               {
-               "speed": 68.536,
-               "influence": 16.667
+               "speed": 105.90169943749473,
+               "influence": 16.666666666999998
               }
              ],
              "temporalContinuous": false,
@@ -6125,9 +6125,9 @@
                 "mn": "ADBE Vector Fill Color",
                 "type": "Color",
                 "value": [
-                 0.9,
-                 0.2,
-                 0.15,
+                 0.8999999761581421,
+                 0.20000000298023224,
+                 0.15000000596046448,
                  1
                 ]
                },
@@ -6157,9 +6157,9 @@
                 "mn": "ADBE Vector Stroke Color",
                 "type": "Color",
                 "value": [
-                 0.1,
-                 0.3,
-                 0.9,
+                 0.10000000149011612,
+                 0.30000001192092896,
+                 0.8999999761581421,
                  1
                 ]
                },

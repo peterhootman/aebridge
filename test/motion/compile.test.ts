@@ -146,23 +146,32 @@ test('P2-8: SHAPE bakes, per vertex and past the target', () => {
   }
 });
 
-test('P2-8: OneD, TwoD, ThreeD and COLOR stay BEZIER, and a separated axis is OneD', () => {
+test('ruling L-3: COLOR bakes an overshoot, AE stores its negative speed as 0 (measured p16 d)', () => {
+  const g = group('g', [rect('r', [10, 10], [0, 0]), fill('f')]) as ShapeGroup;
+  const layer = shapeLayer('a', [g]) as ShapeLayer;
+  const f = g.items[1] as Extract<ShapeItem, { kind: 'fill' }>;
+  f.color = backOver<[number, number, number]>([1, 0, 0], [0, 0, 1], ctx('/contents/0/items/1/color', layer));
+  const out = only(bakeOvershoot(doc(layer), { noSeparate: false })) as ShapeLayer;
+  const color = ((out.contents[0] as ShapeGroup).items[1] as Extract<ShapeItem, { kind: 'fill' }>).color;
+  assert.ok('keys' in color && color.keys.length > 2 && color.baked?.kind === 'overshoot');
+  const compiled = only(compileKeys(doc(out))) as ShapeLayer;
+  const keys = keyedAt(((compiled.contents[0] as ShapeGroup).items[1] as Extract<ShapeItem, { kind: 'fill' }>).color);
+  for (const k of keys) for (const e of [...(k.ae?.easeIn as AeEase[]), ...(k.ae?.easeOut as AeEase[])]) assert.ok(e.speed >= 0, 'no negative COLOR speed');
+});
+
+test('P2-8: OneD, TwoD and ThreeD stay BEZIER, and a separated axis is OneD', () => {
   const g = group('g', [rect('r', [10, 10], [0, 0]), fill('f')]) as ShapeGroup;
   const layer = shapeLayer('a', [g]) as ShapeLayer;
   layer.transform.rotation = backOver(0, 90, ctx('/transform/rotation', layer));
   layer.transform.scale = backOver<Vec2>([100, 100], [50, 80], ctx('/transform/scale', layer));
   const r = g.items[0] as Extract<ShapeItem, { kind: 'rect' }>;
   r.size = backOver<Vec2>([10, 10], [20, 30], ctx('/contents/0/items/0/size', layer));
-  const f = g.items[1] as Extract<ShapeItem, { kind: 'fill' }>;
-  f.color = backOver<[number, number, number]>([1, 0, 0], [0, 0, 1], ctx('/contents/0/items/1/color', layer));
   const before = JSON.stringify(doc(layer).comps);
   const out = bakeOvershoot(doc(layer), { noSeparate: false });
   assert.equal(JSON.stringify(out.comps), before);
   const compiled = only(compileKeys(out)) as ShapeLayer;
   assert.equal(keyedAt(compiled.transform.rotation)[0]?.ae?.interpOut, 'BEZIER');
   assert.equal(keyedAt(compiled.transform.scale)[0]?.ae?.easeOut.length, 3);
-  const speed = (keyedAt(((compiled.contents[0] as ShapeGroup).items[1] as Extract<ShapeItem, { kind: 'fill' }>).color)[1]?.ae?.easeIn[0] as AeEase).speed;
-  assert.equal(speed, 0, 'outBack arrives with y 1');
 });
 
 test('nothing overshoots, nothing moves: the same document comes out, and the input is never written to', () => {

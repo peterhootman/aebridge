@@ -195,7 +195,7 @@ test('ease-linear-to-bezier, linear-reassert-discards-ease: the ease converts LI
     var after = [op.keyInInterpolationType(2) === KeyframeInterpolationType.BEZIER, op.keyOutTemporalEase(2)[0].influence, op.keyTemporalAutoBezier(2)];
     op.setInterpolationTypeAtKey(2, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR);
     ({ lin: lin, after: after, reassert: [op.keyInTemporalEase(2)[0].speed, op.keyInTemporalEase(2)[0].influence] })`);
-  assert.deepEqual(value, { lin: [100, -25, 16.667], after: [true, 33, false], reassert: [100, 16.667] });
+  assert.deepEqual(value, { lin: [100, -25, 16.666666666999998], after: [true, 33, false], reassert: [100, 16.666666666999998] });
   assert.equal(fake.log.violations[0]?.code, 'LINEAR_REASSERT_AFTER_EASE');
   assert.ok((fake.log.traps['ease-linear-to-bezier'] ?? 0) >= 1);
   assert.ok((fake.log.traps['linear-reassert-discards-ease'] ?? 0) >= 1);
@@ -214,7 +214,7 @@ test('ease-arity: 1 KeyframeEase for OneD, spatial, COLOR and SHAPE, 3 for layer
        out3: T(function () { op.setTemporalEaseAtKey(1, [E(0, 50)], [E(0, 50), E(0, 50), E(0, 50)]); }),
        color: [fc.keyOutTemporalEase(1)[0].speed, T(function () { fc.setTemporalEaseAtKey(1, [E(0, 50), E(0, 50), E(0, 50), E(0, 50)], [E(0, 50)]); })] })`);
   const msg = (n: number, k: number) => `ERR Error: ${AE}Unable to call “setTemporalEaseAtKey” because of parameter ${n}. Value array does not have ${k} elements.`;
-  assert.deepEqual(value, { op2: msg(2, 1), sc1: msg(2, 3), sc3: 3, out3: msg(3, 1), color: [285.099, msg(2, 1)] });
+  assert.deepEqual(value, { op2: msg(2, 1), sc1: msg(2, 3), sc3: 3, out3: msg(3, 1), color: [285.0986671312232, msg(2, 1)] });
 });
 
 test('influence-range: the KeyframeEase constructor refuses 0, 0.01 and 101 with the measured message; speed is unbounded', () => {
@@ -238,7 +238,7 @@ test('spatial-negative-speed, spatial-tangent-arity, position-third-element: Pos
        flags: [pos.keySpatialContinuous(1), pos.keySpatialAutoBezier(1)] })`);
   assert.deepEqual(value, {
     // a LINEAR side reads the segment's path length per second: 50 px/s straight, longer once the out tangent bends it
-    type: true, len: 3, key: [100, 0, 0], speed: 0, lin: [50, 52.4],
+    type: true, len: 3, key: [100, 0, 0], speed: 0, lin: [50, 52.3995154651834],
     t2: `ERR Error: ${AE}Unable to call “setSpatialTangentsAtKey” because of parameter 2. Value array does not have 3 elements.`,
     tan: [[10, 20, 0], [30, 40, 0]], flags: [true, false],
   });
@@ -522,8 +522,8 @@ test('setvalue-keyed, value-range, time-remap-two-keys', () => {
     ({ range: range, keyed: keyed, remap: [tr.numKeys, tr.keyTime(1), tr.keyValue(1), tr.keyTime(2), tr.keyValue(2)], solid: comp.layers.addSolid([1, 1, 1], 's', 10, 10, 1).canSetTimeRemapEnabled })`);
   assert.deepEqual(value, {
     range: `ERR Error: ${AE}Unable to call “setValue” because of parameter 1. Value 120 out of range 0 to 100.`,
-    keyed: `ERR Error: ${AE}Unable to call “setValue” because the property has keyframes. Use setValueAtTime or setValueAtKey.`,
-    remap: [2, 0.5, 0.5, 1.5, 1.5],
+    keyed: `ERR Error: ${AE}Can not call setValue() on a property with keyframes. Use setValueAtTime() or setValueAtKey() instead.`,
+    remap: [2, 0, 0, 2, 2],
     solid: false,
   });
 });
@@ -730,18 +730,20 @@ test('null-solid-source, precomp-cycle, collapse-not-settable: nulls, nesting an
   assert.ok((fake.log.traps['collapse-not-settable'] ?? 0) >= 2);
 });
 
-test('one-sided-hold: HOLD on one side keeps the BEZIER side and both eases (likely, p16 c)', () => {
+test('one-sided-hold: the BEZIER side keeps its ease, the HOLD side reads speed 0 and gets its ease back, a LINEAR in after a HOLD reads 0 (p16 c, p17 j)', () => {
   const { value, fake } = snippet(`${SETUP}
     var op = shape.property('ADBE Transform Group').property('ADBE Opacity');
     op.setValuesAtTimes([0, 1, 2], [0, 50, 100]);
     op.setTemporalEaseAtKey(2, [E(10, 40)], [E(20, 60)]);
     op.setInterpolationTypeAtKey(2, KeyframeInterpolationType.BEZIER, KeyframeInterpolationType.HOLD);
-    [op.keyInInterpolationType(2) === KeyframeInterpolationType.BEZIER, op.keyOutInterpolationType(2) === KeyframeInterpolationType.HOLD, op.keyInTemporalEase(2)[0].speed, op.keyOutTemporalEase(2)[0].influence]`);
-  assert.deepEqual(value, [true, true, 10, 60]);
+    var held = [op.keyInInterpolationType(2) === KeyframeInterpolationType.BEZIER, op.keyOutInterpolationType(2) === KeyframeInterpolationType.HOLD, op.keyInTemporalEase(2)[0].speed, op.keyOutTemporalEase(2)[0].speed, op.keyOutTemporalEase(2)[0].influence, op.keyInTemporalEase(3)[0].speed];
+    op.setInterpolationTypeAtKey(2, KeyframeInterpolationType.BEZIER, KeyframeInterpolationType.BEZIER);
+    [held, op.keyOutTemporalEase(2)[0].speed, op.keyOutTemporalEase(2)[0].influence]`);
+  assert.deepEqual(value, [[true, true, 10, 0, 16.666666666999998, 0], 20, 60]);
   assert.equal(fake.log.traps['one-sided-hold'], 1);
 });
 
-test('ease-arity-twod: a TwoD property takes 2 eases, the rule extended past what p04 ran', () => {
+test('ease-arity-twod: a TwoD property takes 2 eases (p16 j)', () => {
   const { value, fake } = snippet(`${SETUP}
     var g = root.addProperty('ADBE Vector Group');
     var rs = g.property('ADBE Vectors Group').addProperty('ADBE Vector Shape - Rect').property('ADBE Vector Rect Size');
@@ -751,34 +753,42 @@ test('ease-arity-twod: a TwoD property takes 2 eases, the rule extended past wha
   assert.equal(fake.log.traps['ease-arity-twod'], 1);
 });
 
-test('negative-speed-unmeasured: COLOR and Scale store a negative speed as OneD does; spatial still clamps (p16 d)', () => {
+test('negative-speed-clamped: Scale keeps a negative speed, COLOR and SHAPE store 0, as spatial does (p16 d, p17 j)', () => {
   const { value, fake } = snippet(`${SETUP}
     var tr = shape.property('ADBE Transform Group');
     var sc = tr.property('ADBE Scale'); sc.setValuesAtTimes([0, 1], [[50, 50, 100], [100, 100, 100]]);
     sc.setTemporalEaseAtKey(1, [E(0, 50), E(0, 50), E(0, 50)], [E(-30, 50), E(-40, 50), E(0, 50)]);
-    var fc = root.addProperty('ADBE Vector Group').property('ADBE Vectors Group').addProperty('ADBE Vector Graphic - Fill').property('ADBE Vector Fill Color');
+    var contents = root.addProperty('ADBE Vector Group').property('ADBE Vectors Group');
+    var fc = contents.addProperty('ADBE Vector Graphic - Fill').property('ADBE Vector Fill Color');
     fc.setValuesAtTimes([0, 1], [[0, 0, 0, 1], [1, 0.5, 0, 1]]);
     fc.setTemporalEaseAtKey(2, [E(-120, 50)], [E(0, 50)]);
     [sc.keyOutTemporalEase(1)[1].speed, fc.keyInTemporalEase(2)[0].speed]`);
-  assert.deepEqual(value, [-40, -120]);
-  assert.equal(fake.log.traps['negative-speed-unmeasured'], 3);
+  assert.deepEqual(value, [-40, 0]);
+  assert.equal(fake.log.traps['negative-speed-clamped'], 1);
 });
 
-test('auto-bezier-end-key: an interior key reads the measured Catmull-Rom slope, an end key the modeled one-sided slope (p16 g)', () => {
+test('auto-bezier-end-key: the numbers of p17 f_auto, an interior key, both end keys, and the lengths that add on spatial and COLOR', () => {
   const { value, fake } = snippet(`${SETUP}
-    var op = shape.property('ADBE Transform Group').property('ADBE Opacity');
-    op.setValuesAtTimes([0, 1, 3], [0, 100, 50]);
-    op.setTemporalEaseAtKey(2, [E(7, 40)], [E(9, 60)]);
-    op.setTemporalAutoBezierAtKey(2, true);
-    var mid = [op.keyInTemporalEase(2)[0].speed, op.keyOutTemporalEase(2)[0].influence];
-    op.setTemporalEaseAtKey(1, [E(7, 40)], [E(9, 60)]);
-    op.setTemporalAutoBezierAtKey(1, true);
-    [mid, op.keyOutTemporalEase(1)[0].speed, op.keyTemporalAutoBezier(1)]`);
-  assert.deepEqual(value, [[16.667, 16.667], 100, true]);
-  assert.equal(fake.log.traps['auto-bezier-end-key'], 1);
+    var tr = shape.property('ADBE Transform Group'), op = tr.property('ADBE Rotate Z');
+    op.setValuesAtTimes([0, 1, 3, 4], [0, 100, 50, 80]);
+    var k; for (k = 1; k <= 4; k++) op.setTemporalAutoBezierAtKey(k, true);
+    var pos = tr.property('ADBE Position'); pos.setValuesAtTimes([0, 1, 3], [[0, 0, 0], [100, 0, 0], [100, 100, 0]]);
+    pos.setTemporalAutoBezierAtKey(2, true);
+    var fc = root.addProperty('ADBE Vector Group').property('ADBE Vectors Group').addProperty('ADBE Vector Graphic - Fill').property('ADBE Vector Fill Color');
+    fc.setValuesAtTimes([0, 1, 3], [[1, 0, 0, 1], [0, 1, 0, 1], [0, 0, 1, 1]]);
+    fc.setTemporalAutoBezierAtKey(2, true);
+    ({ first: [op.keyInTemporalEase(1)[0].speed, op.keyOutTemporalEase(1)[0].speed], mid: op.keyOutTemporalEase(2)[0].speed, last: [op.keyInTemporalEase(4)[0].speed, op.keyOutTemporalEase(4)[0].speed],
+       flags: [op.keyTemporalContinuous(2), op.keyInInterpolationType(1) === KeyframeInterpolationType.BEZIER, op.keyOutTemporalEase(2)[0].influence], spatial: pos.keyOutTemporalEase(2)[0].speed, color: fc.keyOutTemporalEase(2)[0].speed })`);
+  const v = value as { first: number[]; mid: number; last: number[]; flags: unknown[]; spatial: number; color: number };
+  assert.deepEqual([v.first, v.last, v.flags], [[0, 100], [30, 0], [true, true, 16.666666666999998]]);
+  const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-3;
+  assert.ok(near(v.mid, 16.666666666666668), String(v.mid));
+  assert.ok(near(v.spatial, 66.66666666666667), String(v.spatial));
+  assert.ok(near(v.color, 240.41630560342617), String(v.color));
+  assert.equal(fake.log.traps['auto-bezier-end-key'], 2);
 });
 
-test('continuous-equalizes-speeds: the flag alone averages unequal speeds, the ease written after it stands (pessimistic, p16 g)', () => {
+test('continuous-equalizes-speeds: the flag copies the in speed over the out speed, the ease written after it stands (p16 g, p17 g)', () => {
   const { value, fake } = snippet(`${SETUP}
     var op = shape.property('ADBE Transform Group').property('ADBE Opacity');
     op.setValuesAtTimes([0, 1, 3], [0, 100, 50]);
@@ -787,11 +797,11 @@ test('continuous-equalizes-speeds: the flag alone averages unequal speeds, the e
     var flag = [op.keyInTemporalEase(2)[0].speed, op.keyOutTemporalEase(2)[0].speed];
     op.setTemporalEaseAtKey(2, [E(10, 40)], [E(30, 60)]);
     [flag, op.keyInTemporalEase(2)[0].speed, op.keyOutTemporalEase(2)[0].speed, op.keyTemporalContinuous(2)]`);
-  assert.deepEqual(value, [[20, 20], 10, 30, true]);
+  assert.deepEqual(value, [[10, 10], 10, 30, true]);
   assert.equal(fake.log.traps['continuous-equalizes-speeds'], 1);
 });
 
-test('key-at-comp-end: a key exactly at the comp duration is kept and recorded (P2-21, p16 e)', () => {
+test('key-at-comp-end: a key exactly at the comp duration is kept (P2-21, measured p16 e)', () => {
   const { value, fake } = snippet(`${SETUP}
     var op = shape.property('ADBE Transform Group').property('ADBE Opacity');
     op.setValuesAtTimes([0, 4], [0, 100]);
@@ -812,7 +822,7 @@ const ANIMATOR = `${SETUP}
   function props() { return group().property('ADBE Text Animator Properties'); }
 `;
 
-test('animator-keys-unmeasured: animator and selector properties key by value type, tangents and arity included (p16 f)', () => {
+test('animator-keys-unmeasured: animator and selector properties key by value type, tangents and arity included (measured p16 f)', () => {
   const { value, fake } = snippet(`${ANIMATOR}
     props().addProperty('ADBE Text Tracking Amount');
     props().addProperty('ADBE Text Position 3D');
@@ -826,17 +836,80 @@ test('animator-keys-unmeasured: animator and selector properties key by value ty
     var bad = T(function () { sc.setTemporalEaseAtKey(1, [E(0, 50)], [E(0, 50)]); });
     var fc = props().property('ADBE Text Fill Color'); fc.setValuesAtTimes([0, 1], [[1, 0, 0, 1], [0, 0, 1, 1]]);
     var st = selector().property('ADBE Text Percent Start'); st.setValuesAtTimes([0, 1], [0, 100]);
-    ({ names: [props().property(1).matchName, props().property(2).matchName, group().name], tracking: [tr.keyOutTemporalEase(1)[0].speed, tr.numKeys], tan: pos.keyOutSpatialTangent(1),
+    ({ names: [props().numProperties, props().property(1).matchName, props().property(2).matchName, props().property(103).matchName, group().name], tracking: [tr.keyOutTemporalEase(1)[0].speed, tr.numKeys], tan: pos.keyOutSpatialTangent(1),
        spatial: pos.propertyValueType === PropertyValueType.ThreeD_SPATIAL, bad: bad, color: fc.keyOutTemporalEase(1).length, start: st.keyValue(2) })`);
   assert.deepEqual(value, {
-    names: ['ADBE Text Position 3D', 'ADBE Text Scale 3D', 'aeb'], tracking: [-90, 2], tan: [5, 6, 0], spatial: true,
+    names: [103, 'ADBE Text Anchor Point 3D', 'ADBE Text Position 3D', 'ADBE Text VF Axis 8', 'aeb'], tracking: [-90, 2], tan: [5, 6, 0], spatial: true,
     bad: `ERR Error: ${AE}Unable to call “setTemporalEaseAtKey” because of parameter 2. Value array does not have 3 elements.`,
     color: 1, start: 100,
   });
   assert.equal(fake.log.traps['animator-keys-unmeasured'], 5);
 });
 
-test('selector-hidden-triple: Units hides the triple it does not name, so Units goes first (pessimistic, p16 f)', () => {
+test('Animator Properties: all 103 exist from the start, hidden until added, and canSetExpression is what tells (p16 f, p17 e_props)', () => {
+  const { value } = snippet(`${ANIMATOR}
+    var count = props().numProperties, type = props().propertyType === PropertyType.NAMED_GROUP;
+    var before = T(function () { props().property('ADBE Text Opacity').setValue(50); });
+    var held = props().addProperty('ADBE Text Tracking Amount');
+    var twice = T(function () { props().addProperty('ADBE Text Tracking Amount'); return props().numProperties; });
+    props().addProperty('ADBE Text Position 3D');
+    ({ count: count, named: type, before: before, twice: twice, held: held.matchName,
+       expr: [props().property('ADBE Text Tracking Amount').canSetExpression, props().property('ADBE Text Track Type').canSetExpression, props().property('ADBE Text Opacity').canSetExpression, selector().property('ADBE Text Index Start').canSetExpression, selector().property('ADBE Text Percent Start').canSetExpression],
+       read: props().property('ADBE Text Opacity').value })`);
+  assert.deepEqual(value, {
+    count: 103, named: true, twice: 103, held: 'ADBE Text Tracking Amount', read: 100,
+    before: `ERR Error: ${AE}Can not “set value” with this property, because the property or a parent property is hidden.`,
+    expr: [true, false, false, false, true],
+  });
+});
+
+test('time-remap-last-key, time-remap-two-keys: where the default keys sit, what removing the last one does, and the parked key (p16 e, p17 c_remap)', () => {
+  const { value, fake } = snippet(`${SETUP}
+    function pre(dur) { var l = comp.layers.add(app.project.items.addComp('In', 100, 100, 1, dur, 30)); return l; }
+    var a = pre(3); a.startTime = 0.5; a.inPoint = 1; a.outPoint = 2; a.timeRemapEnabled = true;
+    var at = a.property('ADBE Time Remapping');
+    var defaults = [at.numKeys, at.keyTime(1), at.keyValue(1), at.keyTime(2), at.keyValue(2)];
+    var b = pre(3); b.timeRemapEnabled = true;
+    var tr = b.property('ADBE Time Remapping');
+    tr.removeKey(1);
+    var left = [tr.numKeys, tr.keyTime(1), b.timeRemapEnabled];
+    tr.setValuesAtTimes([0.5, 1], [0, 2]);
+    tr.removeKey(tr.numKeys);
+    var written = [tr.numKeys, tr.keyTime(1), b.timeRemapEnabled];
+    var c = pre(3); c.timeRemapEnabled = true;
+    var cr = c.property('ADBE Time Remapping');
+    cr.removeKey(2); cr.removeKey(1);
+    var cleared = [cr.numKeys, c.timeRemapEnabled];
+    var refused = T(function () { cr.setValuesAtTimes([0, 1], [0, 1]); });
+    c.timeRemapEnabled = true;
+    ({ defaults: defaults, left: left, written: written, cleared: cleared, refused: refused, again: c.property('ADBE Time Remapping').numKeys })`);
+  assert.deepEqual(value, {
+    defaults: [2, 0.5, 0, 3.5, 3], left: [1, 3, true], written: [2, 0.5, true], cleared: [0, false], again: 2,
+    refused: `ERR Error: ${AE}Can not “set value at times” with this property, because the property or a parent property is hidden.`,
+  });
+  assert.equal(fake.log.traps['time-remap-last-key'], 2);
+});
+
+test('AE keeps influences and percent speeds as fractions, values and tangents as float32 (p17 b_stored, b_values)', () => {
+  const { value } = snippet(`${SETUP}
+    var tr = shape.property('ADBE Transform Group'), op = tr.property('ADBE Opacity'), rot = tr.property('ADBE Rotate Z'), pos = tr.property('ADBE Position');
+    op.setValuesAtTimes([0, 1], [0, 100]);
+    rot.setValuesAtTimes([0, 1], [1 / 3, 8.333333333333334]);
+    pos.setValuesAtTimes([0, 1, 2], [[0, 0, 0], [100, 0, 0], [100, 100, 0]]);
+    op.setTemporalEaseAtKey(1, [E(0, 22.75247584249853)], [E(12345.678901234567, 1.718033988749895)]);
+    rot.setTemporalEaseAtKey(1, [E(0, 50)], [E(12345.678901234567, 50)]);
+    pos.setSpatialTangentsAtKey(2, [1 / 3, 8.333333333333334, 0], [0, 0, 0]);
+    ({ speedPercent: op.keyOutTemporalEase(1)[0].speed, speedPlain: rot.keyOutTemporalEase(1)[0].speed, influences: [op.keyOutTemporalEase(1)[0].influence, op.keyInTemporalEase(1)[0].influence],
+       value: rot.keyValue(1), tangent: pos.keyInSpatialTangent(2)[1], time: rot.keyTime(2) })`);
+  const pct = (x: number): number => x * 0.01 * 100;
+  assert.deepEqual(value, {
+    speedPercent: pct(12345.678901234567), speedPlain: 12345.678901234567, influences: [1.7180339887498948, 22.752475842498534],
+    value: 0.3333333432674408, tangent: 8.333333015441895, time: 1,
+  });
+  assert.notEqual(pct(12345.678901234567), 12345.678901234567, 'the case that moved on 26.5');
+});
+
+test('selector-hidden-triple: Units hides the triple it does not name, so Units goes first (measured p16 f)', () => {
   const { value } = snippet(`${ANIMATOR}
     var before = T(function () { selector().property('ADBE Text Index Start').setValue(1); });
     selector().property('ADBE Text Range Advanced').property('ADBE Text Range Units').setValue(2);
@@ -845,6 +918,22 @@ test('selector-hidden-triple: Units hides the triple it does not name, so Units 
     ({ before: before, after: after, percent: percent, children: selector().numProperties })`);
   const hidden = `ERR Error: ${AE}Can not “set value” with this property, because the property or a parent property is hidden.`;
   assert.deepEqual(value, { before: hidden, after: 1, percent: hidden, children: 7 });
+});
+
+test('number-call-snaps: Number and parseFloat move a double whose 15-digit form is whole, and only those two do (p25)', () => {
+  const { value, fake } = snippet(`var v = 32 - Math.pow(2, -48);
+    ({ number: Number(v), parsed: parseFloat(v), unary: +v, near: Number(16.666666666666668) })`);
+  assert.deepEqual(value, { number: 32, parsed: 32, unary: 32 - 2 ** -48, near: 16.666666666666668 });
+  assert.equal(fake.log.traps['number-call-snaps'], 2);
+});
+
+test('literal-parser-misreads: a long literal in a data chunk reaches the script as the double ExtendScript reads (p21, p24)', () => {
+  const chunk = Buffer.from('var AEB_DATA_01 = {"long":0.029490000000151895,"short":0.25,"ratio":9007199254740991/281474976710656,"text":"0.029490000000151895"};\n');
+  const { value } = snippetFiles(`var f = new File('/bundle/x.data.01.jsx');
+    f.encoding = 'UTF-8'; f.open('r'); var t = f.read(); f.close();
+    eval(t);
+    ({ long: AEB_DATA_01.long, short: AEB_DATA_01.short, text: AEB_DATA_01.text })`, { '/bundle/x.data.01.jsx': chunk });
+  assert.deepEqual(value, { long: 0.0294900000001519, short: 0.25, text: '0.029490000000151895' });
 });
 
 test('every trap in traps.json was exercised above, and traps.json lists exactly the ids the fake raises', () => {

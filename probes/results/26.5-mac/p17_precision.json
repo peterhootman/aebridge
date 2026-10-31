@@ -1,0 +1,3260 @@
+{
+ "probe": "p17_precision",
+ "app_version": "26.5x89",
+ "a_forms": {
+  "third": {
+   "string": "0.33333333333333",
+   "toFixed17": "0.33333333333333000",
+   "toFixed20": "0.33333333333333000000",
+   "toExponential16": "3.3333333333333300e-1",
+   "toPrecision21": "0.333333333333330000000",
+   "radix2": "0",
+   "radix16": "0",
+   "toSource": "(new Number(0.33333333333333))",
+   "arrayToSource": "[0.33333333333333]",
+   "objectToSource": "({a:0.33333333333333})",
+   "localeString": "0.33333333333333"
+  },
+  "speed": {
+   "string": "8.33333333333333",
+   "toFixed17": "8.33333333333333000",
+   "toFixed20": "8.33333333333333000000",
+   "toExponential16": "8.3333333333333300e+00",
+   "toPrecision21": "8.33333333333333000000",
+   "radix2": "1000",
+   "radix16": "8",
+   "toSource": "(new Number(8.33333333333333))",
+   "arrayToSource": "[8.33333333333333]",
+   "objectToSource": "({a:8.33333333333333})",
+   "localeString": "8.33333333333333"
+  },
+  "stringRule": [
+   [
+    -9,
+    "1.23456789012346e-9",
+    "-1.23456789012346e-9",
+    "9.87654321098765e-9"
+   ],
+   [
+    -8,
+    "1.23456789012346e-8",
+    "-1.23456789012346e-8",
+    "9.87654321098765e-8"
+   ],
+   [
+    -7,
+    "1.23456789012346e-7",
+    "-1.23456789012346e-7",
+    "9.87654321098765e-7"
+   ],
+   [
+    -6,
+    "0.00000123456789",
+    "-0.00000123456789",
+    "0.00000987654321"
+   ],
+   [
+    -5,
+    "0.0000123456789",
+    "-0.0000123456789",
+    "0.00009876543211"
+   ],
+   [
+    -4,
+    "0.00012345678901",
+    "-0.00012345678901",
+    "0.0009876543211"
+   ],
+   [
+    -3,
+    "0.00123456789012",
+    "-0.00123456789012",
+    "0.00987654321099"
+   ],
+   [
+    -2,
+    "0.01234567890123",
+    "-0.01234567890123",
+    "0.09876543210988"
+   ],
+   [
+    -1,
+    "0.12345678901235",
+    "-0.12345678901235",
+    "0.98765432109877"
+   ],
+   [
+    0,
+    "1.23456789012346",
+    "-1.23456789012346",
+    "9.87654321098765"
+   ],
+   [
+    1,
+    "12.3456789012346",
+    "-12.3456789012346",
+    "98.7654321098765"
+   ],
+   [
+    2,
+    "123.456789012346",
+    "-123.456789012346",
+    "987.654321098765"
+   ],
+   [
+    3,
+    "1234.56789012346",
+    "-1234.56789012346",
+    "9876.54321098765"
+   ],
+   [
+    4,
+    "12345.6789012346",
+    "-12345.6789012346",
+    "98765.4321098765"
+   ],
+   [
+    5,
+    "123456.789012346",
+    "-123456.789012346",
+    "987654.321098765"
+   ],
+   [
+    6,
+    "1234567.89012346",
+    "-1234567.89012346",
+    "9876543.21098765"
+   ],
+   [
+    7,
+    "12345678.9012346",
+    "-12345678.9012346",
+    "98765432.1098765"
+   ],
+   [
+    8,
+    "123456789.012346",
+    "-123456789.012346",
+    "987654321.098765"
+   ],
+   [
+    9,
+    "1234567890.12346",
+    "-1234567890.12346",
+    "9876543210.98765"
+   ],
+   [
+    10,
+    "12345678901.2346",
+    "-12345678901.2346",
+    "98765432109.8765"
+   ],
+   [
+    11,
+    "123456789012.346",
+    "-123456789012.346",
+    "987654321098.765"
+   ],
+   [
+    12,
+    "1234567890123.46",
+    "-1234567890123.46",
+    "9876543210987.65"
+   ],
+   [
+    13,
+    "12345678901234.6",
+    "-12345678901234.6",
+    "98765432109876.5"
+   ],
+   [
+    14,
+    "123456789012346",
+    "-123456789012346",
+    "987654321098765"
+   ],
+   [
+    15,
+    "1234567890123456",
+    "-1234567890123456",
+    "9876543210987654"
+   ],
+   [
+    16,
+    "12345678901234566",
+    "-12345678901234566",
+    "98765432109876544"
+   ],
+   [
+    17,
+    "123456789012345660",
+    "-123456789012345660",
+    "987654321098765440"
+   ],
+   [
+    18,
+    "1234567890123456700",
+    "-1234567890123456700",
+    "9876543210987653100"
+   ],
+   [
+    19,
+    "12345678901234567000",
+    "-12345678901234567000",
+    "98765432109876543000"
+   ],
+   [
+    20,
+    "123456789012345660000",
+    "-123456789012345660000",
+    "987654321098765360000"
+   ],
+   [
+    21,
+    "1.23456789012346e+21",
+    "-1.23456789012346e+21",
+    "9.87654321098765e+21"
+   ],
+   [
+    22,
+    "1.23456789012346e+22",
+    "-1.23456789012346e+22",
+    "9.87654321098765e+22"
+   ]
+  ],
+  "stringEdge": [
+   "0.1",
+   "0.3",
+   "1",
+   "1",
+   "16.6666666666667",
+   "1e+21",
+   "100000000000000000000",
+   "123456789012345680",
+   "0.0009765625"
+  ],
+  "exactSample": [
+   "0.15655714285714284",
+   "0.34051428571428571",
+   "0.55187142857142857",
+   "0.79062857142857146",
+   "1.0567857142857142",
+   "1.3503428571428571",
+   "1.6713",
+   "2.0196571428571426",
+   "2.3954142857142857",
+   "2.7985714285714289",
+   "3.2291285714285713",
+   "3.6870857142857143",
+   "4.1724428571428573",
+   "4.6852",
+   "5.2253571428571428",
+   "5.7929142857142857",
+   "6.3878714285714286",
+   "7.0102285714285717",
+   "7.6599857142857148",
+   "8.3371428571428581",
+   "9.0417000000000005",
+   "9.773657142857143",
+   "10.533014285714286",
+   "11.319771428571428",
+   "12.133928571428571",
+   "12.975485714285714",
+   "13.844442857142857",
+   "14.7408",
+   "15.664557142857145",
+   "16.615714285714287",
+   "17.594271428571432",
+   "18.600228571428573",
+   "19.633585714285715",
+   "20.694342857142857",
+   "21.782499999999999",
+   "22.898057142857144",
+   "24.041014285714287",
+   "25.211371428571432",
+   "26.409128571428575",
+   "27.634285714285717",
+   "28.886842857142859",
+   "30.166800000000002",
+   "31.474157142857145",
+   "32.808914285714287",
+   "34.17107142857143",
+   "35.560628571428573",
+   "36.977585714285716",
+   "38.421942857142859",
+   "39.893700000000003",
+   "41.392857142857146",
+   "42.919414285714282",
+   "44.473371428571433",
+   "46.054728571428569",
+   "47.663485714285713",
+   "49.299642857142857",
+   "50.963200000000001",
+   "52.654157142857144",
+   "54.372514285714288",
+   "56.118271428571433",
+   "57.89142857142857",
+   "59.691985714285714",
+   "61.519942857142865",
+   "63.375300000000003",
+   "65.25805714285714"
+  ],
+  "exact_ms_per_1000": 226.5,
+  "exact_parsed_back_equal": 1705,
+  "exact_n": 2000,
+  "exact_tiny": [
+   "0",
+   "1.7976931348623157e+308",
+   "1e+22",
+   "9.9999999999999992e+22",
+   "0.10000000000000001",
+   "-2.5"
+  ],
+  "string_roundtrip_check_ms_per_1000": 5.5
+ },
+ "b_stored": {
+  "fps_30": {
+   "oneD": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "oneD_short": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "spatial": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "threeD": {
+    "n": 120,
+    "unequalSpeed": 20,
+    "unequalInf": 19,
+    "unequalSpeedIn": 20,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 1,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "set": "3.1381142857142854",
+      "read": "3.1381142857142859",
+      "ulps": 1,
+      "inf": "3.3360679774997899"
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "set": "59.046814285714284",
+      "read": "59.046814285714291",
+      "ulps": 1,
+      "inf": "14.662305898749054"
+     }
+    ]
+   },
+   "twoD": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "shape": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "color": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "tiny": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   }
+  },
+  "fps_29.97": {
+   "oneD": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "oneD_short": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "spatial": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "threeD": {
+    "n": 120,
+    "unequalSpeed": 20,
+    "unequalInf": 19,
+    "unequalSpeedIn": 20,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 1,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "set": "3.1381142857142854",
+      "read": "3.1381142857142859",
+      "ulps": 1,
+      "inf": "3.3360679774997899"
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "set": "59.046814285714284",
+      "read": "59.046814285714291",
+      "ulps": 1,
+      "inf": "14.662305898749054"
+     }
+    ]
+   },
+   "twoD": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "shape": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "color": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "tiny": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   }
+  },
+  "fps_24": {
+   "oneD": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "oneD_short": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "spatial": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "threeD": {
+    "n": 120,
+    "unequalSpeed": 20,
+    "unequalInf": 19,
+    "unequalSpeedIn": 20,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 1,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "set": "3.1381142857142854",
+      "read": "3.1381142857142859",
+      "ulps": 1,
+      "inf": "3.3360679774997899"
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "set": "59.046814285714284",
+      "read": "59.046814285714291",
+      "ulps": 1,
+      "inf": "14.662305898749054"
+     }
+    ]
+   },
+   "twoD": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "shape": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "color": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   },
+   "tiny": {
+    "n": 120,
+    "unequalSpeed": 0,
+    "unequalInf": 19,
+    "unequalSpeedIn": 0,
+    "unequalInfIn": 19,
+    "maxUlpSpeed": 0,
+    "maxUlpInf": 1,
+    "examples": [
+     {
+      "setInf": "1.718033988749895",
+      "readInf": "1.7180339887498948",
+      "ulps": 1
+     },
+     {
+      "setInf": "3.3360679774997899",
+      "readInf": "3.3360679774997894",
+      "ulps": 1
+     },
+     {
+      "setInf": "22.75247584249853",
+      "readInf": "22.752475842498534",
+      "ulps": 1
+     },
+     {
+      "setInf": "25.98854381999832",
+      "readInf": "25.988543819998323",
+      "ulps": 1
+     }
+    ]
+   }
+  }
+ },
+ "b_values_partial": {
+  "keyTime_t1": [
+   "0.23333333333333334",
+   "0.33333333333333331",
+   true,
+   true
+  ],
+  "keyValue": [
+   "8.3333330154418945",
+   "0.3333333432674408",
+   false,
+   false
+  ],
+  "defaultInfluence": [
+   "16.666666666999998",
+   "-79.999996721744537"
+  ],
+  "staticValue": [
+   "0.3333333432674408",
+   false
+  ],
+  "tangentThreeD": {
+   "read": [
+    "0.3333333432674408",
+    "8.3333330154418945",
+    "8.3333330154418945",
+    "0.3333333432674408"
+   ],
+   "equal": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "ulps": [
+    178956971,
+    -178956971
+   ]
+  },
+  "positionValue": [
+   "100",
+   "0"
+  ],
+  "tangentTwoD": {
+   "read": [
+    "0.3333333432674408",
+    "8.3333330154418945"
+   ],
+   "equal": [
+    false,
+    false
+   ],
+   "ulps": [
+    178956971,
+    -178956971
+   ]
+  }
+ },
+ "ERROR_b_values": "Error: After Effects error: Unable to call “property” because of parameter 1. The range has no values. line 100",
+ "c_remap": {
+  "key_at_leftover": {
+   "defaults": {
+    "numKeys": 2,
+    "enabled": true,
+    "outPoint": "3",
+    "keys": [
+     [
+      "0",
+      "0",
+      "LINEAR",
+      "LINEAR"
+     ],
+     [
+      "3",
+      "3",
+      "LINEAR",
+      "LINEAR"
+     ]
+    ]
+   },
+   "one_left": {
+    "numKeys": 1,
+    "enabled": true,
+    "outPoint": "3",
+    "keys": [
+     [
+      "0",
+      "0",
+      "LINEAR",
+      "LINEAR"
+     ]
+    ]
+   },
+   "written": {
+    "numKeys": 2,
+    "enabled": true,
+    "outPoint": "3",
+    "keys": [
+     [
+      "0",
+      "0",
+      "LINEAR",
+      "LINEAR"
+     ],
+     [
+      "1",
+      "2",
+      "LINEAR",
+      "LINEAR"
+     ]
+    ]
+   }
+  },
+  "no_key_at_leftover": {
+   "written": {
+    "numKeys": 3,
+    "enabled": true,
+    "outPoint": "3",
+    "keys": [
+     [
+      "0",
+      "0",
+      "LINEAR",
+      "LINEAR"
+     ],
+     [
+      "0.5",
+      "0",
+      "LINEAR",
+      "LINEAR"
+     ],
+     [
+      "1",
+      "2",
+      "LINEAR",
+      "LINEAR"
+     ]
+    ]
+   },
+   "left_removed": {
+    "numKeys": 2,
+    "enabled": true,
+    "outPoint": "3",
+    "keys": [
+     [
+      "0.5",
+      "0",
+      "LINEAR",
+      "LINEAR"
+     ],
+     [
+      "1",
+      "2",
+      "LINEAR",
+      "LINEAR"
+     ]
+    ]
+   }
+  },
+  "remove_first_key_of_two": {
+   "left": {
+    "numKeys": 1,
+    "enabled": true,
+    "outPoint": "3",
+    "keys": [
+     [
+      "3",
+      "3",
+      "LINEAR",
+      "LINEAR"
+     ]
+    ]
+   }
+  },
+  "write_past_default_end": {
+   "written": {
+    "numKeys": 2,
+    "enabled": true,
+    "outPoint": "1",
+    "keys": [
+     [
+      "0",
+      "0",
+      "LINEAR",
+      "LINEAR"
+     ],
+     [
+      "2",
+      "1",
+      "LINEAR",
+      "LINEAR"
+     ]
+    ]
+   }
+  },
+  "static_one_key": {
+   "setValueAtKey": "ok",
+   "after": {
+    "numKeys": 1,
+    "enabled": true,
+    "outPoint": "3",
+    "keys": [
+     [
+      "0",
+      "0.5",
+      "LINEAR",
+      "LINEAR"
+     ]
+    ]
+   },
+   "valueAt1": "0.5",
+   "setValue": "ERR Error: After Effects error: Can not call setValue() on a property with keyframes. Use setValueAtTime() or setValueAtKey() instead.",
+   "after_setValue": {
+    "numKeys": 1,
+    "enabled": true,
+    "outPoint": "3",
+    "keys": [
+     [
+      "0",
+      "0.5",
+      "LINEAR",
+      "LINEAR"
+     ]
+    ]
+   }
+  },
+  "reenable_after_clear": {
+   "cleared": {
+    "numKeys": 0,
+    "enabled": false
+   },
+   "reenabled": {
+    "numKeys": 2,
+    "enabled": true,
+    "outPoint": "3",
+    "keys": [
+     [
+      "0",
+      "0",
+      "LINEAR",
+      "LINEAR"
+     ],
+     [
+      "3",
+      "3",
+      "LINEAR",
+      "LINEAR"
+     ]
+    ]
+   }
+  },
+  "default_keys_on_trimmed_layer": {
+   "keys": {
+    "numKeys": 2,
+    "enabled": true,
+    "outPoint": "2",
+    "keys": [
+     [
+      "0.5",
+      "0",
+      "LINEAR",
+      "LINEAR"
+     ],
+     [
+      "3.5",
+      "3",
+      "LINEAR",
+      "LINEAR"
+     ]
+    ]
+   },
+   "inPoint": "1"
+  }
+ },
+ "d_tracking": {
+  "s100_none": {
+   "size": 100,
+   "docTracking": 0,
+   "amount": null,
+   "width": 706.4453125,
+   "left": 7.861328125,
+   "baseline": [
+    0,
+    0,
+    722.16796875,
+    0
+   ]
+  },
+  "s100_doc100": {
+   "size": 100,
+   "docTracking": 100,
+   "amount": null,
+   "width": 796.4453125,
+   "left": 7.861328125,
+   "baseline": [
+    0,
+    0,
+    822.16796875,
+    0
+   ]
+  },
+  "s100_anim0": {
+   "size": 100,
+   "docTracking": 0,
+   "amount": 0,
+   "width": 706.4453125,
+   "left": 7.861328125,
+   "baseline": [
+    0,
+    0,
+    722.16796875,
+    0
+   ]
+  },
+  "s100_anim100": {
+   "size": 100,
+   "docTracking": 0,
+   "amount": 100,
+   "width": 1606.4453125,
+   "left": 7.861328125,
+   "baseline": [
+    0,
+    0,
+    1622.16796875,
+    0
+   ]
+  },
+  "s100_anim10": {
+   "size": 100,
+   "docTracking": 0,
+   "amount": 10,
+   "width": 796.4453125,
+   "left": 7.861328125,
+   "baseline": [
+    0,
+    0,
+    812.16796875,
+    0
+   ]
+  },
+  "s100_animneg10": {
+   "size": 100,
+   "docTracking": 0,
+   "amount": -10,
+   "width": 616.4453125,
+   "left": 7.861328125,
+   "baseline": [
+    0,
+    0,
+    632.16796875,
+    0
+   ]
+  },
+  "s50_none": {
+   "size": 50,
+   "docTracking": 0,
+   "amount": null,
+   "width": 353.22265625,
+   "left": 3.9306640625,
+   "baseline": [
+    0,
+    0,
+    361.083984375,
+    0
+   ]
+  },
+  "s50_doc100": {
+   "size": 50,
+   "docTracking": 100,
+   "amount": null,
+   "width": 398.22265625,
+   "left": 3.9306640625,
+   "baseline": [
+    0,
+    0,
+    411.083984375,
+    0
+   ]
+  },
+  "s50_anim100": {
+   "size": 50,
+   "docTracking": 0,
+   "amount": 100,
+   "width": 1253.22265625,
+   "left": 3.9306640625,
+   "baseline": [
+    0,
+    0,
+    1261.083984375,
+    0
+   ]
+  },
+  "s50_anim10": {
+   "size": 50,
+   "docTracking": 0,
+   "amount": 10,
+   "width": 443.22265625,
+   "left": 3.9306640625,
+   "baseline": [
+    0,
+    0,
+    451.083984375,
+    0
+   ]
+  }
+ },
+ "e_props": {
+  "animatorType": "6213",
+  "animatorsType": true,
+  "before_add": {
+   "numProperties": 103,
+   "elidedTrue": 0,
+   "activeTrue": 103,
+   "enabledTrue": 103,
+   "isModifiedTrue": 0,
+   "valueThrows": 0,
+   "canAddTrue": 95
+  },
+  "unadded_before": [
+   {
+    "mn": "ADBE Text Tracking Amount",
+    "pvt": "OneD",
+    "enabled": true,
+    "active": true,
+    "elided": false,
+    "isModified": false,
+    "canVaryOverTime": true,
+    "canSetExpression": false,
+    "numKeys": 0,
+    "value": 0
+   },
+   {
+    "mn": "ADBE Text Position 3D",
+    "pvt": "ThreeD_SPATIAL",
+    "enabled": true,
+    "active": true,
+    "elided": false,
+    "isModified": false,
+    "canVaryOverTime": true,
+    "canSetExpression": false,
+    "numKeys": 0,
+    "value": [
+     0,
+     0,
+     0
+    ]
+   }
+  ],
+  "setValue_unadded": "ERR Error: After Effects error: Can not “set value” with this property, because the property or a parent property is hidden.",
+  "after_add": {
+   "numProperties": 103,
+   "elidedTrue": 0,
+   "activeTrue": 103,
+   "enabledTrue": 103,
+   "isModifiedTrue": 0,
+   "valueThrows": 0,
+   "canAddTrue": 95
+  },
+  "added": [
+   {
+    "mn": "ADBE Text Tracking Amount",
+    "pvt": "OneD",
+    "enabled": true,
+    "active": true,
+    "elided": false,
+    "isModified": false,
+    "canVaryOverTime": true,
+    "canSetExpression": true,
+    "numKeys": 0,
+    "value": 0
+   },
+   {
+    "mn": "ADBE Text Track Type",
+    "pvt": "OneD",
+    "enabled": true,
+    "active": true,
+    "elided": false,
+    "isModified": false,
+    "canVaryOverTime": true,
+    "canSetExpression": false,
+    "numKeys": 0,
+    "value": 1
+   },
+   {
+    "mn": "ADBE Text Position 3D",
+    "pvt": "ThreeD_SPATIAL",
+    "enabled": true,
+    "active": true,
+    "elided": false,
+    "isModified": false,
+    "canVaryOverTime": true,
+    "canSetExpression": false,
+    "numKeys": 0,
+    "value": [
+     0,
+     0,
+     0
+    ]
+   }
+  ],
+  "add_twice": 103,
+  "hidden_triple_read": {
+   "indexStart": {
+    "mn": "ADBE Text Index Start",
+    "pvt": "OneD",
+    "enabled": true,
+    "active": true,
+    "elided": false,
+    "isModified": false,
+    "canVaryOverTime": true,
+    "canSetExpression": false,
+    "numKeys": 0,
+    "value": 0
+   },
+   "percentStart": {
+    "mn": "ADBE Text Percent Start",
+    "pvt": "OneD",
+    "enabled": true,
+    "active": true,
+    "elided": false,
+    "isModified": false,
+    "canVaryOverTime": true,
+    "canSetExpression": true,
+    "numKeys": 0,
+    "value": 0
+   },
+   "numProperties": 7
+  },
+  "walk_ms": 0
+ },
+ "f_auto": {
+  "oneD": {
+   "keys": [
+    {
+     "t": "0",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "100",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": true,
+     "tCont": true
+    },
+    {
+     "t": "1",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "16.666666666666668",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "16.666666666666668",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": true,
+     "tCont": true
+    },
+    {
+     "t": "3",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "-6.666666666666667",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "-6.666666666666667",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": true,
+     "tCont": true
+    },
+    {
+     "t": "4",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "30",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": true,
+     "tCont": true
+    }
+   ]
+  },
+  "oneD_single_interior": [
+   {
+    "t": "0",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "16.666666666999998"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "100",
+      "influence": "16.666666666999998"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "16.666666666666664",
+      "influence": "16.666666666999998"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "16.666666666666664",
+      "influence": "16.666666666999998"
+     }
+    ],
+    "tAuto": true,
+    "tCont": true
+   },
+   {
+    "t": "3",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "-25",
+      "influence": "16.666666666999998"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "30.000000000000004",
+      "influence": "16.666666666999998"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   {
+    "t": "4",
+    "inT": "LINEAR",
+    "outT": "LINEAR",
+    "inE": [
+     {
+      "speed": "30.000000000000004",
+      "influence": "16.666666666999998"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666666999998"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  ],
+  "threeD": {
+   "keys": [
+    {
+     "t": "0",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      },
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      },
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "-50",
+       "influence": "16.666666666999998"
+      },
+      {
+       "speed": "-19.999999999999996",
+       "influence": "16.666666666999998"
+      },
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": true,
+     "tCont": true
+    },
+    {
+     "t": "1",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "-3.3333333333333326",
+       "influence": "16.666666666999998"
+      },
+      {
+       "speed": "-13.333333333333334",
+       "influence": "16.666666666999998"
+      },
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "-3.3333333333333326",
+       "influence": "16.666666666999998"
+      },
+      {
+       "speed": "-13.333333333333334",
+       "influence": "16.666666666999998"
+      },
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": true,
+     "tCont": true
+    },
+    {
+     "t": "3",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "20",
+       "influence": "16.666666666999998"
+      },
+      {
+       "speed": "-10.000000000000004",
+       "influence": "16.666666666999998"
+      },
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      },
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      },
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": true,
+     "tCont": true
+    }
+   ]
+  },
+  "spatial": {
+   "keys": [
+    {
+     "t": "0",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "100",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": true,
+     "tCont": true
+    },
+    {
+     "t": "1",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "66.666666666666671",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "66.666666666666671",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": true,
+     "tCont": true
+    },
+    {
+     "t": "3",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": true,
+     "tCont": true
+    }
+   ]
+  },
+  "color": {
+   "keys": [
+    {
+     "t": "0",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "360.62445840513925",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": true,
+     "tCont": true
+    },
+    {
+     "t": "1",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "240.41630560342617",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "240.41630560342617",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": true,
+     "tCont": true
+    },
+    {
+     "t": "3",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "180.31222920256963",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": true,
+     "tCont": true
+    }
+   ]
+  },
+  "shape": {
+   "keys": [
+    {
+     "t": "0",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "1",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": true,
+     "tCont": true
+    },
+    {
+     "t": "1",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "1",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "1",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": true,
+     "tCont": true
+    },
+    {
+     "t": "3",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "1",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": true,
+     "tCont": true
+    }
+   ]
+  },
+  "auto_then_continuous_false": "ERR Error: After Effects error: Can not “set value at times” with this property, because the property or a parent property is hidden."
+ },
+ "g_continuous": {
+  "oneD": {
+   "eased": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "30",
+      "influence": "60"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "flag_true": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "10",
+      "influence": "60"
+     }
+    ],
+    "tAuto": false,
+    "tCont": true
+   },
+   "ease_again": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "30",
+      "influence": "60"
+     }
+    ],
+    "tAuto": false,
+    "tCont": true
+   },
+   "flag_false": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "30",
+      "influence": "60"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "flag_false_again": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "30",
+      "influence": "60"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  },
+  "threeD": {
+   "eased": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     },
+     {
+      "speed": "10",
+      "influence": "40"
+     },
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "30",
+      "influence": "60"
+     },
+     {
+      "speed": "30",
+      "influence": "60"
+     },
+     {
+      "speed": "30",
+      "influence": "60"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "flag_true": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     },
+     {
+      "speed": "10",
+      "influence": "40"
+     },
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "10",
+      "influence": "60"
+     },
+     {
+      "speed": "10",
+      "influence": "60"
+     },
+     {
+      "speed": "10",
+      "influence": "60"
+     }
+    ],
+    "tAuto": false,
+    "tCont": true
+   },
+   "ease_again": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     },
+     {
+      "speed": "10",
+      "influence": "40"
+     },
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "30",
+      "influence": "60"
+     },
+     {
+      "speed": "30",
+      "influence": "60"
+     },
+     {
+      "speed": "30",
+      "influence": "60"
+     }
+    ],
+    "tAuto": false,
+    "tCont": true
+   },
+   "flag_false": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     },
+     {
+      "speed": "10",
+      "influence": "40"
+     },
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "30",
+      "influence": "60"
+     },
+     {
+      "speed": "30",
+      "influence": "60"
+     },
+     {
+      "speed": "30",
+      "influence": "60"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "flag_false_again": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     },
+     {
+      "speed": "10",
+      "influence": "40"
+     },
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "30",
+      "influence": "60"
+     },
+     {
+      "speed": "30",
+      "influence": "60"
+     },
+     {
+      "speed": "30",
+      "influence": "60"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  },
+  "spatial": {
+   "eased": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "30",
+      "influence": "60"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "flag_true": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "10",
+      "influence": "60"
+     }
+    ],
+    "tAuto": false,
+    "tCont": true
+   },
+   "ease_again": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "30",
+      "influence": "60"
+     }
+    ],
+    "tAuto": false,
+    "tCont": true
+   },
+   "flag_false": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "30",
+      "influence": "60"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "flag_false_again": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "30",
+      "influence": "60"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  }
+ },
+ "h_roving": {
+  "linear": {
+   "before": [
+    {
+     "t": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "2",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "4",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    }
+   ],
+   "roved": [
+    {
+     "t": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "2",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "4",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    }
+   ]
+  },
+  "eased_33": {
+   "before": [
+    {
+     "t": "0",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "33.329999999999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "100",
+       "influence": "33.329999999999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "2",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "4",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "100",
+       "influence": "33.329999999999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "33.329999999999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    }
+   ],
+   "roved": [
+    {
+     "t": "0",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "33.329999999999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "100",
+       "influence": "33.329999999999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "2",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "4",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "100",
+       "influence": "33.329999999999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "33.329999999999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    }
+   ]
+  },
+  "eased_75": {
+   "before": [
+    {
+     "t": "0",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "16.699999999999999"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "75"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "1",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "100",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "33.333333333333336",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "4",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "75"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "16.699999999999999"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    }
+   ],
+   "roved": [
+    {
+     "t": "0",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "16.699999999999999"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "75"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "2",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "4",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "75"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "16.699999999999999"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    }
+   ]
+  },
+  "slow_out": {
+   "before": [
+    {
+     "t": "0",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "50"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "20",
+       "influence": "50"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "2",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "4",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "90",
+       "influence": "50"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "50"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    }
+   ],
+   "roved": [
+    {
+     "t": "0",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "50"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "20",
+       "influence": "50"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "2.8327148437499998",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "50",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "4",
+     "inT": "BEZIER",
+     "outT": "BEZIER",
+     "inE": [
+      {
+       "speed": "90",
+       "influence": "50"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "50"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    }
+   ]
+  }
+ },
+ "i_stretch": {
+  "before": {
+   "marker": "0.29999999999999999",
+   "rot": [
+    "0.29999999999999999",
+    "0.90000000000000002"
+   ]
+  },
+  "stretched": {
+   "marker": "0.14999999999999999",
+   "rot": [
+    "0.14999999999999999",
+    "0.45000000000000001"
+   ],
+   "duration": "0.5",
+   "out": [
+    {
+     "speed": "70",
+     "influence": "30"
+    }
+   ]
+  },
+  "shifted": {
+   "marker": "0.65000000000000002",
+   "rot": [
+    "0.65000000000000002",
+    "0.94999999999999996"
+   ],
+   "duration": "0.5",
+   "out": [
+    {
+     "speed": "70",
+     "influence": "30"
+    }
+   ],
+   "valueAt_065_preExp": "0",
+   "valueAt_095_preExp": "60",
+   "valueAt_03_preExp": "0",
+   "inPoint": "0.5",
+   "outPoint": "1.5"
+  },
+  "written_after_shift": {
+   "times": [
+    "0.65000000000000002",
+    "0.94999999999999996"
+   ],
+   "valueAt_065": "10"
+  },
+  "shift_only": {
+   "rot": [
+    "0.90000000000000002",
+    "1.5"
+   ],
+   "valueAt_09": "0"
+  }
+ },
+ "j_sides": {
+  "text_fill_negative": [
+   {
+    "t": "0",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "50"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "50"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "50"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "50"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  ],
+  "text_position_negative": [
+   {
+    "t": "0",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "50"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "50"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "0",
+      "influence": "50"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "50"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  ],
+  "linear_side_at_hold": {
+   "before": [
+    {
+     "t": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "10",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "1",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "10",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "20",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "2",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "20",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "30",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "3",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "30",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    }
+   ],
+   "hold_out_key2": [
+    {
+     "t": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "10",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "1",
+     "inT": "LINEAR",
+     "outT": "HOLD",
+     "inE": [
+      {
+       "speed": "10",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "2",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "30",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    },
+    {
+     "t": "3",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": "30",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "outE": [
+      {
+       "speed": "0",
+       "influence": "16.666666666999998"
+      }
+     ],
+     "tAuto": false,
+     "tCont": false
+    }
+   ]
+  },
+  "hold_ease_comes_back": {
+   "hold": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "HOLD",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "0",
+      "influence": "16.666666666999998"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   },
+   "bezier_again": {
+    "t": "1",
+    "inT": "BEZIER",
+    "outT": "BEZIER",
+    "inE": [
+     {
+      "speed": "10",
+      "influence": "40"
+     }
+    ],
+    "outE": [
+     {
+      "speed": "20",
+      "influence": "60"
+     }
+    ],
+    "tAuto": false,
+    "tCont": false
+   }
+  }
+ },
+ "elapsed_ms": 2200,
+ "png_files_at_end": {
+  "p17_tr_s100_none.png": 3246,
+  "p17_tr_s100_doc100.png": 3259,
+  "p17_tr_s100_anim0.png": 3246,
+  "p17_tr_s100_anim100.png": 3292,
+  "p17_tr_s100_anim10.png": 3259,
+  "p17_tr_s100_animneg10.png": 3252,
+  "p17_tr_s50_none.png": 3125,
+  "p17_tr_s50_doc100.png": 3110,
+  "p17_tr_s50_anim100.png": 3189,
+  "p17_tr_s50_anim10.png": 3095
+ }
+}
