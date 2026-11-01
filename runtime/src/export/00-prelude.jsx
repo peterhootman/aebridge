@@ -177,7 +177,7 @@ AEB.X.caps = function () {
   return caps;
 };
 
-AEB.X.TOKEN_RE = /^aeb:(fig|cl|ae):/;
+AEB.X.TOKEN_RE = /^aeb:(fig|cl|ae|svg|lt):/;
 
 // A ULID (Crockford base32: 48-bit millisecond time, 80 random bits) for aeb:ae:<ulid> tokens.
 AEB.X.ULID_CHARS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';

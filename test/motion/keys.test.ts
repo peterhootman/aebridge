@@ -494,11 +494,11 @@ test('squircle regeneration: keys on the union of the frames, 16 vertices each, 
   const c = ctx(SHAPE, r, { pointer: '/contents/0/items/0/path' });
   const size = keysFromList<Vec2>([{ t: 0, v: [100, 100] }, { t: 30, v: [200, 100] }], ease.outCubic, squircleContext(c, 'size'));
   const smoothing = keysFromList([{ t: 15, v: 0.2 }, { t: 45, v: 0.8 }], ease.inCubic, squircleContext(c, 'smoothing'));
-  const t = keyed(squircleTrack({ size, radii: { k: [20, 20, 20, 20] }, smoothing }, c));
+  const t = keyed(squircleTrack({ size, radii: { k: [20, 20, 20, 20] }, smoothing, rest: [100, 100] }, c));
   assert.deepEqual(frames(t), [0, 15, 30, 45]);
   for (const k of t.keys) assert.equal(k.v.v.length, 16, 'keepDegenerate: lint wants equal vertex counts');
   const s30 = valueAt(smoothing, 30, squircleContext(c, 'smoothing'));
-  assert.deepEqual(t.keys[2]?.v.v, squirclePath(200, 100, [20, 20, 20, 20], s30, { keepDegenerate: true }).v, 'frame 30: size at its end, smoothing part way');
+  assert.deepEqual(t.keys[2]?.v.v, squirclePath(200, 100, [20, 20, 20, 20], s30, { keepDegenerate: true }).v.map((p) => [p[0] - 50, p[1]]), 'frame 30: size at its end, smoothing part way, around the middle of the rest size (L-42)');
   assert.deepEqual(t.keys[0]?.easeOut, { x: 0.33, y: 1 }, 'size keyed frame 0');
   assert.deepEqual(t.keys[1]?.easeIn, { x: 0.68, y: 1 });
   assert.deepEqual(t.keys[1]?.easeOut, { x: 0.32, y: 0 }, 'smoothing keyed frame 15');
@@ -506,9 +506,9 @@ test('squircle regeneration: keys on the union of the frames, 16 vertices each, 
   assert.deepEqual(t.keys[2]?.easeOut, { x: 0, y: 0 }, 'size keyed frame 30 and leaves no segment, and nothing else keyed it: linear');
   assert.equal(t.owner, 'motion');
   assert.deepEqual(codes(r), ['SQUIRCLE_REGEN']);
-  const flat = squircleTrack({ size: { k: [10, 10] }, radii: { k: [2, 2, 2, 2] }, smoothing: { k: 0.5 } }, ctx(SHAPE));
+  const flat = squircleTrack({ size: { k: [10, 10] }, radii: { k: [2, 2, 2, 2] }, smoothing: { k: 0.5 }, rest: [10, 10] }, ctx(SHAPE));
   assert.equal(isKeyed(flat), false);
-  const zero = keyed(squircleTrack({ size: keysFromList<Vec2>([{ t: 0, v: [0, 0] }, { t: 9, v: [40, 20] }], undefined, squircleContext(c, 'size')), radii: { k: [5, 5, 5, 5] }, smoothing: { k: 0.6 } }, c));
+  const zero = keyed(squircleTrack({ size: keysFromList<Vec2>([{ t: 0, v: [0, 0] }, { t: 9, v: [40, 20] }], undefined, squircleContext(c, 'size')), radii: { k: [5, 5, 5, 5] }, smoothing: { k: 0.6 }, rest: [0, 0] }, c));
   assert.equal(zero.keys[0]?.v.v.length, 16, 'a size of 0 is a path too');
   assert.ok(zero.keys[0]?.v.v.every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1])));
 });

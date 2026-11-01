@@ -44,16 +44,32 @@ export function trackInfoOf(pointer: string, layer: Layer): TrackInfo | undefine
   }
 }
 
+/** The height a comp has in After Effects: `40-project.jsx` builds it whole and at least 4 px, and the IR may hold a fraction. */
+export function builtHeight(height: number): number {
+  return Math.max(4, Math.round(height));
+}
+
 /**
  * What a speed on this track is measured in, against the px per second the IR holds. An effect's Point param on a layer with no source
  * of its own, a shape or a text layer, reads comp heights per second (L-38, p37): 300 in a 500x300 comp, 500 in a 300x500, whatever the
  * layer's scale, and 1 on a solid or a precomp. AE draws a BEZIER speed in that unit too, so 78 px/s written as 78 is a different curve.
- * A footage layer has a source and is taken as 1. A 3D point on an effect has not been read.
+ * A footage layer has a source and is taken as 1. A 3D point reads the same on all four (p40), though no row of matchnames.json has one yet.
  */
 export function pointSpeedUnit(pointer: string, layer: Layer, compHeight: number): number {
   if ((layer.kind !== 'shape' && layer.kind !== 'text') || !pointer.startsWith('/effects/')) return 1;
-  const info = trackInfoOf(pointer, layer);
-  return info?.kind === 'spatial' && info.tanDims === 2 ? compHeight : 1;
+  return trackInfoOf(pointer, layer)?.kind === 'spatial' ? builtHeight(compHeight) : 1;
+}
+
+/**
+ * What a speed on this track is measured in, against the IR's units per composition second. AE keeps a key's speed per second of the
+ * layer's own time (L-40): stretch 200 reads a LINEAR 40 per second as 80, and a written speed plays the same, so on a stretched layer
+ * every eased segment with a speed drew another curve. SHAPE's speed is 1 per segment, in no time at all. A negative stretch is left
+ * alone: it plays the keys backwards, and no reading has been taken of one.
+ */
+export function trackSpeedUnit(pointer: string, layer: Layer, compHeight: number): number {
+  const stretch = layer.stretch ?? 100;
+  const timed = stretch > 0 && stretch !== 100 && trackInfoOf(pointer, layer)?.kind !== 'shape';
+  return pointSpeedUnit(pointer, layer, compHeight) * (timed ? 100 / stretch : 1);
 }
 
 /**
@@ -64,7 +80,10 @@ export function pointSpeedUnit(pointer: string, layer: Layer, compHeight: number
  */
 export function pointSpeedTrip(pointer: string, layer: Layer, doc: Pick<AeirProject, 'comps' | 'footage'>): number | null {
   if (!pointer.startsWith('/effects/') || trackInfoOf(pointer, layer)?.kind !== 'spatial' || trackInfoOf(pointer, layer)?.tanDims !== 2) return null;
-  if (layer.kind === 'precomp') return doc.comps.find((c) => c.id === layer.comp)?.height ?? null;
+  if (layer.kind === 'precomp') {
+    const nested = doc.comps.find((c) => c.id === layer.comp);
+    return nested === undefined ? null : builtHeight(nested.height);
+  }
   if (layer.kind !== 'solid' && layer.kind !== 'footage' && layer.kind !== 'adjustment') return null;
   return doc.footage.find((f) => f.id === layer.footage)?.source.height ?? null;
 }

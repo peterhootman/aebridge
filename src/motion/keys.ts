@@ -269,6 +269,17 @@ export function valueAt<T>(track: Animated<T>, frame: number, ctx: KeyContext): 
   return evalKeys(track.keys, frame, ctx);
 }
 
+/**
+ * The frame a segment with no target ends on (L-41): `at + dur`, or where a spring with no `dur` settles. What it settles on cannot
+ * enter, since that is the question: a spring's settle frame does not depend on its size, so a unit step gives it. An initial velocity
+ * does depend on the size, and it moves this frame by little enough to read as the same place on the track.
+ */
+export function segmentEnd(at: number, dur: number | undefined, e: Ease | undefined, ctx: KeyContext): number {
+  if (dur !== undefined || e?.kind !== 'spring') return at + (dur ?? 0);
+  const r = resolveEase(e) as Extract<ResolvedEase, { mode: 'spring' }>;
+  return at + springSettle({ mass: r.mass, stiffness: r.stiffness, damping: r.damping, velocity: 0, from: 0, to: 1 }, ctx.fps, Math.max(0, ctx.compEnd - at)).frame;
+}
+
 function springParams<T>(s: { from: T; to: T; mass: number; stiffness: number; damping: number; velocity: number }): { mass: number; stiffness: number; damping: number; velocity: number; from: number | number[]; to: number | number[] } {
   const { mass, stiffness, damping, velocity } = s;
   // a value with no components (a path) springs through its progress, 0 to 1
@@ -280,6 +291,14 @@ function springSampler<T>(s: { from: T; to: T; at: number; mass: number; stiffne
   const params = springParams(s);
   if (isNumeric(s.from) && isNumeric(s.to)) return (f) => springSample(params, (f - s.at) / ctx.fps) as T;
   return (f) => mix(s.from, s.to, springScalar(s.mass, s.stiffness, s.damping, 0, 1, 0, (f - s.at) / ctx.fps));
+}
+
+/** Whether a spring sits within the settle rule's distance of its target at a time. */
+function onTarget(params: ReturnType<typeof springParams>, seconds: number): boolean {
+  const list = (v: number | number[]): number[] => (Array.isArray(v) ? v : [v]);
+  const at = list(springSample(params, seconds)), to = list(params.to), from = list(params.from);
+  const span = Math.max(...to.map((x, k) => Math.abs(x - (from[k] as number))));
+  return at.every((x, k) => Math.abs(x - (to[k] as number)) <= 0.001 * span);
 }
 
 /** The sampler of one run. A run with no ease of its own reads the anchors' handles. */
@@ -964,8 +983,12 @@ function runToSettle<T>(p: Plan<T>, runs: BakeRun[], ctx: KeyContext): void {
     if (end === undefined) continue;
     const shared = p.runs.some((r) => r.from === run.to);
     const room = (shared ? run.to : next !== undefined ? next.t - 1 : Math.max(ctx.compEnd, run.to)) - au.at;
-    const settle = springSettle(springParams({ ...au, from: au.from as T, to: au.to as T }), ctx.fps, room);
+    const params = springParams({ ...au, from: au.from as T, to: au.to as T });
+    const settle = springSettle(params, ctx.fps, room);
     if (settle.settled === 'threshold' && au.at + settle.frame <= run.to) continue;
+    // the settle rule counts three frames, so a lower rate can run out of room a frame or two short with the spring already on its target:
+    // nothing snaps there, and it is the same spring (comp.fps then bake)
+    if (settle.settled !== 'threshold' && onTarget(params, (run.to - au.at) / ctx.fps)) continue;
     const stop = settle.settled === 'threshold' ? au.at + settle.frame : au.at + room;
     if (stop > run.to) {
       release(p, p.keys, j, 'out', ctx);
@@ -1056,10 +1079,12 @@ export interface SquircleTracks {
   size: Animated<Vec2>;
   radii: Animated<SquircleRadii>;
   smoothing: Animated<number>;
+  /** The size the path sits at with no keys: `squirclePath` runs from 0 to w, and the shape grows around the middle of this one. */
+  rest: Vec2;
 }
 
 /** The KeyContext a parameter track is written with: the verbs above take it, and nothing below AE ever sees these tracks. */
-export function squircleContext(ctx: KeyContext, param: keyof SquircleTracks): KeyContext {
+export function squircleContext(ctx: KeyContext, param: 'size' | 'radii' | 'smoothing'): KeyContext {
   const arity = param === 'size' ? 2 : param === 'radii' ? 4 : 1;
   return { ...ctx, info: { kind: arity === 1 ? 'oneD' : 'multiD', arity }, separable: false };
 }
@@ -1067,14 +1092,17 @@ export function squircleContext(ctx: KeyContext, param: keyof SquircleTracks): K
 /**
  * rect(n).size, .radii and .smoothing on a squircle (P2-35): the path track of the three parameters. Keys sit on the union of
  * their frames, every path comes from squirclePath at that frame's values with the 16 vertices kept, and the parameter that
- * keyed a frame shapes the segment leaving it (size first, then radii, then smoothing).
+ * keyed a frame shapes the segment leaving it (size first, then radii, then smoothing). The path stays centred on where it rests (L-42):
+ * a parametric rect grows around its position, and a shape that grew from its top left under the same handle name draws somewhere else.
  */
 export function squircleTrack(tracks: SquircleTracks, ctx: KeyContext): Animated<BezierPath> {
   const size = squircleContext(ctx, 'size'), radii = squircleContext(ctx, 'radii'), smoothing = squircleContext(ctx, 'smoothing');
   const pathAt = (f: number): BezierPath => {
     const [w, h] = valueAt(tracks.size, f, size);
-    const s = squirclePath(Math.max(0, w), Math.max(0, h), valueAt(tracks.radii, f, radii), valueAt(tracks.smoothing, f, smoothing), { keepDegenerate: true });
-    return { closed: true, v: s.v, i: s.i, o: s.o };
+    const width = Math.max(0, w), height = Math.max(0, h);
+    const s = squirclePath(width, height, valueAt(tracks.radii, f, radii), valueAt(tracks.smoothing, f, smoothing), { keepDegenerate: true });
+    const dx = (tracks.rest[0] - width) / 2, dy = (tracks.rest[1] - height) / 2;
+    return { closed: true, v: dx === 0 && dy === 0 ? s.v : s.v.map((q): Vec2 => [q[0] + dx, q[1] + dy]), i: s.i, o: s.o };
   };
   const params: { track: Animated<unknown>; ctx: KeyContext }[] = [
     { track: tracks.size, ctx: size },

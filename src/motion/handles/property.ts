@@ -12,7 +12,7 @@ import { isGuide } from '../../plan/model.ts';
 import { MotionError, motionItem } from '../errors.ts';
 import { toFrames } from '../helpers.ts';
 import { rangeOf as trackRange } from '../compile.ts';
-import { bakeTrack, insertHold, insertKey, insertSegment, keysFromList, springTrack, valueAt } from '../keys.ts';
+import { bakeTrack, insertHold, insertKey, insertSegment, keysFromList, segmentEnd, springTrack, valueAt } from '../keys.ts';
 import { callerLine } from '../loader.ts';
 import type { KeyContext, KeyRequest, MotionState } from '../types.ts';
 import { labelApi } from './boundary.ts';
@@ -53,6 +53,17 @@ export function noteLine<T>(state: MotionState, t: Target<T>): void {
   if (state.keyLines === undefined) return;
   const line = callerLine(state.keyLines.file);
   if (line !== null) state.keyLines.lines.set(`${t.layer.id}${t.pointer}`, line);
+}
+
+/**
+ * A comp two precomp layers show is one comp, in After Effects too, while `sel('Card B/Card Title')` reads like that card's own title: the
+ * last write lands on every instance with every verb ok (L-46). The comp the script is bound to says what it edits, so that one is quiet.
+ */
+export function noteShared<T>(state: MotionState, t: Target<T>): void {
+  if (t.comp === state.comp) return;
+  const shown = state.doc.comps.flatMap((c) => c.layers.filter((l) => l.kind === 'precomp' && l.comp === t.comp.id));
+  if (shown.length < 2) return;
+  reportOnce(state, 'warn', 'PRECOMP_SHARED', t.comp.id, `${t.label}: comp ${t.comp.name} is one comp shown by ${shown.length} layers (${shown.map((l) => l.figmaName ?? l.name).join(', ')}), so this write shows on all of them, as a shared comp does in After Effects. To tell them apart, add what differs as a layer above each one`);
 }
 
 function sampleOf<T>(track: Animated<T>): unknown {
@@ -130,6 +141,7 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
   const commit = (t: Target<T>, track: Animated<T>): void => {
     t.touched?.();
     t.write(track);
+    noteShared(state, t);
     surfaceGuide(state, t.comp, t.layer);
     noteLine(state, t);
   };
@@ -199,11 +211,18 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
         if (t.family === 'doc') throw holdOnly(t, 'from()');
         const at = frame(t, required(options.at, 'at', `${t.label}: from().to()`));
         const dur = options.dur === undefined ? undefined : frame(t, options.dur);
-        const rest = valueAt(track, at, ctx);
+        // with no target the layer ends where it rests, and on a keyed track that is where the segment ends (L-41): a key at `at` may be
+        // the start of an imported entrance, and landing there would throw the entrance's own landing away
+        const here = valueAt(track, at, ctx);
+        const end = segmentEnd(at, dur, options.ease, ctx);
+        const rest = target === undefined ? valueAt(track, end, ctx) : here;
+        if (JSON.stringify(rest) !== JSON.stringify(here)) {
+          state.report.push(motionItem('info', 'MOTION_TARGET_KEYED', `${t.label}: from().to() names no target and this track moves, so the segment ends on what the track holds at frame ${end}, ${show(rest)}, not on the ${show(here)} of frame ${at}`, `${t.layer.id}${t.pointer}`, { at, end }));
+        }
         const start = opts?.relative === true ? add(t, rest, v) : t.coerce(v);
-        const end = target === undefined ? rest : t.coerce(target.v);
-        if (isSpring(options.ease)) springFrom(t, track, ctx, start, end, at, dur, options.ease);
-        else commit(t, insertSegment(track, start, end, at, needDur(t, dur, 'from().to()'), options.ease, ctx));
+        const goal = target === undefined ? rest : t.coerce(target.v);
+        if (isSpring(options.ease)) springFrom(t, track, ctx, start, goal, at, dur, options.ease);
+        else commit(t, insertSegment(track, start, goal, at, needDur(t, dur, 'from().to()'), options.ease, ctx));
         spaced(t, ctx);
       };
       return { to } as FromChain<T>;
@@ -312,6 +331,7 @@ export function settableHandle<T>(state: MotionState, get: () => Target<T>): Tex
       }
       t.touched?.();
       t.write(('keys' in track ? { k: value } : { ...track, k: value }) as Animated<T>);
+      noteShared(state, t);
     },
     abs: () => handle,
   };

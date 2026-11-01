@@ -1041,7 +1041,9 @@ async function runWindows(script: string, opts: RunOptions, deps: LaunchDeps, lo
   const t0 = deps.now();
   let child: ChildLike;
   try {
-    child = deps.spawn(exe, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    // detached, as osascript is on a Mac: Node's children sit in a job that Windows closes with Node, so an attached AfterFX.exe died with
+    // the command that reported its timeout, which is the kill rule 3 forbids (windows-latest on CI, with a real child)
+    child = deps.spawn(exe, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: true });
   } catch (e) {
     throw new LaunchError('LAUNCH_FAILED', `cannot start ${exe}: ${(e as Error).message}`, { exe });
   }

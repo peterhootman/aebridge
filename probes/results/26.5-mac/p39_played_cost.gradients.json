@@ -1,0 +1,2462 @@
+[
+ {
+  "layer": "Gradient Start linear",
+  "indexInLayer": 0,
+  "offset": 7526996,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Start hold",
+  "indexInLayer": 0,
+  "offset": 7541682,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Start cubic inOutCubic",
+  "indexInLayer": 0,
+  "offset": 7556380,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Start back outBack",
+  "indexInLayer": 0,
+  "offset": 7574090,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Start outBounce",
+  "indexInLayer": 0,
+  "offset": 7591796,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Start custom",
+  "indexInLayer": 0,
+  "offset": 7606484,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Start ae",
+  "indexInLayer": 0,
+  "offset": 7621168,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Start aeEasyEase",
+  "indexInLayer": 0,
+  "offset": 7635860,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Start spring ease",
+  "indexInLayer": 0,
+  "offset": 7653700,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Start .spring",
+  "indexInLayer": 0,
+  "offset": 7671432,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient End linear",
+  "indexInLayer": 0,
+  "offset": 7686118,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient End hold",
+  "indexInLayer": 0,
+  "offset": 7700802,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient End cubic inOutCubic",
+  "indexInLayer": 0,
+  "offset": 7715498,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient End back outBack",
+  "indexInLayer": 0,
+  "offset": 7733206,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient End outBounce",
+  "indexInLayer": 0,
+  "offset": 7750910,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient End custom",
+  "indexInLayer": 0,
+  "offset": 7765596,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient End ae",
+  "indexInLayer": 0,
+  "offset": 7780278,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient End aeEasyEase",
+  "indexInLayer": 0,
+  "offset": 7794968,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient End spring ease",
+  "indexInLayer": 0,
+  "offset": 7812806,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient End .spring",
+  "indexInLayer": 0,
+  "offset": 7830536,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Opacity linear",
+  "indexInLayer": 0,
+  "offset": 7844712,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Opacity hold",
+  "indexInLayer": 0,
+  "offset": 7859320,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Opacity cubic inOutCubic",
+  "indexInLayer": 0,
+  "offset": 7873940,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Opacity back outBack",
+  "indexInLayer": 0,
+  "offset": 7888556,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Opacity outBounce",
+  "indexInLayer": 0,
+  "offset": 7903168,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Opacity custom",
+  "indexInLayer": 0,
+  "offset": 7919170,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Opacity ae",
+  "indexInLayer": 0,
+  "offset": 7933776,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Opacity aeEasyEase",
+  "indexInLayer": 0,
+  "offset": 7948390,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Opacity spring ease",
+  "indexInLayer": 0,
+  "offset": 7963136,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Opacity .spring",
+  "indexInLayer": 0,
+  "offset": 7979270,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Start linear",
+  "indexInLayer": 0,
+  "offset": 7995744,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Start hold",
+  "indexInLayer": 0,
+  "offset": 8011170,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Start cubic inOutCubic",
+  "indexInLayer": 0,
+  "offset": 8026608,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Start back outBack",
+  "indexInLayer": 0,
+  "offset": 8045058,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Start outBounce",
+  "indexInLayer": 0,
+  "offset": 8063506,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Start custom",
+  "indexInLayer": 0,
+  "offset": 8078934,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Start ae",
+  "indexInLayer": 0,
+  "offset": 8094358,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Start aeEasyEase",
+  "indexInLayer": 0,
+  "offset": 8109790,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Start spring ease",
+  "indexInLayer": 0,
+  "offset": 8128372,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Start .spring",
+  "indexInLayer": 0,
+  "offset": 8146846,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke End linear",
+  "indexInLayer": 0,
+  "offset": 8162272,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke End hold",
+  "indexInLayer": 0,
+  "offset": 8177696,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke End cubic inOutCubic",
+  "indexInLayer": 0,
+  "offset": 8193132,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke End back outBack",
+  "indexInLayer": 0,
+  "offset": 8211580,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke End outBounce",
+  "indexInLayer": 0,
+  "offset": 8230026,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke End custom",
+  "indexInLayer": 0,
+  "offset": 8245452,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke End ae",
+  "indexInLayer": 0,
+  "offset": 8260874,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke End aeEasyEase",
+  "indexInLayer": 0,
+  "offset": 8276304,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke End spring ease",
+  "indexInLayer": 0,
+  "offset": 8294884,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke End .spring",
+  "indexInLayer": 0,
+  "offset": 8313356,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Opacity linear",
+  "indexInLayer": 0,
+  "offset": 8328272,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Opacity hold",
+  "indexInLayer": 0,
+  "offset": 8343620,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Opacity cubic inOutCubic",
+  "indexInLayer": 0,
+  "offset": 8358980,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Opacity back outBack",
+  "indexInLayer": 0,
+  "offset": 8374336,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Opacity outBounce",
+  "indexInLayer": 0,
+  "offset": 8389690,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Opacity custom",
+  "indexInLayer": 0,
+  "offset": 8406432,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Opacity ae",
+  "indexInLayer": 0,
+  "offset": 8421778,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Opacity aeEasyEase",
+  "indexInLayer": 0,
+  "offset": 8437132,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Opacity spring ease",
+  "indexInLayer": 0,
+  "offset": 8452620,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ },
+ {
+  "layer": "Gradient Stroke Opacity .spring",
+  "indexInLayer": 0,
+  "offset": 8469496,
+  "keyed": false,
+  "keyCount": 0,
+  "stops": {
+   "color": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "rgb": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "rgb": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "alpha": [
+    {
+     "pos": 0,
+     "mid": 0.5,
+     "a": 1
+    },
+    {
+     "pos": 1,
+     "mid": 0.5,
+     "a": 1
+    }
+   ]
+  }
+ }
+]

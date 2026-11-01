@@ -989,3 +989,467 @@ Where After Effects was left: `aeb ae run <scratchpad>/aestate/state.jsx` exit 0
 | 8, reveal | every command exit 0; 93 comparisons; 6 of 6 frames, read |
 | 9, the gate can fail | 8,637 of 8,856 one-ulp moves caught on the matrix, 219 by rule, 0 unexplained; 80 of 80 and 32 of 32; 63 of 64 on the tile bundle, the other the written number; L-38 fault 4 of 4; 47,420 of 47,420 past tolerance |
 | 11, last build and check | exit 0, 1914 tests, 1913 pass, 0 fail, 1 skipped; same fingerprint |
+
+## Played gate
+
+Stage played-gate, 2026-11-01, base 1535e4a with uncommitted changes, every launch through `node bin/aeb.js`, one at a time, each after `wait_ae_free.sh` and the state check, on projects of this stage. `Allow Scripts to Write Files` stayed off. Rulings L-39 and L-40. The reason for the stage: the last run found L-38 by luck, because the gate compared stored numbers with numbers from the same build.
+
+State check before the first launch, 08:21: `aeb ae run <scratchpad>/aestate/state.jsx` exit 0, no file written: an untitled project with no comp.
+
+### Cost, first
+
+`aeb probe run p39_played_cost` on `handoff/ease-matrix-40`: 798 layers, 932 keyed tracks read, 7,357 non-HOLD segments, 22,071 `valueAtTime` calls, 149 ms in all against 62 ms of `keyValue`, whole probe 8 s. So the time is not the problem and three points stay on every segment. Inside a frame, at steps of 1/600 s, the reading jumps every 5th step: time is quantized to about 1/30720 s, and a quarter of a frame is a whole number of ticks at 24, 25, 29.97, 30 and 60.
+
+### The bundles, six steps each
+
+| Bundle | Document | `aeb motion verify` |
+|---|---|---|
+| `handoff/ease-matrix-50` | the matrix | exit 0: 820 tracks, 8,237 keys, 132,914 comparisons (12,556 bit, 1,572 handle, 49,303 readback, 39,181 exact, 30,302 played), 164 skipped; played 7,356 of 7,356 segments, 22,068 readings, 0 not judged |
+| `handoff/motion-example-50` | section 7 example | exit 0: 19 tracks, 171 keys, 3,581 comparisons, 624 played, 1 skipped; 151 of 151 segments, 453 readings, 0 not judged |
+| `handoff/ui-card-50` | UI Card with `test/motion/ui-card-entrance.js` | exit 0: 39 tracks, 202 keys, 4,005 comparisons, 666 played, 10 skipped; 157 of 157, 471 readings, 0 not judged |
+| `handoff/reveal-50` | `test/motion/text-reveal.js` | exit 0: 3 tracks, 6 keys, 108 comparisons, 15 played; 3 of 3, 9 readings |
+| `handoff/played-tile-50` | `work/lc/tile-curve` | exit 0: 6 tracks, 12 keys, 252 comparisons, 30 played; 6 of 6, 18 readings |
+| `handoff/played-rate24-01` | 293 layers of the matrix through `comp.fps(24)` | exit 0: 299 tracks, 2,359 keys, 38,571 comparisons; 2,057 of 2,057, 6,171 readings |
+| `handoff/played-rate25-01` | the same at 25 | exit 0: 299 tracks, 2,435 keys, 39,787 comparisons; 2,133 of 2,133, 6,399 readings |
+| `handoff/played-rate2997-01` | the same at 29.97 | exit 0: 299 tracks, 2,814 keys, 45,845 comparisons; 2,512 of 2,512, 7,536 readings |
+| `handoff/played-rate60-01` | the same at 60 | exit 0: 299 tracks, 2,814 keys, 45,845 comparisons; 2,512 of 2,512, 7,536 readings |
+| `handoff/played-stretch-02` | 216 layers: 11 properties at stretch 200, 50, offset 12, stretch 133 with offset 7 | exit 0: 216 tracks, 432 keys, 8,496 comparisons; 216 of 216, 648 readings |
+| `handoff/played-extra-01` | 24 layers: paths to 10,000 px, 3 and 20 turns, Back past the range on Opacity, Trim, selectors, Rect Size, Stroke, Dash, Tile, Blur, Fill and Shadow Opacity, a remap past both ends, Scale to 2000 and through 0, a path at 1,000 to 1,500 | exit 0: 24 tracks, 48 keys, 937 comparisons; 24 of 24, 72 readings |
+
+All exit codes above are of the last tree, on the exports already on disk: the exporter did not change after `handoff/ease-matrix-50`, so `aeb motion verify` was run again rather than the export. 11 exports, 51,381 readings, 0 failures, 0 segments not judged. Every `aeb ae run` in these runs exit 0, no `stopped-*.txt`, no modal. `handoff/ease-matrix-50`'s run read 120 `COMMAND_UNVERIFIED`, Deselect All 2004 not clearing the selection and the deselect loop used, where `-40` read none. Nothing of this stage touches it and no key differs; AE was behind other windows. Left for whoever reads the next run's warnings.
+
+The export of the matrix: 6,152,957 characters against 5,298,591, 12 parts of 13.8 to 14.1 MB, first part 08:32:47, last 08:39:17, `read 2.5 s, serialize 5.3 s`.
+
+### What the rows said
+
+Every kind was read, `src/motion/played.ts` taking each from the IR alone. Scalars, vectors and colours agree with the IR's cubic to 7e-14 of the delta on the frame grid, on all five rates. So percent properties, Rect Size, Stroke Width, Dash, Trim, selector values, a Rotation of 20 turns, time remap at every rate, effects with a scale table, Angle, Slider-type params and COLOR through the project play what the script asked, and no row of the matrix was a defect. What the tier found:
+
+- **Defect, L-40.** `handoff/played-stretch-01`, the old build: 74 failures on the 72 layers, stretch 200 and 50. LINEAR `speedOut` 40 reads 80. Literal Opacity 34.44, 43.08, 59.93 reads 33.12, 41.25, 59.35. Root cause: AE keeps a speed per second of layer time, and the build writes the IR's per composition second. Fix: `trackSpeedUnit`, `toBuildDoc`. Test: `test/motion/stretch-speed.test.ts`, including the old build failing the played tier in the fake. Reading after the fix: `handoff/played-stretch-02`, 0 failures.
+- **Open in L-38, closed.** `aeb probe run p40_control_params`: a 3D Point on an effect reads chord over speed 300.00 on a shape and a text layer in a 500x300 comp, 1.00 on a solid and a precomp, and a BEZIER speed written as px draws 41.807 px off on shape and text, 0.001 on the others. `pointSpeedUnit` now takes any spatial param. Slider and Angle: 78.0000 of 78 on all four. Color: 216.3747, 255 x the norm, on all four.
+- **AE's behaviour, not a defect, the model corrected.** A curve past a range plays at the edge, a flat dimension plays flat, a SHAPE side past its end is shortened, a roving run is one ease, a path plays in steps of 2^-16. All in L-39, all in the fake now. The fake had three of these wrong, and they passed before because nothing compared.
+
+### It can fail on After Effects
+
+`work/played/l38off.sh`: a copy of the tree in the scratchpad with `pointSpeedUnit` returning 1, everything built from the copy, `work/played/tile-eased.ts` (the tile document with Fab eased, because that LINEAR cell is the row that gave L-38 away by luck). `handoff/l38off-01` in the copy, build, run, ingest, export all exit 0. `aeb motion verify`: **exit 1**, 256 comparisons: bit 80, handle 20, readback 32, exact 94, **0 failures in those 226**, and 4 failing rows at `played`: Hero and Label, shape and text, `played[0.25]` and `played[0.5]`, x 141.281 expected, 144.210 read. As a distance 4.575 px at a quarter, 0.439 at a half, 0.016 at three quarters, against a slack of 0.0278 px; Plate, Spinner and Fab within 0.001. That is the old gate passing a wrong curve and the new tier failing it on real AE.
+
+A one-frame shift of the IR against the real readings (`work/played/shift.ts`): `handoff/ease-matrix-50` 819 of 819 moving tracks, 30,211 of 30,302 rows; example 19 of 19; UI Card 37 of 37; reveal 3 of 3; tile 6 of 6; 29.97 299 of 299.
+
+### Not run, not known
+
+`handoff/ease-matrix-50` was not exported again on the last tree, because the exporter did not change, and `aeb build ae` on the last tree gives the same bundle: 13 of 13 data chunks and `expected.export.json` identical with the build id masked, the example 2 of 2. `aeb verify --against ae` frames were not run, for that reason: none of these documents holds a stretched layer. A negative stretch and footage under a Point param have no reading. The matrix itself holds no stretched layer (`phase2-requests-live.md`).
+
+### Build and check
+
+`npm run build` twice, `dist/aeb.cjs` and `runtime/dist/aeb-export.jsx` byte-identical by sha-1. `npm run check`: exit 0, 1931 tests, 1930 pass, 0 fail, 0 cancelled, 1 skipped; es3-gate 38 files, 0 problems; lint 0 errors, 2 warnings. Three fake goldens moved: the export's folder count, since the export grew, and `timing-26.5.calls.json`'s `KeyframeEase` 150 to 225 on a layer at stretch 150, which is L-40 itself. `src/ae/launch.ts` holds another stage's change, not this one's.
+
+
+## Final run
+
+The fourth round's last stage, 2026-11-01, from the repo, every launch through `node bin/aeb.js`, one at a time. Written step by step, so a line here was true when it was written. Base: 1535e4a with uncommitted changes.
+
+State check before the first launch, 11:12: `aeb ae run <scratchpad>/aestate/state.jsx` exit 0 after 352 ms, wrote `state_dirty-false_items-9_file-l38off.aep.png`: saved, not dirty, this round's scratch document. No `launch.lock`, no osascript running. Load 4.7.
+
+### Final step 1, the cases the repairs left
+
+Each case its own bundle, a script in `work/final/`, every launch alone.
+
+**Short segments off the frame grid (L-47).** `handoff/final-offgrid-01`, built from `test/motion/build-off-grid-case.ts`: 20 solids, 1-frame and 3-frame segments on stretches 133, 150, 75 and 730. Every command exit 0; `aeb motion verify` exit 0, 21 tracks, 302 keys, 5,586 comparisons (1,104 bit, 480 handle, 1,252 readback, 1,605 exact, 1,145 played), 8 skipped, played 281 of 281 segments, 843 readings, 0 not judged. The counts are the fake's, and the fake's rule holds on the first live reading of a short segment. Read with `work/final/offgrid-read.ts`: 505 distinct reading times, against the three of `played-stretch-02`, and the worst implied time of a reading, value off the curve over the curve's slope, is 2.5e-5 s at stretch 133, 1.6e-5 at 150, 1.2e-5 at 75, 3.3e-5 at 730, all under the 1e-4 s a reading gets, so that number stays and the offset does not grow past it with stretch. Worst key time against the IR: 3.55e-5 s at 133, 3.26e-5 at 150, 8.1e-6 at 75, **1.233e-4 s at 730**, where the fake reads 1.107e-4 and L-47's rule allows 3.04e-4. So a stretch of 730 does pass the old 1e-4 on AE, as L-47 forecast from the fake, and the rule is the one that held it.
+
+**A keyed track with an expression, a defect, L-49.** `handoff/final-expr-01`, Scale keyed under `wiggle(2, 10)`, `--allow-expressions`: every command exit 0 until `aeb motion verify`, exit 1, 3 failures of 114, `played[0.25]` 103.54 expected and 99.42 read, 125.00 and 121.71, 146.46 and 145.61: the exporter's `false` is the value after the expression, as the review read, and a right build failed. `aeb-export.jsx` now reads `valueAtTime(t, true)`; `handoff/final-expr-02`, same document: exit 0, 114 comparisons, 15 played, 9 readings, and the export keeps the expression. L-49, `test/motion/played-expression.test.ts`.
+
+**The other cases.** Each bundle `handoff/final-<name>-01`, every line below `aeb build ae`, `aeb ae run`, `aeb evidence ingest --preview none`, `aeb ae run <bundle>/aeb-export.jsx`, `aeb motion verify`, each exit 0 unless it says, then `aeb render` and `aeb verify --against ae` on the default backend, skottie-native. The script is `work/final/case.sh`. In all of them 0 layers failed, 0 substituted fonts, the only run warning `FONT_SYNC_FROZEN` where a text is present.
+
+| Case | Bundle | `aeb motion verify` | `aeb verify --against ae` | What it settles |
+|---|---|---|---|---|
+| `aeb import svg` with a key | `final-sv-01` | exit 0, 2 tracks, 4 keys, 84 comparisons, 6 readings | exit 0, 4 of 4 | AE keeps the comment `aeb:svg:...` and the exporter reads it back: 3 of 3 layers carry it in `run.decoded.json` |
+| `aeb import lottie`, Position keyed | `final-lot-01` | exit 0, 1 track, 2 keys, 50 comparisons, 3 readings | exit 0, 4 of 4 | Same for `aeb:lt:...` |
+| A pill's size keyed beside a plain rect, L-42 | `final-sq-01` | exit 0, 7 tracks, 36 keys, 757 comparisons, 87 readings | exit 0, 6 of 6, window 0 to 9 of 28 | The path keys draw around the middle on AE as in the preview. Frames 12 and 30 read beside the preview, each pill centred on its rest, both growing out over the card alike |
+| A font added by a script, L-45 | `final-word-01` | exit 0, 1 track, 2 keys, 34 comparisons, 3 readings | exit 0, 4 of 4, text 1 of 1 on the three frames with ink | `comp.add.text` with no font on a scene with none: Inter Regular, baseline where an imported one lands, `substitutedFonts` 0, frame 30 read beside the preview |
+| A `from().to()` over imported keys, L-41 | `final-retime-01` | exit 0, 4 tracks, 38 keys, 812 comparisons, 102 readings | **exit 1, 5 of 6**: frame 6 fails | Below |
+| A rebase on an arriving plate, L-43 | `final-tr2-01` | exit 0, 8 tracks, 39 keys, 838 comparisons, 93 readings | **exit 1, 7 of 8**: frame 80 fails | Below |
+| A comp height AE rounds | `final-frac-01` | exit 0, 4 tracks, 8 keys, 162 comparisons, 12 readings | not run, the preview's Motion Tile is not the question | A Tile Center on a shape in a nested comp of height 40.5: AE's unit is 41 as section 21 item 106 says, readings within 3.6e-5 px of the curve |
+
+The two failures are one leaf, `» Motion Card bg`, and both are families the closing run recorded and left open, with no ruling, so nothing moved. Frame 6 of `final-retime-01`: centroid -0.1, 0.885 px, edges 0, the plate at 33 percent of the imported fade: a faint white plate fading on a near-white page, as `lc-fade-ctl-01` read 1.47 and 4.166 px. Frame 80 of `final-tr2-01`: centroid -0.634, -0.25 px, one edge at 1, the plate mid-move and scaled under the rig: a collapsed-off precomp on a fractional position, 0.525 to 0.751 px in the closing run. Both frames read with the Read tool beside the preview (`work/final/sbs/retime.png`, `tr2.png`): plate, badge, caption and titles in the same place at the same size in both, frame 18 and frame 100 too, so the pictures the fake and the preview show are AE's, and L-41 and L-43 stand. The text reads heavier in AE, the known rasterizer difference. These two bundles are not part of the exit, and no gate was touched.
+
+Left, because it needs a person: `aeb ae run` the moment AE is launched by hand. Nothing here starts AE.
+
+### Final step 2, build and check
+
+`work/final/step2.sh`, 11:20 to 11:21, load 8. `npm run build`: exit 0. `npm run check`: exit 0, tests 2008, pass 2007, fail 0, cancelled 0, skipped 1, 44 s; lint 0 errors, 2 warnings; `docs/commands.md` matches. `npm run build` twice: exit 0 both, 33 output files byte-identical by sha-256. Code fingerprint **`d5350371d6b78c24`**. Two check failures came first and were this stage's own: the comment in `types.ts` shifted `run.schema.json`'s offsets, regenerated, and the fake's first L-49 model moved a static property read through an expression, which p06 pins, so it now moves a keyed track only.
+
+### Final step 3, section 7 example, the six steps
+
+Bundle `handoff/motion-example-60`, build 01M6C90ETPGDVRYCM9FK37V32G, 11:23, load 8. `work/final/step3.sh 60`, the contract's six lines as written.
+
+| Command | Exit | Reading |
+|---|---:|---|
+| `aeb motion run test/motion/example.ts --scene test/fixtures/ir/motion-example.aeir.json -o work/motion-example.aeir.json` | 0 | 5 warn, 22 info. Warns: PARENT_REBASE_ANIMATED on Items 1 to 4, ISOLATE_INTERLEAVED on Card |
+| `aeb build ae work/motion-example.aeir.json -o handoff/motion-example-60` | 0 | 4 info |
+| `aeb ae run handoff/motion-example-60` | 0 | 1432 ms, script 970 ms |
+| `aeb evidence ingest handoff/motion-example-60 --preview none` | 0 | 1 warn (EVIDENCE_COMPARE_SKIPPED), 2 info |
+| `aeb ae run handoff/motion-example-60/aeb-export.jsx` | 0 | **Export 1967 ms: 148 until AE reached the script, 1819 running it.** `export: read 0.1 s, serialize 0.2 s, slowest layer Item 4 45 ms`. 1 part, 972,254 bytes |
+| `aeb motion verify handoff/motion-example-60` | 0 | `ease round trip: pass (19 track(s), 171 key(s), 3581 comparisons (190 bit, 16 handle, 1976 readback, 775 exact, 624 played), 1 skipped; played 151 of 151 segment(s), 453 reading(s), 0 segment(s) not judged)` |
+
+`EVIDENCE/run.decoded.json`: AE 26.5x89, build 89, ExtendScript 4.5.6, macOS 26.5.1. 23 layers, 23 built, 0 failed, 0 skipped, 3 text, 0 substituted fonts, 0 presets. `layers[*].failed` absent on all 23. `warnings` holds one row, FONT_SYNC_FROZEN. TEXT_ANIMATOR_FAILED 0, EASE_SPEED_READBACK 0, KEY_READBACK 0, so none to explain. No `stopped-*.txt`.
+
+`ease-check.json`: tracks 19, keys 171, compared 3,581, bit 190, handle 16, readback 1,976, exact 775, played 624, failures 0, uncompared 0, pass true. Played: 151 of 151 segments, 453 readings, 0 skipped, 0 unread. The 1 skip: `/transform/rotation` key 0, field handle, "no handles: an authored ae key, the bit tier covers it", `hero.rotation` with `ease.ae`.
+
+### Final step 4, frames from a live build
+
+`work/final/step4.sh`: `aeb build ae work/motion-example.aeir.json -o handoff/motion-example-61 --frames 0,6,12,15,18,24,30,36,42,45,48,54,59`: exit 0, both data chunks and `expected.export.json` identical to `-60` once the build id is masked. `aeb ae run handoff/motion-example-61`: exit 0. `aeb evidence ingest handoff/motion-example-61 --preview none`: exit 0, 13 frames. `aeb render work/motion-example.aeir.json -o work/final/me-preview --frames <list>`: exit 0. `aeb verify work/motion-example.aeir.json --against ae handoff/motion-example-61/EVIDENCE -o work/final/me-verify`: **exit 0, 13 of 13 frames**, skottie-native, the default, status degraded, 1 loss, the Spinner's collapse.
+
+| Frame | Verdict | Window | Failing layers | Leaves | Text pass | Largest leaf centroid px | Dot centroid; edges | Largest text shift px |
+|---:|---|---|---:|---:|---|---|---|---|
+| 0 | pass | 0 of 28 | 0 | 14 of 14 | 1 of 3 | fig:12:11 0.609, 0.123 | 0.001, -0.043; 0 0 0 0 | fig:12:12 0.1, -0.05 |
+| 6 | pass | 0 of 28 | 0 | 14 of 14 | 3 of 3 | fig:12:11 1.74, 0.358 | 0, -0.027; 0 0 0 0 | fig:12:31 0.1, -0.2 |
+| 12 | pass | 0 of 28 | 0 | 14 of 14 | 3 of 3 | fig:12:11 2.796, 0.524 | -0.08, -0.043; -2 0 0 0 | fig:12:31 0.1, -0.15 |
+| 15 | pass | 0 of 28 | 0 | 14 of 14 | 3 of 3 | fig:12:11 2.698, 0.503 | -0.009, 0.023; 0 0 0 0 | fig:12:32 0.1, 0.1 |
+| 18 | pass | 1 of 28 | 0 | 14 of 14 | 3 of 3 | fig:12:11 2.777, 0.516 | 0.008, 0.072; 0 0 0 0 | fig:12:32 0.1, 0.1 |
+| 24 | pass | 0 of 28 | 0 | 14 of 14 | 3 of 3 | fig:12:11 1.646, -0.108 | 0.019, -0.078; 0 -1 0 0 | fig:12:32 0.1, 0.15 |
+| 30 | pass | 0 of 28 | 0 | 14 of 14 | 2 of 3 | fig:12:20 -0.106, -0.051 | 0.002, 0; 0 0 0 0 | fig:12:32 0.1, 0.15 |
+| 36 | pass | 0 of 28 | 0 | 14 of 14 | 2 of 3 | fig:12:20 -0.106, -0.051 | -0.026, -0.081; 0 -1 0 0 | fig:12:32 0.1, 0.15 |
+| 42 | pass | 0 of 28 | 0 | 14 of 14 | 2 of 3 | fig:12:20 -0.106, -0.051 | -0.013, 0.073; 0 0 0 0 | fig:12:32 0.1, 0.15 |
+| 45 | pass | 0 of 28 | 0 | 14 of 14 | 2 of 3 | fig:12:20 -0.106, -0.051 | 0.006, 0.024; 0 0 0 0 | fig:12:32 0.1, 0.15 |
+| 48 | pass | 0 of 28 | 0 | 14 of 14 | 2 of 3 | fig:12:20 -0.106, -0.051 | 0.07, -0.037; 0 0 2 0 | fig:12:32 0.1, 0.15 |
+| 54 | pass | 0 of 28 | 0 | 14 of 14 | 2 of 3 | fig:12:20 -0.106, -0.051 | -0.001, -0.076; 0 0 0 0 | fig:12:32 0.1, 0.15 |
+| 59 | pass | 0 of 28 | 0 | 14 of 14 | 2 of 3 | fig:12:20 -0.106, -0.051 | -0.008, -0.077; 0 0 0 0 | fig:12:32 0.1, 0.15 |
+
+`fig:12:11` is Header bar, read again masked under L-11. Text at "2 of 3" and "1 of 3" is a text with no ink in either image. The dot's edges of 2 on frames 12 and 48 are the ring's rim, read again under L-26. Every number equals the closing run's table on this document.
+
+Opened with the Read tool, AE left of the preview (`work/final/sbs/me-a.png` frames 6, 12, 18, 30; `me-b.png` frames 42, 48, 54, 59; `me-spin.png` frames 12, 30, 48 at 6x, AE the left three):
+
+- **Frame 6:** Menu mid-morph, Hero tilted, Card sliding in, text tracked wide, Items at their different scales from the stagger. Same in both.
+- **Frame 12:** Menu is the cross, Dim at 60 percent, Items 2 and 3 past 100, Item 4 still small, the `0` of `$12.00` past the card's right edge. Same in both.
+- **Frame 18:** Card landed, Items 3 and 4 overshooting, Fab on its way up. Same in both.
+- **Frame 30:** Header gone, Hero level, tracking settled, Fab at the top of its arc, the dot at the bottom. Same in both.
+- **Spinner, frames 12, 30, 48 at 6x:** the dot upper right, at the bottom on frame 30, upper left on 48, on the same pixels in both: `inOutSine` on the remap, with Collapse Transformations on.
+- **Frames 42, 48, 54, 59, after the items land:** all four Items level, Card bg at its second colour, text at tracking 0, Fab half faded on 42 and gone after, Hero square, the dot just short of a full turn. `$12.00` reads heavier in AE, the known rasterizer difference.
+
+No frame shows anything the two disagree on but text weight.
+
+### Final step 5, the ease matrix
+
+Bundle `handoff/ease-matrix-60`, build 01M6C92SRJEV1F0HWN7J1WHT20, 11:24 to 11:28, load 3 to 7, in the background, `work/final/step5.sh 60`.
+
+| Command | Exit | Reading |
+|---|---:|---|
+| `aeb build ae test/fixtures/ir/ease-matrix.aeir.json -o handoff/ease-matrix-60` | 0 | |
+| `aeb ae run handoff/ease-matrix-60` | 0 | 74,695 ms, script 72,370 ms |
+| `aeb evidence ingest handoff/ease-matrix-60 --preview none` | 0 | |
+| `aeb ae run handoff/ease-matrix-60/aeb-export.jsx` | 0 | **Export 190,501 ms: 101 until AE reached the script, 190,400 running it.** `export: read 2.6 s, serialize 4.8 s, slowest layer SHAPE Path back inBack 281 ms`. 12 parts, 13.8 to 14.1 MB each, under the 20 MB limit |
+| `aeb motion verify handoff/ease-matrix-60` | 0 | `ease round trip: pass (820 track(s), 8237 key(s), 132914 comparisons (12556 bit, 1572 handle, 49303 readback, 39181 exact, 30302 played), 164 skipped; played 7356 of 7356 segment(s), 22068 reading(s), 0 segment(s) not judged)` |
+
+`run.decoded.json`: 798 layers, 798 built, 0 failed, 0 skipped, 164 text, 0 substituted fonts, 60 presets, 0 preset failures. Warnings: FONT_SYNC_FROZEN, and one COMMAND_UNVERIFIED, Deselect All 2004 not clearing the selection with the deselect loop used, the row `ease-matrix-50` also read. TEXT_ANIMATOR_FAILED 0, EASE_SPEED_READBACK 0, KEY_READBACK 0. No `stopped-*.txt`.
+
+`ease-check.json`: failures 0, uncompared 0, pass true. Skipped 164: 132 handle on an authored `ae` key, 26 handle on a zero-delta dimension, 2 TEXT_DOCUMENT eases, 1 `t`, 1 eases and 2 handle on the roving key. Every one a reason contract section 4 lists. Played: 7,356 of 7,356 segments, 22,068 readings, 0 skipped, 0 unread. The export ran 190.5 s against 387 to 598 s on the same bundle shape: the load here is 3 to 7, where those read 10 to 345, and the readings are in it. Why it moves so much is still not established.
+
+Every row on its own, the played tier first: `work/final/rows.ts`, one `checkEases` per row, 209 groups in `work/final/o/rows-60.txt`, folded here into the matrix's rows with the Elastic, Bounce and `.spring` cells under their row. **No row fails on any tier.** The last column is the worst reading off the IR's curve over the segment's delta, before any slack. Scalars and colours sit at 1e-8 or below. The 4.4e-2 on spatial rows is L-39's reading, a settling spring's 0.1 px segment, and 1.15e-2 on SHAPE a step of 2^-16 on a small delta.
+
+| Row | Cells | Tracks | Keys | Compared | bit | handle | readback | exact | played | Readings | Failures | Worst reading off, of the delta |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1D Rotation | 37 | 37 | 305 | 4402 | 216 | 100 | 1614 | 1366 | 1106 | 801 | 0 | 1.83e-11 |
+| 1D Opacity | 37 | 37 | 305 | 4402 | 216 | 100 | 1614 | 1366 | 1106 | 801 | 0 | 2.89e-11 |
+| 2D Rect Size | 20 | 20 | 155 | 2900 | 224 | 96 | 1326 | 697 | 557 | 402 | 0 | 3.38e-11 |
+| Spatial Position | 20 | 23 | 161 | 3526 | 1030 | 60 | 830 | 1034 | 572 | 411 | 0 | 4.38e-2 |
+| Spatial Anchor | 20 | 20 | 242 | 5362 | 1540 | 36 | 1364 | 1517 | 905 | 663 | 0 | 4.38e-2 |
+| Spatial Group Position | 20 | 20 | 242 | 4878 | 1056 | 36 | 1364 | 1517 | 905 | 663 | 0 | 4.38e-2 |
+| Separated Position | 20 | 40 | 310 | 4464 | 224 | 96 | 1636 | 1394 | 1114 | 804 | 0 | 1.75e-11 |
+| Scale | 20 | 20 | 155 | 3520 | 336 | 96 | 1834 | 697 | 557 | 402 | 0 | 2.90e-11 |
+| COLOR Fill | 20 | 20 | 242 | 3426 | 88 | 36 | 1364 | 1033 | 905 | 663 | 0 | 6.82e-9 |
+| SHAPE Path | 19 | 19 | 212 | 3008 | 88 | 36 | 1184 | 912 | 788 | 576 | 0 | 1.15e-2 |
+| Time Remap | 20 | 20 | 155 | 2232 | 112 | 48 | 818 | 697 | 557 | 402 | 0 | 3.93e-8 |
+| Effect Shadow Opacity | 20 | 20 | 155 | 2232 | 112 | 48 | 818 | 697 | 557 | 402 | 0 | 1.06e-10 |
+| Animator Tracking | 20 | 20 | 155 | 2372 | 112 | 48 | 958 | 697 | 557 | 402 | 0 | 5.62e-12 |
+| Animator Position | 20 | 20 | 242 | 5502 | 1540 | 36 | 1504 | 1517 | 905 | 663 | 0 | 4.38e-2 |
+| Animator Scale | 20 | 20 | 155 | 3660 | 336 | 96 | 1974 | 697 | 557 | 402 | 0 | 3.83e-10 |
+| Animator Fill | 20 | 20 | 242 | 3566 | 88 | 36 | 1504 | 1033 | 905 | 663 | 0 | 6.82e-9 |
+| Selector Start | 20 | 20 | 155 | 2372 | 112 | 48 | 958 | 697 | 557 | 402 | 0 | 2.89e-11 |
+| Selector End | 20 | 20 | 155 | 2372 | 112 | 48 | 958 | 697 | 557 | 402 | 0 | 2.53e-11 |
+| Selector Offset | 20 | 20 | 155 | 2372 | 112 | 48 | 958 | 697 | 557 | 402 | 0 | 6.09e-12 |
+| Stroke Width | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 1.20e-11 |
+| COLOR Stroke | 10 | 10 | 135 | 1892 | 32 | 8 | 778 | 567 | 507 | 372 | 0 | 8.52e-10 |
+| Dash Offset | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 1.70e-11 |
+| Dash 1 | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 1.79e-11 |
+| Gap 1 | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 8.12e-11 |
+| Fill Opacity | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 2.89e-11 |
+| Gradient Start | 10 | 10 | 135 | 2702 | 572 | 8 | 778 | 837 | 507 | 372 | 0 | 4.38e-2 |
+| Gradient End | 10 | 10 | 135 | 2702 | 572 | 8 | 778 | 837 | 507 | 372 | 0 | 4.38e-2 |
+| Gradient Opacity | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 2.89e-11 |
+| Gradient Stroke Start | 10 | 10 | 135 | 2702 | 572 | 8 | 778 | 837 | 507 | 372 | 0 | 4.38e-2 |
+| Gradient Stroke End | 10 | 10 | 135 | 2702 | 572 | 8 | 778 | 837 | 507 | 372 | 0 | 4.38e-2 |
+| Gradient Stroke Opacity | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 2.89e-11 |
+| Rect Roundness | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 8.12e-11 |
+| Trim Start | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 3.38e-11 |
+| Trim End | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 3.38e-11 |
+| Trim Offset | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 6.09e-12 |
+| Group Opacity | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 2.89e-11 |
+| Animator Opacity | 10 | 10 | 106 | 1564 | 40 | 12 | 666 | 455 | 391 | 285 | 0 | 2.89e-11 |
+| Animator Rotation | 10 | 10 | 106 | 1564 | 40 | 12 | 666 | 455 | 391 | 285 | 0 | 1.69e-11 |
+| Shadow Color | 10 | 10 | 135 | 1892 | 32 | 8 | 778 | 567 | 507 | 372 | 0 | 8.52e-10 |
+| Shadow Direction | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 3.89e-11 |
+| Shadow Distance | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 7.24e-11 |
+| Shadow Softness | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 7.24e-11 |
+| Blur Blurriness | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 7.24e-11 |
+| Effect Fill Color | 10 | 10 | 135 | 1892 | 32 | 8 | 778 | 567 | 507 | 372 | 0 | 8.52e-10 |
+| Effect Fill Opacity | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 3.93e-8 |
+| Tint Black | 10 | 10 | 135 | 1892 | 32 | 8 | 778 | 567 | 507 | 372 | 0 | 1.02e-9 |
+| Tint White | 10 | 10 | 135 | 1892 | 32 | 8 | 778 | 567 | 507 | 372 | 0 | 5.42e-9 |
+| Tint Amount | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 2.89e-11 |
+| Tile Center | 10 | 10 | 135 | 2710 | 580 | 8 | 778 | 837 | 507 | 372 | 0 | 4.38e-2 |
+| Tile Width | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 2.89e-11 |
+| Tile Height | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 2.89e-11 |
+| Tile Output Width | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 8.78e-11 |
+| Tile Output Height | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 8.78e-11 |
+| Raw Scalar | 10 | 10 | 106 | 1494 | 40 | 12 | 596 | 455 | 391 | 285 | 0 | 7.24e-11 |
+| Raw Point | 10 | 10 | 135 | 2710 | 580 | 8 | 778 | 837 | 507 | 372 | 0 | 4.38e-2 |
+| Raw Color | 10 | 10 | 135 | 1892 | 32 | 8 | 778 | 567 | 507 | 372 | 0 | 8.52e-10 |
+| TEXT_DOCUMENT | 1 | 1 | 2 | 11 | 0 | 0 | 4 | 7 | 0 | 0 | 0 | 0.00e+0 |
+| Roving extra | 1 | 1 | 3 | 64 | 26 | 0 | 6 | 24 | 8 | 6 | 0 | 8.52e-5 |
+| Hold both sides extra | 1 | 1 | 3 | 38 | 0 | 0 | 18 | 14 | 6 | 3 | 0 | 0.00e+0 |
+| Hold one side, BEZIER in extra | 1 | 1 | 3 | 46 | 6 | 4 | 12 | 18 | 6 | 3 | 0 | 3.77e-14 |
+| Hold one side, BEZIER out extr | 1 | 1 | 3 | 46 | 6 | 4 | 12 | 18 | 6 | 3 | 0 | 3.84e-14 |
+| LINEAR in BEZIER out extra | 1 | 1 | 3 | 48 | 8 | 4 | 10 | 17 | 9 | 6 | 0 | 3.84e-14 |
+| Asymmetric flags extra | 1 | 1 | 3 | 70 | 30 | 0 | 6 | 25 | 9 | 6 | 0 | 1.25e-5 |
+| Zero-delta dimension extra | 1 | 1 | 2 | 50 | 24 | 4 | 4 | 13 | 5 | 3 | 0 | 3.84e-14 |
+| Morph extra | 1 | 1 | 2 | 34 | 8 | 4 | 4 | 13 | 5 | 3 | 0 | 4.08e-6 |
+| Selector Percent Start extra | 1 | 1 | 2 | 41 | 8 | 4 | 11 | 13 | 5 | 3 | 0 | 3.74e-14 |
+| Selector Index Start extra | 1 | 1 | 2 | 37 | 8 | 4 | 7 | 13 | 5 | 3 | 0 | 3.84e-14 |
+| Selector Words extra | 1 | 1 | 2 | 33 | 0 | 0 | 19 | 9 | 5 | 3 | 0 | 0.00e+0 |
+| Baked spring extra | 1 | 1 | 23 | 504 | 138 | 0 | 138 | 139 | 89 | 66 | 0 | 4.38e-2 |
+| Smooth bake extra | 1 | 1 | 16 | 254 | 0 | 0 | 96 | 97 | 61 | 45 | 0 | 8.95e-6 |
+| Nested null | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0.00e+0 |
+
+### Final step 6, the reveal and UI Card
+
+`work/final/step6.sh 60`, 11:29, load about 5.
+
+| Command | Exit | Reading |
+|---|---:|---|
+| `aeb motion run test/motion/text-reveal.js --scene test/fixtures/ir/motion-example.aeir.json -o work/final/reveal.aeir.json` | 0 | |
+| `aeb build ae work/final/reveal.aeir.json -o handoff/reveal-60 --frames 0,5,10,15,20,30` | 0 | |
+| `aeb ae run handoff/reveal-60` | 0 | 1056 ms, 21 of 21 layers, 0 failed, only FONT_SYNC_FROZEN |
+| `aeb evidence ingest handoff/reveal-60 --preview none` | 0 | |
+| `aeb ae run handoff/reveal-60/aeb-export.jsx` | 0 | 1023 ms: 126 until AE reached the script, 897 running it |
+| `aeb motion verify handoff/reveal-60` | 0 | `ease round trip: pass (3 track(s), 6 key(s), 108 comparisons (16 bit, 8 handle, 34 readback, 35 exact, 15 played), 0 skipped; played 3 of 3 segment(s), 9 reading(s), 0 segment(s) not judged)` |
+| `aeb render`, `aeb verify work/final/reveal.aeir.json --against ae handoff/reveal-60/EVIDENCE -o work/final/reveal-verify` | 0, 0 | **6 of 6 frames**, degraded, 1 loss, the Spinner's collapse |
+| `aeb import figma test/fixtures/figma/mcp/ui-card --source mcp -o work/final/ui-card.aeir.json` | 0 | degraded, 1 loss, 41 info |
+| `aeb motion run test/motion/ui-card-entrance.js --scene work/final/ui-card.aeir.json -o work/final/ui-card-entrance.aeir.json` | 0 | |
+| `aeb build ae work/final/ui-card-entrance.aeir.json -o handoff/ui-card-60 --frames 0,12,14,17,20,22,26,30,40,59` | 0 | |
+| `aeb ae run handoff/ui-card-60` | 0 | 2567 ms, 65 of 65 layers, 0 failed, 14 text, 2 presets, only FONT_SYNC_FROZEN |
+| `aeb evidence ingest handoff/ui-card-60 --preview none` | 0 | |
+| `aeb ae run handoff/ui-card-60/aeb-export.jsx` | 0 | 6204 ms: 108 until AE reached the script, 6096 running it. 1 part, 2,601,060 bytes |
+| `aeb motion verify handoff/ui-card-60` | 0 | `ease round trip: pass (39 track(s), 202 key(s), 4005 comparisons (248 bit, 76 handle, 2079 readback, 936 exact, 666 played), 10 skipped; played 157 of 157 segment(s), 471 reading(s), 0 segment(s) not judged)`. Skips: 7 TEXT_DOCUMENT, 3 zero-delta dimensions |
+| `aeb render`, `aeb verify work/final/ui-card-entrance.aeir.json --against ae handoff/ui-card-60/EVIDENCE -o work/final/ui-card-verify` | 0, **1** | **9 of 10 frames on skottie-native.** Frame 12 fails, the open row of section 13 |
+| `aeb verify ... -o work/final/ui-card-verify-ck --backend canvaskit` | 0 | 10 of 10 |
+
+TEXT_ANIMATOR_FAILED, EASE_SPEED_READBACK and KEY_READBACK 0 on both. No `stopped-*.txt`.
+
+The reveal:
+
+| Frame | Verdict | Window | Failing layers | Leaves | Text pass | Largest leaf centroid px | Dot centroid; edges | Largest text shift px |
+|---:|---|---|---:|---:|---|---|---|---|
+| 0 | pass | 0 of 28 | 0 | 13 of 13 | 1 of 3 | fig:12:11 0.609, 0.123 | 0.001, -0.043; 0 0 0 0 | fig:12:12 0.1, -0.05 |
+| 5 | pass | 0 of 28 | 0 | 13 of 13 | 2 of 3 | fig:12:11 0.609, 0.123 | -0.022, 0.012; 0 0 0 1 | fig:12:31 0.15, -0.1 |
+| 10 | pass | 0 of 28 | 0 | 13 of 13 | 3 of 3 | fig:12:11 0.609, 0.123 | 0.019, -0.04; 0 -1 0 0 | fig:12:32 0.1, 0.15 |
+| 15 | pass | 0 of 28 | 0 | 13 of 13 | 3 of 3 | fig:12:11 0.609, 0.123 | 0, 0.003; 0 0 0 0 | fig:12:32 0.05, 0.15 |
+| 20 | pass | 0 of 28 | 0 | 13 of 13 | 3 of 3 | fig:12:11 0.609, 0.123 | -0.036, -0.043; 0 -1 0 0 | fig:12:32 0.1, 0.15 |
+| 30 | pass | 0 of 28 | 0 | 13 of 13 | 3 of 3 | fig:12:11 0.609, 0.123 | 0.001, -0.043; 0 0 0 0 | fig:12:32 0.1, 0.15 |
+
+UI Card, skottie-native:
+
+| Frame | Verdict | Window | Failing layers | Leaves | Text pass | Largest leaf centroid px | Largest text shift px |
+|---:|---|---|---:|---:|---|---|---|---|
+| 0 | pass | 0 of 28 | 0 | 15 of 15 | 0 of 13 | cl:692DCZH9ZC0B0SHA3XDKV7HE5Z 0, 0 |  | fig:I6:60;6:4 0, 0 |
+| 12 | FAIL | 31 of 28 | 1 | 16 of 16 | 1 of 14 | cl:3AN66RMXJJ1WSKCENTPAZ840RH -0.045, -0.073 |  | fig:6:19 0.15, -0.05 |
+| 14 | pass | 4 of 28 | 0 | 16 of 16 | 2 of 14 | fig:6:8 -0.088, 0.023 |  | fig:6:10 0.2, -0.2 |
+| 17 | pass | 4 of 28 | 0 | 16 of 16 | 2 of 14 | fig:6:8 -0.109, 0.02 |  | fig:6:10 -0.15, -0.1 |
+| 20 | pass | 4 of 28 | 0 | 16 of 16 | 4 of 14 | fig:6:7 0.069, 0.05 |  | fig:6:23 0.05, -0.15 |
+| 22 | pass | 4 of 28 | 0 | 18 of 18 | 6 of 14 | fig:6:7 0.067, 0.054 |  | fig:6:23 0.05, -0.2 |
+| 26 | pass | 4 of 28 | 0 | 20 of 20 | 8 of 14 | fig:6:32 -0.003, -0.114 |  | fig:6:26 0.15, -0.25 |
+| 30 | pass | 4 of 28 | 0 | 22 of 22 | 10 of 14 | fig:6:32 -0.04, -0.102 |  | fig:6:29 0.15, -0.25 |
+| 40 | pass | 4 of 28 | 1 | 27 of 27 | 12 of 14 | cl:692DCZH9ZC0B0SHA3XDKV7HE5Z 0.132, 0.405 |  | fig:6:10 0.2, 0.05 |
+| 59 | pass | 4 of 28 | 1 | 27 of 27 | 12 of 14 | cl:692DCZH9ZC0B0SHA3XDKV7HE5Z 0.128, 0.244 |  | fig:6:10 0.2, 0.05 |
+
+**Frame 12 of UI Card** is what it has been since `ui-card-10`: window 31 of 28, `fig:6:9` over the ratio, `fig:6:10` the word NEW, 17 levels against the gate of 16, at about 5 px on a CT-off precomp rotated 15 degrees. Skottie draws those glyphs lighter than AE, the pill sits in the same place at the same size (`work/final/sbs/ui-badge.png`, 8x), and canvaskit passes the same frame at 4 of 28. No gate moved. It is not in the exit, whose document is section 7.
+
+Opened with the Read tool, AE left of the preview:
+
+- **Reveal** (`work/final/sbs/reveal.png`, frames 5, 10, 15, 20 at 2x): `To` and a faint `d`, then `Toda`, `Today` with `y` half in, and `$12.00` starting 8 frames behind it. The glyph the edge is inside fades the same way in both. At frame 20 only the last `0` is still to come in both.
+- **UI Card** (`ui-a.png` frames 12, 20; `ui-b.png` frames 40, 59): banner, badge, chip, avatar, name with tracking settling, stats, tiles, progress at 41 and 72 percent, the button's colour and glow at the same places. The one visible difference at every frame is the subtitle, whose two runs collapse to the base style in the preview, the `BACKEND_CANNOT_SHOW` row in `fidelity.md`.
+
+### Final step 7, first pass: the mutation found a tolerance wider than its ruling, so steps 2 to 6 above do not count
+
+Run on `handoff/ease-matrix-60`, `motion-example-60`, `reveal-60`, `ui-card-60` and `final-offgrid-01`, with `work/final/mutate.ts`, which is `work/lc/mutate.ts` and one more section that moves every played reading on its own. On the first four every number stood. On the off-grid bundle, 19 of 843 moved readings passed, all at stretch 730, 0.05 on a 1-frame segment. Root cause: L-47 and contract section 4 give a reading the curve's travel over 1e-4 s, and `comparePlayed` gave it the key's time rule, 3.04e-4 s at 730, so the code was looser than the ruling, on a stretch no live run had read until step 1 of this stage. The same step reads 3.3e-5 s at worst there, so the room is not needed. Fix: `READING_SLACK` in `src/motion/played.ts`, L-50. A test in `test/motion/off-grid.test.ts` fails on the old line, in a copy with only that line turned back (`<scratchpad>/final-mut`): 1 of 19 fails. The change touches `aeb motion verify` and nothing that builds or exports, and it still changes the tree, so the run starts again from step 2 and the folders `*-60`, `*-61`, `final-tile-eased-01`, `final-stretch-01` and `off-*-01` do not count. Their logs are in `work/final/first/`.
+
+## Final run, from step 2 again
+
+The whole run on one tree, 11:32:50 to 11:40:01, `work/final/rerun.sh`, every launch through `node bin/aeb.js`, one at a time, `wait_ae_free.sh` reading 0 s before each. Load 3 to 8.
+
+### Final step 2 again, build and check
+
+`npm run build`: exit 0. `npm run check`: exit 0, tests 2009, pass 2008, fail 0, cancelled 0, skipped 1, 43 s; lint 0 errors, 2 warnings; ES3 gate 0 problems; `docs/commands.md` matches. `npm run build` twice: exit 0 both, 33 output files byte-identical by sha-256. Code fingerprint **`fe4db738fdb345d5`**.
+
+### Final step 3 again, section 7 example, the six steps
+
+Bundle `handoff/motion-example-70`, build 01M6C9MSMM54MDVVZNK5PRX1J8, `work/final/step3.sh 70`, the contract's six lines as written. Data chunks and `expected.export.json` identical to `-60` with the build id masked.
+
+| Command | Exit | Reading |
+|---|---:|---|
+| `aeb motion run test/motion/example.ts --scene test/fixtures/ir/motion-example.aeir.json -o work/motion-example.aeir.json` | 0 | 5 warn, 22 info. Warns: PARENT_REBASE_ANIMATED on Items 1 to 4, ISOLATE_INTERLEAVED on Card |
+| `aeb build ae work/motion-example.aeir.json -o handoff/motion-example-70` | 0 | 4 info |
+| `aeb ae run handoff/motion-example-70` | 0 | 820 ms, script 529 ms |
+| `aeb evidence ingest handoff/motion-example-70 --preview none` | 0 | 1 warn (EVIDENCE_COMPARE_SKIPPED), 2 info |
+| `aeb ae run handoff/motion-example-70/aeb-export.jsx` | 0 | **Export 2078 ms: 121 until AE reached the script, 1957 running it.** `export: read 0.2 s, serialize 0.2 s, slowest layer Menu 66 ms`. 1 part, 972,242 bytes |
+| `aeb motion verify handoff/motion-example-70` | 0 | `ease round trip: pass (19 track(s), 171 key(s), 3581 comparisons (190 bit, 16 handle, 1976 readback, 775 exact, 624 played), 1 skipped; played 151 of 151 segment(s), 453 reading(s), 0 segment(s) not judged)` |
+
+`EVIDENCE/run.decoded.json`: AE 26.5x89, build 89, ExtendScript 4.5.6, macOS 26.5.1. 23 layers, 23 built, 0 failed, 0 skipped, 3 text, 0 substituted fonts, 0 presets. `layers[*].failed` absent on all 23. One warning, FONT_SYNC_FROZEN. TEXT_ANIMATOR_FAILED 0, EASE_SPEED_READBACK 0, KEY_READBACK 0, so none to explain. No `stopped-*.txt`.
+
+`ease-check.json`: tracks 19, keys 171, compared 3,581, bit 190, handle 16, readback 1,976, exact 775, played 624, failures 0, uncompared 0, pass true. Played 151 of 151 segments, 453 readings, 0 skipped, 0 unread. The 1 skip: `/transform/rotation` key 0, field handle, "no handles: an authored ae key, the bit tier covers it", `hero.rotation` with `ease.ae`.
+
+### Final step 4 again, frames from a live build
+
+`work/final/step4b.sh 71`: `aeb build ae work/motion-example.aeir.json -o handoff/motion-example-71 --frames 0,6,12,15,18,24,30,36,42,45,48,54,59`: exit 0, identical to `-70` with the build id masked. `aeb ae run handoff/motion-example-71`: exit 0. `aeb evidence ingest handoff/motion-example-71 --preview none`: exit 0, 13 frames. `aeb render work/motion-example.aeir.json -o work/final/me-preview --frames <list>`: exit 0. `aeb verify work/motion-example.aeir.json --against ae handoff/motion-example-71/EVIDENCE -o work/final/me-verify`: **exit 0, 13 of 13 frames**, skottie-native, the default, degraded, 1 loss, the Spinner's collapse.
+
+| Frame | Verdict | Window | Failing layers | Leaves | Text pass | Largest leaf centroid px | Dot centroid; edges | Largest text shift px |
+|---:|---|---|---:|---:|---|---|---|---|
+| 0 | pass | 0 of 28 | 0 | 14 of 14 | 1 of 3 | fig:12:11 0.609, 0.123 | 0.001, -0.043; 0 0 0 0 | fig:12:12 0.1, -0.05 |
+| 6 | pass | 0 of 28 | 0 | 14 of 14 | 3 of 3 | fig:12:11 1.74, 0.358 | 0, -0.027; 0 0 0 0 | fig:12:31 0.1, -0.2 |
+| 12 | pass | 0 of 28 | 0 | 14 of 14 | 3 of 3 | fig:12:11 2.796, 0.524 | -0.08, -0.043; -2 0 0 0 | fig:12:31 0.1, -0.15 |
+| 15 | pass | 0 of 28 | 0 | 14 of 14 | 3 of 3 | fig:12:11 2.698, 0.503 | -0.009, 0.023; 0 0 0 0 | fig:12:32 0.1, 0.1 |
+| 18 | pass | 1 of 28 | 0 | 14 of 14 | 3 of 3 | fig:12:11 2.777, 0.516 | 0.008, 0.072; 0 0 0 0 | fig:12:32 0.1, 0.1 |
+| 24 | pass | 0 of 28 | 0 | 14 of 14 | 3 of 3 | fig:12:11 1.646, -0.108 | 0.019, -0.078; 0 -1 0 0 | fig:12:32 0.1, 0.15 |
+| 30 | pass | 0 of 28 | 0 | 14 of 14 | 2 of 3 | fig:12:20 -0.106, -0.051 | 0.002, 0; 0 0 0 0 | fig:12:32 0.1, 0.15 |
+| 36 | pass | 0 of 28 | 0 | 14 of 14 | 2 of 3 | fig:12:20 -0.106, -0.051 | -0.026, -0.081; 0 -1 0 0 | fig:12:32 0.1, 0.15 |
+| 42 | pass | 0 of 28 | 0 | 14 of 14 | 2 of 3 | fig:12:20 -0.106, -0.051 | -0.013, 0.073; 0 0 0 0 | fig:12:32 0.1, 0.15 |
+| 45 | pass | 0 of 28 | 0 | 14 of 14 | 2 of 3 | fig:12:20 -0.106, -0.051 | 0.006, 0.024; 0 0 0 0 | fig:12:32 0.1, 0.15 |
+| 48 | pass | 0 of 28 | 0 | 14 of 14 | 2 of 3 | fig:12:20 -0.106, -0.051 | 0.07, -0.037; 0 0 2 0 | fig:12:32 0.1, 0.15 |
+| 54 | pass | 0 of 28 | 0 | 14 of 14 | 2 of 3 | fig:12:20 -0.106, -0.051 | -0.001, -0.076; 0 0 0 0 | fig:12:32 0.1, 0.15 |
+| 59 | pass | 0 of 28 | 0 | 14 of 14 | 2 of 3 | fig:12:20 -0.106, -0.051 | -0.008, -0.077; 0 0 0 0 | fig:12:32 0.1, 0.15 |
+
+The 13 AE PNGs of `-71` are byte-identical to those of `-61`, so the first pass's frame-by-frame reading stands on them. Opened again from `-71`, AE left of the preview (`work/final/sbs/me71-a.png` frames 12, 30, 42, 59; `me71-spin.png` frames 12, 30, 48 at 6x, AE the left three). Frame 12: Menu the cross, Items 2 and 3 past 100, Item 4 small, the `0` of `$12.00` past the card's edge. Frame 30: Header gone, Hero level, tracking settled, Fab on its arc, the dot at the bottom. Frames 42 and 59, after the items land: four Items level, Fab half faded then gone, Hero square, the dot just short of a full turn. Spinner: upper right, bottom, upper left, on the same pixels in both. The two disagree only on text weight, `$12.00` heavier in AE.
+
+### Final step 5 again, the ease matrix
+
+Bundle `handoff/ease-matrix-70`, build 01M6C9N0TXFCP1Y49DV1XRSCHZ, `work/final/step5.sh 70`, in the background.
+
+| Command | Exit | Reading |
+|---|---:|---|
+| `aeb build ae test/fixtures/ir/ease-matrix.aeir.json -o handoff/ease-matrix-70` | 0 | |
+| `aeb ae run handoff/ease-matrix-70` | 0 | 78,212 ms, script 75,474 ms |
+| `aeb evidence ingest handoff/ease-matrix-70 --preview none` | 0 | |
+| `aeb ae run handoff/ease-matrix-70/aeb-export.jsx` | 0 | **Export 187,278 ms: 98 until AE reached the script, 187,180 running it.** `export: read 2.7 s, serialize 4.9 s, slowest layer SHAPE Path back inBack 362 ms`. 12 parts, 13.8 to 14.1 MB each |
+| `aeb motion verify handoff/ease-matrix-70` | 0 | `ease round trip: pass (820 track(s), 8237 key(s), 132914 comparisons (12556 bit, 1572 handle, 49303 readback, 39181 exact, 30302 played), 164 skipped; played 7356 of 7356 segment(s), 22068 reading(s), 0 segment(s) not judged)` |
+
+`run.decoded.json`: 798 layers, 798 built, 0 failed, 0 skipped, 164 text, 0 substituted fonts, 60 presets, 0 preset failures. One warning, FONT_SYNC_FROZEN, and this time no COMMAND_UNVERIFIED. TEXT_ANIMATOR_FAILED 0, EASE_SPEED_READBACK 0, KEY_READBACK 0. No `stopped-*.txt`.
+
+`ease-check.json`: failures 0, uncompared 0, pass true. Skipped 164: 132 handle on an authored `ae` key, 26 handle on a zero-delta dimension, 2 TEXT_DOCUMENT eases, 1 `t`, 1 eases and 2 handle on the roving key, each a reason contract section 4 lists. Played 7,356 of 7,356 segments, 22,068 readings, 0 skipped, 0 unread.
+
+Every row on its own, the played tier first: `work/final/rows.ts`, one `checkEases` per row, 209 groups, 208 with keys, in `work/final/o/rows-70.txt`, **0 failures on every row and every tier**. `diff` of that file with the first pass's, past its first line, prints nothing, so the row table under the first pass is this run's table to the digit. No row failed, so no root cause is owed.
+
+### Final step 6 again, the reveal and UI Card
+
+`work/final/step6.sh 70`.
+
+| Command | Exit | Reading |
+|---|---:|---|
+| `aeb motion run test/motion/text-reveal.js --scene test/fixtures/ir/motion-example.aeir.json -o work/final/reveal.aeir.json` | 0 | |
+| `aeb build ae work/final/reveal.aeir.json -o handoff/reveal-70 --frames 0,5,10,15,20,30` | 0 | |
+| `aeb ae run handoff/reveal-70` | 0 | 1035 ms, 21 of 21 layers, 0 failed, only FONT_SYNC_FROZEN |
+| `aeb evidence ingest handoff/reveal-70 --preview none` | 0 | |
+| `aeb ae run handoff/reveal-70/aeb-export.jsx` | 0 | 1081 ms: 121 until AE reached the script, 960 running it |
+| `aeb motion verify handoff/reveal-70` | 0 | `ease round trip: pass (3 track(s), 6 key(s), 108 comparisons (16 bit, 8 handle, 34 readback, 35 exact, 15 played), 0 skipped; played 3 of 3 segment(s), 9 reading(s), 0 segment(s) not judged)` |
+| `aeb render`, `aeb verify work/final/reveal.aeir.json --against ae handoff/reveal-70/EVIDENCE -o work/final/reveal-verify` | 0, 0 | **6 of 6 frames**, degraded, 1 loss, the Spinner's collapse |
+| `aeb import figma test/fixtures/figma/mcp/ui-card --source mcp -o work/final/ui-card.aeir.json` | 0 | degraded, 1 loss, 41 info |
+| `aeb motion run test/motion/ui-card-entrance.js --scene work/final/ui-card.aeir.json -o work/final/ui-card-entrance.aeir.json` | 0 | |
+| `aeb build ae work/final/ui-card-entrance.aeir.json -o handoff/ui-card-70 --frames 0,12,14,17,20,22,26,30,40,59` | 0 | |
+| `aeb ae run handoff/ui-card-70` | 0 | 2473 ms, 65 of 65 layers, 0 failed, 14 text, 2 presets, only FONT_SYNC_FROZEN |
+| `aeb evidence ingest handoff/ui-card-70 --preview none` | 0 | |
+| `aeb ae run handoff/ui-card-70/aeb-export.jsx` | 0 | 5796 ms: 116 until AE reached the script, 5680 running it |
+| `aeb motion verify handoff/ui-card-70` | 0 | `ease round trip: pass (39 track(s), 202 key(s), 4005 comparisons (248 bit, 76 handle, 2079 readback, 936 exact, 666 played), 10 skipped; played 157 of 157 segment(s), 471 reading(s), 0 segment(s) not judged)` |
+| `aeb render`, `aeb verify work/final/ui-card-entrance.aeir.json --against ae handoff/ui-card-70/EVIDENCE -o work/final/ui-card-verify` | 0, **1** | **9 of 10 frames on skottie-native.** Frame 12 fails as it did in the first pass and every run since `ui-card-10`: window 31 of 28, `fig:6:9` over the ratio, `fig:6:10` NEW 17 levels against 16, at about 5 px on a CT-off precomp rotated 15 degrees |
+| `aeb verify ... -o work/final/ui-card-verify-ck --backend canvaskit` | 0 | 10 of 10 |
+
+TEXT_ANIMATOR_FAILED, EASE_SPEED_READBACK and KEY_READBACK 0 on both, no `stopped-*.txt`. The frame tables are the first pass's. Opened from these bundles, AE left of the preview: `work/final/sbs/ui70.png`, frames 20 and 59, and `reveal70.png`, frames 5 and 15 at 2x. Same picture, the two-run subtitle the one visible difference, a `BACKEND_CANNOT_SHOW` row of `fidelity.md`, and text weight. Frame 12 of UI Card stays a failed frame: it is not in the exit, whose document is section 7, and no gate moved.
+
+### The cases of step 1, on this tree
+
+Each again, with new folders, so the readings above are also this tree's. Every `aeb motion verify` exit 0, each with the counts step 1 gave: `final-sv-02` 84 comparisons, `final-lot-02` 50, `final-word-02` 34, `final-sq-02` 757, `final-retime-02` 812, `final-tr2-02` 838, `final-offgrid-02` 5,586 with 843 readings under the tighter rule, `final-expr-03` 114, `final-frac-02` 162. `aeb verify --against ae`: 4 of 4, 4 of 4, 4 of 4, 6 of 6, and the same two failed frames, 5 of 6 on `final-retime-02` and 7 of 8 on `final-tr2-02`, exit 1 on those two. Each failed frame is `» Motion Card bg` with step 1's numbers, and those two bundles are not in the exit.
+
+### Final step 7 again, can the gates fail on these bundles
+
+`work/final/mutate.ts`. Every BEZIER speed and influence one ulp both ways, each on its own layer, then each other field on every key, then each played reading alone. Exit 0 on all five, full output `work/final/o/mutate-*.txt`.
+
+| Bundle | Numbers | Tries | Caught | Passed by rule | Unexplained |
+|---|---:|---:|---:|---|---:|
+| `handoff/ease-matrix-70` | 4,428 | 8,856 | 8,637 | 219: 128 auto-Bezier (`Smooth bake`, L-4), 83 percent trip (L-1, L-20), 8 roving (6.5 step 8) | 0 |
+| `handoff/motion-example-70` | 40 | 80 | 80 | none | 0 |
+| `handoff/reveal-70` | 16 | 32 | 32 | none | 0 |
+| `handoff/ui-card-70` | 176 | 352 | 350 | 2, percent trip | 0 |
+| `handoff/final-offgrid-02` | 560 | 1,120 | 1,101 | 19, percent trip | 0 |
+
+The whole-document sample of 60 agrees with the own-layer shortcut, 0 disagreements on every bundle: on the matrix 59 caught and 1 passed, `Smooth bake` key 6 influence, auto-Bezier; on off-grid 58 and 2, both percent trip.
+
+Every other field moved past its tolerance, every key: 46,484 tries on the matrix, 904 on section 7, 32 on the reveal, 976 on UI Card, nothing passed. On `final-offgrid-02` 1,872 tries, 38 passed, all `t` + 2e-4 s on a stretch 730 layer, inside L-47's 3.04e-4 s, listed one by one with `work/final/mutate-all.ts`.
+
+**The played tier, one reading at a time**, a hundredth of the segment's delta and at least 0.05, a vertex 0.01: 22,068 on the matrix, 453 on section 7, 9 on the reveal, 471 on UI Card, 843 on off-grid, **23,844 tries, 0 passed.** The 19 that passed on off-grid in the first pass are L-50, and are gone. A one-frame shift of the IR against these readings (`work/final/shift.ts`): matrix 819 of 819 moving tracks, 30,211 of 30,302 rows, the rest a spring's flat stretch; section 7 19 of 19, 623 of 624; reveal 3 of 3, 15 of 15; UI Card 37 of 37, 663 of 666. The edges either side of each tolerance on the matrix read as before, and two are stronger now: 0.02 on `v`, inside readback and handle, is caught by `played`, and 1.1e-4 s on `t` fails `t`, `keyTime` and all three readings. L-38's fault with `expected` and `actual` moved together: 4 of 4.
+
+**On real After Effects, a build with a known wrong curve.** `work/final/wrong.sh 02`: a scratch copy of this tree with `trackSpeedUnit` returning 1, so L-38 and L-40 are both off, and the build, the runtime and the gate all come from the copy. `work/final/right.sh 02` is the same two documents on this tree.
+
+| Document | Right build | Wrong build | Stored tiers on the wrong build | Played on the wrong build |
+|---|---|---|---|---|
+| Tile Center eased on five layer kinds | `handoff/final-tile-eased-02`: `aeb motion verify` exit 0, 262 comparisons, 0 failures | `handoff/off-tile-eased-02`: **exit 1**, 256 comparisons | bit 80, handle 20, readback 32, exact 94: **0 failures in 226** | **4 failures of 30**, Hero and Label: 144.21 read where the curve asks 141.28 at a quarter, 2.93 px, 148.87 and 148.59 at a half |
+| 216 stretched and offset layers | `handoff/final-stretch-02`: exit 0, 8,496 comparisons, 0 failures | `handoff/off-stretch-02`: **exit 1**, 8,184 comparisons | bit 2,128, handle 608, exact 2,776: **0 failures**. Readback 74 of 1,592, every one a LINEAR speed AE derives, 40 reading 80 | **226 failures of 1,080**: Opacity 54.76 read where the curve asks 63.02 |
+
+Build, run, ingest and export exit 0 on both wrong builds, as a real one would. The numbers AE stored agree with themselves, and only what it plays gives them away.
+
+### Final step 8, the run in one place
+
+| Item | Value |
+|---|---|
+| After Effects | 26.5x89, build 89, ExtendScript 4.5.6, macOS 26.5.1 (`run.decoded.json`) |
+| Node | v25.9.0 |
+| Git | 1535e4a with uncommitted changes |
+| Fingerprint | `fe4db738fdb345d5` at step 2, read again after step 9: the same |
+| Handoff folders that count | `handoff/motion-example-70` (the gate), `-71` (13 frames), `handoff/ease-matrix-70`, `handoff/reveal-70`, `handoff/ui-card-70`, `handoff/final-tile-eased-02`, `handoff/final-stretch-02`, the nine `final-*` cases of "The cases of step 1", and in `<scratchpad>/final-off` `handoff/off-tile-eased-02`, `handoff/off-stretch-02` |
+| Handoff folders that do not, on code that moved | `motion-example-60`, `-61`, `ease-matrix-60`, `reveal-60`, `ui-card-60`, `final-tile-eased-01`, `final-stretch-01`, `final-*-01`, `final-expr-01`, `-02` |
+
+| Bundle | Layers built / failed | Tracks | Keys | Compared | bit | handle | readback | exact | played | Readings | Skipped | Failures | Uncompared | Export, launcher | Export, script |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `motion-example-70` | 23 / 0 | 19 | 171 | 3,581 | 190 | 16 | 1,976 | 775 | 624 | 453 | 1 | 0 | 0 | 2.1 s | 2.0 s |
+| `ease-matrix-70` | 798 / 0 | 820 | 8,237 | 132,914 | 12,556 | 1,572 | 49,303 | 39,181 | 30,302 | 22,068 | 164 | 0 | 0 | 187.3 s | 187.2 s |
+| `reveal-70` | 21 / 0 | 3 | 6 | 108 | 16 | 8 | 34 | 35 | 15 | 9 | 0 | 0 | 0 | 1.1 s | 1.0 s |
+| `ui-card-70` | 65 / 0 | 39 | 202 | 4,005 | 248 | 76 | 2,079 | 936 | 666 | 471 | 10 | 0 | 0 | 5.8 s | 5.7 s |
+
+Frames: section 7 13 of 13, reveal 6 of 6, UI Card 9 of 10 on skottie-native and 10 of 10 on canvaskit.
+
+**Every fix of this stage, with its root cause.**
+
+1. **L-49, a keyed track with an expression.** `valueAtTime(t, false)` is the value after the expression, so the played tier held `wiggle`'s output to the keys' curve and failed a right build, 99.42 read for 103.54. `aeb-export.jsx` reads `true`. Read on AE both ways. Nothing else moved on any row of the matrix.
+2. **L-50, a reading off the grid.** `comparePlayed` gave a reading the key's time rule where L-47 and section 4 say 1e-4 s, three times the room at stretch 730. Found by this stage's own one-reading mutation, after the first live read of a short segment put the need at 3.3e-5 s. `READING_SLACK`. A tolerance got tighter and none got looser.
+
+No other tolerance moved. `GEOMETRY_GATES`, `TEXT_GATES`, `TEXT_STRENGTH` and the `t` rule stand.
+
+Launches: all through `node bin/aeb.js`, one at a time. No modal, no LAUNCH_NO_ANSWER, no LAUNCH_BUSY. The Mac stayed awake, and the wall clock ran with no jump.
+
+Not run in this stage: `--backend canvaskit` and `--backend browser` on section 7's frames; Windows; Node 22; AE 25.1, 24.6, 24.0; the 200-layer export; a negative stretch; footage under an effect's Point param; the two cases that need a person, `count windows` on a slow start and the export palette watched by hand. The matrix still holds no stretched layer, no offset layer, no rate but 30 and no keyed squircle size, so `final-stretch-02`, `final-offgrid-02` and `final-sq-02` carry those here and a matrix run alone would not.
+
+### Final step 9, last build and check
+
+`npm run build`: exit 0, and `cmp` of the 33 output files' hashes against the tree the run used: exit 0, nothing moved. `npm run check`: exit 0, tests 2009, pass 2008, fail 0, cancelled 0, skipped 1, todo 0, 43 s; lint 0 errors, 2 warnings; ES3 gate 38 files, 0 problems; `docs/commands.md` matches. Code fingerprint after it: **`fe4db738fdb345d5`**, the one this run started on at step 2. No `report.json` or `report.md` under `src` or `test/fixtures`.
+
+Where After Effects was left, 11:43: `aeb ae run <scratchpad>/aestate/state.jsx` exit 0, wrote `state_dirty-false_items-44_file-off-stretch.aep.png`: saved, ours, not dirty. `~/.aeb/launch.lock` absent, 0 osascript running.
+
+### Final result
+
+**The Phase 2 exit passes on this tree, and it did not pass on the tree this stage started from.** Every step below ran on one tree, `fe4db738fdb345d5`.
+
+| Step | Result |
+|---|---|
+| 1, cases the repairs left | All read but `count windows` on a slow start, which needs a person. L-49 found. Short segments off the grid stand: 843 readings, worst 3.3e-5 s. Two journey bundles fail one frame each on a right picture, recorded, not in the exit |
+| 2, build, check, rebuild | exit 0; 2009 tests, 2008 pass, 0 fail, 1 skipped; byte-identical |
+| 3, section 7, six steps | every command exit 0; 19 tracks, 171 keys, 3,581 comparisons, 624 played, 0 failures; export 2.1 s |
+| 4, frames against AE | exit 0, 13 of 13 on skottie-native; frames read, Spinner and landed items included |
+| 5, ease matrix | every command exit 0; 820 tracks, 8,237 keys, 132,914 comparisons, 30,302 played, 0 failures; 208 keyed groups alone, 0 failures each; export 187.3 s |
+| 6, reveal and UI Card | every six-step command exit 0; 108 and 4,005 comparisons, 0 failures; reveal 6 of 6 frames; UI Card **9 of 10 on skottie-native**, frame 12, the open row, and 10 of 10 on canvaskit |
+| 7, the gates can fail | First pass found L-50, and the run started again. Then 8,637 of 8,856 one-ulp moves caught on the matrix, 219 by rule, 0 unexplained; 80 of 80; 32 of 32; 350 of 352; 23,844 of 23,844 single readings; 48,396 of 48,396 past tolerance. On real AE a wrong curve exits 1 with 0 failures in the 226 stored comparisons and 4 played rows, and on stretched layers with bit, handle and exact at 0 failures and 226 played rows |
+| 9, last build and check | exit 0, 2009 tests, 2008 pass, 0 fail, 1 skipped; same fingerprint |

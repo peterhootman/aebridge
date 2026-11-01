@@ -180,7 +180,7 @@ AEB.X.caps = function () {
   return caps;
 };
 
-AEB.X.TOKEN_RE = /^aeb:(fig|cl|ae):/;
+AEB.X.TOKEN_RE = /^aeb:(fig|cl|ae|svg|lt):/;
 
 // A ULID (Crockford base32: 48-bit millisecond time, 80 random bits) for aeb:ae:<ulid> tokens.
 AEB.X.ULID_CHARS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -350,7 +350,7 @@ AEB.X.readConfig = function (ctx, dir) {
 // Roots: the active comp; when none is active, every comp whose 'aeb' comp marker carries the config's
 // buildId (or any 'aeb' marker when the config names none). From the roots a queue visits every comp a
 // precomp layer references, once each. Identity (section 11.2): a layer's token is its first comment line
-// when it matches ^aeb:(fig|cl|ae):; a layer without one gets aeb:ae:<ulid> written as its new first comment
+// when it matches ^aeb:(fig|cl|ae|svg|lt):; a layer without one gets aeb:ae:<ulid> written as its new first comment
 // line, so the next export and the update build see the same token. Parent and matte references are written
 // as tokens, so every layer of a comp is tokenized before any layer is read. Times are seconds (AE-native).
 // Layer markers are the 'ADBE Marker' leaf of the props tree (type Custom, the marker list as its value, times
@@ -932,7 +932,7 @@ AEB.X.value = function (ctx, v, pvtName, layer) {
 
 AEB.X.readProp = function (ctx, p, layer) {
   var pvtName = AEB.X.pvt(p), out = { mn: String(p.matchName), type: AEB.X.has(AEB.X.TYPE_NAMES, pvtName) ? AEB.X.TYPE_NAMES[pvtName] : 'Custom' };
-  var nk = 0, k;
+  var nk = 0, k, played;
   try {
     nk = p.numKeys;
   } catch (e) {
@@ -952,6 +952,10 @@ AEB.X.readProp = function (ctx, p, layer) {
   }
   if (nk > 0) {
     out.keys = AEB.X.readKeys(ctx, p, pvtName, layer);
+    played = AEB.X.readPlayed(ctx, p, pvtName, layer);
+    if (played) {
+      out.played = played;
+    }
   } else {
     try {
       out.value = AEB.X.value(ctx, p.value, pvtName, layer);
@@ -983,6 +987,8 @@ AEB.X.readProp = function (ctx, p, layer) {
 // Speeds and influences go out exact (AEB.exact, lib/aeb-stringify.jsx): AE keeps them as doubles and String(number) stops
 // at 15 digits, so the exit's bit tier could otherwise only ever compare 15 of them (p17 b_stored, ruling L-1). Values and
 // spatial tangents do not need it: AE keeps those as float32 (p17 b_values), which 15 digits carry whole.
+// readPlayed is the other half of this file: what AE plays between the keys. AE works that out for itself, so no number there can
+// agree with the build's own assumptions the way a stored speed does (L-38, L-39): `aeb motion verify` holds it to the IR's handles.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.X.eases = function (list) {
@@ -1052,6 +1058,42 @@ AEB.X.readKeys = function (ctx, p, pvtName, layer) {
     ctx.keyCount++;
   }
   return out;
+};
+
+// The points of a segment valueAtTime is read at. An ease whose bulge sits at one point cannot hide behind three, and a middle point
+// alone reads 0.5 on every symmetric ease. Read before any expression, which is not the keys' curve (L-49).
+AEB.X.PLAYED_AT = [0.25, 0.5, 0.75];
+// A track past this many segments is read every so many, so `rows` stays under the 10,000-member rule on any track. It is 100 s of a
+// frame-by-frame bake at 30 fps, and p39 read 22,071 values in 149 ms: this is about the array, never about the time.
+AEB.X.PLAYED_ROWS = 3000;
+AEB.X.PLAYED_TYPES = { OneD: 1, TwoD: 1, ThreeD: 1, TwoD_SPATIAL: 1, ThreeD_SPATIAL: 1, COLOR: 1, SHAPE: 1 };
+
+// { at, every, rows: [[k, value at at[0], value at at[1], ...], ...] }, k 0-based, one row per segment not leaving a HOLD. It needs no
+// write preference: the readings go out in the same text as the keys. null where there is nothing to read.
+AEB.X.readPlayed = function (ctx, p, pvtName, layer) {
+  var n = p.numKeys, at = AEB.X.PLAYED_AT, rows = [], every, k, j, a, b, row;
+  if (n < 2 || !AEB.X.has(AEB.X.PLAYED_TYPES, pvtName)) {
+    return null;
+  }
+  every = Math.ceil((n - 1) / AEB.X.PLAYED_ROWS);
+  try {
+    for (k = 1; k < n; k += every) {
+      if (AEB.X.enumName('KeyframeInterpolationType', p.keyOutInterpolationType(k)) === 'HOLD') {
+        continue;
+      }
+      a = p.keyTime(k);
+      b = p.keyTime(k + 1);
+      row = [k - 1];
+      for (j = 0; j < at.length; j++) {
+        row.push(AEB.X.value(ctx, p.valueAtTime(a + (b - a) * at[j], true), pvtName, layer));
+      }
+      rows.push(row);
+    }
+  } catch (e) {
+    ctx.notes.push(p.matchName + ' played reading on ' + layer.name + ': ' + AEB.X.errText(e));
+    return null;
+  }
+  return { at: at, every: every, rows: rows };
 };
 
 

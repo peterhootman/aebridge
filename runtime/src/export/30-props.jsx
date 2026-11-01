@@ -249,7 +249,7 @@ AEB.X.value = function (ctx, v, pvtName, layer) {
 
 AEB.X.readProp = function (ctx, p, layer) {
   var pvtName = AEB.X.pvt(p), out = { mn: String(p.matchName), type: AEB.X.has(AEB.X.TYPE_NAMES, pvtName) ? AEB.X.TYPE_NAMES[pvtName] : 'Custom' };
-  var nk = 0, k;
+  var nk = 0, k, played;
   try {
     nk = p.numKeys;
   } catch (e) {
@@ -269,6 +269,10 @@ AEB.X.readProp = function (ctx, p, layer) {
   }
   if (nk > 0) {
     out.keys = AEB.X.readKeys(ctx, p, pvtName, layer);
+    played = AEB.X.readPlayed(ctx, p, pvtName, layer);
+    if (played) {
+      out.played = played;
+    }
   } else {
     try {
       out.value = AEB.X.value(ctx, p.value, pvtName, layer);

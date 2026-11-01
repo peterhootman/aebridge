@@ -382,6 +382,21 @@ test('a layer below a stencil keeps a parent above it: a rig at the top of the s
   }
 });
 
+test('a carried parent keeps its stretch, and its copy reports nothing the original did not', () => {
+  const plain = rigDoc();
+  const { doc, rig } = rigDoc();
+  const row = (doc.comps[0] as AeirProject['comps'][number]).layers.find((l) => l.id === rig) as Layer;
+  row.stretch = 200;
+  const { lottie } = project(doc);
+  const asset = lottie.assets.find((a) => a.id === `${doc.comps[0]?.id}#stencil-1`) as { layers: LottieLayer[] };
+  const copy = asset.layers.find((l) => l.ty === 3) as LottieLayer;
+  assert.equal(copy.sr, 2, 'keys on a stretched parent play at that rate, on the copy too');
+  // the row comes from the rig itself, and the copy must not say it twice
+  ((plain.doc.comps[0] as AeirProject['comps'][number]).layers.find((l) => l.id === plain.rig) as Layer).transform.rotation = { k: 0, expression: 'time * 10' };
+  const rows = project(plain.doc).report.filter((i) => i.code === 'EXPRESSION_DROPPED');
+  assert.equal(rows.length, 1, JSON.stringify(rows));
+});
+
 test('a stencil the preview cannot turn into a mask is hidden and reported, the layers below stay unclipped', () => {
   const { lottie, report } = project(stencilDoc({ keyed: true }));
   assert.deepEqual(lottie.layers.map((l) => [l.ty, l.nm, l.hd ?? false]), [[4, '▨ Phase0 corners', true], [4, 'Blue', false], [4, '■ BG', false]]);

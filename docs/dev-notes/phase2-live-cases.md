@@ -77,11 +77,25 @@ Every row moved to "Answered by the live cases" below.
 
 ## For the last live stage
 
-The rest moved to "Answered by the live cases" below. What stays needs a person: AE started by hand.
+The rest moved to "Answered by the final run" below. What stays needs a person: AE started by hand.
 
 | Case | How | What it settles |
 |---|---|---|
 | The `count windows` check on a slow start | `aeb ae run` the moment AE is launched by hand, before it finishes starting | Whether 30 s covers a launch while AE is still starting (`LAUNCH_NO_ANSWER` now says so if not). The canary's 10 launches all found AE already up |
+
+## Answered by the final run (2026-11-01)
+
+Numbers: `phase2-exit-evidence.md` under "Final run", step 1. Each bundle is `handoff/final-<name>-01`, and again `-02` on the tree the run closed on (`final-expr-03` for the expression).
+
+| Case | Answer | What changed |
+|---|---|---|
+| A layer from `aeb import svg` and `aeb import lottie` | AE keeps `aeb:svg:...` and `aeb:lt:...`, the exporter reads them back, `aeb motion verify` exit 0 on both, 4 of 4 frames on both | Nothing |
+| A squircle's size keyed on AE | The path keys draw around the middle, as the preview does and beside a plain rect. Exit 0, 6 of 6 frames | Nothing |
+| A font added by a script | Inter Regular set and placed as an imported one, 0 substituted, 4 of 4 frames | Nothing |
+| A from().to() over imported keys, a rebase on an arriving plate | The pictures are AE's: same place, same size, frames read. One frame of each fails on `» Motion Card bg`, the faint plate and the fractional precomp families below, open as they were | Nothing |
+| A comp height AE rounds | 40.5 reads 41 in AE's unit, readings within 3.6e-5 px | Nothing |
+| Short segments off the frame grid | 281 of 281 segments, 843 readings, 0 failures. 505 distinct reading times, worst implied time 3.3e-5 s, so the 1e-4 s stands and does not grow past it with stretch. A key at stretch 730 sits 1.233e-4 s off, inside L-47's 3.04e-4 | Nothing |
+| A keyed track with an expression | `false` is the value after the expression, and a right build failed `played` | L-49: the exporter reads `true` |
 
 ## Answered by the live cases (2026-10-31)
 

@@ -3,10 +3,12 @@ import path from 'node:path';
 import type {
   Animated, BezierPath, ColorValue, Comp, CompHandle, FillItem, Folder, Layer, LayerBase, LayerHandle, PathItem, PlaceOpts, RGB, ShapeGroup, ShapeItem, TextDocument, TextLayer, Vec2,
 } from '../ir/types.ts';
+import { styleKey } from '../fonts/names.ts';
 import { helpersOf, isContainer, isMatteRole } from '../plan/model.ts';
 import { derivedId, isKeyed, translateLayer } from '../plan/util.ts';
 import { bounds, isAnimated, sampleTrack } from '../shared/bounds.ts';
 import { decompose, layerMatrix, squirclePath } from '../shared/index.ts';
+import { pickFont } from '../svg/fonts.ts';
 import type { Mat2x3 } from '../shared/index.ts';
 import { apply, identity, invert, multiply } from '../shared/matrix.ts';
 import { MotionError, motionItem } from './errors.ts';
@@ -179,14 +181,49 @@ function addSquircle(state: MotionState, name: string, o: SquircleOpts): LayerHa
   return add(state, layer, o, what);
 }
 
+const STYLE_WORDS = '(?:ultra|extra|semi|demi)?[ -]?(?:thin|hairline|light|regular|normal|book|medium|bold|black|heavy)';
+const STYLE_AT_END = new RegExp(`[ -]((?:${STYLE_WORDS})(?:[ -]italic)?|italic)$`, 'i');
+
+const capitalized = (name: string): string => (name === name.toLowerCase() ? name.replace(/(^|[ -])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()) : name);
+
+/**
+ * The id of a font a script names (L-45): an id the document holds, or a family with an optional style in any of the spellings a person
+ * tries, `Inter`, `Inter Semi Bold`, `Inter-SemiBold`, `font:inter-semi-bold`. A face the document does not hold joins doc.fonts through the
+ * importer's own resolver, so a scene with no text can take a wordmark, and a face this machine lacks is the importer's FONT_SUBSTITUTED.
+ */
+export function fontFor(state: MotionState, name: unknown, what: string): string {
+  if (typeof name !== 'string' || name === '') throw invalid(`${what}: a font is a name such as 'Inter Semi Bold', got ${show(name)}`);
+  const held = state.doc.fonts.find((f) => f.id === name || f.postScriptName === name);
+  if (held !== undefined) return held.id;
+  const bare = name.replace(/^font:/, '').trim();
+  const style = STYLE_AT_END.exec(bare)?.[1] ?? 'Regular';
+  const family = capitalized(bare.replace(STYLE_AT_END, '').trim());
+  const key = styleKey(style.replace(/-/g, ' '));
+  const same = state.doc.fonts.find((f) => f.family.toLowerCase() === family.toLowerCase() && styleKey(f.style).weight === key.weight && styleKey(f.style).italic === key.italic);
+  if (same !== undefined) return same.id;
+  const { ref, resolvedFamily } = pickFont([family], key.weight, key.italic, undefined);
+  state.doc.fonts.push(ref);
+  state.report.push(motionItem('info', 'MOTION_FONT_ADDED', `${what}: ${ref.family} ${ref.style} joined the document as ${ref.id}`, ref.id, { font: ref.id }));
+  if (!resolvedFamily) state.report.push(motionItem('warn', 'FONT_SUBSTITUTED', `${what}: font ${ref.family} ${ref.style} did not resolve to a local file; the preview draws a stand-in, and After Effects substitutes it unless the font is installed`, ref.id, { font: ref.id }));
+  return ref.id;
+}
+
+/** What a script may write in its own form on a text document: a font's name, and a color as hex (7.2). `given` is what the script wrote. */
+export function textValues(state: MotionState, doc: TextDocument, given: Partial<TextDocument>, what: string): TextDocument {
+  if (given.font !== undefined) doc.font = fontFor(state, given.font, what);
+  if (given.fill !== undefined) doc.fill = parseColor(given.fill);
+  if (given.stroke !== undefined) doc.stroke = { ...given.stroke, color: parseColor(given.stroke.color) };
+  if (given.runs !== undefined) doc.runs = given.runs.map((run) => ({ ...run, ...(run.fill === undefined ? {} : { fill: parseColor(run.fill) }), ...(run.font === undefined ? {} : { font: fontFor(state, run.font, what) }) }));
+  return doc;
+}
+
 function textDocument(state: MotionState, doc: unknown, what: string): TextDocument {
   if (doc === null || typeof doc !== 'object' || Array.isArray(doc)) throw invalid(`${what} takes a TextDocument (or part of one), got ${show(doc)}`);
   const d = structuredClone(doc) as Partial<TextDocument>;
-  const font = d.font ?? state.doc.fonts[0]?.id;
-  if (font === undefined) throw invalid(`${what}: the document holds no font to default to; name one with { font }`);
+  const font = d.font ?? state.doc.fonts[0]?.id ?? fontFor(state, 'Inter Regular', what);
   const size = d.size ?? 24;
   const text = (d.text ?? '').replace(/\r\n|\n/g, '\r');
-  return { tracking: 0, leading: size * 1.2, justification: 0, runs: [], fill: [0, 0, 0], ...d, text, font, size };
+  return textValues(state, { tracking: 0, leading: size * 1.2, justification: 0, runs: [], fill: [0, 0, 0], ...d, text, font, size }, d, what);
 }
 
 function addText(state: MotionState, name: string, doc: unknown, o: PlaceOpts & { at: Vec2 }): LayerHandle {
@@ -435,6 +472,15 @@ function insideRebased(state: MotionState, comp: Comp, layer: Layer, oldTop: Lay
   }
 }
 
+/**
+ * A chain layer that starts off the comp and ends on it. Its design is the frame it started on, and that place is no exit: nothing on the
+ * comp is leaving. Read with no rebase, through the chain it hangs from, a null as the point it sits on.
+ */
+function flewIn(state: MotionState, comp: Comp, layer: Layer, start: number, end: number): boolean {
+  const on = (f: number): boolean => insideRebased(state, comp, layer, null, null, f, f);
+  return !on(start) && on(end);
+}
+
 /** Whether a rebase on one frame and on another differ by a translation alone. A chain that scaled to nothing has no rebase to compare. */
 function sameShape(comp: Comp, oldTop: Layer | null, newTop: Layer | null, a: number, b: number): boolean {
   try {
@@ -481,10 +527,12 @@ export function reparent(state: MotionState, layer: Layer, parent: Layer | null,
   // comp, and a scale or a turn must not stay on it from frame 0. Which one it is shows in the layer as each rebase would leave it,
   // on the frames that matter: a new parent that leaves carries the layer off the comp through the rebase at the design, and
   // through the rebase at its far end it starts off the comp and flies in, the exit played backwards
+  const chainEnd = landing.frame;
   if (at === undefined && landing.departed !== undefined) {
     const end = landing.frame as number, start = landing.departed;
+    const arrives = insideRebased(state, comp, layer, oldParent, parent, end, end) && !insideRebased(state, comp, layer, oldParent, parent, start, end) && animated.some((l) => flewIn(state, comp, l, start, end));
     const stays = insideRebased(state, comp, layer, oldParent, parent, end, end) && insideRebased(state, comp, layer, oldParent, parent, end, start) && insideRebased(state, comp, layer, oldParent, parent, start, end);
-    if (!stays || !sameShape(comp, oldParent, parent, end, start)) {
+    if (!arrives && (!stays || !sameShape(comp, oldParent, parent, end, start))) {
       landing.frame = start;
       landing.design = true;
     }
@@ -517,7 +565,7 @@ export function reparent(state: MotionState, layer: Layer, parent: Layer | null,
   if (animated.length > 0) {
     const last = animated.reduce((a, b) => (Math.max(...transformAnchors(b)) > Math.max(...transformAnchors(a)) ? b : a));
     const offset = rebaseOffset(comp, layer, oldParent, parent, oldToNew, 0);
-    const note = landing.frame === null || frame === landing.frame ? '' : ` At frame ${landing.frame}, where the chains land, it sits ${rebaseOffset(comp, layer, oldParent, parent, oldToNew, landing.frame)} px from the old chain.`;
+    const note = chainEnd === null || frame === chainEnd ? '' : ` At frame ${chainEnd}, where the chains land, it sits ${rebaseOffset(comp, layer, oldParent, parent, oldToNew, chainEnd)} px from the old chain.`;
     let atZero: Mat2x3 | null = null;
     try {
       atZero = multiply(invert(chainAt(comp, parent, 0)), chainAt(comp, oldParent, 0));
@@ -525,7 +573,7 @@ export function reparent(state: MotionState, layer: Layer, parent: Layer | null,
       atZero = null;
     }
     const message = `"${layer.name}": re-based at frame ${frame} while "${last.name}" in the parent chains is animated, so at frame 0 it sits ${offset} px from where the old chain held it, and it follows only its new parent.${note}${carried(oldToNew, atZero)}`;
-    state.report.push(motionItem('warn', 'PARENT_REBASE_ANIMATED', message, layer.id, { at: frame, landing: landing.frame, offset }));
+    state.report.push(motionItem('warn', 'PARENT_REBASE_ANIMATED', message, layer.id, { at: frame, landing: chainEnd, offset }));
     // at the design's place the layer sits in its Figma box, so the box check stays on and can still refuse a wrong rebase
     if (at !== undefined || !landing.design) freeFromFigmaBox(layer);
   }

@@ -107,6 +107,9 @@ export abstract class LayerApi extends ApiObject implements Owner {
   _compFps(): number {
     return this._comp._fps;
   }
+  _stretchOf(): number {
+    return this._stretch;
+  }
   _ownerKind(): 'shape' | 'text' | 'av' | 'comp' | 'camera' | 'light' {
     if (this._kind === 'shape' || this._kind === 'text' || this._kind === 'camera' || this._kind === 'light') return this._kind;
     return 'av';

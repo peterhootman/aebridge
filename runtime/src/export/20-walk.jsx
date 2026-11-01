@@ -3,7 +3,7 @@
 // Roots: the active comp; when none is active, every comp whose 'aeb' comp marker carries the config's
 // buildId (or any 'aeb' marker when the config names none). From the roots a queue visits every comp a
 // precomp layer references, once each. Identity (section 11.2): a layer's token is its first comment line
-// when it matches ^aeb:(fig|cl|ae):; a layer without one gets aeb:ae:<ulid> written as its new first comment
+// when it matches ^aeb:(fig|cl|ae|svg|lt):; a layer without one gets aeb:ae:<ulid> written as its new first comment
 // line, so the next export and the update build see the same token. Parent and matte references are written
 // as tokens, so every layer of a comp is tokenized before any layer is read. Times are seconds (AE-native).
 // Layer markers are the 'ADBE Marker' leaf of the props tree (type Custom, the marker list as its value, times

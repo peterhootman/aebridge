@@ -1,0 +1,113 @@
+{
+ "probe": "p39_played_cost",
+ "app_version": "26.5x89",
+ "project": "/Users/peterhootman/Apps_Claude/aebridge/handoff/ease-matrix-40/ease-matrix.aep",
+ "walk_ms": 3443.702,
+ "layers": 798,
+ "tracks": 932,
+ "segments": 7357,
+ "calls": 22071,
+ "byType": {
+  "6413": {
+   "tracks": 61,
+   "keys": 664,
+   "segs": 600,
+   "calls": 1800,
+   "keyMs": 5.268,
+   "playMs": 14.27,
+   "longest": 31
+  },
+  "6414": {
+   "tracks": 41,
+   "keys": 312,
+   "segs": 269,
+   "calls": 807,
+   "keyMs": 2.18,
+   "playMs": 4.653,
+   "longest": 31
+  },
+  "6415": {
+   "tracks": 80,
+   "keys": 1052,
+   "segs": 965,
+   "calls": 2895,
+   "keyMs": 7.704,
+   "playMs": 23.0219999999998,
+   "longest": 31
+  },
+  "6416": {
+   "tracks": 20,
+   "keys": 155,
+   "segs": 134,
+   "calls": 402,
+   "keyMs": 1.532,
+   "playMs": 2.512,
+   "longest": 31
+  },
+  "6417": {
+   "tracks": 498,
+   "keys": 4546,
+   "segs": 4010,
+   "calls": 12030,
+   "keyMs": 28.6980000000001,
+   "playMs": 59.2230000000003,
+   "longest": 31
+  },
+  "6418": {
+   "tracks": 100,
+   "keys": 1294,
+   "segs": 1186,
+   "calls": 3558,
+   "keyMs": 10.448,
+   "playMs": 40.2689999999998,
+   "longest": 31
+  },
+  "6420": {
+   "tracks": 112,
+   "keys": 224,
+   "segs": 0,
+   "calls": 0,
+   "keyMs": 3.687,
+   "playMs": 0,
+   "longest": 2
+  },
+  "6423": {
+   "tracks": 20,
+   "keys": 214,
+   "segs": 193,
+   "calls": 579,
+   "keyMs": 3.045,
+   "playMs": 5.408,
+   "longest": 31
+  }
+ },
+ "subframe": {
+  "mn": "ADBE Rotate Z",
+  "layer": "1D Rotation cubic inSine",
+  "rows": [
+   -8.13787606562078,
+   -8.04363438501379,
+   -7.94910627950164,
+   -7.85243064876158,
+   -7.75732663658481,
+   -7.66193872566502,
+   -7.56626774437285,
+   -7.47031451703167,
+   -7.37219010228384,
+   -7.27566934573316,
+   -7.17886880794875,
+   -7.08178929722748,
+   -6.98443161793876,
+   -6.88487939060646,
+   -6.78696235666462,
+   -6.68876955943893,
+   -6.5903017877483,
+   -6.49155982660128,
+   -6.39060025159486,
+   -6.29130691347882,
+   -6.19174173343262
+  ]
+ },
+ "elapsed_ms": 6282,
+ "png_files_at_end": {}
+}

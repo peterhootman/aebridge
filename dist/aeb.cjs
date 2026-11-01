@@ -11023,11 +11023,41 @@ var init_schema = __esm({
             },
             expression: {
               type: "string"
+            },
+            played: {
+              $ref: "#/$defs/PlayedReadings"
             }
           },
           required: [
             "mn",
             "type"
+          ],
+          additionalProperties: false
+        },
+        PlayedReadings: {
+          type: "object",
+          properties: {
+            at: {
+              type: "array",
+              items: {
+                type: "number"
+              }
+            },
+            every: {
+              type: "number"
+            },
+            rows: {
+              type: "array",
+              items: {
+                type: "array",
+                items: {}
+              }
+            }
+          },
+          required: [
+            "at",
+            "every",
+            "rows"
           ],
           additionalProperties: false
         },
@@ -15393,6 +15423,9 @@ var init_export_schema = __esm({
             },
             expression: {
               type: "string"
+            },
+            played: {
+              $ref: "#/$defs/PlayedReadings"
             }
           },
           required: [
@@ -15560,6 +15593,33 @@ var init_export_schema = __esm({
           ],
           additionalProperties: false
         },
+        PlayedReadings: {
+          type: "object",
+          properties: {
+            at: {
+              type: "array",
+              items: {
+                type: "number"
+              }
+            },
+            every: {
+              type: "number"
+            },
+            rows: {
+              type: "array",
+              items: {
+                type: "array",
+                items: {}
+              }
+            }
+          },
+          required: [
+            "at",
+            "every",
+            "rows"
+          ],
+          additionalProperties: false
+        },
         ExportTiming: {
           type: "object",
           properties: {
@@ -15702,7 +15762,7 @@ var init_run_schema = __esm({
               }
             },
             layers: {
-              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-66864-68151-src_ir_types.ts-66844-68155-src_ir_types.ts-66692-68156-src_ir_types.ts-66210-69799-src_ir_types.ts-0-77535%3E"
+              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-67673-68960-src_ir_types.ts-67653-68964-src_ir_types.ts-67501-68965-src_ir_types.ts-67019-70608-src_ir_types.ts-0-78344%3E"
             },
             warnings: {
               type: "array",
@@ -16016,7 +16076,7 @@ var init_run_schema = __esm({
           ],
           additionalProperties: false
         },
-        "Record<string,structure-src_ir_types.ts-66864-68151-src_ir_types.ts-66844-68155-src_ir_types.ts-66692-68156-src_ir_types.ts-66210-69799-src_ir_types.ts-0-77535>": {
+        "Record<string,structure-src_ir_types.ts-67673-68960-src_ir_types.ts-67653-68964-src_ir_types.ts-67501-68965-src_ir_types.ts-67019-70608-src_ir_types.ts-0-78344>": {
           type: "object",
           additionalProperties: {
             type: "object",
@@ -17512,7 +17572,8 @@ var init_lint = __esm({
         const a = keys[j - 1];
         const from = a === void 0 ? layer2.inPoint : a.hold === true || b.v === a.v ? b.t : Math.ceil(a.t + (end - a.v) / (b.v - a.v) * (b.t - a.t) - 1e-6);
         if (from >= layer2.outPoint) return;
-        this.report("warn", "PRECOMP_RUNS_OUT", lp, `layer "${layer2.name}": its time remap asks for frame ${b.v} of comp ${nested.name}, which ends at frame ${end}, so everything inside goes blank from about frame ${from} of comp ${comp.name}: the last frame with a picture is ${end - 1}; lower the key, or lengthen ${nested.name}`, { frame: from, remap: b.v, end });
+        const stays = keys.slice(j).every((k) => k.v >= end - 1e-6);
+        this.report("warn", "PRECOMP_RUNS_OUT", lp, `layer "${layer2.name}": its time remap asks for frame ${b.v} of comp ${nested.name}, which ends at frame ${end}, so everything inside goes blank ${stays ? "from" : "at"} about frame ${from} of comp ${comp.name}: the last frame with a picture is ${end - 1}; lower the key, or lengthen ${nested.name}`, { frame: from, remap: b.v, end });
       }
       // ----------------------------------------------------------------------------------------------- AABB cross-check
       checkAabb(doc, comp, layer2, lp, indexById, refs) {
@@ -17596,7 +17657,7 @@ var init_lint = __esm({
         }
       }
     };
-    TOKEN_HEAD = /^aeb:(fig|cl|ae):/;
+    TOKEN_HEAD = /^aeb:(fig|cl|ae|svg|lt):/;
   }
 });
 
@@ -19951,7 +20012,7 @@ var init_motion_rects = __esm({
     };
     NEUTRAL = { opacity: [100], position: [0, 0], scale: [100, 100], rotation: [0], tracking: [0], strokeWidth: [0], lineSpacing: [0, 0] };
     isKeyed3 = (a) => "keys" in a;
-    MOVING = /^\/(transform|animators)\/|\/path$/;
+    MOVING = /^\/(transform|animators)\/|\/(path|size)$|^\/contents\/.*\/transform\//;
     CLIP_SAMPLES = 60;
     CLIP_SLACK = 0.5;
   }
@@ -173863,9 +173924,9 @@ var require_gifenc = __commonJS({
 // src/render/gif.ts
 function realTime(frames2, compFps) {
   if (!compFps || compFps <= 0) return null;
-  const numbers2 = frames2.map((f) => f instanceof Uint8Array ? void 0 : f.frame);
-  if (numbers2.some((n) => typeof n !== "number")) return null;
-  const at2 = numbers2;
+  const numbers3 = frames2.map((f) => f instanceof Uint8Array ? void 0 : f.frame);
+  if (numbers3.some((n) => typeof n !== "number")) return null;
+  const at2 = numbers3;
   if (at2.some((n, i2) => i2 > 0 && n <= at2[i2 - 1])) return null;
   const cs = at2.map((n) => Math.round(n * 100 / compFps));
   const keep = [0];
@@ -174460,11 +174521,11 @@ function rotate([x, y], rad) {
     x * Math.sin(rad) + y * Math.cos(rad)
   ];
 }
-function assertNumbers(...numbers2) {
+function assertNumbers(...numbers3) {
   if (DEBUG_CHECK_NUMBERS) {
-    for (let i2 = 0; i2 < numbers2.length; i2++) {
-      if ("number" !== typeof numbers2[i2]) {
-        throw new Error(`assertNumbers arguments[${i2}] is not a number. ${typeof numbers2[i2]} == typeof ${numbers2[i2]}`);
+    for (let i2 = 0; i2 < numbers3.length; i2++) {
+      if ("number" !== typeof numbers3[i2]) {
+        throw new Error(`assertNumbers arguments[${i2}] is not a number. ${typeof numbers3[i2]} == typeof ${numbers3[i2]}`);
       }
     }
   }
@@ -176093,7 +176154,7 @@ function pathsExtent(paths) {
   }
   return Number.isFinite(min[0]) ? { min, max } : null;
 }
-function flatten2(path44, steps = 16) {
+function flatten3(path44, steps = 16) {
   const out2 = [];
   const n = path44.v.length;
   for (let k = 0; k < n; k += 1) {
@@ -176133,7 +176194,7 @@ function interiorProbe(poly, area) {
   return [mx - dy / len2 * nudge * side, my + dx / len2 * nudge * side];
 }
 function compoundModes(paths, rule) {
-  const polys = paths.map((p) => p.closed || p.v.length > 2 ? flatten2(p) : []);
+  const polys = paths.map((p) => p.closed || p.v.length > 2 ? flatten3(p) : []);
   const areas = polys.map((p) => p.length >= 3 ? signedArea3(p) : 0);
   const out2 = [];
   paths.forEach((_p, k) => {
@@ -176669,6 +176730,49 @@ var init_motion = __esm({
     init_spring();
     init_errors2();
     DEFAULT_MOTION_MAP = figma_motion_map_default;
+  }
+});
+
+// src/svg/fonts.ts
+function familyList(css) {
+  if (!css) return [];
+  return css.split(",").map((f) => f.trim().replace(/^['"]|['"]$/g, "").trim()).filter(Boolean).map((f) => GENERIC[f.toLowerCase()] ?? f);
+}
+function fontId(family, style) {
+  return "font:" + `${family}-${style}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+function pickFont(families, weight, italic, index) {
+  const w2 = Math.min(900, Math.max(100, Math.round(weight / 100) * 100));
+  const style = styleForWeight(w2, italic);
+  const ix = index ?? defaultIndex();
+  const list5 = families.length ? families : [DEFAULT_FAMILY];
+  for (const family2 of list5) {
+    const r2 = match({ family: family2, style, weight: w2, italic, postScriptName: null }, ix);
+    if (r2.stage !== "unresolved") {
+      return { ref: { id: fontId(family2, style), family: family2, style, weight: w2, italic, postScriptName: r2.psName, resolved: r2 }, resolvedFamily: true };
+    }
+  }
+  const family = list5[0];
+  const r = match({ family, style, weight: w2, italic, postScriptName: null }, ix);
+  return { ref: { id: fontId(family, style), family, style, weight: w2, italic, postScriptName: null, resolved: r }, resolvedFamily: false };
+}
+var GENERIC, DEFAULT_FAMILY;
+var init_fonts2 = __esm({
+  "src/svg/fonts.ts"() {
+    "use strict";
+    init_fonts();
+    GENERIC = {
+      "sans-serif": "Helvetica",
+      serif: "Times New Roman",
+      monospace: "Courier New",
+      cursive: "Apple Chancery",
+      fantasy: "Papyrus",
+      "system-ui": "Helvetica Neue",
+      "ui-sans-serif": "Helvetica Neue",
+      "ui-serif": "Times New Roman",
+      "ui-monospace": "Courier New"
+    };
+    DEFAULT_FAMILY = "Inter";
   }
 });
 
@@ -210450,7 +210554,7 @@ function detClId(seed) {
 function sha256Hex(data2) {
   return (0, import_node_crypto11.createHash)("sha256").update(data2).digest("hex");
 }
-function fontId(family, style, ps) {
+function fontId2(family, style, ps) {
   const base2 = ps && ps.trim() !== "" ? ps : `${family}-${style}`;
   return "font:" + base2.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
@@ -213514,7 +213618,7 @@ function ellipsePath3(w2, h) {
     o: [[0, k * ry], [-k * rx, 0], [0, -k * ry], [k * rx, 0]]
   };
 }
-function cubicAt(p0, p1, p2, p3, t) {
+function cubicAt2(p0, p1, p2, p3, t) {
   const u2 = 1 - t;
   const a = u2 * u2 * u2;
   const b = 3 * u2 * u2 * t;
@@ -213522,7 +213626,7 @@ function cubicAt(p0, p1, p2, p3, t) {
   const d = t * t * t;
   return [a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0], a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1]];
 }
-function flatten4(path44, steps = 16) {
+function flatten5(path44, steps = 16) {
   const n = path44.v.length;
   const pts = [];
   const segs = path44.closed ? n : n - 1;
@@ -213535,7 +213639,7 @@ function flatten4(path44, steps = 16) {
     if (o[0] === 0 && o[1] === 0 && ii[0] === 0 && ii[1] === 0) continue;
     const p1 = [p0[0] + o[0], p0[1] + o[1]];
     const p2 = [p3[0] + ii[0], p3[1] + ii[1]];
-    for (let s = 1; s < steps; s++) pts.push(cubicAt(p0, p1, p2, p3, s / steps));
+    for (let s = 1; s < steps; s++) pts.push(cubicAt2(p0, p1, p2, p3, s / steps));
   }
   if (!path44.closed && n > 0) pts.push(path44.v[n - 1]);
   return pts;
@@ -213589,7 +213693,7 @@ function selfIntersects(a) {
   return false;
 }
 function containment(paths) {
-  const polys = paths.map((p) => flatten4(p));
+  const polys = paths.map((p) => flatten5(p));
   const area = polys.map(signedArea5);
   const n = paths.length;
   let ambiguous = false;
@@ -214587,7 +214691,7 @@ function fontQuery(style) {
 }
 function fontRef(ctx, style, at2) {
   const q = fontQuery(style);
-  const id = fontId(q.fontFamily, q.fontStyle, q.fontPostScriptName);
+  const id = fontId2(q.fontFamily, q.fontStyle, q.fontPostScriptName);
   const known = ctx.fonts.get(id);
   if (known) return known;
   const ref3 = { id, family: q.fontFamily, style: q.fontStyle, weight: q.fontWeight, italic: q.italic, postScriptName: q.fontPostScriptName };
@@ -215098,7 +215202,7 @@ function sameMetrics2(node, built, base2, size) {
   for (const id of new Set(built.ids)) {
     if (id === 0) continue;
     const st = overrideStyle(node, id);
-    if (fontId(fontQuery(st).fontFamily, fontQuery(st).fontStyle, fontQuery(st).fontPostScriptName) !== base2.id) return false;
+    if (fontId2(fontQuery(st).fontFamily, fontQuery(st).fontStyle, fontQuery(st).fontPostScriptName) !== base2.id) return false;
     if ((st.fontSize ?? size) !== size || (st.letterSpacing ?? 0) !== spacing) return false;
   }
   return true;
@@ -226332,49 +226436,6 @@ var init_filters = __esm({
   }
 });
 
-// src/svg/fonts.ts
-function familyList(css) {
-  if (!css) return [];
-  return css.split(",").map((f) => f.trim().replace(/^['"]|['"]$/g, "").trim()).filter(Boolean).map((f) => GENERIC[f.toLowerCase()] ?? f);
-}
-function fontId2(family, style) {
-  return "font:" + `${family}-${style}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-}
-function pickFont(families, weight, italic, index) {
-  const w2 = Math.min(900, Math.max(100, Math.round(weight / 100) * 100));
-  const style = styleForWeight(w2, italic);
-  const ix = index ?? defaultIndex();
-  const list5 = families.length ? families : [DEFAULT_FAMILY];
-  for (const family2 of list5) {
-    const r2 = match({ family: family2, style, weight: w2, italic, postScriptName: null }, ix);
-    if (r2.stage !== "unresolved") {
-      return { ref: { id: fontId2(family2, style), family: family2, style, weight: w2, italic, postScriptName: r2.psName, resolved: r2 }, resolvedFamily: true };
-    }
-  }
-  const family = list5[0];
-  const r = match({ family, style, weight: w2, italic, postScriptName: null }, ix);
-  return { ref: { id: fontId2(family, style), family, style, weight: w2, italic, postScriptName: null, resolved: r }, resolvedFamily: false };
-}
-var GENERIC, DEFAULT_FAMILY;
-var init_fonts2 = __esm({
-  "src/svg/fonts.ts"() {
-    "use strict";
-    init_fonts();
-    GENERIC = {
-      "sans-serif": "Helvetica",
-      serif: "Times New Roman",
-      monospace: "Courier New",
-      cursive: "Apple Chancery",
-      fantasy: "Papyrus",
-      "system-ui": "Helvetica Neue",
-      "ui-sans-serif": "Helvetica Neue",
-      "ui-serif": "Times New Roman",
-      "ui-monospace": "Courier New"
-    };
-    DEFAULT_FAMILY = "Inter";
-  }
-});
-
 // src/svg/text.ts
 function nums(v) {
   if (!v) return [];
@@ -226477,7 +226538,7 @@ function buildTextLayers2(node, tc, idFor, frames2) {
     const first = block[0];
     const st0 = first.segments[0].style;
     const s = pl.similarity ? pl.scale : 1;
-    const fontFor2 = (st) => {
+    const fontFor3 = (st) => {
       const fams = familyList(st.fontFamily);
       const key = `${fams.join(",")}|${st.fontWeight}|${st.fontStyle}`;
       const hit = tc.picks.get(key);
@@ -226492,7 +226553,7 @@ function buildTextLayers2(node, tc, idFor, frames2) {
       return pick.ref;
     };
     const dropped = /* @__PURE__ */ new Set();
-    const font0 = fontFor2(st0);
+    const font0 = fontFor3(st0);
     const size0 = st0.fontSize;
     const tracking = (st) => {
       const ls2 = st.letterSpacing;
@@ -226518,7 +226579,7 @@ function buildTextLayers2(node, tc, idFor, frames2) {
         text += cleanText(seg.text, dropped);
         const st = seg.style;
         const run2 = { start: startIdx, end: text.length };
-        const f = fontFor2(st);
+        const f = fontFor3(st);
         if (f.id !== font0.id) run2.font = f.id;
         if (Math.abs(st.fontSize - size0) > 1e-6) run2.size = r33(st.fontSize * s);
         const fill3 = tc.resolveColor(st, "fill", at2);
@@ -235648,9 +235709,9 @@ function evidenceAepGroups(evidenceDir) {
   }).sort((a, b) => a.seq - b.seq);
 }
 function readChannelParts2(parts, name) {
-  const numbers2 = parts.map((p) => /\.(\d+)\.aep$/i.exec(p)?.[1]).filter((n) => n !== void 0).map(Number).sort((a, b) => a - b);
-  const gap = numbers2.findIndex((n, i2) => n !== i2 + 1);
-  if (gap >= 0) throw new RifxError("EVIDENCE_CHUNK_MISSING", `${name}: part ${gap + 1} of the split evidence is missing (found ${numbers2.join(", ")})`, { name, parts: numbers2, missing: [gap + 1] });
+  const numbers3 = parts.map((p) => /\.(\d+)\.aep$/i.exec(p)?.[1]).filter((n) => n !== void 0).map(Number).sort((a, b) => a - b);
+  const gap = numbers3.findIndex((n, i2) => n !== i2 + 1);
+  if (gap >= 0) throw new RifxError("EVIDENCE_CHUNK_MISSING", `${name}: part ${gap + 1} of the split evidence is missing (found ${numbers3.join(", ")})`, { name, parts: numbers3, missing: [gap + 1] });
   const channel2 = readChannelParts(parts.map((p) => walkRifx((0, import_node_fs4.readFileSync)(p))));
   return channel2[name]?.text ?? null;
 }
@@ -236971,7 +237032,7 @@ async function runWindows(script, opts, deps, lockFile, info, warnings, timeout)
   const t0 = deps.now();
   let child;
   try {
-    child = deps.spawn(exe, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    child = deps.spawn(exe, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: true });
   } catch (e) {
     throw new LaunchError("LAUNCH_FAILED", `cannot start ${exe}: ${e.message}`, { exe });
   }
@@ -238182,14 +238243,24 @@ function trackInfoOf(pointer, layer2) {
     return void 0;
   }
 }
+function builtHeight(height) {
+  return Math.max(4, Math.round(height));
+}
 function pointSpeedUnit(pointer, layer2, compHeight) {
   if (layer2.kind !== "shape" && layer2.kind !== "text" || !pointer.startsWith("/effects/")) return 1;
-  const info = trackInfoOf(pointer, layer2);
-  return info?.kind === "spatial" && info.tanDims === 2 ? compHeight : 1;
+  return trackInfoOf(pointer, layer2)?.kind === "spatial" ? builtHeight(compHeight) : 1;
+}
+function trackSpeedUnit(pointer, layer2, compHeight) {
+  const stretch = layer2.stretch ?? 100;
+  const timed = stretch > 0 && stretch !== 100 && trackInfoOf(pointer, layer2)?.kind !== "shape";
+  return pointSpeedUnit(pointer, layer2, compHeight) * (timed ? 100 / stretch : 1);
 }
 function pointSpeedTrip(pointer, layer2, doc) {
   if (!pointer.startsWith("/effects/") || trackInfoOf(pointer, layer2)?.kind !== "spatial" || trackInfoOf(pointer, layer2)?.tanDims !== 2) return null;
-  if (layer2.kind === "precomp") return doc.comps.find((c) => c.id === layer2.comp)?.height ?? null;
+  if (layer2.kind === "precomp") {
+    const nested = doc.comps.find((c) => c.id === layer2.comp);
+    return nested === void 0 ? null : builtHeight(nested.height);
+  }
   if (layer2.kind !== "solid" && layer2.kind !== "footage" && layer2.kind !== "adjustment") return null;
   return doc.footage.find((f) => f.id === layer2.footage)?.source.height ?? null;
 }
@@ -238474,9 +238545,9 @@ function remapToHostFrames(layer2, hostFps, fpsOf) {
     for (const e of [...key.ae.easeIn, ...key.ae.easeOut]) e.speed *= f;
   }
 }
-function pointSpeedsToAe(layer2, compHeight) {
+function speedsToAe(layer2, compHeight) {
   walkTracks(layer2, (track, pointer) => {
-    const unit = pointSpeedUnit(pointer, layer2, compHeight);
+    const unit = trackSpeedUnit(pointer, layer2, compHeight);
     if (unit === 1) return;
     for (const key of track.keys) {
       if (!key.ae) continue;
@@ -238650,7 +238721,7 @@ function toBuildDoc(doc, opts = {}) {
     for (const layer2 of comp.layers) {
       emitLayer(layer2, docFileKey, defs, presets, notes);
       remapToHostFrames(layer2, comp.fps, fpsOf);
-      pointSpeedsToAe(layer2, comp.height);
+      speedsToAe(layer2, comp.height);
     }
     return comp;
   });
@@ -239011,7 +239082,7 @@ function cannotShowIds(items) {
     if (i2.code !== "BACKEND_CANNOT_SHOW") continue;
     const d = i2.data ?? {};
     const ids = [];
-    const idOk = (v) => typeof v === "string" && /^(fig|cl|svg|lot|ae):/.test(v);
+    const idOk = (v) => typeof v === "string" && /^(fig|cl|svg|lt|ae):/.test(v);
     if (idOk(d.irLayer)) ids.push(d.irLayer);
     else if (idOk(d.layer)) ids.push(d.layer);
     else if (idOk(i2.at)) ids.push(i2.at);
@@ -239828,6 +239899,314 @@ init_typed_map();
 init_compile();
 init_ease();
 init_kinds();
+
+// src/motion/played.ts
+init_ease();
+function clampHandle(h) {
+  const c = (x) => x < 0.01 ? 0.01 : x > 0.99 ? 0.99 : x;
+  return { x: Array.isArray(h.x) ? h.x.map(c) : c(h.x), y: h.y };
+}
+function cubicAt(p1, p2, x) {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  const bez = (a, b, u2) => {
+    const v = 1 - u2;
+    return 3 * v * v * u2 * a + 3 * v * u2 * u2 * b + u2 * u2 * u2;
+  };
+  let lo = 0, hi = 1;
+  for (let i2 = 0; i2 < 60 && hi - lo > 1e-13; i2 += 1) {
+    const u2 = (lo + hi) / 2;
+    if (bez(p1.x, p2.x, u2) < x) lo = u2;
+    else hi = u2;
+  }
+  return bez(p1.y, p2.y, (lo + hi) / 2);
+}
+var STEPS2 = 2048;
+function pathPoint(c, u2) {
+  const v = 1 - u2;
+  return c.p0.map((a, d) => v * v * v * a + 3 * v * v * u2 * (c.p1[d] ?? 0) + 3 * v * u2 * u2 * (c.p2[d] ?? 0) + u2 * u2 * u2 * (c.p3[d] ?? 0));
+}
+function pathOf(p0, p1, p2, p3) {
+  const c = { p0, p1, p2, p3, lengths: new Float64Array(STEPS2 + 1) };
+  let last = p0;
+  for (let i2 = 1; i2 <= STEPS2; i2 += 1) {
+    const p = pathPoint(c, i2 / STEPS2);
+    c.lengths[i2] = c.lengths[i2 - 1] + Math.hypot(...p.map((x, d) => x - (last[d] ?? 0)));
+    last = p;
+  }
+  return c;
+}
+function pointAlong(c, y) {
+  const total = c.lengths[STEPS2];
+  const s = y * total;
+  if (s <= 0) return pathPoint(c, 0);
+  if (s >= total) return pathPoint(c, 1);
+  let lo = 0, hi = STEPS2;
+  while (hi - lo > 1) {
+    const m = lo + hi >> 1;
+    if (c.lengths[m] <= s) lo = m;
+    else hi = m;
+  }
+  const a = c.lengths[lo], b = c.lengths[hi];
+  return pathPoint(c, (lo + (b > a ? (s - a) / (b - a) : 0)) / STEPS2);
+}
+var numbers2 = (v) => typeof v === "number" ? [v] : Array.isArray(v) ? v : [];
+var isShape = (v) => !!v && typeof v === "object" && Array.isArray(v.v);
+function lerpShape(a, b, y) {
+  const mix2 = (p, q) => p.map((pt, j) => pt.map((x, d) => x + ((q[j]?.[d] ?? x) - x) * y));
+  return { closed: a.closed === true, v: mix2(a.v, b.v), i: mix2(a.i, b.i), o: mix2(a.o, b.o) };
+}
+function flatten2(v) {
+  if (isShape(v)) return [...v.v.flat(), ...v.i.flat(), ...v.o.flat()];
+  return numbers2(v);
+}
+var blockOf = (k) => k?.ae;
+function asksHold(a) {
+  return a.hold === true || a.easeOut === void 0 && a.ae?.interpOut === "HOLD";
+}
+var SPATIAL_SLACK = 0.02;
+var SPATIAL_SHARE = 1e-4;
+var SHAPE_SLACK = 2 ** -15;
+var OFF_GRID = 1e-9;
+var KEY_TICK = 1 / 23976;
+var READING_SLACK = 1e-4;
+function timeSlack(stretch = 100) {
+  return Math.max(1e-4, Math.abs(stretch) / 100 * KEY_TICK);
+}
+function playedSlack(kind, from, to, n, reach = 0, length = 0) {
+  if (kind === "spatial") return SPATIAL_SLACK + SPATIAL_SHARE * length;
+  const peak = Math.max(...kind === "shape" ? [...from, ...to].map(Math.abs) : [Math.abs(from[n] ?? 0), Math.abs(to[n] ?? 0)], 1e-6);
+  return (2 + reach) * 2 ** (Math.floor(Math.log2(peak)) - 23) + (kind === "shape" ? SHAPE_SLACK : 0);
+}
+var PlayedTrack = class {
+  input;
+  kind;
+  segs = /* @__PURE__ */ new Map();
+  constructor(input) {
+    this.input = input;
+    this.kind = input.info.kind;
+  }
+  /** The IR's value at a frame, in AE's native units: the key the frame falls in, the fraction the IR's cubic gives, AE's own key values. */
+  valueAt(frame) {
+    return this.clamped(this.unclamped(frame));
+  }
+  clamped(v) {
+    const range = this.input.range;
+    if (!range || isShape(v)) return v;
+    const lo = range[0] ?? -Infinity, hi = range[1] ?? Infinity;
+    const clamp2 = (x) => x < lo ? lo : x > hi ? hi : x;
+    return typeof v === "number" ? clamp2(v) : v.map(clamp2);
+  }
+  /** The IR's value at fraction x of AE's segment k: a reading off the grid is taken there, and `keyTime` holds where the segment sits (L-47). */
+  valueIn(k, x) {
+    return this.clamped(this.segment(k).at(x));
+  }
+  unclamped(frame) {
+    const { ir, got } = this.input;
+    const n = ir.length;
+    if (frame <= ir[0].t) return got[0].v;
+    if (frame >= ir[n - 1].t) return got[n - 1].v;
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) {
+      const m = lo + hi >> 1;
+      if (ir[m].t <= frame) lo = m;
+      else hi = m;
+    }
+    const a = ir[lo], b = ir[lo + 1];
+    if (asksHold(a)) return got[lo].v;
+    if (blockOf(a)?.roving === true || blockOf(b)?.roving === true) return this.rovingAt(lo, frame);
+    return this.segment(lo).at((frame - a.t) / (b.t - a.t));
+  }
+  /**
+   * A roving key has no time of its own: AE treats the run between two fixed keys as one ease over the summed arc length (p04, p16 h), so
+   * the ends' numbers shape the whole run and the path is walked to that distance. A reading here needs no time of a roving key, which
+   * is AE's to assign.
+   */
+  rovingAt(k, frame) {
+    const { ir, got, fps } = this.input;
+    let i2 = k, j = k + 1;
+    while (i2 > 0 && blockOf(ir[i2])?.roving === true) i2 -= 1;
+    while (j < ir.length - 1 && blockOf(ir[j])?.roving === true) j += 1;
+    const a = ir[i2], b = ir[j];
+    const lengths = [];
+    for (let m = i2; m < j; m += 1) lengths.push(this.segment(m).length());
+    const total = lengths.reduce((x, y2) => x + y2, 0);
+    const dur = (b.t - a.t) / fps;
+    const out2 = blockOf(a)?.easeOut?.[0] ?? { speed: 0, influence: 100 / 6 }, inn = blockOf(b)?.easeIn?.[0] ?? { speed: 0, influence: 100 / 6 };
+    const y = cubicAt(easePoint(out2, "out", dur, total, "spatial"), easePoint(inn, "in", dur, total, "spatial"), (frame - a.t) / (b.t - a.t));
+    let s = y * total;
+    for (let m = i2; m < j; m += 1) {
+      const len2 = lengths[m - i2];
+      if (s <= len2 || m === j - 1) return this.segment(m).along(len2 > 0 ? s / len2 : 0);
+      s -= len2;
+    }
+    return numbers2(got[j].v);
+  }
+  /**
+   * Whether a key of segment k sits off the IR's time, within what `keyTime` allows. A roving key has no time of its own, so it is not off
+   * anything. A key past the rule is late, not off the grid: `keyTime` fails it, and its readings stay at their comp time so they fail too,
+   * since those two are the tier's independent ways of seeing a late key (L-39's one-frame shift, 452 reading rows on the section 7 example).
+   */
+  offGrid(k) {
+    const { ir, got, fps } = this.input;
+    const a = ir[k], b = ir[k + 1];
+    if (blockOf(a)?.roving === true || blockOf(b)?.roving === true) return false;
+    const off = Math.max(Math.abs(got[k].t - a.t / fps), Math.abs(got[k + 1].t - b.t / fps));
+    return off > OFF_GRID && off <= (this.input.timeRule ?? timeSlack());
+  }
+  /** The length of segment k in seconds, the one a speed plays over: AE's own off the grid, the IR's on it, so nothing on the grid moves. */
+  secondsOf(k) {
+    const { ir, got, fps } = this.input;
+    if (this.offGrid(k)) return got[k + 1].t - got[k].t;
+    return (ir[k + 1].t - ir[k].t) / fps;
+  }
+  /** How far the handles of segment k stand, dimension n: see `playedSlack`. */
+  reachOf(k, n) {
+    return this.kind === "oneD" || this.kind === "multiD" || this.kind === "color" ? this.segment(k).reach(this.kind === "multiD" ? n : 0) : 0;
+  }
+  /** The length of segment k's path, on spatial: see `playedSlack`. */
+  lengthOf(k) {
+    return this.kind === "spatial" ? this.segment(k).length() : 0;
+  }
+  segment(k) {
+    let s = this.segs.get(k);
+    if (s === void 0) {
+      s = new Segment(this, k);
+      this.segs.set(k, s);
+    }
+    return s;
+  }
+  /** The speed of an auto-Bezier key, worked out from the key values: the rule L-8 measured, in the IR's units. */
+  autoSpeed(k, n) {
+    const { ir } = this.input;
+    const key = ir[k];
+    const before = ir[k - 1] ?? key, after = ir[k + 1] ?? key;
+    const a = { from: before.v, to: key.v, dur: k > 0 ? this.secondsOf(k - 1) : 0 };
+    const b = { from: key.v, to: after.v, dur: k + 1 < ir.length ? this.secondsOf(k) : 0 };
+    const dur = a.dur + b.dur;
+    if (dur <= 0) return 0;
+    const delta = (s) => this.kind === "spatial" ? spatialLength(s) : this.kind === "shape" ? 0 : segmentDelta(s, this.kind, n);
+    return this.kind === "shape" ? 1 : (delta(a) + delta(b)) / dur;
+  }
+};
+function easePoint(ease2, side, dur, delta, kind) {
+  let fx = ease2.influence / 100;
+  const reach = kind === "shape" ? 1 : delta / dur;
+  if ((kind === "spatial" || kind === "shape") && ease2.speed > 0 && ease2.speed * fx > reach) fx = reach / ease2.speed;
+  const fy = kind === "shape" ? ease2.speed * fx : delta === 0 ? fx : ease2.speed * fx * dur / delta;
+  return side === "out" ? { x: fx, y: fy } : { x: 1 - fx, y: 1 - fy };
+}
+var Segment = class {
+  track;
+  k;
+  straight;
+  sides = /* @__PURE__ */ new Map();
+  path;
+  constructor(track, k) {
+    this.track = track;
+    this.k = k;
+    const { ir } = track.input;
+    const a = ir[k], b = ir[k + 1];
+    const out2 = blockOf(a), inn = blockOf(b);
+    const authored = a.easeOut === void 0 && out2?.interpOut === "BEZIER" || b.easeIn === void 0 && inn?.interpIn === "BEZIER";
+    this.straight = !authored && isDiagonal(a.easeOut) && isDiagonal(b.easeIn);
+  }
+  /** The IR's value at fraction x of this segment's time. */
+  at(x) {
+    const { got } = this.track.input;
+    const from = got[this.k].v, to = got[this.k + 1].v;
+    const kind = this.track.kind;
+    if (kind === "shape") return lerpShape(from, to, this.progress(0, x));
+    const a = numbers2(from), b = numbers2(to);
+    if (kind === "spatial") return this.along(this.progress(0, x));
+    if (kind === "color") {
+      const y = this.progress(0, x);
+      return a.map((p, d) => p + ((b[d] ?? p) - p) * y);
+    }
+    const out2 = a.map((p, d) => p + ((b[d] ?? p) - p) * this.progress(d, x));
+    return typeof from === "number" ? out2[0] : out2;
+  }
+  progress(n, x) {
+    if (this.straight) return x;
+    return cubicAt(this.side("out", n), this.side("in", n), x);
+  }
+  /** The control point one side of the segment puts on the (0,0) to (1,1) square, for dimension n. */
+  side(side, n) {
+    const id = `${side}${n}`;
+    let p = this.sides.get(id);
+    if (p === void 0) {
+      p = this.sideOf(side, n);
+      this.sides.set(id, p);
+    }
+    return p;
+  }
+  sideOf(side, n) {
+    const { ir, fps } = this.track.input;
+    const key = side === "out" ? ir[this.k] : ir[this.k + 1];
+    const a = ir[this.k], b = ir[this.k + 1];
+    const block = blockOf(key);
+    const dur = this.track.secondsOf(this.k);
+    let ease2;
+    if (block?.temporalAutoBezier === true) ease2 = { speed: this.track.autoSpeed(side === "out" ? this.k : this.k + 1, n), influence: 100 / 6 };
+    else {
+      const handle2 = side === "out" ? key.easeOut : key.easeIn;
+      if (handle2 !== void 0) {
+        const h = handleAt(clampHandle(handle2), n);
+        const planned = (b.t - a.t) / fps;
+        if (dur === planned || this.track.kind === "shape") return h;
+        const fx = side === "out" ? h.x : 1 - h.x, fy = side === "out" ? h.y : 1 - h.y;
+        const delta = this.irDelta(n);
+        return easePoint({ speed: fy / fx * (delta / planned), influence: fx * 100 }, side, dur, delta, this.track.kind);
+      }
+      const list5 = side === "out" ? block?.easeOut : block?.easeIn;
+      ease2 = list5?.[n] ?? list5?.[0];
+    }
+    if (ease2 === void 0) return side === "out" ? { x: 1 / 6, y: 1 / 6 } : { x: 5 / 6, y: 5 / 6 };
+    return easePoint(ease2, side, dur, this.irDelta(n), this.track.kind);
+  }
+  /** The larger share of the delta a handle stands from its end of the segment. */
+  reach(n) {
+    if (this.straight) return 0;
+    return Math.max(Math.abs(this.side("out", n).y), Math.abs(1 - this.side("in", n).y));
+  }
+  /** The length of this segment's path in AE's values. */
+  length() {
+    const { got } = this.track.input;
+    const a = numbers2(got[this.k].v), b = numbers2(got[this.k + 1].v);
+    const c = this.spatialPath(a, b);
+    return c === null ? Math.hypot(...a.map((p, d) => p - (b[d] ?? p))) : c.lengths[STEPS2];
+  }
+  /** The point at fraction y of this segment's path. */
+  along(y) {
+    const { got } = this.track.input;
+    const a = numbers2(got[this.k].v), b = numbers2(got[this.k + 1].v);
+    const c = this.spatialPath(a, b);
+    return c === null ? a.map((p, d) => p + ((b[d] ?? p) - p) * y) : pointAlong(c, y);
+  }
+  /** What a speed in the IR's units is a share of: the IR's delta, or its path length on spatial. */
+  irDelta(n) {
+    const { ir } = this.track.input;
+    const a = ir[this.k], b = ir[this.k + 1];
+    if (this.track.kind === "spatial") {
+      const out2 = blockOf(a), inn = blockOf(b);
+      return spatialLength({ from: a.v, to: b.v, tanOut: a.to ?? out2?.tanOut, tanIn: b.ti ?? inn?.tanIn });
+    }
+    return segmentDelta({ from: a.v, to: b.v }, this.track.kind, n);
+  }
+  /** The spatial cubic of this segment, tangents from the IR, ends from AE. null: it has no tangents and runs along the chord. */
+  spatialPath(a, b) {
+    if (this.path !== void 0) return this.path;
+    const { ir } = this.track.input;
+    const ka = ir[this.k], kb = ir[this.k + 1];
+    const to = ka.to ?? blockOf(ka)?.tanOut ?? [];
+    const ti = kb.ti ?? blockOf(kb)?.tanIn ?? [];
+    const curved = to.some((x) => x !== 0) || ti.some((x) => x !== 0);
+    this.path = curved ? pathOf(a, a.map((p, d) => p + (to[d] ?? 0)), b.map((p, d) => p + (ti[d] ?? 0)), b) : null;
+    return this.path;
+  }
+};
+
+// src/motion/check.ts
 function channelNumber(x) {
   const a = Math.abs(x);
   return a >= 1 || a > 0 && a < 1e-6 ? Number(x.toPrecision(15)) : Number(x.toFixed(14));
@@ -239843,10 +240222,6 @@ function eqAeNumber(actual, expected) {
 }
 function eqTangent(actual, expected) {
   return eq15(Math.fround(actual), Math.fround(expected));
-}
-function clampHandle(h) {
-  const c = (x) => x < 0.01 ? 0.01 : x > 0.99 ? 0.99 : x;
-  return { x: Array.isArray(h.x) ? h.x.map(c) : c(h.x), y: h.y };
 }
 function leavesOf(root) {
   const byPath = /* @__PURE__ */ new Map();
@@ -239879,6 +240254,18 @@ function derivedNoise(kind, keys, k) {
     noise = Math.max(noise, ulp * norm2 / (b.t - a.t));
   }
   return noise;
+}
+function lengthShare(want, got, segments, timeRule = timeSlack()) {
+  let share = 0;
+  for (const j of segments) {
+    const a = want[j], b = want[j + 1], x = got[j], y = got[j + 1];
+    if (!a || !b || !x || !y || a.ae?.roving === true || b.ae?.roving === true) continue;
+    const off = Math.max(Math.abs(x.t - a.t), Math.abs(y.t - b.t));
+    if (off <= OFF_GRID || off > timeRule) continue;
+    const held = y.t - x.t;
+    if (held > 0) share = Math.max(share, Math.abs(held - (b.t - a.t)) / held);
+  }
+  return share;
 }
 function handleNoise(kind, seg, rise, delta) {
   if (kind === "shape" || kind === "hold" || delta === 0) return 0;
@@ -239943,7 +240330,7 @@ function tokenOf(layer2) {
 }
 function checkEases(input) {
   const { snapshot, expected, actual, run: run2 } = input;
-  const result = { tracks: 0, keys: 0, compared: 0, byTier: { bit: 0, handle: 0, readback: 0, exact: 0 }, failures: [], skipped: [], uncompared: [], pass: false };
+  const result = { tracks: 0, keys: 0, compared: 0, byTier: { bit: 0, handle: 0, readback: 0, exact: 0, played: 0 }, failures: [], skipped: [], uncompared: [], played: { segments: 0, judged: 0, readings: 0, skipped: 0, unread: 0 }, pass: false };
   for (const comp of snapshot.doc.comps) {
     const built = snapshot.build.comps.find((c) => c.id === comp.id);
     const expComp = expected.comps.find((c) => c.id === comp.id);
@@ -239990,7 +240377,9 @@ function checkEases(input) {
           row(-1, "keys", "exact", track.keys.length, got ? 0 : "leaf missing", false);
           return;
         }
-        compareTrack(track.keys, want.keys, got.keys, infoOf(pointer, layer2, track), pointer, row, result, roving(run2, token, path44), pointSpeedUnit(pointer, layer2, comp.height), pointSpeedTrip(pointer, layer2, snapshot.doc));
+        const info = infoOf(pointer, layer2, track);
+        compareTrack(track.keys, want.keys, got.keys, info, pointer, row, result, roving(run2, token, path44), trackSpeedUnit(pointer, layer2, comp.height), pointSpeedTrip(pointer, layer2, snapshot.doc), timeSlack(layer2.stretch));
+        if (track.keys.length === got.keys.length) comparePlayed({ ir: track.keys, got: got.keys, readings: got.played, info, fps: comp.fps, range: rangeOf(pointer, layer2, snapshot.doc.comps), timeRule: timeSlack(layer2.stretch) }, pointer, row, result, input.observe === void 0 ? void 0 : (s) => input.observe({ ...s, comp: comp.id, layer: layer2.name, pointer }));
       });
       if (token === "" || !expComp) continue;
       expLeaves ??= leaves(expComp);
@@ -240004,7 +240393,7 @@ function checkEases(input) {
       }
     }
   }
-  result.pass = result.tracks > 0 && result.failures.length === 0 && result.uncompared.length === 0;
+  result.pass = result.tracks > 0 && result.failures.length === 0 && result.uncompared.length === 0 && (result.played.segments === 0 || result.played.judged > 0);
   return result;
 }
 function compareAnimatorStatics(layer2, comp, token, want, got, result) {
@@ -240029,16 +240418,28 @@ function compareAnimatorStatics(layer2, comp, token, want, got, result) {
     row(pointer, a !== void 0 && sameValue(infoOf(pointer, layer2, { keys: [{ t: 0, v: w2.value }] }).kind, a.value, w2.value), w2.value, a === void 0 ? "leaf missing" : a.value);
   }
 }
+function rangeOf(pointer, layer2, comps) {
+  if (pointer === "/timeRemap" && layer2.kind === "precomp") {
+    const nested = comps.find((c) => c.id === layer2.comp);
+    return nested === void 0 ? null : [0, nested.durationFrames / nested.fps];
+  }
+  try {
+    return lookup(matchNameOf(pointer, layer2))?.range ?? null;
+  } catch {
+    return null;
+  }
+}
 function roving(run2, token, path44) {
   return run2?.layers[token]?.rovingTimes?.[path44];
 }
-function compareTrack(ir, want, got, info, pointer, row, result, rovingTimes, speedUnit, speedTrip) {
+function compareTrack(ir, want, got, info, pointer, row, result, rovingTimes, speedUnit, speedTrip, timeRule) {
   row(-1, "keys", "exact", ir.length, got.length, ir.length === got.length && want.length === got.length);
   if (ir.length !== got.length || want.length !== got.length) return;
   const skip = (key, field, reason) => {
     result.skipped.push({ pointer, key, field, reason });
   };
   let nextRoving = 0;
+  const valueScale2 = scaleBetween(ir, want);
   for (let k = 0; k < ir.length; k++) {
     const w2 = want[k];
     const g = got[k];
@@ -240051,7 +240452,7 @@ function compareTrack(ir, want, got, info, pointer, row, result, rovingTimes, sp
         const rt = rovingTimes[nextRoving++];
         row(k, "rovingTime", "readback", rt, g.t, typeof rt === "number" && Math.abs(g.t - rt) <= 1e-4);
       }
-    } else row(k, "t", "readback", w2.t, g.t, Math.abs(g.t - w2.t) <= 1e-4);
+    } else row(k, "t", "readback", w2.t, g.t, Math.abs(g.t - w2.t) <= timeRule);
     row(k, "v", "readback", w2.v, g.v, sameValue(info.kind, g.v, w2.v));
     row(k, "interpIn", "exact", wa.interpIn, ga?.interpIn, ga?.interpIn === wa.interpIn);
     row(k, "interpOut", "exact", wa.interpOut, ga?.interpOut, ga?.interpOut === wa.interpOut);
@@ -240073,6 +240474,7 @@ function compareTrack(ir, want, got, info, pointer, row, result, rovingTimes, sp
         }
         const literal2 = interp === "BEZIER" && wa.temporalAutoBezier !== true;
         const slack = literal2 ? 0 : derivedNoise(info.kind, want, k) / speedUnit;
+        const moved2 = literal2 ? 0 : lengthShare(want, got, interp === "BEZIER" ? [k - 1, k] : [side === "In" ? k - 1 : k], timeRule);
         const outer = side === "In" ? k === 0 : k === ir.length - 1;
         for (let n = 0; n < info.arity; n++) {
           const e = hasEase(wl, n) ?? hasEase(wl, 0);
@@ -240080,11 +240482,14 @@ function compareTrack(ir, want, got, info, pointer, row, result, rovingTimes, sp
           for (const f of ["speed", "influence"]) {
             const we = f === "speed" && outer ? 0 : e?.[f];
             const ge = a?.[f];
-            const derived = (x) => readback(x, we) || f === "speed" && Math.abs(x - we) <= 1e-3 * Math.max(1, Math.abs(we)) + slack;
+            const derived = (x) => readback(x, we) || f === "speed" && Math.abs(x - we) <= 1e-3 * Math.max(1, Math.abs(we)) + slack + moved2 * Math.abs(we);
             const ok = typeof ge === "number" && (literal2 ? eqAeNumber(ge, we) || f === "speed" && speedTrip !== null && ge === we / speedTrip * speedTrip : derived(ge));
             row(k, `${f}${side}[${n}]`, literal2 ? "bit" : "readback", we, ge, ok);
             const written2 = f === "speed" && literal2 && !outer && speedUnit !== 1 ? (side === "In" ? ir[k]?.ae?.easeIn : ir[k]?.ae?.easeOut)?.[n]?.speed : void 0;
-            if (written2 !== void 0) row(k, `speedUnit${side}[${n}]`, "bit", written2 / speedUnit, we, we === written2 / speedUnit);
+            if (written2 !== void 0) {
+              const held = written2 * valueScale2 / speedUnit;
+              row(k, `speedUnit${side}[${n}]`, "bit", held, we, valueScale2 === 1 ? we === held : Math.abs(we - held) <= 1e-12 * Math.abs(held));
+            }
           }
         }
       }
@@ -240101,6 +240506,12 @@ function compareTrack(ir, want, got, info, pointer, row, result, rovingTimes, sp
     }
   }
   if (info.kind !== "hold") compareHandles(ir, want, got, info, skip, row, speedUnit);
+}
+function scaleBetween(ir, native) {
+  const k = ir.findIndex((key, i2) => typeof key.v === "number" && i2 + 1 < ir.length && ir[i2 + 1]?.v !== key.v);
+  if (k < 0) return 1;
+  const scale = (native[k + 1]?.v - native[k]?.v) / (ir[k + 1]?.v - ir[k]?.v);
+  return Number.isFinite(scale) && Math.abs(scale - 1) > 1e-9 ? scale : 1;
 }
 function compareHandles(ir, want, got, info, skip, row, speedUnit) {
   const kind = info.kind;
@@ -240136,7 +240547,7 @@ function compareHandles(ir, want, got, info, skip, row, speedUnit) {
     const from = got[k].v;
     const to = got[k + 1].v;
     const seg = { from, to, tanOut: ga.tanOut, tanIn: gb.tanIn };
-    const pair = aeToHandles({ ...seg, dur: got[k + 1].t - got[k].t, kind, interpOut: ga.interpOut, interpIn: gb.interpIn, easeOut: inValues(ga.easeOut), easeIn: inValues(gb.easeIn) });
+    const pair = aeToHandles({ ...seg, dur: want[k + 1].t - want[k].t, kind, interpOut: ga.interpOut, interpIn: gb.interpIn, easeOut: inValues(ga.easeOut), easeIn: inValues(gb.easeIn) });
     const refOut = clampHandle(a.easeOut ?? { x: 1 / 6, y: 1 / 6 });
     const refIn = clampHandle(b.easeIn ?? { x: 5 / 6, y: 5 / 6 });
     const straight = isDiagonal(a.easeOut) && isDiagonal(b.easeIn);
@@ -240160,6 +240571,59 @@ function compareHandles(ir, want, got, info, skip, row, speedUnit) {
         row(k, `handle${side}.y[${n}]`, "handle", r.y, q.y, Math.abs(q.y - r.y) <= 1e-3 + slack);
       }
     }
+  }
+}
+function comparePlayed(input, pointer, row, result, observe) {
+  const { ir, got, readings, info } = input;
+  if (info.kind === "hold" || ir.length < 2) return;
+  const counts2 = result.played;
+  const track = new PlayedTrack(input);
+  const fps = input.fps;
+  const rows2 = /* @__PURE__ */ new Map();
+  for (const r of readings?.rows ?? []) rows2.set(r[0], r);
+  const every = readings?.every ?? 1;
+  const at2 = readings?.at ?? [];
+  ir.forEach((key, k) => {
+    if (key.ae?.roving === true) return;
+    const seconds2 = key.t / fps;
+    const t = got[k].t;
+    row(k, "keyTime", "played", seconds2, t, Math.abs(t - seconds2) <= input.timeRule);
+  });
+  for (let k = 0; k + 1 < ir.length; k++) {
+    const a = ir[k];
+    const b = ir[k + 1];
+    if (asksHold(a)) continue;
+    counts2.segments++;
+    const skip = (reason) => {
+      counts2.skipped++;
+      result.skipped.push({ pointer, key: k, field: "played", reason });
+    };
+    const r = rows2.get(k);
+    if (r === void 0) {
+      if (readings !== void 0 && every > 1 && k % every !== 0) skip(`a track past 3,000 segments is read every ${every} segments`);
+      else {
+        if (readings === void 0) counts2.unread++;
+        row(k, "played", "played", "readings", "none", false);
+      }
+      continue;
+    }
+    counts2.judged++;
+    const ta = got[k].t, tb = got[k + 1].t;
+    const offGrid = track.offGrid(k);
+    const reach = READING_SLACK / (tb - ta);
+    at2.forEach((f, j) => {
+      const frame = (ta + (tb - ta) * f) * fps;
+      const want = flatten2(offGrid ? track.valueIn(k, f) : track.valueAt(frame));
+      const reading = flatten2(r[j + 1]);
+      counts2.readings++;
+      const from = flatten2(got[k].v), to = flatten2(got[k + 1].v);
+      observe?.({ key: k, at: f, kind: info.kind, frame, want, got: reading, from, to, curve: (f2) => flatten2(track.valueAt(f2)) });
+      const early = offGrid ? flatten2(track.valueIn(k, f - reach)) : null;
+      const late = offGrid ? flatten2(track.valueIn(k, f + reach)) : null;
+      const inTime = (n) => early !== null && late !== null ? Math.abs(late[n] - early[n]) / 2 : 0;
+      const bad = want.length !== reading.length ? 0 : want.findIndex((w2, n) => !(Math.abs(reading[n] - w2) <= playedSlack(info.kind, from, to, n, track.reachOf(k, n), track.lengthOf(k)) + inTime(n)));
+      row(k, `played[${f}]`, "played", bad < 0 ? want : want[bad], bad < 0 ? reading : reading[bad], bad < 0);
+    });
   }
 }
 
@@ -240855,6 +241319,11 @@ function valueAt(track, frame, ctx) {
   if (track.keys.length === 0) throw new MotionError("IR_KEY_ORDER", `${ctx.layerId}${ctx.pointer}: a keyed track without keys has no value`);
   return evalKeys(track.keys, frame, ctx);
 }
+function segmentEnd(at2, dur, e, ctx) {
+  if (dur !== void 0 || e?.kind !== "spring") return at2 + (dur ?? 0);
+  const r = resolveEase(e);
+  return at2 + springSettle({ mass: r.mass, stiffness: r.stiffness, damping: r.damping, velocity: 0, from: 0, to: 1 }, ctx.fps, Math.max(0, ctx.compEnd - at2)).frame;
+}
 function springParams(s) {
   const { mass, stiffness, damping, velocity } = s;
   if (isNumeric(s.from) && isNumeric(s.to)) return { mass, stiffness, damping, velocity, from: s.from, to: s.to };
@@ -240864,6 +241333,12 @@ function springSampler(s, ctx) {
   const params = springParams(s);
   if (isNumeric(s.from) && isNumeric(s.to)) return (f) => springSample(params, (f - s.at) / ctx.fps);
   return (f) => mix(s.from, s.to, springScalar(s.mass, s.stiffness, s.damping, 0, 1, 0, (f - s.at) / ctx.fps));
+}
+function onTarget(params, seconds2) {
+  const list5 = (v) => Array.isArray(v) ? v : [v];
+  const at2 = list5(springSample(params, seconds2)), to = list5(params.to), from = list5(params.from);
+  const span = Math.max(...to.map((x, k) => Math.abs(x - from[k])));
+  return at2.every((x, k) => Math.abs(x - to[k]) <= 1e-3 * span);
 }
 function samplerOf(run2, anchors, ctx) {
   const a = anchors[0], b = anchors[anchors.length - 1];
@@ -241183,7 +241658,7 @@ function addRun(p, run2, ctx) {
 function anchorAt(p, t) {
   return p.keys.find((k) => k.t === t);
 }
-function flatten3(p, run2, ctx) {
+function flatten4(p, run2, ctx) {
   const start = p.keys.findIndex((k) => k.t === run2.from), end = p.keys.findIndex((k) => k.t === run2.to);
   const dense = denseRun(p.keys.slice(start, end + 1), { ...run2, smooth: false }, p, { before: true, after: true }, ctx);
   p.keys.splice(start, end - start + 1, ...dense);
@@ -241201,7 +241676,7 @@ function replaceRange(p, lo, hi, fresh, ctx, retune = false) {
     if (run2.from > hi || run2.to < lo) continue;
     if (run2.to === lo && run2.from < lo && same3(anchorAt(p, lo)?.v, head.v)) continue;
     if (run2.from === hi && run2.to > hi && same3(anchorAt(p, hi)?.v, tail.v)) continue;
-    flatten3(p, run2, ctx);
+    flatten4(p, run2, ctx);
     if (p.runs.length === 0) delete p.authored;
   }
   for (const run2 of [...p.pending]) {
@@ -241449,8 +241924,10 @@ function runToSettle(p, runs, ctx) {
     if (end === void 0) continue;
     const shared = p.runs.some((r) => r.from === run2.to);
     const room = (shared ? run2.to : next !== void 0 ? next.t - 1 : Math.max(ctx.compEnd, run2.to)) - au.at;
-    const settle = springSettle(springParams({ ...au, from: au.from, to: au.to }), ctx.fps, room);
+    const params = springParams({ ...au, from: au.from, to: au.to });
+    const settle = springSettle(params, ctx.fps, room);
     if (settle.settled === "threshold" && au.at + settle.frame <= run2.to) continue;
+    if (settle.settled !== "threshold" && onTarget(params, (run2.to - au.at) / ctx.fps)) continue;
     const stop2 = settle.settled === "threshold" ? au.at + settle.frame : au.at + room;
     if (stop2 > run2.to) {
       release(p, p.keys, j, "out", ctx);
@@ -241527,8 +242004,10 @@ function squircleTrack(tracks, ctx) {
   const size = squircleContext(ctx, "size"), radii2 = squircleContext(ctx, "radii"), smoothing = squircleContext(ctx, "smoothing");
   const pathAt = (f) => {
     const [w2, h] = valueAt(tracks.size, f, size);
-    const s = squirclePath(Math.max(0, w2), Math.max(0, h), valueAt(tracks.radii, f, radii2), valueAt(tracks.smoothing, f, smoothing), { keepDegenerate: true });
-    return { closed: true, v: s.v, i: s.i, o: s.o };
+    const width = Math.max(0, w2), height = Math.max(0, h);
+    const s = squirclePath(width, height, valueAt(tracks.radii, f, radii2), valueAt(tracks.smoothing, f, smoothing), { keepDegenerate: true });
+    const dx = (tracks.rest[0] - width) / 2, dy = (tracks.rest[1] - height) / 2;
+    return { closed: true, v: dx === 0 && dy === 0 ? s.v : s.v.map((q) => [q[0] + dx, q[1] + dy]), i: s.i, o: s.o };
   };
   const params = [
     { track: tracks.size, ctx: size },
@@ -241566,10 +242045,12 @@ function squircleTrack(tracks, ctx) {
 
 // src/motion/layers.ts
 var import_node_path23 = __toESM(require("node:path"), 1);
+init_names();
 init_model();
 init_util();
 init_bounds();
 init_shared();
+init_fonts2();
 init_matrix();
 
 // src/motion/handles/timing.ts
@@ -241922,14 +242403,39 @@ function addSquircle(state, name, o) {
   layer2.transform.position = { k: at2 };
   return add(state, layer2, o, what);
 }
+var STYLE_WORDS = "(?:ultra|extra|semi|demi)?[ -]?(?:thin|hairline|light|regular|normal|book|medium|bold|black|heavy)";
+var STYLE_AT_END = new RegExp(`[ -]((?:${STYLE_WORDS})(?:[ -]italic)?|italic)$`, "i");
+var capitalized = (name) => name === name.toLowerCase() ? name.replace(/(^|[ -])([a-z])/g, (_, a, b) => a + b.toUpperCase()) : name;
+function fontFor2(state, name, what) {
+  if (typeof name !== "string" || name === "") throw invalid(`${what}: a font is a name such as 'Inter Semi Bold', got ${show(name)}`);
+  const held = state.doc.fonts.find((f) => f.id === name || f.postScriptName === name);
+  if (held !== void 0) return held.id;
+  const bare = name.replace(/^font:/, "").trim();
+  const style = STYLE_AT_END.exec(bare)?.[1] ?? "Regular";
+  const family = capitalized(bare.replace(STYLE_AT_END, "").trim());
+  const key = styleKey(style.replace(/-/g, " "));
+  const same5 = state.doc.fonts.find((f) => f.family.toLowerCase() === family.toLowerCase() && styleKey(f.style).weight === key.weight && styleKey(f.style).italic === key.italic);
+  if (same5 !== void 0) return same5.id;
+  const { ref: ref3, resolvedFamily } = pickFont([family], key.weight, key.italic, void 0);
+  state.doc.fonts.push(ref3);
+  state.report.push(motionItem("info", "MOTION_FONT_ADDED", `${what}: ${ref3.family} ${ref3.style} joined the document as ${ref3.id}`, ref3.id, { font: ref3.id }));
+  if (!resolvedFamily) state.report.push(motionItem("warn", "FONT_SUBSTITUTED", `${what}: font ${ref3.family} ${ref3.style} did not resolve to a local file; the preview draws a stand-in, and After Effects substitutes it unless the font is installed`, ref3.id, { font: ref3.id }));
+  return ref3.id;
+}
+function textValues(state, doc, given, what) {
+  if (given.font !== void 0) doc.font = fontFor2(state, given.font, what);
+  if (given.fill !== void 0) doc.fill = parseColor(given.fill);
+  if (given.stroke !== void 0) doc.stroke = { ...given.stroke, color: parseColor(given.stroke.color) };
+  if (given.runs !== void 0) doc.runs = given.runs.map((run2) => ({ ...run2, ...run2.fill === void 0 ? {} : { fill: parseColor(run2.fill) }, ...run2.font === void 0 ? {} : { font: fontFor2(state, run2.font, what) } }));
+  return doc;
+}
 function textDocument2(state, doc, what) {
   if (doc === null || typeof doc !== "object" || Array.isArray(doc)) throw invalid(`${what} takes a TextDocument (or part of one), got ${show(doc)}`);
   const d = structuredClone(doc);
-  const font = d.font ?? state.doc.fonts[0]?.id;
-  if (font === void 0) throw invalid(`${what}: the document holds no font to default to; name one with { font }`);
+  const font = d.font ?? state.doc.fonts[0]?.id ?? fontFor2(state, "Inter Regular", what);
   const size = d.size ?? 24;
   const text = (d.text ?? "").replace(/\r\n|\n/g, "\r");
-  return { tracking: 0, leading: size * 1.2, justification: 0, runs: [], fill: [0, 0, 0], ...d, text, font, size };
+  return textValues(state, { tracking: 0, leading: size * 1.2, justification: 0, runs: [], fill: [0, 0, 0], ...d, text, font, size }, d, what);
 }
 function addText(state, name, doc, o) {
   const what = `comp.add.text "${name}"`;
@@ -242123,6 +242629,10 @@ function insideRebased(state, comp, layer2, oldTop, newTop, at2, f) {
     return true;
   }
 }
+function flewIn(state, comp, layer2, start, end) {
+  const on = (f) => insideRebased(state, comp, layer2, null, null, f, f);
+  return !on(start) && on(end);
+}
 function sameShape(comp, oldTop, newTop, a, b) {
   try {
     const at2 = (f) => multiply(invert2(chainAt(comp, newTop, f)), chainAt(comp, oldTop, f));
@@ -242155,10 +242665,12 @@ function reparent(state, layer2, parent, at2) {
   const animated3 = chains.filter(transformKeyedOrAnimated);
   const clamp2 = (f) => Math.max(0, Math.min(f, comp.durationFrames));
   const landing = landingOf(state, comp, oldParent, parent, animated3);
+  const chainEnd = landing.frame;
   if (at2 === void 0 && landing.departed !== void 0) {
     const end = landing.frame, start = landing.departed;
+    const arrives = insideRebased(state, comp, layer2, oldParent, parent, end, end) && !insideRebased(state, comp, layer2, oldParent, parent, start, end) && animated3.some((l) => flewIn(state, comp, l, start, end));
     const stays = insideRebased(state, comp, layer2, oldParent, parent, end, end) && insideRebased(state, comp, layer2, oldParent, parent, end, start) && insideRebased(state, comp, layer2, oldParent, parent, start, end);
-    if (!stays || !sameShape(comp, oldParent, parent, end, start)) {
+    if (!arrives && (!stays || !sameShape(comp, oldParent, parent, end, start))) {
       landing.frame = start;
       landing.design = true;
     }
@@ -242189,7 +242701,7 @@ function reparent(state, layer2, parent, at2) {
   if (animated3.length > 0) {
     const last = animated3.reduce((a, b) => Math.max(...transformAnchors(b)) > Math.max(...transformAnchors(a)) ? b : a);
     const offset2 = rebaseOffset(comp, layer2, oldParent, parent, oldToNew, 0);
-    const note2 = landing.frame === null || frame === landing.frame ? "" : ` At frame ${landing.frame}, where the chains land, it sits ${rebaseOffset(comp, layer2, oldParent, parent, oldToNew, landing.frame)} px from the old chain.`;
+    const note2 = chainEnd === null || frame === chainEnd ? "" : ` At frame ${chainEnd}, where the chains land, it sits ${rebaseOffset(comp, layer2, oldParent, parent, oldToNew, chainEnd)} px from the old chain.`;
     let atZero = null;
     try {
       atZero = multiply(invert2(chainAt(comp, parent, 0)), chainAt(comp, oldParent, 0));
@@ -242197,7 +242709,7 @@ function reparent(state, layer2, parent, at2) {
       atZero = null;
     }
     const message = `"${layer2.name}": re-based at frame ${frame} while "${last.name}" in the parent chains is animated, so at frame 0 it sits ${offset2} px from where the old chain held it, and it follows only its new parent.${note2}${carried(oldToNew, atZero)}`;
-    state.report.push(motionItem("warn", "PARENT_REBASE_ANIMATED", message, layer2.id, { at: frame, landing: landing.frame, offset: offset2 }));
+    state.report.push(motionItem("warn", "PARENT_REBASE_ANIMATED", message, layer2.id, { at: frame, landing: chainEnd, offset: offset2 }));
     if (at2 !== void 0 || !landing.design) freeFromFigmaBox(layer2);
   }
   const mattes = helpersOf(comp, layer2.id).filter((h) => isMatteRole(h) && h.parent === layer2.parent);
@@ -242280,11 +242792,11 @@ function lengthOf(c) {
   return cubicLength(c.p0, c.p1, c.p2, c.p3);
 }
 function signedArea4(p) {
-  const STEPS2 = 16;
+  const STEPS3 = 16;
   const points = [];
   for (let j = 0; j < segmentCount(p); j += 1) {
     const c = segmentAt(p, j);
-    for (let s = 0; s < STEPS2; s += 1) points.push(cubicPoint(c.p0, c.p1, c.p2, c.p3, s / STEPS2));
+    for (let s = 0; s < STEPS3; s += 1) points.push(cubicPoint(c.p0, c.p1, c.p2, c.p3, s / STEPS3));
   }
   if (!p.closed) points.push(p.v[p.v.length - 1]);
   let area = 0;
@@ -242323,13 +242835,13 @@ function split(p, j, t) {
   p.o.splice(j + 1, 0, sub(r1, s));
 }
 function parameterAt(c, distance) {
-  const STEPS2 = 200;
+  const STEPS3 = 200;
   let run2 = 0;
   let last = c.p0;
-  for (let s = 1; s <= STEPS2; s += 1) {
-    const q = cubicPoint(c.p0, c.p1, c.p2, c.p3, s / STEPS2);
+  for (let s = 1; s <= STEPS3; s += 1) {
+    const q = cubicPoint(c.p0, c.p1, c.p2, c.p3, s / STEPS3);
     const step = Math.hypot(q[0] - last[0], q[1] - last[1]);
-    if (run2 + step >= distance) return step > 0 ? (s - 1 + (distance - run2) / step) / STEPS2 : (s - 1) / STEPS2;
+    if (run2 + step >= distance) return step > 0 ? (s - 1 + (distance - run2) / step) / STEPS3 : (s - 1) / STEPS3;
     run2 += step;
     last = q;
   }
@@ -242585,7 +243097,7 @@ init_kinds();
 function compileKeys(doc) {
   return compileAe(doc, { kindOf: (pointer, layer2) => trackInfoOf(pointer, layer2) });
 }
-function rangeOf(pointer, layer2, comps) {
+function rangeOf2(pointer, layer2, comps) {
   if (pointer === "/timeRemap" && layer2.kind === "precomp") {
     const nested = comps.find((c) => c.id === layer2.comp);
     return nested === void 0 ? null : [0, nested.durationFrames];
@@ -242602,7 +243114,7 @@ function rangeOf(pointer, layer2, comps) {
   }
 }
 function trackContext(doc, comp, layer2, pointer, track, report3) {
-  const range = rangeOf(pointer, layer2, doc.comps);
+  const range = rangeOf2(pointer, layer2, doc.comps);
   return {
     ...range === null ? {} : { range },
     fps: comp.fps > 0 ? comp.fps : 30,
@@ -242911,6 +243423,12 @@ function noteLine(state, t) {
   const line = callerLine(state.keyLines.file);
   if (line !== null) state.keyLines.lines.set(`${t.layer.id}${t.pointer}`, line);
 }
+function noteShared(state, t) {
+  if (t.comp === state.comp) return;
+  const shown = state.doc.comps.flatMap((c) => c.layers.filter((l) => l.kind === "precomp" && l.comp === t.comp.id));
+  if (shown.length < 2) return;
+  reportOnce(state, "warn", "PRECOMP_SHARED", t.comp.id, `${t.label}: comp ${t.comp.name} is one comp shown by ${shown.length} layers (${shown.map((l) => l.figmaName ?? l.name).join(", ")}), so this write shows on all of them, as a shared comp does in After Effects. To tell them apart, add what differs as a layer above each one`);
+}
 function sampleOf2(track) {
   return "k" in track ? track.k : track.keys[0]?.v;
 }
@@ -242918,7 +243436,7 @@ function keyContext(state, t, track) {
   const info = t.info ?? trackInfoOf(t.pointer, t.layer) ?? trackKind(t.pointer, sampleOf2(track));
   const ctx = { fps: t.comp.fps, compEnd: t.comp.durationFrames, layerId: t.layer.id, pointer: t.pointer, info, separable: t.separable === true, report: state.report };
   if (t.flip !== void 0) ctx.flip = t.flip();
-  const range = t.info === void 0 ? rangeOf(t.pointer, t.layer, state.doc.comps) : null;
+  const range = t.info === void 0 ? rangeOf2(t.pointer, t.layer, state.doc.comps) : null;
   if (range !== null) ctx.range = range;
   return ctx;
 }
@@ -242962,6 +243480,7 @@ function propertyHandle(state, get3, o = {}) {
   const commit = (t, track) => {
     t.touched?.();
     t.write(track);
+    noteShared(state, t);
     surfaceGuide(state, t.comp, t.layer);
     noteLine(state, t);
   };
@@ -243020,11 +243539,16 @@ function propertyHandle(state, get3, o = {}) {
         if (t.family === "doc") throw holdOnly(t, "from()");
         const at2 = frame(t, required(options.at, "at", `${t.label}: from().to()`));
         const dur = options.dur === void 0 ? void 0 : frame(t, options.dur);
-        const rest = valueAt(track, at2, ctx);
+        const here = valueAt(track, at2, ctx);
+        const end = segmentEnd(at2, dur, options.ease, ctx);
+        const rest = target2 === void 0 ? valueAt(track, end, ctx) : here;
+        if (JSON.stringify(rest) !== JSON.stringify(here)) {
+          state.report.push(motionItem("info", "MOTION_TARGET_KEYED", `${t.label}: from().to() names no target and this track moves, so the segment ends on what the track holds at frame ${end}, ${show(rest)}, not on the ${show(here)} of frame ${at2}`, `${t.layer.id}${t.pointer}`, { at: at2, end }));
+        }
         const start = opts?.relative === true ? add3(t, rest, v) : t.coerce(v);
-        const end = target2 === void 0 ? rest : t.coerce(target2.v);
-        if (isSpring(options.ease)) springFrom(t, track, ctx, start, end, at2, dur, options.ease);
-        else commit(t, insertSegment(track, start, end, at2, needDur(t, dur, "from().to()"), options.ease, ctx));
+        const goal = target2 === void 0 ? rest : t.coerce(target2.v);
+        if (isSpring(options.ease)) springFrom(t, track, ctx, start, goal, at2, dur, options.ease);
+        else commit(t, insertSegment(track, start, goal, at2, needDur(t, dur, "from().to()"), options.ease, ctx));
         spaced(t, ctx);
       };
       return { to };
@@ -243099,7 +243623,7 @@ function propertyHandle(state, get3, o = {}) {
   labelApi(handle2, { name: "this property handle", code: "MOTION_SCRIPT_INVALID" });
   return handle2;
 }
-function rangeOf2(t) {
+function rangeOf3(t) {
   try {
     const path44 = toMatchPath(qualifyPointer(t.layer, t.pointer));
     return lookup(path44[path44.length - 1].replace(/:\d+$/, ""))?.range ?? null;
@@ -243117,13 +243641,14 @@ function settableHandle(state, get3) {
         throw invalid(`${t.label}: set() writes one static value and this track holds ${track.keys.length} key(s); keys() replaces them`);
       }
       const value = t.coerce(v);
-      const range = rangeOf2(t);
+      const range = rangeOf3(t);
       const [lo, hi] = range ?? [null, null];
       for (const x of Array.isArray(value) ? value : [value]) {
         if (lo !== null && x < lo || hi !== null && x > hi) throw invalid(`${t.label}: set(${show(v)}) is outside After Effects' range [${lo ?? "-inf"}, ${hi ?? "inf"}]`);
       }
       t.touched?.();
       t.write("keys" in track ? { k: value } : { ...track, k: value });
+      noteShared(state, t);
     },
     abs: () => handle2
   };
@@ -243144,7 +243669,7 @@ function tracksOf(item11) {
   let tracks = PARAMS.get(item11);
   if (tracks === void 0) {
     const s = item11.squircle;
-    tracks = { size: { k: s.size }, radii: { k: s.cornerRadii }, smoothing: { k: s.smoothing } };
+    tracks = { size: { k: s.size }, radii: { k: s.cornerRadii }, smoothing: { k: s.smoothing }, rest: s.size };
     PARAMS.set(item11, tracks);
   }
   return tracks;
@@ -243677,6 +244202,7 @@ function layerHandle(state, bound) {
       if ("keys" in next) next.authored = { kind: "morph", from: holder.id, to: other !== void 0 ? other.layer.id : "path", correspondence };
       t.touched?.();
       t.write(next);
+      noteShared(state, t);
       noteLine(state, t);
       if (raw === void 0 || inPlace === true) return;
       const landed = centreOf(targetPath);
@@ -243809,7 +244335,8 @@ function layerHandle(state, bound) {
       // a script cannot read the document, so a partial one fills in from the rest
       coerce: (v) => {
         if (v === null || typeof v !== "object" || Array.isArray(v)) throw invalid(`${label2}: a value is a TextDocument (or part of one), got ${show(v)}`);
-        const merged = { ...structuredClone(current2()), ...structuredClone(v) };
+        const given = v;
+        const merged = textValues(state, { ...structuredClone(current2()), ...structuredClone(given) }, given, label2);
         merged.text = merged.text.replace(/\r\n|\n/g, "\r");
         return merged;
       },
@@ -243819,6 +244346,11 @@ function layerHandle(state, bound) {
       }
     };
   });
+  const fraction = (flabel) => (v) => {
+    const x = num4(v, flabel);
+    if (x > 1) throw invalid(`${flabel} runs from 0 to 1, not in percent as a layer's opacity does, so ${show(v)} is past full strength; write ${x / 100}`);
+    return x;
+  };
   const effectHandles = (query) => {
     let i2 = layer2.effects.findIndex((e) => e.name === query || e.kind === "raw" && e.matchName === query);
     if (i2 < 0) i2 = layer2.effects.findIndex((e) => EFFECT_NAMES[e.kind] === query);
@@ -243845,7 +244377,7 @@ function layerHandle(state, bound) {
     for (const [field, family] of Object.entries(fields)) {
       out2[field] = propertyHandle(state, () => {
         const flabel = `${label2} ${field}`;
-        const coerce = family === "color" ? parseColor : family === "vector" ? (v) => vec23(v, flabel) : (v) => num4(v, flabel);
+        const coerce = family === "color" ? parseColor : family === "vector" ? (v) => vec23(v, flabel) : field === "opacity" ? fraction(flabel) : (v) => num4(v, flabel);
         return fieldTarget(layer2, effect, `/effects/${i2}`, field, flabel, family, coerce);
       });
     }
@@ -244050,7 +244582,7 @@ function clampBaked(doc, report3) {
   eachTrack(doc, (track, pointer, layer2) => {
     const b = track.baked;
     if (!b) return;
-    const range = rangeOf(pointer, layer2, doc.comps);
+    const range = rangeOf2(pointer, layer2, doc.comps);
     if (!range) return;
     const [lo, hi] = range;
     const clamp2 = (x) => x < lo ? lo : x > hi ? hi : x;
@@ -244437,6 +244969,7 @@ function formatLs(doc, rows2) {
     }
   }
   flushTable();
+  if (doc.fonts.length > 0) out2.push("", "fonts", ...doc.fonts.map((f) => `  ${f.id}  ${f.family} ${f.style}`));
   return out2.join("\n");
 }
 
@@ -244695,9 +245228,10 @@ function failureItem(row) {
   return item2("error", "EASE_ROUNDTRIP_FAILED", STAGE4, `${row.token} ${row.pointer} key ${row.key} ${row.field}: expected ${shown(row.expected)}, read ${shown(row.actual)} (tier ${row.tier})`, { at: `${row.token}${row.pointer}`, data: row });
 }
 function checkSummary(r) {
-  const tiers = ["bit", "handle", "readback", "exact"].map((t) => `${r.byTier[t]} ${t}`).join(", ");
+  const tiers = ["bit", "handle", "readback", "exact", "played"].map((t) => `${r.byTier[t]} ${t}`).join(", ");
   const left = r.uncompared.length > 0 ? `, ${r.uncompared.length} keyed track(s) not compared` : "";
-  return `${r.tracks} track(s), ${r.keys} key(s), ${r.compared} comparisons (${tiers}), ${r.skipped.length} skipped${left}`;
+  const played = `played ${r.played.judged} of ${r.played.segments} segment(s), ${r.played.readings} reading(s), ${r.played.skipped} segment(s) not judged`;
+  return `${r.tracks} track(s), ${r.keys} key(s), ${r.compared} comparisons (${tiers}), ${r.skipped.length} skipped${left}; ${played}`;
 }
 function readJsonFile(file, what) {
   try {
@@ -244734,13 +245268,17 @@ function runMotionVerify(ctx) {
     (0, import_node_fs29.mkdirSync)(outDir, { recursive: true });
     const checkFile = import_node_path26.default.join(outDir, "ease-check.json");
     (0, import_node_fs29.writeFileSync)(checkFile, JSON.stringify({ buildId: snapshot.buildId, export: found.files.map((f) => display(f, ctx.io.cwd)), ...result }, null, 2) + "\n");
+    const noReadings = result.played.judged === 0 && result.played.unread > 0 ? "this export holds no readings of what After Effects plays, so its exporter is older than the played tier, and aeb-export.jsx from this bundle will read none either. Run aeb build ae, run the new bundle, then its aeb-export.jsx, then aeb motion verify on that bundle" : null;
+    if (noReadings !== null) items.push(item2("error", "EASE_READINGS_MISSING", STAGE4, noReadings, { data: { unread: result.played.unread } }));
     for (const row of result.failures.slice(0, FAILURE_ROWS)) items.push(failureItem(row));
     if (result.failures.length > FAILURE_ROWS) items.push(item2("error", "EASE_ROUNDTRIP_FAILED", STAGE4, `and ${result.failures.length - FAILURE_ROWS} more failing row(s); ease-check.json holds them all`, { data: { failures: result.failures.length } }));
     for (const u2 of result.uncompared.slice(0, FAILURE_ROWS)) items.push(item2("error", "EASE_TRACK_UNCOMPARED", STAGE4, `"${u2.layer}" ${u2.pointer} holds keys nothing compared: ${u2.reason}`, { at: `${u2.comp}/${u2.layer}${u2.pointer}`, data: u2 }));
     const counts2 = checkSummary(result);
-    if (result.pass) items.push(item2("info", "EASE_ROUNDTRIP_OK", STAGE4, `every ease round-tripped: ${counts2}`, { data: { tracks: result.tracks, keys: result.keys, compared: result.compared, byTier: result.byTier, skipped: result.skipped.length } }));
+    if (result.pass) items.push(item2("info", "EASE_ROUNDTRIP_OK", STAGE4, `every ease round-tripped: ${counts2}`, { data: { tracks: result.tracks, keys: result.keys, compared: result.compared, byTier: result.byTier, skipped: result.skipped.length, played: result.played } }));
     else if (result.tracks === 0 && result.uncompared.length === 0) items.push(item2("error", "EASE_ROUNDTRIP_FAILED", STAGE4, `nothing was compared: the build holds no keyed track (${counts2})`, { data: { tracks: result.tracks } }));
+    else if (result.failures.length === 0 && result.uncompared.length === 0) items.push(item2("error", "EASE_ROUNDTRIP_FAILED", STAGE4, `no segment was judged at the played tier, so nothing says what After Effects plays (${counts2})`, { data: { played: result.played } }));
     const lines = [`ease round trip: ${result.pass ? "pass" : "FAIL"} (${counts2})`];
+    if (noReadings !== null) lines.push(noReadings);
     if (found.doc.timing) lines.push(exportTimingLine(found.doc.timing));
     lines.push(`wrote ${display(checkFile, ctx.io.cwd)}`);
     return { items, payload: result, text: lines.join("\n"), reportDir: outDir };

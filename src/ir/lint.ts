@@ -34,7 +34,7 @@
 //   PRECOMP_RUNS_OUT      a precomp layer that runs past the end of its comp, so the frames after it are blank (warn)
 //   AABB_UNCHECKED        a Figma-sourced layer whose box or whose Figma box could not be compared (info)
 //   AABB_MISMATCH         the comp-space box differs from origin.figma.absoluteBoundingBox: warn above 0.05 px, error above 0.5 px
-//   IR_EMITTER_MARK       an identity token line (^aeb:(fig|cl|ae):) at the head of a layer, comp or folder comment, or a frame-0
+//   IR_EMITTER_MARK       an identity token line (^aeb:(fig|cl|ae|svg|lt):) at the head of a layer, comp or folder comment, or a frame-0
 //                         marker whose comment is 'aeb': both are emitter-only (section 11.2), toBuildDoc writes them
 
 import type {
@@ -582,7 +582,9 @@ class Linter {
     // before the first key the remap holds it; on a ramp the frame is where a straight line crosses, and an ease moves that a little
     const from = a === undefined ? layer.inPoint : a.hold === true || b.v === a.v ? b.t : Math.ceil(a.t + ((end - a.v) / (b.v - a.v)) * (b.t - a.t) - 1e-6);
     if (from >= layer.outPoint) return;
-    this.report('warn', 'PRECOMP_RUNS_OUT', lp, `layer "${layer.name}": its time remap asks for frame ${b.v} of comp ${nested.name}, which ends at frame ${end}, so everything inside goes blank from about frame ${from} of comp ${comp.name}: the last frame with a picture is ${end - 1}; lower the key, or lengthen ${nested.name}`, { frame: from, remap: b.v, end });
+    // a remap that leaves the end again draws again: a reverse from it, or a spring whose overshoot was clamped on it, is blank only there
+    const stays = keys.slice(j).every((k) => k.v >= end - 1e-6);
+    this.report('warn', 'PRECOMP_RUNS_OUT', lp, `layer "${layer.name}": its time remap asks for frame ${b.v} of comp ${nested.name}, which ends at frame ${end}, so everything inside goes blank ${stays ? 'from' : 'at'} about frame ${from} of comp ${comp.name}: the last frame with a picture is ${end - 1}; lower the key, or lengthen ${nested.name}`, { frame: from, remap: b.v, end });
   }
 
   // ----------------------------------------------------------------------------------------------- AABB cross-check
@@ -961,7 +963,7 @@ function localRect(layer: Layer, refs: { footageById: Map<string, AeirProject['f
  * Lints a document that already passed validate(). `profile` 'lottie-safe' adds the losses the Lottie projection cannot carry;
  * the projection's own scan (lottie.fidelity) adds the backend-specific ones.
  */
-const TOKEN_HEAD = /^aeb:(fig|cl|ae):/;
+const TOKEN_HEAD = /^aeb:(fig|cl|ae|svg|lt):/;
 
 // Section 11.2: identity tokens and both aeb markers are emitter-only; the IR's comments and markers never contain them.
 function checkEmitterMarks(linter: Linter, doc: AeirProject): void {

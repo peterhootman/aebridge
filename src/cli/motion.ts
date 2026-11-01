@@ -338,9 +338,10 @@ function failureItem(row: EaseCheckRow): ReportItem {
 
 /** One line per tier, the numbers a reader needs to tell a real pass from a gate that compared nothing. */
 function checkSummary(r: EaseCheckResult): string {
-  const tiers = (['bit', 'handle', 'readback', 'exact'] as const).map((t) => `${r.byTier[t]} ${t}`).join(', ');
+  const tiers = (['bit', 'handle', 'readback', 'exact', 'played'] as const).map((t) => `${r.byTier[t]} ${t}`).join(', ');
   const left = r.uncompared.length > 0 ? `, ${r.uncompared.length} keyed track(s) not compared` : '';
-  return `${r.tracks} track(s), ${r.keys} key(s), ${r.compared} comparisons (${tiers}), ${r.skipped.length} skipped${left}`;
+  const played = `played ${r.played.judged} of ${r.played.segments} segment(s), ${r.played.readings} reading(s), ${r.played.skipped} segment(s) not judged`;
+  return `${r.tracks} track(s), ${r.keys} key(s), ${r.compared} comparisons (${tiers}), ${r.skipped.length} skipped${left}; ${played}`;
 }
 
 function readJsonFile<T>(file: string, what: string): T {
@@ -383,13 +384,18 @@ export function runMotionVerify(ctx: CommandContext): CommandResult {
     mkdirSync(outDir, { recursive: true });
     const checkFile = path.join(outDir, 'ease-check.json');
     writeFileSync(checkFile, JSON.stringify({ buildId: snapshot.buildId, export: found.files.map((f) => display(f, ctx.io.cwd)), ...result }, null, 2) + '\n');
+    // a bundle carries its own copy of the exporter, so running that one again reads nothing new: only a new build does (L-48)
+    const noReadings = result.played.judged === 0 && result.played.unread > 0 ? 'this export holds no readings of what After Effects plays, so its exporter is older than the played tier, and aeb-export.jsx from this bundle will read none either. Run aeb build ae, run the new bundle, then its aeb-export.jsx, then aeb motion verify on that bundle' : null;
+    if (noReadings !== null) items.push(item('error', 'EASE_READINGS_MISSING', STAGE, noReadings, { data: { unread: result.played.unread } }));
     for (const row of result.failures.slice(0, FAILURE_ROWS)) items.push(failureItem(row));
     if (result.failures.length > FAILURE_ROWS) items.push(item('error', 'EASE_ROUNDTRIP_FAILED', STAGE, `and ${result.failures.length - FAILURE_ROWS} more failing row(s); ease-check.json holds them all`, { data: { failures: result.failures.length } }));
     for (const u of result.uncompared.slice(0, FAILURE_ROWS)) items.push(item('error', 'EASE_TRACK_UNCOMPARED', STAGE, `"${u.layer}" ${u.pointer} holds keys nothing compared: ${u.reason}`, { at: `${u.comp}/${u.layer}${u.pointer}`, data: u }));
     const counts = checkSummary(result);
-    if (result.pass) items.push(item('info', 'EASE_ROUNDTRIP_OK', STAGE, `every ease round-tripped: ${counts}`, { data: { tracks: result.tracks, keys: result.keys, compared: result.compared, byTier: result.byTier, skipped: result.skipped.length } }));
+    if (result.pass) items.push(item('info', 'EASE_ROUNDTRIP_OK', STAGE, `every ease round-tripped: ${counts}`, { data: { tracks: result.tracks, keys: result.keys, compared: result.compared, byTier: result.byTier, skipped: result.skipped.length, played: result.played } }));
     else if (result.tracks === 0 && result.uncompared.length === 0) items.push(item('error', 'EASE_ROUNDTRIP_FAILED', STAGE, `nothing was compared: the build holds no keyed track (${counts})`, { data: { tracks: result.tracks } }));
+    else if (result.failures.length === 0 && result.uncompared.length === 0) items.push(item('error', 'EASE_ROUNDTRIP_FAILED', STAGE, `no segment was judged at the played tier, so nothing says what After Effects plays (${counts})`, { data: { played: result.played } }));
     const lines = [`ease round trip: ${result.pass ? 'pass' : 'FAIL'} (${counts})`];
+    if (noReadings !== null) lines.push(noReadings);
     if (found.doc.timing) lines.push(exportTimingLine(found.doc.timing));
     lines.push(`wrote ${display(checkFile, ctx.io.cwd)}`);
     return { items, payload: result, text: lines.join('\n'), reportDir: outDir };

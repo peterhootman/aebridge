@@ -37,7 +37,7 @@
 //   travel to another machine and a bundle carries no builder path (6.1, as for FontRef.resolved.file above).
 import { createHash } from 'node:crypto';
 import type { AeirProject, Asset, Authored, BakeInfo, BezierPath, BuildDoc, Comp, FontRef, GradientStops, Layer, Mask, Marker, Origin, ReportItem, ShapeItem, SourceInfo } from '../ir/types.ts';
-import { pointSpeedUnit } from '../ae/track-info.ts';
+import { trackSpeedUnit } from '../ae/track-info.ts';
 import { isFigId, toToken } from '../ir/index.ts';
 import { walkTracks } from '../shared/compile.ts';
 import { presetSha, type PaintKind } from './ffx.ts';
@@ -165,11 +165,11 @@ function remapToHostFrames(layer: Layer, hostFps: number, fpsOf: ReadonlyMap<str
   }
 }
 
-// A speed the IR holds in px per second, as AE reads it on this track (L-38). Only the speeds move: the values stay px, so this is no
-// valueScale, and the runtime writes what it is given. `expected` is built from this document, so the gate's reference moves with it.
-function pointSpeedsToAe(layer: Layer, compHeight: number): void {
+// A speed the IR holds in units per composition second, as AE reads it on this track (L-38, L-40). Only the speeds move: the values stay, so
+// this is no valueScale, and the runtime writes what it is given. `expected` is built from this document, so the gate's reference moves with it.
+function speedsToAe(layer: Layer, compHeight: number): void {
   walkTracks(layer, (track, pointer) => {
-    const unit = pointSpeedUnit(pointer, layer, compHeight);
+    const unit = trackSpeedUnit(pointer, layer, compHeight);
     if (unit === 1) return;
     for (const key of track.keys) {
       if (!key.ae) continue;
@@ -373,7 +373,7 @@ export function toBuildDoc(doc: AeirProject, opts: ToBuildDocOptions = {}): Buil
     for (const layer of comp.layers) {
       emitLayer(layer, docFileKey, defs, presets, notes);
       remapToHostFrames(layer, comp.fps, fpsOf);
-      pointSpeedsToAe(layer, comp.height);
+      speedsToAe(layer, comp.height);
     }
     return comp;
   });

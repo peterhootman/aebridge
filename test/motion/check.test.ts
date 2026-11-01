@@ -28,7 +28,13 @@ before(() => {
 });
 after(() => built.cleanup());
 
-const check = (a: ExportDoc = actual, snapshot: Snapshot = built.snapshot, run = built.run.run): ReturnType<typeof checkEases> => checkEases({ snapshot, expected: built.expected, actual: a, run });
+// the rows here move what AE stored and not what AE played, a state AE cannot be in, so the played tier stays out of this file's verdicts:
+// test/motion/played.test.ts holds that tier to its own failures, and the first test below reads it whole
+const check = (a: ExportDoc = actual, snapshot: Snapshot = built.snapshot, run = built.run.run): ReturnType<typeof checkEases> => {
+  const r = checkEases({ snapshot, expected: built.expected, actual: a, run });
+  const failures = r.failures.filter((f) => f.tier !== 'played');
+  return { ...r, failures, pass: r.tracks > 0 && failures.length === 0 && r.uncompared.length === 0 };
+};
 
 function leafOf(doc: ExportDoc, layer: string, mn: string): RawProperty {
   for (const comp of doc.comps) {
@@ -48,10 +54,10 @@ function leafOf(doc: ExportDoc, layer: string, mn: string): RawProperty {
 const key = (leaf: RawProperty, k: number): Keyframe<unknown> & { ae: AeKeyData } => (leaf.keys as (Keyframe<unknown> & { ae: AeKeyData })[])[k] as Keyframe<unknown> & { ae: AeKeyData };
 
 test('the run it all starts from passes, and it compared every tier', () => {
-  const c = check();
+  const c = checkEases({ snapshot: built.snapshot, expected: built.expected, actual, run: built.run.run });
   assert.deepEqual(c.failures, []);
   assert.equal(c.pass, true);
-  for (const tier of ['bit', 'handle', 'readback', 'exact'] as const) assert.ok(c.byTier[tier] > 0, tier);
+  for (const tier of ['bit', 'handle', 'readback', 'exact', 'played'] as const) assert.ok(c.byTier[tier] > 0, tier);
   assert.equal(c.tracks, CELLS.length);
 });
 
@@ -167,7 +173,8 @@ test('roving keys: t and eases are skipped, and rovingTimes is the check when ru
   const a = structuredClone(actual);
   key(leafOf(a, 'Roving extra', 'ADBE Position'), 1).t += 0.5;
   assert.deepEqual(check(a).failures.map((f) => [f.field, f.tier]), [['rovingTime', 'readback']]);
-  assert.equal(checkEases({ snapshot: built.snapshot, expected: built.expected, actual: a }).pass, true, 'without run.json nothing can judge a roving time');
+  const noRun = checkEases({ snapshot: built.snapshot, expected: built.expected, actual: a });
+  assert.deepEqual(noRun.failures.filter((f) => f.tier !== 'played'), [], 'without run.json only the readings can judge a roving time');
 });
 
 test('a missing leaf, a missing layer and a missing comp fail; a document with no keyed track never reads as passed', () => {

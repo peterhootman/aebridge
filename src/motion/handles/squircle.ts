@@ -12,16 +12,18 @@ function tracksOf(item: PathItem): SquircleTracks {
   let tracks = PARAMS.get(item);
   if (tracks === undefined) {
     const s = item.squircle as NonNullable<PathItem['squircle']>;
-    tracks = { size: { k: s.size }, radii: { k: s.cornerRadii }, smoothing: { k: s.smoothing } };
+    tracks = { size: { k: s.size }, radii: { k: s.cornerRadii }, smoothing: { k: s.smoothing }, rest: s.size };
     PARAMS.set(item, tracks);
   }
   return tracks;
 }
 
-export function squircleTarget<T>(state: MotionState, base: Target<BezierPath>, item: PathItem, name: keyof SquircleTracks, touched: () => void): Target<T> {
+type Param = Exclude<keyof SquircleTracks, 'rest'>;
+
+export function squircleTarget<T>(state: MotionState, base: Target<BezierPath>, item: PathItem, name: Param, touched: () => void): Target<T> {
   const tracks = tracksOf(item);
   const ctx = (): ReturnType<typeof keyContext> => keyContext(state, base, item.path);
-  const coerce: Record<keyof SquircleTracks, (v: unknown) => unknown> = {
+  const coerce: Record<Param, (v: unknown) => unknown> = {
     size: (v) => vec2(v, `${base.label} size`),
     radii: (v) => radii(v, `${base.label} radii`),
     smoothing: (v) => num(v, `${base.label} smoothing`),

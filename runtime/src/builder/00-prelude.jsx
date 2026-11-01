@@ -126,8 +126,8 @@ AEB.enumValue = function (enumName, member) {
   }
 };
 
-// The identity token grammar of section 10.5: the first comment line aeb:fig:..., aeb:cl:... or aeb:ae:...
-AEB.TOKEN_RE = /^aeb:(fig|cl|ae):/;
+// The identity token grammar of section 10.5: the first comment line aeb:fig:..., aeb:cl:..., aeb:ae:..., aeb:svg:... or aeb:lt:...
+AEB.TOKEN_RE = /^aeb:(fig|cl|ae|svg|lt):/;
 
 AEB.splitLines = function (s) {
   return String(s).split(/\r\n|\r|\n/);

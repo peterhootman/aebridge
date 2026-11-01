@@ -147,10 +147,10 @@ export interface BuiltRun {
  * buildAe into a temp folder, then runBundle: the bundle, its export and the two documents the exit harness reads. `patch`
  * edits the bundle between the two, which is how a test breaks the runtime or the exporter on purpose.
  */
-export function buildAndRun(doc: AeirProject, opts: { buildId?: string; run?: RunJsxOptions; patch?: (dir: string) => void } = {}): BuiltRun {
+export function buildAndRun(doc: AeirProject, opts: { buildId?: string; run?: RunJsxOptions; patch?: (dir: string) => void; allowExpressions?: boolean } = {}): BuiltRun {
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'aeb-built-run-'));
   try {
-    const res = buildAe(doc, { out: path.join(tmp, 'handoff', 'run-01'), stateDir: path.join(tmp, '.aeb'), buildId: opts.buildId ?? '01JBFAKEAERUN0000000000000', aeTarget: '26.5' });
+    const res = buildAe(doc, { out: path.join(tmp, 'handoff', 'run-01'), stateDir: path.join(tmp, '.aeb'), buildId: opts.buildId ?? '01JBFAKEAERUN0000000000000', ...(opts.allowExpressions === true ? { allowExpressions: true } : {}), aeTarget: '26.5' });
     opts.patch?.(res.dir);
     return {
       run: runBundle(res.dir, { appVersion: '26.5', ...(opts.run ?? {}) }),

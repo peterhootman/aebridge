@@ -6,15 +6,18 @@
 // formulas recover from the exported speed and influence. A field left out is listed in `skipped` with the rule that says so; a
 // whole keyed track left out is `uncompared`, and fails the gate, since a gate that did not look must not read as passed (L-19).
 import { lookup } from '../ae/matchnames.ts';
-import { pointSpeedTrip, pointSpeedUnit, trackInfoOf } from '../ae/track-info.ts';
+import { matchNameOf, pointSpeedTrip, trackInfoOf, trackSpeedUnit } from '../ae/track-info.ts';
 import { qualifyPointer, toMatchPath } from '../ae/typed-map.ts';
-import type { AeEase, AeKeyData, ExportDoc, ExportLayer, Handle, Keyframe, Layer, PropertyGroup, RawProperty, RunJson, Snapshot } from '../ir/types.ts';
+import type { AeEase, AeKeyData, Comp, ExportDoc, ExportLayer, Handle, Keyframe, Layer, PlayedReadings, PropertyGroup, RawProperty, RunJson, Snapshot } from '../ir/types.ts';
 import { walkTracks } from '../shared/compile.ts';
 import { aeToHandles, handleAt, isDiagonal, segmentDelta, spatialLength } from '../shared/ease.ts';
 import type { EaseKind, TrackInfo } from '../shared/index.ts';
 import { rawTypeInfo, trackKind } from '../shared/kinds.ts';
+import { asksHold, clampHandle, flatten, OFF_GRID, PlayedTrack, playedSlack, READING_SLACK, timeSlack } from './played.ts';
 
-export type EaseCheckTier = 'bit' | 'handle' | 'readback' | 'exact';
+export { clampHandle };
+
+export type EaseCheckTier = 'bit' | 'handle' | 'readback' | 'exact' | 'played';
 
 export interface EaseCheckRow {
   comp: string;
@@ -37,7 +40,33 @@ export interface EaseCheckResult {
   skipped: { pointer: string; key: number; field: string; reason: string }[];
   // keyed tracks nothing could look at: none of their keys were compared, so `pass` is false while any is here
   uncompared: { comp: string; layer: string; pointer: string; reason: string }[];
+  // the played tier in numbers (L-39): a pass that compared little is not a pass, so these are printed beside it
+  played: PlayedCounts;
   pass: boolean;
+}
+
+export interface PlayedCounts {
+  segments: number; // segments the IR asks to play: every segment of a keyed track but those that hold and TEXT_DOCUMENT's
+  judged: number; // of those, segments whose readings were compared
+  readings: number; // valueAtTime readings compared
+  skipped: number; // of `segments`, those not judged: each is a row in `skipped`, field played, with the reason
+  unread: number; // of `segments`, those whose track holds no readings at all: every one of them is a failure, and an exporter older than L-39 leaves nothing else
+}
+
+/** One reading against the IR's curve, for whoever measures the tier's noise (L-39). */
+export interface PlayedSample {
+  comp: string;
+  layer: string;
+  pointer: string;
+  key: number;
+  at: number;
+  kind: EaseKind | 'hold';
+  frame: number;
+  want: number[];
+  got: number[];
+  from: number[];
+  to: number[];
+  curve: (frame: number) => number[]; // the IR's curve in AE's units, at any frame
 }
 
 export interface EaseCheckInput {
@@ -45,6 +74,7 @@ export interface EaseCheckInput {
   expected: ExportDoc; // .aeb/builds/<buildId>/expected.export.json
   actual: ExportDoc; // through the folder channel (EVIDENCE/export-<nn>.aep) or the fake's runBundle
   run?: RunJson; // run.json of the same build: roving keys are then checked against rovingTimes
+  observe?: (sample: PlayedSample) => void; // every reading the played tier compares
 }
 
 /**
@@ -80,12 +110,6 @@ export function eqAeNumber(actual: number, expected: number): boolean {
 /** The tier 'bit' on a spatial tangent (ruling L-2): AE keeps those as float32 (p17 b_values: 1/3 reads 0.3333333432674408). */
 export function eqTangent(actual: number, expected: number): boolean {
   return eq15(Math.fround(actual), Math.fround(expected));
-}
-
-/** The handle compileAe actually compiled: x clamped to [0.01, 0.99]. The round trip compares against this, not the authored x (P2-29). */
-export function clampHandle(h: Handle): Handle {
-  const c = (x: number): number => (x < 0.01 ? 0.01 : x > 0.99 ? 0.99 : x);
-  return { x: Array.isArray(h.x) ? h.x.map(c) : c(h.x), y: h.y };
 }
 
 interface Leaves {
@@ -134,6 +158,26 @@ export function derivedNoise(kind: EaseKind | 'hold', keys: { t: number; v: unkn
     noise = Math.max(noise, (ulp * norm) / (b.t - a.t));
   }
   return noise;
+}
+
+/**
+ * Ruling L-47: how far off the grid moves a speed AE derives. AE reads a LINEAR side as the delta over its own segment, to 4e-7 on
+ * handoff/played-stretch-02, and a key off the frame grid gives that segment its own length, so the speed moves by the two lengths' share
+ * of each other: 4e-5 s on a 1-frame segment is 1.2e-3 of the speed, past the 11.3 tolerance on a right build.
+ * Only keys between OFF_GRID and the time rule from where `expected` puts them count: 0 on the grid, and past the rule `t` fails the key and
+ * its speed gets nothing for it. A roving key's time is AE's to give. An auto-Bezier side averages both segments beside it, so it takes the worse.
+ */
+export function lengthShare(want: NativeKey[], got: NativeKey[], segments: number[], timeRule = timeSlack()): number {
+  let share = 0;
+  for (const j of segments) {
+    const a = want[j], b = want[j + 1], x = got[j], y = got[j + 1];
+    if (!a || !b || !x || !y || a.ae?.roving === true || b.ae?.roving === true) continue;
+    const off = Math.max(Math.abs(x.t - a.t), Math.abs(y.t - b.t));
+    if (off <= OFF_GRID || off > timeRule) continue;
+    const held = y.t - x.t;
+    if (held > 0) share = Math.max(share, Math.abs(held - (b.t - a.t)) / held);
+  }
+  return share;
 }
 
 /**
@@ -217,7 +261,7 @@ function tokenOf(layer: { ae: { comment?: string } }): string {
 
 export function checkEases(input: EaseCheckInput): EaseCheckResult {
   const { snapshot, expected, actual, run } = input;
-  const result: EaseCheckResult = { tracks: 0, keys: 0, compared: 0, byTier: { bit: 0, handle: 0, readback: 0, exact: 0 }, failures: [], skipped: [], uncompared: [], pass: false };
+  const result: EaseCheckResult = { tracks: 0, keys: 0, compared: 0, byTier: { bit: 0, handle: 0, readback: 0, exact: 0, played: 0 }, failures: [], skipped: [], uncompared: [], played: { segments: 0, judged: 0, readings: 0, skipped: 0, unread: 0 }, pass: false };
 
   for (const comp of snapshot.doc.comps) {
     const built = snapshot.build.comps.find((c) => c.id === comp.id);
@@ -265,7 +309,9 @@ export function checkEases(input: EaseCheckInput): EaseCheckResult {
           row(-1, 'keys', 'exact', track.keys.length, got ? 0 : 'leaf missing', false);
           return;
         }
-        compareTrack(track.keys, want.keys, got.keys, infoOf(pointer, layer, track), pointer, row, result, roving(run, token, path), pointSpeedUnit(pointer, layer, comp.height), pointSpeedTrip(pointer, layer, snapshot.doc));
+        const info = infoOf(pointer, layer, track);
+        compareTrack(track.keys, want.keys, got.keys, info, pointer, row, result, roving(run, token, path), trackSpeedUnit(pointer, layer, comp.height), pointSpeedTrip(pointer, layer, snapshot.doc), timeSlack(layer.stretch));
+        if (track.keys.length === got.keys.length) comparePlayed({ ir: track.keys, got: got.keys, readings: got.played, info, fps: comp.fps, range: rangeOf(pointer, layer, snapshot.doc.comps), timeRule: timeSlack(layer.stretch) }, pointer, row, result, input.observe === undefined ? undefined : (s) => (input.observe as (x: PlayedSample) => void)({ ...s, comp: comp.id, layer: layer.name, pointer }));
       });
       if (token === '' || !expComp) continue;
       // the walk above starts from the IR, so a property AE holds keys on and the build never wrote would pass unseen
@@ -280,7 +326,7 @@ export function checkEases(input: EaseCheckInput): EaseCheckResult {
       }
     }
   }
-  result.pass = result.tracks > 0 && result.failures.length === 0 && result.uncompared.length === 0;
+  result.pass = result.tracks > 0 && result.failures.length === 0 && result.uncompared.length === 0 && (result.played.segments === 0 || result.played.judged > 0);
   return result;
 }
 
@@ -312,19 +358,33 @@ function compareAnimatorStatics(layer: Layer, comp: string, token: string, want:
   }
 }
 
+/** The range of a track's property, in AE's units, or null where matchnames.json has none. A time remap holds 0 to the nested comp's length (L-37). */
+function rangeOf(pointer: string, layer: Layer, comps: readonly Comp[]): readonly (number | null)[] | null {
+  if (pointer === '/timeRemap' && layer.kind === 'precomp') {
+    const nested = comps.find((c) => c.id === layer.comp);
+    return nested === undefined ? null : [0, nested.durationFrames / nested.fps];
+  }
+  try {
+    return lookup(matchNameOf(pointer, layer))?.range ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function roving(run: RunJson | undefined, token: string, path: string): number[] | undefined {
   return run?.layers[token]?.rovingTimes?.[path];
 }
 
 type Row = (key: number, field: string, tier: EaseCheckTier, want: unknown, got: unknown, ok: boolean) => void;
 
-function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey[], info: TrackInfo, pointer: string, row: Row, result: EaseCheckResult, rovingTimes: number[] | undefined, speedUnit: number, speedTrip: number | null): void {
+function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey[], info: TrackInfo, pointer: string, row: Row, result: EaseCheckResult, rovingTimes: number[] | undefined, speedUnit: number, speedTrip: number | null, timeRule: number): void {
   row(-1, 'keys', 'exact', ir.length, got.length, ir.length === got.length && want.length === got.length);
   if (ir.length !== got.length || want.length !== got.length) return;
   const skip = (key: number, field: string, reason: string): void => {
     result.skipped.push({ pointer, key, field, reason });
   };
   let nextRoving = 0;
+  const valueScale = scaleBetween(ir, want);
   for (let k = 0; k < ir.length; k++) {
     const w = want[k] as NativeKey;
     const g = got[k] as NativeKey;
@@ -337,7 +397,7 @@ function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey
         const rt = rovingTimes[nextRoving++] as number;
         row(k, 'rovingTime', 'readback', rt, g.t, typeof rt === 'number' && Math.abs(g.t - rt) <= 1e-4);
       }
-    } else row(k, 't', 'readback', w.t, g.t, Math.abs(g.t - w.t) <= 1e-4);
+    } else row(k, 't', 'readback', w.t, g.t, Math.abs(g.t - w.t) <= timeRule);
     row(k, 'v', 'readback', w.v, g.v, sameValue(info.kind, g.v, w.v));
     row(k, 'interpIn', 'exact', wa.interpIn, ga?.interpIn, ga?.interpIn === wa.interpIn);
     row(k, 'interpOut', 'exact', wa.interpOut, ga?.interpOut, ga?.interpOut === wa.interpOut);
@@ -362,6 +422,7 @@ function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey
         // AE derives the speed of an auto-Bezier key from its neighbours, nobody's literal number survives (p04 flags_set_true, p16 g)
         const literal = interp === 'BEZIER' && wa.temporalAutoBezier !== true;
         const slack = literal ? 0 : derivedNoise(info.kind, want, k) / speedUnit;
+        const moved = literal ? 0 : lengthShare(want, got, interp === 'BEZIER' ? [k - 1, k] : [side === 'In' ? k - 1 : k], timeRule);
         // past the first or last key AE reads speed 0 whatever was written, on every family, and keeps the influence (p19)
         const outer = side === 'In' ? k === 0 : k === ir.length - 1;
         for (let n = 0; n < info.arity; n++) {
@@ -370,13 +431,17 @@ function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey
           for (const f of ['speed', 'influence'] as const) {
             const we = f === 'speed' && outer ? 0 : (e?.[f] as number);
             const ge = a?.[f];
-            const derived = (x: number): boolean => readback(x, we) || (f === 'speed' && Math.abs(x - we) <= 1e-3 * Math.max(1, Math.abs(we)) + slack);
+            const derived = (x: number): boolean => readback(x, we) || (f === 'speed' && Math.abs(x - we) <= 1e-3 * Math.max(1, Math.abs(we)) + slack + moved * Math.abs(we));
             const ok = typeof ge === 'number' && (literal ? eqAeNumber(ge, we) || (f === 'speed' && speedTrip !== null && ge === (we / speedTrip) * speedTrip) : derived(ge));
             row(k, `${f}${side}[${n}]`, literal ? 'bit' : 'readback', we, ge, ok);
             // `expected` comes from the same build, so only the IR can say a speed was taken to AE's unit, and a literal ae key has no handle
             // for the handle tier to catch it with (L-19's reason, L-38)
             const written = f === 'speed' && literal && !outer && speedUnit !== 1 ? (side === 'In' ? ir[k]?.ae?.easeIn : ir[k]?.ae?.easeOut)?.[n]?.speed : undefined;
-            if (written !== undefined) row(k, `speedUnit${side}[${n}]`, 'bit', written / speedUnit, we, we === written / speedUnit);
+            if (written !== undefined) {
+              // a track the emitter also scales holds the IR's speed times that scale, which the two documents' values give
+              const held = (written * valueScale) / speedUnit;
+              row(k, `speedUnit${side}[${n}]`, 'bit', held, we, valueScale === 1 ? we === held : Math.abs(we - held) <= 1e-12 * Math.abs(held));
+            }
           }
         }
       }
@@ -395,11 +460,20 @@ function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey
   if (info.kind !== 'hold') compareHandles(ir, want, got, info, skip, row, speedUnit);
 }
 
+/** What the emitter multiplies this track's values by: a time remap's 1 / fps, a calibrated effect's scale. 1 on anything that is not a plain number. */
+function scaleBetween(ir: Keyframe<unknown>[], native: NativeKey[]): number {
+  const k = ir.findIndex((key, i) => typeof key.v === 'number' && i + 1 < ir.length && ir[i + 1]?.v !== key.v);
+  if (k < 0) return 1;
+  const scale = ((native[k + 1]?.v as number) - (native[k]?.v as number)) / ((ir[k + 1]?.v as number) - (ir[k]?.v as number));
+  return Number.isFinite(scale) && Math.abs(scale - 1) > 1e-9 ? scale : 1;
+}
+
 /** Per BEZIER segment and dimension: clampHandle of the IR handle against aeToHandles of the exported pair, absolute 1e-3 (P2-29). */
 function compareHandles(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey[], info: TrackInfo, skip: (key: number, field: string, reason: string) => void, row: Row, speedUnit: number): void {
   const kind = info.kind as EaseKind;
-  // a handle comes from a speed in the units of its values, so a speed AE reads in comp heights goes back to px first: this is what
-  // makes the tier fail a build that wrote px, which every speed compare passes, since AE stores what it is given (L-38)
+  // a handle comes from a speed in the units of its values per composition second, so a speed AE reads in comp heights or per layer
+  // second goes back first: this is what makes the tier fail a build that wrote the IR's number, which every speed compare passes,
+  // since AE stores what it is given (L-38, L-40)
   const inValues = (list: AeEase[]): AeEase[] => (speedUnit === 1 ? list : list.map((e) => ({ ...e, speed: e.speed * speedUnit })));
   for (let k = 0; k + 1 < ir.length; k++) {
     const a = ir[k] as Keyframe<unknown>;
@@ -436,7 +510,9 @@ function compareHandles(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeK
     const from = (got[k] as NativeKey).v;
     const to = (got[k + 1] as NativeKey).v;
     const seg = { from, to, tanOut: ga.tanOut, tanIn: gb.tanIn };
-    const pair = aeToHandles({ ...seg, dur: (got[k + 1] as NativeKey).t - (got[k] as NativeKey).t, kind, interpOut: ga.interpOut, interpIn: gb.interpIn, easeOut: inValues(ga.easeOut), easeIn: inValues(gb.easeIn) });
+    // the length `expected` holds, the IR's: a written speed is what this tier reads, and the build worked it out for that length. A key off
+    // the frame grid gives AE's segment its own, which `t` holds and the played tier reads (L-47)
+    const pair = aeToHandles({ ...seg, dur: (want[k + 1] as NativeKey).t - (want[k] as NativeKey).t, kind, interpOut: ga.interpOut, interpIn: gb.interpIn, easeOut: inValues(ga.easeOut), easeIn: inValues(gb.easeIn) });
     const refOut = clampHandle(a.easeOut ?? { x: 1 / 6, y: 1 / 6 });
     const refIn = clampHandle(b.easeIn ?? { x: 5 / 6, y: 5 / 6 });
     // a straight segment named BEZIER (the rule of 6.5 step 6, an eased side on the far side of a key) has no handle to match, and
@@ -462,5 +538,63 @@ function compareHandles(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeK
         row(k, `handle${side}.y[${n}]`, 'handle', r.y, q.y, Math.abs(q.y - r.y) <= 1e-3 + slack);
       }
     }
+  }
+}
+
+/** The played tier of one track (L-39): each reading against the IR's curve at the comp time it was read at. */
+function comparePlayed(input: { ir: Keyframe<unknown>[]; got: NativeKey[]; readings: PlayedReadings | undefined; info: TrackInfo; fps: number; range: readonly (number | null)[] | null; timeRule: number }, pointer: string, row: Row, result: EaseCheckResult, observe: ((s: Omit<PlayedSample, 'comp' | 'layer' | 'pointer'>) => void) | undefined): void {
+  const { ir, got, readings, info } = input;
+  if (info.kind === 'hold' || ir.length < 2) return;
+  const counts = result.played;
+  const track = new PlayedTrack(input);
+  const fps = input.fps;
+  const rows = new Map<number, unknown[]>();
+  for (const r of readings?.rows ?? []) rows.set(r[0] as number, r);
+  const every = readings?.every ?? 1;
+  const at = readings?.at ?? [];
+  // the `t` row reads `expected`, from the same build, and a hold has no reading a late key would show in: only the IR can place a key
+  ir.forEach((key, k) => {
+    if (key.ae?.roving === true) return;
+    const seconds = key.t / fps;
+    const t = (got[k] as NativeKey).t;
+    row(k, 'keyTime', 'played', seconds, t, Math.abs(t - seconds) <= input.timeRule);
+  });
+  for (let k = 0; k + 1 < ir.length; k++) {
+    const a = ir[k] as Keyframe<unknown>;
+    const b = ir[k + 1] as Keyframe<unknown>;
+    if (asksHold(a)) continue;
+    counts.segments++;
+    const skip = (reason: string): void => {
+      counts.skipped++;
+      result.skipped.push({ pointer, key: k, field: 'played', reason });
+    };
+    const r = rows.get(k);
+    if (r === undefined) {
+      if (readings !== undefined && every > 1 && k % every !== 0) skip(`a track past 3,000 segments is read every ${every} segments`);
+      else {
+        if (readings === undefined) counts.unread++;
+        row(k, 'played', 'played', 'readings', 'none', false);
+      }
+      continue;
+    }
+    counts.judged++;
+    const ta = (got[k] as NativeKey).t, tb = (got[k + 1] as NativeKey).t;
+    const offGrid = track.offGrid(k);
+    // on the grid a reading falls where the IR's own time says, so a late key shows here. Off it, within the time rule, the reading is a
+    // fraction of AE's segment, `keyTime` holds where that segment sits, and what is left is what the reading itself does (L-47)
+    const reach = READING_SLACK / (tb - ta);
+    at.forEach((f, j) => {
+      const frame = (ta + (tb - ta) * f) * fps;
+      const want = flatten(offGrid ? track.valueIn(k, f) : track.valueAt(frame));
+      const reading = flatten(r[j + 1]);
+      counts.readings++;
+      const from = flatten((got[k] as NativeKey).v), to = flatten((got[k + 1] as NativeKey).v);
+      observe?.({ key: k, at: f, kind: info.kind, frame, want, got: reading, from, to, curve: (f2) => flatten(track.valueAt(f2)) });
+      const early = offGrid ? flatten(track.valueIn(k, f - reach)) : null;
+      const late = offGrid ? flatten(track.valueIn(k, f + reach)) : null;
+      const inTime = (n: number): number => (early !== null && late !== null ? Math.abs((late[n] as number) - (early[n] as number)) / 2 : 0);
+      const bad = want.length !== reading.length ? 0 : want.findIndex((w, n) => !(Math.abs((reading[n] as number) - w) <= playedSlack(info.kind as EaseKind, from, to, n, track.reachOf(k, n), track.lengthOf(k)) + inTime(n)));
+      row(k, `played[${f}]`, 'played', bad < 0 ? want : want[bad], bad < 0 ? reading : reading[bad], bad < 0);
+    });
   }
 }

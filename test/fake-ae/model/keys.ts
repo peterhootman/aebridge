@@ -334,10 +334,15 @@ export function interpolate(kind: ValueKind, keys: Key[], i: number, t: number, 
   // so the progress control point is speed x influence, without dt.
   const progress = (dim: number, v0: number, v1: number, per: { mode: 'value' | 'color' | 'shape'; norm?: number } = { mode: 'value' }): number => {
     if (linear) return v0 + (v1 - v0) * frac;
+    // a dimension that does not move plays flat, whatever speed it holds: Scale's z keeps 100 under a speed of 12.5 (handoff/ease-matrix-50)
+    if (per.mode === 'value' && v0 === v1) return v0;
     const eo = easeOut[Math.min(dim, easeOut.length - 1)] as Ease;
     const ei = easeIn[Math.min(dim, easeIn.length - 1)] as Ease;
-    const fo = Math.min(1, eo.influence / 100);
-    const fi = Math.min(1, ei.influence / 100);
+    let fo = Math.min(1, eo.influence / 100);
+    let fi = Math.min(1, ei.influence / 100);
+    // a SHAPE side that reaches past the end is shortened in time, as a spatial one is (handoff/ease-matrix-50, SHAPE Path ae, speed 12.5 at 75 percent)
+    if (per.mode === 'shape' && eo.speed * fo > 1) fo = 1 / eo.speed;
+    if (per.mode === 'shape' && ei.speed * fi > 1) fi = 1 / ei.speed;
     const u = solveU(0, fo * dt, dt - fi * dt, dt, t - a.t);
     if (per.mode === 'shape') return cubic(v0, v0 + eo.speed * fo, v1 - ei.speed * fi, v1, u);
     const k = per.mode === 'color' ? (per.norm && per.norm > 0 ? 1 / (255 * per.norm) : 0) : 1;
@@ -347,13 +352,15 @@ export function interpolate(kind: ValueKind, keys: Key[], i: number, t: number, 
     const sa = a.v as { _vertices: number[][]; _inTangents: number[][]; _outTangents: number[][] };
     const sb = b.v as typeof sa;
     const f = progress(0, 0, 1, { mode: 'shape' });
-    const mix = (pa: number[][], pb: number[][]): number[][] => pa.map((p, j) => p.map((x, d) => x + ((pb[j]?.[d] ?? x) - x) * f));
+    // a path plays in steps of 2^-16 whatever the size of the coordinate: 0.70796203613281 is 46397 of them (handoff/ease-matrix-50)
+    const mix = (pa: number[][], pb: number[][]): number[][] => pa.map((p, j) => p.map((x, d) => Math.round((x + ((pb[j]?.[d] ?? x) - x) * f) * 65536) / 65536));
     const out = cloneValue(a.v) as typeof sa;
     out._vertices = mix(sa._vertices, sb._vertices);
     out._inTangents = mix(sa._inTangents, sb._inTangents);
     out._outTangents = mix(sa._outTangents, sb._outTangents);
     return out;
   }
+  if (kind === 'spatial' && (a.roving || b.roving)) return rovingValue(kind, keys, i, t);
   if (kind === 'spatial') {
     const va = asVec(a.v);
     const vb = asVec(b.v);
@@ -391,6 +398,32 @@ export function interpolate(kind: ValueKind, keys: Key[], i: number, t: number, 
     return va.map((x, d) => x + ((vb[d] ?? x) - x) * f);
   }
   return va.map((x, d) => progress(d, x, vb[d] ?? x));
+}
+
+/**
+ * A run of roving keys plays as one ease over the summed arc length, the curve retimeRovingRun places its keys on, along the path (reading
+ * [100, 69.8445] on the matrix's Roving row of handoff/ease-matrix-50, where that curve gives 69.853). Chords only: no matrix row roves along a curve.
+ */
+function rovingValue(kind: ValueKind, keys: Key[], k: number, t: number): number[] {
+  let i = k;
+  let j = k + 1;
+  while (i > 0 && (keys[i] as Key).roving) i--;
+  while (j < keys.length - 1 && (keys[j] as Key).roving) j++;
+  const lens: number[] = [];
+  for (let m = i; m < j; m++) lens.push(spatialLength(asVec((keys[m] as Key).v), (keys[m] as Key).outTan, (keys[m + 1] as Key).inTan, asVec((keys[m + 1] as Key).v)));
+  const total = lens.reduce((x, y) => x + y, 0);
+  const c = distanceCurve((keys[i] as Key).t, (keys[j] as Key).t - (keys[i] as Key).t, total, reportedEase(kind, keys, i, 'out', 1)[0] as Ease, reportedEase(kind, keys, j, 'in', 1)[0] as Ease);
+  let s = cubic(c.s[0], c.s[1], c.s[2], c.s[3], solveMonotone(c.t, t));
+  for (let m = i; m < j; m++) {
+    const len = lens[m - i] as number;
+    if (s <= len || m === j - 1) {
+      const va = asVec((keys[m] as Key).v);
+      const vb = asVec((keys[m + 1] as Key).v);
+      return va.map((x, d) => x + ((vb[d] ?? x) - x) * (len > 0 ? s / len : 0));
+    }
+    s -= len;
+  }
+  return asVec((keys[j] as Key).v);
 }
 
 /** Value of a keyed track at time t (seconds). */

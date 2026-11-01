@@ -193,7 +193,7 @@ export interface CompClip {
   by: number;
 }
 
-const MOVING = /^\/(transform|animators)\/|\/path$/;
+const MOVING = /^\/(transform|animators)\/|\/(path|size)$|^\/contents\/.*\/transform\//;
 const CLIP_SAMPLES = 60;
 const CLIP_SLACK = 0.5;
 

@@ -188,7 +188,9 @@ test('comp.add.text fills the document in', () => {
   refused(() => s.api.comp.add.text('Bad', {}, {} as never), 'MOTION_SCRIPT_INVALID', /two-number array/);
   const none = fixture();
   none.fonts = [];
-  refused(() => session(none).api.comp.add.text('Bad', { text: 'x' }, { at: [0, 0] }), 'MOTION_SCRIPT_INVALID', /no font/);
+  // L-45: this was a refusal whose advice could not be followed, since no verb could add a font
+  session(none).api.comp.add.text('Word', { text: 'x' }, { at: [0, 0] });
+  assert.deepEqual(none.fonts.map((f) => [f.family, f.style]), [['Inter', 'Regular']]);
 });
 
 test('duplicate copies the layer above its source, drops the Figma identity and brings non-matte helpers along', () => {

@@ -689,6 +689,16 @@ export interface RawProperty {
   value?: unknown;
   keys?: Keyframe<unknown>[];
   expression?: string;
+  played?: PlayedReadings; // exports only: what AE plays between the keys, read by the exporter (L-39)
+}
+
+// valueAtTime(t, true), before any expression (L-49), inside the segments of a keyed track, written by aeb-export.jsx and judged by the played tier of `aeb motion
+// verify`. A row is [k, r0, r1, ...]: segment k to k + 1 (0-based), one AE-native value per entry of `at`, each at that fraction of the
+// segment. A segment leaving a HOLD has no row, and a track past 3,000 segments is read every `every` segments.
+export interface PlayedReadings {
+  at: number[];
+  every: number;
+  rows: unknown[][];
 }
 
 // one of the AE BlendingMode enum names (NORMAL, MULTIPLY, SCREEN, ...); gen-schema.ts injects the enum from src/ir/enums.json
@@ -1304,7 +1314,7 @@ export interface ExportSettings {
 // reports them (three position elements, four color channels), raw ease numbers in the ae block, LayerIndex and MaskIndex values
 // as tokens or mask names. readExport converts to IR units; the IR never holds AE units.
 export interface ExportLayer {
-  // token: the first comment line matching ^aeb:(fig|cl|ae): (the exporter mints aeb:ae:<ulid> when none); comment: the remaining lines
+  // token: the first comment line matching ^aeb:(fig|cl|ae|svg|lt): (the exporter mints aeb:ae:<ulid> when none); comment: the remaining lines
   identity: { token: string; layerId: number; name: string; comment: string };
   // seconds; parent and matte.source are tokens (the walker resolves Layer references to tokens; a layer without a token gets one first)
   flags: {
@@ -1362,7 +1372,8 @@ export interface CompHandle {
     null(name: string, o?: PlaceOpts): LayerHandle;
     solid(name: string, color: ColorValue, o?: PlaceOpts & { size?: Vec2 | 'comp' }): LayerHandle;
     shape(name: string, items: ShapeItem[], o?: PlaceOpts): LayerHandle;
-    text(name: string, doc: Partial<TextDocument>, o: PlaceOpts & { at: Vec2 }): LayerHandle;
+    /** `font` is an id or a name, 'Inter Semi Bold' (L-45), and `fill` takes hex, as a color does everywhere (7.2). */
+    text(name: string, doc: TextInput, o: PlaceOpts & { at: Vec2 }): LayerHandle;
     // squircle (the addendum's addSquircle): a shape layer holding one PathItem with a squircle block, built by shared.squirclePath
     squircle(
       name: string,
@@ -1465,6 +1476,7 @@ export interface FromChain<T> {
 
 // A color as a script writes it: an sRGB float triple or a hex string
 export type ColorValue = RGB | string;
+export type TextInput = Partial<Omit<TextDocument, 'fill'>> & { fill?: ColorValue };
 
 export interface PathHandle extends PropertyHandle<BezierPath> {
   morphTo(

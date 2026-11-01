@@ -11,12 +11,12 @@ import { apply, fromTransform, identity, invert, multiply } from '../../shared/m
 import { MotionError, motionItem } from '../errors.ts';
 import { parseColor, toFrames } from '../helpers.ts';
 import { insertSegment, valueAt } from '../keys.ts';
-import { duplicateLayer, moveLayer, parentMatrix, reparent } from '../layers.ts';
+import { duplicateLayer, moveLayer, parentMatrix, reparent, textValues } from '../layers.ts';
 import { morphPaths } from '../morph.ts';
 import type { MotionState } from '../types.ts';
 import { labelApi } from './boundary.ts';
 import { itemAt, listHandles, type ContentEntry, type ItemFamily } from './contents.ts';
-import { keyContext, noteLine, propertyHandle, refusedHandle, reportOnce, settableHandle, type Target } from './property.ts';
+import { keyContext, noteLine, noteShared, propertyHandle, refusedHandle, reportOnce, settableHandle, type Target } from './property.ts';
 import { squircleTarget } from './squircle.ts';
 import { bezier, checkOptions, invalid, notAnimatable, num, show, vec2 } from './values.ts';
 
@@ -585,6 +585,7 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
       if ('keys' in next) next.authored = { kind: 'morph', from: holder.id, to: other !== undefined ? other.layer.id : 'path', correspondence };
       t.touched?.();
       t.write(next);
+      noteShared(state, t);
       noteLine(state, t);
       if (raw === undefined || inPlace === true) return;
       // read as the two layers stood at this line, so a transform keyed further down moves the landing with no other sign of it
@@ -720,7 +721,8 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
         // a script cannot read the document, so a partial one fills in from the rest
         coerce: (v) => {
           if (v === null || typeof v !== 'object' || Array.isArray(v)) throw invalid(`${label}: a value is a TextDocument (or part of one), got ${show(v)}`);
-          const merged: TextDocument = { ...structuredClone(current()), ...structuredClone(v as Partial<TextDocument>) };
+          const given = v as Partial<TextDocument>;
+          const merged: TextDocument = textValues(state, { ...structuredClone(current()), ...structuredClone(given) }, given, label);
           merged.text = merged.text.replace(/\r\n|\n/g, '\r'); // a paragraph break is \r (3.2)
           return merged;
         },
@@ -730,6 +732,16 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
         },
       };
     });
+
+  /**
+   * An effect's opacity is the IR's 0 to 1 (P2-30), where every other opacity in this API is percent. 100 reads like the others and would
+   * pass a run and a render, then fail the build as 25500 of AE's 255, a number the script never wrote (L-44). 1 meant as percent cannot be told.
+   */
+  const fraction = (flabel: string) => (v: unknown): number => {
+    const x = num(v, flabel);
+    if (x > 1) throw invalid(`${flabel} runs from 0 to 1, not in percent as a layer's opacity does, so ${show(v)} is past full strength; write ${x / 100}`);
+    return x;
+  };
 
   const effectHandles = (query: string): Record<string, PropertyHandle<unknown>> => {
     // its own name first; the default name then reaches an effect that was renamed, or never named
@@ -758,7 +770,7 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
     for (const [field, family] of Object.entries(fields)) {
       out[field] = propertyHandle<unknown>(state, () => {
         const flabel = `${label} ${field}`;
-        const coerce = family === 'color' ? parseColor : family === 'vector' ? (v: unknown): Vec2 => vec2(v, flabel) : (v: unknown): number => num(v, flabel);
+        const coerce = family === 'color' ? parseColor : family === 'vector' ? (v: unknown): Vec2 => vec2(v, flabel) : field === 'opacity' ? fraction(flabel) : (v: unknown): number => num(v, flabel);
         return fieldTarget<unknown>(layer, effect, `/effects/${i}`, field, flabel, family, coerce);
       });
     }

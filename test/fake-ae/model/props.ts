@@ -114,6 +114,8 @@ export interface Owner {
   _compDuration?(): number;
   /** The comp's rate as given, what a key's time is stored against (p33). */
   _compFps?(): number;
+  /** The layer's stretch: AE keeps a speed per second of the layer's own time. */
+  _stretchOf?(): number;
 }
 
 let ROW_VERSION_CACHE = new Map<string, boolean>();
@@ -778,6 +780,8 @@ const HIDDEN = `Can not ${LQ}set value${RQ} with this property, because the prop
 // Fill Color store the number as given). Other percent properties were not run.
 const PERCENT_SPEED = new Set(['ADBE Scale', 'ADBE Opacity']);
 
+const EXPRESSION_OFFSET = 7;
+
 export class PropertyApi extends PropertyBaseApi {
   get _p(): PropNode {
     return this._node as PropNode;
@@ -909,7 +913,7 @@ export class PropertyApi extends PropertyBaseApi {
     }
     if (p.pvt === 'MARKER') throw aeError('Can not get the value of a marker property; read keyValue(k).');
     const v = p.keys.length > 0 && p.pvt !== 'TEXT_DOCUMENT' ? valueAtTime(p.kind, p.keys, t, p.arity, pointUnit(p)) : p.keys.length > 0 ? holdText(p, t) : p.value;
-    return this._out(v);
+    return this._out(playedInRange(p, v));
   }
   _out(v: unknown): unknown {
     const p = this._p;
@@ -918,9 +922,16 @@ export class PropertyApi extends PropertyBaseApi {
     if (v instanceof MarkerValueApi) return v._clone();
     return cloneValue(v);
   }
-  valueAtTime(t: unknown, _preExpression?: unknown): unknown {
-    if (this._p.pvt === 'NO_VALUE') throw noValue(this._p);
-    return this._readValue(Number(t));
+  // AE runs a property's expression here unless the second argument is true (L-49). The fake evaluates no expression, so a keyed track
+  // with one reads a fixed distance off its keys, all a test needs to tell the two readings apart. A static property keeps its value:
+  // p06 reads `value` through an expression there, and that returns the value.
+  valueAtTime(t: unknown, preExpression?: unknown): unknown {
+    const p = this._p;
+    if (p.pvt === 'NO_VALUE') throw noValue(p);
+    const v = this._readValue(Number(t));
+    if (preExpression === true || p.keys.length === 0 || !p.expressionEnabled || p.expression === '') return v;
+    if (typeof v === 'number') return v + EXPRESSION_OFFSET;
+    return Array.isArray(v) ? v.map((x) => (typeof x === 'number' ? x + EXPRESSION_OFFSET : x)) : v;
   }
   setValue(v: unknown): void {
     const p = this._p;
@@ -1334,9 +1345,17 @@ function setSeparated(host: FakeAe, pos: PropNode, on: boolean): void {
   }
 }
 
-/** What AE reads a speed in on this property against px per second: comp heights on an effect's Point param on a shape or text layer, 1 elsewhere (measured p37). */
+/**
+ * What AE reads a speed in on this property against units per composition second: comp heights on an effect's Point param on a shape or
+ * text layer (measured p37), and per second of the layer's own time on a stretched layer, SHAPE aside (measured handoff/played-stretch-01).
+ */
 export function pointUnit(p: PropNode): number {
-  if (p.pvt !== 'TwoD_SPATIAL') return 1;
+  const stretch = p.owner._stretchOf?.() ?? 100;
+  return pointHeight(p) * (stretch > 0 && p.pvt !== 'SHAPE' ? 100 / stretch : 1);
+}
+
+function pointHeight(p: PropNode): number {
+  if (p.pvt !== 'TwoD_SPATIAL' && p.pvt !== 'ThreeD_SPATIAL') return 1;
   const kind = p.owner._ownerKind();
   if (kind !== 'shape' && kind !== 'text') return 1;
   for (let up = p.parent; up !== null; up = up.parent) if (up.mn === 'ADBE Effect Parade') return p.owner._compSize()[1];
@@ -1352,6 +1371,15 @@ function pointTrip(p: PropNode, x: number): number {
     return (x / h) * h;
   }
   return x;
+}
+
+/** A curve that leaves the property's range plays at its edge: a literal ease asked Drop Shadow Opacity for 1034 and it read 255 (handoff/ease-matrix-50). */
+function playedInRange(p: PropNode, v: unknown): unknown {
+  const r = p.mn === 'ADBE Time Remapping' ? p.owner._remapRange?.() : p.row?.range;
+  if (!r || p.keys.length === 0) return v;
+  const lo = r[0] ?? -Infinity, hi = r[1] ?? Infinity;
+  const clamp = (x: unknown): unknown => (typeof x === 'number' ? Math.min(hi, Math.max(lo, x)) : x);
+  return Array.isArray(v) ? v.map(clamp) : clamp(v);
 }
 
 function rangeCheck(p: PropNode, x: number, method: string, param: number): void {

@@ -323,6 +323,8 @@ export function formatLs(doc: AeirProject, rows: readonly LsRow[]): string {
     }
   }
   flushTable();
+  // comp.add.text and text.doc take a font by these ids (7.5)
+  if (doc.fonts.length > 0) out.push('', 'fonts', ...doc.fonts.map((f) => `  ${f.id}  ${f.family} ${f.style}`));
   return out.join('\n');
 }
 

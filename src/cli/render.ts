@@ -298,7 +298,7 @@ export function cannotShowIds(items: readonly ReportItem[] | undefined): Map<str
     if (i.code !== 'BACKEND_CANNOT_SHOW') continue;
     const d = (i.data ?? {}) as { layer?: unknown; irLayer?: unknown; feature?: unknown; layers?: unknown };
     const ids: string[] = [];
-    const idOk = (v: unknown): v is string => typeof v === 'string' && /^(fig|cl|svg|lot|ae):/.test(v);
+    const idOk = (v: unknown): v is string => typeof v === 'string' && /^(fig|cl|svg|lt|ae):/.test(v);
     if (idOk(d.irLayer)) ids.push(d.irLayer);
     else if (idOk(d.layer)) ids.push(d.layer);
     else if (idOk(i.at)) ids.push(i.at);

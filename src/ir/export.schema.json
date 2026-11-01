@@ -441,6 +441,9 @@
         },
         "expression": {
           "type": "string"
+        },
+        "played": {
+          "$ref": "#/$defs/PlayedReadings"
         }
       },
       "required": [
@@ -605,6 +608,33 @@
       "required": [
         "speed",
         "influence"
+      ],
+      "additionalProperties": false
+    },
+    "PlayedReadings": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "every": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {}
+          }
+        }
+      },
+      "required": [
+        "at",
+        "every",
+        "rows"
       ],
       "additionalProperties": false
     },
