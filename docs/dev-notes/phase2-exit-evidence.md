@@ -1456,7 +1456,7 @@ Where After Effects was left, 11:43: `aeb ae run <scratchpad>/aestate/state.jsx`
 
 ## Last run
 
-The seventh review's last stage, 2026-11-01, from the repo, every launch through `node bin/aeb.js`, one at a time. Written step by step, so a line here was true when it was written. Base: dd70934 with uncommitted changes. Scripts in `work/last/`.
+The seventh review's last stage, 2026-11-01, from the repo, every launch through `node bin/aeb.js`, one at a time. Written step by step, so a line here was true when it was written. Base: dd70934 with uncommitted changes, later committed as 9ad7b7f. Scripts in `work/last/`.
 
 State check before the first launch, 14:05: `aeb ae run <scratchpad>/aestate/state.jsx` exit 0 after 348 ms, wrote `state_dirty-false_items-13_file-motion-example.aep.png`: saved, not dirty, ours. No `launch.lock`, no osascript running.
 
@@ -1606,7 +1606,7 @@ Build, run, ingest and export exit 0 on both wrong builds. These are the reading
 |---|---|
 | After Effects | 26.5x89, build 89, ExtendScript 4.5.6, macOS 26.5.1 (`run.decoded.json`) |
 | Node | v25.9.0 |
-| Git | dd70934 with uncommitted changes |
+| Git | dd70934 with uncommitted changes, committed as 9ad7b7f with the fingerprint unchanged |
 | Fingerprint | `e8b639b22e53304b` at step 1, at the start and at the end of `work/last/run.sh`, and after the last check below |
 | Handoff folders that count | `motion-example-80` (the gate), `-81` (13 frames), `ease-matrix-80`, `reveal-80`, `ui-card-80`, `final-lot-03`, `final-tile-eased-03`, `final-stretch-03`, `last-xa-02`, `last-xb-02`, `last-xc-02`, the final run's exports the compare left standing, and in `<scratchpad>/last-off` `off-tile-eased-03`, `off-stretch-03` |
 | Handoff folders that do not, on code that moved | `last-xa-01`, `last-xb-01`, `last-xc-01` |
