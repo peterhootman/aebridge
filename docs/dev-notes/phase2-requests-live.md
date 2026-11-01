@@ -205,5 +205,5 @@ Requests for files this stage may not edit. Nothing here blocks the exit.
 
 1. **`README.md` and `CLAUDE.md`.** Every open request above stands. Nothing new is wanted in `CLAUDE.md` for L-49 or L-50. **Status: done, 2026-11-01.**
 2. **`docs/fidelity.json`.** Live-close's requests 4 and 5 stand, with two more readings: `handoff/final-retime-02` frame 6, the card plate at 33 percent on a near-white page, centroid 0.885 px, and `handoff/final-tr2-02` frame 80, a CT-off precomp mid-move and scaled, centroid 0.634 px, one edge at 1. Both pictures are right, and `aeb verify --against ae` exits 1 on them. **Status: open.**
-3. **Section 13's Status line and the evidence file's table** read "1535e4a with uncommitted changes" and wait for the commit's name. **Status: open.**
+3. **Section 13's Status line and the evidence file's table** read "1535e4a with uncommitted changes" and wait for the commit's name. **Status: done, 2026-11-01: 0100dca.**
 

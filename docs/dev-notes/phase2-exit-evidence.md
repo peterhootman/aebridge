@@ -129,7 +129,7 @@ Small things seen on the way: `aeb evidence ingest` leaves no run.json on disk w
 
 ## Live cases
 
-Run from the repo after `npm run build`, on the tree with L-22 to L-27 (uncommitted on top of 5f2a2ee), AE 26.5x89 up since 15:39. Launches go through `node bin/aeb.js ae run`. Readings are appended as they are measured. State check before the first launch: `state_dirty-false_items-23_file-ui-card-3s.aep.png`, ours.
+Run from the repo after `npm run build`, on the tree with L-22 to L-27 (uncommitted on top of 5f2a2ee, later committed as e9720bb), AE 26.5x89 up since 15:39. Launches go through `node bin/aeb.js ae run`. Readings are appended as they are measured. State check before the first launch: `state_dirty-false_items-23_file-ui-card-3s.aep.png`, ours.
 
 ### The window pile, 80 saves with the display on (p32_save_windows)
 
@@ -519,7 +519,7 @@ The gate fails where the contract says it fails, on live evidence, and what it l
 |---|---|
 | After Effects | 26.5x89, build 89, ExtendScript 4.5.6, macOS 26.5.1 (`run.app`, `run.decoded.json`) |
 | Node | v25.9.0 |
-| Git | HEAD 5f2a2ee30abd074f0a9b0949d1976766b3695c16, **with uncommitted changes**: 87 paths changed or new on top of it, this stage's code and the live stage's. Fingerprint of the code tree `9ae3550be8736a8d`, the same before the first launch, after the matrix and after the mutations |
+| Git | HEAD 5f2a2ee30abd074f0a9b0949d1976766b3695c16, **with uncommitted changes**, later committed as e9720bb: 87 paths changed or new on top of it, this stage's code and the live stage's. Fingerprint of the code tree `9ae3550be8736a8d`, the same before the first launch, after the matrix and after the mutations |
 | Handoff folders | `handoff/motion-example-20` (the gate), `handoff/motion-example-21` (the 13 frames), `handoff/ease-matrix-20` |
 | Fixes made in this stage | **None.** No row failed, no gate moved, no ruling added. The only files edited are this one, `docs/ARCHITECTURE.md` section 13 and `docs/dev-notes/phase2-requests-live.md` |
 
@@ -581,7 +581,7 @@ Where After Effects was left, 19:40: `aeb ae run <scratchpad>/aestate/state.jsx`
 
 ## Closing run
 
-The stage after the last repair, 2026-10-31, from the repo, every launch through `node bin/aeb.js`, one at a time. Written step by step, so a line here was true when it was written. Base: e9720bb with uncommitted changes.
+The stage after the last repair, 2026-10-31, from the repo, every launch through `node bin/aeb.js`, one at a time. Written step by step, so a line here was true when it was written. Base: e9720bb with uncommitted changes, later committed as 1535e4a.
 
 State check before the first launch, 22:07: `aeb ae run <scratchpad>/aestate/state.jsx` exit 0 after 481 ms, wrote `state_dirty-false_items-130_file-ease-matrix.aep.png`: saved, ours. No `launch.lock`, no osascript running. Load 12 to 32.
 
@@ -641,7 +641,7 @@ No modal, no window: `EVIDENCE/.unattended` holds both. `timing.walkMs` was posi
 
 ### Closing step 4, build and check
 
-`work/lc/s4.sh`. `npm run build`: exit 0. `npm run check`: exit 0, tests 1906, pass 1905, fail 0, cancelled 0, skipped 1, todo 0; typecheck exit 0, lint 0 errors, 2 warnings, ES3 gate 38 files, 0 problems. `npm run build` twice more, exit 0 each; `cmp` of the sha-256 lists of the 33 files under `dist`, `runtime/dist` and `src/figma/extract.plugin.js` after the last two: exit 0, byte-identical. Code fingerprint, the recipe of the last exit (`src`, `runtime/src`, `runtime/lib`, `runtime/dist`, `dist`, `test`, `bin`, `scripts`, `probes/ae-26.5-macos/scripts`, `package.json`, `tsconfig.json`, `calibration.json`, sha-256 of the sorted file hashes, reports left out): **`20de07bb0a114b1b`**. Node v25.9.0, git HEAD e9720bb with uncommitted changes.
+`work/lc/s4.sh`. `npm run build`: exit 0. `npm run check`: exit 0, tests 1906, pass 1905, fail 0, cancelled 0, skipped 1, todo 0; typecheck exit 0, lint 0 errors, 2 warnings, ES3 gate 38 files, 0 problems. `npm run build` twice more, exit 0 each; `cmp` of the sha-256 lists of the 33 files under `dist`, `runtime/dist` and `src/figma/extract.plugin.js` after the last two: exit 0, byte-identical. Code fingerprint, the recipe of the last exit (`src`, `runtime/src`, `runtime/lib`, `runtime/dist`, `dist`, `test`, `bin`, `scripts`, `probes/ae-26.5-macos/scripts`, `package.json`, `tsconfig.json`, `calibration.json`, sha-256 of the sorted file hashes, reports left out): **`20de07bb0a114b1b`**. Node v25.9.0, git HEAD e9720bb with uncommitted changes, later committed as 1535e4a.
 
 An earlier pass of this step, `s4a`, is not this one: `npm run check` exit 1 at typecheck, 3 errors, `test/motion/raw-effect-keys.test.ts` still calling `rangeOf` with two arguments after L-37. Fixed, and the step ran again from the top.
 
@@ -715,7 +715,7 @@ The code froze here. Everything below is one tree.
 
 ### Closing step 4, build and check
 
-`work/lc/s4.sh s4d`, 07:47 to 07:49. `npm run build`: exit 0. `npm run check`: exit 0, tests 1914, pass 1913, fail 0, cancelled 0, skipped 1, todo 0, 125 s; typecheck exit 0, lint 0 errors, 2 warnings, ES3 gate 38 files, 0 problems. `npm run build` twice more, exit 0 each; `cmp` of the sha-256 lists of the 33 files under `dist`, `runtime/dist` and `src/figma/extract.plugin.js` after the last two: exit 0, byte-identical. Code fingerprint, the last exit's recipe: **`42983408ccc667ff`**. Node v25.9.0, git HEAD e9720bb with uncommitted changes.
+`work/lc/s4.sh s4d`, 07:47 to 07:49. `npm run build`: exit 0. `npm run check`: exit 0, tests 1914, pass 1913, fail 0, cancelled 0, skipped 1, todo 0, 125 s; typecheck exit 0, lint 0 errors, 2 warnings, ES3 gate 38 files, 0 problems. `npm run build` twice more, exit 0 each; `cmp` of the sha-256 lists of the 33 files under `dist`, `runtime/dist` and `src/figma/extract.plugin.js` after the last two: exit 0, byte-identical. Code fingerprint, the last exit's recipe: **`42983408ccc667ff`**. Node v25.9.0, git HEAD e9720bb with uncommitted changes, later committed as 1535e4a.
 
 `s4c` before it read 1913 tests, 1 fail: `src/build/motion.test.ts`, which pins the BuildDoc byte-exact against the IR, and L-38 is now the one measured exception; the test states it. And the L-38 mutation in step 9 missed the two `ae` cells on that pass, so the gate gained `speedUnit`, and the step ran again from the top.
 
@@ -942,7 +942,7 @@ The edges either side of each tolerance on the matrix read as on the last exit: 
 |---|---|
 | After Effects | 26.5x89, build 89, ExtendScript 4.5.6, macOS 26.5.1 (`run.decoded.json`) |
 | Node | v25.9.0 |
-| Git | e9720bb with uncommitted changes, 84 paths changed or new |
+| Git | e9720bb with uncommitted changes, 84 paths changed or new, later committed as 1535e4a |
 | Fingerprint | `42983408ccc667ff` at step 4, read again after step 9: the same |
 | Handoff folders that count | `handoff/motion-example-40` (the gate), `-41` (13 frames), `handoff/ease-matrix-40`, `handoff/lc-tile-curve-02`, `handoff/reveal-40` |
 | Handoff folders that do not, on code that moved | `motion-example-30`, `-31`, `ease-matrix-30`, `ease-matrix-29`, `reveal-29`, `lc-tile-rehearse-01`, `lc-tile-curve-01` |
@@ -992,7 +992,7 @@ Where After Effects was left: `aeb ae run <scratchpad>/aestate/state.jsx` exit 0
 
 ## Played gate
 
-Stage played-gate, 2026-11-01, base 1535e4a with uncommitted changes, every launch through `node bin/aeb.js`, one at a time, each after `wait_ae_free.sh` and the state check, on projects of this stage. `Allow Scripts to Write Files` stayed off. Rulings L-39 and L-40. The reason for the stage: the last run found L-38 by luck, because the gate compared stored numbers with numbers from the same build.
+Stage played-gate, 2026-11-01, base 1535e4a with uncommitted changes, later committed as 0100dca, every launch through `node bin/aeb.js`, one at a time, each after `wait_ae_free.sh` and the state check, on projects of this stage. `Allow Scripts to Write Files` stayed off. Rulings L-39 and L-40. The reason for the stage: the last run found L-38 by luck, because the gate compared stored numbers with numbers from the same build.
 
 State check before the first launch, 08:21: `aeb ae run <scratchpad>/aestate/state.jsx` exit 0, no file written: an untitled project with no comp.
 
@@ -1045,7 +1045,7 @@ A one-frame shift of the IR against the real readings (`work/played/shift.ts`): 
 
 ## Final run
 
-The fourth round's last stage, 2026-11-01, from the repo, every launch through `node bin/aeb.js`, one at a time. Written step by step, so a line here was true when it was written. Base: 1535e4a with uncommitted changes.
+The fourth round's last stage, 2026-11-01, from the repo, every launch through `node bin/aeb.js`, one at a time. Written step by step, so a line here was true when it was written. Base: 1535e4a with uncommitted changes, later committed as 0100dca.
 
 State check before the first launch, 11:12: `aeb ae run <scratchpad>/aestate/state.jsx` exit 0 after 352 ms, wrote `state_dirty-false_items-9_file-l38off.aep.png`: saved, not dirty, this round's scratch document. No `launch.lock`, no osascript running. Load 4.7.
 
@@ -1408,7 +1408,7 @@ Build, run, ingest and export exit 0 on both wrong builds, as a real one would. 
 |---|---|
 | After Effects | 26.5x89, build 89, ExtendScript 4.5.6, macOS 26.5.1 (`run.decoded.json`) |
 | Node | v25.9.0 |
-| Git | 1535e4a with uncommitted changes |
+| Git | 1535e4a with uncommitted changes, committed as 0100dca with the fingerprint unchanged |
 | Fingerprint | `fe4db738fdb345d5` at step 2, read again after step 9: the same |
 | Handoff folders that count | `handoff/motion-example-70` (the gate), `-71` (13 frames), `handoff/ease-matrix-70`, `handoff/reveal-70`, `handoff/ui-card-70`, `handoff/final-tile-eased-02`, `handoff/final-stretch-02`, the nine `final-*` cases of "The cases of step 1", and in `<scratchpad>/final-off` `handoff/off-tile-eased-02`, `handoff/off-stretch-02` |
 | Handoff folders that do not, on code that moved | `motion-example-60`, `-61`, `ease-matrix-60`, `reveal-60`, `ui-card-60`, `final-tile-eased-01`, `final-stretch-01`, `final-*-01`, `final-expr-01`, `-02` |
