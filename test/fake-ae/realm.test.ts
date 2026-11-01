@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FakeAe } from './host.ts';
+import { FakeAe, keyTimeScale, storedKeyTime } from './host.ts';
 import { FakeAeError } from './types.ts';
 import { REPO, snippet } from './test-helpers.ts';
 import { realToVirtual } from './vfs.ts';
@@ -146,16 +146,26 @@ test('the property tree follows matchnames.json and its minimum versions', () =>
   assert.deepEqual(snippet(src, { appVersion: '24.0' }).value, [10, 'ADBE Vector Fill Opacity', true, 11, 5, 'undefined', 'Gradient Fill 1', 'Gradient Fill 2']);
 });
 
-test('comp.frameRate reads back as a float32; keyTime is exact by default and float32 on request', () => {
+test('comp.frameRate reads back as a float32; a key time goes to float32, then to a tick of 1/23976 at 29.97 (p33)', () => {
   const src = `var c = app.project.items.addComp('C', 100, 100, 1, 700, 29.97);
     var op = c.layers.addShape().property('ADBE Transform Group').property('ADBE Opacity');
     op.setValuesAtTimes([0, 20000 / 29.97], [0, 100]);
     [c.frameRate, c.frameDuration, op.keyTime(2), Math.round(op.keyTime(2) * 29.97)]`;
-  const exact = snippet(src).value as number[];
-  assert.deepEqual(exact, [Math.fround(29.97), 1 / 29.97, 20000 / 29.97, 20000]);
-  const f32 = snippet(src, { keyTimeModel: 'float32' }).value as number[];
-  assert.equal(f32[2], Math.fround(20000 / 29.97));
-  assert.equal(f32[3], 20000);
+  const read = snippet(src).value as number[];
+  assert.deepEqual(read, [Math.fround(29.97), 1 / 29.97, Math.round(Math.fround(20000 / 29.97) * 23976) / 23976, 20000]);
+  assert.equal((snippet(src, { keyTimeModel: 'exact' }).value as number[])[2], 20000 / 29.97);
+});
+
+test('storedKeyTime holds the histograms of p33: the tick follows the rate, and a frame below 512 s stays where it was', () => {
+  assert.deepEqual([24, 25, 30, 60, 29.97, 59.94, 23.976].map(keyTimeScale), [24576, 25600, 30720, 30720, 23976, 23976, 23976]);
+  // p33 read these back from AE: a frame near 1 s at 29.97, and frames past 512 s at 30, a tick either way
+  assert.equal(storedKeyTime(30 / 29.97, 29.97), 24000 / 23976);
+  assert.ok(Math.abs(storedKeyTime(15363 / 30, 30) - 512.099967447917) < 1e-11);
+  assert.ok(Math.abs(storedKeyTime(15364 / 30, 30) - 512.133365885417) < 1e-11);
+  assert.ok(Math.abs(storedKeyTime(15001 / 24, 24) - 625.041707356771) < 1e-11);
+  // off a frame a time snaps to the tick, below 512 s too
+  assert.ok(Math.abs(storedKeyTime(0.0123456789, 30) - 0.01233723958333) < 1e-13);
+  for (const fps of [24, 30, 29.97]) for (const f of [1, 7, 900, 15000 - 1]) assert.ok(Math.abs(storedKeyTime(f / fps, fps) - f / fps) < 1e-12, `frame ${f} at ${fps}`);
 });
 
 test('project.save then close and app.open restores comments and marker parameters (p12 e)', () => {

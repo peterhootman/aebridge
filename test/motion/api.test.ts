@@ -950,12 +950,17 @@ test('a keyed guide comes back to the timeline, its eyeball off; a guide above i
   assert.equal(row.ae.shy, false);
   assert.equal(up.ae.shy, false, 'a shy parent row is as hidden as a shy row');
   assert.equal(row.ae.enabled, false);
-  assert.equal(s.report.filter((i) => i.code === 'GUIDE_SHOWN').length, 2);
-  s.api.sel(row.figmaName ?? row.name).scale.keys([[0, [80, 80]], [10, [100, 100]]]);
-  assert.equal(s.report.filter((i) => i.code === 'GUIDE_SHOWN').length, 2, 'said once');
-  const other = session();
-  other.api.sel('Fab').opacity.keys([[0, 0], [10, 100]]);
-  assert.deepEqual(other.report.filter((i) => i.code === 'GUIDE_SHOWN'), [], 'a plain layer says nothing');
+});
+
+test('GUIDE_SHOWN is said once a guide is still a guide when the plan has run: a promoted group is a precomp that draws, and was never hidden', () => {
+  const run = (line: string): ReturnType<typeof runScript> => runScript(script(`${HEADER}export default motion('Home', ({ sel }) => { ${line} });`), fixture());
+  const list = run("sel('Card/List').scale.keys([[0, [90, 90]], [10, [100, 100]]]);");
+  const shown = list.report.filter((i) => i.code === 'GUIDE_SHOWN');
+  assert.ok(shown.length >= 1);
+  assert.ok(shown.every((i) => /it still draws nothing/.test(i.message)));
+  const promoted = run("sel('Header').opacity.keys([[0, 100], [30, 0]]);");
+  assert.deepEqual(promoted.report.filter((i) => i.code === 'GUIDE_SHOWN'), [], 'Header is a precomp now, and it draws');
+  assert.deepEqual(run("sel('Fab').opacity.keys([[0, 0], [10, 100]]);").report.filter((i) => i.code === 'GUIDE_SHOWN'), [], 'a plain layer says nothing');
 });
 
 test('a Position the compile separates is reported, per layer, with the reason', () => {

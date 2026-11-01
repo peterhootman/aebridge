@@ -1,0 +1,295 @@
+{
+ "probe": "p35_ligatures",
+ "app_version": "26.5x89",
+ "ligature_on": [
+  {
+   "text": "fi",
+   "font": "Roboto-Regular",
+   "width": 52.6904296875,
+   "left": 1.69189453125,
+   "top": -87.132568359375,
+   "height": 87.132568359375,
+   "baseline": [
+    0,
+    0,
+    62.7599983215332,
+    0
+   ],
+   "ligature": true,
+   "substitute": true,
+   "family": "Roboto",
+   "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf",
+   "digitSet": 12012
+  },
+  {
+   "text": "fi",
+   "font": "Times-Roman",
+   "width": 57.65625,
+   "left": 3.69140625,
+   "top": -81.4453125,
+   "height": 81.4453125,
+   "baseline": [
+    0,
+    0,
+    66.73828125,
+    0
+   ],
+   "ligature": true,
+   "substitute": false,
+   "family": "Times",
+   "location": "/System/Library/Fonts/Times.ttc",
+   "digitSet": 12012
+  },
+  {
+   "text": "->",
+   "font": "Inter-Regular",
+   "width": 113.008033752441,
+   "left": 8.4228515625,
+   "top": -64.6875,
+   "height": 61.9921875,
+   "baseline": [
+    0,
+    0,
+    134.318176269531,
+    0
+   ],
+   "ligature": true,
+   "substitute": false,
+   "family": "Inter",
+   "location": "/Users/peterhootman/Library/Fonts/Inter-Regular.otf",
+   "digitSet": 12012
+  }
+ ],
+ "rows": [
+  {
+   "text": "fi",
+   "font": "Roboto-Regular",
+   "width": 54.1342391967773,
+   "left": 1.69189453125,
+   "top": -87.132568359375,
+   "height": 87.132568359375,
+   "baseline": [
+    0,
+    0,
+    63.120002746582,
+    0
+   ],
+   "ligature": false,
+   "substitute": true,
+   "family": "Roboto",
+   "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf",
+   "digitSet": 12012
+  },
+  {
+   "text": "f",
+   "font": "Roboto-Regular",
+   "width": 38.309326171875,
+   "left": 1.69189453125,
+   "top": -87.132568359375,
+   "height": 87.132568359375,
+   "baseline": [
+    0,
+    0,
+    35.0400009155273,
+    0
+   ],
+   "ligature": false,
+   "substitute": true,
+   "family": "Roboto",
+   "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf",
+   "digitSet": 12012
+  },
+  {
+   "text": "i",
+   "font": "Roboto-Regular",
+   "width": 13.29345703125,
+   "left": 7.49267578125,
+   "top": -81.573486328125,
+   "height": 81.573486328125,
+   "baseline": [
+    0,
+    0,
+    28.0799999237061,
+    0
+   ],
+   "ligature": false,
+   "substitute": true,
+   "family": "Roboto",
+   "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf",
+   "digitSet": 12012
+  },
+  {
+   "text": "ﬁ",
+   "font": "Roboto-Regular",
+   "width": 52.6904296875,
+   "left": 1.69189453125,
+   "top": -87.132568359375,
+   "height": 87.132568359375,
+   "baseline": [
+    0,
+    0,
+    62.7599983215332,
+    0
+   ],
+   "ligature": false,
+   "substitute": true,
+   "family": "Roboto",
+   "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf",
+   "digitSet": 12012
+  },
+  {
+   "text": "fi",
+   "font": "Times-Roman",
+   "width": 68.4375,
+   "left": 2.34375,
+   "top": -81.9140625,
+   "height": 81.9140625,
+   "baseline": [
+    0,
+    0,
+    73.30078125,
+    0
+   ],
+   "ligature": false,
+   "substitute": false,
+   "family": "Times",
+   "location": "/System/Library/Fonts/Times.ttc",
+   "digitSet": 12012
+  },
+  {
+   "text": "f",
+   "font": "Times-Roman",
+   "width": 43.65234375,
+   "left": 2.34375,
+   "top": -81.9140625,
+   "height": 81.9140625,
+   "baseline": [
+    0,
+    0,
+    39.9609375,
+    0
+   ],
+   "ligature": false,
+   "substitute": false,
+   "family": "Times",
+   "location": "/System/Library/Fonts/Times.ttc",
+   "digitSet": 12012
+  },
+  {
+   "text": "i",
+   "font": "Times-Roman",
+   "width": 28.4765625,
+   "left": 2.34375,
+   "top": -81.796875,
+   "height": 81.796875,
+   "baseline": [
+    0,
+    0,
+    33.33984375,
+    0
+   ],
+   "ligature": false,
+   "substitute": false,
+   "family": "Times",
+   "location": "/System/Library/Fonts/Times.ttc",
+   "digitSet": 12012
+  },
+  {
+   "text": "ﬁ",
+   "font": "Times-Roman",
+   "width": 57.65625,
+   "left": 3.69140625,
+   "top": -81.4453125,
+   "height": 81.4453125,
+   "baseline": [
+    0,
+    0,
+    66.73828125,
+    0
+   ],
+   "ligature": false,
+   "substitute": false,
+   "family": "Times",
+   "location": "/System/Library/Fonts/Times.ttc",
+   "digitSet": 12012
+  },
+  {
+   "text": "->",
+   "font": "Inter-Regular",
+   "width": 113.008033752441,
+   "left": 8.4228515625,
+   "top": -64.6875,
+   "height": 61.9921875,
+   "baseline": [
+    0,
+    0,
+    134.318176269531,
+    0
+   ],
+   "ligature": false,
+   "substitute": false,
+   "family": "Inter",
+   "location": "/Users/peterhootman/Library/Fonts/Inter-Regular.otf",
+   "digitSet": 12012
+  },
+  {
+   "text": "-",
+   "font": "Inter-Regular",
+   "width": 37.734375,
+   "left": 8.4228515625,
+   "top": -41.60888671875,
+   "height": 9.26513671875,
+   "baseline": [
+    0,
+    0,
+    55.2272720336914,
+    0
+   ],
+   "ligature": false,
+   "substitute": false,
+   "family": "Inter",
+   "location": "/Users/peterhootman/Library/Fonts/Inter-Regular.otf",
+   "digitSet": 12012
+  },
+  {
+   "text": ">",
+   "font": "Inter-Regular",
+   "width": 54.2431640625,
+   "left": 11.96044921875,
+   "top": -64.6875,
+   "height": 61.9921875,
+   "baseline": [
+    0,
+    0,
+    79.0909118652344,
+    0
+   ],
+   "ligature": false,
+   "substitute": false,
+   "family": "Inter",
+   "location": "/Users/peterhootman/Library/Fonts/Inter-Regular.otf",
+   "digitSet": 12012
+  },
+  {
+   "text": "→",
+   "font": "Inter-Regular",
+   "width": 86.671142578125,
+   "left": 14.82421875,
+   "top": -75.46875,
+   "height": 75.46875,
+   "baseline": [
+    0,
+    0,
+    114.545455932617,
+    0
+   ],
+   "ligature": false,
+   "substitute": false,
+   "family": "Inter",
+   "location": "/Users/peterhootman/Library/Fonts/Inter-Regular.otf",
+   "digitSet": 12012
+  }
+ ],
+ "elapsed_ms": 309,
+ "png_files_at_end": {}
+}

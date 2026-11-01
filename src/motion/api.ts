@@ -71,6 +71,8 @@ function layerSet(state: MotionState, bound: Bound[]): LayerSet {
 
 /** The MotionApi bound to one run's state. */
 export function createApi(state: MotionState): MotionApi {
+  state.scene ??= structuredClone(state.doc);
+  state.added ??= new Map();
   const options = (opts: { within?: LayerHandle } | undefined): SelectOptions => {
     checkOptions(opts, ['within'], 'sel() and selAll()');
     const out: SelectOptions = { comp: state.comp };

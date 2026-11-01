@@ -34,6 +34,28 @@ import { ImportOptionsApi, KeyframeEaseApi, MarkerValueApi, ShapeApi } from './m
 const EPOCH = Date.UTC(2026, 9, 28, 12, 0, 0);
 // A guard against a script that never ends, not a claim about speed: node:vm's timeout is wall clock, so load stretches it, and the
 // matrix's 19 s ran past 120 s on this machine at a load of 400 to 800 with nothing wrong. A real endless loop still fails here.
+
+/**
+ * The time scale of AE's stored key times, read from p33: 1024 ticks a frame at 24, 25 and 30, the same 30720 at 60, and 23976 at
+ * 23.976, 29.97 and 59.94. Whole rates in between follow the rule those fit, the largest doubling at or under 32768; nothing else was read.
+ */
+export function keyTimeScale(fps: number): number {
+  if (!Number.isInteger(fps)) return 23976;
+  let scale = fps;
+  while (scale * 2 <= 32768) scale *= 2;
+  return scale;
+}
+
+/**
+ * What AE keeps for a key written at t seconds (p33_keytime): the double goes through float32, then to the nearest tick. This reproduces
+ * every bin of p33's 30 histograms, 256 s to 8192 s on five rates. Below 512 s the float32 step is under half a tick, so a time on a
+ * frame comes back as frame / fps, and past it the error grows to 3e-5 s at 512, 1.3e-4 at 2048 and 5e-4 at 8192.
+ */
+export function storedKeyTime(t: number, fps: number): number {
+  const scale = keyTimeScale(fps);
+  return Math.round(Math.fround(t) * scale) / scale;
+}
+
 export const SCRIPT_GUARD_MS = 1_800_000;
 
 export interface ResolvedOptions {
@@ -52,7 +74,7 @@ export interface ResolvedOptions {
   failOnViolation: boolean;
   confirm: boolean;
   outDir: string | null;
-  keyTimeModel: 'exact' | 'float32';
+  keyTimeModel: 'measured' | 'exact';
   editTextMaxChars: number;
   displayRoots: Record<string, string>;
 }
@@ -116,7 +138,7 @@ function resolveOptions(o: FakeAeOptions): ResolvedOptions {
     failOnViolation: o.failOnViolation ?? true,
     confirm: o.confirm ?? true,
     outDir: o.outDir ?? null,
-    keyTimeModel: o.keyTimeModel ?? 'exact',
+    keyTimeModel: o.keyTimeModel ?? 'measured',
     editTextMaxChars: o.editTextMaxChars ?? 0,
     displayRoots: o.displayRoots ?? {},
   };
@@ -231,8 +253,8 @@ export class FakeAe {
     this._hiresAt = this._now;
     return us;
   }
-  _keyTime(t: number): number {
-    return this._opts.keyTimeModel === 'float32' ? Math.fround(t) : t;
+  _keyTime(t: number, fps: number | undefined): number {
+    return this._opts.keyTimeModel === 'exact' || fps === undefined ? t : storedKeyTime(t, fps);
   }
   private entry(e: Omit<CallEntry, 'seq' | 'run'>): void {
     this._log.entries.push({ seq: ++this.seq, run: this._runLabel, ...e });

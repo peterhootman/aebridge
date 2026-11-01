@@ -160,6 +160,12 @@ function animator(prop: 'tracking' | 'position' | 'scale' | 'fillColor', track: 
   return [{ name: 'aeb', selectors: [{ start: { k: 0 }, end: { k: 100 }, offset: { k: 0 }, units: 1, basedOn: 1, shape: 1, mode: 1 }], props: { [prop]: track } }];
 }
 
+/** The reveal's shape: the animator's opacity static at 0, so a keyed Start, End or Offset is all that moves. */
+function revealAnimator(field: 'start' | 'end' | 'offset', track: Animated<never>): TextLayer['animators'] {
+  const selector = { start: { k: 0 }, end: { k: 100 }, offset: { k: 0 }, units: 1 as const, basedOn: 1 as const, shape: 1 as const, mode: 1 as const };
+  return [{ name: 'aeb', selectors: [{ ...selector, [field]: track }], props: { opacity: { k: 0 } } }];
+}
+
 const PATH_A: BezierPath = { closed: true, v: [[0, 0], [40, 0], [40, 30], [0, 30]], i: [[0, 0], [0, 0], [0, 0], [0, 0]], o: [[0, 0], [0, 0], [0, 0], [0, 0]] };
 const PATH_B: BezierPath = { closed: true, v: [[10, 5], [60, 0], [50, 40], [0, 45]], i: [[0, 0], [-5, 0], [0, 5], [5, 0]], o: [[5, 0], [0, 5], [-5, 0], [0, -5]] };
 
@@ -246,6 +252,19 @@ const ROWS: Row[] = [
   {
     name: 'Animator Fill', from: [0.3, 0.35, 0.4], to: [0.7, 0.5, 0.6], handle: dimHandle(1), aeDims: 1, back: 'B', penner: SPREAD, baked: BAKED_SPREAD, dotSpring: true,
     place: (id, name, t) => textLayer(id, name, { k: textDoc('Aa') }, animator('fillColor', t)),
+  },
+  // the range is [-100, 100], so a baked overshoot has to stay inside it: 30 to 70 reaches 15 and 85, as on opacity
+  {
+    name: 'Selector Start', from: 30, to: 70, handle: dimHandle(1), aeDims: 1, back: 'H', penner: SPREAD, baked: BAKED_SPREAD, dotSpring: true,
+    place: (id, name, t) => textLayer(id, name, { k: textDoc('Aa') }, revealAnimator('start', t)),
+  },
+  {
+    name: 'Selector End', from: 70, to: 30, handle: dimHandle(1), aeDims: 1, back: 'H', penner: SPREAD, baked: BAKED_SPREAD, dotSpring: true,
+    place: (id, name, t) => textLayer(id, name, { k: textDoc('Aa') }, revealAnimator('end', t)),
+  },
+  {
+    name: 'Selector Offset', from: -40, to: 40, handle: dimHandle(1), aeDims: 1, back: 'H', penner: SPREAD, baked: BAKED_SPREAD, dotSpring: true,
+    place: (id, name, t) => textLayer(id, name, { k: textDoc('Aa') }, revealAnimator('offset', t)),
   },
 ];
 
@@ -469,6 +488,14 @@ const CELL_SPECS: CellSpec[] = [
   extra('Morph', 'H', (id, name) => shapeLayer(id, name, [groupItem(id, [pathItem(id, morphTrack()), fillItem(id, { k: [1, 0, 0] })])])),
   extra('Selector Percent Start', 'H', (id, name) => textLayer(id, name, { k: textDoc('Aa') }, selectorAnimator(1, 0, 100))),
   extra('Selector Index Start', 'H', (id, name) => textLayer(id, name, { k: textDoc('Aa') }, selectorAnimator(2, 0, 2))),
+  extra('Selector Words', 'L', (id, name) => {
+    // what a reveal holds with no key, off its defaults: no other cell writes a Based On or an End
+    const animators = revealAnimator('start', { keys: [{ t: 0, v: 0 }, { t: SEG, v: 100 }] } as Animated<never>);
+    const selector = animators[0]?.selectors[0] as TextLayer['animators'][number]['selectors'][number];
+    selector.basedOn = 3;
+    selector.end = { k: 80 };
+    return textLayer(id, name, { k: textDoc('Aa Bb') }, animators);
+  }),
   extra('Baked spring', 'B', (id, name) => nullLayer(id, name, (l) => { l.transform.position = fabSpring(); })),
   extra('Smooth bake', 'B', (id, name) => nullLayer(id, name, (l) => {
     l.transform.rotation = { keys: smoothKeys(), authored: { kind: 'penner', name: 'outElastic' }, baked: { kind: 'elastic', from: 0, to: SEG, everyFrame: 2, smooth: true } };

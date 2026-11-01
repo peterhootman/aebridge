@@ -35,6 +35,9 @@ interface Plan<T> {
   runs: BakeRun[]; // ascending and disjoint, each from one anchor to another
   every: 1 | 2;
   smooth: boolean;
+  // runs `aeb motion unbake` took off and nothing has crossed since: only their end keys are on the track (L-24)
+  pending: BakeRun[];
+  unbaked?: BakeInfo; // the record they came from
   authored?: Authored;
   opaque?: BakeInfo; // the record of a bake this module cannot rebuild: its dense keys are plain anchors here
   literal: Map<Keyframe<T>, Literal>;
@@ -46,7 +49,7 @@ export function isKeyed<T>(track: Animated<T>): track is KeyedTrack<T> {
 }
 
 function blank<T>(): Plan<T> {
-  return { keys: [], runs: [], every: 1, smooth: false, literal: new Map() };
+  return { keys: [], runs: [], every: 1, smooth: false, pending: [], literal: new Map() };
 }
 
 function note(level: ReportItem['level'], code: string, ctx: KeyContext, message: string, data?: unknown): void {
@@ -319,6 +322,18 @@ export function restorable<T>(track: KeyedTrack<T>): boolean {
   return !(au.kind === 'figmaSpring' && au.preset === 'CUSTOM' && b.settled === 'compEnd');
 }
 
+/** The runs an unbake record stands for: its own list, or the one run the track's `authored` rebuilds. */
+function unbakedRuns<T>(track: KeyedTrack<T>): BakeRun[] {
+  const was = track.unbaked;
+  if (!was) return [];
+  if (was.source) return structuredClone(was.source.runs);
+  const au = track.authored;
+  if (!hasSampler(au)) return [];
+  const run: BakeRun = { kind: was.kind, from: was.from, to: was.to, authored: structuredClone(au) };
+  if (was.settled) run.settled = was.settled;
+  return [run];
+}
+
 function decode<T>(track: Animated<T>, ctx: KeyContext): Plan<T> {
   const p = blank<T>();
   if (typeof track.expression === 'string') p.expression = track.expression;
@@ -327,6 +342,10 @@ function decode<T>(track: Animated<T>, ctx: KeyContext): Plan<T> {
     return p;
   }
   if (track.authored) p.authored = structuredClone(track.authored);
+  if (track.unbaked) {
+    p.unbaked = structuredClone(track.unbaked);
+    p.pending = unbakedRuns(track);
+  }
   const keys = structuredClone(track.keys);
   const b = track.baked;
   if (!b) {
@@ -382,7 +401,7 @@ function bakeRecord<T>(p: Plan<T>, ctx: KeyContext): BakeInfo | undefined {
   if (!first) return p.opaque;
   if (p.opaque) note('info', 'UNBAKE_NO_PROVENANCE', ctx, `one bake record per track: the new bake takes the place of the ${p.opaque.kind} record on frames ${p.opaque.from} to ${p.opaque.to}, whose keys stay`);
   const last = p.runs[p.runs.length - 1] as BakeRun;
-  const info: BakeInfo = { kind: first.kind, from: first.from, to: last.to, everyFrame: p.every, smooth: p.smooth };
+  const info: BakeInfo = { kind: first.kind, from: first.from, to: last.to, everyFrame: first.every ?? p.every, smooth: first.smooth ?? p.smooth };
   if (last.settled) info.settled = last.settled;
   const inside = (k: Keyframe<T>): boolean => k.t >= info.from && k.t <= info.to;
   // a morph is authored 'morph' after this returns (api.ts), so a baked SHAPE segment cannot lean on the track's `authored`
@@ -401,7 +420,25 @@ function bakeRecord<T>(p: Plan<T>, ctx: KeyContext): BakeInfo | undefined {
   keys.forEach((k, j) => {
     if ((j === 0 || k.easeIn) && (j === keys.length - 1 || k.easeOut)) delete k.ae;
   });
-  info.source = { keys, runs: structuredClone(p.runs) };
+  // one run's spacing that differs from the record's has to be written down, and then every run says its own
+  const spaced = p.runs.some((run) => run.every !== undefined || run.smooth !== undefined);
+  info.source = { keys, runs: structuredClone(spaced ? p.runs.map((run) => ({ ...run, every: run.every ?? p.every, smooth: run.smooth ?? p.smooth })) : p.runs) };
+  return info;
+}
+
+/**
+ * What an unbake left, as it stands now. Untouched, the record as it was: nothing about a track nobody wrote moves. With a run gone,
+ * or with `authored` now saying something else, the record lists its runs, each with its own ease.
+ */
+function unbakedRecord<T>(p: Plan<T>, authored: Authored | undefined): BakeInfo | undefined {
+  const first = p.pending[0], was = p.unbaked;
+  if (!first || !was) return undefined;
+  const last = p.pending[p.pending.length - 1] as BakeRun;
+  if (was.source === undefined ? same(authored, first.authored) : was.source.runs.length === p.pending.length) return was;
+  const info: BakeInfo = { kind: first.kind, from: first.from, to: last.to, everyFrame: was.everyFrame, smooth: was.smooth };
+  if (last.settled) info.settled = last.settled;
+  const inside = (k: Keyframe<T>): boolean => k.t >= info.from && k.t <= info.to;
+  info.source = { keys: structuredClone(p.keys.filter(inside)) as Keyframe<unknown>[], runs: structuredClone(p.pending) };
   return info;
 }
 
@@ -424,13 +461,38 @@ function slope<T>(before: Keyframe<T>, key: Keyframe<T>, after: Keyframe<T>, ctx
   return out;
 }
 
+/**
+ * A sample past the range After Effects accepts stops at it. Here and not after the fact: a smooth bake seals its speeds from these
+ * values, and AE derives an auto-Bezier key's speed from the values it holds, so a speed read off the unclamped sample never comes back.
+ */
+function clampSample<T>(v: T, range: [number, number] | undefined, moved: { n: number }): T {
+  if (range === undefined) return v;
+  const [lo, hi] = range;
+  const clamp = (x: number): number => (x < lo ? lo : x > hi ? hi : x);
+  if (typeof v === 'number') {
+    const c = clamp(v);
+    if (c !== v) moved.n += 1;
+    return c as T;
+  }
+  if (Array.isArray(v) && v.every((x) => typeof x === 'number')) {
+    const c = (v as number[]).map(clamp);
+    if (c.some((x, i) => x !== (v as number[])[i])) moved.n += 1;
+    return c as T;
+  }
+  return v;
+}
+
 function denseRun<T>(anchors: Keyframe<T>[], run: BakeRun, p: Plan<T>, outer: { before: boolean; after: boolean }, ctx: KeyContext): Keyframe<T>[] {
   const a = anchors[0] as Keyframe<T>, b = anchors[anchors.length - 1] as Keyframe<T>;
   if (a === b) return [a];
+  const every = run.every ?? p.every;
+  const smooth = run.smooth ?? p.smooth;
   const sample = samplerOf(run, anchors, ctx);
   const dense: Keyframe<T>[] = [a];
-  for (let f = a.t + p.every; f < b.t; f += p.every) dense.push({ t: f, v: roundValue(sample(f)), easeIn: linearIn(ctx), easeOut: linearOut(ctx) });
+  const moved = { n: 0 };
+  for (let f = a.t + every; f < b.t; f += every) dense.push({ t: f, v: clampSample(roundValue(sample(f)), ctx.range, moved), easeIn: linearIn(ctx), easeOut: linearOut(ctx) });
   dense.push(b);
+  if (moved.n > 0) note('info', 'BAKE_VALUE_CLAMPED', ctx, `${moved.n} baked key(s) of this ${run.kind} overshoot the AE range [${ctx.range?.join(', ')}] and were clamped to it`, { moved: moved.n, range: ctx.range });
   // only now: the sampler reads these two. Their inner side is the run's, the outer one stays as it was
   if (a.ae) {
     if (!a.easeIn && a.ae.interpIn === 'BEZIER') setLiteral(p, a, { in: a.ae.easeIn });
@@ -446,7 +508,7 @@ function denseRun<T>(anchors: Keyframe<T>[], run: BakeRun, p: Plan<T>, outer: { 
   delete a.hold;
   delete a.to;
   delete b.ti;
-  if (p.smooth) {
+  if (smooth) {
     const m = dense.length;
     dense.forEach((key, q) => {
       const speeds = slope(dense[Math.max(q - 1, 0)] as Keyframe<T>, key, dense[Math.min(q + 1, m - 1)] as Keyframe<T>, ctx);
@@ -552,6 +614,8 @@ function encode<T>(p: Plan<T>, ctx: KeyContext): KeyedTrack<T> {
   const authored = p.runs[0]?.authored ?? p.authored;
   if (authored) out.authored = authored;
   if (baked) out.baked = baked;
+  const unbaked = unbakedRecord(p, authored);
+  if (unbaked) out.unbaked = unbaked;
   if (p.expression !== undefined) out.expression = p.expression;
   return out;
 }
@@ -574,7 +638,14 @@ function edit<T>(track: Animated<T>, ctx: KeyContext, fn: (p: Plan<T>) => void):
   return written(p, ctx);
 }
 
-function addRun<T>(p: Plan<T>, run: BakeRun): void {
+/** A verb's `every` and `smooth` reach the runs it adds and no others (L-16), which is how a track comes to hold two spacings. */
+function addRun<T>(p: Plan<T>, run: BakeRun, ctx?: KeyContext): void {
+  const spacing = ctx?.spacing;
+  if (spacing) {
+    if (spacing.every !== undefined) run.every = spacing.every;
+    if (spacing.smooth !== undefined) run.smooth = spacing.smooth;
+    spacing.used = true;
+  }
   p.runs.push(run);
   p.runs.sort((x, y) => x.from - y.from);
 }
@@ -588,7 +659,7 @@ function anchorAt<T>(p: Plan<T>, t: number): Keyframe<T> | undefined {
 /** Writes a run out as plain keys: part of it is about to go, and what stays must not change (P2-5: "the rest stay"). */
 function flatten<T>(p: Plan<T>, run: BakeRun, ctx: KeyContext): void {
   const start = p.keys.findIndex((k) => k.t === run.from), end = p.keys.findIndex((k) => k.t === run.to);
-  const dense = denseRun(p.keys.slice(start, end + 1), run, { ...p, smooth: false }, { before: true, after: true }, ctx);
+  const dense = denseRun(p.keys.slice(start, end + 1), { ...run, smooth: false }, p, { before: true, after: true }, ctx);
   p.keys.splice(start, end - start + 1, ...dense);
   p.runs.splice(p.runs.indexOf(run), 1);
   note('info', 'UNBAKE_NO_PROVENANCE', ctx, `a key write crossed the ${run.kind} bake at frames ${run.from} to ${run.to}: its keys stay, and unbake can no longer restore them`, { from: run.from, to: run.to });
@@ -609,6 +680,15 @@ function replaceRange<T>(p: Plan<T>, lo: number, hi: number, fresh: Keyframe<T>[
     if (run.from === hi && run.to > hi && same(anchorAt(p, hi)?.v, tail.v)) continue;
     flatten(p, run, ctx);
     if (p.runs.length === 0) delete p.authored;
+  }
+  // a run unbake left has only its end keys here, so nothing is written out: a write that crosses it replaces it, and says so
+  for (const run of [...p.pending]) {
+    if (run.from > hi || run.to < lo) continue;
+    if (run.to === lo && run.from < lo && same(anchorAt(p, lo)?.v, head.v)) continue;
+    if (run.from === hi && run.to > hi && same(anchorAt(p, hi)?.v, tail.v)) continue;
+    p.pending.splice(p.pending.indexOf(run), 1);
+    note('warn', 'UNBAKE_NO_PROVENANCE', ctx, `a key write crossed the unbaked ${run.kind} on frames ${run.from} to ${run.to}: nothing can bake it back, and its keys are what this write left`, { from: run.from, to: run.to });
+    if (p.pending.length === 0 && p.runs.length === 0) delete p.authored;
   }
   const keys = p.keys;
   let first = keys.findIndex((k) => k.t >= lo);
@@ -638,7 +718,7 @@ function replaceRange<T>(p: Plan<T>, lo: number, hi: number, fresh: Keyframe<T>[
 
 /** `authored` is the ease of the whole track, so it stays only while one ease covers it (P2-10). */
 function cover<T>(p: Plan<T>, authored: Authored | undefined, firstWrite: boolean): void {
-  if (p.runs.length) return;
+  if (p.runs.length || p.pending.length) return;
   if (firstWrite && authored) p.authored = authored;
   else if (!same(p.authored, authored)) delete p.authored;
 }
@@ -668,7 +748,7 @@ function springSegment<T>(p: Plan<T>, a: Keyframe<T>, b: Keyframe<T>, r: Extract
   const authored: Spring = { kind: 'spring', ...s, at: a.t, settleFrame: stop };
   if (settled === 'clipped') authored.clipped = true;
   const run: BakeRun = { kind: 'spring', from: a.t, to: stop, settled, authored };
-  addRun(p, run);
+  addRun(p, run, ctx);
   reportSpring(run, r.unverified, ctx);
 }
 
@@ -698,7 +778,7 @@ function shape<T>(p: Plan<T>, a: Keyframe<T>, b: Keyframe<T>, r: ResolvedEase, c
     case 'bake': {
       a.easeOut = linearOut(ctx);
       b.easeIn = linearIn(ctx);
-      addRun(p, { kind: r.kind, from: a.t, to: b.t, authored: r.authored });
+      addRun(p, { kind: r.kind, from: a.t, to: b.t, authored: r.authored }, ctx);
       note('info', 'EASE_BAKED', ctx, `${r.kind} ease baked to LINEAR keys from frame ${a.t} to ${b.t}: no single cubic holds it`, { kind: r.kind, from: a.t, to: b.t });
       return;
     }
@@ -815,7 +895,7 @@ export function springTrack<T>(track: Animated<T>, call: ResolvedSpring<T>, ctx:
   const out = edit(track, ctx, (p) => {
     const fresh: Keyframe<T>[] = stop === at ? [{ t: at, v: to, hold: true }] : [{ t: at, v: from }, { t: stop, v: to }];
     replaceRange(p, at, Math.max(stop, at + (dur ?? 0)), fresh, ctx);
-    addRun(p, run);
+    addRun(p, run, ctx);
   });
   reportSpring(run, unverified, ctx);
   if (same(from, to) && velocity !== 0) note('info', 'SPRING_SETTLED', ctx, `spring from equals to at frame ${at}: one hold key, and the velocity ${velocity} is ignored (7.3)`);
@@ -828,6 +908,14 @@ export function bakeTrack<T>(track: Animated<T>, o: BakeOptions, ctx: KeyContext
   return edit(track, ctx, (p) => {
     p.every = o.every ?? 1;
     p.smooth = o.smooth ?? false;
+    // this one spaces the whole track, and what an unbake left is on it
+    for (const run of p.runs) {
+      delete run.every;
+      delete run.smooth;
+    }
+    for (const run of p.pending) addRun(p, run);
+    p.pending = [];
+    delete p.unbaked;
     const covered = (a: number, b: number): boolean => p.runs.some((run) => run.from <= a && run.to >= b);
     // the stretches no run covers, cut at holds: a sample cannot hold a step
     let start: number | undefined;
@@ -844,41 +932,41 @@ export function bakeTrack<T>(track: Animated<T>, o: BakeOptions, ctx: KeyContext
   });
 }
 
-/** `every` and `smooth` on the verb that baked (7.2, 7.3): the runs stay and only their spacing changes. null: nothing here is baked. */
-export function resampleTrack<T>(track: Animated<T>, o: BakeOptions, ctx: KeyContext): Animated<T> | null {
-  const p = decode(track, ctx);
-  if (p.runs.length === 0) return null;
-  p.every = o.every ?? p.every;
-  p.smooth = o.smooth ?? p.smooth;
-  return written(p, ctx);
-}
-
 // ------------------------------------------------------------------------------------------ whole-track forms for bake.ts
 
-/** unbake of one track (P2-24), or null when nothing here can rebuild it. */
+/** unbake of one track (P2-24), or null when nothing here can rebuild it. A track still holding an earlier unbake adds this one's runs. */
 export function unbakeTrack<T>(track: KeyedTrack<T>, ctx: KeyContext): KeyedTrack<T> | null {
   if (!restorable(track)) return null;
   const p = decode(track, ctx);
-  const out = reformed({ ...p, runs: [] }, track, ctx);
-  out.unbaked = structuredClone(track.baked as BakeInfo);
-  return out;
+  if (p.unbaked === undefined) {
+    const out = reformed({ ...p, runs: [] }, track, ctx);
+    out.unbaked = structuredClone(track.baked as BakeInfo);
+    return out;
+  }
+  const runs = [...p.pending, ...p.runs].sort((x, y) => x.from - y.from);
+  return reformed({ ...p, runs: [], pending: runs, unbaked: { ...p.unbaked, source: { keys: [], runs: [] } } }, track, ctx);
 }
 
 /** bake of one track: what unbake took off, or what `authored` says when nothing was taken off. null: nothing to bake. */
 export function rebakeTrack<T>(track: KeyedTrack<T>, ctx: KeyContext): KeyedTrack<T> | null {
-  if (track.baked) return null;
-  const p = decode(track, ctx);
   const was = track.unbaked;
+  if (track.baked && !was) return null;
+  const p = decode(track, ctx);
   const au = track.authored;
   if (was) {
-    p.every = was.everyFrame;
-    p.smooth = was.smooth;
-    if (was.source) p.runs = structuredClone(was.source.runs);
-    else if (hasSampler(au)) {
-      const run: BakeRun = { kind: was.kind, from: was.from, to: was.to, authored: au };
-      if (was.settled) run.settled = was.settled;
-      p.runs = [run];
+    if (track.baked) {
+      // the track has a spacing of its own by now, so a run that wants another says so
+      for (const run of p.pending) {
+        if (was.everyFrame !== p.every) run.every = was.everyFrame;
+        if (was.smooth !== p.smooth) run.smooth = was.smooth;
+      }
+    } else {
+      p.every = was.everyFrame;
+      p.smooth = was.smooth;
     }
+    p.runs = [...p.runs, ...p.pending].sort((x, y) => x.from - y.from);
+    p.pending = [];
+    delete p.unbaked;
   } else if (au?.kind === 'spring') {
     p.runs = [{ kind: 'spring', from: au.at, to: au.settleFrame, settled: au.clipped ? 'clipped' : 'threshold', authored: au }];
   } else if (hasSampler(au) && au.kind === 'penner') {

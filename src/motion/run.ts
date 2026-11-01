@@ -2,6 +2,7 @@
 // in the script's context, finishMotion, record meta.source. The input document is never mutated.
 import path from 'node:path';
 import type { AeirProject, Comp, Layer, ReportItem, SourceInfo } from '../ir/types.ts';
+import { isGuide } from '../plan/model.ts';
 import { walkTracks } from '../shared/compile.ts';
 import { createApi } from './api.ts';
 import { MotionError, motionItem } from './errors.ts';
@@ -36,6 +37,16 @@ function keysPastEnd(doc: AeirProject, bound: Comp, report: ReportItem[], lines:
   }
 }
 
+/** The guides a verb took out of shy and the plan left as guides: a promoted one is a precomp now, which draws. */
+function reportGuides(doc: AeirProject, ids: Set<string>, report: ReportItem[]): void {
+  for (const comp of doc.comps) {
+    for (const layer of comp.layers) {
+      if (!ids.has(layer.id) || !isGuide(layer)) continue;
+      report.push(motionItem('info', 'GUIDE_SHOWN', `"${layer.figmaName ?? layer.name}": a guide holds keys now, so its row is no longer shy; the timeline shows it, and it still draws nothing`, layer.id));
+    }
+  }
+}
+
 /** A scene that is already this script's output: the script runs over its own keys, which is never what iterating on it means. */
 function rerun(doc: AeirProject, script: string): ReportItem | null {
   const name = path.parse(script).name;
@@ -65,7 +76,8 @@ export function runScript(file: string, doc: AeirProject, opts: RunOptions = {},
     const again = rerun(doc, script);
     if (again !== null) report.push(again);
     const afterScript: (() => void)[] = [];
-    const state: MotionState = { doc: work, comp, report, options: opts, script, keyLines: { file, lines }, afterScript };
+    const shownGuides = new Set<string>();
+    const state: MotionState = { doc: work, comp, report, options: opts, script, keyLines: { file, lines }, afterScript, scene: doc, added: new Map(), shownGuides };
     const api = createApi(state);
     try {
       loaded.runInContext(() => loaded.script.apply(work, api));
@@ -75,6 +87,7 @@ export function runScript(file: string, doc: AeirProject, opts: RunOptions = {},
     for (const check of afterScript) check();
     keysPastEnd(work, comp, report, lines);
     const finished = finishMotion(work, report, { noSeparate: opts.noSeparate === true });
+    reportGuides(finished, shownGuides, report);
     finished.meta.source = { kind: 'motion', script, base: doc.id, from: doc.meta.source };
     // what a caller gets for report.json: the scene's own report, then this run's, which already holds what the planner said
     finished.report = [...doc.report, ...report];

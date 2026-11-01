@@ -254,6 +254,7 @@ export function checkEases(input: EaseCheckInput): EaseCheckResult {
       // the walk above starts from the IR, so a property AE holds keys on and the build never wrote would pass unseen
       expLeaves ??= leaves(expComp);
       actLeaves ??= leaves(actComp);
+      compareAnimatorStatics(layer, comp.id, token, expLeaves, actLeaves, result);
       for (const [path, leaf] of actLeaves?.byPath ?? []) {
         if (!leaf.keys || leaf.keys.length === 0 || walked.has(path) || expLeaves?.byPath.get(path)?.keys) continue;
         result.compared++;
@@ -264,6 +265,34 @@ export function checkEases(input: EaseCheckInput): EaseCheckResult {
   }
   result.pass = result.tracks > 0 && result.failures.length === 0 && result.uncompared.length === 0;
   return result;
+}
+
+/**
+ * What a text animator holds with no key (L-22). A reveal's picture is an opacity of 0 under a keyed Start, so a selector whose Based
+ * On never arrived, or an opacity that stayed at 100, would leave every key equal and the text wrong. Read from `expected`, so it
+ * holds what the build wrote: a keyed field is the track walk's, and a default the runtime leaves alone (6.6) reads the same.
+ */
+function compareAnimatorStatics(layer: Layer, comp: string, token: string, want: Leaves | null, got: Leaves | null, result: EaseCheckResult): void {
+  if (layer.kind !== 'text' || want === null) return;
+  const row = (pointer: string, ok: boolean, expected: unknown, actual: unknown): void => {
+    result.compared++;
+    result.byTier.readback++;
+    if (!ok) result.failures.push({ comp, token, pointer, key: -1, field: 'static', tier: 'readback', expected, actual });
+  };
+  const fields: string[] = [];
+  layer.animators.forEach((a, i) => {
+    for (const prop of Object.keys(a.props)) fields.push(`/animators/${i}/props/${prop}`);
+    a.selectors.forEach((sel, j) => {
+      for (const f of ['start', 'end', 'offset', 'units', 'basedOn', 'mode', 'shape'] as const) fields.push(`/animators/${i}/selectors/${j}/${f}`);
+    });
+  });
+  for (const pointer of fields) {
+    const path = matchPathOf(layer, pointer)?.join('/');
+    const w = path === undefined ? undefined : want.byPath.get(path);
+    if (w === undefined || w.keys || w.value === undefined) continue;
+    const a = got?.byPath.get(path as string);
+    row(pointer, a !== undefined && sameValue(infoOf(pointer, layer, { keys: [{ t: 0, v: w.value }] }).kind, a.value, w.value), w.value, a === undefined ? 'leaf missing' : a.value);
+  }
 }
 
 function roving(run: RunJson | undefined, token: string, path: string): number[] | undefined {
@@ -354,8 +383,9 @@ function compareHandles(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeK
     const wa = (want[k] as NativeKey).ae as AeKeyData;
     const wb = (want[k + 1] as NativeKey).ae as AeKeyData;
     if (wa.interpOut !== 'BEZIER' || wb.interpIn !== 'BEZIER') {
-      // interp and speeds are judged against `expected`, which comes from the same compile: only the IR can say an ease went missing
-      const held = a.hold === true || wa.interpOut === 'HOLD' || wb.interpIn === 'HOLD';
+      // interp and speeds are judged against `expected`, which comes from the same compile, and so does `ae` in the snapshot: only
+      // the IR's own fields can say an ease went missing, so a hold is one the key asks for, not one the build reads
+      const held = a.hold === true || (a.easeOut === undefined && a.ae?.interpOut === 'HOLD');
       const eased = (a.easeOut !== undefined && !isDiagonal(a.easeOut)) || (b.easeIn !== undefined && !isDiagonal(b.easeIn));
       if (eased && !held) row(k, 'handle', 'exact', 'BEZIER', `${wa.interpOut} then ${wb.interpIn}`, false);
       continue;
@@ -366,10 +396,6 @@ function compareHandles(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeK
     }
     if (a.easeOut === undefined && b.easeIn === undefined) {
       skip(k, 'handle', 'no handles: an authored ae key, the bit tier covers it');
-      continue;
-    }
-    if (isDiagonal(a.easeOut) && isDiagonal(b.easeIn)) {
-      skip(k, 'handle', 'a diagonal handle compiles to LINEAR and is compared as LINEAR (P2-29)');
       continue;
     }
     if (wa.temporalAutoBezier === true || wb.temporalAutoBezier === true) {
@@ -386,6 +412,9 @@ function compareHandles(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeK
     const pair = aeToHandles({ ...seg, dur: (got[k + 1] as NativeKey).t - (got[k] as NativeKey).t, kind, interpOut: ga.interpOut, interpIn: gb.interpIn, easeOut: ga.easeOut, easeIn: gb.easeIn });
     const refOut = clampHandle(a.easeOut ?? { x: 1 / 6, y: 1 / 6 });
     const refIn = clampHandle(b.easeIn ?? { x: 5 / 6, y: 5 / 6 });
+    // a straight segment named BEZIER (the rule of 6.5 step 6, an eased side on the far side of a key) has no handle to match, and
+    // a recovered one anywhere but on the diagonal is a segment that does not run straight, whatever speed `expected` holds
+    const straight = isDiagonal(a.easeOut) && isDiagonal(b.easeIn);
     for (let n = 0; n < info.arity; n++) {
       const size = kind === 'spatial' ? spatialLength(seg) : kind === 'shape' ? 1 : segmentDelta({ from, to }, kind, n);
       if (Math.abs(size) < ZERO_DELTA) {
@@ -396,6 +425,10 @@ function compareHandles(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeK
       for (const [side, ref, back] of sides) {
         const r = handleAt(ref, n);
         const q = handleAt(back, n);
+        if (straight) {
+          row(k, `handle${side}.diagonal[${n}]`, 'handle', q.x, q.y, Math.abs(q.y - q.x) <= 1e-3);
+          continue;
+        }
         row(k, `handle${side}.x[${n}]`, 'handle', r.x, q.x, Math.abs(q.x - r.x) <= 1e-3);
         row(k, `handle${side}.y[${n}]`, 'handle', r.y, q.y, Math.abs(q.y - r.y) <= 1e-3);
       }

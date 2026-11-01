@@ -1,0 +1,63 @@
+{
+ "probe": "p36_separated",
+ "app_version": "26.5x89",
+ "worst": [
+  0,
+  0
+ ],
+ "rows": [
+  [
+   0,
+   100,
+   150,
+   100,
+   150
+  ],
+  [
+   15,
+   200,
+   150,
+   200,
+   150
+  ],
+  [
+   30,
+   300,
+   150,
+   300,
+   150
+  ],
+  [
+   45,
+   300,
+   150,
+   300,
+   150
+  ]
+ ],
+ "y_static": {
+  "numKeys": 0,
+  "value": 150,
+  "varies": false
+ },
+ "joined_keys": {
+  "x": 2,
+  "joinedBefore": 0,
+  "separated": true
+ },
+ "rejoined": {
+  "numKeys": 2,
+  "value0": [
+   100,
+   150,
+   0
+  ],
+  "value1": [
+   300,
+   150,
+   0
+  ]
+ },
+ "elapsed_ms": 222,
+ "png_files_at_end": {}
+}

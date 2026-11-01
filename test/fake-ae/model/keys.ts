@@ -16,7 +16,7 @@
 // - TEXT_DOCUMENT keys are HOLD and read [0, 0] eases (measured sourceText).
 // - Speeds and influences are doubles. AE holds an influence, and a speed on a percent property (Scale, Opacity), as a fraction:
 //   x * 0.01 going in and * 100 coming out, which moves 19 of 120 influences and 20 of 120 Scale speeds by one ulp and
-//   nothing else (measured p17 b_stored, percentTrip). Key values and spatial tangents are float32, key times doubles
+//   nothing else (measured p17 b_stored, percentTrip). Key values and spatial tangents are float32; key times follow storedKeyTime in host.ts (p33)
 //   (measured p17 b_values, p18).
 import type { Ease } from './values.ts';
 import type { Interp } from './enums.ts';

@@ -82,6 +82,15 @@ test('an animator counts only where it acts: an empty selection or a neutral val
   assert.deepEqual(textAtFrame(tracked, 30, 30).active, [], 'tracking keyed back to 0');
 });
 
+test('an Offset that carries the range off the text leaves it unselected, in either direction, and a finished reveal has no animator acting', () => {
+  const doc = scene('text-animator');
+  const title = textOf(doc, 'Title');
+  title.animators = [{ name: 'aeb', selectors: [{ start: { k: 0 }, end: { k: 50 }, offset: { keys: [{ t: 0, v: -50 }, { t: 30, v: 100 }] }, units: 1, basedOn: 1, shape: 1, mode: 1 }], props: { position: { k: [0, 10] } } }];
+  assert.deepEqual([0, 15, 30].map((f) => textAtFrame(title, f, 30).growY), [0, 10, 0]);
+  title.animators = [{ name: 'aeb', selectors: [{ start: { keys: [{ t: 0, v: 0 }, { t: 30, v: 100 }] }, end: { k: 100 }, offset: { k: 0 }, units: 1, basedOn: 1, shape: 1, mode: 1 }], props: { opacity: { k: 0 } } }];
+  assert.deepEqual([0, 15, 30].map((f) => textAtFrame(title, f, 30).active), [['opacity'], ['opacity'], []]);
+});
+
 test('a fill animator replaces the colour the coverage reads', () => {
   const doc = scene('text-animator');
   const l = textOf(doc, 'Tracked');
@@ -130,6 +139,33 @@ test('moving text through the D1 gates: the grown rect reads the real ink, a 3 p
   assert.equal(ungated.text?.layers[0]?.pass, null);
   assert.match(ungated.text?.layers[0]?.note as string, /motion blur/);
   assert.ok(compareReport(ungated).some((i) => i.code === 'COMPARE_UNCHECKED'));
+});
+
+test('a reveal through the D1 gates: blank, half and finished frames read the same on two engines, and a moved text still fails', async (t) => {
+  const why = unavailable('skottie-native') ?? unavailable('browser');
+  if (why) {
+    t.skip(why);
+    return;
+  }
+  const doc = scene('text-animator');
+  const comp = doc.comps[0]!;
+  const title = textOf(doc, 'Title');
+  title.animators = [{ name: 'aeb', selectors: [{ start: { keys: [{ t: 0, v: 0 }, { t: 30, v: 100 }] }, end: { k: 100 }, offset: { k: 0 }, units: 1, basedOn: 1, shape: 1, mode: 1 }], props: { opacity: { k: 0 } } }];
+  const frames = [0, 15, 29];
+  const a = await rendered('skottie-native', doc, frames);
+  const b = await rendered('browser', doc, frames);
+  const verdicts = frames.map((frame, i) => {
+    const m = textAtFrame(title, frame, 30);
+    const rect = growRect(bounds(doc, comp.id, title.id, { space: 'comp', at: frame }), m.growX, m.growY);
+    const leaf = { id: title.id, rect, text: true, fills: m.fills, em: m.em };
+    return { leaf, r: compare(a[i] as Uint8Array, b[i] as Uint8Array, [], [], { threshold: 0.1, scale: 1, background: '#ffffff', leaves: [leaf], textIdentity: false }) };
+  });
+  const rows = verdicts.map((v) => v.r.text?.layers[0]);
+  assert.notEqual(rows[0]?.pass, false, JSON.stringify(rows[0]));
+  assert.equal(rows[1]?.pass, true, JSON.stringify(rows[1]));
+  assert.equal(rows[2]?.pass, true, JSON.stringify(rows[2]));
+  const moved = compare(a[1] as Uint8Array, shifted(b[1] as Uint8Array, 3, { y0: 40, y1: 125 }), [], [], { threshold: 0.1, scale: 1, background: '#ffffff', leaves: [verdicts[1]!.leaf], textIdentity: false });
+  assert.equal(moved.text?.layers[0]?.pass, false, JSON.stringify(moved.text?.layers[0]));
 });
 
 test('verify --against ae across several frames: one compare per frame, an index, and a wrong frame fails it', async () => {

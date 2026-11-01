@@ -1735,6 +1735,16 @@
         },
         "authored": {
           "$ref": "#/$defs/Authored"
+        },
+        "every": {
+          "type": "number",
+          "enum": [
+            1,
+            2
+          ]
+        },
+        "smooth": {
+          "type": "boolean"
         }
       },
       "required": [

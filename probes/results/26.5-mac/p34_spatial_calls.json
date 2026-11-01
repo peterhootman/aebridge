@@ -1,0 +1,56 @@
+{
+ "probe": "p34_spatial_calls",
+ "app_version": "26.5x89",
+ "rounds": [
+  {
+   "setValuesAtTimes": 132,
+   "readDefaults": 142,
+   "defaults": {
+    "spatialContinuous": 2000,
+    "spatialAutoBezier": 0,
+    "roving": 0,
+    "tanNonZero": 0,
+    "inLinear": 0
+   },
+   "tangents": 232,
+   "continuous": 136,
+   "autoBezier": 1366,
+   "allThree": 1863,
+   "readTimeValue": 42
+  },
+  {
+   "setValuesAtTimes": 138,
+   "readDefaults": 121,
+   "defaults": {
+    "spatialContinuous": 2000,
+    "spatialAutoBezier": 0,
+    "roving": 0,
+    "tanNonZero": 0,
+    "inLinear": 0
+   },
+   "tangents": 254,
+   "continuous": 130,
+   "autoBezier": 1353,
+   "allThree": 1921,
+   "readTimeValue": 42
+  },
+  {
+   "setValuesAtTimes": 136,
+   "readDefaults": 109,
+   "defaults": {
+    "spatialContinuous": 2000,
+    "spatialAutoBezier": 0,
+    "roving": 0,
+    "tanNonZero": 0,
+    "inLinear": 0
+   },
+   "tangents": 256,
+   "continuous": 141,
+   "autoBezier": 1249,
+   "allThree": 1908,
+   "readTimeValue": 47
+  }
+ ],
+ "elapsed_ms": 13867,
+ "png_files_at_end": {}
+}

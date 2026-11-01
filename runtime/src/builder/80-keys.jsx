@@ -285,8 +285,21 @@ AEB.keySeconds = function (t, info) {
   return ((t - shift) * rate) / info.fps;
 };
 
+// Spatial tangents and flags are read before they are written, because a call that changes nothing still costs: on 2,000 keys of Position
+// setSpatialAutoBezierAtKey takes 0.65 ms a key, the tangents 0.12, the continuous flag 0.07, and a read 0.012 (p34). What a new key
+// reads may follow an AE preference, so the writes stay wherever a key asks for something else.
+AEB.sameVector = function (a, b) {
+  var i;
+  for (i = 0; i < b.length; i++) {
+    if (a[i] !== b[i]) {
+      return false;
+    }
+  }
+  return true;
+};
+
 AEB.writeKeys = function (ctx, getProp, keys, info, pvtName, mn) {
-  var n = keys.length, p, i, k, ae, times = [], values = [], hasBez, hasHold;
+  var n = keys.length, p, i, k, ae, times = [], values = [], hasBez, hasHold, tanIn, tanOut;
   var arity = AEB.easeArity(pvtName), dims = AEB.spatialDims(pvtName), state = {}, setIn = [], setOut = [];
   p = getProp();
   for (i = 0; i < n; i++) {
@@ -351,12 +364,16 @@ AEB.writeKeys = function (ctx, getProp, keys, info, pvtName, mn) {
       }
       k = i + 1;
       if (ae.tanIn || ae.tanOut) {
-        p.setSpatialTangentsAtKey(k, AEB.padArray(ae.tanIn || [0, 0, 0], dims, 0), AEB.padArray(ae.tanOut || [0, 0, 0], dims, 0));
+        tanIn = AEB.padArray(ae.tanIn || [0, 0, 0], dims, 0);
+        tanOut = AEB.padArray(ae.tanOut || [0, 0, 0], dims, 0);
+        if (!AEB.sameVector(p.keyInSpatialTangent(k), tanIn) || !AEB.sameVector(p.keyOutSpatialTangent(k), tanOut)) {
+          p.setSpatialTangentsAtKey(k, tanIn, tanOut);
+        }
       }
-      if (ae.spatialContinuous === false) {
+      if (ae.spatialContinuous === false && p.keySpatialContinuous(k) !== false) {
         p.setSpatialContinuousAtKey(k, false);
       }
-      if (typeof ae.spatialAutoBezier === 'boolean') {
+      if (typeof ae.spatialAutoBezier === 'boolean' && p.keySpatialAutoBezier(k) !== ae.spatialAutoBezier) {
         p.setSpatialAutoBezierAtKey(k, ae.spatialAutoBezier);
       }
     }

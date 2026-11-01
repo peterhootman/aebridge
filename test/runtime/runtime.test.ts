@@ -9,8 +9,9 @@ import { decodeChannel, installBundle, loadFixture, runBuild } from './bundle.ts
 
 type AnyRec = Record<string, any>;
 
-function build(opts: { mutate?: (ir: AnyRec) => void; version?: string; prefOn?: boolean; options?: AnyRec } = {}) {
+function build(opts: { mutate?: (ir: AnyRec) => void; version?: string; prefOn?: boolean; options?: AnyRec; prepare?: (ae: MockAE) => void } = {}) {
   const ae = new MockAE({ ...(opts.version ? { version: opts.version } : {}), prefOn: opts.prefOn === true });
+  opts.prepare?.(ae);
   const ir = loadFixture() as AnyRec;
   opts.mutate?.(ir);
   const b = installBundle(ae, ir, opts.options ? { options: opts.options } : {});
@@ -130,6 +131,23 @@ test('aeb-evidence: chunks of at most 200 characters, never next to a space, joi
   assert.equal(parts.join(''), text);
 });
 
+test('a spatial key that reads what its block asks is left alone, and one that reads otherwise is written (ruling L-29, p34)', () => {
+  const asMeasured = build().ae.calls.filter((c) => /^setSpatial\w+AtKey ADBE Position/.test(c));
+  assert.ok(asMeasured.length > 0);
+  assert.ok(asMeasured.every((c) => c.startsWith('setSpatialContinuousAtKey')), 'a new key reads continuous true, zero tangents, auto-Bezier false');
+  const { ae } = build({
+    prepare: (mock) => {
+      mock.afterKeyCall = (mn, keys) => {
+        if (mn !== 'ADBE Position') return;
+        for (const k of keys) Object.assign(k, { tin: [5, 5, 0], tout: [5, 5, 0], sauto: true, scont: false });
+      };
+    },
+  });
+  assert.ok(ae.calls.includes('setSpatialTangentsAtKey ADBE Position 1 [0,0,0] [0,0,0]'), 'an AE whose new keys read otherwise still gets the block');
+  assert.ok(ae.calls.includes('setSpatialAutoBezierAtKey ADBE Position 1 false'));
+  assert.equal(ae.calls.filter((c) => c.startsWith('setSpatialContinuousAtKey ADBE Position')).length, 0, 'continuous already reads false');
+});
+
 test('Phase 0 fixture: builds 3 layers, closed comp, measured key order, run.json through the folder channel', () => {
   const { ae, b, run } = build();
   assert.deepEqual(ae.violations, []);
@@ -161,7 +179,6 @@ test('Phase 0 fixture: builds 3 layers, closed comp, measured key order, run.jso
   assert.equal(ae.calls.filter((c) => /setInterpolationTypeAtKey .* LINEAR LINEAR/.test(c)).length, 0);
   // Position is ThreeD_SPATIAL: 3-element values and 3-element tangents
   assert.ok(ae.calls.includes('setValuesAtTimes ADBE Position [0,0.5] [[200,170,0],[200,150,0]]'));
-  assert.ok(ae.calls.includes('setSpatialTangentsAtKey ADBE Position 1 [0,0,0] [0,0,0]'));
   assert.ok(ae.calls.includes('setValue ADBE Scale [100,100,100]'));
   assert.ok(ae.calls.includes('setValue ADBE Vector Fill Color [1,0,0,1]'));
 

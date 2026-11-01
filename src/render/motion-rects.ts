@@ -46,13 +46,16 @@ const numberAt = (a: Animated<number | number[] | RGB> | undefined, frame: numbe
   return Array.isArray(v) ? v : [v];
 };
 
-/** How strongly a selector takes any part of the text at a frame: 0 when its range is empty. */
+/** How strongly a selector takes any part of the text at a frame: 0 when its range is empty, or an Offset carried it off the text. */
 function selectionAt(a: TextAnimator, frame: number, fps: number): number {
   const sel = a.selectors[0];
   if (!sel) return 1;
   const start = sampleTrack(sel.start, frame, fps);
   const end = sampleTrack(sel.end, frame, fps);
-  return Math.abs(end - start) < 1e-9 ? 0 : 1;
+  if (Math.abs(end - start) < 1e-9) return 0;
+  if (sel.units !== 1) return 1;
+  const offset = sampleTrack(sel.offset, frame, fps);
+  return Math.max(start, end) + offset <= 0 || Math.min(start, end) + offset >= 100 ? 0 : 1;
 }
 
 export interface TextAtFrame {

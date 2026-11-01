@@ -365,5 +365,5 @@ test('small caps reach AE and no preview: a BACKEND_CANNOT_SHOW row, in the fide
   assert.match(row?.message ?? '', /as typed, unkerned/);
   const table = JSON.parse(readFileSync(new URL('../../docs/fidelity.json', import.meta.url), 'utf8')) as { features: { id: string; support: Record<string, { level: string }> }[] };
   assert.deepEqual(Object.values(table.features.find((f) => f.id === 'small-caps')?.support ?? {}).map((s) => s.level), ['no', 'no', 'no']);
-  assert.deepEqual(Object.values(table.features.find((f) => f.id === 'ligatures')?.support ?? {}).map((s) => s.level), ['no', 'no', 'no']);
+  assert.deepEqual(Object.values(table.features.find((f) => f.id === 'ligatures')?.support ?? {}).map((s) => s.level), ['yes', 'yes', 'yes'], 'AE forms none by default either (p35)');
 });

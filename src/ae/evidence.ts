@@ -576,6 +576,14 @@ export function readEvidence(dir: string, opts: EvidenceOptions = {}): EvidenceR
     }
   }
   if (!used) return finish(res, opts);
+  // the folder channel leaves no text on disk, and the file channel's run.json would take its place on the next ingest: this name is not read back
+  if (used.channel === 'folders' && existsSync(evidenceDir)) {
+    try {
+      writeFileSync(path.join(evidenceDir, 'run.decoded.json'), `${JSON.stringify(runRaw, null, 1)}\n`);
+    } catch {
+      // a read-only evidence folder costs the convenience, never the verdict
+    }
+  }
   if (used.files.length > 1) items.push(item('info', 'EVIDENCE_SPLIT', `run evidence was split across ${used.files.length} part files; reassembled in part order`, { data: { files: used.files.map((f) => path.basename(f)) } }));
   res.source = { channel: used.channel, files: used.files };
   items.push(item('info', 'EVIDENCE_CHANNEL', `run.json read from ${used.channel === 'file' ? 'EVIDENCE/run.json (written directly, the write preference was on)' : `${used.files.map((f) => path.basename(f)).join(' + ')} (the folder-name channel)`}`, { data: { channel: used.channel } }));

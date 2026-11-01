@@ -126,3 +126,23 @@ None of these is in a path reconcile may edit. Nothing here blocks the exit.
 5. **`src/build/fixture-motion.ts` line 133.** "From motion-fixes" item 3. **Status: done.** The comment names L-10.
 6. **`src/motion/loader.ts`, the 30 s budget.** It is wall clock and left alone, because P2-19 and section 21 item 15 name it. Nothing failed on it in the 52-minute run. A script that ran near it on a quiet machine would fail at load 400.
    **Status: done.** The budget stands; the message and the `MOTION_SCRIPT_INVALID` row now say it is wall clock and to run it again on a free machine before changing the script.
+
+## From the fix stage after the canary (2026-10-31)
+
+Requests for files this stage may not edit.
+
+1. **`CLAUDE.md`, workflow 2 and the verification loop.** Two lines would keep them true: `aeb evidence ingest` leaves `EVIDENCE/run.decoded.json` on the folder channel (the task texts and `phase2-live-cases.md` have been saying "read run.json", which is no file there), and `parentTo` needs no `{ at: 0 }` for an exit any more (L-23). **Status: open.**
+2. **`.github/` workflow timeouts.** From the review of 5f2a2ee: the fake's `SCRIPT_GUARD_MS` grew from 120 s to 1800 s, and no job sets `timeout-minutes`, so a hang in the fake now costs 30 minutes of a runner. **Status: open.**
+
+## From the live-cases stage (2026-10-31)
+
+1. **`CLAUDE.md`, "Before trusting a build on a new After Effects version".** It names p16 to p31. p32 to p36 joined them: `p33_keytime` holds the key time model the fake runs on, so a new AE version should run it, and the others are diagnoses. **Status: open.**
+2. **`aeb-export.jsx` on the wrong project.** Run with a project open that holds none of the build's comps, it exits 0, writes no `export-*.aep` and `aeb ae run` still prints `next: aeb motion verify`, whose answer is `EXPORT_MISSING`. Seen once, after a probe closed the bundle's project. Harmless and confusing: the notes go to a palette an unattended run does not open. **Status: open.**
+
+## From live-exit, the exit run (2026-10-31)
+
+None of these is in a path live-exit may edit, and none blocks the exit, which passed (`phase2-exit-evidence.md` under "Exit").
+
+1. **`README.md`, the Status line.** It says Phase 2 "is built and awaits its last live run on After Effects 26.5". True now: Phase 2's exit criterion is met on 26.5 as of 2026-10-31, with Phase 3 not built. Wanted once the tree is committed: that sentence, pointing at `docs/ARCHITECTURE.md` section 13, and the commit named in place of "5f2a2ee with uncommitted changes" in section 13's Status and in the evidence file's table.
+2. **`runtime/src/export/20-walk.jsx`, `exportTimingLine`.** `handoff/motion-example-20`'s export printed `read -0.6 s, serialize 1.8 s`: `timing.walkMs` -554, summed from `new Date().getTime()` differences, so the clock a script sees inside AE stepped back during the walk. Cause not found, seen once in the 2 exports of this run, and the launcher's own 5323 ms is not touched. No gate reads it. It wants a look before anyone trusts the split on a short export; a clamp would only hide it.
+3. **The matrix has no row for keyed dashes or a keyed gradient.** p16 k and m measured them and they are in the contract's list, but `grep` finds neither in `test/motion/build-ease-matrix.ts`, so no real build has been through the gate with them. Adding rows changes the fixture, so it wants a new live run.

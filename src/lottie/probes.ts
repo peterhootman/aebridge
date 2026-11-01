@@ -2,7 +2,7 @@
 // that says whether the backend showed the feature. `src/lottie/probes.test.ts` runs them on CanvasKit and
 // `test/backends/probes.test.ts` on skottie-native and the browser, and each fails when a `measured` cell of
 // docs/fidelity.json disagrees, so the table cannot drift from the engines. A probe compares a backend with what Lottie
-// asks for. For text animators nobody has compared that with After Effects yet: probe p16 f is written and not run.
+// asks for. For text selectors the wanted answer is what After Effects drew on handoff/textcases-01, which Skottie matches.
 import type { Char } from './types.ts';
 
 type Rec = Record<string, unknown>;
@@ -128,6 +128,14 @@ const selector = (o: Rec = {}): Rec => ({ t: 0, xe: sp(0), ne: sp(0), a: sp(100)
 /** The probe text 'HIHI' at 30 px with one animator; baseline at y 120, x starting at 10. */
 function animated(ctx: ProbeContext, a: Rec, sel: Rec = {}, doc: Rec = {}): Rec {
   return textAnim(ctx, [textLayer({ s: 30, t: 'HIHI', lh: 36, ...doc }, [{ nm: 'probe', s: selector(sel), a }], { ks: T([10, 120]) })]);
+}
+/** The strongest alpha of each glyph, between where the plain text's ink starts: one column short, which is the next glyph's edge. */
+function glyphAlphas(f: Frame, starts: number[]): number[] {
+  return starts.map((from, i) => {
+    let best = 0;
+    for (let x = from; x < (starts[i + 1] ?? f.width) - 1; x++) for (let y = 0; y < f.height; y++) best = Math.max(best, f.px(x, y)[3] as number);
+    return best;
+  });
 }
 function plain(ctx: ProbeContext, doc: Rec = {}): Rec {
   return textAnim(ctx, [textLayer({ s: 30, t: 'HIHI', lh: 36, ...doc }, [], { ks: T([10, 120]) })]);
@@ -626,8 +634,8 @@ export const PROBES: Probe[] = [
     },
   },
   {
-    // AE's Before & After tracking is not measured. Over the whole text every engine agrees; at the end of a partial range
-    // Skottie keeps half a step more than lottie-web.
+    // Over the whole text every engine agrees. On a partial range After Effects moves the first selected glyph half a step and keeps
+    // a step and a half after the range, as Skottie does; lottie-web keeps one step (handoff/textcases-01: 25, 92, 150, 197 at 64 px).
     detect: 'text:range-tracking',
     async run(render, ctx) {
       reset();
@@ -635,12 +643,12 @@ export const PROBES: Probe[] = [
       const base = inkStarts(await render(plain(ctx), {}, 0));
       const got = inkStarts(await render(animated(ctx, { t: sp(20) }, { e: sp(50) }), {}, 0));
       const third = (got[2] ?? 0) - (base[2] ?? 0);
-      return { detect: this.detect, level: third > 0 ? 'partial' : 'no', observed: `tracking 20 on the first two of four glyphs: third glyph +${third} px` };
+      return { detect: this.detect, level: Math.abs(third - 30) <= 1 ? 'yes' : third > 0 ? 'partial' : 'no', observed: `tracking 20 on the first two of four glyphs: third glyph +${third} px, +30 on After Effects` };
     },
   },
   {
-    // A selection of one half gives the target at half strength. AE reads that as a linear mix (75 % of 50 at the third
-    // glyph here, alpha 191); lottie-web multiplies the target by the strength first (alpha 159).
+    // A selection of one half gives the target at half strength. After Effects reads that as a linear mix, measured on
+    // handoff/textcases-01 (75 % of 50 at the third glyph here, alpha 191); lottie-web multiplies the target by the strength first (alpha 159).
     detect: 'text:range-opacity',
     async run(render, ctx) {
       reset();
@@ -654,6 +662,44 @@ export const PROBES: Probe[] = [
     },
   },
   {
+    // The reveal: the opacity stays at 0 and the range moves. Start 37.5 of four glyphs is halfway through the second, and a window
+    // of 25 at Offset 50 selects the third alone. All three engines read this alike, so a target of 0 is where a preview can be trusted.
+    detect: 'text:range-reveal',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
+      const starts = inkStarts(await render(plain(ctx), {}, 0));
+      const start = glyphAlphas(await render(animated(ctx, { o: sp(0) }, { s: sp(37.5) }), {}, 0), starts);
+      const window = glyphAlphas(await render(animated(ctx, { o: sp(0) }, { e: sp(25), o: sp(50) }), {}, 0), starts);
+      const near255 = (got: number[], want: number[]): boolean => got.length === want.length && got.every((a, i) => Math.abs(a - (want[i] as number)) <= 6);
+      const ok = near255(start, [255, 128, 0, 0]) && near255(window, [255, 255, 0, 255]);
+      return { detect: this.detect, level: ok ? 'yes' : 'partial', observed: `glyph alphas ${start.join(', ')} at Start 37.5; ${window.join(', ')} for a window of 25 at Offset 50` };
+    },
+  },
+  {
+    detect: 'text:range-transform',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
+      const tops = runTops(await render(animated(ctx, { p: sp([0, -20, 0]) }, { s: sp(37.5) }), {}, 0));
+      const ok = tops.length === 4 && Math.abs((tops[0] as number) - (tops[1] as number) - 10) <= 1 && Math.abs((tops[0] as number) - (tops[2] as number) - 20) <= 1;
+      return { detect: this.detect, level: ok ? 'yes' : 'partial', observed: `glyph tops ${tops.join(', ')} with position -20 at Start 37.5: the second glyph is half selected` };
+    },
+  },
+  {
+    // Two glyphs, a break, two glyphs. With no share for the break, Start 60 is 2.4 of 4 glyphs: 40 % of the third. With one it would
+    // be 3 of 5, and the third would still be blank. Every engine reads the first, and so does After Effects (handoff/textcases-01).
+    detect: 'text:range-lines',
+    async run(render, ctx) {
+      reset();
+      if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
+      const f = await render(animated(ctx, { o: sp(0) }, { s: sp(60) }, { t: 'HI\rHI' }), {}, 0);
+      let best = 0;
+      for (let y = 126; y < f.height; y++) for (let x = 0; x < f.width; x++) best = Math.max(best, f.px(x, y)[3] as number);
+      return { detect: this.detect, level: Math.abs(best - 102) <= 8 ? 'yes' : 'no', observed: `the second line's first glyph has alpha ${best} at Start 60; 102 when the break takes no share, 0 when it takes one` };
+    },
+  },
+  {
     detect: 'text:selector-ramp',
     async run(render, ctx) {
       reset();
@@ -664,14 +710,20 @@ export const PROBES: Probe[] = [
     },
   },
   {
-    // Round and Smooth: both engines draw the curve; they disagree by up to 2 px at an amplitude of 32, and AE is not measured.
+    // Round and Smooth over eight glyphs against what After Effects printed on handoff/textcases-01 (peak ink, an opacity of 0 under the
+    // selector). Skottie holds those digits; lottie-web sits 10 levels off, so a probe that only saw a curve could not tell them apart.
     detect: 'text:selector-round',
     async run(render, ctx) {
       reset();
       if (!ctx.chars?.length) return { detect: this.detect, level: 'no', observed: 'no probe glyphs' };
-      const tops = runTops(await render(animated(ctx, { p: sp([0, -32, 0]) }, { sh: 5 }), {}, 0));
-      const ok = tops.length === 4 && (tops[1] as number) < (tops[0] as number) && (tops[2] as number) < (tops[3] as number);
-      return { detect: this.detect, level: ok ? 'partial' : 'no', observed: `glyph tops ${tops.join(', ')} under a round selector` };
+      const doc = { t: 'HIHIHIHI' };
+      const starts = inkStarts(await render(plain(ctx, doc), {}, 0));
+      const round = glyphAlphas(await render(animated(ctx, { o: sp(0) }, { sh: 5 }, doc), {}, 0), starts);
+      const smooth = glyphAlphas(await render(animated(ctx, { o: sp(0) }, { sh: 6 }, doc), {}, 0), starts);
+      const near = (got: number[], want: number[]): boolean => got.length === want.length && got.every((a, i) => Math.abs(a - 255 * (want[i] as number)) <= 6);
+      const ok = near(round, [0.557, 0.255, 0.09, 0.012, 0.012, 0.09, 0.255, 0.557]) && near(smooth, [0.976, 0.733, 0.267, 0.024, 0.024, 0.267, 0.733, 0.976]);
+      const drawn = round.length === 8 && (round[0] as number) > (round[2] as number) && (round[2] as number) >= (round[3] as number);
+      return { detect: this.detect, level: ok ? 'yes' : drawn ? 'partial' : 'no', observed: `glyph alphas Round ${round.join(', ')}; Smooth ${smooth.join(', ')}` };
     },
   },
   {

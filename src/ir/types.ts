@@ -314,6 +314,9 @@ export interface BakeRun {
   to: number;
   settled?: 'threshold' | 'clipped' | 'compEnd';
   authored?: Authored;
+  // the spacing of this run, when a track holds two: absent, BakeInfo's everyFrame and smooth
+  every?: 1 | 2;
+  smooth?: boolean;
 }
 
 /** @discriminator kind */
@@ -1396,13 +1399,15 @@ export interface LayerHandle {
     smoothing: PropertyHandle<number>;
   };
   trim: { start: PropertyHandle<number>; end: PropertyHandle<number>; offset: PropertyHandle<number> };
+  // every text.* handle reaches the one animator named aeb and its one selector (P2-25, L-22)
   text: {
     doc: PropertyHandle<TextDocument>;
-    opacity: PropertyHandle<number>;
-    position: PropertyHandle<Vec2>;
-    scale: PropertyHandle<Vec2>;
-    rotation: PropertyHandle<number>;
-    tracking: PropertyHandle<number>;
+    opacity: TextPropertyHandle<number>;
+    position: TextPropertyHandle<Vec2>;
+    scale: TextPropertyHandle<Vec2>;
+    rotation: TextPropertyHandle<number>;
+    tracking: TextPropertyHandle<number>;
+    range: TextRangeHandle;
   };
   effect(name: string): Record<string, PropertyHandle<unknown>>;
   style(kind: string): Record<string, PropertyHandle<unknown>>;
@@ -1433,6 +1438,23 @@ export interface PropertyHandle<T> {
   spring(o: SpringCall<T>): number;
   bake(o?: { every?: 1 | 2; smooth?: boolean; force?: boolean }): void;
   abs(): PropertyHandle<T>;
+}
+
+// A text animator's value or a selector's: `set` writes it static, with no key and no stopwatch, because the classic reveal is an
+// opacity of 0 that never moves under a selector that does (L-22). It refuses a track that holds keys.
+export interface TextPropertyHandle<T> extends PropertyHandle<T> {
+  set(v: T): void;
+}
+
+// The selector of the aeb animator: percent of what basedOn counts, full range until a verb says otherwise (L-22). basedOn is a
+// choice, not a track, so it is a call like isolate(); an assignment throws, every API object being frozen.
+export type TextRangeUnit = 'characters' | 'charactersExcludingSpaces' | 'words' | 'lines';
+
+export interface TextRangeHandle {
+  start: TextPropertyHandle<number>;
+  end: TextPropertyHandle<number>;
+  offset: TextPropertyHandle<number>;
+  basedOn(unit: TextRangeUnit): void;
 }
 
 // What `.from()` returns (P2-5). `.to(o)` goes to the rest value; dur is required unless the ease is a spring (MOTION_DUR_REQUIRED).

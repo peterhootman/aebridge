@@ -828,3 +828,88 @@ test('Windows (mocked): AfterFX.exe that never returns is bounded like an AppleE
   const kept = readLock(lockFile);
   assert.ok(kept !== null && kept !== 'unparsable' && kept.aeStillRunning === true);
 });
+
+test('aeIsRunning reads the main binary: a helper alive with After Effects gone is no running After Effects', () => {
+  const app = '/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS';
+  assert.equal(aeIsRunning([{ pid: 1, command: `${app}/dynamiclinkmanager` }]), false);
+  assert.equal(aeIsRunning([{ pid: 1, command: `${app}/crashpad_handler --no-rate-limit --database=/x` }]), false);
+  assert.equal(aeIsRunning([{ pid: 1, command: `${app}/After Effects` }]), true);
+  assert.equal(aeIsRunning([{ pid: 1, command: `${app}/After Effects -psn_0_123` }]), true);
+});
+
+test('a closed terminal takes the sidecar with it: SIGHUP is the third way out of a wait, and its handler goes with the launch', async () => {
+  const dir = tmp();
+  const entry = path.join(dir, 'aeb-export.jsx');
+  writeFileSync(entry, 'var a = 1;\n');
+  mkdirSync(path.join(dir, 'lib'));
+  writeFileSync(path.join(dir, 'lib', 'aeb-stringify.jsx'), 'var b = 1;\n');
+  writeFileSync(path.join(dir, 'lib', 'aeb-evidence.jsx'), 'var c = 1;\n');
+  writeFileSync(path.join(dir, 'aeb-export.config.jsx'), 'var AEB_EXPORT = {};\n');
+  const signals: string[] = [];
+  let child: FakeChild | undefined;
+  const { deps } = mockDeps({ onSpawn: (call) => { child = call.child; }, resignal: (s) => void signals.push(s) });
+  const handlers = process.listenerCount('SIGHUP');
+  const running = run(entry, { deps, lockFile: path.join(dir, 'l.lock') });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(existsSync(unattendedSidecar(entry)), true);
+  process.emit('SIGHUP', 'SIGHUP');
+  assert.equal(existsSync(unattendedSidecar(entry)), false);
+  assert.deepEqual(signals, ['SIGHUP']);
+  (child as FakeChild).finish(0, '0');
+  await running;
+  assert.equal(process.listenerCount('SIGHUP'), handlers);
+});
+
+test('Windows: a --timeout past what a timer holds waits for the child, and a bound that fires at once would keep the lock on a healthy run', async () => {
+  const dir = tmp();
+  const entry = script(dir, 'w.jsx', 'var a = 1;\n');
+  const exe = path.join(dir, 'AfterFX.exe');
+  writeFileSync(exe, '');
+  const { deps } = mockDeps({
+    platform: 'win32', env: {},
+    exec: () => '"AfterFX.exe","5120","Console","1","812,000 K","Running","PC\\pete","0:01:02","Untitled Project.aep - Adobe After Effects 2026"',
+    onSpawn: (call) => { setTimeout(() => call.child.finish(0), 60); },
+  });
+  const r = await run(entry, { deps, lockFile: path.join(dir, 'ae.lock'), aePath: exe, timeout: 3000000 });
+  assert.equal(r.exit, 0);
+});
+
+test('Windows: LAUNCH_TIMEOUT ends the process, with AfterFX.exe still running and left alone', async () => {
+  const dir = tmp();
+  const launcher = path.join(dir, 'bound.ts');
+  const entry = path.join(dir, 'x.jsx');
+  writeFileSync(entry, 'var x = 1;\n');
+  const exe = path.join(dir, 'AfterFX.exe');
+  writeFileSync(exe, '');
+  // a real child with real pipes, which is what kept the process alive: a mock proves only that the promise settles
+  writeFileSync(launcher, `
+    import { spawn } from 'node:child_process';
+    import { run } from ${JSON.stringify(path.resolve(import.meta.dirname, 'launch.ts'))};
+    try {
+      await run(${JSON.stringify(entry)}, { timeout: 1, aePath: ${JSON.stringify(exe)}, lockFile: ${JSON.stringify(path.join(dir, 'lock'))}, deps: {
+        platform: 'win32',
+        exec: () => '"AfterFX.exe","1","Console","1","1 K","Running","u","0:00:00","After Effects"',
+        spawn: (c, a, o) => {
+          const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], o);
+          console.log('child', child.pid);
+          return child;
+        },
+      } });
+    } catch (e) {
+      console.log('code', e.code, e.message.includes('clear-lock answers LAUNCH_BUSY'));
+    }
+  `);
+  const out = execFileSync(process.execPath, ['--experimental-strip-types', '--no-warnings', launcher], { encoding: 'utf8' });
+  const pid = Number(/child (\d+)/.exec(out)?.[1]);
+  assert.match(out, /code LAUNCH_TIMEOUT true/);
+  assert.ok(pid > 0);
+  // the launcher has exited, and the child it was bound to is still there: nothing waited for it, and nothing killed it
+  let alive = true;
+  try {
+    process.kill(pid, 0);
+  } catch {
+    alive = false;
+  }
+  assert.equal(alive, true, 'the launcher ended only because its child did: it waited');
+  process.kill(pid);
+});

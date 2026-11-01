@@ -120,6 +120,9 @@ test('a clean run reassembles from shuffled folder chunks, reports only the font
   const fx = makeBundle();
   const res = readEvidence(fx.bundle, { frameWaitMs: 0 });
   assert.equal(res.source?.channel, 'folders');
+  // the folder channel leaves no text on disk: this file is what a person reads, and no later ingest takes it for run.json
+  assert.equal((JSON.parse(readFileSync(path.join(fx.evidence, 'run.decoded.json'), 'utf8')) as { buildId: string }).buildId, BUILD);
+  assert.equal(existsSync(path.join(fx.evidence, 'run.json')), false);
   assert.equal(res.run?.buildId, BUILD);
   assert.equal(res.expected?.file, path.join(fx.root, '.aeb', 'builds', BUILD, 'expected.export.json'));
   assert.deepEqual(res.items.filter((i) => i.level === 'error'), []);

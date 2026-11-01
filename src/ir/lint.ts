@@ -544,12 +544,12 @@ class Linter {
     });
   }
 
-  /** Past its comp's end a precomp draws nothing, with no error anywhere in AE. A time remap chooses its own frames. */
+  /** Past its comp's end a precomp draws nothing, with no error anywhere in AE. A time remap chooses its own frames, and a reversed layer plays from the comp's end. */
   checkPrecompEnd(comp: Comp, layer: Layer, lp: string, compById: Map<string, Comp>): void {
-    if (layer.kind !== 'precomp' || layer.timeRemap !== undefined || (layer.stretch ?? 100) !== 100) return;
+    if (layer.kind !== 'precomp' || layer.timeRemap !== undefined || (layer.stretch ?? 100) <= 0) return;
     const nested = compById.get(layer.comp);
     if (nested === undefined) return;
-    const end = layer.startTime + nested.durationFrames * (comp.fps / nested.fps);
+    const end = layer.startTime + nested.durationFrames * (comp.fps / nested.fps) * ((layer.stretch ?? 100) / 100);
     if (layer.outPoint <= end + 1e-6) return;
     this.report('warn', 'PRECOMP_RUNS_OUT', lp, `layer "${layer.name}" runs to frame ${layer.outPoint} of comp ${comp.name}, and comp ${nested.name} ends at frame ${end} of it: everything inside goes blank there; lengthen ${nested.name}, or end the layer`);
   }

@@ -49,9 +49,9 @@ function workdir(): string {
 const runScript = (d: string, out = 'work/home.aeir.json', extra: string[] = []): ReturnType<typeof run> => run(['motion', 'run', `motion/${path.basename(SCRIPT)}`, '--scene', 'work/scene.aeir.json', '-o', out, ...extra], d);
 
 /** Everything `aeb ae run` and aeb-export.jsx would leave in the bundle, here from the fake. */
-function inFake(d: string, bundle: string, opts: { keyTimeModel?: 'float32' } = {}): void {
+function inFake(d: string, bundle: string): void {
   const dir = path.join(d, bundle);
-  runBundle(dir, { appVersion: '26.5', outDir: dir, ...opts });
+  runBundle(dir, { appVersion: '26.5', outDir: dir });
 }
 
 before(async () => {
@@ -293,7 +293,7 @@ test('the ease matrix: built, run in the fake with float32 key times, exported a
   assert.equal((await run(['validate', 'work/matrix.aeir.json'], d)).code, 0);
   const b = await run(['build', 'ae', 'work/matrix.aeir.json', '-o', 'handoff/matrix-01'], d);
   assert.equal(b.code, 0, b.stderr);
-  inFake(d, 'handoff/matrix-01', { keyTimeModel: 'float32' });
+  inFake(d, 'handoff/matrix-01');
   const parts = readdirSync(path.join(d, 'handoff/matrix-01/EVIDENCE')).filter((f) => f.startsWith('export-'));
   assert.ok(parts.length > 1, `the matrix export splits across part files, read ${parts.join(', ')}`);
   const v = await run(['motion', 'verify', 'handoff/matrix-01', '--json'], d);

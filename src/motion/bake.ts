@@ -1,11 +1,8 @@
 // bake and unbake over a whole document (section 4 motion row, ruling P2-24), owner motion-compile. The track math is in keys.ts;
 // here are the walk and the one thing a track cannot know: the range After Effects accepts for its property.
-import { lookup } from '../ae/matchnames.ts';
-import { qualifyPointer, toMatchPath } from '../ae/typed-map.ts';
-import { get as calibrationGet } from '../calibration.ts';
 import type { AeirProject, Keyframe, Layer, ReportItem } from '../ir/types.ts';
 import { walkTracks } from '../shared/compile.ts';
-import { bakeOvershoot, replaceTrack, trackContext } from './compile.ts';
+import { bakeOvershoot, rangeOf, replaceTrack, trackContext } from './compile.ts';
 import { motionItem } from './errors.ts';
 import { rebakeTrack, unbakeTrack, type KeyedTrack } from './keys.ts';
 
@@ -15,23 +12,10 @@ function eachTrack(doc: AeirProject, visit: (track: KeyedTrack<unknown>, pointer
   }
 }
 
-/** The AE range of a property in IR units, when matchnames.json gives one (the build refuses values past it, IR_VALUE_RANGE). */
-function rangeOf(pointer: string, layer: Layer): [number, number] | null {
-  try {
-    const mp = toMatchPath(qualifyPointer(layer as never, pointer));
-    const row = lookup((mp[mp.length - 1] as string).replace(/:\d+$/, ''));
-    if (!row?.range) return null;
-    const cal = row.calibration;
-    const scale = cal && cal.appliedBy === 'emitter' && !cal.key.startsWith('commands.') ? (calibrationGet(cal.key, '26.5', 'mac').value as number) : 1;
-    return [(row.range[0] ?? -Infinity) / scale, (row.range[1] ?? Infinity) / scale];
-  } catch {
-    return null;
-  }
-}
-
 /**
  * A baked overshoot is a value, not a handle: a spring into opacity 100 keys 103, which After Effects refuses, and the build with
- * it. The samples stop at the range, as the render would; the track's keys are the only thing changed, so a re-bake lands here too.
+ * it. keys.ts stops a sample at the range as it writes it, before a smooth bake seals its speeds from those values. This is for what
+ * arrived baked, a Figma Motion import or a document from an older run: the samples stop at the range, as the render would.
  */
 export function clampBaked(doc: AeirProject, report: ReportItem[]): void {
   eachTrack(doc, (track, pointer, layer) => {
@@ -60,13 +44,13 @@ export function clampBaked(doc: AeirProject, report: ReportItem[]): void {
 }
 
 /**
- * A track `aeb motion unbake` left and nothing wrote since goes back to its bake, on the way out of `aeb motion run`: its two end
- * keys alone would ship a spring as a straight line (5.2 step 4).
+ * What `aeb motion unbake` left and no write has crossed goes back to its bake, on the way out of `aeb motion run`: its end keys
+ * alone would ship a spring as a straight line (5.2 step 4). A write elsewhere on the track leaves a run in place (L-24).
  */
 export function rebakeUnbaked(doc: AeirProject): AeirProject {
   const out = structuredClone(doc);
   eachTrack(out, (track, pointer, layer, comp) => {
-    if (track.baked || !track.unbaked) return;
+    if (!track.unbaked) return;
     const next = rebakeTrack(track, trackContext(comp, layer, pointer, track, out.report));
     if (next) replaceTrack(track, next);
   });
@@ -77,7 +61,7 @@ export function rebakeUnbaked(doc: AeirProject): AeirProject {
 export function bake(doc: AeirProject): AeirProject {
   const base = structuredClone(doc);
   eachTrack(base, (track, pointer, layer, comp) => {
-    if (track.baked || (!track.authored && !track.unbaked)) return;
+    if ((track.baked && !track.unbaked) || (!track.authored && !track.unbaked)) return;
     const next = rebakeTrack(track, trackContext(comp, layer, pointer, track, base.report));
     if (next) replaceTrack(track, next);
   });

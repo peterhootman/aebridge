@@ -10097,6 +10097,16 @@ var init_schema = __esm({
             },
             authored: {
               $ref: "#/$defs/Authored"
+            },
+            every: {
+              type: "number",
+              enum: [
+                1,
+                2
+              ]
+            },
+            smooth: {
+              type: "boolean"
             }
           },
           required: [
@@ -15692,7 +15702,7 @@ var init_run_schema = __esm({
               }
             },
             layers: {
-              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-65748-67035-src_ir_types.ts-65728-67039-src_ir_types.ts-65576-67040-src_ir_types.ts-65094-68683-src_ir_types.ts-0-76399%3E"
+              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-66864-68151-src_ir_types.ts-66844-68155-src_ir_types.ts-66692-68156-src_ir_types.ts-66210-69799-src_ir_types.ts-0-77515%3E"
             },
             warnings: {
               type: "array",
@@ -16006,7 +16016,7 @@ var init_run_schema = __esm({
           ],
           additionalProperties: false
         },
-        "Record<string,structure-src_ir_types.ts-65748-67035-src_ir_types.ts-65728-67039-src_ir_types.ts-65576-67040-src_ir_types.ts-65094-68683-src_ir_types.ts-0-76399>": {
+        "Record<string,structure-src_ir_types.ts-66864-68151-src_ir_types.ts-66844-68155-src_ir_types.ts-66692-68156-src_ir_types.ts-66210-69799-src_ir_types.ts-0-77515>": {
           type: "object",
           additionalProperties: {
             type: "object",
@@ -17467,12 +17477,12 @@ var init_lint = __esm({
           if (typeof value.expression === "string") loss(`${lp}${rel}/expression`, "expressions are not projected");
         });
       }
-      /** Past its comp's end a precomp draws nothing, with no error anywhere in AE. A time remap chooses its own frames. */
+      /** Past its comp's end a precomp draws nothing, with no error anywhere in AE. A time remap chooses its own frames, and a reversed layer plays from the comp's end. */
       checkPrecompEnd(comp, layer2, lp, compById) {
-        if (layer2.kind !== "precomp" || layer2.timeRemap !== void 0 || (layer2.stretch ?? 100) !== 100) return;
+        if (layer2.kind !== "precomp" || layer2.timeRemap !== void 0 || (layer2.stretch ?? 100) <= 0) return;
         const nested = compById.get(layer2.comp);
         if (nested === void 0) return;
-        const end = layer2.startTime + nested.durationFrames * (comp.fps / nested.fps);
+        const end = layer2.startTime + nested.durationFrames * (comp.fps / nested.fps) * ((layer2.stretch ?? 100) / 100);
         if (layer2.outPoint <= end + 1e-6) return;
         this.report("warn", "PRECOMP_RUNS_OUT", lp, `layer "${layer2.name}" runs to frame ${layer2.outPoint} of comp ${comp.name}, and comp ${nested.name} ends at frame ${end} of it: everything inside goes blank there; lengthen ${nested.name}, or end the layer`);
       }
@@ -19715,7 +19725,10 @@ function selectionAt(a, frame, fps) {
   if (!sel) return 1;
   const start = sampleTrack(sel.start, frame, fps);
   const end = sampleTrack(sel.end, frame, fps);
-  return Math.abs(end - start) < 1e-9 ? 0 : 1;
+  if (Math.abs(end - start) < 1e-9) return 0;
+  if (sel.units !== 1) return 1;
+  const offset2 = sampleTrack(sel.offset, frame, fps);
+  return Math.max(start, end) + offset2 <= 0 || Math.min(start, end) + offset2 >= 100 ? 0 : 1;
 }
 function neutral(name, v) {
   const n = NEUTRAL[name];
@@ -164333,7 +164346,7 @@ var fidelity_default;
 var init_fidelity = __esm({
   "docs/fidelity.json"() {
     fidelity_default = {
-      $comment: 'The preview support matrix (ARCHITECTURE.md section 8). Runtime source for lottie.fidelity() and render.pickBackend; docs/fidelity.md is generated from it (node --experimental-strip-types src/lottie/fidelity-md.ts --write). Each feature names a detect key that src/lottie/fidelity.ts scanFeatures() finds in a Lottie animation. Cells with evidence "measured" are re-checked by a committed test that fails when the engine disagrees: src/lottie/probes.test.ts on canvaskit, test/backends/probes.test.ts on skottie-native and the browser. A probe compares a backend with what Lottie asks for; only the rows that say so have been compared with After Effects. Text animator keys have never run on After Effects: probe p16 f is written and not run.',
+      $comment: 'The preview support matrix (ARCHITECTURE.md section 8). Runtime source for lottie.fidelity() and render.pickBackend; docs/fidelity.md is generated from it (node --experimental-strip-types src/lottie/fidelity-md.ts --write). Each feature names a detect key that src/lottie/fidelity.ts scanFeatures() finds in a Lottie animation. Cells with evidence "measured" are re-checked by a committed test that fails when the engine disagrees: src/lottie/probes.test.ts on canvaskit, test/backends/probes.test.ts on skottie-native and the browser. A probe compares a backend with what Lottie asks for; only the rows that say so have been compared with After Effects. Text animator keys have run on After Effects (p16 f, p17, the ease matrix); what they draw has not been compared with any preview, docs/dev-notes/phase2-live-cases.md.',
       version: 2,
       updated: "2026-10-31",
       backends: {
@@ -165209,23 +165222,23 @@ var init_fidelity = __esm({
         },
         {
           id: "text-range-tracking",
-          title: "tracking on part of the text",
+          title: "tracking on part of the text, or under a moving range",
           detect: "text:range-tracking",
           support: {
             canvaskit: {
-              level: "partial",
+              level: "yes",
               evidence: "measured",
-              note: "tracking 20 on two of four glyphs: the glyphs after the range keep 30 px (AE's Before and After split), lottie-web keeps 20; parity with After Effects unmeasured: p16 f"
+              note: "tracking 20 on two of four glyphs: the first selected glyph moves +10, half the step, the next +20, and the glyphs after the range keep 30 px. After Effects draws the same, left edges 25, 92, 150, 197 px at 64 px (handoff/textcases-01, 2026-10-31)"
             },
             "skottie-native": {
-              level: "partial",
+              level: "yes",
               evidence: "measured",
-              note: "the same as canvaskit"
+              note: "tracking 20 on two of four glyphs: the first selected glyph moves +10, half the step, the next +20, and the glyphs after the range keep 30 px. After Effects draws the same, left edges 25, 92, 150, 197 px at 64 px (handoff/textcases-01, 2026-10-31)"
             },
             browser: {
               level: "partial",
               evidence: "measured",
-              note: "adds the tracking after each selected glyph, so the glyphs after the range keep 20 px"
+              note: "adds the tracking after each selected glyph, so the first selected glyph moves a whole step (+20 where After Effects and Skottie move +10) and the glyphs after the range keep 20 px, where they keep 30: left edges 25, 93, 140, 187 against 25, 92, 150, 197 (handoff/textcases-01, 2026-10-31)"
             }
           },
           ir: "TextAnimator.props.tracking with a partial or keyed selector",
@@ -165239,20 +165252,92 @@ var init_fidelity = __esm({
             canvaskit: {
               level: "yes",
               evidence: "measured",
-              note: "a linear mix, alpha 191 at half strength of a 50 % target; parity with After Effects unmeasured: p16 f"
+              note: "a linear mix, ink 0.749 on a glyph half selected under a 50 % target. After Effects draws the same to the printed digit (handoff/textcases-01, 2026-10-31)"
             },
             "skottie-native": {
               level: "yes",
               evidence: "measured",
-              note: "a linear mix; parity with After Effects unmeasured: p16 f"
+              note: "a linear mix, ink 0.749 on a glyph half selected under a 50 % target. After Effects draws the same to the printed digit (handoff/textcases-01, 2026-10-31)"
             },
             browser: {
               level: "partial",
               evidence: "measured",
-              note: "multiplies the target by the strength first: alpha 159 where the linear mix is 191; a target of 0 is exact"
+              note: "multiplies the target by the strength first: ink 0.624 where After Effects and Skottie read 0.749 on a glyph half selected under a 50 % target (handoff/textcases-01, 2026-10-31); a target of 0 is exact, text-range-reveal"
             }
           },
           ir: "TextAnimator.props.opacity with a partial or keyed selector",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-range-reveal",
+          title: "a keyed or partial selection over an opacity of 0 (the reveal)",
+          detect: "text:range-reveal",
+          support: {
+            canvaskit: {
+              level: "yes",
+              evidence: "measured",
+              note: "the glyph the range's edge is inside takes the fraction of it selected, Start, End and Offset alike; all three engines print the same strength on 38 cases, a range past 100 selects nothing and does not wrap; After Effects reads the same on every case of handoff/textcases-01, 2026-10-31, and handoff/reveal-01 passes aeb verify --against ae on 6 of 6 frames"
+            },
+            "skottie-native": {
+              level: "yes",
+              evidence: "measured",
+              note: "the glyph the range's edge is inside takes the fraction of it selected, Start, End and Offset alike; all three engines print the same strength on 38 cases, a range past 100 selects nothing and does not wrap; After Effects reads the same on every case of handoff/textcases-01, 2026-10-31, and handoff/reveal-01 passes aeb verify --against ae on 6 of 6 frames"
+            },
+            browser: {
+              level: "yes",
+              evidence: "measured",
+              note: "the glyph the range's edge is inside takes the fraction of it selected, Start, End and Offset alike; all three engines print the same strength on 38 cases, a range past 100 selects nothing and does not wrap; After Effects reads the same on every case of handoff/textcases-01, 2026-10-31, and handoff/reveal-01 passes aeb verify --against ae on 6 of 6 frames"
+            }
+          },
+          ir: "TextAnimator.props.opacity static at 0 under a keyed text.range (L-22)",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-range-transform",
+          title: "position, scale or rotation under a keyed or partial selection",
+          detect: "text:range-transform",
+          support: {
+            canvaskit: {
+              level: "yes",
+              evidence: "measured",
+              note: "a half-selected glyph takes half the value; the three engines agree within 1 px; After Effects moves a half-selected glyph by half the value too, position -20 reads tops 1094, 1104, 1114 (handoff/textcases-01, 2026-10-31)"
+            },
+            "skottie-native": {
+              level: "yes",
+              evidence: "measured",
+              note: "a half-selected glyph takes half the value; the three engines agree within 1 px; After Effects moves a half-selected glyph by half the value too, position -20 reads tops 1094, 1104, 1114 (handoff/textcases-01, 2026-10-31)"
+            },
+            browser: {
+              level: "yes",
+              evidence: "measured",
+              note: "a half-selected glyph takes half the value; the three engines agree within 1 px; After Effects moves a half-selected glyph by half the value too, position -20 reads tops 1094, 1104, 1114 (handoff/textcases-01, 2026-10-31)"
+            }
+          },
+          ir: "TextAnimator.props.position, scale or rotation under text.range (L-22)",
+          fixture: "src/lottie/probes.ts"
+        },
+        {
+          id: "text-range-lines",
+          title: "a keyed or partial selection in characters over several lines",
+          detect: "text:range-lines",
+          support: {
+            canvaskit: {
+              level: "yes",
+              evidence: "measured",
+              note: "the line break takes no share of the range, so Start 60 on two glyphs, a break and two glyphs reads 40 % of the third glyph. After Effects reads the same .400 (handoff/textcases-01, 2026-10-31)"
+            },
+            "skottie-native": {
+              level: "yes",
+              evidence: "measured",
+              note: "the line break takes no share of the range, so Start 60 on two glyphs, a break and two glyphs reads 40 % of the third glyph. After Effects reads the same .400 (handoff/textcases-01, 2026-10-31)"
+            },
+            browser: {
+              level: "yes",
+              evidence: "measured",
+              note: "the same as Skottie and After Effects: the break takes no share (handoff/textcases-01, 2026-10-31)"
+            }
+          },
+          ir: "text.range on a document with a line break, basedOn characters (L-22)",
           fixture: "src/lottie/probes.ts"
         },
         {
@@ -165285,19 +165370,19 @@ var init_fidelity = __esm({
           detect: "text:selector-round",
           support: {
             canvaskit: {
-              level: "partial",
+              level: "yes",
               evidence: "measured",
-              note: "the curve differs from lottie-web by up to 2 px at an amplitude of 32; neither is compared with AE: p16 f"
+              note: "peak ink per glyph of eight, Round .557 .255 .090 .012, Smooth .976 .733 .267 .024, mirrored. After Effects prints the same digits (handoff/textcases-01, 2026-10-31)"
             },
             "skottie-native": {
-              level: "partial",
+              level: "yes",
               evidence: "measured",
-              note: "the same as canvaskit"
+              note: "peak ink per glyph of eight, Round .557 .255 .090 .012, Smooth .976 .733 .267 .024, mirrored. After Effects prints the same digits (handoff/textcases-01, 2026-10-31)"
             },
             browser: {
               level: "partial",
               evidence: "measured",
-              note: "the curve differs from Skottie by up to 2 px at an amplitude of 32; neither is compared with AE: p16 f"
+              note: "Round .518 .220 .075 .008, Smooth .961 .690 .310 .039 where After Effects and Skottie read .557 .255 .090 .012 and .976 .733 .267 .024: up to 2 px at an amplitude of 32 (handoff/textcases-01, 2026-10-31)"
             }
           },
           ir: "RangeSelector.shape 5, 6",
@@ -165512,23 +165597,47 @@ var init_fidelity = __esm({
           detect: "ir:ligatures",
           support: {
             canvaskit: {
-              level: "no",
+              level: "yes",
               evidence: "verified",
-              note: "chars[] holds one outline per code point (glyphForCodePoint), and kerning is read with calt, clig, liga and rclt off, so a ligature or a contextual alternate is never drawn. Width at 20 px, shaped against drawn: Roboto Regular fi 11.084 against 11.816, ffi 17.070 against 18.770; Inter Regular -> 19.091 against 22.386. Whether After Effects forms them by default has not been probed"
+              note: "chars[] holds one outline per code point (glyphForCodePoint), and kerning is read with calt, clig, liga and rclt off, so a ligature or a contextual alternate is never drawn. Width at 20 px, shaped against drawn: Roboto Regular fi 11.084 against 11.816, ffi 17.070 against 18.770; Inter Regular -> 19.091 against 22.386. After Effects forms none by default either: TextDocument.ligature reads false, fi and -> stay two glyphs (p35_ligatures), so preview and AE agree and Figma, which forms them, is the one that differs. ligature = true forms fi and not ->"
             },
             "skottie-native": {
-              level: "no",
+              level: "yes",
               evidence: "verified",
-              note: "chars[] holds one outline per code point (glyphForCodePoint), and kerning is read with calt, clig, liga and rclt off, so a ligature or a contextual alternate is never drawn. Width at 20 px, shaped against drawn: Roboto Regular fi 11.084 against 11.816, ffi 17.070 against 18.770; Inter Regular -> 19.091 against 22.386. Whether After Effects forms them by default has not been probed"
+              note: "chars[] holds one outline per code point (glyphForCodePoint), and kerning is read with calt, clig, liga and rclt off, so a ligature or a contextual alternate is never drawn. Width at 20 px, shaped against drawn: Roboto Regular fi 11.084 against 11.816, ffi 17.070 against 18.770; Inter Regular -> 19.091 against 22.386. After Effects forms none by default either: TextDocument.ligature reads false, fi and -> stay two glyphs (p35_ligatures), so preview and AE agree and Figma, which forms them, is the one that differs. ligature = true forms fi and not ->"
             },
             browser: {
-              level: "no",
+              level: "yes",
               evidence: "verified",
-              note: "chars[] holds one outline per code point (glyphForCodePoint), and kerning is read with calt, clig, liga and rclt off, so a ligature or a contextual alternate is never drawn. Width at 20 px, shaped against drawn: Roboto Regular fi 11.084 against 11.816, ffi 17.070 against 18.770; Inter Regular -> 19.091 against 22.386. Whether After Effects forms them by default has not been probed"
+              note: "chars[] holds one outline per code point (glyphForCodePoint), and kerning is read with calt, clig, liga and rclt off, so a ligature or a contextual alternate is never drawn. Width at 20 px, shaped against drawn: Roboto Regular fi 11.084 against 11.816, ffi 17.070 against 18.770; Inter Regular -> 19.091 against 22.386. After Effects forms none by default either: TextDocument.ligature reads false, fi and -> stay two glyphs (p35_ligatures), so preview and AE agree and Figma, which forms them, is the one that differs. ligature = true forms fi and not ->"
             }
           },
           ir: "any text whose face forms one, such as fi in Roboto or -> in Inter. Nothing detects it: a scene's strings are not shaped here",
-          fixture: "src/lottie/glyphs.ts PLAIN_GLYPHS"
+          fixture: "src/lottie/glyphs.ts PLAIN_GLYPHS; probes/ae-26.5-macos/scripts/p35_ligatures.jsx"
+        },
+        {
+          id: "promoted-scale",
+          title: "scale above 100 on a promoted precomp",
+          detect: "ir:promoted-scale",
+          support: {
+            canvaskit: {
+              level: "partial",
+              evidence: "verified",
+              note: "the preview draws the vector at the new size, so it stays sharp. After Effects rasterizes the CT-off precomp at its comp's size and scales the pixels: Card at 150 with opacity keys holds 45 % of the edge energy of the same scale keys on the shape layers, largest neighbour step 151 against 229, an item's edge 2 rows against 1. Whether that wants Collapse Transformations or a larger comp is a design call, and the planner stands"
+            },
+            "skottie-native": {
+              level: "partial",
+              evidence: "verified",
+              note: "the preview draws the vector at the new size, so it stays sharp. After Effects rasterizes the CT-off precomp at its comp's size and scales the pixels: Card at 150 with opacity keys holds 45 % of the edge energy of the same scale keys on the shape layers, largest neighbour step 151 against 229, an item's edge 2 rows against 1. Whether that wants Collapse Transformations or a larger comp is a design call, and the planner stands"
+            },
+            browser: {
+              level: "partial",
+              evidence: "verified",
+              note: "the preview draws the vector at the new size, so it stays sharp. After Effects rasterizes the CT-off precomp at its comp's size and scales the pixels: Card at 150 with opacity keys holds 45 % of the edge energy of the same scale keys on the shape layers, largest neighbour step 151 against 229, an item's edge 2 rows against 1. Whether that wants Collapse Transformations or a larger comp is a design call, and the planner stands"
+            }
+          },
+          ir: "a lifted bundle, or a promoted group, with scale keys past 100: Collapse Transformations is off on it (10.8). Nothing detects it, because the planner promoted it for its opacity and the preview has no raster to soften",
+          fixture: "probes/results/26.5-mac/scale150-lifted-frame-30.png against scale150-vector-frame-30.png, handoff/scale-lifted-02 and scale-vector-02"
         },
         {
           id: "text-runs",
@@ -165600,7 +165709,7 @@ var init_fidelity = __esm({
         },
         {
           row: "Per-character styling",
-          ours: "runs through characterRange on 24.3+ (10.13); animators with range selectors in Phase 2 (preview: test/backends/text-animator; AE keys: p16 f, not run)",
+          ours: "runs through characterRange on 24.3+ (10.13); animators with range selectors from Phase 2, text.range (preview: test/backends/text-animator, test/motion/text-reveal.js; AE keys: p16 f, p17, the ease matrix's Selector rows; what AE draws is not compared yet)",
           phase: 1,
           fixture: "test/fake-ae/phase1.test.ts 'text runs: the 60-text order on 24.3+'; test/fixtures/figma/mcp/ui-card 6:20 (two styled runs, built in AE on the Phase 1 live run); test/fake-ae/phase1-hostile-figma.test.ts (TEXT_RUNS_SKIPPED at 24.0)",
           status: "proven"
@@ -165702,13 +165811,15 @@ function perDimensionEase(node, depth = 0) {
 function fullRange(sel) {
   return staticIs(sel["s"], 0) && staticIs(sel["e"], 100) && staticIs(sel["o"], 0) && sel["r"] !== 2 && (sel["sh"] === void 0 || sel["sh"] === 1);
 }
-function scanAnimator(an, at2, push) {
+function scanAnimator(an, at2, lines, push) {
   const props = isRecord5(an["a"]) ? an["a"] : {};
   const sel = isRecord5(an["s"]) ? an["s"] : {};
   for (const [k, detect] of Object.entries(ANIMATOR_PROPS)) if (k in props) push(detect, `${at2}/a/${k}`);
   const full = fullRange(sel);
   if (!full && "t" in props) push("text:range-tracking", `${at2}/s`);
-  if (!full && "o" in props && !staticIs(props["o"], 0)) push("text:range-opacity", `${at2}/s`);
+  if (!full && "o" in props) push(staticIs(props["o"], 0) ? "text:range-reveal" : "text:range-opacity", `${at2}/s`);
+  if (!full && ("p" in props || "s" in props || "r" in props)) push("text:range-transform", `${at2}/s`);
+  if (!full && lines && (sel["b"] === void 0 || sel["b"] === 1 || sel["b"] === 2)) push("text:range-lines", `${at2}/s`);
   const shape2 = sel["sh"];
   if (shape2 === 2 || shape2 === 3 || shape2 === 4) push("text:selector-ramp", `${at2}/s/sh`, `shape ${shape2}`);
   if (shape2 === 5 || shape2 === 6) push("text:selector-round", `${at2}/s/sh`, `shape ${shape2}`);
@@ -165827,8 +165938,10 @@ function scanFeatures(lottie) {
         const t = raw["t"];
         if (Array.isArray(t["a"]) && t["a"].length) {
           push("text:animators", `${at2}/t/a`);
+          const docs = isRecord5(t["d"]) && Array.isArray(t["d"]["k"]) ? t["d"]["k"] : [];
+          const lines = docs.some((k) => isRecord5(k) && isRecord5(k["s"]) && typeof k["s"]["t"] === "string" && /[\r\n]/.test(k["s"]["t"]));
           t["a"].forEach((an, ai) => {
-            if (isRecord5(an)) scanAnimator(an, `${at2}/t/a/${ai}`, push);
+            if (isRecord5(an)) scanAnimator(an, `${at2}/t/a/${ai}`, lines, push);
           });
         }
         const keys = isRecord5(t["d"]) && Array.isArray(t["d"]["k"]) ? t["d"]["k"] : [];
@@ -166941,6 +167054,13 @@ function runTops(f) {
 function animated(ctx, a, sel = {}, doc = {}) {
   return textAnim(ctx, [textLayer({ s: 30, t: "HIHI", lh: 36, ...doc }, [{ nm: "probe", s: selector(sel), a }], { ks: T([10, 120]) })]);
 }
+function glyphAlphas(f, starts) {
+  return starts.map((from, i2) => {
+    let best = 0;
+    for (let x = from; x < (starts[i2 + 1] ?? f.width) - 1; x++) for (let y = 0; y < f.height; y++) best = Math.max(best, f.px(x, y)[3]);
+    return best;
+  });
+}
 function plain(ctx, doc = {}) {
   return textAnim(ctx, [textLayer({ s: 30, t: "HIHI", lh: 36, ...doc }, [], { ks: T([10, 120]) })]);
 }
@@ -167481,8 +167601,8 @@ var init_probes = __esm({
         }
       },
       {
-        // AE's Before & After tracking is not measured. Over the whole text every engine agrees; at the end of a partial range
-        // Skottie keeps half a step more than lottie-web.
+        // Over the whole text every engine agrees. On a partial range After Effects moves the first selected glyph half a step and keeps
+        // a step and a half after the range, as Skottie does; lottie-web keeps one step (handoff/textcases-01: 25, 92, 150, 197 at 64 px).
         detect: "text:range-tracking",
         async run(render, ctx) {
           reset2();
@@ -167490,12 +167610,12 @@ var init_probes = __esm({
           const base2 = inkStarts(await render(plain(ctx), {}, 0));
           const got = inkStarts(await render(animated(ctx, { t: sp(20) }, { e: sp(50) }), {}, 0));
           const third = (got[2] ?? 0) - (base2[2] ?? 0);
-          return { detect: this.detect, level: third > 0 ? "partial" : "no", observed: `tracking 20 on the first two of four glyphs: third glyph +${third} px` };
+          return { detect: this.detect, level: Math.abs(third - 30) <= 1 ? "yes" : third > 0 ? "partial" : "no", observed: `tracking 20 on the first two of four glyphs: third glyph +${third} px, +30 on After Effects` };
         }
       },
       {
-        // A selection of one half gives the target at half strength. AE reads that as a linear mix (75 % of 50 at the third
-        // glyph here, alpha 191); lottie-web multiplies the target by the strength first (alpha 159).
+        // A selection of one half gives the target at half strength. After Effects reads that as a linear mix, measured on
+        // handoff/textcases-01 (75 % of 50 at the third glyph here, alpha 191); lottie-web multiplies the target by the strength first (alpha 159).
         detect: "text:range-opacity",
         async run(render, ctx) {
           reset2();
@@ -167509,6 +167629,44 @@ var init_probes = __esm({
         }
       },
       {
+        // The reveal: the opacity stays at 0 and the range moves. Start 37.5 of four glyphs is halfway through the second, and a window
+        // of 25 at Offset 50 selects the third alone. All three engines read this alike, so a target of 0 is where a preview can be trusted.
+        detect: "text:range-reveal",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
+          const starts = inkStarts(await render(plain(ctx), {}, 0));
+          const start = glyphAlphas(await render(animated(ctx, { o: sp(0) }, { s: sp(37.5) }), {}, 0), starts);
+          const window2 = glyphAlphas(await render(animated(ctx, { o: sp(0) }, { e: sp(25), o: sp(50) }), {}, 0), starts);
+          const near255 = (got, want) => got.length === want.length && got.every((a, i2) => Math.abs(a - want[i2]) <= 6);
+          const ok = near255(start, [255, 128, 0, 0]) && near255(window2, [255, 255, 0, 255]);
+          return { detect: this.detect, level: ok ? "yes" : "partial", observed: `glyph alphas ${start.join(", ")} at Start 37.5; ${window2.join(", ")} for a window of 25 at Offset 50` };
+        }
+      },
+      {
+        detect: "text:range-transform",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
+          const tops = runTops(await render(animated(ctx, { p: sp([0, -20, 0]) }, { s: sp(37.5) }), {}, 0));
+          const ok = tops.length === 4 && Math.abs(tops[0] - tops[1] - 10) <= 1 && Math.abs(tops[0] - tops[2] - 20) <= 1;
+          return { detect: this.detect, level: ok ? "yes" : "partial", observed: `glyph tops ${tops.join(", ")} with position -20 at Start 37.5: the second glyph is half selected` };
+        }
+      },
+      {
+        // Two glyphs, a break, two glyphs. With no share for the break, Start 60 is 2.4 of 4 glyphs: 40 % of the third. With one it would
+        // be 3 of 5, and the third would still be blank. Every engine reads the first, and so does After Effects (handoff/textcases-01).
+        detect: "text:range-lines",
+        async run(render, ctx) {
+          reset2();
+          if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
+          const f = await render(animated(ctx, { o: sp(0) }, { s: sp(60) }, { t: "HI\rHI" }), {}, 0);
+          let best = 0;
+          for (let y = 126; y < f.height; y++) for (let x = 0; x < f.width; x++) best = Math.max(best, f.px(x, y)[3]);
+          return { detect: this.detect, level: Math.abs(best - 102) <= 8 ? "yes" : "no", observed: `the second line's first glyph has alpha ${best} at Start 60; 102 when the break takes no share, 0 when it takes one` };
+        }
+      },
+      {
         detect: "text:selector-ramp",
         async run(render, ctx) {
           reset2();
@@ -167519,14 +167677,20 @@ var init_probes = __esm({
         }
       },
       {
-        // Round and Smooth: both engines draw the curve; they disagree by up to 2 px at an amplitude of 32, and AE is not measured.
+        // Round and Smooth over eight glyphs against what After Effects printed on handoff/textcases-01 (peak ink, an opacity of 0 under the
+        // selector). Skottie holds those digits; lottie-web sits 10 levels off, so a probe that only saw a curve could not tell them apart.
         detect: "text:selector-round",
         async run(render, ctx) {
           reset2();
           if (!ctx.chars?.length) return { detect: this.detect, level: "no", observed: "no probe glyphs" };
-          const tops = runTops(await render(animated(ctx, { p: sp([0, -32, 0]) }, { sh: 5 }), {}, 0));
-          const ok = tops.length === 4 && tops[1] < tops[0] && tops[2] < tops[3];
-          return { detect: this.detect, level: ok ? "partial" : "no", observed: `glyph tops ${tops.join(", ")} under a round selector` };
+          const doc = { t: "HIHIHIHI" };
+          const starts = inkStarts(await render(plain(ctx, doc), {}, 0));
+          const round = glyphAlphas(await render(animated(ctx, { o: sp(0) }, { sh: 5 }, doc), {}, 0), starts);
+          const smooth = glyphAlphas(await render(animated(ctx, { o: sp(0) }, { sh: 6 }, doc), {}, 0), starts);
+          const near3 = (got, want) => got.length === want.length && got.every((a, i2) => Math.abs(a - 255 * want[i2]) <= 6);
+          const ok = near3(round, [0.557, 0.255, 0.09, 0.012, 0.012, 0.09, 0.255, 0.557]) && near3(smooth, [0.976, 0.733, 0.267, 0.024, 0.024, 0.267, 0.733, 0.976]);
+          const drawn = round.length === 8 && round[0] > round[2] && round[2] >= round[3];
+          return { detect: this.detect, level: ok ? "yes" : drawn ? "partial" : "no", observed: `glyph alphas Round ${round.join(", ")}; Smooth ${smooth.join(", ")}` };
         }
       },
       {
@@ -171602,6 +171766,9 @@ function subExtent(profile) {
   };
   return b + frac(b, -1) - (a + 1 - frac(a, 1));
 }
+function agreedExtent(ref3, cand) {
+  return subExtent(cand.map((v, i2) => Math.abs(v - ref3[i2]) <= INK ? ref3[i2] : v));
+}
 function inkOf(img, ignore, bg, x, y, w2, h) {
   let x0 = Infinity;
   let y0 = Infinity;
@@ -171647,6 +171814,8 @@ function inkOf(img, ignore, bg, x, y, w2, h) {
     bbox: x1 > x0 ? [x0, y0, x1, y1] : null,
     centroid: m > 0 ? [mx / m, my / m] : null,
     span: dMax > 0 ? [subExtent(colMax), subExtent(rowMax)] : null,
+    columns: colMax,
+    rows: rowMax,
     footprint: dMax > 0 ? [profileCentre(colMax, x), profileCentre(rowMax, y)] : null
   };
 }
@@ -171674,6 +171843,13 @@ function leafGeometry(ref3, cand, ignore, leaf, scale, unit = 1, above) {
   const sOk = spans.every((d) => Math.abs(d) <= gates.edge * unit + 1e-9);
   out2.pass = cOk && eOk && sOk;
   if (!sOk) out2.note = `ink span changed by ${spans.map((d) => r36(d)).join(", ")} px (width, height)`;
+  if (!sOk && cOk && eOk && a.span && b.span) {
+    const agreed = [r36((agreedExtent(a.columns, b.columns) - a.span[0]) / scale), r36((agreedExtent(a.rows, b.rows) - a.span[1]) / scale)];
+    if (agreed.every((d) => Math.abs(d) <= gates.edge * unit + 1e-9)) {
+      out2.pass = true;
+      out2.note = `the ink span moved ${spans.join(", ")} px on cells the two images differ in by no more than ink is told from its surround; the cells they do differ in read ${agreed.join(", ")} px`;
+    }
+  }
   if (above && !cOk && eOk && sOk) {
     const alone = leafGeometry(ref3, cand, above, leaf, scale, unit);
     if (alone.pass === true && (alone.edges ?? []).every((d) => d === 0)) {
@@ -171697,6 +171873,16 @@ function blendOf2(c, b, fills) {
     if (res < best.res - 1e-9 || Math.abs(res - best.res) <= 1e-9 && a > best.a) best = { a, res, k };
   }
   return best.k < 0 ? { a: 0, res: 0, k: -1 } : best;
+}
+function nearerOwn(comp, f, own2, rival) {
+  let sx = 0;
+  let sy = 0;
+  for (const i2 of comp) {
+    sx += f.x + i2 % f.w + 0.5;
+    sy += f.y + Math.floor(i2 / f.w) + 0.5;
+  }
+  const to = (r) => Math.hypot(sx / comp.length - (r[0] + r[2] / 2), sy / comp.length - (r[1] + r[3] / 2));
+  return to(own2) <= to(rival);
 }
 function ownedInk(f, cov, own2, others) {
   const n = f.w * f.h;
@@ -171734,12 +171920,17 @@ function ownedInk(f, cov, own2, others) {
     let mineN = 0;
     for (const i2 of comp) if (inside(own2, i2)) mineN++;
     let theirs = 0;
+    let rival = null;
     for (const o of near3) {
       let c = 0;
       for (const i2 of comp) if (inside(o, i2)) c++;
-      if (c > theirs) theirs = c;
+      if (c > theirs) {
+        theirs = c;
+        rival = o;
+      }
     }
-    if (mineN >= theirs) for (const i2 of comp) out2[i2] = 1;
+    const mine = mineN > theirs || mineN === theirs && (rival === null || nearerOwn(comp, f, own2, rival));
+    if (mine) for (const i2 of comp) out2[i2] = 1;
   }
   return out2;
 }
@@ -171920,7 +172111,7 @@ function textInkOf(f, cov, owned, own2) {
   }
   let lines = 0;
   if (top > TEXT_INK) {
-    const on = Math.max(TEXT_INK, LINE_ROW * top);
+    const on = Math.max(TEXT_FLOOR, LINE_ROW * top);
     let inLine = false;
     for (let j = 0; j < f.h; j++) {
       const inked = lineRow[j] >= on;
@@ -235701,6 +235892,13 @@ function readEvidence(dir, opts = {}) {
     }
   }
   if (!used) return finish(res, opts);
+  if (used.channel === "folders" && (0, import_node_fs4.existsSync)(evidenceDir)) {
+    try {
+      (0, import_node_fs4.writeFileSync)(import_node_path3.default.join(evidenceDir, "run.decoded.json"), `${JSON.stringify(runRaw, null, 1)}
+`);
+    } catch {
+    }
+  }
   if (used.files.length > 1) items.push(item("info", "EVIDENCE_SPLIT", `run evidence was split across ${used.files.length} part files; reassembled in part order`, { data: { files: used.files.map((f) => import_node_path3.default.basename(f)) } }));
   res.source = { channel: used.channel, files: used.files };
   items.push(item("info", "EVIDENCE_CHANNEL", `run.json read from ${used.channel === "file" ? "EVIDENCE/run.json (written directly, the write preference was on)" : `${used.files.map((f) => import_node_path3.default.basename(f)).join(" + ")} (the folder-name channel)`}`, { data: { channel: used.channel } }));
@@ -236045,6 +236243,7 @@ var AE_BUNDLE_ID = "com.adobe.AfterEffects.application";
 var DEFAULT_TIMEOUT_S = 3600;
 var DEFAULT_WINDOWS_LAUNCH_WAIT_S = 300;
 var ANSWER_TIMEOUT_S = 30;
+var MAX_TIMER_MS = 2 ** 31 - 1;
 var LaunchError = class extends Error {
   code;
   item;
@@ -236148,7 +236347,7 @@ function answerArgs(appName) {
   return args;
 }
 function aeIsRunning(rows2) {
-  return rows2.some((r) => /\/Adobe After Effects(?! Render Engine)[^/]*\.app\/Contents\/MacOS\//.test(r.command));
+  return rows2.some((r) => /\/Adobe After Effects(?! Render Engine)[^/]*\.app\/Contents\/MacOS\/After Effects(\s|$)/.test(r.command));
 }
 function macAppName(aePath) {
   let app = aePath.replace(/\/+$/, "");
@@ -236503,7 +236702,7 @@ async function requireAnswer(deps, appName) {
   if ((r.code ?? -1) !== 0 && /-1712|timed out/i.test(r.stderr)) {
     throw new LaunchError(
       "LAUNCH_NO_ANSWER",
-      `After Effects is running but did not answer one trivial AppleEvent in ${ANSWER_TIMEOUT_S} s, so nothing was sent to it and the lock is free. Look at it: a modal, a render, or a display that is off can each hold its events (a Mac left locked held them for hours, and they ran 2 s after the display came back on, 26.5 REPORT.md section 17). Then run this again`,
+      `After Effects is running but did not answer one trivial AppleEvent in ${ANSWER_TIMEOUT_S} s, so nothing was sent to it and the lock is free. Look at it: a modal, a render, a display that is off, or an After Effects still starting can each hold its events (a Mac left locked held them for hours, and they ran 2 s after the display came back on, 26.5 REPORT.md section 17). Then run this again`,
       { timeout: ANSWER_TIMEOUT_S, stderr: r.stderr.slice(0, 2e3) }
     );
   }
@@ -236554,8 +236753,8 @@ async function run(entry, opts = {}) {
     if (sidecar !== null) removeSidecar(sidecar);
     deps.resignal(signal);
   };
-  process.once("SIGINT", interrupted);
-  process.once("SIGTERM", interrupted);
+  const signals = ["SIGINT", "SIGTERM", deps.platform === "win32" ? "SIGBREAK" : "SIGHUP"];
+  for (const signal of signals) process.once(signal, interrupted);
   try {
     if (sidecar !== null) writeSidecar(sidecar);
     if (deps.platform === "darwin") {
@@ -236597,8 +236796,7 @@ async function run(entry, opts = {}) {
       throw e;
     }
   } finally {
-    process.off("SIGINT", interrupted);
-    process.off("SIGTERM", interrupted);
+    for (const signal of signals) process.off(signal, interrupted);
     if (sidecar !== null) removeSidecar(sidecar);
     if (!keepLock) releaseLock(lockFile, deps.pid);
   }
@@ -236714,7 +236912,7 @@ async function runWindows(script, opts, deps, lockFile, info, warnings, timeout)
   }
   let timer;
   const bound = new Promise((resolve) => {
-    timer = setTimeout(() => resolve(null), timeout * 1e3);
+    timer = setTimeout(() => resolve(null), Math.min(timeout * 1e3, MAX_TIMER_MS));
   });
   let pid = null;
   let r;
@@ -236734,7 +236932,11 @@ async function runWindows(script, opts, deps, lockFile, info, warnings, timeout)
   if (r === null) {
     const timedOutAt = (/* @__PURE__ */ new Date()).toISOString();
     updateLock(lockFile, { ...info, osascriptPid: pid, aeStillRunning: true, timedOutAt });
-    throw new LaunchError("LAUNCH_TIMEOUT", `AfterFX.exe did not return in ${timeout} seconds: ${import_node_path4.default.basename(script)} may be running, or may never have started, so look for a modal in AE. The lock is kept so no second script can be sent; run aeb ae clear-lock only once AE sits idle with no script running`, { timeout, lockFile, timedOutAt });
+    child.unref?.();
+    child.stdout?.destroy?.();
+    child.stderr?.destroy?.();
+    const live = pid === null ? "" : ` AfterFX.exe is still pid ${pid}, so aeb ae clear-lock answers LAUNCH_BUSY until it exits.`;
+    throw new LaunchError("LAUNCH_TIMEOUT", `AfterFX.exe did not return in ${timeout} seconds: ${import_node_path4.default.basename(script)} may be running, or may never have started, so look for a modal in AE. The lock is kept so no second script can be sent; run aeb ae clear-lock only once AE sits idle with no script running.${live}`, { timeout, lockFile, timedOutAt, ...pid === null ? {} : { pid } });
   }
   return {
     exit: r.code ?? -1,
@@ -239681,6 +239883,7 @@ function checkEases(input) {
       if (token === "" || !expComp) continue;
       expLeaves ??= leaves(expComp);
       actLeaves ??= leaves(actComp);
+      compareAnimatorStatics(layer2, comp.id, token, expLeaves, actLeaves, result);
       for (const [path44, leaf] of actLeaves?.byPath ?? []) {
         if (!leaf.keys || leaf.keys.length === 0 || walked.has(path44) || expLeaves?.byPath.get(path44)?.keys) continue;
         result.compared++;
@@ -239691,6 +239894,28 @@ function checkEases(input) {
   }
   result.pass = result.tracks > 0 && result.failures.length === 0 && result.uncompared.length === 0;
   return result;
+}
+function compareAnimatorStatics(layer2, comp, token, want, got, result) {
+  if (layer2.kind !== "text" || want === null) return;
+  const row = (pointer, ok, expected, actual) => {
+    result.compared++;
+    result.byTier.readback++;
+    if (!ok) result.failures.push({ comp, token, pointer, key: -1, field: "static", tier: "readback", expected, actual });
+  };
+  const fields = [];
+  layer2.animators.forEach((a, i2) => {
+    for (const prop2 of Object.keys(a.props)) fields.push(`/animators/${i2}/props/${prop2}`);
+    a.selectors.forEach((sel, j) => {
+      for (const f of ["start", "end", "offset", "units", "basedOn", "mode", "shape"]) fields.push(`/animators/${i2}/selectors/${j}/${f}`);
+    });
+  });
+  for (const pointer of fields) {
+    const path44 = matchPathOf(layer2, pointer)?.join("/");
+    const w2 = path44 === void 0 ? void 0 : want.byPath.get(path44);
+    if (w2 === void 0 || w2.keys || w2.value === void 0) continue;
+    const a = got?.byPath.get(path44);
+    row(pointer, a !== void 0 && sameValue(infoOf(pointer, layer2, { keys: [{ t: 0, v: w2.value }] }).kind, a.value, w2.value), w2.value, a === void 0 ? "leaf missing" : a.value);
+  }
 }
 function roving(run2, token, path44) {
   return run2?.layers[token]?.rovingTimes?.[path44];
@@ -239771,7 +239996,7 @@ function compareHandles(ir, want, got, info, skip, row) {
     const wa = want[k].ae;
     const wb = want[k + 1].ae;
     if (wa.interpOut !== "BEZIER" || wb.interpIn !== "BEZIER") {
-      const held = a.hold === true || wa.interpOut === "HOLD" || wb.interpIn === "HOLD";
+      const held = a.hold === true || a.easeOut === void 0 && a.ae?.interpOut === "HOLD";
       const eased = a.easeOut !== void 0 && !isDiagonal(a.easeOut) || b.easeIn !== void 0 && !isDiagonal(b.easeIn);
       if (eased && !held) row(k, "handle", "exact", "BEZIER", `${wa.interpOut} then ${wb.interpIn}`, false);
       continue;
@@ -239782,10 +240007,6 @@ function compareHandles(ir, want, got, info, skip, row) {
     }
     if (a.easeOut === void 0 && b.easeIn === void 0) {
       skip(k, "handle", "no handles: an authored ae key, the bit tier covers it");
-      continue;
-    }
-    if (isDiagonal(a.easeOut) && isDiagonal(b.easeIn)) {
-      skip(k, "handle", "a diagonal handle compiles to LINEAR and is compared as LINEAR (P2-29)");
       continue;
     }
     if (wa.temporalAutoBezier === true || wb.temporalAutoBezier === true) {
@@ -239801,6 +240022,7 @@ function compareHandles(ir, want, got, info, skip, row) {
     const pair = aeToHandles({ ...seg, dur: got[k + 1].t - got[k].t, kind, interpOut: ga.interpOut, interpIn: gb.interpIn, easeOut: ga.easeOut, easeIn: gb.easeIn });
     const refOut = clampHandle(a.easeOut ?? { x: 1 / 6, y: 1 / 6 });
     const refIn = clampHandle(b.easeIn ?? { x: 5 / 6, y: 5 / 6 });
+    const straight = isDiagonal(a.easeOut) && isDiagonal(b.easeIn);
     for (let n = 0; n < info.arity; n++) {
       const size = kind === "spatial" ? spatialLength(seg) : kind === "shape" ? 1 : segmentDelta({ from, to }, kind, n);
       if (Math.abs(size) < ZERO_DELTA2) {
@@ -239811,6 +240033,10 @@ function compareHandles(ir, want, got, info, skip, row) {
       for (const [side, ref3, back] of sides) {
         const r = handleAt(ref3, n);
         const q = handleAt(back, n);
+        if (straight) {
+          row(k, `handle${side}.diagonal[${n}]`, "handle", q.x, q.y, Math.abs(q.y - q.x) <= 1e-3);
+          continue;
+        }
         row(k, `handle${side}.x[${n}]`, "handle", r.x, q.x, Math.abs(q.x - r.x) <= 1e-3);
         row(k, `handle${side}.y[${n}]`, "handle", r.y, q.y, Math.abs(q.y - r.y) <= 1e-3);
       }
@@ -240062,7 +240288,8 @@ function notAnimatable(message) {
   return new MotionError("PROPERTY_NOT_ANIMATABLE", message);
 }
 function checkOptions(o, known, what) {
-  if (o === null || typeof o !== "object") return;
+  if (o === void 0) return;
+  if (o === null || typeof o !== "object") throw invalid(`${what} takes an options object, got ${show(o)}`);
   for (const name of Object.keys(o)) {
     if (known.includes(name)) continue;
     const near3 = closestName(name, known) ?? known.find((k) => name.toLowerCase().startsWith(k.slice(0, 3).toLowerCase())) ?? null;
@@ -240325,7 +240552,7 @@ function isKeyed5(track) {
   return Array.isArray(track.keys);
 }
 function blank2() {
-  return { keys: [], runs: [], every: 1, smooth: false, literal: /* @__PURE__ */ new Map() };
+  return { keys: [], runs: [], every: 1, smooth: false, pending: [], literal: /* @__PURE__ */ new Map() };
 }
 function note(level, code2, ctx, message, data2) {
   const at2 = `${ctx.layerId}${ctx.pointer}`;
@@ -240551,6 +240778,16 @@ function restorable(track) {
   if (!hasSampler(au)) return false;
   return !(au.kind === "figmaSpring" && au.preset === "CUSTOM" && b.settled === "compEnd");
 }
+function unbakedRuns(track) {
+  const was = track.unbaked;
+  if (!was) return [];
+  if (was.source) return structuredClone(was.source.runs);
+  const au = track.authored;
+  if (!hasSampler(au)) return [];
+  const run2 = { kind: was.kind, from: was.from, to: was.to, authored: structuredClone(au) };
+  if (was.settled) run2.settled = was.settled;
+  return [run2];
+}
 function decode2(track, ctx) {
   const p = blank2();
   if (typeof track.expression === "string") p.expression = track.expression;
@@ -240559,6 +240796,10 @@ function decode2(track, ctx) {
     return p;
   }
   if (track.authored) p.authored = structuredClone(track.authored);
+  if (track.unbaked) {
+    p.unbaked = structuredClone(track.unbaked);
+    p.pending = unbakedRuns(track);
+  }
   const keys = structuredClone(track.keys);
   const b = track.baked;
   if (!b) {
@@ -240612,7 +240853,7 @@ function bakeRecord(p, ctx) {
   if (!first) return p.opaque;
   if (p.opaque) note("info", "UNBAKE_NO_PROVENANCE", ctx, `one bake record per track: the new bake takes the place of the ${p.opaque.kind} record on frames ${p.opaque.from} to ${p.opaque.to}, whose keys stay`);
   const last = p.runs[p.runs.length - 1];
-  const info = { kind: first.kind, from: first.from, to: last.to, everyFrame: p.every, smooth: p.smooth };
+  const info = { kind: first.kind, from: first.from, to: last.to, everyFrame: first.every ?? p.every, smooth: first.smooth ?? p.smooth };
   if (last.settled) info.settled = last.settled;
   const inside = (k) => k.t >= info.from && k.t <= info.to;
   const plain3 = p.runs.length === 1 && p.keys.filter(inside).length <= 2 && hasSampler(first.authored) && ctx.info.kind !== "shape";
@@ -240628,7 +240869,19 @@ function bakeRecord(p, ctx) {
   keys.forEach((k, j) => {
     if ((j === 0 || k.easeIn) && (j === keys.length - 1 || k.easeOut)) delete k.ae;
   });
-  info.source = { keys, runs: structuredClone(p.runs) };
+  const spaced = p.runs.some((run2) => run2.every !== void 0 || run2.smooth !== void 0);
+  info.source = { keys, runs: structuredClone(spaced ? p.runs.map((run2) => ({ ...run2, every: run2.every ?? p.every, smooth: run2.smooth ?? p.smooth })) : p.runs) };
+  return info;
+}
+function unbakedRecord(p, authored) {
+  const first = p.pending[0], was = p.unbaked;
+  if (!first || !was) return void 0;
+  const last = p.pending[p.pending.length - 1];
+  if (was.source === void 0 ? same3(authored, first.authored) : was.source.runs.length === p.pending.length) return was;
+  const info = { kind: first.kind, from: first.from, to: last.to, everyFrame: was.everyFrame, smooth: was.smooth };
+  if (last.settled) info.settled = last.settled;
+  const inside = (k) => k.t >= info.from && k.t <= info.to;
+  info.source = { keys: structuredClone(p.keys.filter(inside)), runs: structuredClone(p.pending) };
   return info;
 }
 function slope(before, key, after, ctx) {
@@ -240643,13 +240896,33 @@ function slope(before, key, after, ctx) {
   }
   return out2;
 }
+function clampSample(v, range, moved2) {
+  if (range === void 0) return v;
+  const [lo, hi] = range;
+  const clamp2 = (x) => x < lo ? lo : x > hi ? hi : x;
+  if (typeof v === "number") {
+    const c = clamp2(v);
+    if (c !== v) moved2.n += 1;
+    return c;
+  }
+  if (Array.isArray(v) && v.every((x) => typeof x === "number")) {
+    const c = v.map(clamp2);
+    if (c.some((x, i2) => x !== v[i2])) moved2.n += 1;
+    return c;
+  }
+  return v;
+}
 function denseRun(anchors, run2, p, outer, ctx) {
   const a = anchors[0], b = anchors[anchors.length - 1];
   if (a === b) return [a];
+  const every = run2.every ?? p.every;
+  const smooth = run2.smooth ?? p.smooth;
   const sample = samplerOf(run2, anchors, ctx);
   const dense = [a];
-  for (let f = a.t + p.every; f < b.t; f += p.every) dense.push({ t: f, v: roundValue(sample(f)), easeIn: linearIn(ctx), easeOut: linearOut(ctx) });
+  const moved2 = { n: 0 };
+  for (let f = a.t + every; f < b.t; f += every) dense.push({ t: f, v: clampSample(roundValue(sample(f)), ctx.range, moved2), easeIn: linearIn(ctx), easeOut: linearOut(ctx) });
   dense.push(b);
+  if (moved2.n > 0) note("info", "BAKE_VALUE_CLAMPED", ctx, `${moved2.n} baked key(s) of this ${run2.kind} overshoot the AE range [${ctx.range?.join(", ")}] and were clamped to it`, { moved: moved2.n, range: ctx.range });
   if (a.ae) {
     if (!a.easeIn && a.ae.interpIn === "BEZIER") setLiteral(p, a, { in: a.ae.easeIn });
     delete a.ae;
@@ -240664,7 +240937,7 @@ function denseRun(anchors, run2, p, outer, ctx) {
   delete a.hold;
   delete a.to;
   delete b.ti;
-  if (p.smooth) {
+  if (smooth) {
     const m = dense.length;
     dense.forEach((key, q) => {
       const speeds = slope(dense[Math.max(q - 1, 0)], key, dense[Math.min(q + 1, m - 1)], ctx);
@@ -240760,6 +241033,8 @@ function encode(p, ctx) {
   const authored = p.runs[0]?.authored ?? p.authored;
   if (authored) out2.authored = authored;
   if (baked) out2.baked = baked;
+  const unbaked = unbakedRecord(p, authored);
+  if (unbaked) out2.unbaked = unbaked;
   if (p.expression !== void 0) out2.expression = p.expression;
   return out2;
 }
@@ -240776,7 +241051,13 @@ function edit(track, ctx, fn2) {
   fn2(p);
   return written(p, ctx);
 }
-function addRun(p, run2) {
+function addRun(p, run2, ctx) {
+  const spacing = ctx?.spacing;
+  if (spacing) {
+    if (spacing.every !== void 0) run2.every = spacing.every;
+    if (spacing.smooth !== void 0) run2.smooth = spacing.smooth;
+    spacing.used = true;
+  }
   p.runs.push(run2);
   p.runs.sort((x, y) => x.from - y.from);
 }
@@ -240785,7 +241066,7 @@ function anchorAt(p, t) {
 }
 function flatten3(p, run2, ctx) {
   const start = p.keys.findIndex((k) => k.t === run2.from), end = p.keys.findIndex((k) => k.t === run2.to);
-  const dense = denseRun(p.keys.slice(start, end + 1), run2, { ...p, smooth: false }, { before: true, after: true }, ctx);
+  const dense = denseRun(p.keys.slice(start, end + 1), { ...run2, smooth: false }, p, { before: true, after: true }, ctx);
   p.keys.splice(start, end - start + 1, ...dense);
   p.runs.splice(p.runs.indexOf(run2), 1);
   note("info", "UNBAKE_NO_PROVENANCE", ctx, `a key write crossed the ${run2.kind} bake at frames ${run2.from} to ${run2.to}: its keys stay, and unbake can no longer restore them`, { from: run2.from, to: run2.to });
@@ -240803,6 +241084,14 @@ function replaceRange(p, lo, hi, fresh, ctx) {
     if (run2.from === hi && run2.to > hi && same3(anchorAt(p, hi)?.v, tail.v)) continue;
     flatten3(p, run2, ctx);
     if (p.runs.length === 0) delete p.authored;
+  }
+  for (const run2 of [...p.pending]) {
+    if (run2.from > hi || run2.to < lo) continue;
+    if (run2.to === lo && run2.from < lo && same3(anchorAt(p, lo)?.v, head.v)) continue;
+    if (run2.from === hi && run2.to > hi && same3(anchorAt(p, hi)?.v, tail.v)) continue;
+    p.pending.splice(p.pending.indexOf(run2), 1);
+    note("warn", "UNBAKE_NO_PROVENANCE", ctx, `a key write crossed the unbaked ${run2.kind} on frames ${run2.from} to ${run2.to}: nothing can bake it back, and its keys are what this write left`, { from: run2.from, to: run2.to });
+    if (p.pending.length === 0 && p.runs.length === 0) delete p.authored;
   }
   const keys = p.keys;
   let first = keys.findIndex((k) => k.t >= lo);
@@ -240830,7 +241119,7 @@ function replaceRange(p, lo, hi, fresh, ctx) {
   keys.splice(first, last - first, ...fresh);
 }
 function cover(p, authored, firstWrite) {
-  if (p.runs.length) return;
+  if (p.runs.length || p.pending.length) return;
   if (firstWrite && authored) p.authored = authored;
   else if (!same3(p.authored, authored)) delete p.authored;
 }
@@ -240857,7 +241146,7 @@ function springSegment(p, a, b, r, ctx) {
   const authored = { kind: "spring", ...s, at: a.t, settleFrame: stop2 };
   if (settled === "clipped") authored.clipped = true;
   const run2 = { kind: "spring", from: a.t, to: stop2, settled, authored };
-  addRun(p, run2);
+  addRun(p, run2, ctx);
   reportSpring(run2, r.unverified, ctx);
 }
 function shape(p, a, b, r, ctx) {
@@ -240885,7 +241174,7 @@ function shape(p, a, b, r, ctx) {
     case "bake": {
       a.easeOut = linearOut(ctx);
       b.easeIn = linearIn(ctx);
-      addRun(p, { kind: r.kind, from: a.t, to: b.t, authored: r.authored });
+      addRun(p, { kind: r.kind, from: a.t, to: b.t, authored: r.authored }, ctx);
       note("info", "EASE_BAKED", ctx, `${r.kind} ease baked to LINEAR keys from frame ${a.t} to ${b.t}: no single cubic holds it`, { kind: r.kind, from: a.t, to: b.t });
       return;
     }
@@ -240988,7 +241277,7 @@ function springTrack(track, call, ctx) {
   const out2 = edit(track, ctx, (p) => {
     const fresh = stop2 === at2 ? [{ t: at2, v: to, hold: true }] : [{ t: at2, v: from }, { t: stop2, v: to }];
     replaceRange(p, at2, Math.max(stop2, at2 + (dur ?? 0)), fresh, ctx);
-    addRun(p, run2);
+    addRun(p, run2, ctx);
   });
   reportSpring(run2, unverified, ctx);
   if (same3(from, to) && velocity !== 0) note("info", "SPRING_SETTLED", ctx, `spring from equals to at frame ${at2}: one hold key, and the velocity ${velocity} is ignored (7.3)`);
@@ -240999,6 +241288,13 @@ function bakeTrack(track, o, ctx) {
   return edit(track, ctx, (p) => {
     p.every = o.every ?? 1;
     p.smooth = o.smooth ?? false;
+    for (const run2 of p.runs) {
+      delete run2.every;
+      delete run2.smooth;
+    }
+    for (const run2 of p.pending) addRun(p, run2);
+    p.pending = [];
+    delete p.unbaked;
     const covered = (a, b) => p.runs.some((run2) => run2.from <= a && run2.to >= b);
     let start;
     p.keys.forEach((a, j) => {
@@ -241013,34 +241309,35 @@ function bakeTrack(track, o, ctx) {
     if (p.runs.length) note("info", "EASE_BAKED", ctx, `baked to ${p.smooth ? "auto-bezier" : "LINEAR"} keys every ${p.every === 1 ? "frame" : "second frame"}`, { every: p.every, smooth: p.smooth });
   });
 }
-function resampleTrack(track, o, ctx) {
-  const p = decode2(track, ctx);
-  if (p.runs.length === 0) return null;
-  p.every = o.every ?? p.every;
-  p.smooth = o.smooth ?? p.smooth;
-  return written(p, ctx);
-}
 function unbakeTrack(track, ctx) {
   if (!restorable(track)) return null;
   const p = decode2(track, ctx);
-  const out2 = reformed({ ...p, runs: [] }, track, ctx);
-  out2.unbaked = structuredClone(track.baked);
-  return out2;
+  if (p.unbaked === void 0) {
+    const out2 = reformed({ ...p, runs: [] }, track, ctx);
+    out2.unbaked = structuredClone(track.baked);
+    return out2;
+  }
+  const runs = [...p.pending, ...p.runs].sort((x, y) => x.from - y.from);
+  return reformed({ ...p, runs: [], pending: runs, unbaked: { ...p.unbaked, source: { keys: [], runs: [] } } }, track, ctx);
 }
 function rebakeTrack(track, ctx) {
-  if (track.baked) return null;
-  const p = decode2(track, ctx);
   const was = track.unbaked;
+  if (track.baked && !was) return null;
+  const p = decode2(track, ctx);
   const au = track.authored;
   if (was) {
-    p.every = was.everyFrame;
-    p.smooth = was.smooth;
-    if (was.source) p.runs = structuredClone(was.source.runs);
-    else if (hasSampler(au)) {
-      const run2 = { kind: was.kind, from: was.from, to: was.to, authored: au };
-      if (was.settled) run2.settled = was.settled;
-      p.runs = [run2];
+    if (track.baked) {
+      for (const run2 of p.pending) {
+        if (was.everyFrame !== p.every) run2.every = was.everyFrame;
+        if (was.smooth !== p.smooth) run2.smooth = was.smooth;
+      }
+    } else {
+      p.every = was.everyFrame;
+      p.smooth = was.smooth;
     }
+    p.runs = [...p.runs, ...p.pending].sort((x, y) => x.from - y.from);
+    p.pending = [];
+    delete p.unbaked;
   } else if (au?.kind === "spring") {
     p.runs = [{ kind: "spring", from: au.at, to: au.settleFrame, settled: au.clipped ? "clipped" : "threshold", authored: au }];
   } else if (hasSampler(au) && au.kind === "penner") {
@@ -241256,12 +241553,13 @@ function resize(comp, frames2) {
 }
 function lengthenNested(doc, comp, old, seen, grown) {
   for (const layer2 of comp.layers) {
-    if (layer2.kind !== "precomp" || layer2.timeRemap !== void 0 || (layer2.stretch ?? 100) !== 100 || layer2.outPoint !== comp.durationFrames) continue;
+    const stretch = (layer2.kind === "precomp" ? layer2.stretch ?? 100 : 100) / 100;
+    if (layer2.kind !== "precomp" || layer2.timeRemap !== void 0 || stretch <= 0 || layer2.outPoint !== comp.durationFrames) continue;
     const nested = doc.comps.find((c) => c.id === layer2.comp);
     if (nested === void 0 || seen.has(nested)) continue;
-    const rate = nested.fps / comp.fps;
+    const rate = nested.fps / comp.fps / stretch;
     const ended = Math.round((old - layer2.startTime) * rate);
-    const needs = Math.round((comp.durationFrames - layer2.startTime) * rate);
+    const needs = Math.ceil((comp.durationFrames - layer2.startTime) * rate - 1e-9);
     if (nested.durationFrames !== ended || needs <= ended) continue;
     seen.add(nested);
     resize(nested, needs);
@@ -241269,15 +241567,29 @@ function lengthenNested(doc, comp, old, seen, grown) {
     lengthenNested(doc, nested, ended, seen, grown);
   }
 }
+function warnCutSprings(state, comp, end) {
+  for (const layer2 of comp.layers) {
+    walkTracks(layer2, (track, pointer) => {
+      const { baked } = track;
+      const runs = baked === void 0 ? [] : baked.source?.runs ?? [baked];
+      for (const run2 of runs) {
+        if (run2.kind !== "spring" || run2.settled !== "compEnd" || run2.to !== end) continue;
+        state.report.push(motionItem("warn", "SPRING_CLIPPED", `"${layer2.name}" ${pointer}: the spring from frame ${run2.from} was stopped at frame ${end} by the comp end, and comp ${comp.name} now runs on to frame ${comp.durationFrames}, so it still snaps to its target at frame ${end}. Write comp.duration above the spring`, `${layer2.id}${pointer}`, { from: run2.from, to: run2.to, end: comp.durationFrames }));
+      }
+    });
+  }
+}
 function setDuration(state, frames2) {
   const comp = state.comp;
   if (frames2 <= 0) throw new MotionError("MOTION_SCRIPT_INVALID", `comp.duration: a comp lasts at least one frame, got ${frames2}`);
   const old = comp.durationFrames;
   if (frames2 === old) return;
+  const ends = new Map(state.doc.comps.map((c) => [c, c.durationFrames]));
   const cut = resize(comp, frames2);
   if (frames2 > old) {
     const grown = [];
     lengthenNested(state.doc, comp, old, /* @__PURE__ */ new Set([comp]), grown);
+    for (const c of [comp, ...grown]) warnCutSprings(state, c, ends.get(c));
     if (grown.length > 0) {
       const shown = grown.slice(0, 8).map((c) => `${c.name} (${c.durationFrames})`).join(", ");
       state.report.push(motionItem("info", "COMP_NESTED_LENGTHENED", `comp ${comp.name} went from ${old} to ${frames2} frames, and ${grown.length} comp(s) it nests went with it: ${shown}${grown.length > 8 ? `, and ${grown.length - 8} more` : ""}`, comp.id, { comps: grown.map((c) => c.id) }));
@@ -241362,6 +241674,7 @@ function add(state, layer2, o, what) {
     layer2.parent = parent.layer.id;
   }
   comp.layers.splice(index, 0, layer2);
+  state.added?.set(layer2.id, structuredClone(layer2));
   return layerHandle(state, { comp, layer: layer2 });
 }
 function solidsFolder(state) {
@@ -241509,9 +241822,14 @@ function transformTracks(layer2) {
 function transformKeyedOrAnimated(layer2) {
   return transformTracks(layer2).some(isAnimated2);
 }
-function lastTransformKey(layer2) {
-  const lasts = transformTracks(layer2).map((t) => isAnimated2(t) && "keys" in t ? t.keys[t.keys.length - 1]?.t ?? -1 : -1);
-  return Math.max(...lasts);
+function transformAnchors(layer2) {
+  const frames2 = [];
+  for (const t of transformTracks(layer2)) {
+    if (!isAnimated2(t) || !("keys" in t)) continue;
+    const runs = t.baked === void 0 ? [] : t.baked.source?.runs ?? [t.baked];
+    for (const k of t.keys) if (!runs.some((run2) => k.t > run2.from && k.t < run2.to)) frames2.push(k.t);
+  }
+  return frames2;
 }
 function ancestors2(comp, layer2) {
   const out2 = [];
@@ -241574,6 +241892,83 @@ function rebaseOffset(comp, layer2, oldChain, newChain, oldToNew, frame) {
   const lands = apply2(chainAt(comp, newChain, frame), apply2(oldToNew, point));
   return Math.round(Math.hypot(lands[0] - held[0], lands[1] - held[1]) * 10) / 10;
 }
+function designChain(state, comp, top) {
+  let m = identity();
+  const scene = state.scene?.comps.find((c) => c.id === comp.id);
+  const seen = /* @__PURE__ */ new Set();
+  for (let id = top?.id; id !== void 0; ) {
+    const held = scene?.layers.find((l) => l.id === id) ?? state.added?.get(id);
+    if (held === void 0 || seen.has(id) || transformKeyedOrAnimated(held)) return null;
+    seen.add(id);
+    m = multiply(layerMatrix2(held, 0, comp.fps), m);
+    id = held.parent;
+  }
+  return m;
+}
+var nearly = (a, b) => a.every((row, r) => row.every((v, c) => Math.abs(v - b[r]?.[c]) <= (c === 2 ? 1e-3 : 1e-6)));
+function landingOf(state, comp, oldTop, newTop, moving) {
+  const clamp2 = (f) => Math.max(0, Math.min(f, comp.durationFrames));
+  const frames2 = [.../* @__PURE__ */ new Set([0, ...moving.flatMap(transformAnchors).map(clamp2)])].sort((a, b) => a - b);
+  const oldDesign = designChain(state, comp, oldTop);
+  const newDesign = designChain(state, comp, newTop);
+  const places = frames2.map((f) => [chainAt(comp, oldTop, f), chainAt(comp, newTop, f)]);
+  const same4 = (i2, j) => nearly(places[i2][0], places[j][0]) && nearly(places[i2][1], places[j][1]);
+  const atDesign = (i2) => {
+    const [a, b] = places[i2];
+    return (oldDesign !== null || newDesign !== null) && (oldDesign === null || nearly(a, oldDesign)) && (newDesign === null || nearly(b, newDesign));
+  };
+  const stopOf = (i2) => {
+    let j = i2;
+    while (j > 0 && same4(j - 1, j)) j--;
+    return j;
+  };
+  const last = frames2.length - 1;
+  const end = stopOf(last);
+  if (atDesign(last)) return { frame: frames2[end], design: true, stops: [] };
+  let found = last;
+  while (found >= 0 && !atDesign(found)) found--;
+  if (found >= 0) {
+    const start = stopOf(found);
+    if (start > 0) return { frame: frames2[start], design: true, stops: [] };
+    return { frame: frames2[end], design: false, departed: 0, stops: [] };
+  }
+  let moved2 = 0;
+  while (moved2 < last && same4(moved2, moved2 + 1)) moved2++;
+  const held = [];
+  for (let i2 = moved2 + 1; i2 < end; i2++) if (same4(i2, i2 + 1) && stopOf(i2) === i2) held.push(frames2[i2]);
+  return held.length > 0 ? { frame: null, design: false, stops: [...held, frames2[end]] } : { frame: frames2[end], design: false, stops: [] };
+}
+function insideComp(state, comp, layer2, frame) {
+  try {
+    const b = bounds(state.doc, comp.id, layer2.id, { space: "comp", at: frame });
+    if (!(b.width > 0 || b.height > 0)) return true;
+    return b.x < comp.width && b.y < comp.height && b.x + b.width > 0 && b.y + b.height > 0;
+  } catch {
+    return true;
+  }
+}
+function sameShape(comp, oldTop, newTop, a, b) {
+  try {
+    const at2 = (f) => multiply(invert2(chainAt(comp, newTop, f)), chainAt(comp, oldTop, f));
+    const [p, q] = [at2(a), at2(b)];
+    const linear = (m) => [m[0][0], m[0][1], m[1][0], m[1][1]];
+    const det = (m) => m[0][0] * m[1][1] - m[0][1] * m[1][0];
+    return Math.abs(det(p)) > 1e-9 && linear(p).every((v, i2) => Math.abs(v - linear(q)[i2]) <= 1e-6);
+  } catch {
+    return false;
+  }
+}
+var roundTo = (v, d) => Math.round(v * d) / d;
+function carried(oldToNew, atZero) {
+  if (isTranslation2(oldToNew) || atZero === null) return "";
+  const was = decompose(atZero);
+  const now = decompose(oldToNew);
+  const scaled = now.scale.some((v, i2) => Math.abs(v - was.scale[i2]) > 1e-3);
+  const turned = Math.abs(now.rotation - was.rotation) > 1e-3;
+  if (!scaled && !turned) return "";
+  const what = [scaled ? `a scale of ${now.scale.map((v) => roundTo(v, 100)).join(", ")} percent` : "", turned ? `a turn of ${roundTo(now.rotation, 100)} degrees` : ""].filter((w2) => w2 !== "").join(" and ");
+  return ` It keeps ${what} on every frame, where the chains at frame 0 read ${was.scale.map((v) => roundTo(v, 100)).join(", ")} percent and ${roundTo(was.rotation, 100)} degrees: pass { at } to rebase on another frame.`;
+}
 function reparent(state, layer2, parent, at2) {
   const comp = compOf(state, layer2);
   if (parent !== null && !comp.layers.includes(parent)) throw invalid(`"${layer2.name}": a parent lives in the same comp; "${parent.name}" does not`);
@@ -241583,22 +241978,40 @@ function reparent(state, layer2, parent, at2) {
   const chains = [...oldParent === null ? [] : [oldParent, ...ancestors2(comp, oldParent)], ...parent === null ? [] : [parent, ...ancestors2(comp, parent)]];
   const animated3 = chains.filter(transformKeyedOrAnimated);
   const clamp2 = (f) => Math.max(0, Math.min(f, comp.durationFrames));
-  const landingOf = (moving) => clamp2(Math.max(0, ...moving.map(lastTransformKey)));
-  const landing = landingOf(animated3);
-  const frame = at2 === void 0 ? landing : clamp2(at2);
+  const landing = landingOf(state, comp, oldParent, parent, animated3);
+  if (at2 === void 0 && landing.departed !== void 0 && (!insideComp(state, comp, layer2, landing.frame) || !sameShape(comp, oldParent, parent, landing.frame, landing.departed))) {
+    landing.frame = landing.departed;
+    landing.design = true;
+  }
+  if (at2 === void 0 && landing.frame === null) {
+    throw invalid(`"${layer2.name}": the parent chains stop on frames ${landing.stops.join(" and ")} and none of those is where the scene holds them, so no frame is clearly the landing: pass parentTo(handle, { at })`);
+  }
+  if (at2 === void 0 && !landing.design && !insideComp(state, comp, layer2, landing.frame) && insideComp(state, comp, layer2, 0)) {
+    throw invalid(`"${layer2.name}": re-based at frame ${landing.frame}, where the parent chains end, it would sit outside the comp on every frame, and at frame 0 it is inside: pass parentTo(handle, { at: 0 }) to rebase where it starts, or name the frame`);
+  }
+  const frame = at2 === void 0 ? landing.frame : clamp2(at2);
   let oldToNew;
   try {
     oldToNew = multiply(invert2(chainAt(comp, parent, frame)), chainAt(comp, oldParent, frame));
   } catch {
     throw invalid(`"${layer2.name}": "${parent?.name}" has zero scale at frame ${frame}, so nothing can be re-based onto it`);
   }
+  if (Math.abs(oldToNew[0][0] * oldToNew[1][1] - oldToNew[0][1] * oldToNew[1][0]) < 1e-9) {
+    throw invalid(`"${layer2.name}": at frame ${frame} the old parent chain has zero scale, so a rebase there would keep it at no size on every frame: pass parentTo(handle, { at }) with a frame where it has a size`);
+  }
   if (animated3.length > 0) {
-    const last = animated3.reduce((a, b) => lastTransformKey(b) > lastTransformKey(a) ? b : a);
+    const last = animated3.reduce((a, b) => Math.max(...transformAnchors(b)) > Math.max(...transformAnchors(a)) ? b : a);
     const offset2 = rebaseOffset(comp, layer2, oldParent, parent, oldToNew, 0);
-    const note2 = frame === landing ? "" : ` At frame ${landing}, where the chains land, it sits ${rebaseOffset(comp, layer2, oldParent, parent, oldToNew, landing)} px from the old chain.`;
-    const message = `"${layer2.name}": re-based at frame ${frame} while "${last.name}" in the parent chains is animated, so at frame 0 it sits ${offset2} px from where the old chain held it, and it follows only its new parent.${note2}`;
-    state.report.push(motionItem("warn", "PARENT_REBASE_ANIMATED", message, layer2.id, { at: frame, landing, offset: offset2 }));
-    freeFromFigmaBox(layer2);
+    const note2 = landing.frame === null || frame === landing.frame ? "" : ` At frame ${landing.frame}, where the chains land, it sits ${rebaseOffset(comp, layer2, oldParent, parent, oldToNew, landing.frame)} px from the old chain.`;
+    let atZero = null;
+    try {
+      atZero = multiply(invert2(chainAt(comp, parent, 0)), chainAt(comp, oldParent, 0));
+    } catch {
+      atZero = null;
+    }
+    const message = `"${layer2.name}": re-based at frame ${frame} while "${last.name}" in the parent chains is animated, so at frame 0 it sits ${offset2} px from where the old chain held it, and it follows only its new parent.${note2}${carried(oldToNew, atZero)}`;
+    state.report.push(motionItem("warn", "PARENT_REBASE_ANIMATED", message, layer2.id, { at: frame, landing: landing.frame, offset: offset2 }));
+    if (at2 !== void 0 || !landing.design) freeFromFigmaBox(layer2);
   }
   const mattes = helpersOf(comp, layer2.id).filter((h) => isMatteRole(h) && h.parent === layer2.parent);
   reparentOne(comp, layer2, oldToNew, parent, frame);
@@ -241608,7 +242021,8 @@ function reparent(state, layer2, parent, at2) {
   state.afterScript?.push(() => {
     if (chainKeys(chains) === before) return;
     const moved2 = chains.filter(transformKeyedOrAnimated);
-    const f = landingOf(moved2);
+    const now = landingOf(state, comp, oldParent, parent, moved2);
+    const f = now.frame ?? clamp2(Math.max(0, ...moved2.flatMap(transformAnchors)));
     const point = apply2(layerMatrix2(layer2, f, comp.fps), sampleTrack(layer2.transform.anchor, f, comp.fps));
     const lands = apply2(chainAt(comp, parent, f), point);
     const held = apply2(chainAt(comp, oldParent, f), apply2(invert2(oldToNew), point));
@@ -241837,7 +242251,7 @@ function isObject(v) {
 }
 function createBoundary(intrinsics) {
   const surfaceOf = /* @__PURE__ */ new WeakMap();
-  const hostOf = /* @__PURE__ */ new WeakMap();
+  const hostOf2 = /* @__PURE__ */ new WeakMap();
   const scriptFnOf = /* @__PURE__ */ new WeakMap();
   const origins = /* @__PURE__ */ new WeakMap();
   const seal = (s) => {
@@ -241870,7 +242284,7 @@ function createBoundary(intrinsics) {
     if (script !== void 0) return script;
     const known = surfaceOf.get(v);
     if (known !== void 0) return known;
-    if (hostOf.has(v)) return v;
+    if (hostOf2.has(v)) return v;
     if (typeof v === "function") {
       const fn2 = v;
       const surface2 = (...args) => {
@@ -241883,7 +242297,7 @@ function createBoundary(intrinsics) {
       const members = Object.keys(fn2);
       const shown = members.length > 0 ? strict(surface2, v) : surface2;
       surfaceOf.set(v, shown);
-      hostOf.set(shown, v);
+      hostOf2.set(shown, v);
       for (const k of members) surface2[k] = toScript(fn2[k]);
       seal(surface2);
       return shown;
@@ -241896,22 +242310,22 @@ function createBoundary(intrinsics) {
     const target2 = /* @__PURE__ */ Object.create(null);
     const surface = strict(target2, v);
     surfaceOf.set(v, surface);
-    hostOf.set(surface, v);
+    hostOf2.set(surface, v);
     for (const k of Object.keys(v)) target2[k] = toScript(v[k]);
     Object.freeze(target2);
     return surface;
   };
   const hostFunction = (fn2) => {
-    const known = hostOf.get(fn2);
+    const known = hostOf2.get(fn2);
     if (known !== void 0) return known;
     const wrapped = (...args) => fromScript(fn2(...args.map((a) => toScript(a))));
-    hostOf.set(fn2, wrapped);
+    hostOf2.set(fn2, wrapped);
     scriptFnOf.set(wrapped, fn2);
     return wrapped;
   };
   const fromScript = (v, depth = 0) => {
     if (!isObject(v)) return v;
-    const host = hostOf.get(v);
+    const host = hostOf2.get(v);
     if (host !== void 0) return host;
     if (typeof v === "function") return hostFunction(v);
     if (depth > MAX_DEPTH) throw new MotionError("MOTION_SCRIPT_INVALID", `a value nests deeper than ${MAX_DEPTH} levels (or refers to itself)`);
@@ -241970,8 +242384,70 @@ function listHandles(layer2) {
 }
 
 // src/motion/handles/property.ts
+init_matchnames2();
+init_typed_map();
 init_kinds();
 init_model();
+
+// src/motion/compile.ts
+init_matchnames2();
+init_typed_map();
+init_calibration2();
+init_shared();
+init_compile();
+init_kinds();
+function compileKeys(doc) {
+  return compileAe(doc, { kindOf: (pointer, layer2) => trackInfoOf(pointer, layer2) });
+}
+function rangeOf(pointer, layer2) {
+  try {
+    const mp = toMatchPath(qualifyPointer(layer2, pointer));
+    const row = lookup(mp[mp.length - 1].replace(/:\d+$/, ""));
+    if (!row?.range) return null;
+    const cal = row.calibration;
+    const scale = cal && cal.appliedBy === "emitter" && !cal.key.startsWith("commands.") ? get(cal.key, "26.5", "mac").value : 1;
+    return [(row.range[0] ?? -Infinity) / scale, (row.range[1] ?? Infinity) / scale];
+  } catch {
+    return null;
+  }
+}
+function trackContext(comp, layer2, pointer, track, report3) {
+  const range = rangeOf(pointer, layer2);
+  return {
+    ...range === null ? {} : { range },
+    fps: comp.fps > 0 ? comp.fps : 30,
+    compEnd: comp.durationFrames,
+    layerId: layer2.id,
+    pointer,
+    info: trackInfoOf(pointer, layer2) ?? trackKind(pointer, track.keys[0]?.v),
+    separable: pointer === "/transform/position",
+    report: report3
+  };
+}
+function replaceTrack(track, next) {
+  const t = track;
+  for (const field of ["keys", "authored", "baked", "unbaked", "expression", "owner"]) delete t[field];
+  Object.assign(t, next);
+}
+function bakeOvershoot(doc, o) {
+  const out2 = structuredClone(doc);
+  const report3 = o.report ?? out2.report;
+  for (const comp of out2.comps) {
+    for (const layer2 of comp.layers) {
+      walkTracks(layer2, (track, pointer) => {
+        if (track.keys.length < 2) return;
+        const ctx = trackContext(comp, layer2, pointer, track, report3);
+        if (ctx.info.kind !== "spatial" && ctx.info.kind !== "shape" && ctx.info.kind !== "color") return;
+        const curved = track.keys.some((k) => k.to !== void 0 || k.ti !== void 0);
+        if (ctx.separable && !o.noSeparate && !curved && !track.keys.some((k) => k.ae !== void 0)) return;
+        const bakes = ctx.separable && (o.noSeparate || curved) ? (a, b) => sideSeparates(a.easeOut) || sideSeparates(b.easeIn) : segmentOvershoots;
+        const next = bakeSegments(track, bakes, ctx);
+        if (next) replaceTrack(track, next);
+      });
+    }
+  }
+  return out2;
+}
 
 // src/motion/loader.ts
 var import_node_fs28 = require("node:fs");
@@ -242252,13 +242728,15 @@ function keyContext(state, t, track) {
   const info = t.info ?? trackInfoOf(t.pointer, t.layer) ?? trackKind(t.pointer, sampleOf2(track));
   const ctx = { fps: t.comp.fps, compEnd: t.comp.durationFrames, layerId: t.layer.id, pointer: t.pointer, info, separable: t.separable === true, report: state.report };
   if (t.flip !== void 0) ctx.flip = t.flip();
+  const range = t.info === void 0 ? rangeOf(t.pointer, t.layer) : null;
+  if (range !== null) ctx.range = range;
   return ctx;
 }
 function surfaceGuide(state, comp, layer2) {
   for (let row = layer2; row !== void 0 && isGuide(row); row = comp.layers.find((l) => l.id === row?.parent)) {
     if (row.ae.shy !== true) continue;
     row.ae.shy = false;
-    state.report.push(motionItem("info", "GUIDE_SHOWN", `"${row.figmaName ?? row.name}": a guide holds keys now, so its row is no longer shy; the timeline shows it, and it still draws nothing`, row.id));
+    state.shownGuides?.add(row.id);
   }
 }
 function humanGuard(t, track, force) {
@@ -242283,11 +242761,13 @@ function checkBake(o, label2) {
 }
 function propertyHandle(state, get3, o = {}) {
   const frame = (t, x) => toFrames(x, t.comp.fps, (code2, message) => state.report.push(motionItem("info", code2, `${t.label}: ${message}`, `${t.layer.id}${t.pointer}`)));
-  const begin = (force) => {
+  const begin = (force, o2) => {
     const t = get3();
     const track = t.read();
     humanGuard(t, track, force);
-    return { t, track, ctx: keyContext(state, t, track) };
+    const ctx = keyContext(state, t, track);
+    if (o2?.every !== void 0 || o2?.smooth !== void 0) ctx.spacing = { ...o2.every === void 0 ? {} : { every: o2.every }, ...o2.smooth === void 0 ? {} : { smooth: o2.smooth } };
+    return { t, track, ctx };
   };
   const commit = (t, track) => {
     t.touched?.();
@@ -242295,13 +242775,8 @@ function propertyHandle(state, get3, o = {}) {
     surfaceGuide(state, t.comp, t.layer);
     noteLine(state, t);
   };
-  const spaced = (t, o2) => {
-    if (o2?.every === void 0 && o2?.smooth === void 0) return;
-    const track = t.read();
-    const ctx = keyContext(state, t, track);
-    const next = resampleTrack(track, { ...o2.every === void 0 ? {} : { every: o2.every }, ...o2.smooth === void 0 ? {} : { smooth: o2.smooth } }, ctx);
-    if (next === null) reportOnce(state, "warn", "MOTION_EASE_IGNORED", `${t.layer.id}${t.pointer}`, `${t.label}: every and smooth shape a bake, and this verb baked nothing`);
-    else t.write(next);
+  const spaced = (t, ctx) => {
+    if (ctx.spacing !== void 0 && ctx.spacing.used !== true) reportOnce(state, "warn", "MOTION_EASE_IGNORED", `${t.layer.id}${t.pointer}`, `${t.label}: every and smooth shape a bake, and this verb baked nothing`);
   };
   const springFrom = (t, track, ctx, from, to, at2, dur, e) => {
     const r = springTrack(track, { from, to, at: at2, dur, clip: dur !== void 0, mass: e.mass, stiffness: e.stiffness, damping: e.damping, velocity: e.velocity, unverified: e.unverified }, ctx);
@@ -242323,7 +242798,7 @@ function propertyHandle(state, get3, o = {}) {
   };
   const handle2 = {
     keys(ks, opts) {
-      const { t, track, ctx } = begin(opts?.force);
+      const { t, track, ctx } = begin(opts?.force, opts);
       checkOptions(opts, KEY_OPTIONS, `${t.label} keys()`);
       checkBake(opts, `${t.label} keys()`);
       if (!Array.isArray(ks) || ks.length === 0) throw invalid(`${t.label}: keys() takes a list of [frame, value, ease?], got ${show(ks)}`);
@@ -242337,9 +242812,10 @@ function propertyHandle(state, get3, o = {}) {
         return { t: frame(t, entry[0]), v: t.coerce(entry[1]), ease: ease2 };
       });
       const next = keysFromList(requests, fallback2, ctx);
-      const { expression } = track;
+      const { expression, unbaked } = track;
+      if (unbaked !== void 0) state.report.push(motionItem("warn", "UNBAKE_NO_PROVENANCE", `${t.label}: keys() replaced the unbaked ${unbaked.kind} on frames ${unbaked.from} to ${unbaked.to}, so nothing can bake it back`, `${t.layer.id}${t.pointer}`, { from: unbaked.from, to: unbaked.to }));
       commit(t, expression === void 0 ? next : { ...next, expression });
-      spaced(t, opts);
+      spaced(t, ctx);
     },
     from(v, opts) {
       checkOptions(opts, ["relative"], "from()");
@@ -242347,7 +242823,7 @@ function propertyHandle(state, get3, o = {}) {
         const target2 = b === void 0 ? void 0 : { v: a };
         const options = b === void 0 ? a : b;
         if (options === null || typeof options !== "object") throw invalid(`from().to() takes { at, dur?, ease? }, got ${show(options)}`);
-        const { t, track, ctx } = begin(options.force);
+        const { t, track, ctx } = begin(options.force, options);
         if ("space" in options) throw invalid(`${t.label}: from().to() takes no space: both values are in the layer's parent space. Convert with .to(v, { at, dur, space: 'comp' }), which starts from where the layer is`);
         checkOptions(options, SEGMENT_OPTIONS, `${t.label} from().to()`);
         checkBake(options, `${t.label} from().to()`);
@@ -242359,13 +242835,13 @@ function propertyHandle(state, get3, o = {}) {
         const end = target2 === void 0 ? rest : t.coerce(target2.v);
         if (isSpring(options.ease)) springFrom(t, track, ctx, start, end, at2, dur, options.ease);
         else commit(t, insertSegment(track, start, end, at2, needDur(t, dur, "from().to()"), options.ease, ctx));
-        spaced(t, options);
+        spaced(t, ctx);
       };
       return { to };
     },
     to(v, opts) {
       if (opts === void 0 || opts === null || typeof opts !== "object") throw invalid(`to() takes (value, { at, dur?, ease? }), got ${show(opts)}`);
-      const { t, track, ctx } = begin(opts.force);
+      const { t, track, ctx } = begin(opts.force, opts);
       checkOptions(opts, [...SEGMENT_OPTIONS, "space"], `${t.label} to()`);
       checkBake(opts, `${t.label} to()`);
       if (t.family === "doc") throw holdOnly(t, "to()");
@@ -242381,7 +242857,7 @@ function propertyHandle(state, get3, o = {}) {
       if (isSpring(opts.ease)) springFrom(t, track, ctx, valueAt(track, at2, ctx), target2, at2, dur, opts.ease);
       else if (dur !== void 0) commit(t, insertSegment(track, valueAt(track, at2, ctx), target2, at2, needDur(t, dur, "to()"), opts.ease, ctx));
       else commit(t, insertKey(track, at2, target2, opts.ease, ctx));
-      spaced(t, opts);
+      spaced(t, ctx);
     },
     hold(f, v, opts) {
       const { t, track, ctx } = begin(opts?.force);
@@ -242390,7 +242866,7 @@ function propertyHandle(state, get3, o = {}) {
     },
     spring(call) {
       if (call === void 0 || call === null || typeof call !== "object") throw invalid(`spring() takes { to, at, stiffness, damping, ... }, got ${show(call)}`);
-      const { t, track, ctx } = begin(call.force);
+      const { t, track, ctx } = begin(call.force, call);
       checkOptions(call, SPRING_OPTIONS, `${t.label} spring()`);
       checkBake(call, `${t.label} spring()`);
       if (t.family === "doc") throw holdOnly(t, "spring()");
@@ -242413,7 +242889,7 @@ function propertyHandle(state, get3, o = {}) {
         velocity: call.velocity === void 0 ? 0 : num4(call.velocity, `${t.label} spring velocity`)
       }, ctx);
       commit(t, r.track);
-      spaced(t, call);
+      spaced(t, ctx);
       return r.settle;
     },
     bake(opts) {
@@ -242429,6 +242905,37 @@ function propertyHandle(state, get3, o = {}) {
     abs() {
       return o.abs === void 0 ? handle2 : o.abs();
     }
+  };
+  labelApi(handle2, { name: "this property handle", code: "MOTION_SCRIPT_INVALID" });
+  return handle2;
+}
+function rangeOf2(t) {
+  try {
+    const path44 = toMatchPath(qualifyPointer(t.layer, t.pointer));
+    return lookup(path44[path44.length - 1].replace(/:\d+$/, ""))?.range ?? null;
+  } catch {
+    return null;
+  }
+}
+function settableHandle(state, get3) {
+  const handle2 = {
+    ...propertyHandle(state, get3),
+    set(v) {
+      const t = get3();
+      const track = t.read();
+      if ("keys" in track && track.keys.length > 0) {
+        throw invalid(`${t.label}: set() writes one static value and this track holds ${track.keys.length} key(s); keys() replaces them`);
+      }
+      const value = t.coerce(v);
+      const range = rangeOf2(t);
+      const [lo, hi] = range ?? [null, null];
+      for (const x of Array.isArray(value) ? value : [value]) {
+        if (lo !== null && x < lo || hi !== null && x > hi) throw invalid(`${t.label}: set(${show(v)}) is outside After Effects' range [${lo ?? "-inf"}, ${hi ?? "inf"}]`);
+      }
+      t.touched?.();
+      t.write("keys" in track ? { k: value } : { ...track, k: value });
+    },
+    abs: () => handle2
   };
   labelApi(handle2, { name: "this property handle", code: "MOTION_SCRIPT_INVALID" });
   return handle2;
@@ -242505,10 +243012,18 @@ var EFFECT_FIELDS = {
 };
 var STYLE_FIELDS = ["color", "opacity", "angle", "distance", "size", "spread", "choke", "blend"];
 var TEXT_DEFAULTS = { opacity: 100, position: [0, 0], scale: [100, 100], rotation: 0, tracking: 0 };
+var FLIPS = /* @__PURE__ */ new WeakMap();
 function flipSigns(layer2) {
   const track = layer2.transform.scale;
-  const v = "k" in track ? track.k : track.keys[0]?.v ?? [100, 100];
-  return [v[0] < 0 ? -1 : 1, v[1] < 0 ? -1 : 1];
+  const values = "k" in track ? [track.k] : track.keys.map((k) => k.v);
+  const known = FLIPS.get(layer2) ?? [1, 1];
+  const signOf = (axis) => {
+    const v = values.find((x) => x[axis] !== 0)?.[axis];
+    return v === void 0 ? known[axis] : v < 0 ? -1 : 1;
+  };
+  const signs = [signOf(0), signOf(1)];
+  FLIPS.set(layer2, signs);
+  return signs;
 }
 function rootItems(layer2) {
   const only = layer2.contents.length === 1 ? layer2.contents[0] : void 0;
@@ -242532,17 +243047,23 @@ function trimItemOf(state, layer2) {
   }
   return { item: items[at2], pointer: `${prefix}/${at2}`, depth: 0, handles: [] };
 }
+var fullRange2 = () => ({ start: { k: 0 }, end: { k: 100 }, offset: { k: 0 }, units: 1, basedOn: 1, shape: 1, mode: 1 });
 function animatorOf(layer2) {
   let index = layer2.animators.findIndex((a) => a.name === "aeb");
   if (index < 0) {
     index = layer2.animators.length;
-    layer2.animators.push({
-      name: "aeb",
-      selectors: [{ start: { k: 0 }, end: { k: 100 }, offset: { k: 0 }, units: 1, basedOn: 1, shape: 1, mode: 1 }],
-      props: {}
-    });
+    layer2.animators.push({ name: "aeb", selectors: [fullRange2()], props: {} });
   }
   return { index, animator: layer2.animators[index] };
+}
+var BASED_ON = { characters: 1, charactersExcludingSpaces: 2, words: 3, lines: 4 };
+function animatorIsInert(animator) {
+  return Object.entries(animator.props).every(([prop2, track]) => {
+    if (track === void 0) return true;
+    if ("keys" in track) return false;
+    const rest = TEXT_DEFAULTS[prop2];
+    return rest !== void 0 && JSON.stringify(track.k) === JSON.stringify(rest);
+  });
 }
 function staticStrokeClip(comp, layer2) {
   const primary = layer2.helperOf !== void 0 ? comp.layers.find((l) => l.id === layer2.helperOf) ?? layer2 : layer2;
@@ -242573,6 +243094,35 @@ function mapPath(p, m) {
 function pathSpace(ref3, frame) {
   const chain2 = parentMatrix(ref3.comp, ref3.layer);
   return multiply(multiply(chain2, layerMatrix2(ref3.layer, frame, ref3.comp.fps)), groupChain(ref3.layer, ref3.pointer, frame, ref3.comp.fps));
+}
+function hostOf(doc, comp, seconds2) {
+  const hosts = doc.comps.flatMap((c) => c.layers.filter((l) => l.kind === "precomp" && l.comp === comp.id).map((layer2) => ({ comp: c, layer: layer2 })));
+  const only = hosts[0];
+  if (only === void 0) return null;
+  if (hosts.length > 1) return "several";
+  return { comp: only.comp, matrix: multiply(parentMatrix(only.comp, only.layer), layerMatrix2(only.layer, seconds2 * only.comp.fps, only.comp.fps)) };
+}
+function acrossComps(doc, from, to, seconds2, label2) {
+  if (from === to) return identity();
+  const refuse = (why) => invalid(`${label2} morphTo: ${why}, so the target has no place in comp ${from.name}. Pass a value from path('M...') as the target`);
+  const upFrom = /* @__PURE__ */ new Map([[from, identity()]]);
+  for (let c = from, m = identity(); ; ) {
+    const up = hostOf(doc, c, seconds2);
+    if (up === null || up === "several") break;
+    m = multiply(up.matrix, m);
+    if (upFrom.has(up.comp)) break;
+    upFrom.set(up.comp, m);
+    c = up.comp;
+  }
+  for (let c = to, m = identity(); ; ) {
+    const shared = upFrom.get(c);
+    if (shared !== void 0) return multiply(invert2(shared), m);
+    const up = hostOf(doc, c, seconds2);
+    if (up === "several") throw refuse(`comp ${c.name} is nested more than once`);
+    if (up === null) throw refuse(`comp ${to.name} and comp ${from.name} share no comp`);
+    m = multiply(up.matrix, m);
+    c = up.comp;
+  }
 }
 function centreOf(p) {
   const xs = p.v.map((q) => q[0]);
@@ -242897,19 +243447,30 @@ function layerHandle(state, bound) {
       const other = to !== null && typeof to === "object" ? PATHS.get(to) : void 0;
       let targetPath;
       const landing = at2 + dur;
-      const landingOf = (r) => landing * r.comp.fps / ref3.comp.fps;
+      const landingOf2 = (r) => landing * r.comp.fps / ref3.comp.fps;
+      const inPlace = o.inPlace;
+      if (inPlace !== void 0 && typeof inPlace !== "boolean") throw invalid(`${label2}: inPlace is true or false, got ${show(inPlace)}`);
       let raw;
+      const carried2 = () => {
+        const target3 = other;
+        const seconds2 = landing / ref3.comp.fps;
+        const space = multiply(acrossComps(state.doc, ref3.comp, target3.comp, seconds2, label2), morphSpace(target3, label2, landingOf2(target3)));
+        const own2 = morphSpace(ref3, label2, landingOf2(ref3));
+        try {
+          return multiply(invert2(own2), space);
+        } catch {
+          throw invalid(`${label2} morphTo: "${ref3.layer.figmaName ?? ref3.layer.name}" has no size at frame ${landing}, where the morph lands, so the target has no place in it. Pass { inPlace: true } to morph where it stands, or a value from path('M...') as the target`);
+        }
+      };
       if (other !== void 0) {
         const value = other.layer.kind === "shape" ? itemPath(other) : void 0;
         if (value === void 0) throw invalid(`${label2}: the morph target is not a path`);
         raw = value;
-        targetPath = mapPath(value, multiply(invert2(morphSpace(ref3, label2, landingOf(ref3))), morphSpace(other, label2, landingOf(other))));
+        targetPath = inPlace === true ? value : mapPath(value, carried2());
       } else {
         targetPath = bezier(to, `${label2} morphTo target`);
       }
       const source = valueAt(track, at2, ctx);
-      const inPlace = o.inPlace;
-      if (inPlace !== void 0 && typeof inPlace !== "boolean") throw invalid(`${label2}: inPlace is true or false, got ${show(inPlace)}`);
       const [cx, cy] = centreOf(source);
       const [tx, ty] = centreOf(targetPath);
       if (inPlace === true) {
@@ -242920,6 +243481,8 @@ function layerHandle(state, bound) {
         if (away > Math.max(span, 1)) report3("MORPH_TRAVELS", `the target sits ${Math.round(away)} px away, so the shape travels there as it morphs; pass { inPlace: true } to morph where it stands`);
       }
       const { from: a, to: b } = morphPaths(source, targetPath, { correspondence });
+      const stale = "keys" in track ? track.keys.filter((k) => (k.t < at2 || k.t > landing) && k.v.v.length !== a.v.length) : [];
+      if (stale.length > 0) throw invalid(`${label2} morphTo: this morph needs ${a.v.length} vertices, and the key at frame ${stale[0].t} holds ${stale[0].v.v.length}: a track keeps one count, so in a chain of morphs write the one with the most vertices first`);
       const next = insertSegment(track, a, b, at2, dur, o.ease, ctx);
       if ("keys" in next) next.authored = { kind: "morph", from: holder.id, to: other !== void 0 ? other.layer.id : "path", correspondence };
       t.touched?.();
@@ -242932,8 +243495,8 @@ function layerHandle(state, bound) {
         const at22 = `${holder.id}${t.pointer}`;
         const warn = (message) => void state.report.push(motionItem("warn", "MORPH_LANDING_MOVED", `${label2}: ${message}`, at22));
         try {
-          const a2 = apply2(morphSpace(ref3, label2, landingOf(ref3)), landed);
-          const b2 = apply2(morphSpace(other, label2, landingOf(other)), wanted);
+          const a2 = apply2(morphSpace(ref3, label2, landingOf2(ref3)), landed);
+          const b2 = apply2(acrossComps(state.doc, ref3.comp, other.comp, landing / ref3.comp.fps, label2), apply2(morphSpace(other, label2, landingOf2(other)), wanted));
           const off = Math.hypot(a2[0] - b2[0], a2[1] - b2[1]);
           if (off > 0.05) warn(`a layer it reads was keyed after this morphTo, so it lands ${Math.round(off * 10) / 10} px from the target at frame ${landing}; write morphTo below those keys`);
         } catch (e) {
@@ -242984,7 +243547,7 @@ function layerHandle(state, bound) {
     if (layer2.kind !== "text") throw notAnimatable(`${name} is a ${layer2.kind} layer: ${what} works on text layers`);
     return layer2;
   };
-  const animatorHandle = (prop2, family, coerce) => propertyHandle(state, () => {
+  const animatorHandle = (prop2, family, coerce) => settableHandle(state, () => {
     const text = textLayer3(`text.${prop2}`);
     const { index, animator } = animatorOf(text);
     return {
@@ -243000,6 +243563,49 @@ function layerHandle(state, bound) {
       }
     };
   });
+  const selectorOf = (what) => {
+    const text = textLayer3(what);
+    const { index, animator } = animatorOf(text);
+    if (animator.selectors.length === 0) animator.selectors.push(fullRange2());
+    const selector2 = animator.selectors[0];
+    if (selector2.units !== 1) throw notAnimatable(`${name}: text.range works in percent, and this layer's aeb selector is in Index units`);
+    state.afterScript?.push(() => {
+      if (!animatorIsInert(animator)) return;
+      reportOnce(state, "warn", "TEXT_RANGE_INERT", layer2.id, `${name}: text.range selects glyphs, and no text.* value changes them, so nothing moves; a reveal also needs one such as text.opacity.set(0)`);
+    });
+    return { index, animator, selector: selector2 };
+  };
+  const rangeHandle = (field) => settableHandle(state, () => {
+    const { index, selector: selector2 } = selectorOf(`text.range.${field}`);
+    const label2 = `${name} text.range.${field}`;
+    return {
+      comp,
+      layer: layer2,
+      pointer: `/animators/${index}/selectors/0/${field}`,
+      label: label2,
+      family: "number",
+      coerce: coerceNum(label2),
+      read: () => selector2[field],
+      write: (track) => {
+        selector2[field] = track;
+      }
+    };
+  });
+  const textRange = () => {
+    const range = {
+      start: rangeHandle("start"),
+      end: rangeHandle("end"),
+      offset: rangeHandle("offset"),
+      basedOn: (unit) => {
+        const { selector: selector2 } = selectorOf("text.range.basedOn");
+        const value = Object.hasOwn(BASED_ON, unit) ? BASED_ON[unit] : void 0;
+        if (value === void 0) throw invalid(`${name}: text.range.basedOn takes ${Object.keys(BASED_ON).map((k) => `'${k}'`).join(", ")}, got ${show(unit)}`);
+        selector2.basedOn = value;
+      }
+    };
+    labelApi(range, { name: `${name} text.range`, code: "MOTION_SCRIPT_INVALID" });
+    return range;
+  };
   const docHandle = () => propertyHandle(state, () => {
     const text = textLayer3("text.doc");
     const label2 = `${name} text.doc`;
@@ -243100,7 +243706,8 @@ function layerHandle(state, bound) {
       position: animatorHandle("position", "vector", coerceVec(`${name} text.position`)),
       scale: animatorHandle("scale", "vector", coerceVec(`${name} text.scale`)),
       rotation: animatorHandle("rotation", "number", coerceNum(`${name} text.rotation`)),
-      tracking: animatorHandle("tracking", "number", coerceNum(`${name} text.tracking`))
+      tracking: animatorHandle("tracking", "number", coerceNum(`${name} text.tracking`)),
+      range: textRange()
     },
     effect: effectHandles,
     style: styleHandles,
@@ -243198,6 +243805,8 @@ function layerSet(state, bound) {
   };
 }
 function createApi(state) {
+  state.scene ??= structuredClone(state.doc);
+  state.added ??= /* @__PURE__ */ new Map();
   const options = (opts) => {
     checkOptions(opts, ["within"], "sel() and selAll()");
     const out2 = { comp: state.comp };
@@ -243233,6 +243842,7 @@ function createApi(state) {
 
 // src/motion/run.ts
 var import_node_path25 = __toESM(require("node:path"), 1);
+init_model();
 init_compile();
 
 // src/motion/finish.ts
@@ -243240,70 +243850,10 @@ init_ir();
 init_plan();
 
 // src/motion/bake.ts
-init_matchnames2();
-init_typed_map();
-init_calibration2();
 init_compile();
-
-// src/motion/compile.ts
-init_shared();
-init_compile();
-init_kinds();
-function compileKeys(doc) {
-  return compileAe(doc, { kindOf: (pointer, layer2) => trackInfoOf(pointer, layer2) });
-}
-function trackContext(comp, layer2, pointer, track, report3) {
-  return {
-    fps: comp.fps > 0 ? comp.fps : 30,
-    compEnd: comp.durationFrames,
-    layerId: layer2.id,
-    pointer,
-    info: trackInfoOf(pointer, layer2) ?? trackKind(pointer, track.keys[0]?.v),
-    separable: pointer === "/transform/position",
-    report: report3
-  };
-}
-function replaceTrack(track, next) {
-  const t = track;
-  for (const field of ["keys", "authored", "baked", "unbaked", "expression", "owner"]) delete t[field];
-  Object.assign(t, next);
-}
-function bakeOvershoot(doc, o) {
-  const out2 = structuredClone(doc);
-  const report3 = o.report ?? out2.report;
-  for (const comp of out2.comps) {
-    for (const layer2 of comp.layers) {
-      walkTracks(layer2, (track, pointer) => {
-        if (track.keys.length < 2) return;
-        const ctx = trackContext(comp, layer2, pointer, track, report3);
-        if (ctx.info.kind !== "spatial" && ctx.info.kind !== "shape" && ctx.info.kind !== "color") return;
-        const curved = track.keys.some((k) => k.to !== void 0 || k.ti !== void 0);
-        if (ctx.separable && !o.noSeparate && !curved && !track.keys.some((k) => k.ae !== void 0)) return;
-        const bakes = ctx.separable && (o.noSeparate || curved) ? (a, b) => sideSeparates(a.easeOut) || sideSeparates(b.easeIn) : segmentOvershoots;
-        const next = bakeSegments(track, bakes, ctx);
-        if (next) replaceTrack(track, next);
-      });
-    }
-  }
-  return out2;
-}
-
-// src/motion/bake.ts
 function eachTrack(doc, visit) {
   for (const comp of doc.comps) {
     for (const layer2 of comp.layers) walkTracks(layer2, (track, pointer) => visit(track, pointer, layer2, comp));
-  }
-}
-function rangeOf(pointer, layer2) {
-  try {
-    const mp = toMatchPath(qualifyPointer(layer2, pointer));
-    const row = lookup(mp[mp.length - 1].replace(/:\d+$/, ""));
-    if (!row?.range) return null;
-    const cal = row.calibration;
-    const scale = cal && cal.appliedBy === "emitter" && !cal.key.startsWith("commands.") ? get(cal.key, "26.5", "mac").value : 1;
-    return [(row.range[0] ?? -Infinity) / scale, (row.range[1] ?? Infinity) / scale];
-  } catch {
-    return null;
   }
 }
 function clampBaked(doc, report3) {
@@ -243334,7 +243884,7 @@ function clampBaked(doc, report3) {
 function rebakeUnbaked(doc) {
   const out2 = structuredClone(doc);
   eachTrack(out2, (track, pointer, layer2, comp) => {
-    if (track.baked || !track.unbaked) return;
+    if (!track.unbaked) return;
     const next = rebakeTrack(track, trackContext(comp, layer2, pointer, track, out2.report));
     if (next) replaceTrack(track, next);
   });
@@ -243343,7 +243893,7 @@ function rebakeUnbaked(doc) {
 function bake(doc) {
   const base2 = structuredClone(doc);
   eachTrack(base2, (track, pointer, layer2, comp) => {
-    if (track.baked || !track.authored && !track.unbaked) return;
+    if (track.baked && !track.unbaked || !track.authored && !track.unbaked) return;
     const next = rebakeTrack(track, trackContext(comp, layer2, pointer, track, base2.report));
     if (next) replaceTrack(track, next);
   });
@@ -243409,6 +243959,14 @@ function keysPastEnd(doc, bound, report3, lines) {
     }
   }
 }
+function reportGuides(doc, ids, report3) {
+  for (const comp of doc.comps) {
+    for (const layer2 of comp.layers) {
+      if (!ids.has(layer2.id) || !isGuide(layer2)) continue;
+      report3.push(motionItem("info", "GUIDE_SHOWN", `"${layer2.figmaName ?? layer2.name}": a guide holds keys now, so its row is no longer shy; the timeline shows it, and it still draws nothing`, layer2.id));
+    }
+  }
+}
 function rerun(doc, script) {
   const name = import_node_path25.default.parse(script).name;
   for (let s = doc.meta.source; s !== void 0; s = s.kind === "motion" ? s.from : void 0) {
@@ -243435,7 +243993,8 @@ function runScript(file, doc, opts = {}, load2 = {}) {
     const again = rerun(doc, script);
     if (again !== null) report3.push(again);
     const afterScript = [];
-    const state = { doc: work, comp, report: report3, options: opts, script, keyLines: { file, lines }, afterScript };
+    const shownGuides = /* @__PURE__ */ new Set();
+    const state = { doc: work, comp, report: report3, options: opts, script, keyLines: { file, lines }, afterScript, scene: doc, added: /* @__PURE__ */ new Map(), shownGuides };
     const api = createApi(state);
     try {
       loaded.runInContext(() => loaded.script.apply(work, api));
@@ -243445,6 +244004,7 @@ function runScript(file, doc, opts = {}, load2 = {}) {
     for (const check of afterScript) check();
     keysPastEnd(work, comp, report3, lines);
     const finished = finishMotion(work, report3, { noSeparate: opts.noSeparate === true });
+    reportGuides(finished, shownGuides, report3);
     finished.meta.source = { kind: "motion", script, base: doc.id, from: doc.meta.source };
     finished.report = [...doc.report, ...report3];
     return finished;
@@ -244028,7 +244588,8 @@ function runProblems(result, stage) {
   if (result.status !== null && /\bSTOPPED\b/.test(result.status)) return [item2("error", "BUILD_FAILED_AT", stage, result.status, { data: { status: result.status } })];
   return [];
 }
-function nextStep(script, reportDir, cwd) {
+function nextStep(script, reportDir, cwd, bundle = true) {
+  if (!bundle) return null;
   return `next: aeb ${import_node_path27.default.basename(script) === "aeb-export.jsx" ? "motion verify" : "evidence ingest"} ${display(reportDir, cwd)}`;
 }
 function runAeClearLock(ctx) {
@@ -244067,7 +244628,9 @@ async function runAeRun(ctx) {
   const lines = [`ran ${display(result.script, ctx.io.cwd)} via ${result.path}${result.app.name ? ` (${result.app.name}, ${result.app.by})` : ""}: exit ${result.exit} after ${result.ms} ms${split2}`];
   if (spent) lines.push(spent.line);
   if (result.status) lines.push(result.status);
-  lines.push(ok ? nextStep(result.script, reportDir, ctx.io.cwd) : `the run did not complete: ${items[0]?.message ?? "see the report"}`);
+  const next = nextStep(result.script, reportDir, ctx.io.cwd, (0, import_node_fs30.existsSync)(import_node_path27.default.join(reportDir, "manifest.json")));
+  if (!ok) lines.push(`the run did not complete: ${items[0]?.message ?? "see the report"}`);
+  else if (next !== null) lines.push(next);
   return {
     items,
     payload: { exit: result.exit, ms: result.ms, path: result.path, ...spent ? { waitMs: spent.waitMs, runMs: spent.runMs } : {} },
@@ -247258,7 +247821,7 @@ function globalHelp() {
   });
   lines.push(
     "",
-    "every command accepts --json and -h/--help, writes report.json and report.md beside its output (aeb ls and aeb validate have none, so they write no report), and prints one banner line on stderr.",
+    "every command accepts --json and -h/--help, writes report.json and report.md beside its output (aeb ls, aeb validate, aeb diff and aeb ae clear-lock have none, so they write no report), and prints one banner line on stderr.",
     "docs/commands.md lists every flag; docs/report-codes.md explains every report code."
   );
   return lines.join("\n") + "\n";

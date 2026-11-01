@@ -378,6 +378,9 @@ interface Ink {
   // sub-pixel ink extent: the column (row) profile of the strongest ink, summed and divided by the strongest ink, so an
   // anti-aliased edge counts by its coverage (a 40 px rect at any sub-pixel offset measures 40); frame pixels
   span: [number, number] | null;
+  // the two profiles the span is read from: the strongest ink per column and per row
+  columns: Float64Array;
+  rows: Float64Array;
   // the centroid of the ink's footprint: each column (row) weighted by its strongest ink, not by its ink mass, so a
   // renderer that draws stems heavier (more ink per column, same columns) does not move it; frame pixels
   footprint: [number, number] | null;
@@ -435,6 +438,16 @@ function subExtent(profile: Float64Array): number {
   return b + frac(b, -1) - (a + 1 - frac(a, 1));
 }
 
+/**
+ * A span read again without the cells the two images do not really disagree on: where the candidate's strongest ink is within INK of
+ * the reference's, the cell takes the reference's value. INK is what counts as ink against the colour around a leaf, so a gap under
+ * it is no ink one image has and the other lacks; it can still decide which of two cells straddling INK the span ends on. On a real
+ * frame that is a whole pixel or two (ruling L-26): a rotated dot's ring rim reads 0.07 and 0.16 in the same column.
+ */
+function agreedExtent(ref: Float64Array, cand: Float64Array): number {
+  return subExtent(cand.map((v, i) => (Math.abs(v - (ref[i] as number)) <= INK ? (ref[i] as number) : v)));
+}
+
 function inkOf(img: Bitmap, ignore: Uint8Array, bg: [number, number, number], x: number, y: number, w: number, h: number): Ink {
   let x0 = Infinity;
   let y0 = Infinity;
@@ -480,6 +493,8 @@ function inkOf(img: Bitmap, ignore: Uint8Array, bg: [number, number, number], x:
     bbox: x1 > x0 ? [x0, y0, x1, y1] : null,
     centroid: m > 0 ? [mx / m, my / m] : null,
     span: dMax > 0 ? [subExtent(colMax), subExtent(rowMax)] : null,
+    columns: colMax,
+    rows: rowMax,
     footprint: dMax > 0 ? [profileCentre(colMax, x), profileCentre(rowMax, y)] : null,
   };
 }
@@ -487,6 +502,8 @@ function inkOf(img: Bitmap, ignore: Uint8Array, bg: [number, number, number], x:
 /**
  * The geometric check of one leaf: the leaf's rect grown by 2 comp pixels (so its edges are inside), the colour around
  * it taken from the reference, and the ink bbox and ink-weighted centroid of both images against that colour.
+ *
+ * A leaf that fails on its ink span alone is read again without the cells where the two images agree within INK (agreedExtent).
  *
  * `above` is `ignore` plus the pixels of the leaves drawn above this one. A leaf that fails on its centroid alone is read again
  * with that mask: a plate cut by the frame has its own colour as the colour around it, so its centroid is only what sits on it,
@@ -523,6 +540,13 @@ export function leafGeometry(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, leaf
   const sOk = spans.every((d) => Math.abs(d) <= gates.edge * unit + 1e-9);
   out.pass = cOk && eOk && sOk;
   if (!sOk) out.note = `ink span changed by ${spans.map((d) => r3(d)).join(', ')} px (width, height)`;
+  if (!sOk && cOk && eOk && a.span && b.span) {
+    const agreed = [r3((agreedExtent(a.columns, b.columns) - a.span[0]) / scale), r3((agreedExtent(a.rows, b.rows) - a.span[1]) / scale)];
+    if (agreed.every((d) => Math.abs(d) <= gates.edge * unit + 1e-9)) {
+      out.pass = true;
+      out.note = `the ink span moved ${spans.join(', ')} px on cells the two images differ in by no more than ink is told from its surround; the cells they do differ in read ${agreed.join(', ')} px`;
+    }
+  }
   if (above && !cOk && eOk && sOk) {
     const alone = leafGeometry(ref, cand, above, leaf, scale, unit);
     if (alone.pass === true && (alone.edges ?? []).every((d) => d === 0)) {
@@ -619,6 +643,17 @@ function blendOf(c: [number, number, number], b: [number, number, number], fills
  * so a glyph keeps its fringe), each given to this leaf unless a neighbouring text leaf's rect holds more of it (a glyph
  * of the label below whose top reaches into this leaf's line box is the label's).
  */
+function nearerOwn(comp: number[], f: TextField, own: IntRect, rival: IntRect): boolean {
+  let sx = 0;
+  let sy = 0;
+  for (const i of comp) {
+    sx += f.x + (i % f.w) + 0.5;
+    sy += f.y + Math.floor(i / f.w) + 0.5;
+  }
+  const to = (r: IntRect): number => Math.hypot(sx / comp.length - (r[0] + r[2] / 2), sy / comp.length - (r[1] + r[3] / 2));
+  return to(own) <= to(rival);
+}
+
 function ownedInk(f: TextField, cov: Coverage, own: IntRect, others: IntRect[]): Uint8Array {
   const n = f.w * f.h;
   const out = new Uint8Array(n);
@@ -655,12 +690,19 @@ function ownedInk(f: TextField, cov: Coverage, own: IntRect, others: IntRect[]):
     let mineN = 0;
     for (const i of comp) if (inside(own, i)) mineN++;
     let theirs = 0;
+    let rival: IntRect | null = null;
     for (const o of near) {
       let c = 0;
       for (const i of comp) if (inside(o, i)) c++;
-      if (c > theirs) theirs = c;
+      if (c > theirs) {
+        theirs = c;
+        rival = o;
+      }
     }
-    if (mineN >= theirs) for (const i of comp) out[i] = 1;
+    // a tie is a piece inside where two rects overlap: a fading glyph comes apart, and the top of a label's letter is a component of
+    // its own there, so it goes to the rect whose middle it is nearer (L-27)
+    const mine = mineN > theirs || (mineN === theirs && (rival === null || nearerOwn(comp, f, own, rival)));
+    if (mine) for (const i of comp) out[i] = 1;
   }
   return out;
 }
@@ -860,7 +902,9 @@ function textInkOf(f: TextField, cov: Coverage, owned: Uint8Array, own: IntRect)
   }
   let lines = 0;
   if (top > TEXT_INK) {
-    const on = Math.max(TEXT_INK, LINE_ROW * top);
+    // a share of the strongest ink, as LINE_ROW says: a text fading through 25 percent reads its own rows at this share too, where a
+    // fixed TEXT_INK would be most of its ink and split a line on the thin rows inside it (L-27)
+    const on = Math.max(TEXT_FLOOR, LINE_ROW * top);
     let inLine = false;
     for (let j = 0; j < f.h; j++) {
       const inked = (lineRow[j] as number) >= on;

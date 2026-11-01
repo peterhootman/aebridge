@@ -1,13 +1,13 @@
 // LayerHandle (section 7.2): one Target per property, every guard, the helper rules. Guide handles send their paint verbs to the bg
 // and framestroke helpers (P2-9). The verbs themselves are in property.ts.
 import type {
-  Animated, BezierPath, Comp, Effect, FillItem, GradientFillItem, GradientStrokeItem, KeyOpts, Layer, LayerHandle, PathHandle, PathItem,
-  PropertyHandle, RectItem, ShapeGroup, ShapeItem, StrokeItem, TextAnimator, TextDocument, TextLayer, TrimItem, Vec2,
+  AeirProject, Animated, BezierPath, Comp, Effect, FillItem, GradientFillItem, GradientStrokeItem, KeyOpts, Layer, LayerHandle, PathHandle, PathItem,
+  PropertyHandle, RangeSelector, RectItem, ShapeGroup, ShapeItem, StrokeItem, TextAnimator, TextDocument, TextLayer, TextPropertyHandle, TextRangeHandle, TrimItem, Vec2,
 } from '../../ir/types.ts';
 import { helpersOf, isContainer, isGuide, isMatteRole } from '../../plan/model.ts';
 import { sampleTrack } from '../../shared/bounds.ts';
 import { fromComp, layerMatrix, type Mat2x3 } from '../../shared/index.ts';
-import { apply, fromTransform, invert, multiply } from '../../shared/matrix.ts';
+import { apply, fromTransform, identity, invert, multiply } from '../../shared/matrix.ts';
 import { MotionError, motionItem } from '../errors.ts';
 import { parseColor, toFrames } from '../helpers.ts';
 import { insertSegment, valueAt } from '../keys.ts';
@@ -16,7 +16,7 @@ import { morphPaths } from '../morph.ts';
 import type { MotionState } from '../types.ts';
 import { labelApi } from './boundary.ts';
 import { itemAt, listHandles, type ContentEntry, type ItemFamily } from './contents.ts';
-import { keyContext, noteLine, propertyHandle, refusedHandle, reportOnce, type Target } from './property.ts';
+import { keyContext, noteLine, propertyHandle, refusedHandle, reportOnce, settableHandle, type Target } from './property.ts';
 import { squircleTarget } from './squircle.ts';
 import { bezier, checkOptions, invalid, notAnimatable, num, show, vec2 } from './values.ts';
 
@@ -66,10 +66,21 @@ const STYLE_FIELDS = ['color', 'opacity', 'angle', 'distance', 'size', 'spread',
 
 const TEXT_DEFAULTS = { opacity: 100, position: [0, 0], scale: [100, 100], rotation: 0, tracking: 0 } as const;
 
+/** The sign of each scale axis, last read while a value could say: a key at 0 has no sign, and an entrance from nothing starts on one. */
+const FLIPS = new WeakMap<Layer, Vec2>();
+
+/** A scale handle's values are magnitudes (7.2), so each axis takes the sign the layer already has: the first value on it that has one. */
 function flipSigns(layer: Layer): Vec2 {
   const track = layer.transform.scale;
-  const v = 'k' in track ? track.k : (track.keys[0]?.v ?? [100, 100]);
-  return [v[0] < 0 ? -1 : 1, v[1] < 0 ? -1 : 1];
+  const values = 'k' in track ? [track.k] : track.keys.map((k) => k.v);
+  const known = FLIPS.get(layer) ?? [1, 1];
+  const signOf = (axis: 0 | 1): number => {
+    const v = values.find((x) => x[axis] !== 0)?.[axis];
+    return v === undefined ? known[axis] : v < 0 ? -1 : 1;
+  };
+  const signs: Vec2 = [signOf(0), signOf(1)];
+  FLIPS.set(layer, signs);
+  return signs;
 }
 
 function rootItems(layer: Extract<Layer, { kind: 'shape' }>): ShapeItem[] {
@@ -98,17 +109,30 @@ function trimItemOf(state: MotionState, layer: Extract<Layer, { kind: 'shape' }>
   return { item: items[at] as ShapeItem, pointer: `${prefix}/${at}`, depth: 0, handles: [] };
 }
 
+const fullRange = (): RangeSelector => ({ start: { k: 0 }, end: { k: 100 }, offset: { k: 0 }, units: 1, basedOn: 1, shape: 1, mode: 1 });
+
 function animatorOf(layer: TextLayer): { index: number; animator: TextAnimator } {
   let index = layer.animators.findIndex((a) => a.name === 'aeb');
   if (index < 0) {
     index = layer.animators.length;
-    layer.animators.push({
-      name: 'aeb',
-      selectors: [{ start: { k: 0 }, end: { k: 100 }, offset: { k: 0 }, units: 1, basedOn: 1, shape: 1, mode: 1 }],
-      props: {},
-    });
+    layer.animators.push({ name: 'aeb', selectors: [fullRange()], props: {} });
   }
   return { index, animator: layer.animators[index] as TextAnimator };
+}
+
+/** AE's Based On, as the matchnames row numbers it. */
+const BASED_ON = { characters: 1, charactersExcludingSpaces: 2, words: 3, lines: 4 } as const;
+
+const RANGE_DEFAULTS = { start: 0, end: 100, offset: 0 } as const;
+
+/** True when no animator property the aeb animator holds differs from what a text draws with none: a range over it moves nothing. */
+function animatorIsInert(animator: TextAnimator): boolean {
+  return Object.entries(animator.props).every(([prop, track]) => {
+    if (track === undefined) return true;
+    if ('keys' in track) return false;
+    const rest = (TEXT_DEFAULTS as Record<string, number | readonly number[]>)[prop];
+    return rest !== undefined && JSON.stringify(track.k) === JSON.stringify(rest);
+  });
 }
 
 /** A stroke clip built from frame-0 geometry anywhere in the bundle (the guide's `» Card stroke` beside its `» Card bg`). */
@@ -149,6 +173,43 @@ function mapPath(p: BezierPath, m: Mat2x3): BezierPath {
 function pathSpace(ref: PathRef, frame: number): Mat2x3 {
   const chain = parentMatrix(ref.comp, ref.layer);
   return multiply(multiply(chain, layerMatrix(ref.layer, frame, ref.comp.fps)), groupChain(ref.layer, ref.pointer, frame, ref.comp.fps));
+}
+
+/** One step up a nesting: the comp a precomp layer sits in, and that comp's space from the nested comp's at a second of the host. */
+function hostOf(doc: AeirProject, comp: Comp, seconds: number): { comp: Comp; matrix: Mat2x3 } | null | 'several' {
+  const hosts = doc.comps.flatMap((c) => c.layers.filter((l) => l.kind === 'precomp' && l.comp === comp.id).map((layer) => ({ comp: c, layer })));
+  const only = hosts[0];
+  if (only === undefined) return null;
+  if (hosts.length > 1) return 'several';
+  return { comp: only.comp, matrix: multiply(parentMatrix(only.comp, only.layer), layerMatrix(only.layer, seconds * only.comp.fps, only.comp.fps)) };
+}
+
+/**
+ * The source's comp space from the target's, for a morph across a precomp: both comps' way up to a comp they share, through the
+ * layers that nest them (7.4 says a morph ends where the target sits, and a selector may reach through a precomp, P2-14). A comp
+ * nested twice has no one place, and comps that share nothing have no common space: both are refused, never read as the same space.
+ */
+function acrossComps(doc: AeirProject, from: Comp, to: Comp, seconds: number, label: string): Mat2x3 {
+  if (from === to) return identity();
+  const refuse = (why: string): MotionError => invalid(`${label} morphTo: ${why}, so the target has no place in comp ${from.name}. Pass a value from path('M...') as the target`);
+  const upFrom = new Map<Comp, Mat2x3>([[from, identity()]]);
+  for (let c = from, m = identity(); ; ) {
+    const up = hostOf(doc, c, seconds);
+    if (up === null || up === 'several') break;
+    m = multiply(up.matrix, m);
+    if (upFrom.has(up.comp)) break;
+    upFrom.set(up.comp, m);
+    c = up.comp;
+  }
+  for (let c = to, m = identity(); ; ) {
+    const shared = upFrom.get(c);
+    if (shared !== undefined) return multiply(invert(shared), m);
+    const up = hostOf(doc, c, seconds);
+    if (up === 'several') throw refuse(`comp ${c.name} is nested more than once`);
+    if (up === null) throw refuse(`comp ${to.name} and comp ${from.name} share no comp`);
+    m = multiply(up.matrix, m);
+    c = up.comp;
+  }
 }
 
 /** The middle of a path's vertices: tangents stay out of it, this only has to say where a shape sits. */
@@ -480,20 +541,33 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
       let targetPath: BezierPath;
       const landing = at + dur;
       const landingOf = (r: PathRef): number => (landing * r.comp.fps) / ref.comp.fps;
+      // a script is never type-checked
+      const inPlace: unknown = o.inPlace;
+      if (inPlace !== undefined && typeof inPlace !== 'boolean') throw invalid(`${label}: inPlace is true or false, got ${show(inPlace)}`);
       let raw: BezierPath | undefined;
+      /** The target's space to the source's at the landing, both layers as they stand at this line. */
+      const carried = (): Mat2x3 => {
+        const target = other as PathRef;
+        const seconds = landing / ref.comp.fps;
+        const space = multiply(acrossComps(state.doc, ref.comp, target.comp, seconds, label), morphSpace(target, label, landingOf(target)));
+        const own = morphSpace(ref, label, landingOf(ref));
+        try {
+          return multiply(invert(own), space);
+        } catch {
+          throw invalid(`${label} morphTo: "${ref.layer.figmaName ?? ref.layer.name}" has no size at frame ${landing}, where the morph lands, so the target has no place in it. Pass { inPlace: true } to morph where it stands, or a value from path('M...') as the target`);
+        }
+      };
       if (other !== undefined) {
-        // 7.4 step 1: read both in their own layer space and carry the target into the source's, where the morph lands
+        // 7.4 step 1: read both in their own layer space and carry the target into the source's, where the morph lands. inPlace
+        // needs no landing, since the target moves onto the source's middle whatever the layers do
         const value = other.layer.kind === 'shape' ? itemPath(other) : undefined;
         if (value === undefined) throw invalid(`${label}: the morph target is not a path`);
         raw = value;
-        targetPath = mapPath(value, multiply(invert(morphSpace(ref, label, landingOf(ref))), morphSpace(other, label, landingOf(other))));
+        targetPath = inPlace === true ? value : mapPath(value, carried());
       } else {
         targetPath = bezier(to, `${label} morphTo target`);
       }
       const source = valueAt(track, at, ctx);
-      // a script is never type-checked
-      const inPlace: unknown = o.inPlace;
-      if (inPlace !== undefined && typeof inPlace !== 'boolean') throw invalid(`${label}: inPlace is true or false, got ${show(inPlace)}`);
       const [cx, cy] = centreOf(source);
       const [tx, ty] = centreOf(targetPath);
       if (inPlace === true) {
@@ -504,6 +578,9 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
         if (away > Math.max(span, 1)) report('MORPH_TRAVELS', `the target sits ${Math.round(away)} px away, so the shape travels there as it morphs; pass { inPlace: true } to morph where it stands`);
       }
       const { from: a, to: b } = morphPaths(source, targetPath, { correspondence });
+      // one track keeps one vertex count, and the keys around this segment were written at the old one
+      const stale = 'keys' in track ? track.keys.filter((k) => (k.t < at || k.t > landing) && k.v.v.length !== a.v.length) : [];
+      if (stale.length > 0) throw invalid(`${label} morphTo: this morph needs ${a.v.length} vertices, and the key at frame ${(stale[0] as { t: number }).t} holds ${(stale[0] as { v: BezierPath }).v.v.length}: a track keeps one count, so in a chain of morphs write the one with the most vertices first`);
       const next = insertSegment(track, a, b, at, dur, o.ease, ctx);
       if ('keys' in next) next.authored = { kind: 'morph', from: holder.id, to: other !== undefined ? other.layer.id : 'path', correspondence };
       t.touched?.();
@@ -518,7 +595,7 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
         const warn = (message: string): void => void state.report.push(motionItem('warn', 'MORPH_LANDING_MOVED', `${label}: ${message}`, at2));
         try {
           const a = apply(morphSpace(ref, label, landingOf(ref)), landed);
-          const b = apply(morphSpace(other as PathRef, label, landingOf(other as PathRef)), wanted);
+          const b = apply(acrossComps(state.doc, ref.comp, (other as PathRef).comp, landing / ref.comp.fps, label), apply(morphSpace(other as PathRef, label, landingOf(other as PathRef)), wanted));
           const off = Math.hypot(a[0] - b[0], a[1] - b[1]);
           if (off > 0.05) warn(`a layer it reads was keyed after this morphTo, so it lands ${Math.round(off * 10) / 10} px from the target at frame ${landing}; write morphTo below those keys`);
         } catch (e) {
@@ -575,8 +652,8 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
     return layer;
   };
 
-  const animatorHandle = <T>(prop: keyof typeof TEXT_DEFAULTS, family: Target<T>['family'], coerce: (v: unknown) => T): PropertyHandle<T> =>
-    propertyHandle(state, () => {
+  const animatorHandle = <T>(prop: keyof typeof TEXT_DEFAULTS, family: Target<T>['family'], coerce: (v: unknown) => T): TextPropertyHandle<T> =>
+    settableHandle(state, () => {
       const text = textLayer(`text.${prop}`);
       const { index, animator } = animatorOf(text);
       return {
@@ -587,6 +664,51 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
         },
       };
     });
+
+  /** The selector of the aeb animator (L-22), made with the animator when no text.* verb has run yet. */
+  const selectorOf = (what: string): { index: number; animator: TextAnimator; selector: RangeSelector } => {
+    const text = textLayer(what);
+    const { index, animator } = animatorOf(text);
+    if (animator.selectors.length === 0) animator.selectors.push(fullRange());
+    const selector = animator.selectors[0] as RangeSelector;
+    if (selector.units !== 1) throw notAnimatable(`${name}: text.range works in percent, and this layer's aeb selector is in Index units`);
+    // read when the script ends, so the order of the lines does not matter: an animator property with a selector over it is the point
+    state.afterScript?.push(() => {
+      if (!animatorIsInert(animator)) return;
+      reportOnce(state, 'warn', 'TEXT_RANGE_INERT', layer.id, `${name}: text.range selects glyphs, and no text.* value changes them, so nothing moves; a reveal also needs one such as text.opacity.set(0)`);
+    });
+    return { index, animator, selector };
+  };
+
+  const rangeHandle = (field: keyof typeof RANGE_DEFAULTS): TextPropertyHandle<number> =>
+    settableHandle(state, () => {
+      const { index, selector } = selectorOf(`text.range.${field}`);
+      const label = `${name} text.range.${field}`;
+      return {
+        comp, layer, pointer: `/animators/${index}/selectors/0/${field}`, label, family: 'number', coerce: coerceNum(label),
+        read: () => selector[field],
+        write: (track) => {
+          selector[field] = track;
+        },
+      };
+    });
+
+  const textRange = (): TextRangeHandle => {
+    const range: TextRangeHandle = {
+      start: rangeHandle('start'),
+      end: rangeHandle('end'),
+      offset: rangeHandle('offset'),
+      basedOn: (unit) => {
+        const { selector } = selectorOf('text.range.basedOn');
+        // a script is never type-checked
+        const value = Object.hasOwn(BASED_ON, unit) ? BASED_ON[unit] : undefined;
+        if (value === undefined) throw invalid(`${name}: text.range.basedOn takes ${Object.keys(BASED_ON).map((k) => `'${k}'`).join(', ')}, got ${show(unit)}`);
+        selector.basedOn = value;
+      },
+    };
+    labelApi(range, { name: `${name} text.range`, code: 'MOTION_SCRIPT_INVALID' });
+    return range;
+  };
 
   const docHandle = (): PropertyHandle<TextDocument> =>
     propertyHandle(state, () => {
@@ -688,6 +810,7 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
       scale: animatorHandle<Vec2>('scale', 'vector', coerceVec(`${name} text.scale`)),
       rotation: animatorHandle<number>('rotation', 'number', coerceNum(`${name} text.rotation`)),
       tracking: animatorHandle<number>('tracking', 'number', coerceNum(`${name} text.tracking`)),
+      range: textRange(),
     },
     effect: effectHandles,
     style: styleHandles,

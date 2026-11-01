@@ -50,8 +50,9 @@ export function runProblems(result: Pick<RunResult, 'exit' | 'ms' | 'path' | 'st
   return [];
 }
 
-/** The step after a launch that worked: an exporter's run goes to the gate, a build's to its evidence. */
-export function nextStep(script: string, reportDir: string, cwd: string): string {
+/** The step after a launch that worked: an exporter's run goes to the gate, a build's to its evidence. A loose script has neither. */
+export function nextStep(script: string, reportDir: string, cwd: string, bundle = true): string | null {
+  if (!bundle) return null;
   return `next: aeb ${path.basename(script) === 'aeb-export.jsx' ? 'motion verify' : 'evidence ingest'} ${display(reportDir, cwd)}`;
 }
 
@@ -103,7 +104,9 @@ export async function runAeRun(ctx: CommandContext): Promise<CommandResult> {
   const lines = [`ran ${display(result.script, ctx.io.cwd)} via ${result.path}${result.app.name ? ` (${result.app.name}, ${result.app.by})` : ''}: exit ${result.exit} after ${result.ms} ms${split}`];
   if (spent) lines.push(spent.line);
   if (result.status) lines.push(result.status);
-  lines.push(ok ? nextStep(result.script, reportDir, ctx.io.cwd) : `the run did not complete: ${items[0]?.message ?? 'see the report'}`);
+  const next = nextStep(result.script, reportDir, ctx.io.cwd, existsSync(path.join(reportDir, 'manifest.json')));
+  if (!ok) lines.push(`the run did not complete: ${items[0]?.message ?? 'see the report'}`);
+  else if (next !== null) lines.push(next);
   return {
     items,
     payload: { exit: result.exit, ms: result.ms, path: result.path, ...(spent ? { waitMs: spent.waitMs, runMs: spent.runMs } : {}) },

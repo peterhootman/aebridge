@@ -47,8 +47,8 @@ export interface FakeAeOptions {
   confirm?: boolean;
   /** Persist every file the scripts wrote (saved projects, frames, files written with the preference on) under this folder. */
   outDir?: string;
-  /** How keyTime reads back: 'exact' (default) or 'float32' (Math.fround, the order of the drift measured in p04). */
-  keyTimeModel?: 'exact' | 'float32';
+  /** What a key's time becomes: 'measured' (default, storedKeyTime in host.ts, p33) or 'exact', the time as given. */
+  keyTimeModel?: 'measured' | 'exact';
   /** Characters a ScriptUI EditText keeps (0 = unlimited); exercises the pages channel's re-paging (11.1). */
   editTextMaxChars?: number;
   /** Real folders whose paths the call log prints as <label> (runJsx adds the bundle as <bundle>). */

@@ -5,7 +5,7 @@ import type {
 } from '../ir/types.ts';
 import { helpersOf, isContainer, isMatteRole } from '../plan/model.ts';
 import { derivedId, isKeyed, translateLayer } from '../plan/util.ts';
-import { isAnimated, sampleTrack } from '../shared/bounds.ts';
+import { bounds, isAnimated, sampleTrack } from '../shared/bounds.ts';
 import { decompose, layerMatrix, squirclePath } from '../shared/index.ts';
 import type { Mat2x3 } from '../shared/index.ts';
 import { apply, identity, invert, multiply } from '../shared/matrix.ts';
@@ -92,6 +92,7 @@ function add<T extends Layer>(state: MotionState, layer: T, o: PlaceOpts | undef
     layer.parent = parent.layer.id;
   }
   comp.layers.splice(index, 0, layer);
+  state.added?.set(layer.id, structuredClone(layer));
   return layerHandle(state, { comp, layer });
 }
 
@@ -248,10 +249,15 @@ function transformKeyedOrAnimated(layer: Layer): boolean {
   return transformTracks(layer).some(isAnimated);
 }
 
-/** The last key frame of a layer's animated transform, -1 when it has none. */
-function lastTransformKey(layer: Layer): number {
-  const lasts = transformTracks(layer).map((t) => (isAnimated(t) && 'keys' in t ? (t.keys[t.keys.length - 1]?.t ?? -1) : -1));
-  return Math.max(...lasts);
+/** The frames a layer's transform is keyed on that somebody chose: the inside of a baked run is samples, and a settling spring would read as a hold. */
+function transformAnchors(layer: Layer): number[] {
+  const frames: number[] = [];
+  for (const t of transformTracks(layer)) {
+    if (!isAnimated(t) || !('keys' in t)) continue;
+    const runs = t.baked === undefined ? [] : t.baked.source?.runs ?? [t.baked];
+    for (const k of t.keys) if (!runs.some((run) => k.t > run.from && k.t < run.to)) frames.push(k.t);
+  }
+  return frames;
 }
 
 /** Layers from the parent of `layer` up, the nearest first. */
@@ -326,10 +332,117 @@ function rebaseOffset(comp: Comp, layer: Layer, oldChain: Layer | null, newChain
   return Math.round(Math.hypot(lands[0] - held[0], lands[1] - held[1]) * 10) / 10;
 }
 
+/** Comp space from the local space of `top` where the design has it: the scene's own chain, or a layer as the script added it. null: keyed in the scene too, or never in it. */
+function designChain(state: MotionState, comp: Comp, top: Layer | null): Mat2x3 | null {
+  let m = identity();
+  const scene = state.scene?.comps.find((c) => c.id === comp.id);
+  const seen = new Set<string>();
+  for (let id = top?.id; id !== undefined; ) {
+    const held: Layer | undefined = scene?.layers.find((l) => l.id === id) ?? state.added?.get(id);
+    if (held === undefined || seen.has(id) || transformKeyedOrAnimated(held)) return null;
+    seen.add(id);
+    m = multiply(layerMatrix(held, 0, comp.fps), m);
+    id = held.parent;
+  }
+  return m;
+}
+
+const nearly = (a: Mat2x3, b: Mat2x3): boolean => a.every((row, r) => row.every((v, c) => Math.abs(v - (b[r]?.[c] as number)) <= (c === 2 ? 1e-3 : 1e-6)));
+
+interface Landing {
+  /** The frame to rebase at. null: the chains settle in more than one place and none of them is the design's. */
+  frame: number | null;
+  /** The chains sit where the design has them at that frame. */
+  design: boolean;
+  /** Set when the chains left the design once and stayed gone: a move or an exit. This frame is the one the design holds. */
+  departed?: number;
+  /** A frame that moved the chains, for a refusal to name. */
+  stops: number[];
+}
+
 /**
- * Re-parents without moving the layer at one frame (L-10): the frame the chains land on, or `at`. An entrance is judged by where
- * it lands, and the old rule, frame 0, left every layer offset by however far its old parent started from rest. The chains are
- * read as they stand at this line of the script.
+ * Where the chains come to rest (L-23). The last key is the answer only while the chains end there: an entrance plus an exit ends
+ * off the comp, and a layer rebased on that frame stays there. So the frames are read as stretches: the design's place wins where the
+ * chains reach it and leave again; with no such place, one last stop is the landing and two are a question only `at` can answer.
+ */
+function landingOf(state: MotionState, comp: Comp, oldTop: Layer | null, newTop: Layer | null, moving: Layer[]): Landing {
+  const clamp = (f: number): number => Math.max(0, Math.min(f, comp.durationFrames));
+  const frames = [...new Set([0, ...moving.flatMap(transformAnchors).map(clamp)])].sort((a, b) => a - b);
+  const oldDesign = designChain(state, comp, oldTop);
+  const newDesign = designChain(state, comp, newTop);
+  const places = frames.map((f) => [chainAt(comp, oldTop, f), chainAt(comp, newTop, f)] as const);
+  const same = (i: number, j: number): boolean => nearly((places[i] as readonly [Mat2x3, Mat2x3])[0], (places[j] as readonly [Mat2x3, Mat2x3])[0]) && nearly((places[i] as readonly [Mat2x3, Mat2x3])[1], (places[j] as readonly [Mat2x3, Mat2x3])[1]);
+  const atDesign = (i: number): boolean => {
+    const [a, b] = places[i] as readonly [Mat2x3, Mat2x3];
+    return (oldDesign !== null || newDesign !== null) && (oldDesign === null || nearly(a, oldDesign)) && (newDesign === null || nearly(b, newDesign));
+  };
+  /** The first frame of the stretch frame i rests in. */
+  const stopOf = (i: number): number => {
+    let j = i;
+    while (j > 0 && same(j - 1, j)) j--;
+    return j;
+  };
+  const last = frames.length - 1;
+  const end = stopOf(last);
+  if (atDesign(last)) return { frame: frames[end] as number, design: true, stops: [] };
+  let found = last;
+  while (found >= 0 && !atDesign(found)) found--;
+  if (found >= 0) {
+    const start = stopOf(found);
+    // reached from somewhere else and left again: an entrance with an exit after it
+    if (start > 0) return { frame: frames[start] as number, design: true, stops: [] };
+    return { frame: frames[end] as number, design: false, departed: 0, stops: [] };
+  }
+  // nothing says where the design is, so only the shape can: a chain that moved, held and moved again has no one landing
+  let moved = 0;
+  while (moved < last && same(moved, moved + 1)) moved++;
+  const held: number[] = [];
+  for (let i = moved + 1; i < end; i++) if (same(i, i + 1) && stopOf(i) === i) held.push(frames[i] as number);
+  return held.length > 0 ? { frame: null, design: false, stops: [...held, frames[end] as number] } : { frame: frames[end] as number, design: false, stops: [] };
+}
+
+/** Whether a layer draws anything inside the comp at a frame. A layer with no box to read answers yes: nothing here can say otherwise. */
+function insideComp(state: MotionState, comp: Comp, layer: Layer, frame: number): boolean {
+  try {
+    const b = bounds(state.doc, comp.id, layer.id, { space: 'comp', at: frame });
+    if (!(b.width > 0 || b.height > 0)) return true;
+    return b.x < comp.width && b.y < comp.height && b.x + b.width > 0 && b.y + b.height > 0;
+  } catch {
+    return true;
+  }
+}
+
+/** Whether a rebase on one frame and on another differ by a translation alone. A chain that scaled to nothing has no rebase to compare. */
+function sameShape(comp: Comp, oldTop: Layer | null, newTop: Layer | null, a: number, b: number): boolean {
+  try {
+    const at = (f: number): Mat2x3 => multiply(invert(chainAt(comp, newTop, f)), chainAt(comp, oldTop, f));
+    const [p, q] = [at(a), at(b)];
+    const linear = (m: Mat2x3): number[] => [m[0][0], m[0][1], m[1][0], m[1][1]];
+    const det = (m: Mat2x3): number => m[0][0] * m[1][1] - m[0][1] * m[1][0];
+    return Math.abs(det(p)) > 1e-9 && linear(p).every((v, i) => Math.abs(v - (linear(q)[i] as number)) <= 1e-6);
+  } catch {
+    return false;
+  }
+}
+
+const roundTo = (v: number, d: number): number => Math.round(v * d) / d;
+
+/** What a rebase carries for the whole comp that the chains do not hold at frame 0: an offset in px does not describe a scale or a turn. */
+function carried(oldToNew: Mat2x3, atZero: Mat2x3 | null): string {
+  if (isTranslation(oldToNew) || atZero === null) return '';
+  const was = decompose(atZero);
+  const now = decompose(oldToNew);
+  const scaled = now.scale.some((v, i) => Math.abs(v - (was.scale[i] as number)) > 1e-3);
+  const turned = Math.abs(now.rotation - was.rotation) > 1e-3;
+  if (!scaled && !turned) return '';
+  const what = [scaled ? `a scale of ${now.scale.map((v) => roundTo(v, 100)).join(', ')} percent` : '', turned ? `a turn of ${roundTo(now.rotation, 100)} degrees` : ''].filter((w) => w !== '').join(' and ');
+  return ` It keeps ${what} on every frame, where the chains at frame 0 read ${was.scale.map((v) => roundTo(v, 100)).join(', ')} percent and ${roundTo(was.rotation, 100)} degrees: pass { at } to rebase on another frame.`;
+}
+
+/**
+ * Re-parents without moving the layer at one frame: the frame the chains come to rest on (L-23, which replaces L-10's last key), or
+ * `at`. An entrance is judged by where it lands, an exit by where it starts, and the old rule, frame 0, left every layer offset by
+ * however far its old parent started from rest. The chains are read as they stand at this line of the script.
  */
 export function reparent(state: MotionState, layer: Layer, parent: Layer | null, at?: number): void {
   const comp = compOf(state, layer);
@@ -340,22 +453,44 @@ export function reparent(state: MotionState, layer: Layer, parent: Layer | null,
   const chains = [...(oldParent === null ? [] : [oldParent, ...ancestors(comp, oldParent)]), ...(parent === null ? [] : [parent, ...ancestors(comp, parent)])];
   const animated = chains.filter(transformKeyedOrAnimated);
   const clamp = (f: number): number => Math.max(0, Math.min(f, comp.durationFrames));
-  const landingOf = (moving: Layer[]): number => clamp(Math.max(0, ...moving.map(lastTransformKey)));
-  const landing = landingOf(animated);
-  const frame = at === undefined ? landing : clamp(at);
+  const landing = landingOf(state, comp, oldParent, parent, animated);
+  // the chains left where the design has them and stayed gone. A move keeps the layer with them; an exit must not take it off the
+  // comp, and a scale or a turn must not stay on it from frame 0
+  if (at === undefined && landing.departed !== undefined && (!insideComp(state, comp, layer, landing.frame as number) || !sameShape(comp, oldParent, parent, landing.frame as number, landing.departed))) {
+    landing.frame = landing.departed;
+    landing.design = true;
+  }
+  if (at === undefined && landing.frame === null) {
+    throw invalid(`"${layer.name}": the parent chains stop on frames ${landing.stops.join(' and ')} and none of those is where the scene holds them, so no frame is clearly the landing: pass parentTo(handle, { at })`);
+  }
+  if (at === undefined && !landing.design && !insideComp(state, comp, layer, landing.frame as number) && insideComp(state, comp, layer, 0)) {
+    throw invalid(`"${layer.name}": re-based at frame ${landing.frame}, where the parent chains end, it would sit outside the comp on every frame, and at frame 0 it is inside: pass parentTo(handle, { at: 0 }) to rebase where it starts, or name the frame`);
+  }
+  const frame = at === undefined ? (landing.frame as number) : clamp(at);
   let oldToNew: Mat2x3;
   try {
     oldToNew = multiply(invert(chainAt(comp, parent, frame)), chainAt(comp, oldParent, frame));
   } catch {
     throw invalid(`"${layer.name}": "${parent?.name}" has zero scale at frame ${frame}, so nothing can be re-based onto it`);
   }
+  // a singular rebase has nothing to recompose: the layer would be drawn at no size for the whole comp
+  if (Math.abs(oldToNew[0][0] * oldToNew[1][1] - oldToNew[0][1] * oldToNew[1][0]) < 1e-9) {
+    throw invalid(`"${layer.name}": at frame ${frame} the old parent chain has zero scale, so a rebase there would keep it at no size on every frame: pass parentTo(handle, { at }) with a frame where it has a size`);
+  }
   if (animated.length > 0) {
-    const last = animated.reduce((a, b) => (lastTransformKey(b) > lastTransformKey(a) ? b : a));
+    const last = animated.reduce((a, b) => (Math.max(...transformAnchors(b)) > Math.max(...transformAnchors(a)) ? b : a));
     const offset = rebaseOffset(comp, layer, oldParent, parent, oldToNew, 0);
-    const note = frame === landing ? '' : ` At frame ${landing}, where the chains land, it sits ${rebaseOffset(comp, layer, oldParent, parent, oldToNew, landing)} px from the old chain.`;
-    const message = `"${layer.name}": re-based at frame ${frame} while "${last.name}" in the parent chains is animated, so at frame 0 it sits ${offset} px from where the old chain held it, and it follows only its new parent.${note}`;
-    state.report.push(motionItem('warn', 'PARENT_REBASE_ANIMATED', message, layer.id, { at: frame, landing, offset }));
-    freeFromFigmaBox(layer);
+    const note = landing.frame === null || frame === landing.frame ? '' : ` At frame ${landing.frame}, where the chains land, it sits ${rebaseOffset(comp, layer, oldParent, parent, oldToNew, landing.frame)} px from the old chain.`;
+    let atZero: Mat2x3 | null = null;
+    try {
+      atZero = multiply(invert(chainAt(comp, parent, 0)), chainAt(comp, oldParent, 0));
+    } catch {
+      atZero = null;
+    }
+    const message = `"${layer.name}": re-based at frame ${frame} while "${last.name}" in the parent chains is animated, so at frame 0 it sits ${offset} px from where the old chain held it, and it follows only its new parent.${note}${carried(oldToNew, atZero)}`;
+    state.report.push(motionItem('warn', 'PARENT_REBASE_ANIMATED', message, layer.id, { at: frame, landing: landing.frame, offset }));
+    // at the design's place the layer sits in its Figma box, so the box check stays on and can still refuse a wrong rebase
+    if (at !== undefined || !landing.design) freeFromFigmaBox(layer);
   }
   // a matte helper shares its primary's parent (decisions row Importer helper layers), so it goes along
   const mattes = helpersOf(comp, layer.id).filter((h) => isMatteRole(h) && h.parent === layer.parent);
@@ -367,7 +502,8 @@ export function reparent(state: MotionState, layer: Layer, parent: Layer | null,
   state.afterScript?.push(() => {
     if (chainKeys(chains) === before) return;
     const moved = chains.filter(transformKeyedOrAnimated);
-    const f = landingOf(moved);
+    const now = landingOf(state, comp, oldParent, parent, moved);
+    const f = now.frame ?? clamp(Math.max(0, ...moved.flatMap(transformAnchors)));
     const point = apply(layerMatrix(layer, f, comp.fps), sampleTrack(layer.transform.anchor, f, comp.fps));
     const lands = apply(chainAt(comp, parent, f), point);
     const held = apply(chainAt(comp, oldParent, f), apply(invert(oldToNew), point));
@@ -384,7 +520,7 @@ function chainKeys(chains: Layer[]): string {
   return JSON.stringify(chains.map((l) => transformTracks(l).map((t) => (isAnimated(t) && 'keys' in t ? t.keys.map((k) => [k.t, k.v]) : null))));
 }
 
-/** A layer rebased through an animated chain sits where that chain lands, which is no longer where Figma's box says (L-10). */
+/** A layer rebased anywhere but the design's place sits where that chain lands, which is no longer where Figma's box says (L-10). */
 function freeFromFigmaBox(layer: Layer): void {
   const figma = layer.origin?.figma;
   if (figma !== undefined) figma.boxRebased = true;

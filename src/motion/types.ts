@@ -1,6 +1,6 @@
 // The seams inside src/motion (docs/dev-notes/phase2-contracts.md section 3). The handle interfaces a script sees are in
 // src/ir/types.ts (MotionApi and friends) and re-exported from api.ts; this file holds what the modules pass each other.
-import type { AeEase, AeirProject, Animated, Authored, Comp, Ease, Handle, ReportItem } from '../ir/types.ts';
+import type { AeEase, AeirProject, Animated, Authored, Comp, Ease, Handle, Layer, ReportItem } from '../ir/types.ts';
 import type { TrackInfo } from '../shared/index.ts';
 
 /** aeb motion run's flags. */
@@ -21,6 +21,11 @@ export interface MotionState {
   keyLines?: { file: string; lines: Map<string, number> };
   /** Set by runScript, run when the script ends: a verb that read a layer's place as it stood at its line checks it still holds. */
   afterScript?: (() => void)[];
+  /** The document before the script wrote anything, and the layers it added as they were made: where a layer's design place is read. */
+  scene?: AeirProject;
+  added?: Map<string, Layer>;
+  /** Layers a verb brought back from shy, by id, for GUIDE_SHOWN when the plan has run. */
+  shownGuides?: Set<string>;
 }
 
 /** What the key math needs to know about one track. */
@@ -33,6 +38,8 @@ export interface KeyContext {
   separable: boolean; // true only on a layer's joint Position (P2-8)
   report: ReportItem[];
   flip?: number[]; // per dimension, on a scale handle that takes magnitudes (7.2): -1 on a flipped axis
+  range?: [number, number]; // what After Effects accepts on this property, in IR units: a baked sample stops there
+  spacing?: BakeOptions & { used?: boolean }; // `every` and `smooth` on a verb: the runs it adds take them, and `used` says it added one
 }
 
 /** One requested key. `ease` shapes the segment that leaves this key (P2-10). */

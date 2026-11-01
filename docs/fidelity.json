@@ -1,5 +1,5 @@
 {
-  "$comment": "The preview support matrix (ARCHITECTURE.md section 8). Runtime source for lottie.fidelity() and render.pickBackend; docs/fidelity.md is generated from it (node --experimental-strip-types src/lottie/fidelity-md.ts --write). Each feature names a detect key that src/lottie/fidelity.ts scanFeatures() finds in a Lottie animation. Cells with evidence \"measured\" are re-checked by a committed test that fails when the engine disagrees: src/lottie/probes.test.ts on canvaskit, test/backends/probes.test.ts on skottie-native and the browser. A probe compares a backend with what Lottie asks for; only the rows that say so have been compared with After Effects. Text animator keys have never run on After Effects: probe p16 f is written and not run.",
+  "$comment": "The preview support matrix (ARCHITECTURE.md section 8). Runtime source for lottie.fidelity() and render.pickBackend; docs/fidelity.md is generated from it (node --experimental-strip-types src/lottie/fidelity-md.ts --write). Each feature names a detect key that src/lottie/fidelity.ts scanFeatures() finds in a Lottie animation. Cells with evidence \"measured\" are re-checked by a committed test that fails when the engine disagrees: src/lottie/probes.test.ts on canvaskit, test/backends/probes.test.ts on skottie-native and the browser. A probe compares a backend with what Lottie asks for; only the rows that say so have been compared with After Effects. Text animator keys have run on After Effects (p16 f, p17, the ease matrix); what they draw has not been compared with any preview, docs/dev-notes/phase2-live-cases.md.",
   "version": 2,
   "updated": "2026-10-31",
   "backends": {
@@ -875,23 +875,23 @@
     },
     {
       "id": "text-range-tracking",
-      "title": "tracking on part of the text",
+      "title": "tracking on part of the text, or under a moving range",
       "detect": "text:range-tracking",
       "support": {
         "canvaskit": {
-          "level": "partial",
+          "level": "yes",
           "evidence": "measured",
-          "note": "tracking 20 on two of four glyphs: the glyphs after the range keep 30 px (AE's Before and After split), lottie-web keeps 20; parity with After Effects unmeasured: p16 f"
+          "note": "tracking 20 on two of four glyphs: the first selected glyph moves +10, half the step, the next +20, and the glyphs after the range keep 30 px. After Effects draws the same, left edges 25, 92, 150, 197 px at 64 px (handoff/textcases-01, 2026-10-31)"
         },
         "skottie-native": {
-          "level": "partial",
+          "level": "yes",
           "evidence": "measured",
-          "note": "the same as canvaskit"
+          "note": "tracking 20 on two of four glyphs: the first selected glyph moves +10, half the step, the next +20, and the glyphs after the range keep 30 px. After Effects draws the same, left edges 25, 92, 150, 197 px at 64 px (handoff/textcases-01, 2026-10-31)"
         },
         "browser": {
           "level": "partial",
           "evidence": "measured",
-          "note": "adds the tracking after each selected glyph, so the glyphs after the range keep 20 px"
+          "note": "adds the tracking after each selected glyph, so the first selected glyph moves a whole step (+20 where After Effects and Skottie move +10) and the glyphs after the range keep 20 px, where they keep 30: left edges 25, 93, 140, 187 against 25, 92, 150, 197 (handoff/textcases-01, 2026-10-31)"
         }
       },
       "ir": "TextAnimator.props.tracking with a partial or keyed selector",
@@ -905,20 +905,92 @@
         "canvaskit": {
           "level": "yes",
           "evidence": "measured",
-          "note": "a linear mix, alpha 191 at half strength of a 50 % target; parity with After Effects unmeasured: p16 f"
+          "note": "a linear mix, ink 0.749 on a glyph half selected under a 50 % target. After Effects draws the same to the printed digit (handoff/textcases-01, 2026-10-31)"
         },
         "skottie-native": {
           "level": "yes",
           "evidence": "measured",
-          "note": "a linear mix; parity with After Effects unmeasured: p16 f"
+          "note": "a linear mix, ink 0.749 on a glyph half selected under a 50 % target. After Effects draws the same to the printed digit (handoff/textcases-01, 2026-10-31)"
         },
         "browser": {
           "level": "partial",
           "evidence": "measured",
-          "note": "multiplies the target by the strength first: alpha 159 where the linear mix is 191; a target of 0 is exact"
+          "note": "multiplies the target by the strength first: ink 0.624 where After Effects and Skottie read 0.749 on a glyph half selected under a 50 % target (handoff/textcases-01, 2026-10-31); a target of 0 is exact, text-range-reveal"
         }
       },
       "ir": "TextAnimator.props.opacity with a partial or keyed selector",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-range-reveal",
+      "title": "a keyed or partial selection over an opacity of 0 (the reveal)",
+      "detect": "text:range-reveal",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "the glyph the range's edge is inside takes the fraction of it selected, Start, End and Offset alike; all three engines print the same strength on 38 cases, a range past 100 selects nothing and does not wrap; After Effects reads the same on every case of handoff/textcases-01, 2026-10-31, and handoff/reveal-01 passes aeb verify --against ae on 6 of 6 frames"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "the glyph the range's edge is inside takes the fraction of it selected, Start, End and Offset alike; all three engines print the same strength on 38 cases, a range past 100 selects nothing and does not wrap; After Effects reads the same on every case of handoff/textcases-01, 2026-10-31, and handoff/reveal-01 passes aeb verify --against ae on 6 of 6 frames"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "the glyph the range's edge is inside takes the fraction of it selected, Start, End and Offset alike; all three engines print the same strength on 38 cases, a range past 100 selects nothing and does not wrap; After Effects reads the same on every case of handoff/textcases-01, 2026-10-31, and handoff/reveal-01 passes aeb verify --against ae on 6 of 6 frames"
+        }
+      },
+      "ir": "TextAnimator.props.opacity static at 0 under a keyed text.range (L-22)",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-range-transform",
+      "title": "position, scale or rotation under a keyed or partial selection",
+      "detect": "text:range-transform",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "a half-selected glyph takes half the value; the three engines agree within 1 px; After Effects moves a half-selected glyph by half the value too, position -20 reads tops 1094, 1104, 1114 (handoff/textcases-01, 2026-10-31)"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "a half-selected glyph takes half the value; the three engines agree within 1 px; After Effects moves a half-selected glyph by half the value too, position -20 reads tops 1094, 1104, 1114 (handoff/textcases-01, 2026-10-31)"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "a half-selected glyph takes half the value; the three engines agree within 1 px; After Effects moves a half-selected glyph by half the value too, position -20 reads tops 1094, 1104, 1114 (handoff/textcases-01, 2026-10-31)"
+        }
+      },
+      "ir": "TextAnimator.props.position, scale or rotation under text.range (L-22)",
+      "fixture": "src/lottie/probes.ts"
+    },
+    {
+      "id": "text-range-lines",
+      "title": "a keyed or partial selection in characters over several lines",
+      "detect": "text:range-lines",
+      "support": {
+        "canvaskit": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "the line break takes no share of the range, so Start 60 on two glyphs, a break and two glyphs reads 40 % of the third glyph. After Effects reads the same .400 (handoff/textcases-01, 2026-10-31)"
+        },
+        "skottie-native": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "the line break takes no share of the range, so Start 60 on two glyphs, a break and two glyphs reads 40 % of the third glyph. After Effects reads the same .400 (handoff/textcases-01, 2026-10-31)"
+        },
+        "browser": {
+          "level": "yes",
+          "evidence": "measured",
+          "note": "the same as Skottie and After Effects: the break takes no share (handoff/textcases-01, 2026-10-31)"
+        }
+      },
+      "ir": "text.range on a document with a line break, basedOn characters (L-22)",
       "fixture": "src/lottie/probes.ts"
     },
     {
@@ -951,19 +1023,19 @@
       "detect": "text:selector-round",
       "support": {
         "canvaskit": {
-          "level": "partial",
+          "level": "yes",
           "evidence": "measured",
-          "note": "the curve differs from lottie-web by up to 2 px at an amplitude of 32; neither is compared with AE: p16 f"
+          "note": "peak ink per glyph of eight, Round .557 .255 .090 .012, Smooth .976 .733 .267 .024, mirrored. After Effects prints the same digits (handoff/textcases-01, 2026-10-31)"
         },
         "skottie-native": {
-          "level": "partial",
+          "level": "yes",
           "evidence": "measured",
-          "note": "the same as canvaskit"
+          "note": "peak ink per glyph of eight, Round .557 .255 .090 .012, Smooth .976 .733 .267 .024, mirrored. After Effects prints the same digits (handoff/textcases-01, 2026-10-31)"
         },
         "browser": {
           "level": "partial",
           "evidence": "measured",
-          "note": "the curve differs from Skottie by up to 2 px at an amplitude of 32; neither is compared with AE: p16 f"
+          "note": "Round .518 .220 .075 .008, Smooth .961 .690 .310 .039 where After Effects and Skottie read .557 .255 .090 .012 and .976 .733 .267 .024: up to 2 px at an amplitude of 32 (handoff/textcases-01, 2026-10-31)"
         }
       },
       "ir": "RangeSelector.shape 5, 6",
@@ -1178,23 +1250,47 @@
       "detect": "ir:ligatures",
       "support": {
         "canvaskit": {
-          "level": "no",
+          "level": "yes",
           "evidence": "verified",
-          "note": "chars[] holds one outline per code point (glyphForCodePoint), and kerning is read with calt, clig, liga and rclt off, so a ligature or a contextual alternate is never drawn. Width at 20 px, shaped against drawn: Roboto Regular fi 11.084 against 11.816, ffi 17.070 against 18.770; Inter Regular -> 19.091 against 22.386. Whether After Effects forms them by default has not been probed"
+          "note": "chars[] holds one outline per code point (glyphForCodePoint), and kerning is read with calt, clig, liga and rclt off, so a ligature or a contextual alternate is never drawn. Width at 20 px, shaped against drawn: Roboto Regular fi 11.084 against 11.816, ffi 17.070 against 18.770; Inter Regular -> 19.091 against 22.386. After Effects forms none by default either: TextDocument.ligature reads false, fi and -> stay two glyphs (p35_ligatures), so preview and AE agree and Figma, which forms them, is the one that differs. ligature = true forms fi and not ->"
         },
         "skottie-native": {
-          "level": "no",
+          "level": "yes",
           "evidence": "verified",
-          "note": "chars[] holds one outline per code point (glyphForCodePoint), and kerning is read with calt, clig, liga and rclt off, so a ligature or a contextual alternate is never drawn. Width at 20 px, shaped against drawn: Roboto Regular fi 11.084 against 11.816, ffi 17.070 against 18.770; Inter Regular -> 19.091 against 22.386. Whether After Effects forms them by default has not been probed"
+          "note": "chars[] holds one outline per code point (glyphForCodePoint), and kerning is read with calt, clig, liga and rclt off, so a ligature or a contextual alternate is never drawn. Width at 20 px, shaped against drawn: Roboto Regular fi 11.084 against 11.816, ffi 17.070 against 18.770; Inter Regular -> 19.091 against 22.386. After Effects forms none by default either: TextDocument.ligature reads false, fi and -> stay two glyphs (p35_ligatures), so preview and AE agree and Figma, which forms them, is the one that differs. ligature = true forms fi and not ->"
         },
         "browser": {
-          "level": "no",
+          "level": "yes",
           "evidence": "verified",
-          "note": "chars[] holds one outline per code point (glyphForCodePoint), and kerning is read with calt, clig, liga and rclt off, so a ligature or a contextual alternate is never drawn. Width at 20 px, shaped against drawn: Roboto Regular fi 11.084 against 11.816, ffi 17.070 against 18.770; Inter Regular -> 19.091 against 22.386. Whether After Effects forms them by default has not been probed"
+          "note": "chars[] holds one outline per code point (glyphForCodePoint), and kerning is read with calt, clig, liga and rclt off, so a ligature or a contextual alternate is never drawn. Width at 20 px, shaped against drawn: Roboto Regular fi 11.084 against 11.816, ffi 17.070 against 18.770; Inter Regular -> 19.091 against 22.386. After Effects forms none by default either: TextDocument.ligature reads false, fi and -> stay two glyphs (p35_ligatures), so preview and AE agree and Figma, which forms them, is the one that differs. ligature = true forms fi and not ->"
         }
       },
       "ir": "any text whose face forms one, such as fi in Roboto or -> in Inter. Nothing detects it: a scene's strings are not shaped here",
-      "fixture": "src/lottie/glyphs.ts PLAIN_GLYPHS"
+      "fixture": "src/lottie/glyphs.ts PLAIN_GLYPHS; probes/ae-26.5-macos/scripts/p35_ligatures.jsx"
+    },
+    {
+      "id": "promoted-scale",
+      "title": "scale above 100 on a promoted precomp",
+      "detect": "ir:promoted-scale",
+      "support": {
+        "canvaskit": {
+          "level": "partial",
+          "evidence": "verified",
+          "note": "the preview draws the vector at the new size, so it stays sharp. After Effects rasterizes the CT-off precomp at its comp's size and scales the pixels: Card at 150 with opacity keys holds 45 % of the edge energy of the same scale keys on the shape layers, largest neighbour step 151 against 229, an item's edge 2 rows against 1. Whether that wants Collapse Transformations or a larger comp is a design call, and the planner stands"
+        },
+        "skottie-native": {
+          "level": "partial",
+          "evidence": "verified",
+          "note": "the preview draws the vector at the new size, so it stays sharp. After Effects rasterizes the CT-off precomp at its comp's size and scales the pixels: Card at 150 with opacity keys holds 45 % of the edge energy of the same scale keys on the shape layers, largest neighbour step 151 against 229, an item's edge 2 rows against 1. Whether that wants Collapse Transformations or a larger comp is a design call, and the planner stands"
+        },
+        "browser": {
+          "level": "partial",
+          "evidence": "verified",
+          "note": "the preview draws the vector at the new size, so it stays sharp. After Effects rasterizes the CT-off precomp at its comp's size and scales the pixels: Card at 150 with opacity keys holds 45 % of the edge energy of the same scale keys on the shape layers, largest neighbour step 151 against 229, an item's edge 2 rows against 1. Whether that wants Collapse Transformations or a larger comp is a design call, and the planner stands"
+        }
+      },
+      "ir": "a lifted bundle, or a promoted group, with scale keys past 100: Collapse Transformations is off on it (10.8). Nothing detects it, because the planner promoted it for its opacity and the preview has no raster to soften",
+      "fixture": "probes/results/26.5-mac/scale150-lifted-frame-30.png against scale150-vector-frame-30.png, handoff/scale-lifted-02 and scale-vector-02"
     },
     {
       "id": "text-runs",
@@ -1266,7 +1362,7 @@
     },
     {
       "row": "Per-character styling",
-      "ours": "runs through characterRange on 24.3+ (10.13); animators with range selectors in Phase 2 (preview: test/backends/text-animator; AE keys: p16 f, not run)",
+      "ours": "runs through characterRange on 24.3+ (10.13); animators with range selectors from Phase 2, text.range (preview: test/backends/text-animator, test/motion/text-reveal.js; AE keys: p16 f, p17, the ease matrix's Selector rows; what AE draws is not compared yet)",
       "phase": 1,
       "fixture": "test/fake-ae/phase1.test.ts 'text runs: the 60-text order on 24.3+'; test/fixtures/figma/mcp/ui-card 6:20 (two styled runs, built in AE on the Phase 1 live run); test/fake-ae/phase1-hostile-figma.test.ts (TEXT_RUNS_SKIPPED at 24.0)",
       "status": "proven"

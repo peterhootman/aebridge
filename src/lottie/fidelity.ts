@@ -115,13 +115,15 @@ const ANIMATOR_PROPS: Record<string, string> = {
   fc: 'text:animator-fill', sw: 'text:animator-stroke-width', ls: 'text:animator-line-spacing',
 };
 
-function scanAnimator(an: Rec, at: string, push: (detect: string, at: string, detail?: string) => void): void {
+function scanAnimator(an: Rec, at: string, lines: boolean, push: (detect: string, at: string, detail?: string) => void): void {
   const props = isRecord(an['a']) ? (an['a'] as Rec) : {};
   const sel = isRecord(an['s']) ? (an['s'] as Rec) : {};
   for (const [k, detect] of Object.entries(ANIMATOR_PROPS)) if (k in props) push(detect, `${at}/a/${k}`);
   const full = fullRange(sel);
   if (!full && 't' in props) push('text:range-tracking', `${at}/s`);
-  if (!full && 'o' in props && !staticIs(props['o'], 0)) push('text:range-opacity', `${at}/s`);
+  if (!full && 'o' in props) push(staticIs(props['o'], 0) ? 'text:range-reveal' : 'text:range-opacity', `${at}/s`);
+  if (!full && ('p' in props || 's' in props || 'r' in props)) push('text:range-transform', `${at}/s`);
+  if (!full && lines && (sel['b'] === undefined || sel['b'] === 1 || sel['b'] === 2)) push('text:range-lines', `${at}/s`);
   const shape = sel['sh'];
   if (shape === 2 || shape === 3 || shape === 4) push('text:selector-ramp', `${at}/s/sh`, `shape ${shape}`);
   if (shape === 5 || shape === 6) push('text:selector-round', `${at}/s/sh`, `shape ${shape}`);
@@ -247,8 +249,10 @@ export function scanFeatures(lottie: LottieAnimation | Rec): Occurrence[] {
         const t = raw['t'] as Rec;
         if (Array.isArray(t['a']) && t['a'].length) {
           push('text:animators', `${at}/t/a`);
+          const docs = isRecord(t['d']) && Array.isArray((t['d'] as Rec)['k']) ? ((t['d'] as Rec)['k'] as unknown[]) : [];
+          const lines = docs.some((k) => isRecord(k) && isRecord(k['s']) && typeof k['s']['t'] === 'string' && /[\r\n]/.test(k['s']['t']));
           (t['a'] as unknown[]).forEach((an, ai) => {
-            if (isRecord(an)) scanAnimator(an, `${at}/t/a/${ai}`, push);
+            if (isRecord(an)) scanAnimator(an, `${at}/t/a/${ai}`, lines, push);
           });
         }
         const keys = isRecord(t['d']) && Array.isArray((t['d'] as Rec)['k']) ? ((t['d'] as Rec)['k'] as unknown[]) : [];

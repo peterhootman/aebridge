@@ -1,6 +1,6 @@
 // The ease matrix of docs/dev-notes/phase2-contracts.md section 4, end to end through the fake AE: buildAe, the runtime's own
 // keyframe code, the real exporter, the folder channel read back through src/ae/rifx.ts, and checkEases on the numbers the live
-// channel would carry. Key times run in the float32 model AE 26.5 measured (p04 drift). The fake is not AE: the live stage runs
+// channel would carry. Key times run in the model AE 26.5 measured (p33). The fake is not AE: the live stage runs
 // the same fixture through the same harness (contract section 4); what the fake assumes is tagged in test/fake-ae/traps.json.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,7 +20,7 @@ let actual: ExportDoc;
 let result: EaseCheckResult;
 
 before(() => {
-  built = buildAndRun(fixture(), { buildId: '01JBEASEMATRIX000000000000', run: { keyTimeModel: 'float32' } });
+  built = buildAndRun(fixture(), { buildId: '01JBEASEMATRIX000000000000' });
   actual = channelPrecision(built.run.export);
   result = checkEases({ snapshot: built.snapshot, expected: built.expected, actual, run: built.run.run });
 });
@@ -75,6 +75,9 @@ const TABLE: Record<string, string> = {
   'Animator Position': 'L O H B B H A A B B',
   'Animator Scale': 'L O H H B H A A B B',
   'Animator Fill': 'L O H B B H A A B B',
+  'Selector Start': 'L O H H B H A A B B',
+  'Selector End': 'L O H H B H A A B B',
+  'Selector Offset': 'L O H H B H A A B B',
 };
 
 function familyOf(column: string): number {
@@ -101,7 +104,7 @@ test('every cell of the contract table has its layer and its route; every family
   }
   assert.deepEqual(MATRIX_CELLS.filter((c) => c.row === 'TEXT_DOCUMENT'), [{ row: 'TEXT_DOCUMENT', column: 'hold', route: 'O' }]);
   const extras = MATRIX_CELLS.filter((c) => c.column === 'extra').map((c) => c.row);
-  for (const row of ['Roving', 'Morph', 'Hold both sides', 'Hold one side, BEZIER in', 'Hold one side, BEZIER out', 'LINEAR in BEZIER out', 'Asymmetric flags', 'Zero-delta dimension', 'Baked spring', 'Smooth bake']) assert.ok(extras.includes(row), row);
+  for (const row of ['Roving', 'Morph', 'Selector Words', 'Hold both sides', 'Hold one side, BEZIER in', 'Hold one side, BEZIER out', 'LINEAR in BEZIER out', 'Asymmetric flags', 'Zero-delta dimension', 'Baked spring', 'Smooth bake']) assert.ok(extras.includes(row), row);
   assert.equal(built.snapshot.doc.comps[0]!.layers.length, MATRIX_CELLS.length);
 });
 
@@ -252,9 +255,11 @@ test('roving reproduces the re-time and matches run.json; selectors key under bo
   assert.deepEqual((index.get('ADBE Text Index Start')?.keys as Keyframe<number>[]).map((x) => x.v), [0, 2]);
   assert.equal(index.get('ADBE Text Range Units')?.value, 2);
   assert.equal(index.get('ADBE Text Index End')?.value, 2);
+  const words = actualLeaves('Selector Words extra');
+  assert.deepEqual([words.get('ADBE Text Range Type2')?.value, words.get('ADBE Text Percent End')?.value, words.get('ADBE Text Opacity')?.value], [3, 80, 0], 'static, off the defaults');
 });
 
-test('a non-integer frame rate: the same cells at 29.97 fps pass with key times in float32 (p04 drift)', () => {
+test('a non-integer frame rate: the same cells at 29.97 fps pass, as they do on AE (handoff/m2997-01, p33)', () => {
   const doc = fixture();
   doc.comps[0]!.fps = 29.97;
   doc.comps[0]!.layers = doc.comps[0]!.layers.filter((l) => /(cubic (inSine|outCirc)|custom|back inBack|Roving|Asymmetric)/.test(l.name));
@@ -266,7 +271,7 @@ test('a non-integer frame rate: the same cells at 29.97 fps pass with key times 
       for (const k of t.keys) delete k.ae;
     });
   }
-  const b = buildAndRun(doc, { buildId: '01JBEASEMATRIX2997000000000', run: { keyTimeModel: 'float32' } });
+  const b = buildAndRun(doc, { buildId: '01JBEASEMATRIX2997000000000' });
   try {
     const r = checkEases({ snapshot: b.snapshot, expected: b.expected, actual: channelPrecision(b.run.export), run: b.run.run });
     assert.deepEqual(r.failures.slice(0, 5), []);

@@ -110,6 +110,8 @@ export interface Owner {
   _timeRemapOn?(): boolean;
   /** The comp's duration in seconds, on owners that live in a comp. */
   _compDuration?(): number;
+  /** The comp's rate as given, what a key's time is stored against (p33). */
+  _compFps?(): number;
 }
 
 let ROW_VERSION_CACHE = new Map<string, boolean>();
@@ -944,7 +946,7 @@ export class PropertyApi extends PropertyBaseApi {
     if (p.ancestor('ADBE Text Animator')) this._host._trap('animator-keys-unmeasured', this._path(), `${times.length} key(s) on ${p.mn}`);
     const end = p.owner._compDuration?.();
     for (let i = 0; i < times.length; i++) {
-      const t = this._host._keyTime(Number(times[i]));
+      const t = this._host._keyTime(Number(times[i]), p.owner._compFps?.());
       if (!Number.isFinite(t)) throw paramError('setValuesAtTimes', 1, `Value ${String(times[i])} is not a finite number.`);
       if (end !== undefined && p.pvt !== 'MARKER' && t >= end - 1e-9) this._host._trap('key-at-comp-end', this._path(), `key at ${t} s of a ${end} s comp`);
       let v: unknown;
@@ -967,7 +969,7 @@ export class PropertyApi extends PropertyBaseApi {
   addKey(t: unknown): number {
     const p = this._p;
     if (!p.keyable() && p.pvt !== 'MARKER') throw aeError(`Can not create keyframes on ${p.mn}; it can not vary over time.`);
-    const time = this._host._keyTime(Number(t));
+    const time = this._host._keyTime(Number(t), p.owner._compFps?.());
     const v = p.pvt === 'NO_VALUE' ? undefined : p.keys.length > 0 ? cloneValue(p.pvt === 'TEXT_DOCUMENT' ? holdText(p, time) : valueAtTime(p.kind, p.keys, time, p.arity)) : cloneValue(p.value);
     return upsertKey(p, time, v, p.pvt === 'TEXT_DOCUMENT') + 1;
   }

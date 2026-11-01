@@ -17,7 +17,8 @@ export function notAnimatable(message: string): MotionError {
  * pass in silence, so `easing:` would be a straight line and `frmo:` a spring from the wrong value.
  */
 export function checkOptions(o: unknown, known: readonly string[], what: string): void {
-  if (o === null || typeof o !== 'object') return;
+  if (o === undefined) return;
+  if (o === null || typeof o !== 'object') throw invalid(`${what} takes an options object, got ${show(o)}`);
   for (const name of Object.keys(o)) {
     if (known.includes(name)) continue;
     // `easing` is three edits from `ease`, which is as far as a name goes, and the likeliest slip of all

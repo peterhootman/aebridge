@@ -146,21 +146,42 @@ function resize(comp: Comp, frames: number): Layer[] {
 /**
  * What a lengthened comp nests has to last as long, or everything inside a precomp goes blank at the old end while the main comp
  * runs on (ruling L-15). A precomp layer that ran to the old end, over a comp that ended there too, takes that comp along, all the
- * way down. A time remap decides its own frames, and a comp that ended elsewhere was cut that way on purpose.
+ * way down, by what the layer's stretch plays of it (L-25). A time remap decides its own frames, a reversed layer plays its comp
+ * from the end, and a comp that ended elsewhere was cut that way on purpose.
  */
 function lengthenNested(doc: AeirProject, comp: Comp, old: number, seen: Set<Comp>, grown: Comp[]): void {
   for (const layer of comp.layers) {
-    if (layer.kind !== 'precomp' || layer.timeRemap !== undefined || (layer.stretch ?? 100) !== 100 || layer.outPoint !== comp.durationFrames) continue;
+    const stretch = (layer.kind === 'precomp' ? layer.stretch ?? 100 : 100) / 100;
+    if (layer.kind !== 'precomp' || layer.timeRemap !== undefined || stretch <= 0 || layer.outPoint !== comp.durationFrames) continue;
     const nested = doc.comps.find((c) => c.id === layer.comp);
     if (nested === undefined || seen.has(nested)) continue;
-    const rate = nested.fps / comp.fps;
+    // nested frames a host frame plays: its rate over the host's, and a stretch of 200 plays half as many
+    const rate = nested.fps / comp.fps / stretch;
     const ended = Math.round((old - layer.startTime) * rate);
-    const needs = Math.round((comp.durationFrames - layer.startTime) * rate);
+    // up, or a low nested rate ends short of the host and its last frames are blank; less the float noise of the division
+    const needs = Math.ceil((comp.durationFrames - layer.startTime) * rate - 1e-9);
     if (nested.durationFrames !== ended || needs <= ended) continue;
     seen.add(nested);
     resize(nested, needs);
     grown.push(nested);
     lengthenNested(doc, nested, ended, seen, grown);
+  }
+}
+
+/**
+ * A spring the old end stopped still stops there, snapping to its target at a frame that is no longer the end of anything. The script
+ * asked for this order, so the keys stand, and the warning says what writing the lines the other way round would give.
+ */
+function warnCutSprings(state: MotionState, comp: Comp, end: number): void {
+  for (const layer of comp.layers) {
+    walkTracks(layer, (track, pointer) => {
+      const { baked } = track as KeyedTrack;
+      const runs = baked === undefined ? [] : baked.source?.runs ?? [baked];
+      for (const run of runs) {
+        if (run.kind !== 'spring' || run.settled !== 'compEnd' || run.to !== end) continue;
+        state.report.push(motionItem('warn', 'SPRING_CLIPPED', `"${layer.name}" ${pointer}: the spring from frame ${run.from} was stopped at frame ${end} by the comp end, and comp ${comp.name} now runs on to frame ${comp.durationFrames}, so it still snaps to its target at frame ${end}. Write comp.duration above the spring`, `${layer.id}${pointer}`, { from: run.from, to: run.to, end: comp.durationFrames }));
+      }
+    });
   }
 }
 
@@ -174,10 +195,12 @@ export function setDuration(state: MotionState, frames: number): void {
   if (frames <= 0) throw new MotionError('MOTION_SCRIPT_INVALID', `comp.duration: a comp lasts at least one frame, got ${frames}`);
   const old = comp.durationFrames;
   if (frames === old) return;
+  const ends = new Map(state.doc.comps.map((c) => [c, c.durationFrames] as const));
   const cut = resize(comp, frames);
   if (frames > old) {
     const grown: Comp[] = [];
     lengthenNested(state.doc, comp, old, new Set([comp]), grown);
+    for (const c of [comp, ...grown]) warnCutSprings(state, c, ends.get(c) as number);
     if (grown.length > 0) {
       const shown = grown.slice(0, 8).map((c) => `${c.name} (${c.durationFrames})`).join(', ');
       state.report.push(motionItem('info', 'COMP_NESTED_LENGTHENED', `comp ${comp.name} went from ${old} to ${frames} frames, and ${grown.length} comp(s) it nests went with it: ${shown}${grown.length > 8 ? `, and ${grown.length - 8} more` : ''}`, comp.id, { comps: grown.map((c) => c.id) }));

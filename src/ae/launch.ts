@@ -33,7 +33,7 @@
 //      file exists (no write preference needed), once, at their start, and then create no window at all: no progress
 //      palette, no report palette, no final alert, no dialog (AE 26.5 kept every closed palette as an empty window
 //      until it quit, 2026-10-30). A human's File > Scripts > Run Script File finds no sidecar and gets the palettes.
-//      A SIGINT or SIGTERM takes the sidecar with it; only a SIGKILL or a crash can leave one, and then every human run
+//      A SIGINT, SIGTERM or SIGHUP (SIGBREAK on Windows) takes the sidecar with it; only a SIGKILL or a crash can leave one, and then every human run
 //      of that bundle shows no window until the next `aeb ae run` of it ends.
 //   8. Ask before sending: a running After Effects gets one trivial AppleEvent first (`count windows`, bound by its own
 //      `with timeout`, so nothing is killed). A launch into an AE that takes no events would wait out the whole --timeout
@@ -57,6 +57,8 @@ export const DEFAULT_TIMEOUT_S = 3600;
 export const DEFAULT_WINDOWS_LAUNCH_WAIT_S = 300;
 /** Seconds a running After Effects gets to answer `count windows` before a script is sent (rule 8). */
 export const ANSWER_TIMEOUT_S = 30;
+/** The longest delay setTimeout keeps: past it Node fires after 1 ms. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
 
 export type RunPath = 'applescript' | 'afterfx-r' | 'afterfx-s';
 export type LaunchErrorCode = 'LAUNCH_BUSY' | 'SCRIPT_PARSE_ERROR' | 'LAUNCH_FAILED' | 'LAUNCH_TIMEOUT' | 'LAUNCH_NO_ANSWER';
@@ -273,7 +275,7 @@ export function answerArgs(appName?: string): string[] {
 
 /** Whether the process list holds a running After Effects: its main binary, not a helper and not the Render Engine. */
 export function aeIsRunning(rows: ProcessRow[]): boolean {
-  return rows.some((r) => /\/Adobe After Effects(?! Render Engine)[^/]*\.app\/Contents\/MacOS\//.test(r.command));
+  return rows.some((r) => /\/Adobe After Effects(?! Render Engine)[^/]*\.app\/Contents\/MacOS\/After Effects(\s|$)/.test(r.command));
 }
 
 /** The application name for `tell application <name>`: the .app's base name, found inside a folder if needed. */
@@ -769,7 +771,7 @@ async function requireAnswer(deps: LaunchDeps, appName: string | null): Promise<
   if ((r.code ?? -1) !== 0 && /-1712|timed out/i.test(r.stderr)) {
     throw new LaunchError(
       'LAUNCH_NO_ANSWER',
-      `After Effects is running but did not answer one trivial AppleEvent in ${ANSWER_TIMEOUT_S} s, so nothing was sent to it and the lock is free. Look at it: a modal, a render, or a display that is off can each hold its events (a Mac left locked held them for hours, and they ran 2 s after the display came back on, 26.5 REPORT.md section 17). Then run this again`,
+      `After Effects is running but did not answer one trivial AppleEvent in ${ANSWER_TIMEOUT_S} s, so nothing was sent to it and the lock is free. Look at it: a modal, a render, a display that is off, or an After Effects still starting can each hold its events (a Mac left locked held them for hours, and they ran 2 s after the display came back on, 26.5 REPORT.md section 17). Then run this again`,
       { timeout: ANSWER_TIMEOUT_S, stderr: r.stderr.slice(0, 2000) },
     );
   }
@@ -838,8 +840,9 @@ export async function run(entry: string, opts: RunOptions = {}): Promise<RunResu
     if (sidecar !== null) removeSidecar(sidecar);
     deps.resignal(signal);
   };
-  process.once('SIGINT', interrupted);
-  process.once('SIGTERM', interrupted);
+  // closing the terminal window is SIGHUP, and Ctrl-Break on Windows is SIGBREAK
+  const signals: NodeJS.Signals[] = ['SIGINT', 'SIGTERM', deps.platform === 'win32' ? 'SIGBREAK' : 'SIGHUP'];
+  for (const signal of signals) process.once(signal, interrupted);
   try {
     if (sidecar !== null) writeSidecar(sidecar);
     if (deps.platform === 'darwin') {
@@ -882,8 +885,7 @@ export async function run(entry: string, opts: RunOptions = {}): Promise<RunResu
       throw e;
     }
   } finally {
-    process.off('SIGINT', interrupted);
-    process.off('SIGTERM', interrupted);
+    for (const signal of signals) process.off(signal, interrupted);
     if (sidecar !== null) removeSidecar(sidecar);
     if (!keepLock) releaseLock(lockFile, deps.pid);
   }
@@ -1021,10 +1023,11 @@ async function runWindows(script: string, opts: RunOptions, deps: LaunchDeps, lo
   } catch (e) {
     throw new LaunchError('LAUNCH_FAILED', `cannot start ${exe}: ${(e as Error).message}`, { exe });
   }
-  // AfterFX.exe has no `with timeout`, so the bound is here: the child is left alone, like osascript on a Mac, and the lock stays
+  // AfterFX.exe has no `with timeout`, so the bound is here: the child is left alone, like osascript on a Mac, and the lock stays.
+  // A timer past 2^31 - 1 ms fires at once, and validateTimeout's limit is AppleScript's, which is far above it
   let timer: NodeJS.Timeout | undefined;
   const bound = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), timeout * 1000);
+    timer = setTimeout(() => resolve(null), Math.min(timeout * 1000, MAX_TIMER_MS));
   });
   let pid: number | null = null;
   let r;
@@ -1044,7 +1047,13 @@ async function runWindows(script: string, opts: RunOptions, deps: LaunchDeps, lo
   if (r === null) {
     const timedOutAt = new Date().toISOString();
     updateLock(lockFile, { ...info, osascriptPid: pid, aeStillRunning: true, timedOutAt });
-    throw new LaunchError('LAUNCH_TIMEOUT', `AfterFX.exe did not return in ${timeout} seconds: ${path.basename(script)} may be running, or may never have started, so look for a modal in AE. The lock is kept so no second script can be sent; run aeb ae clear-lock only once AE sits idle with no script running`, { timeout, lockFile, timedOutAt });
+    // left alone is not waited for: a referenced child and its open pipes would keep this process alive until AE quits, and the
+    // command that reported the timeout would never return
+    child.unref?.();
+    (child.stdout as { destroy?: () => void } | null | undefined)?.destroy?.();
+    (child.stderr as { destroy?: () => void } | null | undefined)?.destroy?.();
+    const live = pid === null ? '' : ` AfterFX.exe is still pid ${pid}, so aeb ae clear-lock answers LAUNCH_BUSY until it exits.`;
+    throw new LaunchError('LAUNCH_TIMEOUT', `AfterFX.exe did not return in ${timeout} seconds: ${path.basename(script)} may be running, or may never have started, so look for a modal in AE. The lock is kept so no second script can be sent; run aeb ae clear-lock only once AE sits idle with no script running.${live}`, { timeout, lockFile, timedOutAt, ...(pid === null ? {} : { pid }) });
   }
   return {
     exit: r.code ?? -1,

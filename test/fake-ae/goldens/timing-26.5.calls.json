@@ -1247,26 +1247,6 @@
    "run": "build",
    "kind": "call",
    "target": "layer#2/ADBE Transform Group/ADBE Position",
-   "member": "setSpatialTangentsAtKey",
-   "args": [
-    1,
-    [
-     0,
-     0,
-     0
-    ],
-    [
-     0,
-     0,
-     0
-    ]
-   ],
-   "result": null
-  },
-  {
-   "run": "build",
-   "kind": "call",
-   "target": "layer#2/ADBE Transform Group/ADBE Position",
    "member": "setSpatialContinuousAtKey",
    "args": [
     1,
@@ -1278,49 +1258,7 @@
    "run": "build",
    "kind": "call",
    "target": "layer#2/ADBE Transform Group/ADBE Position",
-   "member": "setSpatialAutoBezierAtKey",
-   "args": [
-    1,
-    false
-   ],
-   "result": null
-  },
-  {
-   "run": "build",
-   "kind": "call",
-   "target": "layer#2/ADBE Transform Group/ADBE Position",
-   "member": "setSpatialTangentsAtKey",
-   "args": [
-    2,
-    [
-     0,
-     0,
-     0
-    ],
-    [
-     0,
-     0,
-     0
-    ]
-   ],
-   "result": null
-  },
-  {
-   "run": "build",
-   "kind": "call",
-   "target": "layer#2/ADBE Transform Group/ADBE Position",
    "member": "setSpatialContinuousAtKey",
-   "args": [
-    2,
-    false
-   ],
-   "result": null
-  },
-  {
-   "run": "build",
-   "kind": "call",
-   "target": "layer#2/ADBE Transform Group/ADBE Position",
-   "member": "setSpatialAutoBezierAtKey",
    "args": [
     2,
     false
@@ -2038,7 +1976,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge 0.1.0 build 01JBTIMING0FAKEAE000000000\rlayers 3, built 3, failed 0, skipped 0, text 1, substituted fonts 0\rpresets 0, preset failures 0, 74 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference o...(1934 chars)",
+    "aebridge 0.1.0 build 01JBTIMING0FAKEAE000000000\rlayers 3, built 3, failed 0, skipped 0, text 1, substituted fonts 0\rpresets 0, preset failures 0, 75 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference o...(1934 chars)",
     {
      "multiline": true,
      "readonly": true,

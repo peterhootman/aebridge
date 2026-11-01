@@ -177,14 +177,18 @@ test('several runs unbake to every authored key, on the frames they were written
   assert.equal((two.baked?.source?.runs[1]?.authored as { stiffness: number }).stiffness, 300, 'each run has its own spring');
 });
 
-test('a written key after unbake drops the recipe: the keys are the script\'s now, and bake leaves them', () => {
+test('a key written away from an unbaked spring leaves the recipe, and one that crosses it takes it (L-24)', () => {
   const d = unbake(rigged('a spring'));
   const layer = d.comps[0]?.layers[0] as Layer;
-  const c = ctx(layer, '/transform/rotation');
-  layer.transform.rotation = insertSegment(layer.transform.rotation, 0, 1, 200, 10, ease.outCubic, c);
+  const report: ReportItem[] = [];
+  const c = ctx(layer, '/transform/rotation', report);
+  layer.transform.rotation = insertSegment(layer.transform.rotation, 90, 1, 200, 10, ease.outCubic, c);
+  assert.ok((layer.transform.rotation as KeyedTrack<number>).unbaked, 'nothing crossed it');
+  assert.equal((layer.transform.rotation as KeyedTrack<number>).authored?.kind, 'spring');
+  assert.ok((bake(d).comps[0]?.layers[0]?.transform.rotation as KeyedTrack<number>).keys.length > 4, 'the spring comes back, not its two end keys');
+  layer.transform.rotation = insertSegment(layer.transform.rotation, 0, 1, 15, 5, ease.outCubic, c);
   assert.equal((layer.transform.rotation as KeyedTrack<number>).unbaked, undefined);
-  assert.equal((layer.transform.rotation as KeyedTrack<number>).authored, undefined, 'and one spring no longer covers the track');
-  assert.equal((bake(d).comps[0]?.layers[0]?.transform.rotation as KeyedTrack<number>).keys.length, 4);
+  assert.equal(report.filter((i) => i.code === 'UNBAKE_NO_PROVENANCE' && i.level === 'warn').length, 1);
 });
 
 test('foreign-dense has no provenance: the keys stay and the report says why', () => {

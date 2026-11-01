@@ -1,5 +1,8 @@
 // compileKeys (section 4: a thin wrapper over shared.compileAe) and the overshoot rule (P2-8), owner motion-compile.
+import { lookup } from '../ae/matchnames.ts';
 import { trackInfoOf } from '../ae/track-info.ts';
+import { qualifyPointer, toMatchPath } from '../ae/typed-map.ts';
+import { get as calibrationGet } from '../calibration.ts';
 import type { AeirProject, Comp, Keyframe, Layer, ReportItem } from '../ir/types.ts';
 import { compileAe } from '../shared/index.ts';
 import { sideSeparates, walkTracks } from '../shared/compile.ts';
@@ -12,9 +15,25 @@ export function compileKeys(doc: AeirProject): AeirProject {
   return compileAe(doc, { kindOf: (pointer, layer) => trackInfoOf(pointer, layer) });
 }
 
+/** The AE range of a property in IR units, when matchnames.json gives one (the build refuses values past it, IR_VALUE_RANGE). */
+export function rangeOf(pointer: string, layer: Layer): [number, number] | null {
+  try {
+    const mp = toMatchPath(qualifyPointer(layer as never, pointer));
+    const row = lookup((mp[mp.length - 1] as string).replace(/:\d+$/, ''));
+    if (!row?.range) return null;
+    const cal = row.calibration;
+    const scale = cal && cal.appliedBy === 'emitter' && !cal.key.startsWith('commands.') ? (calibrationGet(cal.key, '26.5', 'mac').value as number) : 1;
+    return [(row.range[0] ?? -Infinity) / scale, (row.range[1] ?? Infinity) / scale];
+  } catch {
+    return null;
+  }
+}
+
 /** The KeyContext of a track reached through a document walk: the form the compile would read it in. */
 export function trackContext(comp: Comp, layer: Layer, pointer: string, track: { keys: Keyframe<unknown>[] }, report: ReportItem[]): KeyContext {
+  const range = rangeOf(pointer, layer);
   return {
+    ...(range === null ? {} : { range }),
     fps: comp.fps > 0 ? comp.fps : 30,
     compEnd: comp.durationFrames,
     layerId: layer.id,

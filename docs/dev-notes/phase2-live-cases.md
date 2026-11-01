@@ -38,14 +38,8 @@ Run it with `aeb probe run p16_motion`, alone, with AE free and Peter's project 
 |---|---|---|
 | The exit, section 7 example | The six steps of `phase2-contracts.md` section 4 | `run.json` `layers[*].failed` empty; no `TEXT_ANIMATOR_FAILED`; every `EASE_SPEED_READBACK` explained; `aeb motion verify` |
 | The ease matrix | The same six steps on `test/fixtures/ir/ease-matrix.aeir.json` | The rows with a p16 letter above; any `KEY_READBACK` |
-| A long bake on the real engine | A 2,000-frame spring on Position, joint | `layers[token].ms`. p04 timed `setValuesAtTimes` at 20,001 keys (about 500 ms), not the per-key tangent and flag calls a spatial track adds, which compile names on every key |
-| Time remap on nested comps at another fps | A 24 fps comp in a 30 fps comp | `toBuildDoc` now rescales the values into host frames, and `leaves.ts` and the runtime stay on the container's rate on purpose (`phase2-requests-build-motion.md` item 3). Covered in the fake by `src/build/motion.test.ts`; one live run should agree, then this row can go. Before the rescale it read: all divide by the container's rate although 7.6 says the values are nested-comp frames. Consistent, so the exit cannot see it (see the requests file) |
 
-| A bundle of more than 100 chunks | The stress IR of `src/build/motion.test.ts` (200 layers of 300 keys, 101 chunks, 20 MB) | `AEB_DATA_100` passes the runtime's regex and the fake, and p08 measured single literals up to 5 MB; nobody has loaded this much across this many chunks. `layers[token].ms` and the total time |
-| Keys on a layer with a non-zero `startTime` or a stretch | A keyed layer with `startTime: 12` and one with `stretch: 50`, through the six steps | `expected` holds composition seconds. `keyTime` reads composition time there, measured by p17 `i_stretch`; a bundle should agree, then this row can go |
-| Scale above 100 on a promoted layer | The example's Card with a scale key past 100, frames from `aeb build ae --frames` | A CT-off precomp is expected to rasterize at the nested comp's size, so a lifted vector bundle or a promoted group would soften where the same keys on the shape layer stayed sharp. No probe covers it; `docs/fidelity.md` should carry the line if it holds |
-| CT on with a keyed time remap | The example's Spinner, frames from `--frames` | The CT rule of section 2 does not mention time remap, so Spinner keeps CT on; whether AE honours a remap on a collapsed precomp is unmeasured |
-| Text animator behaviours the preview engines disagree on | Tracking on a partial range (Skottie +30 px, lottie-web +20), opacity at partial selection strength (191 against 159), Round and Smooth selector shapes (up to 2 px apart) | `aeb verify --against ae` on `test/backends/text-animator`. The unit of Tracking Amount is settled, px between characters at any size (p17 `d_tracking`), so `animatorReach` stands and the example's 960 px Card comp is right |
+| A bundle of more than 100 chunks, still open past 31 | The stress IR of `src/build/motion.test.ts` (200 layers of 300 keys, 101 chunks, 20 MB). The ramp stopped at 60 layers, 31 chunks, 6.1 MB, on its own rule: build flat (40.7 then 42.4 ms a layer), export not (3.98 then 5.74 s a layer). `phase2-exit-evidence.md`, the ramp | `AEB_DATA_100` passes the runtime's regex and the fake, and p08 measured single literals up to 5 MB; nobody has loaded this much across this many chunks. `layers[token].ms` and the total time |
 
 ## What each case's answer did
 
@@ -68,12 +62,54 @@ Run it with `aeb probe run p16_motion`, alone, with AE free and Peter's project 
 
 | Case | What it settles |
 |---|---|
-| Fade a primary with a background-blur plate (the UI Card entrance) | That a keyed opacity on an adjustment layer fades its blur, L-14. The fake and the gate only see plain layer opacity |
-| Set `fi` in Roboto and `->` in Inter, default shaping | Whether After Effects forms ligatures and contextual alternates by default. The `ligatures` row of `docs/fidelity.json` says the preview never does, and nothing says what AE does. A new probe, not yet written |
 | Watch the export palette on a bundle of about 50 layers run by hand | That the channel's ticks open it at 2 s (section 21 item 63). No person has seen it during a real export |
-| A separated Position with one dimension static | Whether a flat X track could be dropped. It is written today, and the static case was never built on AE |
+
+## Added by the text range verb (2026-10-31, L-22), all read on 26.5
+
+Every row moved to "Answered by the live cases" below.
+
+## Answered by the canary on 5f2a2ee (2026-10-31)
+
+| Case | Answer |
+|---|---|
+| CT on with a keyed time remap | AE honours it. Spinner keeps CT on, and the dot's centroid agrees with the preview within 0.08 px on all 13 frames of `handoff/motion-example-02` in the canary (`phase2-exit-evidence.md` step 3). Frames 12 and 30 at 8x and 18 and 59 whole were looked at |
+| Keyed guides stay undrawn | `shy` false, `enabled` false on the six keyed guides of UI Card in AE's export, comp `hideShyLayers` true |
+
+## For the last live stage
+
+The rest moved to "Answered by the live cases" below. What stays needs a person: AE started by hand.
+
+| Case | How | What it settles |
+|---|---|---|
+| The `count windows` check on a slow start | `aeb ae run` the moment AE is launched by hand, before it finishes starting | Whether 30 s covers a launch while AE is still starting (`LAUNCH_NO_ANSWER` now says so if not). The canary's 10 launches all found AE already up |
+
+## Answered by the live cases (2026-10-31)
+
+On the tree with L-22 to L-27. Numbers: `phase2-exit-evidence.md` under "Live cases", `probes/ae-26.5-macos/REPORT.md` section 18.
+
+| Case | Answer | What changed |
+|---|---|---|
+| The exit, on this tree | Passes. `handoff/motion-example-11` and `handoff/ease-matrix-11`, on the final runtime, numbers in the evidence file | Nothing |
+| Frames, on this tree | Section 7: 13 of 13 on both backends. UI Card: 10 of 10 on canvaskit, 9 of 10 on skottie-native; frame 12 is `NEW` at about 5 px, lighter than AE, the same place and size | Nothing. Left for Peter, the crop is `probes/results/26.5-mac/ui-card-frame-12-badge-ae-skottie-canvaskit.png` |
+| A plate fading over a high-contrast backdrop | AE fades an adjustment layer's result by its opacity | L-14 is measured now |
+| The matrix export's time | 69.1, 140.4, 269.4, about 259 and 204.9 s of script from the repo, at load 6, 345, 50, 15, 10: neither the bundle's place nor the load. The channel is the part that moves. A sample shows the Composition panel redrawing through the script, about 27 percent of main-thread time. Cause of the spread not established | Nothing. Still open: the same export with the comp panel closed by a person |
+| A long bake on the real engine | 1.28 ms a key, 1.9 s of 2.55 in three per-key spatial calls that changed nothing | L-29, 0.63 ms a key |
+| Time remap on nested comps at another fps | The same frames as at 30, within 5 levels | This row can go, as it asked |
+| Keys on a layer with a non-zero `startTime` or a stretch | `expected` and `keyTime` agree in composition seconds, 8 of 8 frames | This row can go |
+| Scale above 100 on a promoted layer | It softens: 45 percent of the edge energy at 150 | `promoted-scale` row in `docs/fidelity.md`, planner untouched |
+| Text animator behaviours the preview engines disagree on | Skottie matches AE on all 14 rows, lottie-web does not on Round, Smooth, partial opacity, partial tracking | `docs/fidelity.json`, probes compare with AE's digits |
+| Ligatures | AE forms none by default, as the preview. `ligature = true` forms `fi`, not `->` | `ligatures` row |
+| A separated Position with one dimension static | The flat track can be dropped, and stays | Nothing |
+| A glyph the range's edge is inside | Half selected reads .502 ink, as every engine | `text-range-reveal` stands |
+| An Offset past 100, and Start past End | Nothing selected, and swapped | Nothing |
+| A line break in the count | It takes no share: the glyph after it reads .400 at Start 60 | `text-range-lines` is yes |
+| Based On words through a build | The matrix's `Selector Words` passes on its `static` rows | Nothing |
+| A reveal in the D1 gates | 6 of 6 frames | Nothing |
+| `set` on `text.position` and `text.scale` | Reaches AE, 4 of 4 frames | Nothing |
+| A rebase on a design frame | Children stay on their design rows while the card leaves | Nothing |
+| A 29.97 fps comp, not a row until now | Passes. Key times are not float32: `round(fround(t) * S) / S` | L-28, the fake's model |
 
 ## Left as they were, on purpose
 
-- Zero tangents and `spatialAutoBezier: false` are still written on every spatial key, though they equal p04's defaults. p04's defaults come from one machine, and an AE preference may change what a new spatial key gets (unmeasured). Writing them keeps the build deterministic at the cost of per-key calls.
+- Zero tangents and `spatialAutoBezier: false` are still asked for on every spatial key, though they equal p04's defaults. p04's defaults come from one machine, and an AE preference may change what a new spatial key gets (unmeasured). `AEB.writeKeys` reads each one and writes only what differs, since p34 put the three calls at 0.95 ms a key: the build stays deterministic on any preference.
 - `setSpatialContinuousAtKey` is only called with false (6.5 step 7). A block naming true relies on the measured default true.

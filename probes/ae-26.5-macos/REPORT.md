@@ -493,6 +493,79 @@ One observation, and it does not say what started the stall: scripts ran 36 minu
 
 These are AE's own progress windows, one per `app.project.save` and one per script, and they stay in the list after the work is over. That is a better reading of the "35 empty transparent windows" of 2026-10-30, which `runtime/src/builder/20-log.jsx` puts down to the palettes: this run was unattended and opened no palette at all. An export of five parts leaves six of them. Whether their number is what stopped AE taking a script is not known; it is one reading of what was seen, and the only time AE was restarted in this period, 2026-10-30 14:20, it was for the same pile.
 
+## 18. Live cases (p32_save_windows, p33_keytime, p34_spatial_calls, p35_ligatures, p36_separated; Phase 2 live stage)
+
+Run 2026-10-31 through `aeb ae run` and `aeb probe run`, one at a time, with the display held on. The full readings are in `docs/dev-notes/phase2-exit-evidence.md` under "Live cases"; this section keeps what a later version has to compare with. `probes/ae-26.5-macos/scripts/gen_live_cases.ts` writes the bundles' documents.
+
+### p32, do the windows pile up with the display on
+
+80 runs of one `app.project.save` on a 6.1 MB project, one at a time, in 70 s, load falling from 11.7 to 7.8. Read every 10 runs through `CGWindowListCopyWindowInfo`, read-only: the main window, and at most one Save Project beside it. `count windows` answered in 124 to 256 ms. 80 of 80 exit 0, 80 of 80 moved the file. During the 141 s export of 427 layers at load 345, sampled every 5 s: 2 or 3 on screen, back to 1 at the end.
+
+**They do not build with the display on.** AE closes these windows on its event loop, and the 63 to 68 of section 17 were what a stalled loop left behind, which is the reading the end of that section reached and this measures. There is no count to find and nothing for a user to do about them. What stalls AE is still not known; a locked Mac with its display off is the only condition it has been seen under.
+
+### p33, what a key time is
+
+`round(fround(t) * S) / S`: the double through float32, then to a tick of 1 / S.
+
+| Rate | S | Ticks a frame |
+|---:|---:|---:|
+| 24 | 24576 | 1024 |
+| 25 | 25600 | 1024 |
+| 30 | 30720 | 1024 |
+| 60 | 30720 | 512 |
+| 23.976 | 23976 | 1000 |
+| 29.97 | 23976 | 800 |
+| 59.94 | 23976 | 400 |
+
+Every bin of 30 histograms agrees: 1,000 keys on each doubling from 256 s to 8192 s and past, on 29.97, 30, 24, 60 and 59.94. So p04's 4.17e-5 s was one tick at 23976, and p17's doubles were frames below 512 s, where the float32 step is under half a tick. A time off a frame snaps at any size: 0.0123456789 reads 0.01233723958333 at 30 fps. Worst error at 30 fps: 0 below 512 s, 3.3e-5 to 1024, 6.5e-5 to 2048, 1.3e-4 to 4096, 2.3e-4 to 8192, 4.6e-4 past that. Ruling L-28.
+
+### p34, the spatial calls
+
+2,000 keys on Position, three rounds, load about 400: `setValuesAtTimes` 132 to 138 ms; `setSpatialTangentsAtKey` 0.12 ms a key; `setSpatialContinuousAtKey` 0.07; `setSpatialAutoBezierAtKey` 0.65; a read 0.012. A new key reads continuous true, auto-Bezier false, tangents zero. Ruling L-29: read, then write what differs. The long bake went from 1.28 to 0.63 ms a key.
+
+### What a selector draws, `handoff/textcases-01`
+
+Skottie and After Effects print the same peak ink, per glyph of eight, on all 14 rows: Round .557 .255 .090 .012, Smooth .976 .733 .267 .024, ramp up .937 to .063 in eighths, opacity 50 at half strength .749, tracking 20 on two of four at left edges 25, 92, 150, 197. lottie-web differs on Round, Smooth, partial opacity (.624) and partial tracking (10 px). `docs/fidelity.json` holds the rest.
+
+Reading these frames: AE's PNG holds the colour already matted on the comp's background, with the alpha beside it. On a comp with no opaque layer under the ink, read `1 - RGB`, and do not put RGB through the alpha again, or every partial value prints as its square.
+
+A plain text layer reads `collapseTransformation` true and refuses a write to it.
+
+### p35, ligatures
+
+Default shaping forms none: `fi` in Roboto (a font-sync substitute here) and Times, `->` in Inter, each its two glyphs, `TextDocument.ligature` false. `ligature = true` forms `fi` and leaves `->`.
+
+### p36, a separated Position with one static dimension
+
+X keyed, Y static, reads the same as Y on a flat track at every frame, worst 0. Y keeps 0 keys. The flat track could go; it stays.
+
+### Bundles, this tree
+
+| Bundle | What it read |
+|---|---|
+| `plate-01` | An adjustment layer's result fades with its opacity: each frame is the mix of no plate and full plate, 0.87 to 1.36 levels mean, against 12 to 49 from a plate stuck at 100. L-14 measured |
+| `timing-01` | Keys on `startTime` 12 at frames 18, 42 read 0.6, 1.4 s; keys on stretch 50 at frames 6, 36 read 0.2, 1.2 s; `aeb verify --against ae` 8 of 8 |
+| `nested24-01` | A 24 fps comp in a 30 fps comp: remap keys (0 s, 0) and (2 s, 1), frames within 5 levels of the same scene at 30 |
+| `scale-lifted-02`, `scale-vector-02` | A precomp isolated for opacity softens at 150: text edge energy 45 percent of the same keys on the shape layers. `docs/fidelity.md`, `promoted-scale` |
+| `rebase-01` | An exit on the parent leaves the children on their design rows, as L-23 expects |
+| `reveal-01`, `set-01` | A reveal passes `aeb verify --against ae` 6 of 6; a static `text.position` and `text.scale` reach AE |
+| `m2997-01` | 29.97 through the six steps: 342 keys, 5,424 comparisons, 0 failures |
+| `longbake-01`, `longbake-02` | 2,000 keys on Position: 2554 ms, then 1260 ms with L-29 |
+| `motion-example-11`, `ease-matrix-11` | The exit on the final runtime: 2,957 and 53,401 comparisons, 0 failures. `ui-card-10`: 3,339, 0 failures |
+
+### The matrix export's time, five readings
+
+427 layers from the repo's handoff: 69.1, 140.4, 269.4, about 259 and 204.9 s of script, at load 6, 345, 50, 15 and 10. Read 1.5 to 3.7 s and serialize 3.3 to 7.0 s throughout, so the rest is the channel. It follows neither the load nor where the bundle sits. An 8 s `sample` during the last one: 4,097 main-thread samples, all inside the script, 1,592 in `ScriptingPlugin::running`, where the engine pumps events, 1,103 of those in `CPanoProjItem::Diddle_RenderFrame`, the Composition panel redrawing while the script runs, 685 in `DrawOffstageLayerExtents`. So AE's idle loop draws an open comp's overlays through an export, about 27 percent of that sample. No run controlled what the panel shows. That is a lead for the spread and does not account for a factor of 4. Not established.
+
+### More than 100 chunks, the ramp stopped at 60 layers
+
+| Layers of 300 keys | Chunks | Script | Build per layer | Chunk | Export per layer | Export per KB |
+|---:|---:|---:|---:|---:|---:|---:|
+| 20 | 11 | 2.1 MB | 40.7 ms | 85.8 ms | 3.98 s | 30.1 ms |
+| 60 | 31 | 6.1 MB | 42.4 ms | 93.0 ms | 5.74 s | 44.5 ms |
+
+The build is flat. The export grew 1.44 times per layer, so the 200-layer bundle stayed unlaunched: its case says to stop when either grows faster than linearly. Every part saves the whole project, 2.49 MB a part at 20 layers and 4.60 at 60. Both `aeb motion verify` runs passed, 108,041 and 324,081 comparisons. 101 chunks have still never loaded on AE.
+
 ## Launcher requirement learned the hard way (applies to every probe and to the bridge CLI)
 
 - `DoScriptFile` AppleEvents are queued by AE. Killing `osascript` (shell timeout, or the default 120 s AppleEvent timeout `-1712`) does NOT stop the AE script; it keeps running with the "Executing Script <name>.jsx..." progress dialog blocking the UI (the dialog's time counter does not refresh while the engine is busy; its Cancel button works).

@@ -335,7 +335,26 @@ test('backend selection on the measured table: what each scene gets and what the
   const selector = { t: 0, xe: sp(0), ne: sp(0), a: sp(100), b: 1, rn: 0, sh: 5, r: 1, sm: sp(100), s: sp(0), e: sp(50), o: sp(0) };
   const text = pick(scene({ ty: 5, t: { d: { k: [] }, a: [{ nm: 'a', s: selector, a: { t: sp(10), p: sp([0, 1, 0]) } }] } }));
   assert.equal(text.backend, 'skottie-native');
-  assert.deepEqual(text.losses.map((l) => [l.level, (l.data as { feature: string }).feature]).sort(), [['warn', 'text-range-tracking'], ['warn', 'text-selector-round']]);
+  assert.deepEqual(text.losses.map((l) => [l.level, (l.data as { feature: string }).feature]).sort(), [], 'Skottie draws what AE draws for both (handoff/textcases-01)');
+  // a text range: Skottie draws what AE draws, which the browser does not on opacity and tracking, and a reveal is the same everywhere
+  const ranged = (a: Record<string, unknown>, sel: Record<string, unknown>, d: Record<string, unknown> = {}): LottieDoc => scene({ ty: 5, t: { d: { k: [{ s: { t: 'HI', ...d }, t: 0 }] }, a: [{ nm: 'a', s: { ...selector, sh: 1, e: sp(100), ...sel }, a }] } });
+  const moving = { s: { a: 1, k: [{ t: 0, s: [0], e: [100] }, { t: 30, s: [100] }] } };
+  const rows = (p: ReturnType<typeof pick>): string[] => p.losses.map((l) => `${l.level} ${(l.data as { feature: string }).feature}`).filter((r) => r.includes('text-range'));
+  for (const [s, want] of [
+    [ranged({ o: sp(0) }, moving), []],
+    [ranged({ o: sp(50) }, moving), []],
+    [ranged({ p: sp([0, 10, 0]) }, moving), []],
+    [ranged({ t: sp(10) }, moving), []],
+    [ranged({ o: sp(0) }, moving, { t: 'HI\rHI' }), []],
+    [ranged({ o: sp(0) }, { ...moving, b: 3 }, { t: 'HI\rHI' }), []],
+    [ranged({ o: sp(0) }, {}), []],
+  ] as [LottieDoc, string[]][]) {
+    const chosen = pick(s);
+    assert.equal(chosen.backend, 'skottie-native');
+    assert.deepEqual(rows(chosen), want);
+  }
+  const forced = pickBackend(ranged({ o: sp(50) }, moving), 'browser', { availability: all, fidelity: table });
+  assert.deepEqual(rows(forced), ['warn text-range-opacity'], 'asked for by name, it says what it draws differently');
   // an unavailable browser: Skottie, its losses still listed, nothing silent
   const noBrowser = pick(scene({ ks: { o: { a: 0, k: 100, x: 'value' } } }), { ...all, browser: false });
   assert.equal(noBrowser.backend, 'skottie-native');

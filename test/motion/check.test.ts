@@ -13,7 +13,7 @@ import { buildEaseMatrix } from './build-ease-matrix.ts';
 const CELLS = [
   '1D Rotation cubic inSine', '1D Rotation linear', '1D Opacity hold', 'Scale ae', 'Scale cubic inExpo', 'COLOR Fill custom', 'SHAPE Path custom', 'Spatial Position custom',
   'Spatial Group Position custom', 'Time Remap ae', 'Effect Shadow Opacity custom', 'TEXT_DOCUMENT hold', 'Roving extra', 'Asymmetric flags extra', 'Zero-delta dimension extra',
-  'Smooth bake extra', 'Hold both sides extra',
+  'Smooth bake extra', 'Hold both sides extra', 'Selector Start cubic inSine', 'Selector End custom', 'Selector Offset ae',
 ];
 
 let built: BuiltRun;
@@ -316,6 +316,46 @@ test('keys on a property the IR holds static fail: the walk starts from the IR, 
   const c = check(a);
   assert.equal(c.pass, false);
   assert.deepEqual(c.failures.map((f) => [f.field, f.tier, f.pointer.endsWith('ADBE Opacity')]), [['unbuilt keys', 'exact', true]]);
+});
+
+const START = ['Selector Start cubic inSine', 'ADBE Text Percent Start'] as const;
+
+test('a selector track is compared like any other: a wrong key on Start, End or Offset fails, and none of them is skipped (L-22)', () => {
+  const c = check();
+  const pointers = ['start', 'end', 'offset'].map((f) => `/animators/0/selectors/0/${f}`);
+  assert.ok(pointers.every((p) => !c.skipped.some((s) => s.pointer === p && !/zero-delta|no handles/.test(s.reason))), JSON.stringify(c.skipped.filter((s) => s.pointer.includes('selectors'))));
+  const fails = (mn: readonly [string, string], edit: (k: Keyframe<unknown> & { ae: AeKeyData }) => void): [string, string][] => {
+    const a = CLONE(actual);
+    edit(key(leafOf(a, mn[0], mn[1]), 1));
+    return check(a).failures.map((f) => [f.pointer, f.field]);
+  };
+  assert.deepEqual(fails(START, (k) => { k.v = 71; }).slice(0, 1), [['/animators/0/selectors/0/start', 'v']]);
+  assert.ok(fails(START, (k) => { (k.ae.easeIn[0] as AeEase).speed += 1; }).some(([, f]) => f === 'speedIn[0]'));
+  assert.ok(fails(START, (k) => { k.t += 0.1; }).some(([, f]) => f === 't'));
+  assert.deepEqual(fails(['Selector End custom', 'ADBE Text Percent End'], (k) => { k.v = 31; }).slice(0, 1), [['/animators/0/selectors/0/end', 'v']]);
+  assert.deepEqual(fails(['Selector Offset ae', 'ADBE Text Percent Offset'], (k) => { (k.ae.easeIn[0] as AeEase).influence = 40; }), [['/animators/0/selectors/0/offset', 'influenceIn[0]']]);
+  const a = CLONE(actual);
+  delete leafOf(a, ...START).keys;
+  assert.deepEqual(check(a).failures.map((f) => [f.pointer, f.field]), [['/animators/0/selectors/0/start', 'keys']]);
+});
+
+test('what a reveal holds with no key is compared too: an opacity that stayed at 100 or a Based On that never arrived fails (L-22)', () => {
+  const fails = (mn: string, value: unknown): [string, string][] => {
+    const a = CLONE(actual);
+    leafOf(a, START[0], mn).value = value as never;
+    return check(a).failures.map((f) => [f.pointer, f.field]);
+  };
+  assert.deepEqual(fails('ADBE Text Opacity', 100), [['/animators/0/props/opacity', 'static']]);
+  assert.deepEqual(fails('ADBE Text Range Type2', 3), [['/animators/0/selectors/0/basedOn', 'static']]);
+  assert.deepEqual(fails('ADBE Text Percent End', 50), [['/animators/0/selectors/0/end', 'static']]);
+  const a = CLONE(actual);
+  const group = a.comps[0]?.layers.find((l) => l.identity.name === START[0])?.props as PropertyGroup;
+  const drop = (g: PropertyGroup): void => {
+    g.children = g.children.filter((c) => c.mn !== 'ADBE Text Range Type2');
+    for (const c of g.children) if (Array.isArray((c as PropertyGroup).children)) drop(c as PropertyGroup);
+  };
+  drop(group);
+  assert.deepEqual(check(a).failures.map((f) => [f.pointer, f.actual]), [['/animators/0/selectors/0/basedOn', 'leaf missing']]);
 });
 
 test('a keyed raw effect is compared by its matchNames, on the fake from script to export', async () => {
