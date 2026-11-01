@@ -8,7 +8,8 @@ import { parseArgs } from 'node:util';
 import { COMMANDS, type CommandSpec } from './commands.ts';
 import { checkDocs, compareDocs, runCheckDocs } from './check-docs.ts';
 import { docRows, flagTokens, renderCommandsDoc, specFlagTokens, splitRow, tableRows } from './docs.ts';
-import { normalizeArgv, parseOptions } from './main.ts';
+import { REGISTRY } from './handlers.ts';
+import { commandHelp, normalizeArgv, parseOptions } from './main.ts';
 import { ROOT, tempDir } from './test-util.ts';
 
 const committed = readFileSync(path.join(ROOT, 'docs', 'commands.md'), 'utf8');
@@ -45,6 +46,19 @@ test('every committed row names exactly the flags and positionals its parseArgs 
       assert.equal(cells[4], first.json.replace(/\\\|/g, '|'));
     }
   });
+});
+
+test('what does nothing in this build says so in the table, the help and the handler that answers it', () => {
+  const rows = tableRows(committed);
+  const row = (name: string): string => rows.find((r) => r.startsWith(`| \`aeb ${name}\``)) as string;
+  for (const name of ['import figma-motion', 'merge']) {
+    assert.match(row(name), /not built: exit 2 with `NOT_IMPLEMENTED`/, name);
+    assert.equal(REGISTRY[name]?.available(), false, `${name} has a handler now: take the mark off`);
+  }
+  for (const [name, flags] of [['build ae', ['--single-file', '--allow-raw', '--keyed add', '--update <build-dir>']], ['render', ['--tint-substituted']], ['import figma', ['--rasters', '--outline-missing', '--hard-wrap']]] as const) {
+    for (const f of flags) assert.ok(row(name).includes(`\`${f}\` (not built)`), `${name} ${f}`);
+  }
+  assert.match(commandHelp(COMMANDS.find((c) => c.words.join(' ') === 'build ae') as CommandSpec), /--single-file\s+inline every chunk into one \.jsx \[not built\]/);
 });
 
 test('every definition is a valid parseArgs option set and parses a full invocation', () => {

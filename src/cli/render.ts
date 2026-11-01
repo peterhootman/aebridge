@@ -14,6 +14,8 @@ import { type CommandContext, type CommandResult, flag, numberFlag, resolvePath,
 import { assetBytes, assetRootFor, frameList, readIr, rectFlag } from './files.ts';
 import { CLI_CODES, CliError, item } from './report.ts';
 import { display } from './paths.ts';
+import { sampleTrack } from '../shared/bounds.ts';
+import { walkTracks } from '../shared/compile.ts';
 import { activeAt, clippedByComp, growRect, leafAtFrame, nestedFrame, textAtFrame, type CompClip } from '../render/motion-rects.ts';
 
 type RenderModule = typeof import('../render/index.ts');
@@ -274,8 +276,38 @@ export async function compareReference(
     ...(args.againstAe ? { textStrength: true } : {}),
     ...(cmp.textPixels ? { textPixels: true } : {}),
   });
-  items.push(...r.compareReport(result, stage));
+  items.push(...r.compareReport(result, stage, args.againstAe ? '' : notTheDesign(doc, args.frame)));
   return { result, items, ...(scaled ? { scaled } : {}) };
+}
+
+/**
+ * The end of a failed compare's message when keys of the main comp are not at rest on the frame: a Figma frame with an entrance shows the
+ * design at its end, so frame 0 is not the design and a right build fails there. A track that reads one thing here and another on the
+ * last frame says so, and only those: a key at this frame that goes nowhere moves nothing. It says "may" (L-60): an exit has these keys too,
+ * and there frame 0 is the design, and keys alone cannot tell the two apart. A layer that is switched off and that nothing reads draws nothing.
+ */
+export function notTheDesign(doc: AeirProject, frame: number): string {
+  const comp = doc.comps[0];
+  if (comp === undefined) return '';
+  const last = comp.durationFrames - 1;
+  if (frame >= last) return '';
+  const moving: string[] = [];
+  for (const layer of comp.layers) {
+    if (layer.ae.enabled === false && !comp.layers.some((l) => l.parent === layer.id || l.matte?.source === layer.id)) continue;
+    walkTracks(layer, (track, pointer) => {
+      if (track.keys.length < 2 || !isNumeric(track.keys[0]?.v)) return;
+      const numeric = track as unknown as Parameters<typeof sampleTrack>[0];
+      const [here, end] = [sampleTrack(numeric, frame, comp.fps), sampleTrack(numeric, last, comp.fps)].map((v) => [v].flat());
+      if (here?.every((v, i) => Math.abs(v - (end?.[i] as number)) <= 1e-3) === false) moving.push(`"${layer.figmaName ?? layer.name}" ${pointer.slice(1)}`);
+    });
+  }
+  if (moving.length === 0) return '';
+  const more = moving.length > 3 ? `, and ${moving.length - 3} more` : '';
+  return `. The document holds keys that are not at rest on frame ${frame} (${moving.slice(0, 3).join(', ')}${more}), so this frame may not be the design. A Figma frame with an entrance shows the design at its end: compare with --compare-frame last`;
+}
+
+function isNumeric(v: unknown): boolean {
+  return typeof v === 'number' || (Array.isArray(v) && v.every((x) => typeof x === 'number'));
 }
 
 /** The frame --compare-frame names (0 by default; 'last' is the comp's last frame). */
@@ -703,6 +735,10 @@ export async function runRender(ctx: CommandContext): Promise<CommandResult> {
   const lines = [`${rendered.length} frame(s) on ${choice.backend} (${choice.reason}) into ${rel(path.join(outDir, 'frames'))}`];
   for (const w of written.slice(1)) lines.push(`wrote ${rel(w)}`);
   if (compareResult) lines.push(`compare frame ${compareFrameOf(cmp, lottie)}: ${compareResult.pass ? 'pass' : 'FAIL'} (window ${compareResult.windowDiff}/${compareResult.maxWindowDiff}, global ${compareResult.global}, ${compareResult.checked?.layers ?? 0} of ${compareResult.layers.length} layers and ${compareResult.checked?.leaves ?? 0} of ${(compareResult.geometry ?? []).length} leaves checked${textSummary(compareResult)}, worst ${compareResult.worst.slice(0, 3).join(', ') || 'none'})`);
+  if (compareResult && !compareResult.pass) {
+    const hint = notTheDesign(doc, compareFrameOf(cmp, lottie));
+    if (hint !== '') lines.push(hint.slice(2));
+  }
   if (fidelity.length > 0) lines.push(`read ${rel(path.join(outDir, 'fidelity.md'))}: ${fidelity.length} thing(s) this preview cannot show as AE does`);
   if (clips.length > 0) lines.push(`${clips.length} keyed layer(s) go past the edge of their comp, which cuts them in AE too; ${rel(path.join(outDir, 'fidelity.md'))} names them`);
   const payload: { manifest: unknown; compare?: CompareResult } = { manifest };
@@ -1107,6 +1143,6 @@ export function figmaCompareSync(
     matte: { candidate: compBackground(doc) },
     ...(cmp.textPixels ? { textPixels: true } : {}),
   });
-  items.push(...r.compareReport(result, stage));
+  items.push(...r.compareReport(result, stage, notTheDesign(doc, args.frame)));
   return { result, items };
 }

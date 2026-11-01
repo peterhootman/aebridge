@@ -103,6 +103,22 @@ function isSpring(e: Ease | undefined): e is Extract<Ease, { kind: 'spring' }> {
   return e !== undefined && e.kind === 'spring';
 }
 
+/** Two values no eye can tell apart, whatever shape a track holds: a start copied from a printed value is that value. */
+function holds(a: unknown, b: unknown): boolean {
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) <= 1e-3;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => holds(v, b[i]));
+  if (a !== null && b !== null && typeof a === 'object' && typeof b === 'object') {
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every((k) => holds((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+  }
+  return a === b;
+}
+
+/** A value for a message: three decimals say what a sampled curve holds, and the eleven the sample came with say nothing. */
+function brief(v: unknown): string {
+  return show(JSON.parse(JSON.stringify(v, (_, x: unknown) => (typeof x === 'number' ? Math.round(x * 1000) / 1000 : x))));
+}
+
 function holdOnly(t: Target<unknown>, verb: string): MotionError {
   return notAnimatable(`${t.label}: a text document takes hold keys only, so ${verb} cannot apply; use text.doc.hold(frame, doc)`);
 }
@@ -158,6 +174,27 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
     return r.settle;
   };
 
+  /**
+   * A start the track does not hold, with keys in front of it that stay: `from(0).to({ at: 20, dur: 18 })` on an entrance 0:0 18:100 writes
+   * 0:0 18:100 20:0 38:100, the entrance twice, and every gate reads what was written (L-55). Where the key in front holds the start there
+   * is nothing to see: the segment replaced what came after that key, and a re-timed entrance is written just so. And the track has to be
+   * at rest to jump (L-59): a start inside a moving segment, or on a key the segment replaces, bends that segment into the start with no
+   * break in it. A wanted pulse has the shape of a delayed entrance, so it warns too. The row says how long the move is. Read before the write.
+   */
+  const noteJump = (t: Target<T>, track: Animated<T>, ctx: KeyContext, start: T, at: number, verb: string): void => {
+    if (!('keys' in track)) return;
+    const before = track.keys.filter((k) => k.t < at).at(-1);
+    if (before === undefined) return;
+    const held = valueAt(track, at, ctx);
+    if (holds(start, held) || holds(start, before.v) || !holds(held, before.v)) return;
+    const line = state.keyLines === undefined ? null : callerLine(state.keyLines.file);
+    const where = line === null ? '' : ` (line ${line})`;
+    const gap = at - before.t;
+    const arrives = before.hold === true || before.ae?.interpOut === 'HOLD' ? `jumps to ${brief(start)}` : `moves to ${brief(start)} in ${brief(gap)} frame${gap === 1 ? '' : 's'}`;
+    const message = `${t.label}: ${verb} starts on ${brief(start)} at frame ${at}, where the track holds ${brief(held)}, and the keys before it stay, the last one ${brief(before.v)} at frame ${before.t}, so the track plays them and then ${arrives}. To re-time this track use .keys(), which replaces it${where}`;
+    state.report.push(motionItem('warn', 'MOTION_FROM_JUMPS', message, `${t.layer.id}${t.pointer}`, { at, start, held, before: before.t, ...(line === null ? {} : { line }) }));
+  };
+
   const needDur = (t: Target<T>, dur: number | undefined, label: string): number => {
     if (dur === undefined) throw new MotionError('MOTION_DUR_REQUIRED', `${t.label}: ${label} needs dur (only a spring ease ends by itself)`);
     if (dur <= 0) throw new MotionError('MOTION_DUR_REQUIRED', `${t.label}: dur must be at least one frame, got ${dur}`);
@@ -165,7 +202,8 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
   };
 
   const add = (t: Target<T>, rest: T, by: unknown): T => {
-    if (t.family === 'number') return ((rest as number) + (t.coerce(by) as number)) as T;
+    // a step is not a value: what the property has to take is where it lands, so a step down on an effect's 0 to 1 passes, and one past the end does not
+    if (t.family === 'number') return t.coerce((rest as number) + num(by, t.label));
     if (t.family === 'vector') {
       const d = t.coerce(by) as number[];
       return (rest as number[]).map((x, i) => x + (d[i] ?? 0)) as T;
@@ -221,6 +259,7 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
         }
         const start = opts?.relative === true ? add(t, rest, v) : t.coerce(v);
         const goal = target === undefined ? rest : t.coerce(target.v);
+        noteJump(t, track, ctx, start, at, 'from()');
         if (isSpring(options.ease)) springFrom(t, track, ctx, start, goal, at, dur, options.ease);
         else commit(t, insertSegment(track, start, goal, at, needDur(t, dur, 'from().to()'), options.ease, ctx));
         spaced(t, ctx);
@@ -268,6 +307,7 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
         throw new MotionError('MOTION_SPRING_DUR', `${t.label}: spring() ends at its settle frame; dur needs { clip: true } to cut it short`);
       }
       const from = call.from === undefined ? valueAt(track, at, ctx) : t.coerce(call.from);
+      noteJump(t, track, ctx, from, at, 'spring()');
       const r = springTrack(track, {
         from, to: t.coerce(call.to), at, dur, clip: call.clip === true,
         mass: call.mass === undefined ? 1 : num(call.mass, `${t.label} spring mass`),

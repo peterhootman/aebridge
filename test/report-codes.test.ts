@@ -172,3 +172,20 @@ test('no table row has an empty Level cell (later-phase codes live in the Reserv
   const empty = [...documented()].filter(([, cells]) => !cells[0]).map(([c]) => c);
   assert.deepEqual(empty, []);
 });
+
+test('what a row tells a person to do can be done: a verb that exists, on the command that takes it', () => {
+  const table = readFileSync(path.join(REPO, 'docs', 'report-codes.md'), 'utf8');
+  const todo = (code: string): string => {
+    const row = table.split('\n').find((l) => l.startsWith(`| \`${code}\``)) as string;
+    return row.split(' | ').at(-1) as string;
+  };
+  assert.doesNotMatch(todo('STYLE_ANIM_REJECTED'), /effect\(/, 'no verb adds an effect');
+  assert.match(todo('STYLE_ANIM_REJECTED'), /by hand in After Effects/);
+  assert.match(todo('SNAPSHOT_MISSING'), /`aeb ae ingest`: pass `--build <dir>`/);
+  assert.match(todo('SNAPSHOT_MISSING'), /neither takes `--build`/);
+  assert.doesNotMatch(todo('EASE_ROUNDTRIP_FAILED'), /traps\.json/);
+  assert.match(todo('EASE_ROUNDTRIP_FAILED'), /`aeb build ae`/);
+  assert.doesNotMatch(todo('COMPARE_FAILED'), /request file/);
+  assert.match(todo('COMPARE_FAILED'), /--compare-frame last/);
+  assert.doesNotMatch(table, /keeps the frame 0 place/, 'L-54: frame 0 keeps the design');
+});

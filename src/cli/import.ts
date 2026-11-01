@@ -40,9 +40,9 @@ function moduleError(err: unknown, stage: string): ReportItem[] | null {
   return [...own, item('error', e.code, stage, e.message ?? e.code)];
 }
 
-function failure(items: ReportItem[], reportDir: string): CommandResult {
+function failure(items: ReportItem[], reportDir: string, out?: string): CommandResult {
   const first = items.find((i) => i.level === 'error');
-  return { items, payload: null, text: first ? `${first.code}: ${first.message}` : 'import failed', reportDir, exitCode: 1 };
+  return { items, payload: null, text: first ? `${first.code}: ${first.message}` : 'import failed', reportDir, ...(out === undefined ? {} : { document: { file: out } }), exitCode: 1 };
 }
 
 /** Report codes after which the document is not a usable import: it is written under a .failed name, never as `out`. */
@@ -56,7 +56,7 @@ function done(ctx: CommandContext, doc: AeirProject, out: string, extra: ReportI
     relativizeAssets(doc, failedOut);
     writeIr(failedOut, doc);
     const items = [...doc.report, ...extra];
-    return { items, payload: null, text: `${fatal.code}: ${fatal.message}\nthe unplanned document was written to ${display(failedOut, ctx.io.cwd)} for inspection only; ${display(out, ctx.io.cwd)} was not written`, reportDir: path.dirname(out), exitCode: 1 };
+    return { items, payload: null, text: `${fatal.code}: ${fatal.message}\nthe unplanned document was written to ${display(failedOut, ctx.io.cwd)} for inspection only; ${display(out, ctx.io.cwd)} was not written`, reportDir: path.dirname(out), document: { file: out }, exitCode: 1 };
   }
   relativizeAssets(doc, out);
   writeIr(out, doc);
@@ -67,7 +67,7 @@ function done(ctx: CommandContext, doc: AeirProject, out: string, extra: ReportI
     `wrote ${rel(out)}: ${doc.comps.length} comp(s), ${layers} layer(s), ${doc.assets.length} asset(s), ${doc.fonts.length} font(s)`,
     `next: aeb fonts doctor ${rel(out)} && aeb validate ${rel(out)} && aeb render ${rel(out)} -o preview/ --frames 0`,
   ].join('\n');
-  return { items, payload: doc, text, reportDir: path.dirname(out), degraded };
+  return { items, payload: doc, text, reportDir: path.dirname(out), document: { file: out }, degraded };
 }
 
 function unsupported(stage: string, flagName: string, why: string): ReportItem {
@@ -289,7 +289,7 @@ export async function runImportFigma(ctx: CommandContext): Promise<CommandResult
   } catch (err) {
     const errs = moduleError(err, stage);
     if (!errs) throw err;
-    return failure([...normItems.filter((i) => !i.level.startsWith('info')), ...extra, ...errs], path.dirname(out));
+    return failure([...normItems.filter((i) => !i.level.startsWith('info')), ...extra, ...errs], path.dirname(out), out);
   }
   copyImagesIntoAssets(doc, assetDirFor(out));
   return done(ctx, doc, out, extra);
@@ -359,7 +359,7 @@ export async function runImportSvg(ctx: CommandContext): Promise<CommandResult> 
   } catch (err) {
     const errs = moduleError(err, ctx.spec.stage);
     if (!errs) throw err;
-    return failure(errs, path.dirname(out));
+    return failure(errs, path.dirname(out), out);
   }
   return done(ctx, doc, out);
 }
@@ -404,7 +404,7 @@ export async function runImportPng(ctx: CommandContext): Promise<CommandResult> 
   } catch (err) {
     const errs = moduleError(err, ctx.spec.stage);
     if (!errs) throw err;
-    return failure(errs, path.dirname(out));
+    return failure(errs, path.dirname(out), out);
   }
   doc.meta.source = { kind: 'svg', file, sha256: createHash('sha256').update(bytes).digest('hex') };
   doc.meta.generator = `${doc.meta.generator} (aeb import png)`;
@@ -456,7 +456,7 @@ export async function runImportLottie(ctx: CommandContext): Promise<CommandResul
   } catch (err) {
     const errs = moduleError(err, ctx.spec.stage);
     if (!errs) throw err;
-    return failure(errs, path.dirname(out));
+    return failure(errs, path.dirname(out), out);
   }
   const { doc, files } = res;
   const assetDir = assetDirFor(out);

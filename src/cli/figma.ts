@@ -68,7 +68,7 @@ function moduleErrorItems(err: unknown, stage: string): ReportItem[] | null {
   return [...own, item('error', e.code, stage, e.message ?? String(e.code), e.data === undefined ? {} : { data: e.data })];
 }
 
-function failed(items: ReportItem[], reportDir: string, extra: Partial<CommandResult> = {}): CommandResult {
+function failed(items: ReportItem[], reportDir: string | null, extra: Partial<CommandResult> = {}): CommandResult {
   const first = items.find((i) => i.level === 'error');
   return { items, payload: null, text: first ? `${first.code}: ${first.message}` : '', reportDir, exitCode: 1, ...extra };
 }
@@ -195,13 +195,14 @@ export async function runFigmaMcp(ctx: CommandContext): Promise<CommandResult> {
     if (err instanceof CliError) throw err;
     const errs = moduleErrorItems(err, stage);
     if (!errs) throw err;
-    return failed([...items, ...errs], existsSync(dumpDir) ? dumpDir : ctx.io.cwd);
+    // a dump folder that is not there has no report: the working directory is nobody's dump, and the error prints either way
+    return failed([...items, ...errs], existsSync(dumpDir) ? dumpDir : null);
   }
   // section 9.1: the remaining calls of this dump against the seat's MCP budget, before any paste text is printed
   if (next && payload.op !== 'complete') {
     const budget = await mcpBudget(ctx, payload.remaining.nodes.length + payload.remaining.images.length + (payload.remaining.svgs?.length ?? 0));
     items.push(...budget.items);
-    if (budget.refused) return failed(items, existsSync(dumpDir) ? dumpDir : ctx.io.cwd);
+    if (budget.refused) return failed(items, existsSync(dumpDir) ? dumpDir : null);
   }
   if (payload.chars !== undefined && payload.chars > mcp.SCRIPT_WARN) {
     items.push(item('warn', 'MCP_SCRIPT_LONG', stage, `the paste text is ${payload.chars} characters, close to the use_figma limit of ${mcp.SCRIPT_LIMIT}`, { data: { chars: payload.chars } }));

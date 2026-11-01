@@ -83,6 +83,25 @@ The rest moved to "Answered by the final run" below. What stays needs a person: 
 |---|---|---|
 | The `count windows` check on a slow start | `aeb ae run` the moment AE is launched by hand, before it finishes starting | Whether 30 s covers a launch while AE is still starting (`LAUNCH_NO_ANSWER` now says so if not). The canary's 10 launches all found AE already up |
 
+## Added by the sixth review round (2026-11-01), not yet read on 26.5
+
+| Case | How | What it settles |
+|---|---|---|
+| An expression that errors on AE | The same, with an expression that cannot evaluate | Whether AE turns `expressionEnabled` off by itself. L-51 reads a disabled expression as removed, so that build fails |
+| A start between ticks at stretch 100 | A layer at `startTime` 0.3 at 30 fps, keyed on short segments | L-53 leaves such a layer on L-47's branch on the fake's key times. No live export has a fractional start |
+| An expression on Source Text | Add its write to `60-text.jsx`, take L-58's drop out, then build, `aeb ae run` the bundle and its exporter, `aeb motion verify` | Whether a text document can take one and AE gives the text back, which is what lifting L-58 needs |
+| An expression on a leaf the exporter skips | Read `expressionEnabled` on an effect's Compositing Options in `30-props.jsx`, on a build with one set by hand | Whether L-51's limit can be lifted for that group, the one review case |
+
+## Answered by the last run (2026-11-01)
+
+Numbers: `phase2-exit-evidence.md` under "Last run". Bundles `handoff/last-xa-02`, `last-xb-02`, `last-xc-02`.
+
+| Case | Answer | What changed |
+|---|---|---|
+| A text animator's static value with an expression | `p.value` is the value after it: Opacity 40 under `value + 30` read 70, and a right build failed `static` | L-61: the exporter reads `valueAtTime(0, true)` where an expression is running |
+| A multi-line expression, on a keyed leaf and a static one | AE gives the text back as written, `\n` on a keyed Position and a static Scale, `\r\n` on a static Rotation | Nothing |
+| A stray, changed, removed or disabled expression, set on a real project | Exit 1 with `expression` rows and no other row; `played` stays on the keys, the blocks byte-identical to the control's; one disabled reads as removed | Nothing |
+
 ## Answered by the final run (2026-11-01)
 
 Numbers: `phase2-exit-evidence.md` under "Final run", step 1. Each bundle is `handoff/final-<name>-01`, and again `-02` on the tree the run closed on (`final-expr-03` for the expression).

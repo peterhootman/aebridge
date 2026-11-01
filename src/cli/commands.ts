@@ -51,6 +51,10 @@ export interface CommandSpec {
   docRow?: string;
 }
 
+/** The note and the writes cell of what this build registers and cannot do yet: the table is where CLAUDE.md sends a person. */
+const NOT_BUILT = '(not built)';
+const notBuiltCommand = (answer: string): string => `not built: exit 2 with \`${answer}\`, nothing written`;
+
 /** Flags every command accepts; not repeated in the table rows (the docs preamble names them). */
 export const GLOBAL_FLAGS: readonly FlagSpec[] = [
   { name: 'json', type: 'boolean', help: 'print the machine-readable payload named in the table on stdout (the banner still goes to stderr)' },
@@ -150,9 +154,9 @@ export const COMMANDS: readonly CommandSpec[] = [
       str('components', 'shared|inline', 'component precomp policy'),
       bool('flatten-plain-groups', 'flatten groups that carry no paint, opacity or effect'),
       bool('skip-hidden', 'drop hidden nodes instead of importing them disabled'),
-      bool('rasters', 'allow GET /v1/images rasters (spends budget)'),
-      bool('outline-missing', 'outline text whose font is missing'),
-      bool('hard-wrap', 'hard-wrap box text at Figma line breaks'),
+      bool('rasters', 'allow GET /v1/images rasters (spends budget)', NOT_BUILT),
+      bool('outline-missing', 'outline text whose font is missing', NOT_BUILT),
+      bool('hard-wrap', 'hard-wrap box text at Figma line breaks', NOT_BUILT),
       bool('strict', 'abort on AABB_MISMATCH'),
       bool('no-reference', 'skip the reference plate'),
       bool('fetch', 'allow a REST fetch when the cache misses'),
@@ -172,7 +176,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: 'Map a saved get_motion_context dump onto an existing scene',
     positional: one('<motion.json>'),
     flags: [str('scene', '<ir>', 'IR document the motion applies to'), out('<ir>', 'IR document to write')],
-    writes: '`<ir>`',
+    writes: notBuiltCommand('NOT_IMPLEMENTED'),
     json: '`AeirProject`',
   },
   {
@@ -307,7 +311,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       str('backend', 'auto|canvaskit|skottie-native|browser', 'render backend'),
       bool('keep-lottie', 'keep the projected Lottie file'),
       bool('no-glyphs', 'let the backend draw text with its own fonts instead of chars[] outlines'),
-      bool('tint-substituted', 'tint text whose font was substituted'),
+      bool('tint-substituted', 'tint text whose font was substituted', NOT_BUILT),
     ],
     writes: '`dir/frames/*.png`, `contact.png`, `motion.gif`, `motion.mp4`, `manifest.json`, `fidelity.md`, `compare.json`, `diff.png`',
     json: '`{ manifest, compare?: CompareResult }`',
@@ -348,8 +352,8 @@ export const COMMANDS: readonly CommandSpec[] = [
     positional: one('<ir>'),
     flags: [
       out('handoff/<name>-<nn>', 'bundle folder'),
-      str('update', '<build-dir>', 'base build directory; makes this an update build'),
-      bool('single-file', 'inline every chunk into one .jsx'),
+      str('update', '<build-dir>', 'base build directory; makes this an update build', NOT_BUILT),
+      bool('single-file', 'inline every chunk into one .jsx', NOT_BUILT),
       bool('rollback', 'undo the whole run on the first failure'),
       bool('stop-on-error', 'stop at the first failed layer'),
       bool('assume-defaults', 'use default calibration where no probe result exists'),
@@ -362,8 +366,8 @@ export const COMMANDS: readonly CommandSpec[] = [
       str('export-channel', '', 'exporter channel written into aeb-export.config.jsx'),
       bool('no-evidence-aep', 'do not save EVIDENCE/run-<nn>.aep'),
       bool('allow-expressions', 'emit expressions'),
-      bool('allow-raw', 'emit raw matchName trees'),
-      str('keyed', 'add', 'update builds add keys at the playhead instead of replacing'),
+      bool('allow-raw', 'emit raw matchName trees', NOT_BUILT),
+      str('keyed', 'add', 'update builds add keys at the playhead instead of replacing', NOT_BUILT),
       bool('any-project', 'allow running in a project other than the build one'),
     ],
     writes: 'the bundle (6.1), `.aeb/builds/<buildId>/`',
@@ -428,7 +432,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       str('prefer', 'ae|next', 'conflict preference'),
       str('keyed', 'add', 'keyed merge policy'),
     ],
-    writes: '`<ir>`, `merge.md`',
+    writes: notBuiltCommand('NOT_IMPLEMENTED'),
     json: '`AeirProject`',
   },
   {

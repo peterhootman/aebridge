@@ -8,7 +8,8 @@
 // itself holds and no unit of the build's enters. A literal `ease.ae` has no handles because its speeds are the author's intent: those
 // numbers, as the IR holds them and before anything the build divides them by, define the cubic, in the IR's units over the IR's
 // delta. An auto-Bezier key has a speed nobody wrote, so its side comes from the key values and the measured rule of L-8. Off the frame
-// grid AE's key times come in as well (L-47): AE's segment has its own length, and those times are AE's numbers, not the build's.
+// grid AE's key times come in as well (L-47): AE's segment has its own length, and those times are AE's numbers, not the build's. Only a
+// key AE can hold off the grid gets that (L-53).
 import type { AeEase, Handle, Keyframe, PlayedReadings } from '../ir/types.ts';
 import { handleAt, isDiagonal, segmentDelta, spatialLength } from '../shared/ease.ts';
 import type { EaseKind, TrackInfo } from '../shared/index.ts';
@@ -109,12 +110,18 @@ export function flatten(v: unknown): number[] {
 
 export type PlayedRead = { key: number; at: number; want: number[]; got: number[]; line: number[]; noise: number; kind: EaseKind | 'hold' };
 
-export interface PlayedInput {
+/** Where a layer holds its keys: the comp's rate, and the layer's stretch and its start in comp frames. */
+export interface KeyPlace {
+  fps: number;
+  stretch?: number | undefined;
+  startTime?: number | undefined;
+}
+
+export interface PlayedInput extends KeyPlace {
   ir: Keyframe<unknown>[];
   got: { t: number; v: unknown }[]; // AE's keys as exported: t in seconds, v AE-native
   readings: PlayedReadings | undefined;
   info: TrackInfo;
-  fps: number;
   range?: readonly (number | null)[] | null | undefined; // the property's range, in AE's units: AE plays a curve that leaves it at its edge
   timeRule?: number; // how far a key may sit from the IR's time, timeSlack of the layer's stretch
 }
@@ -144,6 +151,38 @@ export const SHAPE_SLACK = 2 ** -15;
 export const OFF_GRID = 1e-9;
 /** The coarsest tick p33 read, 23976 a second: one of them is the grain of a key's time in the layer's own time, whatever the rate (L-47). */
 export const KEY_TICK = 1 / 23976;
+/** AE's key ticks a second at each comp rate p33 read (L-28). A rate with no row here was never read, so nothing is said about its ticks. */
+const KEY_SCALE: ReadonlyMap<number, number> = new Map([[24, 24576], [25, 25600], [30, 30720], [60, 30720], [23.976, 23976], [29.97, 23976], [59.94, 23976]]);
+
+/**
+ * Whether AE can hold a key written for `seconds` of comp time anywhere but there (L-53). The key is written at its layer time and AE keeps
+ * that as `round(fround(t) * S) / S`, L-28's formula, which moves a time between two ticks and any time past 512 s, where float32 is coarser
+ * than half a tick. So a stretch that is not 100 can, a start between ticks can, and a key on a plain layer can only by that formula. A rate
+ * p33 did not read keeps L-47's rule, since its ticks are not known.
+ */
+export function keyCanDrift(seconds: number, place: KeyPlace): boolean {
+  const scale = KEY_SCALE.get(place.fps);
+  if ((place.stretch ?? 100) !== 100 || scale === undefined) return true;
+  const start = (place.startTime ?? 0) / place.fps;
+  const moves = (t: number): boolean => Math.abs(Math.round(Math.fround(t) * scale) / scale - t) > OFF_GRID;
+  return moves(start) || moves(seconds - start);
+}
+
+/**
+ * Whether a segment sits off the IR's time, `a` and `b` where the IR puts its ends and `x` and `y` where AE holds them, in seconds. Inside
+ * OFF_GRID it is on the grid, past `rule` a key is late, not off the grid, and on a layer that cannot put a key there the key was moved.
+ */
+export function segmentOffGrid(a: number, b: number, x: number, y: number, rule: number, place: KeyPlace): boolean {
+  const off = Math.max(Math.abs(x - a), Math.abs(y - b));
+  return off > OFF_GRID && off <= rule && (keyCanDrift(a, place) || keyCanDrift(b, place));
+}
+
+/** The points of a segment the exporter reads, and how many rows it keeps on a track: `AEB.X.PLAYED_AT` and `AEB.X.PLAYED_ROWS` in 40-keys.jsx. */
+export const PLAYED_AT: readonly number[] = [0.25, 0.5, 0.75];
+export const PLAYED_ROWS = 3000;
+
+/** How many segments apart the exporter reads a track of this many keys: the smallest step that keeps `rows` at or under PLAYED_ROWS. */
+export const playedEvery = (keys: number): number => Math.ceil((keys - 1) / PLAYED_ROWS);
 
 /** How far a reading off the grid may sit from the time it was asked for, at any stretch: AE reads 3.3e-5 s at worst, at 730 too (L-47, L-50). */
 export const READING_SLACK = 1e-4;
@@ -239,13 +278,13 @@ export class PlayedTrack {
    * Whether a key of segment k sits off the IR's time, within what `keyTime` allows. A roving key has no time of its own, so it is not off
    * anything. A key past the rule is late, not off the grid: `keyTime` fails it, and its readings stay at their comp time so they fail too,
    * since those two are the tier's independent ways of seeing a late key (L-39's one-frame shift, 452 reading rows on the section 7 example).
+   * A key on a layer that cannot put it off the grid was moved, so it stays at its comp time as well (L-53).
    */
   offGrid(k: number): boolean {
     const { ir, got, fps } = this.input;
     const a = ir[k] as Keyframe<unknown>, b = ir[k + 1] as Keyframe<unknown>;
     if (blockOf(a)?.roving === true || blockOf(b)?.roving === true) return false;
-    const off = Math.max(Math.abs((got[k] as { t: number }).t - a.t / fps), Math.abs((got[k + 1] as { t: number }).t - b.t / fps));
-    return off > OFF_GRID && off <= (this.input.timeRule ?? timeSlack());
+    return segmentOffGrid(a.t / fps, b.t / fps, (got[k] as { t: number }).t, (got[k + 1] as { t: number }).t, this.input.timeRule ?? timeSlack(this.input.stretch), this.input);
   }
 
   /** The length of segment k in seconds, the one a speed plays over: AE's own off the grid, the IR's on it, so nothing on the grid moves. */

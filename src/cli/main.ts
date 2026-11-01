@@ -200,7 +200,7 @@ export async function main(argv: readonly string[], ioIn?: Io): Promise<number> 
   let reportShown: string | null = null;
   if (result.reportDir !== null) {
     try {
-      const written = writeReport(result.reportDir, spec.stage, result.items);
+      const written = writeReport(result.reportDir, spec.stage, result.items, result.document);
       reportShown = display(written.md, io.cwd);
     } catch (err) {
       io.stderr(`aeb ${name}: could not write report.json beside the output: ${(err as Error).message}\n`);

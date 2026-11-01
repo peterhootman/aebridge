@@ -17563,7 +17563,8 @@ var init_lint = __esm({
         const off = keys.findIndex((k) => k.v < -1e-9 || k.v > end + 1e-9);
         if (off !== -1) {
           const at2 = "keys" in remap2 ? `${lp}/timeRemap/keys/${off}` : `${lp}/timeRemap`;
-          this.report("error", "IR_VALUE_RANGE", at2, `layer "${layer2.name}": its time remap holds frame ${keys[off].v} of comp ${nested.name}, outside the 0 to ${end} After Effects accepts, so the layer would fail in the run; lower the key, or lengthen ${nested.name}`, { range: [0, end] });
+          const held = keys[off].v;
+          this.report("error", "IR_VALUE_RANGE", at2, `layer "${layer2.name}": its time remap holds frame ${held} of comp ${nested.name}, outside the 0 to ${end} After Effects accepts, so the layer would fail in the run; ${held < 0 ? "raise the key to 0 or above" : `lower the key, or lengthen ${nested.name}`}`, { range: [0, end] });
           return;
         }
         const j = keys.findIndex((k) => k.v >= end - 1e-6);
@@ -172632,7 +172633,7 @@ function writeOutputs(outDir, ref3, cand, diffRgba, result, scale) {
   (0, import_node_fs23.writeFileSync)(import_node_path18.default.join(outDir, "compare.json"), `${JSON.stringify(result, null, 2)}
 `);
 }
-function compareReport(result, stage = "render") {
+function compareReport(result, stage = "render", hint = "") {
   const out2 = [];
   const geo = result.geometry ?? [];
   const failLayers = result.layers.filter((l) => l.pass === false);
@@ -172646,7 +172647,7 @@ function compareReport(result, stage = "render") {
     if (failLeaves.length) why.push(`${failLeaves.length} leaf geometr${failLeaves.length === 1 ? "y" : "ies"}: ${failLeaves.slice(0, 5).map((g) => g.id).join(", ")}`);
     if (failText.length) why.push(`${failText.length} text layer(s) failed their geometry: ${failText.slice(0, 5).map((t) => `${t.id} (${t.note ?? "geometry"})`).join(", ")}`);
     out2.push(
-      item5("error", "COMPARE_FAILED", stage, `the compare failed its gates (${why.join("; ")})`, {
+      item5("error", "COMPARE_FAILED", stage, `the compare failed its gates (${why.join("; ")}); diff.png shows where the images differ${hint}`, {
         data: { windowDiff: result.windowDiff, maxWindowDiff: result.maxWindowDiff, layers: failLayers.map((l) => l.id), leaves: failLeaves.map((g) => g.id), text: failText.map((t) => ({ id: t.id, reason: t.note })) }
       })
     );
@@ -223860,14 +223861,14 @@ var require_utils3 = __commonJS({
     Object.defineProperty(exports2, "__esModule", {
       value: true
     });
-    exports2.isNumeric = isNumeric2;
+    exports2.isNumeric = isNumeric3;
     exports2.isObject = isObject2;
     exports2.isUndefined = isUndefined;
     exports2.matchesShape = matchesShape;
     function isUndefined(val) {
       return typeof val === "undefined";
     }
-    function isNumeric2(n) {
+    function isNumeric3(n) {
       return typeof n === "number" && !Number.isNaN(n) && Number.isFinite(n);
     }
     function isObject2(obj2) {
@@ -228505,6 +228506,8 @@ function reexecWithSystemCa(argv) {
 var import_node_util3 = require("node:util");
 
 // src/cli/commands.ts
+var NOT_BUILT = "(not built)";
+var notBuiltCommand = (answer) => `not built: exit 2 with \`${answer}\`, nothing written`;
 var GLOBAL_FLAGS = [
   { name: "json", type: "boolean", help: "print the machine-readable payload named in the table on stdout (the banner still goes to stderr)" },
   { name: "help", type: "boolean", short: "h", help: "print this help" }
@@ -228600,9 +228603,9 @@ var COMMANDS = [
       str("components", "shared|inline", "component precomp policy"),
       bool("flatten-plain-groups", "flatten groups that carry no paint, opacity or effect"),
       bool("skip-hidden", "drop hidden nodes instead of importing them disabled"),
-      bool("rasters", "allow GET /v1/images rasters (spends budget)"),
-      bool("outline-missing", "outline text whose font is missing"),
-      bool("hard-wrap", "hard-wrap box text at Figma line breaks"),
+      bool("rasters", "allow GET /v1/images rasters (spends budget)", NOT_BUILT),
+      bool("outline-missing", "outline text whose font is missing", NOT_BUILT),
+      bool("hard-wrap", "hard-wrap box text at Figma line breaks", NOT_BUILT),
       bool("strict", "abort on AABB_MISMATCH"),
       bool("no-reference", "skip the reference plate"),
       bool("fetch", "allow a REST fetch when the cache misses"),
@@ -228622,7 +228625,7 @@ var COMMANDS = [
     summary: "Map a saved get_motion_context dump onto an existing scene",
     positional: one("<motion.json>"),
     flags: [str("scene", "<ir>", "IR document the motion applies to"), out("<ir>", "IR document to write")],
-    writes: "`<ir>`",
+    writes: notBuiltCommand("NOT_IMPLEMENTED"),
     json: "`AeirProject`"
   },
   {
@@ -228757,7 +228760,7 @@ var COMMANDS = [
       str("backend", "auto|canvaskit|skottie-native|browser", "render backend"),
       bool("keep-lottie", "keep the projected Lottie file"),
       bool("no-glyphs", "let the backend draw text with its own fonts instead of chars[] outlines"),
-      bool("tint-substituted", "tint text whose font was substituted")
+      bool("tint-substituted", "tint text whose font was substituted", NOT_BUILT)
     ],
     writes: "`dir/frames/*.png`, `contact.png`, `motion.gif`, `motion.mp4`, `manifest.json`, `fidelity.md`, `compare.json`, `diff.png`",
     json: "`{ manifest, compare?: CompareResult }`"
@@ -228798,8 +228801,8 @@ var COMMANDS = [
     positional: one("<ir>"),
     flags: [
       out("handoff/<name>-<nn>", "bundle folder"),
-      str("update", "<build-dir>", "base build directory; makes this an update build"),
-      bool("single-file", "inline every chunk into one .jsx"),
+      str("update", "<build-dir>", "base build directory; makes this an update build", NOT_BUILT),
+      bool("single-file", "inline every chunk into one .jsx", NOT_BUILT),
       bool("rollback", "undo the whole run on the first failure"),
       bool("stop-on-error", "stop at the first failed layer"),
       bool("assume-defaults", "use default calibration where no probe result exists"),
@@ -228812,8 +228815,8 @@ var COMMANDS = [
       str("export-channel", "", "exporter channel written into aeb-export.config.jsx"),
       bool("no-evidence-aep", "do not save EVIDENCE/run-<nn>.aep"),
       bool("allow-expressions", "emit expressions"),
-      bool("allow-raw", "emit raw matchName trees"),
-      str("keyed", "add", "update builds add keys at the playhead instead of replacing"),
+      bool("allow-raw", "emit raw matchName trees", NOT_BUILT),
+      str("keyed", "add", "update builds add keys at the playhead instead of replacing", NOT_BUILT),
       bool("any-project", "allow running in a project other than the build one")
     ],
     writes: "the bundle (6.1), `.aeb/builds/<buildId>/`",
@@ -228878,7 +228881,7 @@ var COMMANDS = [
       str("prefer", "ae|next", "conflict preference"),
       str("keyed", "add", "keyed merge policy")
     ],
-    writes: "`<ir>`, `merge.md`",
+    writes: notBuiltCommand("NOT_IMPLEMENTED"),
     json: "`AeirProject`"
   },
   {
@@ -237987,6 +237990,14 @@ function isReportItem(v) {
   return typeof o.level === "string" && typeof o.code === "string" && typeof o.stage === "string" && typeof o.message === "string";
 }
 var REPORT_MD_HEADER = "# aeb report";
+var DOCUMENT_LINE = /^Document: `(.+)`$/;
+function documentOf(md) {
+  try {
+    return DOCUMENT_LINE.exec((0, import_node_fs7.readFileSync)(md, "utf8").split("\n")[2] ?? "")?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
 function caseVariant(dir, name) {
   if (!(0, import_node_fs7.existsSync)(dir)) return null;
   const hit = (0, import_node_fs7.readdirSync)(dir).find((e) => e.toLowerCase() === name.toLowerCase());
@@ -238027,8 +238038,9 @@ function mdCell2(s) {
 function code(s) {
   return "`" + s.replace(/`/g, "'") + "`";
 }
-function renderReportMd(items) {
+function renderReportMd(items, document = null) {
   const lines = [REPORT_MD_HEADER, ""];
+  if (document !== null) lines.push(`Document: \`${document}\``, "");
   if (items.length === 0) {
     lines.push("No findings. report.json holds the same (empty) list.", "");
     return lines.join("\n");
@@ -238064,12 +238076,15 @@ function renderReportMd(items) {
   lines.push("");
   return lines.join("\n");
 }
-function writeReport(dir, stage, items) {
+function writeReport(dir, stage, items, document) {
   (0, import_node_fs7.mkdirSync)(dir, { recursive: true });
   const { json: json2, md } = reportPaths(dir);
-  const merged = mergeReport(readReport(json2), stage, items);
+  const relative = (file) => import_node_path6.default.relative(dir, file).split(import_node_path6.default.sep).join("/");
+  const held = documentOf(md);
+  const ours = document === void 0 || held === null || [document.file, document.from].some((f) => f !== void 0 && relative(f) === held);
+  const merged = mergeReport(ours ? readReport(json2) : [], stage, items);
   (0, import_node_fs7.writeFileSync)(json2, JSON.stringify(merged, null, 2) + "\n");
-  (0, import_node_fs7.writeFileSync)(md, renderReportMd(merged));
+  (0, import_node_fs7.writeFileSync)(md, renderReportMd(merged, document === void 0 ? held : relative(document.file)));
   return { json: json2, md, items: merged };
 }
 function banner(b) {
@@ -238908,6 +238923,8 @@ function assetBytes(asset, root) {
 }
 
 // src/cli/render.ts
+init_bounds();
+init_compile();
 init_motion_rects();
 var BACKENDS2 = ["auto", "canvaskit", "skottie-native", "browser"];
 var frameFile = (n) => `frame-${String(n).padStart(4, "0")}.png`;
@@ -239069,8 +239086,30 @@ async function compareReference(r, args) {
     ...args.againstAe ? { textStrength: true } : {},
     ...cmp.textPixels ? { textPixels: true } : {}
   });
-  items.push(...r.compareReport(result, stage));
+  items.push(...r.compareReport(result, stage, args.againstAe ? "" : notTheDesign(doc, args.frame)));
   return { result, items, ...scaled ? { scaled } : {} };
+}
+function notTheDesign(doc, frame) {
+  const comp = doc.comps[0];
+  if (comp === void 0) return "";
+  const last = comp.durationFrames - 1;
+  if (frame >= last) return "";
+  const moving = [];
+  for (const layer2 of comp.layers) {
+    if (layer2.ae.enabled === false && !comp.layers.some((l) => l.parent === layer2.id || l.matte?.source === layer2.id)) continue;
+    walkTracks(layer2, (track, pointer) => {
+      if (track.keys.length < 2 || !isNumeric(track.keys[0]?.v)) return;
+      const numeric = track;
+      const [here, end] = [sampleTrack(numeric, frame, comp.fps), sampleTrack(numeric, last, comp.fps)].map((v) => [v].flat());
+      if (here?.every((v, i2) => Math.abs(v - end?.[i2]) <= 1e-3) === false) moving.push(`"${layer2.figmaName ?? layer2.name}" ${pointer.slice(1)}`);
+    });
+  }
+  if (moving.length === 0) return "";
+  const more = moving.length > 3 ? `, and ${moving.length - 3} more` : "";
+  return `. The document holds keys that are not at rest on frame ${frame} (${moving.slice(0, 3).join(", ")}${more}), so this frame may not be the design. A Figma frame with an entrance shows the design at its end: compare with --compare-frame last`;
+}
+function isNumeric(v) {
+  return typeof v === "number" || Array.isArray(v) && v.every((x) => typeof x === "number");
 }
 function compareFrameOf(cmp, lottie) {
   if (cmp.compareFrame === "last") return Math.max(0, Math.round(lottie.op - lottie.ip) - 1);
@@ -239397,6 +239436,10 @@ async function runRender(ctx) {
   const lines = [`${rendered.length} frame(s) on ${choice.backend} (${choice.reason}) into ${rel(import_node_path21.default.join(outDir, "frames"))}`];
   for (const w2 of written2.slice(1)) lines.push(`wrote ${rel(w2)}`);
   if (compareResult) lines.push(`compare frame ${compareFrameOf(cmp, lottie)}: ${compareResult.pass ? "pass" : "FAIL"} (window ${compareResult.windowDiff}/${compareResult.maxWindowDiff}, global ${compareResult.global}, ${compareResult.checked?.layers ?? 0} of ${compareResult.layers.length} layers and ${compareResult.checked?.leaves ?? 0} of ${(compareResult.geometry ?? []).length} leaves checked${textSummary(compareResult)}, worst ${compareResult.worst.slice(0, 3).join(", ") || "none"})`);
+  if (compareResult && !compareResult.pass) {
+    const hint = notTheDesign(doc, compareFrameOf(cmp, lottie));
+    if (hint !== "") lines.push(hint.slice(2));
+  }
   if (fidelity2.length > 0) lines.push(`read ${rel(import_node_path21.default.join(outDir, "fidelity.md"))}: ${fidelity2.length} thing(s) this preview cannot show as AE does`);
   if (clips.length > 0) lines.push(`${clips.length} keyed layer(s) go past the edge of their comp, which cuts them in AE too; ${rel(import_node_path21.default.join(outDir, "fidelity.md"))} names them`);
   const payload = { manifest };
@@ -239725,7 +239768,7 @@ function figmaCompareSync(r, shared, args) {
     matte: { candidate: compBackground(doc) },
     ...cmp.textPixels ? { textPixels: true } : {}
   });
-  items.push(...r.compareReport(result, stage));
+  items.push(...r.compareReport(result, stage, notTheDesign(doc, args.frame)));
   return { result, items };
 }
 
@@ -239969,6 +240012,21 @@ var SPATIAL_SHARE = 1e-4;
 var SHAPE_SLACK = 2 ** -15;
 var OFF_GRID = 1e-9;
 var KEY_TICK = 1 / 23976;
+var KEY_SCALE = /* @__PURE__ */ new Map([[24, 24576], [25, 25600], [30, 30720], [60, 30720], [23.976, 23976], [29.97, 23976], [59.94, 23976]]);
+function keyCanDrift(seconds2, place2) {
+  const scale = KEY_SCALE.get(place2.fps);
+  if ((place2.stretch ?? 100) !== 100 || scale === void 0) return true;
+  const start = (place2.startTime ?? 0) / place2.fps;
+  const moves = (t) => Math.abs(Math.round(Math.fround(t) * scale) / scale - t) > OFF_GRID;
+  return moves(start) || moves(seconds2 - start);
+}
+function segmentOffGrid(a, b, x, y, rule, place2) {
+  const off = Math.max(Math.abs(x - a), Math.abs(y - b));
+  return off > OFF_GRID && off <= rule && (keyCanDrift(a, place2) || keyCanDrift(b, place2));
+}
+var PLAYED_AT = [0.25, 0.5, 0.75];
+var PLAYED_ROWS = 3e3;
+var playedEvery = (keys) => Math.ceil((keys - 1) / PLAYED_ROWS);
 var READING_SLACK = 1e-4;
 function timeSlack(stretch = 100) {
   return Math.max(1e-4, Math.abs(stretch) / 100 * KEY_TICK);
@@ -240046,13 +240104,13 @@ var PlayedTrack = class {
    * Whether a key of segment k sits off the IR's time, within what `keyTime` allows. A roving key has no time of its own, so it is not off
    * anything. A key past the rule is late, not off the grid: `keyTime` fails it, and its readings stay at their comp time so they fail too,
    * since those two are the tier's independent ways of seeing a late key (L-39's one-frame shift, 452 reading rows on the section 7 example).
+   * A key on a layer that cannot put it off the grid was moved, so it stays at its comp time as well (L-53).
    */
   offGrid(k) {
     const { ir, got, fps } = this.input;
     const a = ir[k], b = ir[k + 1];
     if (blockOf(a)?.roving === true || blockOf(b)?.roving === true) return false;
-    const off = Math.max(Math.abs(got[k].t - a.t / fps), Math.abs(got[k + 1].t - b.t / fps));
-    return off > OFF_GRID && off <= (this.input.timeRule ?? timeSlack());
+    return segmentOffGrid(a.t / fps, b.t / fps, got[k].t, got[k + 1].t, this.input.timeRule ?? timeSlack(this.input.stretch), this.input);
   }
   /** The length of segment k in seconds, the one a speed plays over: AE's own off the grid, the IR's on it, so nothing on the grid moves. */
   secondsOf(k) {
@@ -240255,13 +240313,12 @@ function derivedNoise(kind, keys, k) {
   }
   return noise;
 }
-function lengthShare(want, got, segments, timeRule = timeSlack()) {
+function lengthShare(want, got, segments, place2, timeRule = timeSlack(place2.stretch)) {
   let share = 0;
   for (const j of segments) {
     const a = want[j], b = want[j + 1], x = got[j], y = got[j + 1];
     if (!a || !b || !x || !y || a.ae?.roving === true || b.ae?.roving === true) continue;
-    const off = Math.max(Math.abs(x.t - a.t), Math.abs(y.t - b.t));
-    if (off <= OFF_GRID || off > timeRule) continue;
+    if (!segmentOffGrid(a.t, b.t, x.t, y.t, timeRule, place2)) continue;
     const held = y.t - x.t;
     if (held > 0) share = Math.max(share, Math.abs(held - (b.t - a.t)) / held);
   }
@@ -240345,6 +240402,7 @@ function checkEases(input) {
         return l ? leavesOf(l.props) : null;
       };
       const walked = /* @__PURE__ */ new Set();
+      const place2 = { fps: comp.fps, stretch: layer2.stretch, startTime: layer2.startTime };
       walkTracks(layer2, (track, pointer) => {
         if (track.keys.length === 0) return;
         if (!expComp) {
@@ -240378,13 +240436,14 @@ function checkEases(input) {
           return;
         }
         const info = infoOf(pointer, layer2, track);
-        compareTrack(track.keys, want.keys, got.keys, info, pointer, row, result, roving(run2, token, path44), trackSpeedUnit(pointer, layer2, comp.height), pointSpeedTrip(pointer, layer2, snapshot.doc), timeSlack(layer2.stretch));
-        if (track.keys.length === got.keys.length) comparePlayed({ ir: track.keys, got: got.keys, readings: got.played, info, fps: comp.fps, range: rangeOf(pointer, layer2, snapshot.doc.comps), timeRule: timeSlack(layer2.stretch) }, pointer, row, result, input.observe === void 0 ? void 0 : (s) => input.observe({ ...s, comp: comp.id, layer: layer2.name, pointer }));
+        compareTrack(track.keys, want.keys, got.keys, info, pointer, row, result, roving(run2, token, path44), trackSpeedUnit(pointer, layer2, comp.height), pointSpeedTrip(pointer, layer2, snapshot.doc), place2);
+        if (track.keys.length === got.keys.length) comparePlayed({ ...place2, ir: track.keys, got: got.keys, readings: got.played, info, range: rangeOf(pointer, layer2, snapshot.doc.comps), timeRule: timeSlack(layer2.stretch) }, pointer, row, result, input.observe === void 0 ? void 0 : (s) => input.observe({ ...s, comp: comp.id, layer: layer2.name, pointer }));
       });
       if (token === "" || !expComp) continue;
       expLeaves ??= leaves(expComp);
       actLeaves ??= leaves(actComp);
       compareAnimatorStatics(layer2, comp.id, token, expLeaves, actLeaves, result);
+      compareExpressions(comp.id, token, expLeaves, actLeaves, result);
       for (const [path44, leaf] of actLeaves?.byPath ?? []) {
         if (!leaf.keys || leaf.keys.length === 0 || walked.has(path44) || expLeaves?.byPath.get(path44)?.keys) continue;
         result.compared++;
@@ -240418,6 +240477,14 @@ function compareAnimatorStatics(layer2, comp, token, want, got, result) {
     row(pointer, a !== void 0 && sameValue(infoOf(pointer, layer2, { keys: [{ t: 0, v: w2.value }] }).kind, a.value, w2.value), w2.value, a === void 0 ? "leaf missing" : a.value);
   }
 }
+function compareExpressions(comp, token, want, got, result) {
+  for (const path44 of /* @__PURE__ */ new Set([...want?.byPath.keys() ?? [], ...got?.byPath.keys() ?? []])) {
+    const expected = want?.byPath.get(path44)?.expression ?? null, actual = got?.byPath.get(path44)?.expression ?? null;
+    result.compared++;
+    result.byTier.exact++;
+    if (expected !== actual) result.failures.push({ comp, token, pointer: path44, key: -1, field: "expression", tier: "exact", expected, actual });
+  }
+}
 function rangeOf(pointer, layer2, comps) {
   if (pointer === "/timeRemap" && layer2.kind === "precomp") {
     const nested = comps.find((c) => c.id === layer2.comp);
@@ -240432,9 +240499,10 @@ function rangeOf(pointer, layer2, comps) {
 function roving(run2, token, path44) {
   return run2?.layers[token]?.rovingTimes?.[path44];
 }
-function compareTrack(ir, want, got, info, pointer, row, result, rovingTimes, speedUnit, speedTrip, timeRule) {
+function compareTrack(ir, want, got, info, pointer, row, result, rovingTimes, speedUnit, speedTrip, place2) {
   row(-1, "keys", "exact", ir.length, got.length, ir.length === got.length && want.length === got.length);
   if (ir.length !== got.length || want.length !== got.length) return;
+  const timeRule = timeSlack(place2.stretch);
   const skip = (key, field, reason) => {
     result.skipped.push({ pointer, key, field, reason });
   };
@@ -240474,7 +240542,7 @@ function compareTrack(ir, want, got, info, pointer, row, result, rovingTimes, sp
         }
         const literal2 = interp === "BEZIER" && wa.temporalAutoBezier !== true;
         const slack = literal2 ? 0 : derivedNoise(info.kind, want, k) / speedUnit;
-        const moved2 = literal2 ? 0 : lengthShare(want, got, interp === "BEZIER" ? [k - 1, k] : [side === "In" ? k - 1 : k], timeRule);
+        const moved2 = literal2 ? 0 : lengthShare(want, got, interp === "BEZIER" ? [k - 1, k] : [side === "In" ? k - 1 : k], place2, timeRule);
         const outer = side === "In" ? k === 0 : k === ir.length - 1;
         for (let n = 0; n < info.arity; n++) {
           const e = hasEase(wl, n) ?? hasEase(wl, 0);
@@ -240574,15 +240642,23 @@ function compareHandles(ir, want, got, info, skip, row, speedUnit) {
   }
 }
 function comparePlayed(input, pointer, row, result, observe) {
-  const { ir, got, readings, info } = input;
+  const { ir, got, info } = input;
   if (info.kind === "hold" || ir.length < 2) return;
   const counts2 = result.played;
   const track = new PlayedTrack(input);
   const fps = input.fps;
+  const readings = input.readings;
+  const every = playedEvery(ir.length);
   const rows2 = /* @__PURE__ */ new Map();
-  for (const r of readings?.rows ?? []) rows2.set(r[0], r);
-  const every = readings?.every ?? 1;
-  const at2 = readings?.at ?? [];
+  if (readings !== void 0) {
+    const at2 = readings?.at;
+    const threePoints = Array.isArray(at2) && at2.length === PLAYED_AT.length && at2.every((x, j) => x === PLAYED_AT[j]);
+    if (!threePoints) row(-1, "played.at", "played", PLAYED_AT, at2, false);
+    if (readings?.every !== every) row(-1, "played.every", "played", every, readings?.every, false);
+    if (threePoints && Array.isArray(readings?.rows)) {
+      for (const r of readings.rows) if (Array.isArray(r)) rows2.set(r[0], r);
+    }
+  }
   ir.forEach((key, k) => {
     if (key.ae?.roving === true) return;
     const seconds2 = key.t / fps;
@@ -240607,11 +240683,16 @@ function comparePlayed(input, pointer, row, result, observe) {
       }
       continue;
     }
+    const held = r.slice(1).filter((x) => flatten2(x).length > 0).length;
+    if (r.length !== PLAYED_AT.length + 1 || held !== PLAYED_AT.length) {
+      row(k, "played", "played", PLAYED_AT.length, held, false);
+      continue;
+    }
     counts2.judged++;
     const ta = got[k].t, tb = got[k + 1].t;
     const offGrid = track.offGrid(k);
     const reach = READING_SLACK / (tb - ta);
-    at2.forEach((f, j) => {
+    PLAYED_AT.forEach((f, j) => {
       const frame = (ta + (tb - ta) * f) * fps;
       const want = flatten2(offGrid ? track.valueIn(k, f) : track.valueAt(frame));
       const reading = flatten2(r[j + 1]);
@@ -241152,7 +241233,7 @@ function round63(v) {
 function isPath(v) {
   return !!v && typeof v === "object" && "v" in v && "i" in v && "o" in v;
 }
-function isNumeric(v) {
+function isNumeric2(v) {
   return typeof v === "number" || Array.isArray(v) && v.every((x) => typeof x === "number");
 }
 function roundValue(v) {
@@ -241326,12 +241407,12 @@ function segmentEnd(at2, dur, e, ctx) {
 }
 function springParams(s) {
   const { mass, stiffness, damping, velocity } = s;
-  if (isNumeric(s.from) && isNumeric(s.to)) return { mass, stiffness, damping, velocity, from: s.from, to: s.to };
+  if (isNumeric2(s.from) && isNumeric2(s.to)) return { mass, stiffness, damping, velocity, from: s.from, to: s.to };
   return { mass, stiffness, damping, velocity: 0, from: 0, to: 1 };
 }
 function springSampler(s, ctx) {
   const params = springParams(s);
-  if (isNumeric(s.from) && isNumeric(s.to)) return (f) => springSample(params, (f - s.at) / ctx.fps);
+  if (isNumeric2(s.from) && isNumeric2(s.to)) return (f) => springSample(params, (f - s.at) / ctx.fps);
   return (f) => mix(s.from, s.to, springScalar(s.mass, s.stiffness, s.damping, 0, 1, 0, (f - s.at) / ctx.fps));
 }
 function onTarget(params, seconds2) {
@@ -242600,12 +242681,13 @@ function landingOf(state, comp, oldTop, newTop, moving) {
     if (start > 0) return { frame: frames2[start], design: true, stops: [] };
     return { frame: frames2[end], design: false, departed: 0, stops: [] };
   }
+  const never = oldDesign !== null || newDesign !== null ? { never: true } : {};
   let moved2 = 0;
   while (moved2 < last && same5(moved2, moved2 + 1)) moved2++;
   const held = [];
   for (let i2 = moved2 + 1; i2 < end; i2++) if (same5(i2, i2 + 1) && stopOf(i2) === i2) held.push(frames2[i2]);
   if (held.length > 0) return { frame: null, design: false, stops: [...held, frames2[end]] };
-  return { frame: frames2[end], design: false, stops: [], ...moved2 > 0 && moved2 < end ? { waits: frames2[moved2] } : {} };
+  return { frame: frames2[end], design: false, stops: [], ...never, ...moved2 > 0 && moved2 < end ? { waits: frames2[moved2] } : {} };
 }
 function insideComp(state, comp, layer2, frame) {
   try {
@@ -242633,13 +242715,25 @@ function flewIn(state, comp, layer2, start, end) {
   const on = (f) => insideRebased(state, comp, layer2, null, null, f, f);
   return !on(start) && on(end);
 }
+function rebaseOn(comp, oldTop, newTop, f) {
+  return multiply(invert2(chainAt(comp, newTop, f)), chainAt(comp, oldTop, f));
+}
+function singular(m) {
+  return Math.abs(m[0][0] * m[1][1] - m[0][1] * m[1][0]) < 1e-9;
+}
+function twoRebases(comp, oldTop, newTop, a, b) {
+  try {
+    const [p, q] = [rebaseOn(comp, oldTop, newTop, a), rebaseOn(comp, oldTop, newTop, b)];
+    return !singular(p) && !singular(q) && !nearly(p, q);
+  } catch {
+    return false;
+  }
+}
 function sameShape(comp, oldTop, newTop, a, b) {
   try {
-    const at2 = (f) => multiply(invert2(chainAt(comp, newTop, f)), chainAt(comp, oldTop, f));
-    const [p, q] = [at2(a), at2(b)];
+    const [p, q] = [rebaseOn(comp, oldTop, newTop, a), rebaseOn(comp, oldTop, newTop, b)];
     const linear = (m) => [m[0][0], m[0][1], m[1][0], m[1][1]];
-    const det = (m) => m[0][0] * m[1][1] - m[0][1] * m[1][0];
-    return Math.abs(det(p)) > 1e-9 && linear(p).every((v, i2) => Math.abs(v - linear(q)[i2]) <= 1e-6);
+    return !singular(p) && linear(p).every((v, i2) => Math.abs(v - linear(q)[i2]) <= 1e-6);
   } catch {
     return false;
   }
@@ -242678,14 +242772,17 @@ function reparent(state, layer2, parent, at2) {
   if (at2 === void 0 && landing.frame === null) {
     throw invalid(`"${layer2.name}": the parent chains stop on frames ${landing.stops.join(" and ")} and none of those is where the scene holds them, so no frame is clearly the landing: pass parentTo(handle, { at })`);
   }
-  if (at2 === void 0 && !landing.design && insideComp(state, comp, layer2, 0)) {
+  if (at2 === void 0 && !landing.design) {
     const end = landing.frame;
+    const here = insideComp(state, comp, layer2, 0);
     const frames2 = [0, end, ...animated3.flatMap(transformAnchors).map(clamp2)];
-    if (!frames2.some((f) => insideRebased(state, comp, layer2, oldParent, parent, end, f))) {
+    if (here && !frames2.some((f) => insideRebased(state, comp, layer2, oldParent, parent, end, f))) {
       throw invalid(`"${layer2.name}": re-based at frame ${end}, where the parent chains end, it would sit outside the comp on every frame, and at frame 0 it is inside: pass parentTo(handle, { at: 0 }) to rebase where it starts, or name the frame`);
     }
-    if (landing.waits !== void 0 && !insideRebased(state, comp, layer2, oldParent, parent, end, 0)) {
-      throw invalid(`"${layer2.name}": the parent chains hold still to frame ${landing.waits} and then move once, to frame ${end}, and neither place is where the scene holds them. Re-based at frame ${end} it waits outside the comp and arrives, re-based at frame 0 it starts here and leaves: pass parentTo(handle, { at: ${end} }) for the first, { at: 0 } for the second`);
+    const asks = twoRebases(comp, oldParent, parent, 0, end) && (landing.never === true || here && landing.waits !== void 0 && !insideRebased(state, comp, layer2, oldParent, parent, end, 0));
+    if (asks) {
+      const moves = landing.waits === void 0 ? `move to frame ${end}` : `hold still to frame ${landing.waits} and then move once, to frame ${end}`;
+      throw invalid(`"${layer2.name}": the parent chains ${moves}, and on no frame are they where the scene holds them, so nothing says whether this is an exit or an entrance: pass parentTo(handle, { at: 0 }) to keep the design at frame 0, for an exit, or parentTo(handle, { at: ${end} }) to land on the design at frame ${end}, for an entrance`);
     }
   }
   const frame = at2 === void 0 ? landing.frame : clamp2(at2);
@@ -242695,7 +242792,7 @@ function reparent(state, layer2, parent, at2) {
   } catch {
     throw invalid(`"${layer2.name}": "${parent?.name}" has zero scale at frame ${frame}, so nothing can be re-based onto it`);
   }
-  if (Math.abs(oldToNew[0][0] * oldToNew[1][1] - oldToNew[0][1] * oldToNew[1][0]) < 1e-9) {
+  if (singular(oldToNew)) {
     throw invalid(`"${layer2.name}": at frame ${frame} the old parent chain has zero scale, so a rebase there would keep it at no size on every frame: pass parentTo(handle, { at }) with a frame where it has a size`);
   }
   if (animated3.length > 0) {
@@ -242772,6 +242869,7 @@ function duplicateLayer(state, bound, name) {
     comp.layers.splice(comp.layers.indexOf(h), 0, c);
   }
   comp.layers.splice(comp.layers.indexOf(layer2), 0, copy);
+  state.added?.set(id, structuredClone(copy));
   return layerHandle(state, { comp, layer: copy });
 }
 
@@ -243456,6 +243554,18 @@ function humanGuard(t, track, force) {
 function isSpring(e) {
   return e !== void 0 && e.kind === "spring";
 }
+function holds2(a, b) {
+  if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) <= 1e-3;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i2) => holds2(v, b[i2]));
+  if (a !== null && b !== null && typeof a === "object" && typeof b === "object") {
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every((k) => holds2(a[k], b[k]));
+  }
+  return a === b;
+}
+function brief(v) {
+  return show(JSON.parse(JSON.stringify(v, (_, x) => typeof x === "number" ? Math.round(x * 1e3) / 1e3 : x)));
+}
 function holdOnly(t, verb) {
   return notAnimatable(`${t.label}: a text document takes hold keys only, so ${verb} cannot apply; use text.doc.hold(frame, doc)`);
 }
@@ -243492,13 +243602,26 @@ function propertyHandle(state, get3, o = {}) {
     commit(t, r.track);
     return r.settle;
   };
+  const noteJump = (t, track, ctx, start, at2, verb) => {
+    if (!("keys" in track)) return;
+    const before = track.keys.filter((k) => k.t < at2).at(-1);
+    if (before === void 0) return;
+    const held = valueAt(track, at2, ctx);
+    if (holds2(start, held) || holds2(start, before.v) || !holds2(held, before.v)) return;
+    const line = state.keyLines === void 0 ? null : callerLine(state.keyLines.file);
+    const where2 = line === null ? "" : ` (line ${line})`;
+    const gap = at2 - before.t;
+    const arrives = before.hold === true || before.ae?.interpOut === "HOLD" ? `jumps to ${brief(start)}` : `moves to ${brief(start)} in ${brief(gap)} frame${gap === 1 ? "" : "s"}`;
+    const message = `${t.label}: ${verb} starts on ${brief(start)} at frame ${at2}, where the track holds ${brief(held)}, and the keys before it stay, the last one ${brief(before.v)} at frame ${before.t}, so the track plays them and then ${arrives}. To re-time this track use .keys(), which replaces it${where2}`;
+    state.report.push(motionItem("warn", "MOTION_FROM_JUMPS", message, `${t.layer.id}${t.pointer}`, { at: at2, start, held, before: before.t, ...line === null ? {} : { line } }));
+  };
   const needDur = (t, dur, label2) => {
     if (dur === void 0) throw new MotionError("MOTION_DUR_REQUIRED", `${t.label}: ${label2} needs dur (only a spring ease ends by itself)`);
     if (dur <= 0) throw new MotionError("MOTION_DUR_REQUIRED", `${t.label}: dur must be at least one frame, got ${dur}`);
     return dur;
   };
   const add3 = (t, rest, by) => {
-    if (t.family === "number") return rest + t.coerce(by);
+    if (t.family === "number") return t.coerce(rest + num4(by, t.label));
     if (t.family === "vector") {
       const d = t.coerce(by);
       return rest.map((x, i2) => x + (d[i2] ?? 0));
@@ -243547,6 +243670,7 @@ function propertyHandle(state, get3, o = {}) {
         }
         const start = opts?.relative === true ? add3(t, rest, v) : t.coerce(v);
         const goal = target2 === void 0 ? rest : t.coerce(target2.v);
+        noteJump(t, track, ctx, start, at2, "from()");
         if (isSpring(options.ease)) springFrom(t, track, ctx, start, goal, at2, dur, options.ease);
         else commit(t, insertSegment(track, start, goal, at2, needDur(t, dur, "from().to()"), options.ease, ctx));
         spaced(t, ctx);
@@ -243591,6 +243715,7 @@ function propertyHandle(state, get3, o = {}) {
         throw new MotionError("MOTION_SPRING_DUR", `${t.label}: spring() ends at its settle frame; dur needs { clip: true } to cut it short`);
       }
       const from = call.from === void 0 ? valueAt(track, at2, ctx) : t.coerce(call.from);
+      noteJump(t, track, ctx, from, at2, "spring()");
       const r = springTrack(track, {
         from,
         to: t.coerce(call.to),
@@ -244348,7 +244473,8 @@ function layerHandle(state, bound) {
   });
   const fraction = (flabel) => (v) => {
     const x = num4(v, flabel);
-    if (x > 1) throw invalid(`${flabel} runs from 0 to 1, not in percent as a layer's opacity does, so ${show(v)} is past full strength; write ${x / 100}`);
+    if (x < 0) throw invalid(`${flabel} runs from 0 to 1, so ${show(v)} is below none at all; write 0`);
+    if (x > 1) throw invalid(`${flabel} runs from 0 to 1, not in percent as a layer's opacity does, so ${show(v)} is past full strength; write ${x < 2 ? 1 : Math.min(1, x / 100)}`);
     return x;
   };
   const effectHandles = (query) => {
@@ -244387,7 +244513,7 @@ function layerHandle(state, bound) {
     const out2 = {};
     const reject = (field) => new MotionError(
       "STYLE_ANIM_REJECTED",
-      `${name} style ${JSON.stringify(kind)} ${field}: layer styles hold plain numbers and cannot be keyed; add and animate effect('Drop Shadow') instead`,
+      `${name} style ${JSON.stringify(kind)} ${field}: a layer style cannot be animated from a script, since the document holds its fields as plain numbers. After the build, key it by hand in After Effects, under Layer Styles on this layer`,
       { at: `${layer2.id}/styles/${kind}` }
     );
     for (const field of STYLE_FIELDS) out2[field] = refusedHandle(() => reject(field));
@@ -245053,10 +245179,10 @@ function summaryLines(doc, items) {
 function warnLines(items) {
   return items.filter((i2) => i2.level === "warn").map((i2) => `warn ${i2.code}: ${i2.message}`);
 }
-function refused(err, reportDir) {
+function refused(err, reportDir, document) {
   const message = err.message.startsWith(`${err.code}: `) ? err.message.slice(err.code.length + 2) : err.message;
   const items = [...err.items, item2("error", err.code, STAGE4, message, err.at === void 0 ? {} : { at: err.at })];
-  return { items, payload: null, text: err.message, reportDir, exitCode: 1 };
+  return { items, payload: null, text: err.message, reportDir, document, exitCode: 1 };
 }
 function runMotionRun(ctx) {
   const script = resolvePath(ctx, ctx.positionals[0]);
@@ -245068,9 +245194,10 @@ function runMotionRun(ctx) {
   const outFile = irOutPath(ctx, script);
   refuseOverwrite(ctx, outFile, [{ file: script, what: "script", force: false }, { file: sceneFile, what: "scene", force: flag(ctx, "force") }]);
   const reportDir = import_node_path26.default.dirname(outFile);
+  const document = { file: outFile, from: sceneFile };
   const invalid2 = validate(scene, STAGE4);
   if (invalid2.some((i2) => i2.level === "error")) {
-    return { items: invalid2, payload: null, text: `${display(sceneFile, ctx.io.cwd)} does not match the IR schema; run aeb validate on it`, reportDir, exitCode: 1 };
+    return { items: invalid2, payload: null, text: `${display(sceneFile, ctx.io.cwd)} does not match the IR schema; run aeb validate on it`, reportDir, document, exitCode: 1 };
   }
   const opts = { script: display(script, ctx.io.cwd) };
   if (flag(ctx, "no-separate")) opts.noSeparate = true;
@@ -245079,7 +245206,7 @@ function runMotionRun(ctx) {
   try {
     out2 = runScript(script, scene, opts);
   } catch (err) {
-    if (err instanceof MotionError) return refused(err, reportDir);
+    if (err instanceof MotionError) return refused(err, reportDir, document);
     throw err;
   }
   const items = out2.report.slice(scene.report.length);
@@ -245091,7 +245218,7 @@ function runMotionRun(ctx) {
   lines.push(...summaryLines(out2, items), ...warnLines(items));
   lines.push(`next: aeb render ${rel(outFile)} --every 5 --sheet --gif, read contact.png with fidelity.md, then aeb build ae ${rel(outFile)}`);
   const text = lines.join("\n");
-  return { items, payload: out2, text, reportDir };
+  return { items, payload: out2, text, reportDir, document };
 }
 function runMotionUnbake(ctx) {
   const file = resolvePath(ctx, ctx.positionals[0]);
@@ -245099,22 +245226,23 @@ function runMotionUnbake(ctx) {
   const outFile = irOutPath(ctx, file);
   refuseOverwrite(ctx, outFile, [{ file, what: "input", force: flag(ctx, "force") }]);
   const reportDir = import_node_path26.default.dirname(outFile);
+  const document = { file: outFile, from: file };
   let out2;
   try {
     out2 = unbake(doc);
   } catch (err) {
-    if (err instanceof MotionError) return refused(err, reportDir);
+    if (err instanceof MotionError) return refused(err, reportDir, document);
     throw err;
   }
   const items = out2.report.slice(doc.report.length);
   const found = [...validate(out2, STAGE4), ...lint(out2, "ae", { stage: STAGE4 })];
   items.push(...found);
   const errors = found.filter((i2) => i2.level === "error").length;
-  if (errors > 0) return { items, payload: null, text: `${errors} error(s) in the unbaked document; nothing was written`, reportDir, exitCode: 1 };
+  if (errors > 0) return { items, payload: null, text: `${errors} error(s) in the unbaked document; nothing was written`, reportDir, document, exitCode: 1 };
   followAssets(out2, file, outFile, ctx.io.cwd);
   writeIr(outFile, out2);
   const restored = items.filter((i2) => i2.code === "UNBAKE_NO_PROVENANCE").length;
-  return { items, payload: out2, text: `wrote ${display(outFile, ctx.io.cwd)}${restored > 0 ? `; ${restored} bake(s) kept their keys (UNBAKE_NO_PROVENANCE)` : ""}`, reportDir };
+  return { items, payload: out2, text: `wrote ${display(outFile, ctx.io.cwd)}${restored > 0 ? `; ${restored} bake(s) kept their keys (UNBAKE_NO_PROVENANCE)` : ""}`, reportDir, document };
 }
 function runMotionBake(ctx) {
   const file = resolvePath(ctx, ctx.positionals[0]);
@@ -245122,21 +245250,22 @@ function runMotionBake(ctx) {
   const outFile = irOutPath(ctx, file);
   refuseOverwrite(ctx, outFile, [{ file, what: "input", force: flag(ctx, "force") }]);
   const reportDir = import_node_path26.default.dirname(outFile);
+  const document = { file: outFile, from: file };
   let out2;
   try {
     out2 = compileKeys(bake(doc));
   } catch (err) {
-    if (err instanceof MotionError) return refused(err, reportDir);
+    if (err instanceof MotionError) return refused(err, reportDir, document);
     throw err;
   }
   const items = out2.report.slice(doc.report.length);
   const found = [...validate(out2, STAGE4), ...lint(out2, "ae", { stage: STAGE4 })];
   items.push(...found);
   const errors = found.filter((i2) => i2.level === "error").length;
-  if (errors > 0) return { items, payload: null, text: `${errors} error(s) in the baked document; nothing was written`, reportDir, exitCode: 1 };
+  if (errors > 0) return { items, payload: null, text: `${errors} error(s) in the baked document; nothing was written`, reportDir, document, exitCode: 1 };
   followAssets(out2, file, outFile, ctx.io.cwd);
   writeIr(outFile, out2);
-  return { items, payload: out2, text: `wrote ${display(outFile, ctx.io.cwd)}`, reportDir };
+  return { items, payload: out2, text: `wrote ${display(outFile, ctx.io.cwd)}`, reportDir, document };
 }
 function isExportDoc2(v) {
   if (!v || typeof v !== "object" || v.aebExport !== 1) return false;
@@ -245278,10 +245407,11 @@ function runMotionVerify(ctx) {
     else if (result.tracks === 0 && result.uncompared.length === 0) items.push(item2("error", "EASE_ROUNDTRIP_FAILED", STAGE4, `nothing was compared: the build holds no keyed track (${counts2})`, { data: { tracks: result.tracks } }));
     else if (result.failures.length === 0 && result.uncompared.length === 0) items.push(item2("error", "EASE_ROUNDTRIP_FAILED", STAGE4, `no segment was judged at the played tier, so nothing says what After Effects plays (${counts2})`, { data: { played: result.played } }));
     const lines = [`ease round trip: ${result.pass ? "pass" : "FAIL"} (${counts2})`];
-    if (noReadings !== null) lines.push(noReadings);
+    if (noReadings !== null) lines.push(`EASE_READINGS_MISSING: ${noReadings}`);
+    else if (result.failures.length > 0) lines.push("read the first row in report.md: an edit made in After Effects after the build is that row, so run a new aeb build ae and its bundle untouched, then its aeb-export.jsx and aeb motion verify. A row that comes back is After Effects not holding what the build wrote, so do not hand this bundle off");
     if (found.doc.timing) lines.push(exportTimingLine(found.doc.timing));
     lines.push(`wrote ${display(checkFile, ctx.io.cwd)}`);
-    return { items, payload: result, text: lines.join("\n"), reportDir: outDir };
+    return { items, payload: { ...result, items }, text: lines.join("\n"), reportDir: outDir };
   } catch (err) {
     if (!(err instanceof VerifyStop)) throw err;
     items.push(err.item);
@@ -246900,7 +247030,9 @@ function expressionPolicy(doc, allow) {
       const o = node;
       if (typeof o["expression"] === "string" && !/\/markers\/\d+\/params$/.test(at2)) {
         let reason = "";
-        if (!allow) reason = "expressions are emitted only with --allow-expressions";
+        if (o["expression"] === "") delete o["expression"];
+        else if (/^\/comps\/\d+\/layers\/\d+\/doc$/.test(at2)) reason = "the runtime writes no expression on a text document (Source Text)";
+        else if (!allow) reason = "expressions are emitted only with --allow-expressions";
         else if (!sourceOk) reason = `expressions are emitted only from a motion or ae source, not ${doc.meta.source.kind}`;
         else {
           try {
@@ -247794,12 +247926,12 @@ async function runFigmaMcp(ctx) {
     if (err instanceof CliError) throw err;
     const errs = moduleErrorItems(err, stage);
     if (!errs) throw err;
-    return failed([...items, ...errs], (0, import_node_fs41.existsSync)(dumpDir) ? dumpDir : ctx.io.cwd);
+    return failed([...items, ...errs], (0, import_node_fs41.existsSync)(dumpDir) ? dumpDir : null);
   }
   if (next && payload.op !== "complete") {
     const budget = await mcpBudget(ctx, payload.remaining.nodes.length + payload.remaining.images.length + (payload.remaining.svgs?.length ?? 0));
     items.push(...budget.items);
-    if (budget.refused) return failed(items, (0, import_node_fs41.existsSync)(dumpDir) ? dumpDir : ctx.io.cwd);
+    if (budget.refused) return failed(items, (0, import_node_fs41.existsSync)(dumpDir) ? dumpDir : null);
   }
   if (payload.chars !== void 0 && payload.chars > mcp.SCRIPT_WARN) {
     items.push(item2("warn", "MCP_SCRIPT_LONG", stage, `the paste text is ${payload.chars} characters, close to the use_figma limit of ${mcp.SCRIPT_LIMIT}`, { data: { chars: payload.chars } }));
@@ -247958,7 +248090,7 @@ async function runFontsDoctor(ctx) {
   const lines = items.filter((i2) => i2.code !== "FONT_RESOLVED" || items.length <= 12).map((i2) => `${i2.level.padEnd(5)} ${i2.code}${i2.at ? ` ${i2.at}` : ""}: ${i2.message}`);
   const resolved = items.filter((i2) => i2.code === "FONT_RESOLVED").length;
   if (lines.length < items.length) lines.unshift(`${resolved} font(s) resolved (listed in report.md)`);
-  return { items, payload: items, text: lines.length > 0 ? lines.join("\n") : `${import_node_path40.default.basename(file)}: no fonts`, reportDir: import_node_path40.default.dirname(file) };
+  return { items, payload: items, text: lines.length > 0 ? lines.join("\n") : `${import_node_path40.default.basename(file)}: no fonts`, reportDir: import_node_path40.default.dirname(file), document: { file } };
 }
 
 // src/cli/import.ts
@@ -247976,9 +248108,9 @@ function moduleError(err, stage) {
   if (own2.some((i2) => i2.level === "error" && i2.code === e.code)) return own2;
   return [...own2, item2("error", e.code, stage, e.message ?? e.code)];
 }
-function failure(items, reportDir) {
+function failure(items, reportDir, out2) {
   const first = items.find((i2) => i2.level === "error");
-  return { items, payload: null, text: first ? `${first.code}: ${first.message}` : "import failed", reportDir, exitCode: 1 };
+  return { items, payload: null, text: first ? `${first.code}: ${first.message}` : "import failed", reportDir, ...out2 === void 0 ? {} : { document: { file: out2 } }, exitCode: 1 };
 }
 var IMPORT_FATAL = /* @__PURE__ */ new Set(["PLAN_FAILED", "FIGMA_TOO_DEEP"]);
 function done(ctx, doc, out2, extra = [], degraded = []) {
@@ -247989,7 +248121,7 @@ function done(ctx, doc, out2, extra = [], degraded = []) {
     writeIr(failedOut, doc);
     const items2 = [...doc.report, ...extra];
     return { items: items2, payload: null, text: `${fatal.code}: ${fatal.message}
-the unplanned document was written to ${display(failedOut, ctx.io.cwd)} for inspection only; ${display(out2, ctx.io.cwd)} was not written`, reportDir: import_node_path42.default.dirname(out2), exitCode: 1 };
+the unplanned document was written to ${display(failedOut, ctx.io.cwd)} for inspection only; ${display(out2, ctx.io.cwd)} was not written`, reportDir: import_node_path42.default.dirname(out2), document: { file: out2 }, exitCode: 1 };
   }
   relativizeAssets(doc, out2);
   writeIr(out2, doc);
@@ -248000,7 +248132,7 @@ the unplanned document was written to ${display(failedOut, ctx.io.cwd)} for insp
     `wrote ${rel(out2)}: ${doc.comps.length} comp(s), ${layers} layer(s), ${doc.assets.length} asset(s), ${doc.fonts.length} font(s)`,
     `next: aeb fonts doctor ${rel(out2)} && aeb validate ${rel(out2)} && aeb render ${rel(out2)} -o preview/ --frames 0`
   ].join("\n");
-  return { items, payload: doc, text, reportDir: import_node_path42.default.dirname(out2), degraded };
+  return { items, payload: doc, text, reportDir: import_node_path42.default.dirname(out2), document: { file: out2 }, degraded };
 }
 function unsupported(stage, flagName, why) {
   return item2("warn", "FLAG_NOT_SUPPORTED", stage, `--${flagName}: ${why}; the flag changed nothing`, { data: { flag: flagName } });
@@ -248191,7 +248323,7 @@ async function runImportFigma(ctx) {
   } catch (err) {
     const errs = moduleError(err, stage);
     if (!errs) throw err;
-    return failure([...normItems.filter((i2) => !i2.level.startsWith("info")), ...extra, ...errs], import_node_path42.default.dirname(out2));
+    return failure([...normItems.filter((i2) => !i2.level.startsWith("info")), ...extra, ...errs], import_node_path42.default.dirname(out2), out2);
   }
   copyImagesIntoAssets(doc, assetDirFor(out2));
   return done(ctx, doc, out2, extra);
@@ -248249,7 +248381,7 @@ async function runImportSvg(ctx) {
   } catch (err) {
     const errs = moduleError(err, ctx.spec.stage);
     if (!errs) throw err;
-    return failure(errs, import_node_path42.default.dirname(out2));
+    return failure(errs, import_node_path42.default.dirname(out2), out2);
   }
   return done(ctx, doc, out2);
 }
@@ -248285,7 +248417,7 @@ async function runImportPng(ctx) {
   } catch (err) {
     const errs = moduleError(err, ctx.spec.stage);
     if (!errs) throw err;
-    return failure(errs, import_node_path42.default.dirname(out2));
+    return failure(errs, import_node_path42.default.dirname(out2), out2);
   }
   doc.meta.source = { kind: "svg", file, sha256: (0, import_node_crypto17.createHash)("sha256").update(bytes).digest("hex") };
   doc.meta.generator = `${doc.meta.generator} (aeb import png)`;
@@ -248330,7 +248462,7 @@ async function runImportLottie(ctx) {
   } catch (err) {
     const errs = moduleError(err, ctx.spec.stage);
     if (!errs) throw err;
-    return failure(errs, import_node_path42.default.dirname(out2));
+    return failure(errs, import_node_path42.default.dirname(out2), out2);
   }
   const { doc, files } = res;
   const assetDir = assetDirFor(out2);
@@ -248684,7 +248816,7 @@ async function main(argv, ioIn) {
   let reportShown = null;
   if (result.reportDir !== null) {
     try {
-      const written2 = writeReport(result.reportDir, spec.stage, result.items);
+      const written2 = writeReport(result.reportDir, spec.stage, result.items, result.document);
       reportShown = display(written2.md, io.cwd);
     } catch (err) {
       io.stderr(`aeb ${name}: could not write report.json beside the output: ${err.message}
@@ -248707,7 +248839,7 @@ async function main(argv, ioIn) {
 }
 
 // src/cli/docs.ts
-var PREAMBLE = "Generated from the parseArgs definitions in `src/cli/commands.ts` by `src/cli/check-docs.ts` (`node --experimental-strip-types src/cli/check-docs.ts --write` regenerates it; without `--write` it exits non-zero when this file drifts). The rows follow docs/ARCHITECTURE.md section 5.4. Every command writes report.json and report.md beside its primary output (or beside the input when it writes nothing else; `aeb doctor` and `aeb probe` write into `.aeb/doctor/` and `.aeb/probe/`; `aeb ls`, `aeb validate`, `aeb diff` and `aeb ae clear-lock` have no output and write no report, they print what they found), merging with an existing report.json by stage (a build bundle keeps its own REPORT.md, so there the CLI writes aeb-report.md), prints a one-line degradation banner on stderr and accepts --json. `-h` or `--help` prints a command's flags. Exit status: 0 when no error-level item was reported, 1 when one was, 2 for a usage error, a command this build does not implement yet, or a failure before the command could report; under --json such a failure prints `{ error: { code, message }, report: ReportItem[] }` instead of the payload.";
+var PREAMBLE = "Generated from the parseArgs definitions in `src/cli/commands.ts` by `src/cli/check-docs.ts` (`node --experimental-strip-types src/cli/check-docs.ts --write` regenerates it; without `--write` it exits non-zero when this file drifts). The rows follow docs/ARCHITECTURE.md section 5.4. Every command writes report.json and report.md beside its primary output (or beside the input when it writes nothing else; `aeb doctor` and `aeb probe` write into `.aeb/doctor/` and `.aeb/probe/`; `aeb ls`, `aeb validate`, `aeb diff` and `aeb ae clear-lock` have no output and write no report, they print what they found), merging with an existing report.json by stage (a build bundle keeps its own REPORT.md, so there the CLI writes aeb-report.md; `report.md` beside an IR names its document, and a command on another document starts it fresh), prints a one-line degradation banner on stderr and accepts --json. A row or a flag marked not built is registered and does nothing yet. `-h` or `--help` prints a command's flags. Exit status: 0 when no error-level item was reported, 1 when one was, 2 for a usage error, a command this build does not implement yet, or a failure before the command could report; under --json such a failure prints `{ error: { code, message }, report: ReportItem[] }` instead of the payload.";
 function escapeCell(s) {
   return s.replace(/\\\|/g, "|").replace(/\|/g, "\\|");
 }

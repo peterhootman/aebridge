@@ -249,7 +249,7 @@ AEB.X.value = function (ctx, v, pvtName, layer) {
 
 AEB.X.readProp = function (ctx, p, layer) {
   var pvtName = AEB.X.pvt(p), out = { mn: String(p.matchName), type: AEB.X.has(AEB.X.TYPE_NAMES, pvtName) ? AEB.X.TYPE_NAMES[pvtName] : 'Custom' };
-  var nk = 0, k, played;
+  var nk = 0, k, played, expression = null;
   try {
     nk = p.numKeys;
   } catch (e) {
@@ -267,6 +267,13 @@ AEB.X.readProp = function (ctx, p, layer) {
     }
     return out;
   }
+  try {
+    if (p.expressionEnabled === true && p.expression) {
+      expression = String(p.expression);
+    }
+  } catch (e3) {
+    // properties that cannot carry an expression
+  }
   if (nk > 0) {
     out.keys = AEB.X.readKeys(ctx, p, pvtName, layer);
     played = AEB.X.readPlayed(ctx, p, pvtName, layer);
@@ -275,17 +282,14 @@ AEB.X.readProp = function (ctx, p, layer) {
     }
   } else {
     try {
-      out.value = AEB.X.value(ctx, p.value, pvtName, layer);
+      // `value` is the value after the expression, and a leaf holds what is under it, as a key and a reading do (L-49, L-61)
+      out.value = AEB.X.value(ctx, expression === null ? p.value : p.valueAtTime(0, true), pvtName, layer);
     } catch (e2) {
       ctx.notes.push(out.mn + ' on ' + layer.name + ': ' + AEB.X.errText(e2));
     }
   }
-  try {
-    if (p.expressionEnabled === true && p.expression) {
-      out.expression = String(p.expression);
-    }
-  } catch (e3) {
-    // properties that cannot carry an expression
+  if (expression !== null) {
+    out.expression = expression;
   }
   ctx.propCount++;
   return out;

@@ -370,13 +370,15 @@ test('parentTo { at: 0 } keeps the frame 0 place for an exit, and says where tha
   assert.equal(s.report[0]?.message, '"Item 1": re-based at frame 0 while "▽ Card" in the parent chains is animated, so at frame 0 it sits 0 px from where the old chain held it, and it follows only its new parent. At frame 18, where the chains land, it sits 40 px from the old chain.');
 });
 
-test('parentTo picks the last key of either chain, clamps it to the comp, and takes a time string', () => {
+test('parentTo names the last key of either chain clamped to the comp, and takes a time string', () => {
   const s = session();
   s.api.comp.duration(30);
   s.api.sel('Card').position.from([0, 40], { relative: true }).to({ at: 0, dur: 18 });
   const other = s.api.comp.add.null('Other');
   other.rotation.keys([[0, 0], [40, 90]]);
-  s.api.sel('Item 1').parentTo(other);
+  // the old chain is on the design at 18 and the new one at 0, so no frame holds both, and L-54 asks: the frame it names is clamped
+  refused(() => s.api.sel('Item 1').parentTo(other), 'MOTION_SCRIPT_INVALID', /\{ at: 30 \}/);
+  s.api.sel('Item 1').parentTo(other, { at: 30 });
   assert.equal((s.report.at(-1)?.data as { at: number }).at, 30, 'the last key is 40, the comp ends at 30');
   s.report.length = 0;
   s.api.sel('Item 2').parentTo(s.api.comp.add.null('Plain'), { at: '200ms' });

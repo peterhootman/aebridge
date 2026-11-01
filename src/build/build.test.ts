@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { crc32, deflateSync } from 'node:zlib';
-import type { AeirProject, BuildDoc, ExportDoc, PlanDecision, PlanOptions, PropertyGroup, RawProperty, ShapeGroup, ShapeLayer, Snapshot } from '../ir/types.ts';
+import type { AeirProject, BuildDoc, ExportDoc, Layer, PlanDecision, PlanOptions, PropertyGroup, RawProperty, ShapeGroup, ShapeLayer, Snapshot } from '../ir/types.ts';
 import { lint, validate } from '../ir/index.ts';
 import { walkRifx, readGradients } from '../ae/rifx.ts';
 import { astGate, BuildError, buildAe, resolveIncludes, unchunk } from './index.ts';
@@ -334,6 +334,41 @@ test('an extra-tree RawProperty expression gets the same source gate and globals
     assert.ok(data.includes('ADBE Slider Control-0001'), `${kind}: the extra tree itself is built`);
     assert.ok(!data.includes('callSystem'), `${kind}: the expression reached the bundle`);
   }
+});
+
+test('an expression on Source Text is dropped whatever the flags, since the runtime has no write for it, and the IR keeps it (L-58)', () => {
+  const doc = phase0();
+  doc.meta.source = { kind: 'motion', script: 'motion/phase0.ts', base: 'fig' };
+  const li = doc.comps[0]?.layers.findIndex((l) => l.kind === 'text') as number;
+  const title = doc.comps[0]?.layers[li] as Layer & { doc: { expression?: string } };
+  title.doc.expression = 'text.sourceText + "!"';
+  const d = dirs();
+  const r = buildAe(doc, { out: d.out, stateDir: d.state, buildId: BUILD_ID, runtimeDir: fakeRuntime(), allowExpressions: true });
+  const dropped = r.report.filter((i) => i.code === 'EXPRESSION_DROPPED');
+  assert.deepEqual(dropped.map((i) => i.at), [`/comps/0/layers/${li}/doc/expression`]);
+  assert.equal(dropped[0]?.level, 'warn');
+  assert.match(dropped[0]?.message ?? '', /text document \(Source Text\).*stays in the IR and is not built/);
+  const data = readdirSync(d.out).filter((f) => /\.data\.\d+\.jsx$/.test(f)).map((f) => readFileSync(path.join(d.out, f), 'latin1')).join('');
+  assert.ok(!data.includes('sourceText'), 'the bundle carries it nowhere');
+  assert.ok(!readFileSync(r.expected, 'utf8').includes('sourceText'), '`expected` does not ask for it');
+  const snap = JSON.parse(readFileSync(r.snapshot, 'utf8')) as Snapshot;
+  assert.equal((snap.doc.comps[0]?.layers[li] as Layer & { doc: { expression?: string } }).doc.expression, 'text.sourceText + "!"', 'the snapshot (merge base) keeps it');
+});
+
+test('an empty expression is no expression: nothing to report and nothing built, on a typed track and an extra tree, and a marker param named expression stays', () => {
+  const doc = phase0();
+  doc.meta.source = { kind: 'motion', script: 'motion/phase0.ts', base: 'fig' };
+  const card = doc.comps[0]?.layers.find((l) => l.id === 'fig:1:3') as ShapeLayer;
+  card.transform.rotation = { k: 0, expression: '' };
+  card.extra = [{ mn: 'ADBE Effect Parade', children: [{ mn: 'ADBE Slider Control', children: [{ mn: 'ADBE Slider Control-0001', type: 'OneD', value: 5, expression: '' }] }] }];
+  card.markers = [{ t: 12, comment: 'cue', params: { expression: '' } }];
+  const d = dirs();
+  const r = buildAe(doc, { out: d.out, stateDir: d.state, buildId: BUILD_ID, runtimeDir: fakeRuntime(), allowExpressions: true });
+  assert.ok(!r.report.some((i) => i.code === 'EXPRESSION_DROPPED'));
+  const data = readdirSync(d.out).filter((f) => /\.data\.\d+\.jsx$/.test(f)).map((f) => readFileSync(path.join(d.out, f), 'latin1')).join('');
+  assert.ok(data.includes('"params":{"expression":""}'), `the marker's params are free data: ${data.slice(0, 200)}`);
+  assert.equal(data.replace('"params":{"expression":""}', '').includes('"expression":""'), false, 'no track or raw property carries one');
+  assert.equal(readFileSync(r.expected, 'utf8').match(/"expression"/g)?.length, 1, '`expected` holds the marker param and asks for no expression');
 });
 
 test('hostile names survive: gate words, HTML closers and line separators never break the bundle', () => {

@@ -899,7 +899,7 @@ export class PropertyApi extends PropertyBaseApi {
   get value(): unknown {
     const p = this._p;
     if (p.pvt === 'NO_VALUE') throw noValue(p);
-    return this._readValue(this._p.owner._time());
+    return this._afterExpression(this._readValue(this._p.owner._time()));
   }
   _readValue(t: number): unknown {
     const p = this._p;
@@ -922,16 +922,19 @@ export class PropertyApi extends PropertyBaseApi {
     if (v instanceof MarkerValueApi) return v._clone();
     return cloneValue(v);
   }
-  // AE runs a property's expression here unless the second argument is true (L-49). The fake evaluates no expression, so a keyed track
-  // with one reads a fixed distance off its keys, all a test needs to tell the two readings apart. A static property keeps its value:
-  // p06 reads `value` through an expression there, and that returns the value.
-  valueAtTime(t: unknown, preExpression?: unknown): unknown {
+  // AE runs a property's expression on `value` and in valueAtTime, unless that second argument is true, keyed or static (L-49, L-61). The
+  // fake evaluates no expression, so one reads a fixed distance off the value under it, all a test needs to tell the two readings apart. The
+  // text `value` is the identity, and p06 reads a static property through it.
+  _afterExpression(v: unknown): unknown {
     const p = this._p;
-    if (p.pvt === 'NO_VALUE') throw noValue(p);
-    const v = this._readValue(Number(t));
-    if (preExpression === true || p.keys.length === 0 || !p.expressionEnabled || p.expression === '') return v;
+    if (!p.expressionEnabled || p.expression === '' || p.expression === 'value') return v;
     if (typeof v === 'number') return v + EXPRESSION_OFFSET;
     return Array.isArray(v) ? v.map((x) => (typeof x === 'number' ? x + EXPRESSION_OFFSET : x)) : v;
+  }
+  valueAtTime(t: unknown, preExpression?: unknown): unknown {
+    if (this._p.pvt === 'NO_VALUE') throw noValue(this._p);
+    const v = this._readValue(Number(t));
+    return preExpression === true ? v : this._afterExpression(v);
   }
   setValue(v: unknown): void {
     const p = this._p;

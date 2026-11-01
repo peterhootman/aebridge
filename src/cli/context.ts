@@ -3,7 +3,7 @@ import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import type { ReportItem } from '../ir/index.ts';
 import type { CommandSpec } from './commands.ts';
-import { CLI_CODES, CliError } from './report.ts';
+import { CLI_CODES, CliError, type ReportDocument } from './report.ts';
 
 export interface Io {
   stdout(s: string): void;
@@ -32,6 +32,8 @@ export interface CommandResult {
   text?: string;
   /** Folder for report.json and report.md; null writes none. */
   reportDir: string | null;
+  /** The document this report is about, when the folder may hold others: a report on another one starts fresh. */
+  document?: ReportDocument;
   /** Steps this run could not perform; they go into the banner. */
   degraded?: string[];
   /** Overrides the exit status derived from the items. */

@@ -397,6 +397,8 @@ interface Landing {
   stops: number[];
   /** Set when the chains hold no design, stay put from frame 0 to this frame, and then move once. */
   waits?: number;
+  /** The design's place can be read, and at no frame are the chains there. Unset when nothing says where it is. */
+  never?: boolean;
 }
 
 /**
@@ -432,13 +434,15 @@ function landingOf(state: MotionState, comp: Comp, oldTop: Layer | null, newTop:
     if (start > 0) return { frame: frames[start] as number, design: true, stops: [] };
     return { frame: frames[end] as number, design: false, departed: 0, stops: [] };
   }
-  // nothing says where the design is, so only the shape can: a chain that moved, held and moved again has no one landing
+  // no frame holds the design, or nothing says where it is, so only the shape can speak: a chain that moved, held and moved again has
+  // no one landing, and when the design can be read one that moved once is still a question for the script (L-54)
+  const never = oldDesign !== null || newDesign !== null ? { never: true } : {};
   let moved = 0;
   while (moved < last && same(moved, moved + 1)) moved++;
   const held: number[] = [];
   for (let i = moved + 1; i < end; i++) if (same(i, i + 1) && stopOf(i) === i) held.push(frames[i] as number);
   if (held.length > 0) return { frame: null, design: false, stops: [...held, frames[end] as number] };
-  return { frame: frames[end] as number, design: false, stops: [], ...(moved > 0 && moved < end ? { waits: frames[moved] as number } : {}) };
+  return { frame: frames[end] as number, design: false, stops: [], ...never, ...(moved > 0 && moved < end ? { waits: frames[moved] as number } : {}) };
 }
 
 /** Whether a layer draws anything inside the comp at a frame. A layer with no box to read answers yes: nothing here can say otherwise. */
@@ -481,14 +485,32 @@ function flewIn(state: MotionState, comp: Comp, layer: Layer, start: number, end
   return !on(start) && on(end);
 }
 
+/** What a rebase on a frame multiplies the layer by. A new chain that scaled to nothing cannot be inverted, so this throws; an old one comes back singular. */
+function rebaseOn(comp: Comp, oldTop: Layer | null, newTop: Layer | null, f: number): Mat2x3 {
+  return multiply(invert(chainAt(comp, newTop, f)), chainAt(comp, oldTop, f));
+}
+
+/** A rebase with nothing to recompose: the layer would be drawn at no size for the whole comp. */
+function singular(m: Mat2x3): boolean {
+  return Math.abs(m[0][0] * m[1][1] - m[0][1] * m[1][0]) < 1e-9;
+}
+
+/** Whether two frames are two answers: a rebase can be written on each, and they do not write the same thing. A chain at no size on either side, old or new, leaves its frame no answer (L-54). */
+function twoRebases(comp: Comp, oldTop: Layer | null, newTop: Layer | null, a: number, b: number): boolean {
+  try {
+    const [p, q] = [rebaseOn(comp, oldTop, newTop, a), rebaseOn(comp, oldTop, newTop, b)];
+    return !singular(p) && !singular(q) && !nearly(p, q);
+  } catch {
+    return false;
+  }
+}
+
 /** Whether a rebase on one frame and on another differ by a translation alone. A chain that scaled to nothing has no rebase to compare. */
 function sameShape(comp: Comp, oldTop: Layer | null, newTop: Layer | null, a: number, b: number): boolean {
   try {
-    const at = (f: number): Mat2x3 => multiply(invert(chainAt(comp, newTop, f)), chainAt(comp, oldTop, f));
-    const [p, q] = [at(a), at(b)];
+    const [p, q] = [rebaseOn(comp, oldTop, newTop, a), rebaseOn(comp, oldTop, newTop, b)];
     const linear = (m: Mat2x3): number[] => [m[0][0], m[0][1], m[1][0], m[1][1]];
-    const det = (m: Mat2x3): number => m[0][0] * m[1][1] - m[0][1] * m[1][0];
-    return Math.abs(det(p)) > 1e-9 && linear(p).every((v, i) => Math.abs(v - (linear(q)[i] as number)) <= 1e-6);
+    return !singular(p) && linear(p).every((v, i) => Math.abs(v - (linear(q)[i] as number)) <= 1e-6);
   } catch {
     return false;
   }
@@ -540,15 +562,21 @@ export function reparent(state: MotionState, layer: Layer, parent: Layer | null,
   if (at === undefined && landing.frame === null) {
     throw invalid(`"${layer.name}": the parent chains stop on frames ${landing.stops.join(' and ')} and none of those is where the scene holds them, so no frame is clearly the landing: pass parentTo(handle, { at })`);
   }
-  if (at === undefined && !landing.design && insideComp(state, comp, layer, 0)) {
+  if (at === undefined && !landing.design) {
     const end = landing.frame as number;
+    const here = insideComp(state, comp, layer, 0);
     const frames = [0, end, ...animated.flatMap(transformAnchors).map(clamp)];
-    if (!frames.some((f) => insideRebased(state, comp, layer, oldParent, parent, end, f))) {
+    if (here && !frames.some((f) => insideRebased(state, comp, layer, oldParent, parent, end, f))) {
       throw invalid(`"${layer.name}": re-based at frame ${end}, where the parent chains end, it would sit outside the comp on every frame, and at frame 0 it is inside: pass parentTo(handle, { at: 0 }) to rebase where it starts, or name the frame`);
     }
-    // held from the start, then one move, and the design is at neither end: that is a late entrance or an exit, and only the script knows
-    if (landing.waits !== undefined && !insideRebased(state, comp, layer, oldParent, parent, end, 0)) {
-      throw invalid(`"${layer.name}": the parent chains hold still to frame ${landing.waits} and then move once, to frame ${end}, and neither place is where the scene holds them. Re-based at frame ${end} it waits outside the comp and arrives, re-based at frame 0 it starts here and leaves: pass parentTo(handle, { at: ${end} }) for the first, { at: 0 } for the second`);
+    // the chains move and the design is on no frame of them. Frame 0 reads as an exit and the end as an entrance, on the same keys, so a
+    // default picks one of two animations with nothing to pick by (L-54). Where nothing says where the design is, only a wait that leaves
+    // the layer off the comp is a question (L-30). Two frames that write one rebase are no question, and neither is a frame with no rebase,
+    // since the refusal would offer a frame that refuses when pasted: each branch of this keeps the refusal below it
+    const asks = twoRebases(comp, oldParent, parent, 0, end) && (landing.never === true || (here && landing.waits !== undefined && !insideRebased(state, comp, layer, oldParent, parent, end, 0)));
+    if (asks) {
+      const moves = landing.waits === undefined ? `move to frame ${end}` : `hold still to frame ${landing.waits} and then move once, to frame ${end}`;
+      throw invalid(`"${layer.name}": the parent chains ${moves}, and on no frame are they where the scene holds them, so nothing says whether this is an exit or an entrance: pass parentTo(handle, { at: 0 }) to keep the design at frame 0, for an exit, or parentTo(handle, { at: ${end} }) to land on the design at frame ${end}, for an entrance`);
     }
   }
   const frame = at === undefined ? (landing.frame as number) : clamp(at);
@@ -558,8 +586,7 @@ export function reparent(state: MotionState, layer: Layer, parent: Layer | null,
   } catch {
     throw invalid(`"${layer.name}": "${parent?.name}" has zero scale at frame ${frame}, so nothing can be re-based onto it`);
   }
-  // a singular rebase has nothing to recompose: the layer would be drawn at no size for the whole comp
-  if (Math.abs(oldToNew[0][0] * oldToNew[1][1] - oldToNew[0][1] * oldToNew[1][0]) < 1e-9) {
+  if (singular(oldToNew)) {
     throw invalid(`"${layer.name}": at frame ${frame} the old parent chain has zero scale, so a rebase there would keep it at no size on every frame: pass parentTo(handle, { at }) with a frame where it has a size`);
   }
   if (animated.length > 0) {
@@ -647,5 +674,7 @@ export function duplicateLayer(state: MotionState, bound: Bound, name: unknown):
     comp.layers.splice(comp.layers.indexOf(h), 0, c);
   }
   comp.layers.splice(comp.layers.indexOf(layer), 0, copy);
+  // a copy has a design place as an added layer does: where it was made, which is what parentTo reads a chain through it against (L-54)
+  state.added?.set(id, structuredClone(copy));
   return layerHandle(state, { comp, layer: copy });
 }

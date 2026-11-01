@@ -1411,9 +1411,10 @@ function writeOutputs(outDir: string, ref: Bitmap, cand: Bitmap, diffRgba: Uint8
  * Report items for a CompareResult: COMPARE_WINDOW_DIFF when the windowed global gate fails, COMPARE_GEOMETRY and
  * COMPARE_LAYER_DIFF per failing leaf and layer (worst first, warn: the detail), COMPARE_UNCHECKED (info) listing what
  * was not scored, and one COMPARE_FAILED (error) whenever `pass` is false, so every command that compares exits 1 on a
- * failed gate (12.5). COMPARE_RESAMPLED when --resample was used. `stage` is the calling command.
+ * failed gate (12.5). COMPARE_RESAMPLED when --resample was used. `stage` is the calling command, and `hint` closes the
+ * COMPARE_FAILED message when the caller, which holds the document, knows more about why this frame cannot match.
  */
-export function compareReport(result: CompareResult, stage = 'render'): ReportItem[] {
+export function compareReport(result: CompareResult, stage = 'render', hint = ''): ReportItem[] {
   const out: ReportItem[] = [];
   const geo = result.geometry ?? [];
   const failLayers = result.layers.filter((l) => l.pass === false);
@@ -1427,7 +1428,7 @@ export function compareReport(result: CompareResult, stage = 'render'): ReportIt
     if (failLeaves.length) why.push(`${failLeaves.length} leaf geometr${failLeaves.length === 1 ? 'y' : 'ies'}: ${failLeaves.slice(0, 5).map((g) => g.id).join(', ')}`);
     if (failText.length) why.push(`${failText.length} text layer(s) failed their geometry: ${failText.slice(0, 5).map((t) => `${t.id} (${t.note ?? 'geometry'})`).join(', ')}`);
     out.push(
-      item('error', 'COMPARE_FAILED', stage, `the compare failed its gates (${why.join('; ')})`, {
+      item('error', 'COMPARE_FAILED', stage, `the compare failed its gates (${why.join('; ')}); diff.png shows where the images differ${hint}`, {
         data: { windowDiff: result.windowDiff, maxWindowDiff: result.maxWindowDiff, layers: failLayers.map((l) => l.id), leaves: failLeaves.map((g) => g.id), text: failText.map((t) => ({ id: t.id, reason: t.note })) },
       }),
     );

@@ -174,14 +174,14 @@ test('a rig that moves and keeps the child on the comp stays a move, and an exit
 test('a rig that holds no design, waits and then moves once refuses: late entrance or exit is the script\'s to say', () => {
   const free = "const it = sel('Card/List/Item 1'); it.parentTo(null); ";
   const keys = "rig.position.keys([[40, [0, 0]], [55, [0, 1000]]]); ";
-  refused(() => run(`${free}${RIG}${keys}it.parentTo(rig);`), /hold still to frame 40.*\{ at: 55 \}.*\{ at: 0 \}/);
+  refused(() => run(`${free}${RIG}${keys}it.parentTo(rig);`), /hold still to frame 40.*\{ at: 0 \}.*\{ at: 55 \}/);
   const exit = run(`${free}${RIG}${keys}it.parentTo(rig, { at: 0 });`);
   const design = compY(run(free), 1, 0);
   assert.equal(compY(exit, 1, 0), design);
   assert.equal(compY(exit, 1, 55), design + 1000);
-  // moving from frame 0 it reads as an entrance, as L-23 has it, and one that keeps the child on the comp is no question at all
-  assert.deepEqual(rebaseAt(run(`${free}${RIG}rig.position.keys([[0, [0, 1000]], [20, [0, 0]]]); it.parentTo(rig);`)), [20]);
-  assert.deepEqual(rebaseAt(run(`${free}${RIG}rig.position.keys([[40, [0, 0]], [55, [0, 30]]]); it.parentTo(rig);`)), [55]);
+  // L-54 takes these two as well, which L-23 read as an entrance and L-30 as no question: the same keys are the other animation
+  refused(() => run(`${free}${RIG}rig.position.keys([[0, [0, 1000]], [20, [0, 0]]]); it.parentTo(rig);`), /\{ at: 0 \}.*\{ at: 20 \}/);
+  refused(() => run(`${free}${RIG}rig.position.keys([[40, [0, 0]], [55, [0, 30]]]); it.parentTo(rig);`), /hold still to frame 40.*\{ at: 0 \}.*\{ at: 55 \}/);
 });
 
 test('the refusal reads the layer as the rebase leaves it: a new parent that brings it back in is not outside on every frame', () => {

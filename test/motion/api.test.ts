@@ -603,7 +603,7 @@ test('effect(name) keys what the kind has; style(kind) throws STYLE_ANIM_REJECTE
   const opacity = style['opacity'];
   assert.ok(opacity !== undefined);
   for (const verb of [() => opacity.keys([[0, 1]]), () => opacity.to(1, { at: 0 }), () => opacity.from(0), () => opacity.hold(0, 1), () => opacity.bake()]) {
-    refused(verb, 'STYLE_ANIM_REJECTED', /effect\('Drop Shadow'\)/);
+    refused(verb, 'STYLE_ANIM_REJECTED', /cannot be animated from a script.*by hand in After Effects, under Layer Styles/);
   }
 });
 

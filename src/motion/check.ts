@@ -8,12 +8,12 @@
 import { lookup } from '../ae/matchnames.ts';
 import { matchNameOf, pointSpeedTrip, trackInfoOf, trackSpeedUnit } from '../ae/track-info.ts';
 import { qualifyPointer, toMatchPath } from '../ae/typed-map.ts';
-import type { AeEase, AeKeyData, Comp, ExportDoc, ExportLayer, Handle, Keyframe, Layer, PlayedReadings, PropertyGroup, RawProperty, RunJson, Snapshot } from '../ir/types.ts';
+import type { AeEase, AeKeyData, Comp, ExportDoc, ExportLayer, Handle, Keyframe, Layer, PlayedReadings, PropertyGroup, RawProperty, ReportItem, RunJson, Snapshot } from '../ir/types.ts';
 import { walkTracks } from '../shared/compile.ts';
 import { aeToHandles, handleAt, isDiagonal, segmentDelta, spatialLength } from '../shared/ease.ts';
 import type { EaseKind, TrackInfo } from '../shared/index.ts';
 import { rawTypeInfo, trackKind } from '../shared/kinds.ts';
-import { asksHold, clampHandle, flatten, OFF_GRID, PlayedTrack, playedSlack, READING_SLACK, timeSlack } from './played.ts';
+import { asksHold, clampHandle, flatten, type KeyPlace, PLAYED_AT, playedEvery, type PlayedInput, playedSlack, PlayedTrack, READING_SLACK, segmentOffGrid, timeSlack } from './played.ts';
 
 export { clampHandle };
 
@@ -43,11 +43,12 @@ export interface EaseCheckResult {
   // the played tier in numbers (L-39): a pass that compared little is not a pass, so these are printed beside it
   played: PlayedCounts;
   pass: boolean;
+  items?: ReportItem[]; // the report items of aeb motion verify, on its --json payload only: that is where EASE_READINGS_MISSING reaches a script
 }
 
 export interface PlayedCounts {
   segments: number; // segments the IR asks to play: every segment of a keyed track but those that hold and TEXT_DOCUMENT's
-  judged: number; // of those, segments whose readings were compared
+  judged: number; // of those, segments whose row yielded readings to compare
   readings: number; // valueAtTime readings compared
   skipped: number; // of `segments`, those not judged: each is a row in `skipped`, field played, with the reason
   unread: number; // of `segments`, those whose track holds no readings at all: every one of them is a failure, and an exporter older than L-39 leaves nothing else
@@ -164,16 +165,16 @@ export function derivedNoise(kind: EaseKind | 'hold', keys: { t: number; v: unkn
  * Ruling L-47: how far off the grid moves a speed AE derives. AE reads a LINEAR side as the delta over its own segment, to 4e-7 on
  * handoff/played-stretch-02, and a key off the frame grid gives that segment its own length, so the speed moves by the two lengths' share
  * of each other: 4e-5 s on a 1-frame segment is 1.2e-3 of the speed, past the 11.3 tolerance on a right build.
- * Only keys between OFF_GRID and the time rule from where `expected` puts them count: 0 on the grid, and past the rule `t` fails the key and
- * its speed gets nothing for it. A roving key's time is AE's to give. An auto-Bezier side averages both segments beside it, so it takes the worse.
+ * Only keys between OFF_GRID and the time rule from where `expected` puts them count, on a layer that can put them there (L-53): 0 on the grid,
+ * past the rule `t` fails the key and its speed gets nothing for it, and neither does a key its layer cannot put off the grid. A roving key's
+ * time is AE's to give. An auto-Bezier side averages both segments beside it, so it takes the worse.
  */
-export function lengthShare(want: NativeKey[], got: NativeKey[], segments: number[], timeRule = timeSlack()): number {
+export function lengthShare(want: NativeKey[], got: NativeKey[], segments: number[], place: KeyPlace, timeRule = timeSlack(place.stretch)): number {
   let share = 0;
   for (const j of segments) {
     const a = want[j], b = want[j + 1], x = got[j], y = got[j + 1];
     if (!a || !b || !x || !y || a.ae?.roving === true || b.ae?.roving === true) continue;
-    const off = Math.max(Math.abs(x.t - a.t), Math.abs(y.t - b.t));
-    if (off <= OFF_GRID || off > timeRule) continue;
+    if (!segmentOffGrid(a.t, b.t, x.t, y.t, timeRule, place)) continue;
     const held = y.t - x.t;
     if (held > 0) share = Math.max(share, Math.abs(held - (b.t - a.t)) / held);
   }
@@ -277,6 +278,7 @@ export function checkEases(input: EaseCheckInput): EaseCheckResult {
         return l ? leavesOf(l.props) : null;
       };
       const walked = new Set<string>();
+      const place: KeyPlace = { fps: comp.fps, stretch: layer.stretch, startTime: layer.startTime };
       walkTracks(layer, (track, pointer) => {
         if (track.keys.length === 0) return;
         if (!expComp) {
@@ -310,14 +312,15 @@ export function checkEases(input: EaseCheckInput): EaseCheckResult {
           return;
         }
         const info = infoOf(pointer, layer, track);
-        compareTrack(track.keys, want.keys, got.keys, info, pointer, row, result, roving(run, token, path), trackSpeedUnit(pointer, layer, comp.height), pointSpeedTrip(pointer, layer, snapshot.doc), timeSlack(layer.stretch));
-        if (track.keys.length === got.keys.length) comparePlayed({ ir: track.keys, got: got.keys, readings: got.played, info, fps: comp.fps, range: rangeOf(pointer, layer, snapshot.doc.comps), timeRule: timeSlack(layer.stretch) }, pointer, row, result, input.observe === undefined ? undefined : (s) => (input.observe as (x: PlayedSample) => void)({ ...s, comp: comp.id, layer: layer.name, pointer }));
+        compareTrack(track.keys, want.keys, got.keys, info, pointer, row, result, roving(run, token, path), trackSpeedUnit(pointer, layer, comp.height), pointSpeedTrip(pointer, layer, snapshot.doc), place);
+        if (track.keys.length === got.keys.length) comparePlayed({ ...place, ir: track.keys, got: got.keys, readings: got.played, info, range: rangeOf(pointer, layer, snapshot.doc.comps), timeRule: timeSlack(layer.stretch) }, pointer, row, result, input.observe === undefined ? undefined : (s) => (input.observe as (x: PlayedSample) => void)({ ...s, comp: comp.id, layer: layer.name, pointer }));
       });
       if (token === '' || !expComp) continue;
       // the walk above starts from the IR, so a property AE holds keys on and the build never wrote would pass unseen
       expLeaves ??= leaves(expComp);
       actLeaves ??= leaves(actComp);
       compareAnimatorStatics(layer, comp.id, token, expLeaves, actLeaves, result);
+      compareExpressions(comp.id, token, expLeaves, actLeaves, result);
       for (const [path, leaf] of actLeaves?.byPath ?? []) {
         if (!leaf.keys || leaf.keys.length === 0 || walked.has(path) || expLeaves?.byPath.get(path)?.keys) continue;
         result.compared++;
@@ -358,6 +361,20 @@ function compareAnimatorStatics(layer: Layer, comp: string, token: string, want:
   }
 }
 
+/**
+ * The author's expression is held by its text, one exact row per leaf on either side, keyed or static (L-51). The played tier reads the keys
+ * before any expression (L-49) and a static leaf has no reading at all, so nothing else here sees one that is stray, changed or gone. What it
+ * computes is the author's. The exporter reports an expression only while it is enabled, so one AE holds disabled reads as gone, and fails.
+ */
+function compareExpressions(comp: string, token: string, want: Leaves | null, got: Leaves | null, result: EaseCheckResult): void {
+  for (const path of new Set([...(want?.byPath.keys() ?? []), ...(got?.byPath.keys() ?? [])])) {
+    const expected = want?.byPath.get(path)?.expression ?? null, actual = got?.byPath.get(path)?.expression ?? null;
+    result.compared++;
+    result.byTier.exact++;
+    if (expected !== actual) result.failures.push({ comp, token, pointer: path, key: -1, field: 'expression', tier: 'exact', expected, actual });
+  }
+}
+
 /** The range of a track's property, in AE's units, or null where matchnames.json has none. A time remap holds 0 to the nested comp's length (L-37). */
 function rangeOf(pointer: string, layer: Layer, comps: readonly Comp[]): readonly (number | null)[] | null {
   if (pointer === '/timeRemap' && layer.kind === 'precomp') {
@@ -377,9 +394,10 @@ function roving(run: RunJson | undefined, token: string, path: string): number[]
 
 type Row = (key: number, field: string, tier: EaseCheckTier, want: unknown, got: unknown, ok: boolean) => void;
 
-function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey[], info: TrackInfo, pointer: string, row: Row, result: EaseCheckResult, rovingTimes: number[] | undefined, speedUnit: number, speedTrip: number | null, timeRule: number): void {
+function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey[], info: TrackInfo, pointer: string, row: Row, result: EaseCheckResult, rovingTimes: number[] | undefined, speedUnit: number, speedTrip: number | null, place: KeyPlace): void {
   row(-1, 'keys', 'exact', ir.length, got.length, ir.length === got.length && want.length === got.length);
   if (ir.length !== got.length || want.length !== got.length) return;
+  const timeRule = timeSlack(place.stretch);
   const skip = (key: number, field: string, reason: string): void => {
     result.skipped.push({ pointer, key, field, reason });
   };
@@ -422,7 +440,7 @@ function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey
         // AE derives the speed of an auto-Bezier key from its neighbours, nobody's literal number survives (p04 flags_set_true, p16 g)
         const literal = interp === 'BEZIER' && wa.temporalAutoBezier !== true;
         const slack = literal ? 0 : derivedNoise(info.kind, want, k) / speedUnit;
-        const moved = literal ? 0 : lengthShare(want, got, interp === 'BEZIER' ? [k - 1, k] : [side === 'In' ? k - 1 : k], timeRule);
+        const moved = literal ? 0 : lengthShare(want, got, interp === 'BEZIER' ? [k - 1, k] : [side === 'In' ? k - 1 : k], place, timeRule);
         // past the first or last key AE reads speed 0 whatever was written, on every family, and keeps the influence (p19)
         const outer = side === 'In' ? k === 0 : k === ir.length - 1;
         for (let n = 0; n < info.arity; n++) {
@@ -542,16 +560,24 @@ function compareHandles(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeK
 }
 
 /** The played tier of one track (L-39): each reading against the IR's curve at the comp time it was read at. */
-function comparePlayed(input: { ir: Keyframe<unknown>[]; got: NativeKey[]; readings: PlayedReadings | undefined; info: TrackInfo; fps: number; range: readonly (number | null)[] | null; timeRule: number }, pointer: string, row: Row, result: EaseCheckResult, observe: ((s: Omit<PlayedSample, 'comp' | 'layer' | 'pointer'>) => void) | undefined): void {
-  const { ir, got, readings, info } = input;
+function comparePlayed(input: PlayedInput & { got: NativeKey[]; timeRule: number }, pointer: string, row: Row, result: EaseCheckResult, observe: ((s: Omit<PlayedSample, 'comp' | 'layer' | 'pointer'>) => void) | undefined): void {
+  const { ir, got, info } = input;
   if (info.kind === 'hold' || ir.length < 2) return;
   const counts = result.played;
   const track = new PlayedTrack(input);
   const fps = input.fps;
+  // an export can hold anything, and this block says how much of the track was looked at, so it is held to what the exporter writes and
+  // `every` is the exporter's rule, never the block's: an inflated one would turn segments nobody read into skips (L-52)
+  const readings = input.readings as Partial<PlayedReadings> | null | undefined;
+  const every = playedEvery(ir.length);
   const rows = new Map<number, unknown[]>();
-  for (const r of readings?.rows ?? []) rows.set(r[0] as number, r);
-  const every = readings?.every ?? 1;
-  const at = readings?.at ?? [];
+  if (readings !== undefined) {
+    const at = readings?.at;
+    const threePoints = Array.isArray(at) && at.length === PLAYED_AT.length && at.every((x, j) => x === PLAYED_AT[j]);
+    if (!threePoints) row(-1, 'played.at', 'played', PLAYED_AT, at, false);
+    if (readings?.every !== every) row(-1, 'played.every', 'played', every, readings?.every, false);
+    if (threePoints && Array.isArray(readings?.rows)) for (const r of readings.rows) if (Array.isArray(r)) rows.set(r[0] as number, r);
+  }
   // the `t` row reads `expected`, from the same build, and a hold has no reading a late key would show in: only the IR can place a key
   ir.forEach((key, k) => {
     if (key.ae?.roving === true) return;
@@ -577,13 +603,18 @@ function comparePlayed(input: { ir: Keyframe<unknown>[]; got: NativeKey[]; readi
       }
       continue;
     }
+    const held = r.slice(1).filter((x) => flatten(x).length > 0).length;
+    if (r.length !== PLAYED_AT.length + 1 || held !== PLAYED_AT.length) {
+      row(k, 'played', 'played', PLAYED_AT.length, held, false);
+      continue;
+    }
     counts.judged++;
     const ta = (got[k] as NativeKey).t, tb = (got[k + 1] as NativeKey).t;
     const offGrid = track.offGrid(k);
     // on the grid a reading falls where the IR's own time says, so a late key shows here. Off it, within the time rule, the reading is a
     // fraction of AE's segment, `keyTime` holds where that segment sits, and what is left is what the reading itself does (L-47)
     const reach = READING_SLACK / (tb - ta);
-    at.forEach((f, j) => {
+    PLAYED_AT.forEach((f, j) => {
       const frame = (ta + (tb - ta) * f) * fps;
       const want = flatten(offGrid ? track.valueIn(k, f) : track.valueAt(frame));
       const reading = flatten(r[j + 1]);

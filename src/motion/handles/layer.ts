@@ -735,11 +735,13 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
 
   /**
    * An effect's opacity is the IR's 0 to 1 (P2-30), where every other opacity in this API is percent. 100 reads like the others and would
-   * pass a run and a render, then fail the build as 25500 of AE's 255, a number the script never wrote (L-44). 1 meant as percent cannot be told.
+   * pass a run and a render, then fail the build as 25500 of AE's 255, a number the script never wrote (L-44), and a value below 0 the same
+   * way as -127.5 (L-56). 1 meant as percent cannot be told. Up to 2 is a slip past the end, not a percent, so the number to write is the end.
    */
   const fraction = (flabel: string) => (v: unknown): number => {
     const x = num(v, flabel);
-    if (x > 1) throw invalid(`${flabel} runs from 0 to 1, not in percent as a layer's opacity does, so ${show(v)} is past full strength; write ${x / 100}`);
+    if (x < 0) throw invalid(`${flabel} runs from 0 to 1, so ${show(v)} is below none at all; write 0`);
+    if (x > 1) throw invalid(`${flabel} runs from 0 to 1, not in percent as a layer's opacity does, so ${show(v)} is past full strength; write ${x < 2 ? 1 : Math.min(1, x / 100)}`);
     return x;
   };
 
@@ -781,7 +783,7 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
     const out: Record<string, PropertyHandle<unknown>> = {};
     const reject = (field: string): MotionError => new MotionError(
       'STYLE_ANIM_REJECTED',
-      `${name} style ${JSON.stringify(kind)} ${field}: layer styles hold plain numbers and cannot be keyed; add and animate effect('Drop Shadow') instead`,
+      `${name} style ${JSON.stringify(kind)} ${field}: a layer style cannot be animated from a script, since the document holds its fields as plain numbers. After the build, key it by hand in After Effects, under Layer Styles on this layer`,
       { at: `${layer.id}/styles/${kind}` },
     );
     for (const field of STYLE_FIELDS) out[field] = refusedHandle(() => reject(field));

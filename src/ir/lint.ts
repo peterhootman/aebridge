@@ -572,7 +572,8 @@ class Linter {
     const off = keys.findIndex((k) => k.v < -1e-9 || k.v > end + 1e-9);
     if (off !== -1) {
       const at = 'keys' in remap ? `${lp}/timeRemap/keys/${off}` : `${lp}/timeRemap`;
-      this.report('error', 'IR_VALUE_RANGE', at, `layer "${layer.name}": its time remap holds frame ${(keys[off] as { v: number }).v} of comp ${nested.name}, outside the 0 to ${end} After Effects accepts, so the layer would fail in the run; lower the key, or lengthen ${nested.name}`, { range: [0, end] });
+      const held = (keys[off] as { v: number }).v;
+      this.report('error', 'IR_VALUE_RANGE', at, `layer "${layer.name}": its time remap holds frame ${held} of comp ${nested.name}, outside the 0 to ${end} After Effects accepts, so the layer would fail in the run; ${held < 0 ? 'raise the key to 0 or above' : `lower the key, or lengthen ${nested.name}`}`, { range: [0, end] });
       return;
     }
     const j = keys.findIndex((k) => k.v >= end - 1e-6);

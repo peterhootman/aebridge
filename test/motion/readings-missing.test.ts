@@ -57,9 +57,20 @@ test('aeb motion verify says what to do, once, and what it says is a new build',
     const r = await run(['motion', 'verify', b.dir, '--export', file, '-o', dir], dir);
     assert.equal(r.code, 1);
     assert.match(r.stdout, /Run aeb build ae, run the new bundle, then its aeb-export\.jsx/);
+    assert.match(r.stdout, /^EASE_READINGS_MISSING: this export holds no readings/m, 'the code heads its line, as a warn line prints its own');
+    assert.doesNotMatch(r.stdout, /read the first row/, 'this one has its own answer, and no comp edit is behind it');
     const items = JSON.parse(readFileSync(path.join(dir, 'report.json'), 'utf8')) as { code: string; message: string }[];
     assert.equal(items.filter((i) => i.code === 'EASE_READINGS_MISSING').length, 1);
     assert.ok(items.some((i) => i.code === 'EASE_ROUNDTRIP_FAILED' && i.message.includes('played: expected "readings", read "none"')), 'the rows stay, they name the tracks');
+    const json = await run(['motion', 'verify', b.dir, '--export', file, '-o', dir, '--json'], dir);
+    assert.equal(json.code, 1);
+    const payload = JSON.parse(json.stdout) as { pass: boolean; played: { unread: number }; items?: { level: string; code: string; message: string }[] };
+    assert.equal(payload.pass, false);
+    assert.ok(payload.played.unread > 0, 'the payload is still the check result');
+    const missing = payload.items?.filter((i) => i.code === 'EASE_READINGS_MISSING') ?? [];
+    assert.equal(missing.length, 1, 'and the report item is in it');
+    assert.equal(missing[0]?.level, 'error');
+    assert.match(missing[0]?.message ?? '', /Run aeb build ae/);
 
     // readings on some tracks are not the old exporter: the rows name what is missing and the line stays away
     const some = structuredClone(b.run.export) as ExportDoc;

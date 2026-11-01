@@ -226,6 +226,13 @@ test('half a frame past either end of the nested comp refuses: the bound is the 
   assert.deepEqual(rangeRows(REMAP({ keys: [{ t: 0, v: 0 }, { t: 30, v: 90 }] })), [], 'the end itself is legal');
 });
 
+test('L-56: a remap below 0 says raise the key, and one past the end still says lower it or lengthen the comp', () => {
+  const below = rangeRows(REMAP({ keys: [{ t: 0, v: -1 }, { t: 30, v: 30 }] }))[0]?.message ?? '';
+  assert.match(below, /holds frame -1 of comp Spinner.*raise the key to 0 or above/);
+  assert.doesNotMatch(below, /lower the key|lengthen/);
+  assert.match(rangeRows(REMAP({ keys: [{ t: 0, v: 0 }, { t: 30, v: 91 }] }))[0]?.message ?? '', /lower the key, or lengthen Spinner/);
+});
+
 test('PRECOMP_RUNS_OUT says from a frame only when the remap stays on the end, and at a frame when it leaves again', () => {
   const text = (doc: AeirProject): string => lint(doc, 'ae').find((i) => i.code === 'PRECOMP_RUNS_OUT')?.message ?? '';
   assert.match(text(REMAP({ keys: [{ t: 0, v: 90 }, { t: 30, v: 0 }] })), /goes blank at about frame 0 of comp Home/);

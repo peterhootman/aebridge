@@ -5,7 +5,8 @@
 // Several commands write beside the same input (aeb validate and aeb fonts doctor both write beside the IR,
 // section 5.1 step 4, "each under its own stage"), so the writer merges: it keeps the items of other stages
 // already in report.json and replaces those of the stages this run owns (the command's stage, the library
-// stages it calls, and every stage among the new items).
+// stages it calls, and every stage among the new items). Every document lands in work/, so a command on a document says
+// which one, report.md carries it, and a report on another document starts fresh instead of keeping that one's rows.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ReportItem } from '../ir/index.ts';
@@ -67,6 +68,23 @@ function isReportItem(v: unknown): v is ReportItem {
 
 export const REPORT_MD_HEADER = '# aeb report';
 
+/** What a report is about: `file`, and the document it was made from, whose rows still belong here. */
+export interface ReportDocument {
+  file: string;
+  from?: string;
+}
+
+const DOCUMENT_LINE = /^Document: `(.+)`$/;
+
+/** The document a report.md names on its third line, or null: another owner's file, a missing one, or one from before the line. */
+function documentOf(md: string): string | null {
+  try {
+    return DOCUMENT_LINE.exec(readFileSync(md, 'utf8').split('\n')[2] ?? '')?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The file in dir that a case-insensitive file system would open for `name` (REPORT.md for report.md on macOS
  * and Windows), or null. A build bundle holds the build module's own REPORT.md (section 6.1), which the CLI
@@ -122,9 +140,10 @@ function code(s: string): string {
   return '`' + s.replace(/`/g, "'") + '`';
 }
 
-/** report.md: a count table per stage, then one table per stage, most severe first. */
-export function renderReportMd(items: readonly ReportItem[]): string {
+/** report.md: the document, a count table per stage, then one table per stage, most severe first. */
+export function renderReportMd(items: readonly ReportItem[], document: string | null = null): string {
   const lines: string[] = [REPORT_MD_HEADER, ''];
+  if (document !== null) lines.push(`Document: \`${document}\``, '');
   if (items.length === 0) {
     lines.push('No findings. report.json holds the same (empty) list.', '');
     return lines.join('\n');
@@ -175,14 +194,18 @@ export interface WrittenReport {
 /**
  * Writes report.json and report.md in dir (created when missing), merged by stage with what is there. When the
  * folder already holds a file of another owner under one of those names in any letter case (the REPORT.md of a
- * build bundle), the CLI's copy is written as aeb-report.json or aeb-report.md instead of overwriting it.
+ * build bundle), the CLI's copy is written as aeb-report.json or aeb-report.md instead of overwriting it. With a
+ * `document`, rows the folder holds for another document go: the file name stays the same, and what it reports is this one.
  */
-export function writeReport(dir: string, stage: string, items: readonly ReportItem[]): WrittenReport {
+export function writeReport(dir: string, stage: string, items: readonly ReportItem[], document?: ReportDocument): WrittenReport {
   mkdirSync(dir, { recursive: true });
   const { json, md } = reportPaths(dir);
-  const merged = mergeReport(readReport(json), stage, items);
+  const relative = (file: string): string => path.relative(dir, file).split(path.sep).join('/');
+  const held = documentOf(md);
+  const ours = document === undefined || held === null || [document.file, document.from].some((f) => f !== undefined && relative(f) === held);
+  const merged = mergeReport(ours ? readReport(json) : [], stage, items);
   writeFileSync(json, JSON.stringify(merged, null, 2) + '\n');
-  writeFileSync(md, renderReportMd(merged));
+  writeFileSync(md, renderReportMd(merged, document === undefined ? held : relative(document.file)));
   return { json, md, items: merged };
 }
 

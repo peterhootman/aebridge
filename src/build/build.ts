@@ -237,7 +237,11 @@ function expressionPolicy(doc: AeirProject, allow: boolean): ReportItem[] {
       // (marker params are free key-value data a human wrote, never a property: an `expression` key there is text)
       if (typeof o['expression'] === 'string' && !/\/markers\/\d+\/params$/.test(at)) {
         let reason = '';
-        if (!allow) reason = 'expressions are emitted only with --allow-expressions';
+        // an empty text is no expression: the runtime skips it and the exporter reads nothing, so `expected` must not ask for it (L-58)
+        if (o['expression'] === '') delete o['expression'];
+        // 60-text.jsx writes Source Text and sets no expression, so one left here reaches `expected` and never reaches AE (L-58)
+        else if (/^\/comps\/\d+\/layers\/\d+\/doc$/.test(at)) reason = 'the runtime writes no expression on a text document (Source Text)';
+        else if (!allow) reason = 'expressions are emitted only with --allow-expressions';
         else if (!sourceOk) reason = `expressions are emitted only from a motion or ae source, not ${doc.meta.source.kind}`;
         else {
           try {

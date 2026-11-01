@@ -1453,3 +1453,196 @@ Where After Effects was left, 11:43: `aeb ae run <scratchpad>/aestate/state.jsx`
 | 6, reveal and UI Card | every six-step command exit 0; 108 and 4,005 comparisons, 0 failures; reveal 6 of 6 frames; UI Card **9 of 10 on skottie-native**, frame 12, the open row, and 10 of 10 on canvaskit |
 | 7, the gates can fail | First pass found L-50, and the run started again. Then 8,637 of 8,856 one-ulp moves caught on the matrix, 219 by rule, 0 unexplained; 80 of 80; 32 of 32; 350 of 352; 23,844 of 23,844 single readings; 48,396 of 48,396 past tolerance. On real AE a wrong curve exits 1 with 0 failures in the 226 stored comparisons and 4 played rows, and on stretched layers with bit, handle and exact at 0 failures and 226 played rows |
 | 9, last build and check | exit 0, 2009 tests, 2008 pass, 0 fail, 1 skipped; same fingerprint |
+
+## Last run
+
+The seventh review's last stage, 2026-11-01, from the repo, every launch through `node bin/aeb.js`, one at a time. Written step by step, so a line here was true when it was written. Base: dd70934 with uncommitted changes. Scripts in `work/last/`.
+
+State check before the first launch, 14:05: `aeb ae run <scratchpad>/aestate/state.jsx` exit 0 after 348 ms, wrote `state_dirty-false_items-13_file-motion-example.aep.png`: saved, not dirty, ours. No `launch.lock`, no osascript running.
+
+### Last step 1, first pass, and why the run started again
+
+`work/last/step1.sh a`: `npm run build` exit 0, `npm run check` exit 0, tests 2088, pass 2087, fail 0, skipped 1, `npm run typecheck:extract` exit 0, two more builds exit 0, 33 output files byte-identical. Fingerprint `573753c46387d9e1`. That tree is not the one the run closed on.
+
+Steps 4 and 5 were read first on that tree, so that a change to the exporter would not cost a whole run. Step 5 found one.
+
+**The static twin of L-49 is real.** `handoff/last-xc-01`, built with `--allow-expressions`: an animator's Opacity 40 under `value + 30`, a selector's Start 10 under `value + 5` and End 90 under `value - 5`, on Inter text from `comp.add.text`, the expressions patched into the IR because no verb sets one (`work/last/x-patch.mjs`). Build, run, ingest and export exit 0, `aeb motion verify` **exit 1 on a right build**, 3 failures of 328: `/animators/0/props/opacity` 40 expected and 70 read, `/selectors/0/start` 10 and 15, `/selectors/0/end` 90 and 85, all field `static`. A leaf no row compares went out wrong the same way and passed: the Ellipse's Rotation 15 under `value + 10` as 25, its Scale 80 under `value + [5, 5]` as 85. L-61: where an expression is running the exporter reads `valueAtTime(0, true)`. The change is in `AEB.X.readProp`, and `diff` of the old and new `aeb-export.jsx` shows nothing outside it. The fake now answers `value` after a running expression too, and the old exporter on the new fake fails `test/motion/static-expression.test.ts` with the same three rows, 47 for 40, 17 for 10, 97 for 90. On the frozen `dd70934` itself, with its own fake, the test's second case fails and its first is a control: that fake cannot show this.
+
+The first read of step 4 on that tree, `work/last/expr-row.sh 01`, bundles `handoff/last-xa-01` and `last-xb-01`, gave the answers the run below repeats, and the keyed readings were not touched by L-61.
+
+### Last step 1, the tree the run closed on
+
+`work/last/step1.sh b`: `npm run build` exit 0. `npm run check` exit 0: tests 2090, pass 2089, fail 0, cancelled 0, skipped 1, todo 0, 62 s; lint 0 errors, 2 warnings; ES3 gate 38 files, 0 problems; `docs/commands.md` matches. `npm run typecheck:extract` exit 0. `npm run build` twice: exit 0 both, `cmp` of the 33 output files' hashes exit 0. Code fingerprint **`e8b639b22e53304b`**. No `report.json` or `report.md` under `src` or `test/fixtures`.
+
+### Last step 2, every document of the final run on this code
+
+`work/last/step2.sh`: every script and scene of the final run into `work/last/ir`, every bundle into `work/last/rb` under its live name with its live flags, against the live bundle with the build id and hash masked (`work/last/cmp-bundle.cjs`, log `work/last/step2.log`). Every `aeb motion run`, `aeb import` and `aeb build ae` exit 0, so **the `parentTo` refusal of L-54 stopped no script, and `from().to()` of L-55 and L-59 changed none**.
+
+| Document | Live bundle | Data chunks and `expected.export.json` |
+|---|---|---|
+| Section 7, matrix, reveal | `motion-example-70`, `ease-matrix-70`, `reveal-70` | identical, 3, 14 and 3 files |
+| UI Card | `ui-card-70` | `data.00` differs in `meta.created`, the clock of the import, and in nothing else; the other 2 identical. It runs live in step 3 anyway |
+| `sv`, `word`, `sq`, `retime`, `tr2` | `final-sv-02`, `final-word-02`, `final-sq-02`, `final-retime-02`, `final-tr2-02` | identical, 3 files each |
+| `lot` | `final-lot-02` | `data.00` differs in `meta.created` and in the path of my copy of `lot.json`, and in nothing else. The rule says a difference runs live, so `handoff/final-lot-03` |
+| Off the grid, expression, fractional height, stretch, tile | `final-offgrid-02`, `final-expr-03`, `final-frac-02`, `final-stretch-02`, `final-tile-eased-02` | identical, 3, 3, 3, 4 and 3 files |
+
+The exporter's text differs on every bundle by L-61's lines and no others, as step 5 changed it. `lib/` is identical. Those exports stand: only a static leaf under a running expression reads differently, and none of the 15 holds one.
+
+Every live export again under the new gate, `aeb motion verify <bundle> -o work/last/o/re/<bundle>`, `work/last/reverify.log`: 15 of 15 exit 0, 0 failures on each. `motion-example-70` 4,753 comparisons, `ease-matrix-70` 161,300, `reveal-70` 1,397, `ui-card-70` 6,946, `final-sv-02` 296, `final-lot-02` 121, `final-word-02` 253, `final-sq-02` 1,263, `final-retime-02` 1,234, `final-tr2-02` 1,342, `final-offgrid-02` 6,961, `final-expr-03` 1,369, `final-frac-02` 1,425, `final-stretch-02` 14,646, `final-tile-eased-02` 1,570. Against the final run these counts are up by each one's leaves in `exact`, L-51's rows, and in nothing else.
+
+**`handoff/final-lot-03`**, the one a difference sent to AE, through `work/final/case.sh`: every command exit 0, `aeb motion verify` exit 0, 121 comparisons as above, `aeb verify --against ae` exit 0, 4 of 4.
+
+### Last step 3, the four bundles
+
+`work/last/run.sh`, 14:14:06 to 14:20:06, every launch through `node bin/aeb.js`, one at a time, `work/last/guard.sh` before each batch, `wait_ae_free.sh` reading 0 or 1 s before each. Load 7 to 13. Fingerprint read at both ends: `e8b639b22e53304b`.
+
+**Section 7, the contract's six lines as written**, `work/final/step3.sh 80`, bundle `handoff/motion-example-80`, build 01M6CJTRPXPX2KFV78KCVA7YSW:
+
+| Command | Exit | Reading |
+|---|---:|---|
+| `aeb motion run test/motion/example.ts --scene test/fixtures/ir/motion-example.aeir.json -o work/motion-example.aeir.json` | 0 | |
+| `aeb build ae work/motion-example.aeir.json -o handoff/motion-example-80` | 0 | Data chunks and `expected.export.json` identical to `-70` with build id and hash masked |
+| `aeb ae run handoff/motion-example-80` | 0 | 2,186 ms |
+| `aeb evidence ingest handoff/motion-example-80 --preview none` | 0 | |
+| `aeb ae run handoff/motion-example-80/aeb-export.jsx` | 0 | **Export 2,385 ms: 143 until AE reached the script, 2,242 running it.** 1 part, 972,234 bytes |
+| `aeb motion verify handoff/motion-example-80` | 0 | `ease round trip: pass (19 track(s), 171 key(s), 4753 comparisons (190 bit, 16 handle, 1976 readback, 1947 exact, 624 played), 1 skipped; played 151 of 151 segment(s), 453 reading(s), 0 segment(s) not judged)` |
+
+`run.decoded.json`: AE 26.5x89, build 89, ExtendScript 4.5.6, macOS 26.5.1, 23 layers, 23 built, 0 failed, 0 skipped, 3 text, 0 substituted, one warning, FONT_SYNC_FROZEN. TEXT_ANIMATOR_FAILED 0, EASE_SPEED_READBACK 0, KEY_READBACK 0. No `stopped-*.txt`. `ease-check.json`: failures 0, uncompared 0, pass true.
+
+**Frames.** `work/final/step4b.sh 81`: `aeb build ae work/motion-example.aeir.json -o handoff/motion-example-81 --frames 0,6,12,15,18,24,30,36,42,45,48,54,59` exit 0, identical to `-70` masked; `aeb ae run` exit 0; `aeb evidence ingest --preview none` exit 0; `aeb render` exit 0; `aeb verify work/motion-example.aeir.json --against ae handoff/motion-example-81/EVIDENCE -o work/final/me-verify`: **exit 0, 13 of 13 frames**, skottie-native, windows 0 of 28 but frame 18 at 1, as on `-71`. The 13 AE PNGs are byte-identical to `-71`'s by `cmp`, so its reading of the frames stands on them.
+
+**The ease matrix's five**, `work/final/step5.sh 80`, bundle `handoff/ease-matrix-80`, build 01M6CJV1VVBW7XHPC9R3GW97NH:
+
+| Command | Exit | Reading |
+|---|---:|---|
+| `aeb build ae test/fixtures/ir/ease-matrix.aeir.json -o handoff/ease-matrix-80` | 0 | Identical to `-70` masked, 14 files |
+| `aeb ae run handoff/ease-matrix-80` | 0 | 75,281 ms |
+| `aeb evidence ingest handoff/ease-matrix-80 --preview none` | 0 | |
+| `aeb ae run handoff/ease-matrix-80/aeb-export.jsx` | 0 | **Export 114,338 ms: 98 until AE reached the script, 114,240 running it.** `export: read 3.3 s, serialize 5.4 s, slowest layer SHAPE Path back inBack 607 ms`. 12 parts, 13.8 to 14.1 MB each |
+| `aeb motion verify handoff/ease-matrix-80` | 0 | `ease round trip: pass (820 track(s), 8237 key(s), 161300 comparisons (12556 bit, 1572 handle, 49303 readback, 67567 exact, 30302 played), 164 skipped; played 7356 of 7356 segment(s), 22068 reading(s), 0 segment(s) not judged)` |
+
+`run.decoded.json`: 798 layers, 798 built, 0 failed, 164 text, 0 substituted, 60 presets, 0 preset failures, only FONT_SYNC_FROZEN. TEXT_ANIMATOR_FAILED 0, EASE_SPEED_READBACK 0, KEY_READBACK 0. No `stopped-*.txt`. Every row alone, `work/final/rows.ts`, 209 groups, 208 with keys, `work/last/o/rows-80.txt`: **0 failures on every row and every tier**, and against `-70`'s table only the `compared` and `exact` columns moved, on every row, by L-51's rows.
+
+**Reveal and UI Card**, `work/final/step6.sh 80`. Every command exit 0 but the one that says:
+
+| Bundle | `aeb ae run` | Export | `aeb motion verify` | `aeb verify --against ae` |
+|---|---|---|---|---|
+| `handoff/reveal-80` | 1,842 ms, 21 of 21 layers | 1,616 ms | exit 0, 1,397 comparisons (16 bit, 8 handle, 34 readback, 1,324 exact, 15 played), 0 skipped, played 3 of 3, 9 readings | **exit 0, 6 of 6 frames**, identical PNGs to `-70` |
+| `handoff/ui-card-80` | 6,190 ms, 65 of 65 layers, 14 text, 2 presets | 9,004 ms | exit 0, 6,946 comparisons (248 bit, 76 handle, 2,079 readback, 3,877 exact, 666 played), 10 skipped, played 157 of 157, 471 readings | **exit 1, 9 of 10 on skottie-native**, frame 12, window 31 of 28, the open row; `--backend canvaskit` exit 0, 10 of 10; identical PNGs to `-70` |
+
+TEXT_ANIMATOR_FAILED, EASE_SPEED_READBACK and KEY_READBACK 0 on both, only FONT_SYNC_FROZEN, no `stopped-*.txt`.
+
+### Last step 4, the expression row on real After Effects
+
+`work/last/expr-row.sh 02`. The documents are `work/last/xa.js` on the `sv` scene, patched by `work/last/x-patch.mjs` with static Rotations: Inter text from `comp.add.text` and the Ellipse, each with a keyed Position, a keyed Opacity and a static Rotation. The scratch edits are `work/last/jsx/edit-*.jsx`: `es3-gate` 4 files, 0 problems, each does nothing unless the open project is that bundle's, and touches one comp. Every launch came back with exit 0.
+
+| Step | Bundle | `aeb motion verify` | Rows |
+|---|---|---|---|
+| Control, the five steps | `handoff/last-xa-02` | **exit 0**, 387 comparisons (56 bit, 16 handle, 16 readback, 279 exact, 20 played), 12 readings | 0 |
+| `value + [200, 0]` on both keyed Positions, `value + 200` on both static Rotations, by a script in AE, then the bundle's `aeb-export.jsx` | same | **exit 1**, 387 comparisons | 4, all `exact`, field `expression`: `expected null actual "value + [200, 0]"`, `expected null actual "value + 200"`. Every other tier at 0 failures |
+| Control under `wiggle(2, 10)` on both keyed Positions, `--allow-expressions` | `handoff/last-xb-02` | **exit 0**, 387 comparisons, 12 readings | 0 |
+| The Ellipse's text changed to `wiggle(3, 10)` | same | **exit 1** | 1: `expected "wiggle(2, 10)" actual "wiggle(3, 10)"` |
+| Removed, `expression = ''` | same | **exit 1** | 1: `expected "wiggle(2, 10)" actual null` |
+| Set back and `expressionEnabled = false` | same | **exit 1** | 1: `expected "wiggle(2, 10)" actual null`: disabled reads as removed, as L-51 says |
+
+**`played` stayed on the keys.** `work/last/expr-read.ts`, the control's export against the stray one, leaf by leaf, 219 leaves: all 4 `played` blocks and all 4 key lists byte-identical, no `value` different. Played on the Ellipse's first segment: [274.33, 175.75], [240.00, 150.00], [205.67, 124.25] in both, where the expression adds 200 px across. The static Rotations went out as 15 and -5 under `value + 200`, by L-61. On `last-xb-02` that segment reads the same three under `wiggle(2, 10)`, `wiggle(3, 10)`, no expression and a disabled one, all four exports. So the text row is the gate's one sight of an expression, on real AE as on the crafted exports.
+
+The first read of this table, `last-xa-01` and `last-xb-01` on the tree before L-61, printed the same rows.
+
+### Last step 5, the static twin of L-49
+
+The defect is above, under step 1. On this tree `handoff/last-xc-02`, `ALLOW=1 work/final/six.sh`, the same document with three multi-line expressions added: **`aeb motion verify` exit 0**, 2 tracks, 4 keys, 328 comparisons (28 bit, 8 handle, 16 readback, 266 exact, 10 played), 0 failures. `work/last/expr-read.ts` on its export:
+
+| Leaf | Expression | `value` under it |
+|---|---|---|
+| Text Opacity | `value + 30` | 40 |
+| Percent Start | `value + 5` | 10 |
+| Percent End | `value - 5` | 90 |
+| Ellipse Rotation | `value + 10` | 15 |
+| Ellipse Scale | `var a = 5;\nvalue + [a, a]` | 80, 80, 100 |
+| Word Rotation | `var r = 2;\r\nvalue + r` | -5 |
+| Ellipse Position, keyed | `var d = 1;\nvalue + [d, 0]` | keys |
+
+Each text is byte for byte what the build wrote: the row is exact, and it passed. So AE gives a multi-line expression back as written, both line ends, which `phase2-live-cases.md` had open.
+
+### Last step 6, the pass is shown to fail
+
+`work/last/mutate.ts` is `work/final/mutate.ts` with one more section: on every leaf the exporter walks, keyed and static, a stray expression, and where the build wrote one the text a character off and gone; on every static a text animator holds, a move past readback. Every run exit 0, full output `work/last/o/mutate-*.txt`. `last-xb-02` is read on its control export, its first group, since its newest fails before anything moves.
+
+| Bundle | One ulp, tries | Caught | Passed by rule | Unexplained |
+|---|---:|---:|---|---:|
+| `handoff/ease-matrix-80` | 8,856 | 8,637 | 219: 128 auto-Bezier (L-4), 83 percent trip (L-1, L-20), 8 roving | 0 |
+| `handoff/motion-example-80` | 80 | 80 | none | 0 |
+| `handoff/reveal-80` | 32 | 32 | none | 0 |
+| `handoff/ui-card-80` | 352 | 350 | 2, percent trip | 0 |
+| `handoff/final-offgrid-02` | 1,120 | 1,101 | 19, percent trip | 0 |
+
+Whole-document sample of 60: 0 disagreements on every bundle. Every other field past its tolerance, every key: 46,484 on the matrix, 904 on section 7, 32 on the reveal, 976 on UI Card, **48,396 tries, 0 passed**. On `final-offgrid-02` 1,872 tries, 38 passed, all `t` + 2e-4 s at stretch 730, inside L-47's rule. One reading at a time: 22,068, 453, 9, 471, and 843 on off-grid, **23,844 tries, 0 passed**.
+
+| New rows | Bundle | Tries | Passed |
+|---|---|---:|---:|
+| `expression`, stray, every leaf | `ease-matrix-80`, `motion-example-80`, `reveal-80`, `ui-card-80` | 28,386, 1,172, 1,289, 2,941: **33,788** | **0** |
+| `expression`, stray | `final-offgrid-02`, `final-expr-03`, `last-xb-02`, `last-xc-02` | 1,375, 1,254, 217, 229 | 0 |
+| `expression`, a character off | `final-expr-03`, `last-xb-02`, `last-xc-02` | 1, 2, 7 | 0 |
+| `expression`, removed | the same | 1, 2, 7 | 0 |
+| `static`, past readback | `ease-matrix-80`, `motion-example-80`, `reveal-80`, `ui-card-80`, `last-xc-02` | 1,956, 24, 24, 12, 13 | 1,467, 18, 18, 9, 9 |
+
+Every `static` move that passed is on a leaf no row names, listed by name from the same run: a selector's other triple (Index Start, End and Offset on percent units, and the Percent triple on the one selector counting by index), Max Amount, Smoothness, Ease High and Low, Randomize Order, Random Seed. The IR has no field for them, the build never writes them, and contract section 4's row does not claim them. Every leaf the row names failed. That is a limit, and it is in section 13's open list.
+
+One-frame shift of the IR against the readings, `work/final/shift.ts`: matrix 819 of 819 moving tracks, 30,211 of 30,302 rows; section 7 19 of 19, 623 of 624; reveal 3 of 3, 15 of 15; UI Card 37 of 37, 663 of 666.
+
+**On real After Effects, a build with a known wrong curve.** `work/last/wrong.sh 03`, the same `wrong.sh` in a new scratch folder: a copy of this tree with `trackSpeedUnit` returning 1, so L-38 and L-40 are both off, build, runtime and gate all from the copy. `work/last/right.sh 03` is the same two documents on this tree.
+
+| Document | Right build | Wrong build | Stored tiers on the wrong build | Played on the wrong build |
+|---|---|---|---|---|
+| Tile Center eased on five layer kinds | `handoff/final-tile-eased-03`: exit 0, 1,570 comparisons, 0 failures | `<scratchpad>/last-off/handoff/off-tile-eased-03`: **exit 1**, 1,564 comparisons | bit 80, handle 20, readback 32, exact 1,402: **0 failures in 1,534** | **4 failures of 30**: 144.21 read where the curve asks 141.28, 2.93 px, 148.87 and 148.59 |
+| 216 stretched and offset layers | `handoff/final-stretch-03`: exit 0, 14,646 comparisons, 0 failures | `<scratchpad>/last-off/handoff/off-stretch-03`: **exit 1**, 14,334 comparisons | bit 2,128, handle 608, exact 8,926: **0 failures**. Readback 74 of 1,592 | **226 failures of 1,080**: Opacity 54.76 read where the curve asks 63.02 |
+
+Build, run, ingest and export exit 0 on both wrong builds. These are the readings of `-02` to the digit, with L-51's rows added to `exact`.
+
+### Last step 7, the run in one place
+
+| Item | Value |
+|---|---|
+| After Effects | 26.5x89, build 89, ExtendScript 4.5.6, macOS 26.5.1 (`run.decoded.json`) |
+| Node | v25.9.0 |
+| Git | dd70934 with uncommitted changes |
+| Fingerprint | `e8b639b22e53304b` at step 1, at the start and at the end of `work/last/run.sh`, and after the last check below |
+| Handoff folders that count | `motion-example-80` (the gate), `-81` (13 frames), `ease-matrix-80`, `reveal-80`, `ui-card-80`, `final-lot-03`, `final-tile-eased-03`, `final-stretch-03`, `last-xa-02`, `last-xb-02`, `last-xc-02`, the final run's exports the compare left standing, and in `<scratchpad>/last-off` `off-tile-eased-03`, `off-stretch-03` |
+| Handoff folders that do not, on code that moved | `last-xa-01`, `last-xb-01`, `last-xc-01` |
+
+| Bundle | Layers built / failed | Tracks | Keys | Compared | bit | handle | readback | exact | played | Readings | Skipped | Failures | Uncompared | Export, launcher | Export, script |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `motion-example-80` | 23 / 0 | 19 | 171 | 4,753 | 190 | 16 | 1,976 | 1,947 | 624 | 453 | 1 | 0 | 0 | 2.4 s | 2.2 s |
+| `ease-matrix-80` | 798 / 0 | 820 | 8,237 | 161,300 | 12,556 | 1,572 | 49,303 | 67,567 | 30,302 | 22,068 | 164 | 0 | 0 | 114.3 s | 114.2 s |
+| `reveal-80` | 21 / 0 | 3 | 6 | 1,397 | 16 | 8 | 34 | 1,324 | 15 | 9 | 0 | 0 | 0 | 1.6 s | 1.4 s |
+| `ui-card-80` | 65 / 0 | 39 | 202 | 6,946 | 248 | 76 | 2,079 | 3,877 | 666 | 471 | 10 | 0 | 0 | 9.0 s | 8.9 s |
+
+Frames: section 7 13 of 13, reveal 6 of 6, UI Card 9 of 10 on skottie-native and 10 of 10 on canvaskit.
+
+**The one fix of this run, with its root cause.** L-61: `AEB.X.readProp`'s static branch read `p.value`, which is the value after the expression, and L-49 had moved only the keyed readings. A right build with an expression on a text animator's static failed `static`, and a static no row compares went out wrong without a sound, which Phase 3 would have read as the document. The fake could not show it: it answered `value` plain. No tolerance moved, and no gate.
+
+Launches: all through `node bin/aeb.js`, one at a time. Each came back: no modal held one, and the launch logs hold no LAUNCH_NO_ANSWER, LAUNCH_BUSY or LAUNCH_TIMEOUT. The wall clock ran with no jump, 14:05 to 14:22.
+
+Not run in this run: `--backend canvaskit` and `--backend browser` on section 7's frames; Windows; Node 22; AE 25.1, 24.6, 24.0; the 200-layer export; a negative stretch; footage under an effect's Point param; an expression that errors, which was left out on purpose, since nothing here says what AE shows then and a modal is what this stage may not risk; the two cases that need a person, `count windows` on a slow start and the export palette watched by hand. `aeb verify --against ae` was not run again on the final-run bundles the compare left standing, so `final-retime-02` and `final-tr2-02` keep the one failed frame each they had. Their frames have not changed: their chunks are identical.
+
+### Last step 8, last build and check
+
+`work/last/step1.sh c`, after every doc above was written: `npm run build` exit 0. `npm run check` exit 0: tests 2090, pass 2089, fail 0, cancelled 0, skipped 1, todo 0, 98 s; lint 0 errors, 2 warnings; ES3 gate 38 files, 0 problems; `docs/commands.md` matches. `npm run typecheck:extract` exit 0. `npm run build` twice: exit 0 both, `cmp` of the 33 output files' hashes exit 0, and `cmp` against the hashes the run used exit 0, nothing moved. Code fingerprint after it: **`e8b639b22e53304b`**, the one this run started on. No `report.json` or `report.md` under `src` or `test/fixtures`.
+
+Where After Effects was left, 14:22: `work/last/guard.sh`, `aeb ae run <scratchpad>/aestate/state.jsx` exit 0, wrote `state_dirty-false_items-44_file-off-stretch.aep.png`: saved, ours, not dirty. `~/.aeb/launch.lock` absent, 0 osascript running.
+
+### Last result
+
+**The Phase 2 exit passes on this tree, and a right build with an expression on a text animator's static failed on the tree this run started from.** Every step below ran on one tree, `e8b639b22e53304b`, but the first read of steps 4 and 5, which is what sent it back to step 1.
+
+| Step | Result |
+|---|---|
+| 1, build, check, rebuild | exit 0; 2090 tests, 2089 pass, 0 fail, 1 skipped; 33 files byte-identical. Run twice, the first tree `573753c46387d9e1`, because step 5 changed the exporter |
+| 2, every document again | 15 of 15 build on this code, no script stopped. 13 identical; UI Card differs in `meta.created`, `final-lot-02` in that and my copy's path, and both ran live anyway. The exporter differs by L-61 alone. 15 of 15 exports exit 0 on the new gate |
+| 3, four bundles | every command exit 0: 4,753, 161,300, 1,397 and 6,946 comparisons, 0 failures; section 7 13 of 13 frames, reveal 6 of 6; UI Card 9 of 10 on skottie-native, the open frame 12, 10 of 10 on canvaskit; export 2.4, 114.3, 1.6 and 9.0 s |
+| 4, the expression row on AE | control exit 0; stray exit 1, 4 `expression` rows, every other tier 0 failures, `played` byte-identical to the control; `wiggle(2, 10)` control exit 0; changed exit 1, removed exit 1, disabled exit 1 as removed |
+| 5, the static twin of L-49 | Real: 40 expected and 70 read, exit 1 on a right build. L-61. Exit 0 now, and multi-line text comes back as written |
+| 6, the gates can fail | 8,637 of 8,856, 219 by rule, 0 unexplained; 80 of 80; 32 of 32; 350 of 352; 48,396 of 48,396 past tolerance; 23,844 of 23,844 readings; 33,788 of 33,788 stray expressions; 20 of 20 changed or removed. On real AE a wrong curve exits 1 with 0 failures in the 1,534 stored comparisons and 4 played rows, and on stretched layers with bit, handle and exact at 0 failures and 226 played rows |
+| 8, last build and check | exit 0, 2090 tests, 2089 pass, 0 fail, 1 skipped; same fingerprint |
+

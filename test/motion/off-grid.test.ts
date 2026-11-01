@@ -14,6 +14,8 @@ import { fixture, script } from './api-util.ts';
 import { offGridCase } from './build-off-grid-case.ts';
 import { buildEaseMatrix } from './build-ease-matrix.ts';
 
+const STRETCHED = { fps: 30, stretch: 133 };
+
 const SQUARE = (at: number): { closed: boolean; v: number[][]; i: number[][]; o: number[][] } => ({ closed: true, v: [[at, 0], [at + 10, 0], [at + 10, 10]], i: [[0, 0], [0, 0], [0, 0]], o: [[0, 0], [0, 0], [0, 0]] });
 
 function doc(body: string, stretch: number, fps = 30): AeirProject {
@@ -147,10 +149,10 @@ test('the slack on a derived speed is the length\'s share of it and no more', ()
     const actual = channelPrecision(structuredClone(b.run.export));
     const got = leaf(actual, 'ADBE Rotate Z').keys ?? [];
     const want = leaf(b.expected, 'ADBE Rotate Z').keys ?? [];
-    const k = got.findIndex((_, i) => i < got.length - 1 && lengthShare(want, got, [i]) > 1e-4);
+    const k = got.findIndex((_, i) => i < got.length - 1 && lengthShare(want, got, [i], STRETCHED) > 1e-4);
     assert.ok(k >= 0, 'no segment moved: the fixture stopped reaching this rule');
     const we = want[k]?.ae?.easeOut[0]?.speed as number;
-    const share = lengthShare(want, got, [k]);
+    const share = lengthShare(want, got, [k], STRETCHED);
     const held = (got[k]?.ae?.easeOut[0] as { speed: number });
     const rule = 1e-3 * Math.max(1, Math.abs(we)) + share * Math.abs(we);
     const run = (speed: number): string[] => {
@@ -167,7 +169,7 @@ test('a LINEAR side gets the share of its own segment, not its neighbour\'s', ()
     const actual = channelPrecision(structuredClone(b.run.export));
     const got = leaf(actual, 'ADBE Rotate Z').keys ?? [];
     const want = leaf(b.expected, 'ADBE Rotate Z').keys ?? [];
-    const short = lengthShare(want, got, [1]), long = lengthShare(want, got, [2]);
+    const short = lengthShare(want, got, [1], STRETCHED), long = lengthShare(want, got, [2], STRETCHED);
     assert.ok(short > 5e-4 && long < short / 10, `${short} ${long}: key 2 should sit off the grid between a short and a long segment`);
     const we = want[2]?.ae?.easeOut[0]?.speed as number;
     (got[2]?.ae?.easeOut[0] as { speed: number }).speed = we + (1e-3 * Math.abs(we) + long * Math.abs(we)) * 1.5;
@@ -245,30 +247,30 @@ test('on the grid nothing changes: no share, and each length is the IR\'s to the
   const near = seconds.map((k, i) => ({ ...k, t: k.t + (i === 1 ? 1e-10 : 0) }));
   const info = { kind: 'oneD', arity: 1 } as ConstructorParameters<typeof PlayedTrack>[0]['info'];
   for (const got of [seconds, near]) {
-    const track = new PlayedTrack({ ir, got, readings: undefined, info, fps: 30 });
+    const track = new PlayedTrack({ ...STRETCHED, ir, got, readings: undefined, info });
     assert.equal(track.offGrid(0), false);
     assert.equal(track.secondsOf(0), 7 / 30);
     assert.equal(track.secondsOf(1), 23 / 30);
-    assert.equal(lengthShare(seconds, got, [0, 1]), 0);
+    assert.equal(lengthShare(seconds, got, [0, 1], STRETCHED), 0);
   }
   const off = seconds.map((k, i) => ({ ...k, t: k.t + (i === 1 ? 2e-5 : 0) }));
-  const track = new PlayedTrack({ ir, got: off, readings: undefined, info, fps: 30 });
+  const track = new PlayedTrack({ ...STRETCHED, ir, got: off, readings: undefined, info });
   assert.equal(track.offGrid(0), true);
   assert.equal(track.secondsOf(0), (off[1] as { t: number }).t);
-  assert.ok(Math.abs(lengthShare(seconds, off, [0]) - 2e-5 / (7 / 30 + 2e-5)) < 1e-12);
+  assert.ok(Math.abs(lengthShare(seconds, off, [0], STRETCHED) - 2e-5 / (7 / 30 + 2e-5)) < 1e-12);
   const late = seconds.map((k, i) => ({ ...k, t: k.t + (i === 1 ? 1.5e-4 : 0) }));
-  assert.equal(new PlayedTrack({ ir, got: late, readings: undefined, info, fps: 30 }).offGrid(0), false, 'past the rule a key is late');
-  assert.equal(lengthShare(seconds, late, [0]), 0, 'and its speed gets nothing for it');
-  assert.ok(lengthShare(seconds, late, [0], 2e-4) > 0);
-  assert.equal(new PlayedTrack({ ir, got: late, readings: undefined, info, fps: 30, timeRule: 2e-4 }).offGrid(0), true, 'the rule is the layer\'s');
+  assert.equal(new PlayedTrack({ ...STRETCHED, ir, got: late, readings: undefined, info }).offGrid(0), false, 'past the rule a key is late');
+  assert.equal(lengthShare(seconds, late, [0], STRETCHED), 0, 'and its speed gets nothing for it');
+  assert.ok(lengthShare(seconds, late, [0], STRETCHED, 2e-4) > 0);
+  assert.equal(new PlayedTrack({ ...STRETCHED, ir, got: late, readings: undefined, info, timeRule: 2e-4 }).offGrid(0), true, 'the rule is the layer\'s');
 });
 
 test('a roving key has no time of its own, so it moves no length', () => {
   const roving = { t: 7, v: 1, ae: { interpIn: 'BEZIER', interpOut: 'BEZIER', easeIn: [], easeOut: [], roving: true } };
   const want = [{ t: 0, v: 0 }, { ...roving, t: 7 / 30 }, { t: 1, v: 2 }];
   const got = want.map((k, i) => ({ ...k, t: k.t + (i === 1 ? 5e-5 : 0) }));
-  assert.equal(lengthShare(want as never, got as never, [0, 1]), 0);
-  const track = new PlayedTrack({ ir: [{ t: 0, v: 0 }, roving as never, { t: 30, v: 2 }], got, readings: undefined, info: { kind: 'oneD', arity: 1 } as never, fps: 30 });
+  assert.equal(lengthShare(want as never, got as never, [0, 1], STRETCHED), 0);
+  const track = new PlayedTrack({ ...STRETCHED, ir: [{ t: 0, v: 0 }, roving as never, { t: 30, v: 2 }], got, readings: undefined, info: { kind: 'oneD', arity: 1 } as never });
   assert.equal(track.offGrid(0), false);
   assert.equal(track.offGrid(1), false);
 });
@@ -301,7 +303,7 @@ test('SHAPE takes no time: a path on a stretched layer holds its handles, on the
   }
   const ir = [{ t: 0, v: SQUARE(0), easeOut: { x: 0.2, y: 0.9 } }, { t: 1, v: SQUARE(100), easeIn: { x: 0.8, y: 0.1 } }];
   const got = ir.map((k, i) => ({ t: k.t / 30 + (i === 1 ? 5e-5 : 0), v: k.v }));
-  const track = new PlayedTrack({ ir, got, readings: undefined, info: { kind: 'shape', arity: 1 } as never, fps: 30 });
+  const track = new PlayedTrack({ ...STRETCHED, ir, got, readings: undefined, info: { kind: 'shape', arity: 1 } as never });
   assert.equal(track.offGrid(0), true);
   assert.deepEqual(track.valueIn(0, 0.5), track.segment(0).at(0.5));
   const y = cubicAt({ x: 0.2, y: 0.9 }, { x: 0.8, y: 0.1 }, 0.5);
@@ -313,8 +315,8 @@ test('off the grid a curve past the property\'s range plays at its edge, as it d
   const ir = [{ t: 0, v: 0, ae }, { t: 30, v: 100, ae }];
   const got = ir.map((k, i) => ({ t: k.t / 30 + (i === 1 ? 5e-5 : 0), v: k.v }));
   const info = { kind: 'oneD', arity: 1 } as never;
-  const open = new PlayedTrack({ ir: ir as never, got, readings: undefined, info, fps: 30 });
-  const held = new PlayedTrack({ ir: ir as never, got, readings: undefined, info, fps: 30, range: [0, 100] });
+  const open = new PlayedTrack({ ...STRETCHED, ir: ir as never, got, readings: undefined, info });
+  const held = new PlayedTrack({ ...STRETCHED, ir: ir as never, got, readings: undefined, info, range: [0, 100] });
   assert.equal(open.offGrid(0), true);
   assert.ok((open.valueIn(0, 0.5) as number) > 100, 'this curve should leave the range');
   assert.equal(held.valueIn(0, 0.5), 100);
