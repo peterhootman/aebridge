@@ -3292,7 +3292,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 1, layers 6, properties 131, keys 0, new tokens 0, channel folders, 269 ms (read 146, serialize 0)\rdelta export is not implemented in this exporter; the export is full\rexport saved: <bundle>/EVIDENCE/export-01.ae...(315 chars)",
+    "aebridge export 0.1.0\rcomps 1, layers 6, properties 131, keys 0, new tokens 0, channel folders, 269 ms (read 147, serialize 0)\rdelta export is not implemented in this exporter; the export is full\rexport saved: <bundle>/EVIDENCE/export-01.ae...(315 chars)",
     {
      "multiline": true,
      "readonly": true,

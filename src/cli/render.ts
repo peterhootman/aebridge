@@ -271,6 +271,7 @@ export async function compareReference(
     background,
     leaves: args.againstAe ? withoutPrediction(leaves) : leaves,
     textIdentity: false,
+    ...(args.againstAe ? { textStrength: true } : {}),
     ...(cmp.textPixels ? { textPixels: true } : {}),
   });
   items.push(...r.compareReport(result, stage));
@@ -541,9 +542,14 @@ async function renderAtScale(r: RenderModule, prepared: Prepared, scale: number,
 }
 
 /** The rows of fidelity.md: what the sheet header counts, so the header and the file never disagree. */
-export function fidelityRows(losses: readonly ReportItem[], projection: readonly ReportItem[]): ReportItem[] {
-  // non-info projection items, plus every preview line-break item (a widened preview box is worth knowing about)
-  return [...losses, ...projection.filter((i) => i.level !== 'info' || i.code === 'TEXT_REFLOW_RISK')];
+export function fidelityRows(losses: readonly ReportItem[], projection: readonly ReportItem[], backend?: string): ReportItem[] {
+  // non-info projection items, plus every preview line-break item (a widened preview box is worth knowing about); a break only one
+  // engine makes is a row on that engine
+  const here = (i: ReportItem): boolean => {
+    const only = (i.data as { engine?: string } | undefined)?.engine;
+    return only === undefined || only === backend;
+  };
+  return [...losses, ...projection.filter((i) => (i.level !== 'info' || i.code === 'TEXT_REFLOW_RISK') && here(i))];
 }
 
 function clipItem(clip: CompClip, stage: string): ReportItem {
@@ -639,7 +645,7 @@ export async function runRender(ctx: CommandContext): Promise<CommandResult> {
   writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   const choice = stream.choice ?? { backend: 'canvaskit', reason: 'no frames rendered', losses: [] };
   items.push(...choice.losses.filter((l) => !items.includes(l)));
-  const fidelity = fidelityRows(choice.losses, prepared.report);
+  const fidelity = fidelityRows(choice.losses, prepared.report, choice.backend);
   const clips = clippedByComp(doc).map((c) => clipItem(c, stage));
   items.push(...clips);
   writeFileSync(path.join(outDir, 'fidelity.md'), fidelityMd(doc.meta.name, choice.backend, choice.reason, fidelity, clips));
@@ -1015,6 +1021,7 @@ export async function evidenceCompareHook(
             scale: 1,
             ...(doc ? { pixelScale: doc.meta.pixelScale, maxWindowDiff: 28 * doc.meta.pixelScale, background: compBackground(doc), leaves: withoutPrediction(rects.leaves), matte: { reference: compBackground(doc) } } : {}),
             textIdentity: false,
+            textStrength: true,
             ...(opts.textPixels ? { textPixels: true } : {}),
             outDir,
           });

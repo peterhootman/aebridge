@@ -7,7 +7,8 @@ import { lint } from '../../src/ir/index.ts';
 import type { Comp, Layer, Vec2 } from '../../src/ir/types.ts';
 import { MotionError } from '../../src/motion/errors.ts';
 import { runScript } from '../../src/motion/run.ts';
-import { toComp } from '../../src/shared/index.ts';
+import { layerMatrix, toComp } from '../../src/shared/index.ts';
+import { multiply } from '../../src/shared/matrix.ts';
 import { EXAMPLE_JS, fixture, script } from './api-util.ts';
 
 const CARD = "const card = sel('Card');";
@@ -121,4 +122,99 @@ test('at the design place the Figma box still holds, so the box check stays on a
   assert.deepEqual(lint(out, 'ae').filter((i) => i.code === 'AABB_MISMATCH'), []);
   const moved = run(`card.position.to([200, 300], { at: 0, dur: 18 }); ${REPARENT}`);
   assert.equal(item(moved, 1).origin?.figma?.boxRebased, true, 'away from the design it is free of it, as L-10 says');
+});
+
+// a new parent that leaves: the old chain is static, so the layer reads inside the comp on every frame under it, and only a reading
+// of the layer as the rebase leaves it tells the exit from the same keys played backwards
+const RIG = "const rig = comp.add.null('rig'); ";
+const compY = (doc: ReturnType<typeof runScript>, n: number, f: number): number => {
+  const l = item(doc, n), c = home(doc);
+  let m = layerMatrix(l, f, c.fps);
+  for (let p = c.layers.find((x) => x.id === l.parent); p !== undefined; p = c.layers.find((x) => x.id === p?.parent)) m = multiply(layerMatrix(p, f, c.fps), m);
+  return m[1][2];
+};
+
+test('an exit keyed on a new rig before parentTo plays forwards: the child is on the design until the rig leaves, whatever the line order', () => {
+  const free = "const it = sel('Card/List/Item 1'); it.parentTo(null); ";
+  const design = compY(run(free), 1, 0);
+  const keys = `rig.position.keys([[40, [200, 400]], [55, [200, 1400]]], { ease: ease.inCubic }); `;
+  const before = run(`${free}${RIG}${keys}it.parentTo(rig);`);
+  assert.deepEqual(rebaseAt(before), [0], 'at the rig\'s far end the child starts 1000 px off the comp and flies in');
+  assert.equal(compY(before, 1, 0), design);
+  assert.equal(compY(before, 1, 40), design);
+  assert.equal(compY(before, 1, 55), design + 1000);
+  const after = run(`${free}${RIG}it.parentTo(rig); ${keys}`);
+  assert.equal(compY(after, 1, 40), design);
+  assert.equal(compY(after, 1, 55), design + 1000);
+});
+
+test('the same exit through a rig three levels up, and through to() and spring() on the rig', () => {
+  const free = "const it = sel('Card/List/Item 1'); it.parentTo(null); ";
+  const design = compY(run(free), 1, 0);
+  const deep = run(`${free}${RIG}const mid = comp.add.null('mid', { parent: rig }); const low = comp.add.null('low', { parent: mid }); rig.position.keys([[40, [200, 400]], [55, [200, 1400]]]); it.parentTo(low);`);
+  assert.deepEqual(rebaseAt(deep), [0]);
+  assert.equal(compY(deep, 1, 40), design);
+  assert.equal(compY(deep, 1, 55), design + 1000);
+  const to = run(`${free}${RIG}rig.position.to([200, 1400], { at: 40, dur: 15 }); it.parentTo(rig);`);
+  assert.deepEqual(rebaseAt(to), [0]);
+  assert.equal(compY(to, 1, 0), design);
+  const sprung = run(`${free}${RIG}rig.position.spring({ to: [200, 1400], at: 30, stiffness: 200, damping: 30 }); it.parentTo(rig);`);
+  assert.deepEqual(rebaseAt(sprung), [0]);
+  assert.equal(compY(sprung, 1, 0), design);
+});
+
+test('a rig that moves and keeps the child on the comp stays a move, and an exit on the old chain still reads as one', () => {
+  const free = "const it = sel('Card/List/Item 1'); it.parentTo(null); ";
+  const nudge = run(`${free}${RIG}rig.position.keys([[10, [200, 400]], [30, [230, 400]]]); it.parentTo(rig);`);
+  assert.deepEqual(rebaseAt(nudge), [30], 'L-10 stands for a move');
+  const held = run(`card.position.to([200, 1200], { at: 48, dur: 12, ease: ease.inCubic }); ${REPARENT}`);
+  assert.deepEqual(rebaseAt(held), [0, 0, 0, 0]);
+});
+
+test('a rig that holds no design, waits and then moves once refuses: late entrance or exit is the script\'s to say', () => {
+  const free = "const it = sel('Card/List/Item 1'); it.parentTo(null); ";
+  const keys = "rig.position.keys([[40, [0, 0]], [55, [0, 1000]]]); ";
+  refused(() => run(`${free}${RIG}${keys}it.parentTo(rig);`), /hold still to frame 40.*\{ at: 55 \}.*\{ at: 0 \}/);
+  const exit = run(`${free}${RIG}${keys}it.parentTo(rig, { at: 0 });`);
+  const design = compY(run(free), 1, 0);
+  assert.equal(compY(exit, 1, 0), design);
+  assert.equal(compY(exit, 1, 55), design + 1000);
+  // moving from frame 0 it reads as an entrance, as L-23 has it, and one that keeps the child on the comp is no question at all
+  assert.deepEqual(rebaseAt(run(`${free}${RIG}rig.position.keys([[0, [0, 1000]], [20, [0, 0]]]); it.parentTo(rig);`)), [20]);
+  assert.deepEqual(rebaseAt(run(`${free}${RIG}rig.position.keys([[40, [0, 0]], [55, [0, 30]]]); it.parentTo(rig);`)), [55]);
+});
+
+test('the refusal reads the layer as the rebase leaves it: a new parent that brings it back in is not outside on every frame', () => {
+  const body = `const rig = comp.add.null('rig'); rig.position.keys([[0, [0, 0]], [20, [0, 1000]]]); card.position.keys([[0, [200, 424]], [20, [200, 1424]]]); sel('Card/List/Item 1').parentTo(rig);`;
+  const out = run(body);
+  assert.deepEqual(rebaseAt(out), [20]);
+  assert.equal(compY(out, 1, 20) - compY(out, 1, 0), 1000);
+});
+
+test('a group on an entering rig, then faded: the promoted comp takes no box from frame 0 of the rig', () => {
+  const body = `const rig = comp.add.null('rig'); rig.position.keys([[0, [200, 440]], [20, [200, 400]]], { ease: ease.outCubic }); card.parentTo(rig); card.opacity.keys([[30, 100], [50, 0]]);`;
+  const out = run(body);
+  assert.deepEqual(rebaseAt(out), [20]);
+  assert.equal(out.comps.length > 1, true, 'the fade promoted Card');
+  const lintErrors = lint(out).filter((i) => i.level === 'error');
+  assert.deepEqual(lintErrors.map((i) => i.code), [], 'a keyed chain says where it is at no one frame, so the box stays unchecked');
+  assert.ok(lint(out).some((i) => i.code === 'AABB_UNCHECKED'));
+  // the box is off only for a keyed chain: the same fade with no rig keeps it, and a wrong rebase there still refuses
+  const still = run(`card.opacity.keys([[30, 100], [50, 0]]);`);
+  assert.deepEqual(lint(still).filter((i) => i.level === 'error').map((i) => i.code), []);
+  const promoted = still.comps.find((c) => c.layers.some((l) => (l.figmaName ?? l.name) === 'List'));
+  assert.ok(promoted?.origin?.figma?.absoluteBoundingBox, 'a static chain keeps the box of the promoted comp');
+});
+
+test('a null hung on a layer that leaves, and a child on that null: a null has no box, so it reads as the point it sits on', () => {
+  const free = "const it = sel('Card/List/Item 1'); it.parentTo(null); ";
+  const design = compY(run(free), 1, 0);
+  const out = run(`${free}card.position.keys([[40, [200, 424]], [55, [200, 1424]]]); const r = comp.add.null('r'); r.parentTo(card); it.parentTo(r);`);
+  assert.deepEqual(rebaseAt(out), [0, 0, 0], 'each on the design\'s frame: the null, its child, and the child leaving Card');
+  assert.equal(compY(out, 1, 0), design);
+  assert.equal(compY(out, 1, 40), design);
+  assert.equal(compY(out, 1, 55), design + 1000);
+  // a null at the comp's corner, on the edge, is on the comp: a rig placed at the origin moves like any other
+  const corner = run(`${free}const rig = comp.add.null('rig'); rig.position.keys([[0, [200, 400]], [20, [0, 0]]]); it.parentTo(rig);`);
+  assert.deepEqual(rebaseAt(corner).length, 1);
 });

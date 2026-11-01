@@ -2,13 +2,22 @@
 // compile share (section 4: build never carries a second table). undefined falls back to shared's built-in kinds.
 import { lookup } from './matchnames.ts';
 import { qualifyPointer, toMatchPath } from './typed-map.ts';
-import type { Layer } from '../ir/types.ts';
+import type { AeirProject, Layer } from '../ir/types.ts';
 import type { TrackInfo } from '../shared/index.ts';
+
+/** The matchName a track's value lives under. A raw effect's param names its own, which typed-map has no row for. */
+export function matchNameOf(pointer: string, layer: Layer): string {
+  const raw = /^\/effects\/(\d+)\/params\/(\d+)\/value$/.exec(pointer);
+  const fx = raw === null ? undefined : layer.effects[Number(raw[1])];
+  const param = fx?.kind === 'raw' ? fx.params[Number((raw as RegExpExecArray)[2])] : undefined;
+  if (param !== undefined) return param.matchName;
+  const mp = toMatchPath(qualifyPointer(layer as never, pointer));
+  return (mp[mp.length - 1] as string).replace(/:\d+$/, '');
+}
 
 export function trackInfoOf(pointer: string, layer: Layer): TrackInfo | undefined {
   try {
-    const mp = toMatchPath(qualifyPointer(layer as never, pointer));
-    const row = lookup((mp[mp.length - 1] as string).replace(/:\d+$/, ''));
+    const row = lookup(matchNameOf(pointer, layer));
     switch (row?.type) {
       case 'OneD':
         return { kind: 'oneD', arity: 1 };
@@ -33,4 +42,29 @@ export function trackInfoOf(pointer: string, layer: Layer): TrackInfo | undefine
   } catch {
     return undefined;
   }
+}
+
+/**
+ * What a speed on this track is measured in, against the px per second the IR holds. An effect's Point param on a layer with no source
+ * of its own, a shape or a text layer, reads comp heights per second (L-38, p37): 300 in a 500x300 comp, 500 in a 300x500, whatever the
+ * layer's scale, and 1 on a solid or a precomp. AE draws a BEZIER speed in that unit too, so 78 px/s written as 78 is a different curve.
+ * A footage layer has a source and is taken as 1. A 3D point on an effect has not been read.
+ */
+export function pointSpeedUnit(pointer: string, layer: Layer, compHeight: number): number {
+  if ((layer.kind !== 'shape' && layer.kind !== 'text') || !pointer.startsWith('/effects/')) return 1;
+  const info = trackInfoOf(pointer, layer);
+  return info?.kind === 'spatial' && info.tanDims === 2 ? compHeight : 1;
+}
+
+/**
+ * The height a written speed trips through on this track: AE keeps an effect Point param's speed as a fraction of the source's height,
+ * x / h in and * h out, so 31 to 46 of 400 written speeds read back one ulp away, and x / h * h reproduces all 400 where the width gives
+ * 326 (p37). null where no trip happens, and where the source's height is not known, so the bit tier stays equal doubles there. A layer with
+ * no source reads its speed back untouched: 400 of 400 on shape and text (`pointSpeedUnit` holds what that layer draws it in).
+ */
+export function pointSpeedTrip(pointer: string, layer: Layer, doc: Pick<AeirProject, 'comps' | 'footage'>): number | null {
+  if (!pointer.startsWith('/effects/') || trackInfoOf(pointer, layer)?.kind !== 'spatial' || trackInfoOf(pointer, layer)?.tanDims !== 2) return null;
+  if (layer.kind === 'precomp') return doc.comps.find((c) => c.id === layer.comp)?.height ?? null;
+  if (layer.kind !== 'solid' && layer.kind !== 'footage' && layer.kind !== 'adjustment') return null;
+  return doc.footage.find((f) => f.id === layer.footage)?.source.height ?? null;
 }

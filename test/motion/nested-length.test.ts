@@ -114,3 +114,49 @@ test('a spring the comp end cut says so when the comp grows past it, naming the 
   assert.equal(above.report.filter((i) => i.code === 'SPRING_CLIPPED' && i.level === 'warn').length, 0);
 });
 
+const remapped = (keys: string, duration = ''): AeirProject => runScript(script(`
+  import { motion } from 'aeb/motion';
+  export default motion('Home', ({ comp, sel }) => { sel('Spinner:precomp').timeRemap.keys(${keys}); ${duration} });
+`), fixture(), { script: 'motion/test.js' });
+
+const runsOut = (doc: AeirProject) => lint(doc, 'ae').filter((i) => i.code === 'PRECOMP_RUNS_OUT').map((i) => (i.data as { frame?: number } | undefined)?.frame);
+
+test('a time remap that reaches its comp\'s end warns, naming the frame the picture goes: AE and the preview draw nothing there', () => {
+  // the fixture's Spinner runs 90 frames in a 90 frame host
+  assert.deepEqual(runsOut(remapped('[[0, 0], [30, 90]]')), [30], 'fast-forward: frame 90 of 90 has no picture, on AE too (handoff/lc-remap-01)');
+  assert.deepEqual(runsOut(remapped('[[0, 0], [90, 90]]', "comp.duration('4s');")), [90], 'keyed before the host grew, and a remap is not lengthened (L-15)');
+  assert.deepEqual(runsOut(remapped('[[0, 90]]')), [0], 'one key on the end holds there from the start');
+});
+
+test('a remap value outside its comp refuses: After Effects fails the layer in the run with "Value 4 out of range 0 to 2" (L-37)', () => {
+  const refused = (keys: string, frame: number): void => {
+    assert.throws(() => remapped(keys), (e: Error & { code?: string; items?: { code: string; message: string; data?: { range?: number[] } }[] }) => {
+      assert.equal(e.code, 'MOTION_LINT_FAILED');
+      const row = e.items?.find((i) => i.code === 'IR_VALUE_RANGE');
+      assert.ok(row, 'IR_VALUE_RANGE names the key');
+      assert.match(row.message, new RegExp(`holds frame ${frame} of comp Spinner, outside the 0 to 90`));
+      assert.deepEqual(row.data?.range, [0, 90]);
+      return true;
+    });
+  };
+  refused('[[0, 0], [30, 180]]', 180);
+  refused('[[0, 120]]', 120);
+  refused('[[0, -10], [30, 30]]', -10);
+});
+
+test('a spring on a remap stops at the comp\'s end as it stops at any range, so the build has a value AE takes (L-37)', () => {
+  const out = runScript(script(`
+    import { motion } from 'aeb/motion';
+    export default motion('Home', ({ sel }) => { sel('Spinner:precomp').timeRemap.spring({ from: 0, to: 88, at: 0, stiffness: 120, damping: 6 }); });
+  `), fixture(), { script: 'motion/test.js' });
+  const keys = (spinnerLayer(out).timeRemap as { keys: { v: number }[] }).keys;
+  assert.equal(Math.max(...keys.map((k) => k.v)), 90);
+  assert.ok(out.report.some((i) => i.code === 'BAKE_VALUE_CLAMPED'));
+  assert.deepEqual(lint(out, 'ae').filter((i) => i.code === 'IR_VALUE_RANGE'), []);
+});
+
+test('a remap that stays inside its comp says nothing: the last usable value is the end less a frame, and a key at the end past the layer draws no blank', () => {
+  assert.deepEqual(runsOut(remapped('[[0, 0], [90, 45]]')), []);
+  assert.deepEqual(runsOut(remapped('[[0, 0], [89, 89]]')), []);
+  assert.deepEqual(runsOut(remapped('[[0, 0], [90, 90]]')), [], 'frame 89 asks for frame 89, and the layer ends there');
+});

@@ -80,3 +80,77 @@ test('a track holding a bake and an unbaked run goes through unbake and bake aga
   const twice = position(bake(unbake(once)));
   assert.deepEqual(twice.keys.map((k) => [k.t, k.v]), position(once).keys.map((k) => [k.t, k.v]));
 });
+
+// 5.2 step 4: unbake, re-tune, `aeb motion bake`. L-31: a spring runs to its own settle frame, not the one its old parameters found
+function retuned(edit: { stiffness: number; damping: number }, tail = ''): { baked: AeirProject; out: AeirProject } {
+  const baked = run(`${ONE} ${tail}`);
+  const doc = unbake(baked);
+  const t = position(doc);
+  Object.assign(t.authored as object, edit);
+  return { baked, out: bake(doc) };
+}
+
+const stepAtEnd = (t: KeyedTrack<Vec2>): number => {
+  const n = t.baked?.to as number;
+  const last = t.keys.find((k) => k.t === n) as { v: Vec2 };
+  const prev = t.keys.find((k) => k.t === n - 1) as { v: Vec2 };
+  return Math.hypot(last.v[0] - prev.v[0], last.v[1] - prev.v[1]);
+};
+
+test('a softer spring re-tuned in the unbaked document runs on to its own settle frame: it does not snap at the old one', () => {
+  const { baked, out } = retuned({ stiffness: 60, damping: 6 });
+  const was = position(baked), now = position(out);
+  assert.ok((now.baked?.to as number) > (was.baked?.to as number), `settled on ${String(now.baked?.to)}, was ${String(was.baked?.to)}`);
+  assert.equal(now.baked?.settled, 'threshold');
+  assert.equal((now.authored as { settleFrame: number }).settleFrame, now.baked?.to);
+  const span = Math.hypot(320 - 200, 640 - 680);
+  assert.ok(stepAtEnd(now) < 0.05 * span, `a last step of ${stepAtEnd(now)} px is the snap`);
+  assert.deepEqual(now.keys.at(-1)?.v, [320, 640]);
+});
+
+test('softer still, the comp\'s end cuts it, and that is said: a run past the end is no settled spring', () => {
+  const { out } = retuned({ stiffness: 20, damping: 1.5 });
+  const t = position(out);
+  assert.equal(t.baked?.settled, 'compEnd');
+  assert.equal(t.baked?.to, 90);
+  assert.match(out.report.find((i) => i.code === 'SPRING_CLIPPED' && i.level === 'warn')?.message ?? '', /the comp ends/);
+});
+
+test('a stiffer spring keeps its window and gains a flat tail, and nothing is reported as cut', () => {
+  const { baked, out } = retuned({ stiffness: 900, damping: 60 });
+  assert.equal(position(out).baked?.to, position(baked).baked?.to);
+  assert.ok(stepAtEnd(position(out)) < 0.01);
+  assert.deepEqual(out.report.filter((i) => i.code === 'SPRING_CLIPPED'), []);
+});
+
+test('a key in the way stops the softer spring there, and says so: the record no longer claims it settled', () => {
+  const { out } = retuned({ stiffness: 20, damping: 1.5 }, 'pos.to([100, 100], { at: 55, dur: 5 });');
+  const t = position(out);
+  const row = out.report.find((i) => i.code === 'SPRING_CLIPPED' && i.level === 'warn');
+  assert.ok(row, JSON.stringify(out.report.map((i) => i.code)));
+  assert.match(row.message, /the key at frame 55 stops it/);
+  assert.equal((t.authored as { clipped?: boolean }).clipped, true);
+  assert.ok(t.keys.some((k) => k.t === 54), 'it runs to the frame before that key');
+  assert.deepEqual(t.keys.find((k) => k.t === 55)?.v, [320, 640]);
+});
+
+test('a spring nobody edited comes back key for key: bake finds its old settle frame again', () => {
+  const baked = run(TWO);
+  const keyed = (d: AeirProject): unknown => position(d).keys.map((k) => [k.t, k.v]);
+  assert.deepEqual(keyed(bake(unbake(baked))), keyed(baked));
+  const one = run(ONE);
+  assert.deepEqual(keyed(bake(unbake(one))), keyed(one));
+  assert.deepEqual(bake(unbake(one)).report.filter((i) => i.code === 'SPRING_CLIPPED'), []);
+});
+
+test('a spring written over the run it was tuned from replaces it at info; a write that only crosses it still warns', () => {
+  const doc = unbake(run(TWO));
+  const retune = run("pos.spring({ from: [200, 680], to: [320, 640], at: 0, stiffness: 300, damping: 20 });", doc);
+  const row = retune.report.filter((i) => i.code === 'UNBAKE_NO_PROVENANCE');
+  assert.deepEqual(row.map((i) => i.level), ['info']);
+  assert.match(row[0]?.message ?? '', /replaced the unbaked spring/);
+  const crossed = run("pos.spring({ to: [320, 640], at: 6, stiffness: 300, damping: 20 });", doc);
+  assert.ok(crossed.report.filter((i) => i.code === 'UNBAKE_NO_PROVENANCE').every((i) => i.level === 'warn'));
+  const keyed = run("pos.to([100, 100], { at: 6 });", doc);
+  assert.deepEqual(keyed.report.filter((i) => i.code === 'UNBAKE_NO_PROVENANCE').map((i) => i.level), ['warn']);
+});

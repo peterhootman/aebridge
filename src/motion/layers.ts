@@ -358,6 +358,8 @@ interface Landing {
   departed?: number;
   /** A frame that moved the chains, for a refusal to name. */
   stops: number[];
+  /** Set when the chains hold no design, stay put from frame 0 to this frame, and then move once. */
+  waits?: number;
 }
 
 /**
@@ -398,7 +400,8 @@ function landingOf(state: MotionState, comp: Comp, oldTop: Layer | null, newTop:
   while (moved < last && same(moved, moved + 1)) moved++;
   const held: number[] = [];
   for (let i = moved + 1; i < end; i++) if (same(i, i + 1) && stopOf(i) === i) held.push(frames[i] as number);
-  return held.length > 0 ? { frame: null, design: false, stops: [...held, frames[end] as number] } : { frame: frames[end] as number, design: false, stops: [] };
+  if (held.length > 0) return { frame: null, design: false, stops: [...held, frames[end] as number] };
+  return { frame: frames[end] as number, design: false, stops: [], ...(moved > 0 && moved < end ? { waits: frames[moved] as number } : {}) };
 }
 
 /** Whether a layer draws anything inside the comp at a frame. A layer with no box to read answers yes: nothing here can say otherwise. */
@@ -407,6 +410,26 @@ function insideComp(state: MotionState, comp: Comp, layer: Layer, frame: number)
     const b = bounds(state.doc, comp.id, layer.id, { space: 'comp', at: frame });
     if (!(b.width > 0 || b.height > 0)) return true;
     return b.x < comp.width && b.y < comp.height && b.x + b.width > 0 && b.y + b.height > 0;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * insideComp for a layer rebased at frame `at`, read at frame `f`: the box under the old chain, carried by what that rebase does to it
+ * there. `insideComp` alone reads the chain the layer hangs from now, so it never sees a new parent's keys. A null has no box, and its
+ * children go where it goes, so it reads as the point it sits on, the comp's edges counting as inside. A chain with no size at either
+ * frame answers yes.
+ */
+function insideRebased(state: MotionState, comp: Comp, layer: Layer, oldTop: Layer | null, newTop: Layer | null, at: number, f: number): boolean {
+  try {
+    const b = bounds(state.doc, comp.id, layer.id, { space: 'comp', at: f });
+    const carry = multiply(chainAt(comp, newTop, f), multiply(invert(chainAt(comp, newTop, at)), multiply(chainAt(comp, oldTop, at), invert(chainAt(comp, oldTop, f)))));
+    const corners = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map((p) => apply(carry, p as Vec2));
+    const xs = corners.map((p) => p[0]);
+    const ys = corners.map((p) => p[1]);
+    if (!(b.width > 0 || b.height > 0)) return Math.min(...xs) <= comp.width && Math.min(...ys) <= comp.height && Math.max(...xs) >= 0 && Math.max(...ys) >= 0;
+    return Math.min(...xs) < comp.width && Math.min(...ys) < comp.height && Math.max(...xs) > 0 && Math.max(...ys) > 0;
   } catch {
     return true;
   }
@@ -455,16 +478,30 @@ export function reparent(state: MotionState, layer: Layer, parent: Layer | null,
   const clamp = (f: number): number => Math.max(0, Math.min(f, comp.durationFrames));
   const landing = landingOf(state, comp, oldParent, parent, animated);
   // the chains left where the design has them and stayed gone. A move keeps the layer with them; an exit must not take it off the
-  // comp, and a scale or a turn must not stay on it from frame 0
-  if (at === undefined && landing.departed !== undefined && (!insideComp(state, comp, layer, landing.frame as number) || !sameShape(comp, oldParent, parent, landing.frame as number, landing.departed))) {
-    landing.frame = landing.departed;
-    landing.design = true;
+  // comp, and a scale or a turn must not stay on it from frame 0. Which one it is shows in the layer as each rebase would leave it,
+  // on the frames that matter: a new parent that leaves carries the layer off the comp through the rebase at the design, and
+  // through the rebase at its far end it starts off the comp and flies in, the exit played backwards
+  if (at === undefined && landing.departed !== undefined) {
+    const end = landing.frame as number, start = landing.departed;
+    const stays = insideRebased(state, comp, layer, oldParent, parent, end, end) && insideRebased(state, comp, layer, oldParent, parent, end, start) && insideRebased(state, comp, layer, oldParent, parent, start, end);
+    if (!stays || !sameShape(comp, oldParent, parent, end, start)) {
+      landing.frame = start;
+      landing.design = true;
+    }
   }
   if (at === undefined && landing.frame === null) {
     throw invalid(`"${layer.name}": the parent chains stop on frames ${landing.stops.join(' and ')} and none of those is where the scene holds them, so no frame is clearly the landing: pass parentTo(handle, { at })`);
   }
-  if (at === undefined && !landing.design && !insideComp(state, comp, layer, landing.frame as number) && insideComp(state, comp, layer, 0)) {
-    throw invalid(`"${layer.name}": re-based at frame ${landing.frame}, where the parent chains end, it would sit outside the comp on every frame, and at frame 0 it is inside: pass parentTo(handle, { at: 0 }) to rebase where it starts, or name the frame`);
+  if (at === undefined && !landing.design && insideComp(state, comp, layer, 0)) {
+    const end = landing.frame as number;
+    const frames = [0, end, ...animated.flatMap(transformAnchors).map(clamp)];
+    if (!frames.some((f) => insideRebased(state, comp, layer, oldParent, parent, end, f))) {
+      throw invalid(`"${layer.name}": re-based at frame ${end}, where the parent chains end, it would sit outside the comp on every frame, and at frame 0 it is inside: pass parentTo(handle, { at: 0 }) to rebase where it starts, or name the frame`);
+    }
+    // held from the start, then one move, and the design is at neither end: that is a late entrance or an exit, and only the script knows
+    if (landing.waits !== undefined && !insideRebased(state, comp, layer, oldParent, parent, end, 0)) {
+      throw invalid(`"${layer.name}": the parent chains hold still to frame ${landing.waits} and then move once, to frame ${end}, and neither place is where the scene holds them. Re-based at frame ${end} it waits outside the comp and arrives, re-based at frame 0 it starts here and leaves: pass parentTo(handle, { at: ${end} }) for the first, { at: 0 } for the second`);
+    }
   }
   const frame = at === undefined ? (landing.frame as number) : clamp(at);
   let oldToNew: Mat2x3;

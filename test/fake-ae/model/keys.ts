@@ -157,15 +157,20 @@ function autoEase(kind: ValueKind, keys: Key[], i: number, side: 'in' | 'out', n
   return before.map((s, d) => ({ speed: (s * da + (after[d] ?? 0) * db) / (da + db), influence: DEFAULT_INFLUENCE }));
 }
 
-/** The eases keyInTemporalEase / keyOutTemporalEase return for key index i (0-based). */
-export function reportedEase(kind: ValueKind, keys: Key[], i: number, side: 'in' | 'out', arity: number): Ease[] {
+/**
+ * The eases keyInTemporalEase / keyOutTemporalEase return for key index i (0-based). `unit` is what a speed AE derives is divided by on
+ * this property: an effect's Point param on a shape or text layer reads comp heights per second (measured p37, L-38). A written speed
+ * reads as written.
+ */
+export function reportedEase(kind: ValueKind, keys: Key[], i: number, side: 'in' | 'out', arity: number, unit = 1): Ease[] {
+  const derived = (list: Ease[]): Ease[] => (unit === 1 ? list : list.map((e) => ({ ...e, speed: e.speed / unit })));
   const k = keys[i] as Key;
   const n = Math.max(1, arity);
   if (kind === 'text') return [{ speed: 0, influence: 0 }];
   const type = side === 'in' ? k.inType : k.outType;
   const stored = side === 'in' ? k.inEase : k.outEase;
   if (type === 'BEZIER') {
-    if (k.tAuto) return autoEase(kind, keys, i, side, n);
+    if (k.tAuto) return derived(autoEase(kind, keys, i, side, n));
     const outer = (side === 'in' && i === 0) || (side === 'out' && i === keys.length - 1);
     if (stored) return stored.map((e) => (outer ? { speed: 0, influence: e.influence } : { ...e }));
     return new Array(n).fill(0).map(() => ({ speed: 0, influence: 0 }));
@@ -181,10 +186,10 @@ export function reportedEase(kind: ValueKind, keys: Key[], i: number, side: 'in'
     while (b < keys.length - 1 && (keys[b] as Key).roving) b++;
     let len = 0;
     for (let m = a; m < b; m++) len += spatialLength(asVec((keys[m] as Key).v), (keys[m] as Key).outTan, (keys[m + 1] as Key).inTan, asVec((keys[m + 1] as Key).v));
-    return [{ speed: len / ((keys[b] as Key).t - (keys[a] as Key).t), influence: DEFAULT_INFLUENCE }];
+    return derived([{ speed: len / ((keys[b] as Key).t - (keys[a] as Key).t), influence: DEFAULT_INFLUENCE }]);
   }
   const sp = side === 'in' ? segmentSpeed(kind, other, k, n) : segmentSpeed(kind, k, other, n);
-  return sp.map((s) => ({ speed: s, influence: DEFAULT_INFLUENCE }));
+  return derived(sp.map((s) => ({ speed: s, influence: DEFAULT_INFLUENCE })));
 }
 
 function cubic(p0: number, p1: number, p2: number, p3: number, u: number): number {
@@ -312,15 +317,17 @@ export function freezeRovingKey(kind: ValueKind, keys: Key[], i: number, m: numb
  * inf_out x dt and v1 - speed_in x inf_in x dt); spatial properties ease the arc length the same way along the
  * spatial cubic. The fake needs this only for valueAtTime and addKey; the bridge never reads it back.
  */
-export function interpolate(kind: ValueKind, keys: Key[], i: number, t: number, arity: number): unknown {
+export function interpolate(kind: ValueKind, keys: Key[], i: number, t: number, arity: number, unit = 1): unknown {
   const a = keys[i] as Key;
   const b = keys[i + 1] as Key;
   if (a.outType === 'HOLD' || kind === 'text' || kind === 'marker' || kind === 'none') return cloneValue(a.v);
   const dt = b.t - a.t;
   const frac = dt > 0 ? (t - a.t) / dt : 0;
   const linear = a.outType === 'LINEAR' && b.inType === 'LINEAR';
-  const easeOut = reportedEase(kind, keys, i, 'out', arity);
-  const easeIn = reportedEase(kind, keys, i + 1, 'in', arity);
+  // the curve runs on speeds in the units of the values, so a speed in comp heights goes back to px here (p37)
+  const inValues = (list: Ease[]): Ease[] => (unit === 1 ? list : list.map((e) => ({ ...e, speed: e.speed * unit })));
+  const easeOut = inValues(reportedEase(kind, keys, i, 'out', arity, unit));
+  const easeIn = inValues(reportedEase(kind, keys, i + 1, 'in', arity, unit));
   // per: how a speed maps onto the value axis. 'value' (default): value units per second. 'color': COLOR speeds are
   // 255 x the RGBA delta norm per second (measured p04), so on the 0..1 progress axis the speed is divided by
   // 255 x norm. 'shape': SHAPE speeds are 1 per segment whatever its duration (the Bodymovin convention AE reports),
@@ -387,13 +394,13 @@ export function interpolate(kind: ValueKind, keys: Key[], i: number, t: number, 
 }
 
 /** Value of a keyed track at time t (seconds). */
-export function valueAtTime(kind: ValueKind, keys: Key[], t: number, arity: number): unknown {
+export function valueAtTime(kind: ValueKind, keys: Key[], t: number, arity: number, unit = 1): unknown {
   const first = keys[0] as Key;
   const last = keys[keys.length - 1] as Key;
   if (t <= first.t) return cloneValue(first.v);
   if (t >= last.t) return cloneValue(last.v);
   for (let i = 0; i < keys.length - 1; i++) {
-    if (t >= (keys[i] as Key).t && t < (keys[i + 1] as Key).t) return interpolate(kind, keys, i, t, arity);
+    if (t >= (keys[i] as Key).t && t < (keys[i + 1] as Key).t) return interpolate(kind, keys, i, t, arity, unit);
   }
   return cloneValue(last.v);
 }

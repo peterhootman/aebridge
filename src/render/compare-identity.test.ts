@@ -204,3 +204,34 @@ test('the gates are in source px: the same text at --scale 2 reads the same', ()
   const bad = compare(encodePng(big({})), encodePng(big({ other: [7] })), [], [], { threshold: 0.1, scale: 1, pixelScale: 2, leaves });
   assert.equal(bad.text?.layers[0]?.pass, false, JSON.stringify(bad.text?.layers[0]));
 });
+
+// L-33: the identity gates are off for a preview, and a faint text has the same outline and no ink core, so nothing read how strong it is
+function faint(strength: number): Bitmap {
+  const b = blank(W, H, [255, 255, 255, 255]);
+  const full = scene();
+  for (let i = 0; i < b.data.length; i += 4) {
+    for (let k = 0; k < 3; k++) b.data[i + k] = Math.round(255 + ((full.data[i + k] as number) - 255) * strength);
+  }
+  return b;
+}
+
+const LEAF = { id: 't', rect: { x: 28, y: 18, width: 122, height: 14 }, text: true, em: 10, fills: [[30 / 255, 30 / 255, 40 / 255]] as [number, number, number][] };
+const preview = (ref: Bitmap, cand: Bitmap, strength: boolean): ReturnType<typeof compare> => compare(encodePng(ref), encodePng(cand), [], [], { threshold: 0.1, scale: 1, textIdentity: false, textStrength: strength, leaves: [LEAF] });
+
+test('a text the reference draws at 20 percent and the preview at 100 fails against After Effects: the band reads what no other gate does', () => {
+  const r = preview(faint(0.2), scene(), true);
+  const t = r.text?.layers[0];
+  assert.equal(t?.pass, false, JSON.stringify(t));
+  assert.match(t?.note ?? '', /of the reference's ink \(gate 0\.4 to 2\.5/);
+  assert.deepEqual(r.text?.gates.inkBand, [0.4, 2.5]);
+  // and it stays out of a compare with no After Effects reference: a Figma frame against a preview reads as it did
+  assert.equal(preview(faint(0.2), scene(), false).text?.layers[0]?.pass, true, 'the hole this closes: a 5x ink difference passed');
+  assert.equal(preview(faint(0.2), scene(), false).text?.gates.inkBand, undefined);
+});
+
+test('the other way round fails too, and a fade within the band stays a pass: the preview is not held to the identity gate', () => {
+  assert.equal(preview(scene(), faint(0.2), true).text?.layers[0]?.pass, false);
+  const near = preview(faint(0.2), faint(0.4), true).text?.layers[0];
+  assert.equal(near?.pass, true, `${JSON.stringify(near)}: twice the ink is outside the 10 percent an AE candidate gets, and inside this band`);
+  assert.equal(preview(faint(0.5), faint(0.5), true).text?.layers[0]?.pass, true);
+});

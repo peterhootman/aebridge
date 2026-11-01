@@ -12,7 +12,7 @@
 //   KEY_OUTSIDE_COMP      keys before frame 0 or after the comp's last frame (warn; a key exactly at durationFrames is allowed, P2-21)
 //   IR_TRACK_UNMAPPED     a keyed track at a pointer that names no After Effects property, so the build has nowhere to write it
 //   IR_TRACK_NOT_KEYABLE  a keyed track on a property matchnames.json says cannot take keys
-//   IR_VALUE_RANGE        a key value outside the property's AE range (the build refuses the same value; lint says so at motion time)
+//   IR_VALUE_RANGE        a key value outside the property's AE range (the build refuses the same value; lint says so at motion time), or a time remap outside its nested comp (L-37)
 //   OPACITY_INERT         keyed opacity on a layer that renders nothing, a guide handle left unpromoted or a null (warn)
 //   SPATIAL_SPEED_NEGATIVE a negative speed on a spatial property: AE clamps it to 0 (warn, measured p04)
 //   IR_HANDLE_RANGE       a cubic handle whose x is outside [0, 1]
@@ -45,6 +45,7 @@ import type {
   Keyframe,
   Layer,
   Mask,
+  PrecompLayer,
   PropertyGroup,
   RawProperty,
   ReportItem,
@@ -546,12 +547,42 @@ class Linter {
 
   /** Past its comp's end a precomp draws nothing, with no error anywhere in AE. A time remap chooses its own frames, and a reversed layer plays from the comp's end. */
   checkPrecompEnd(comp: Comp, layer: Layer, lp: string, compById: Map<string, Comp>): void {
-    if (layer.kind !== 'precomp' || layer.timeRemap !== undefined || (layer.stretch ?? 100) <= 0) return;
+    if (layer.kind !== 'precomp') return;
     const nested = compById.get(layer.comp);
     if (nested === undefined) return;
+    if (layer.timeRemap !== undefined) {
+      this.checkRemapEnd(comp, layer, nested, lp);
+      return;
+    }
+    if ((layer.stretch ?? 100) <= 0) return;
     const end = layer.startTime + nested.durationFrames * (comp.fps / nested.fps) * ((layer.stretch ?? 100) / 100);
     if (layer.outPoint <= end + 1e-6) return;
     this.report('warn', 'PRECOMP_RUNS_OUT', lp, `layer "${layer.name}" runs to frame ${layer.outPoint} of comp ${comp.name}, and comp ${nested.name} ends at frame ${end} of it: everything inside goes blank there; lengthen ${nested.name}, or end the layer`);
+  }
+
+  /**
+   * A time remap chooses its own frames. After Effects holds it to 0 through the nested comp's length, both ends included, and a value
+   * outside that fails the layer in the run (L-37). The end itself is accepted and draws nothing, the same blank as a layer running
+   * past its comp, so the last frame with a picture is one before the end (L-35).
+   */
+  checkRemapEnd(comp: Comp, layer: PrecompLayer, nested: Comp, lp: string): void {
+    const remap = layer.timeRemap as Animated<number>;
+    const end = nested.durationFrames;
+    const keys = 'keys' in remap ? remap.keys : [{ t: layer.inPoint, v: remap.k }];
+    const off = keys.findIndex((k) => k.v < -1e-9 || k.v > end + 1e-9);
+    if (off !== -1) {
+      const at = 'keys' in remap ? `${lp}/timeRemap/keys/${off}` : `${lp}/timeRemap`;
+      this.report('error', 'IR_VALUE_RANGE', at, `layer "${layer.name}": its time remap holds frame ${(keys[off] as { v: number }).v} of comp ${nested.name}, outside the 0 to ${end} After Effects accepts, so the layer would fail in the run; lower the key, or lengthen ${nested.name}`, { range: [0, end] });
+      return;
+    }
+    const j = keys.findIndex((k) => k.v >= end - 1e-6);
+    if (j < 0) return;
+    const b = keys[j] as { t: number; v: number };
+    const a = keys[j - 1] as ({ t: number; v: number; hold?: boolean } | undefined);
+    // before the first key the remap holds it; on a ramp the frame is where a straight line crosses, and an ease moves that a little
+    const from = a === undefined ? layer.inPoint : a.hold === true || b.v === a.v ? b.t : Math.ceil(a.t + ((end - a.v) / (b.v - a.v)) * (b.t - a.t) - 1e-6);
+    if (from >= layer.outPoint) return;
+    this.report('warn', 'PRECOMP_RUNS_OUT', lp, `layer "${layer.name}": its time remap asks for frame ${b.v} of comp ${nested.name}, which ends at frame ${end}, so everything inside goes blank from about frame ${from} of comp ${comp.name}: the last frame with a picture is ${end - 1}; lower the key, or lengthen ${nested.name}`, { frame: from, remap: b.v, end });
   }
 
   // ----------------------------------------------------------------------------------------------- AABB cross-check

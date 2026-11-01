@@ -8,14 +8,16 @@
 // Position, so the fixture is what `aeb motion run` writes, and `aeb validate` passes on it.
 // Cell routes: H BEZIER with handles, L LINEAR, O HOLD, A a literal ae block with no handles, S the track separates, B baked to
 // dense LINEAR keys (the contract's `n` cells have no layer). Every Penner row runs on the two 1D rows; the other rows run the
-// contract's 8-row spread, all three Back rows, and one Elastic and one Bounce, which is what keeps the export under 2 MB.
+// contract's 8-row spread, all three Back rows, and one Elastic and one Bounce. A short row runs one of each family instead: it
+// proves one more property takes every route, and the curves are the long rows' to prove, which is what keeps the matrix under 800
+// layers. Every key kind the API can write has a row; the contract's section 4 lists what has none, and why.
 // Transform rows sit on null layers because a null exports the smallest tree: the live folder channel carries 200 characters a
 // folder (P2-26).
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { lint, validate } from '../../src/ir/index.ts';
-import type { AeEase, AeKeyData, AeirProject, Animated, Authored, BakeInfo, BezierPath, Handle, Keyframe, Layer, LayerBase, PennerName, RGB, ShapeGroup, ShapeItem, TextDocument, TextLayer, Vec2 } from '../../src/ir/types.ts';
+import type { AeEase, AeKeyData, AeirProject, Animated, Authored, BakeInfo, BezierPath, Effect, GradientStops, Handle, Keyframe, Layer, LayerBase, PennerName, RGB, ShapeGroup, ShapeItem, StrokeItem, TextDocument, TextLayer, Vec2 } from '../../src/ir/types.ts';
 import { compileKeys } from '../../src/motion/compile.ts';
 import { PENNER_BAKED, PENNER_CUBIC, PENNER_OVERSHOOT } from '../../src/motion/penner.ts';
 import { derivedId } from '../../src/plan/util.ts';
@@ -38,6 +40,9 @@ type Cubic = readonly [number, number, number, number];
 
 const SPREAD: PennerName[] = ['inSine', 'outQuint', 'inOutCubic', 'inExpo', 'outExpo', 'inCirc', 'outCirc', 'inOutQuart'];
 const BAKED_SPREAD: PennerName[] = ['outElastic', 'outBounce'];
+const SHORT_CUBIC: PennerName[] = ['inOutCubic'];
+const SHORT_BAKED: PennerName[] = ['outBounce'];
+const SHORT_BACK: PennerName[] = ['outBack'];
 const CUSTOM: Cubic = [0.42, 0.13, 0.58, 0.87];
 const AE_LITERAL = { speedIn: 7.25, influenceIn: 33.33, speedOut: 12.5, influenceOut: 75 };
 const EASY_EASE = { speedIn: 0, influenceIn: 33.33, speedOut: 0, influenceOut: 33.33 };
@@ -109,6 +114,7 @@ interface Row {
   back: 'H' | 'S' | 'B';
   penner: readonly PennerName[]; // the Penner cubic rows this row runs
   baked: readonly PennerName[];
+  backs?: readonly PennerName[]; // the Back rows this row runs, all three unless it says
   dotSpring: boolean; // false: the contract's n on SHAPE
   place: (id: string, name: string, track: Animated<never>) => Layer;
 }
@@ -140,7 +146,35 @@ const rectItem = (id: string, size: Animated<Vec2>): ShapeItem => ({ kind: 'rect
 const fillItem = (id: string, color: Animated<RGB>): ShapeItem => ({ kind: 'fill', id: derivedId('matrix-item', id, 'fill'), name: 'Fill 1', enabled: true, color, opacity: { k: 100 }, fillRule: 1 });
 const pathItem = (id: string, p: Animated<BezierPath>): ShapeItem => ({ kind: 'path', id: derivedId('matrix-item', id, 'path'), name: 'Path 1', enabled: true, path: p, direction: 1 });
 
+const strokeItem = (id: string, over: Partial<StrokeItem>): ShapeItem => ({ kind: 'stroke', id: derivedId('matrix-item', id, 'stroke'), name: 'Stroke 1', enabled: true, color: { k: [1, 1, 1] }, opacity: { k: 100 }, width: { k: 4 }, cap: 1, join: 1, miterLimit: 4, ...over });
+
+const STOPS: GradientStops = { color: [{ pos: 0, mid: 0.5, rgb: [1, 0, 0] }, { pos: 1, mid: 0.5, rgb: [0, 0, 1] }], alpha: [{ pos: 0, mid: 0.5, a: 1 }, { pos: 1, mid: 0.5, a: 1 }] };
+
+type GradientField = 'start' | 'end' | 'opacity';
+
+const gradientFill = (id: string, field: GradientField, track: Animated<never>): ShapeItem => ({
+  kind: 'gradientFill', id: derivedId('matrix-item', id, 'gfill'), name: 'Gradient Fill 1', enabled: true, type: 'linear', start: { k: [0, 0] }, end: { k: [100, 0] }, stops: STOPS, opacity: { k: 100 }, fillRule: 1, [field]: track,
+});
+
+const gradientStroke = (id: string, field: GradientField, track: Animated<never>): ShapeItem => ({
+  kind: 'gradientStroke', id: derivedId('matrix-item', id, 'gstroke'), name: 'Gradient Stroke 1', enabled: true, type: 'linear', start: { k: [0, 0] }, end: { k: [100, 0] }, stops: STOPS, opacity: { k: 100 }, width: { k: 4 }, cap: 1, join: 1, miterLimit: 4, [field]: track,
+});
+
 const shapeLayer = (id: string, name: string, contents: ShapeItem[]): Layer => ({ ...base(id, name), kind: 'shape', contents });
+
+/** One path to paint: a gradient, a stroke, a trim or a Round Corners has nothing to do with no path before it. */
+const paintLayer = (id: string, name: string, paint: ShapeItem[]): Layer => shapeLayer(id, name, [groupItem(id, [rectItem(id, { k: [40, 30] }), ...paint])]);
+
+function effectLayer(id: string, name: string, effect: Effect): Layer {
+  const l = shapeLayer(id, name, []);
+  l.effects = [effect];
+  return l;
+}
+
+const dropShadow = (track: Partial<Extract<Effect, { kind: 'dropShadow' }>>): Effect => ({ kind: 'dropShadow', color: { k: [0, 0, 0] }, opacity: { k: 0.5 }, direction: { k: 135 }, distance: { k: 5 }, softness: { k: 5 }, ...track });
+const motionTile = (track: Partial<Extract<Effect, { kind: 'motionTile' }>>): Effect => ({ kind: 'motionTile', outputWidth: { k: 100 }, outputHeight: { k: 100 }, tileCenter: { k: [200, 200] }, tileWidth: { k: 100 }, tileHeight: { k: 100 }, ...track });
+const tint = (track: Partial<Extract<Effect, { kind: 'tint' }>>): Effect => ({ kind: 'tint', black: { k: [0, 0, 0] }, white: { k: [1, 1, 1] }, amount: { k: 100 }, ...track });
+const rawEffect = (matchName: string, param: string, track: Animated<never>): Effect => ({ kind: 'raw', matchName, params: [{ matchName: param, value: track }] });
 
 const NESTED_ID = derivedId('matrix', 'comp', 'nested');
 
@@ -156,7 +190,7 @@ function textLayer(id: string, name: string, doc: Animated<TextDocument>, animat
   };
 }
 
-function animator(prop: 'tracking' | 'position' | 'scale' | 'fillColor', track: Animated<never>): TextLayer['animators'] {
+function animator(prop: 'tracking' | 'position' | 'scale' | 'fillColor' | 'opacity' | 'rotation', track: Animated<never>): TextLayer['animators'] {
   return [{ name: 'aeb', selectors: [{ start: { k: 0 }, end: { k: 100 }, offset: { k: 0 }, units: 1, basedOn: 1, shape: 1, mode: 1 }], props: { [prop]: track } }];
 }
 
@@ -166,10 +200,19 @@ function revealAnimator(field: 'start' | 'end' | 'offset', track: Animated<never
   return [{ name: 'aeb', selectors: [{ ...selector, [field]: track }], props: { opacity: { k: 0 } } }];
 }
 
+const trimItem = (id: string, track: Partial<Extract<ShapeItem, { kind: 'trim' }>>): ShapeItem => ({ kind: 'trim', id: derivedId('matrix-item', id, 'trim'), name: 'Trim Paths 1', enabled: true, start: { k: 0 }, end: { k: 100 }, offset: { k: 0 }, multiple: 1, ...track });
+
 const PATH_A: BezierPath = { closed: true, v: [[0, 0], [40, 0], [40, 30], [0, 30]], i: [[0, 0], [0, 0], [0, 0], [0, 0]], o: [[0, 0], [0, 0], [0, 0], [0, 0]] };
 const PATH_B: BezierPath = { closed: true, v: [[10, 5], [60, 0], [50, 40], [0, 45]], i: [[0, 0], [-5, 0], [0, 5], [5, 0]], o: [[5, 0], [0, 5], [-5, 0], [0, -5]] };
 
 const ONE_D = Object.keys(PENNER_CUBIC).filter((n) => !(PENNER_OVERSHOOT as readonly string[]).includes(n)) as PennerName[];
+
+const SPATIAL_2D = { back: 'B', handle: scalarHandle, tanDims: 2 } as const;
+
+/** A row of one of each family. `over` is the spatial or colour shape; the default is a plain number, per-dimension handles of arity 1. */
+function short(name: string, from: V, to: V, place: Row['place'], over: Partial<Pick<Row, 'back' | 'handle' | 'tanDims'>> = {}): Row {
+  return { name, from, to, handle: dimHandle(1), aeDims: 1, back: 'H', penner: SHORT_CUBIC, baked: SHORT_BAKED, backs: SHORT_BACK, dotSpring: true, place, ...over };
+}
 
 // In-range on purpose: the fake refuses a value outside the property's range (value-range, likely), so what a baked Elastic or
 // spring overshoots to stays inside it. An opacity of 30 to 70 reaches 15 and 85.
@@ -266,6 +309,53 @@ const ROWS: Row[] = [
     name: 'Selector Offset', from: -40, to: 40, handle: dimHandle(1), aeDims: 1, back: 'H', penner: SPREAD, baked: BAKED_SPREAD, dotSpring: true,
     place: (id, name, t) => textLayer(id, name, { k: textDoc('Aa') }, revealAnimator('offset', t)),
   },
+  // stroke(n), fill(n).opacity, the keyed dashes (p16 k), gradient(n) (p16 m), rect(n).roundness, trim, shape opacity: one more property on a family above
+  short('Stroke Width', 2, 10, (id, name, t) => paintLayer(id, name, [strokeItem(id, { width: t })])),
+  short('COLOR Stroke', [0.3, 0.35, 0.4], [0.7, 0.5, 0.6], (id, name, t) => paintLayer(id, name, [strokeItem(id, { color: t })]), { back: 'B' }),
+  short('Dash Offset', 0, 30, (id, name, t) => paintLayer(id, name, [strokeItem(id, { dashes: [{ dash: { k: 8 }, gap: { k: 4 } }], dashOffset: t })])),
+  short('Dash 1', 8, 20, (id, name, t) => paintLayer(id, name, [strokeItem(id, { dashes: [{ dash: t, gap: { k: 4 } }], dashOffset: { k: 0 } })])),
+  short('Gap 1', 4, 16, (id, name, t) => paintLayer(id, name, [strokeItem(id, { dashes: [{ dash: { k: 8 }, gap: t }], dashOffset: { k: 0 } })])),
+  short('Fill Opacity', 30, 70, (id, name, t) => paintLayer(id, name, [{ ...(fillItem(id, { k: [1, 0, 0] }) as Extract<ShapeItem, { kind: 'fill' }>), opacity: t }])),
+  short('Gradient Start', [0, 0], [30, 40], (id, name, t) => paintLayer(id, name, [gradientFill(id, 'start', t)]), SPATIAL_2D),
+  short('Gradient End', [100, 0], [60, 40], (id, name, t) => paintLayer(id, name, [gradientFill(id, 'end', t)]), SPATIAL_2D),
+  short('Gradient Opacity', 30, 70, (id, name, t) => paintLayer(id, name, [gradientFill(id, 'opacity', t)])),
+  short('Gradient Stroke Start', [0, 0], [30, 40], (id, name, t) => paintLayer(id, name, [gradientStroke(id, 'start', t)]), SPATIAL_2D),
+  short('Gradient Stroke End', [100, 0], [60, 40], (id, name, t) => paintLayer(id, name, [gradientStroke(id, 'end', t)]), SPATIAL_2D),
+  short('Gradient Stroke Opacity', 30, 70, (id, name, t) => paintLayer(id, name, [gradientStroke(id, 'opacity', t)])),
+  short('Rect Roundness', 2, 14, (id, name, t) => shapeLayer(id, name, [groupItem(id, [{ ...(rectItem(id, { k: [40, 30] }) as Extract<ShapeItem, { kind: 'rect' }>), roundness: t }, fillItem(id, { k: [1, 0, 0] })])])),
+  short('Trim Start', 10, 40, (id, name, t) => paintLayer(id, name, [trimItem(id, { start: t }), strokeItem(id, {})])),
+  short('Trim End', 90, 60, (id, name, t) => paintLayer(id, name, [trimItem(id, { end: t }), strokeItem(id, {})])),
+  short('Trim Offset', -40, 40, (id, name, t) => paintLayer(id, name, [trimItem(id, { offset: t }), strokeItem(id, {})])),
+  short('Group Opacity', 30, 70, (id, name, t) => {
+    // where a shape layer's opacity lands (P2-28): the handle writes the layer, the plan moves it to the root group
+    const group = groupItem(id, [rectItem(id, { k: [40, 30] }), fillItem(id, { k: [1, 0, 0] })]);
+    group.transform.opacity = t;
+    return shapeLayer(id, name, [group]);
+  }),
+  // the animator's other two handles
+  short('Animator Opacity', 30, 70, (id, name, t) => textLayer(id, name, { k: textDoc('Aa') }, animator('opacity', t))),
+  short('Animator Rotation', -20, 40, (id, name, t) => textLayer(id, name, { k: textDoc('Aa') }, animator('rotation', t))),
+  // every field EFFECT_FIELDS lets a script key, past the shadow's opacity above, which holds the one scale that is not 1 (P2-30)
+  short('Shadow Color', [0.3, 0.35, 0.4], [0.7, 0.5, 0.6], (id, name, t) => effectLayer(id, name, dropShadow({ color: t })), { back: 'B' }),
+  short('Shadow Direction', 45, 135, (id, name, t) => effectLayer(id, name, dropShadow({ direction: t }))),
+  short('Shadow Distance', 5, 20, (id, name, t) => effectLayer(id, name, dropShadow({ distance: t }))),
+  short('Shadow Softness', 5, 20, (id, name, t) => effectLayer(id, name, dropShadow({ softness: t }))),
+  short('Blur Blurriness', 5, 20, (id, name, t) => effectLayer(id, name, { kind: 'gaussianBlur', blurriness: t, dimensions: 1, repeatEdge: false })),
+  short('Effect Fill Color', [0.3, 0.35, 0.4], [0.7, 0.5, 0.6], (id, name, t) => effectLayer(id, name, { kind: 'fill', color: t, opacity: { k: 1 } }), { back: 'B' }),
+  short('Effect Fill Opacity', 0.3, 0.7, (id, name, t) => effectLayer(id, name, { kind: 'fill', color: { k: [1, 0, 0] }, opacity: t })),
+  short('Tint Black', [0.1, 0.15, 0.2], [0.4, 0.3, 0.2], (id, name, t) => effectLayer(id, name, tint({ black: t })), { back: 'B' }),
+  short('Tint White', [0.6, 0.7, 0.8], [0.9, 0.8, 0.8], (id, name, t) => effectLayer(id, name, tint({ white: t })), { back: 'B' }),
+  short('Tint Amount', 30, 70, (id, name, t) => effectLayer(id, name, tint({ amount: t }))),
+  short('Tile Center', [100, 100], [150, 160], (id, name, t) => effectLayer(id, name, motionTile({ tileCenter: t })), SPATIAL_2D),
+  short('Tile Width', 30, 70, (id, name, t) => effectLayer(id, name, motionTile({ tileWidth: t }))),
+  short('Tile Height', 30, 70, (id, name, t) => effectLayer(id, name, motionTile({ tileHeight: t }))),
+  short('Tile Output Width', 110, 150, (id, name, t) => effectLayer(id, name, motionTile({ outputWidth: t }))),
+  short('Tile Output Height', 110, 150, (id, name, t) => effectLayer(id, name, motionTile({ outputHeight: t }))),
+  // a raw effect's params are compared by their own matchNames (L-19), so their type comes from the row, not the pointer
+  short('Raw Scalar', 5, 20, (id, name, t) => effectLayer(id, name, rawEffect('ADBE Gaussian Blur 2', 'ADBE Gaussian Blur 2-0001', t))),
+  short('Raw Point', [100, 100], [150, 160], (id, name, t) => effectLayer(id, name, rawEffect('ADBE Tile', 'ADBE Tile-0001', t)), SPATIAL_2D),
+  // RGBA, the form a raw effect's colour reads back in; the build's expected export keeps a triple as a triple (requests, "From polish")
+  short('Raw Color', [0.3, 0.35, 0.4, 1], [0.7, 0.5, 0.6, 1], (id, name, t) => effectLayer(id, name, rawEffect('ADBE Fill', 'ADBE Fill-0002', t)), { back: 'B' }),
 ];
 
 // ---- tracks
@@ -364,7 +454,7 @@ function rowCells(row: Row): CellSpec[] {
     return { keys: twoKeys(row, { easeOut: h.out }, { easeIn: h.in }), authored: { kind: 'penner', name } };
   };
   for (const name of row.penner) out.push(cell(row, `cubic ${name}`, 'H', () => cubicTrack(name, PENNER_CUBIC[name] as Cubic)));
-  for (const name of PENNER_OVERSHOOT) {
+  for (const name of row.backs ?? PENNER_OVERSHOOT) {
     const c = PENNER_CUBIC[name] as Cubic;
     if (row.back === 'B') out.push(cell(row, `back ${name}`, 'B', () => bakedTrack(row, BACKS[name] as (u: number) => number, 'overshoot', { kind: 'penner', name })));
     else out.push(cell(row, `back ${name}`, row.back, () => cubicTrack(name, c)));
@@ -503,6 +593,9 @@ const CELL_SPECS: CellSpec[] = [
 ];
 
 export const MATRIX_CELLS: { row: string; column: string; route: Route }[] = CELL_SPECS.map(({ row, column, route }) => ({ row, column, route }));
+
+/** The rows that run one of each family. */
+export const MATRIX_SHORT_ROWS: readonly string[] = ROWS.filter((r) => r.backs !== undefined).map((r) => r.name);
 
 export function buildEaseMatrix(): AeirProject {
   const calibration = readFileSync(path.join(REPO, 'calibration.json'));

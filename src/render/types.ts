@@ -164,6 +164,11 @@ export interface CompareOptions {
    */
   textIdentity?: boolean;
   /**
+   * With `textIdentity` false and an After Effects reference: hold the ink total to the wide band of TEXT_STRENGTH (L-33). A preview
+   * draws its own ink, not its own fades, and nothing else reads how strong a text is.
+   */
+  textStrength?: boolean;
+  /**
    * Images already composited over a solid colour by their writer, such as AE's saveFrameToPng (every transparent
    * pixel carries the comp background, and a partly transparent pixel is S = C x a + bg x (1 - a)). They are unmatted
    * (C = (S - bg x (1 - a)) / a) before the compare composites them over `background`.

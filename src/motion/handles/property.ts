@@ -63,7 +63,7 @@ export function keyContext<T>(state: MotionState, t: Target<T>, track: Animated<
   const info = t.info ?? trackInfoOf(t.pointer, t.layer) ?? trackKind(t.pointer, sampleOf(track));
   const ctx: KeyContext = { fps: t.comp.fps, compEnd: t.comp.durationFrames, layerId: t.layer.id, pointer: t.pointer, info, separable: t.separable === true, report: state.report };
   if (t.flip !== undefined) ctx.flip = t.flip();
-  const range = t.info === undefined ? trackRange(t.pointer, t.layer) : null;
+  const range = t.info === undefined ? trackRange(t.pointer, t.layer, state.doc.comps) : null;
   if (range !== null) ctx.range = range;
   return ctx;
 }

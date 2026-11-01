@@ -277,4 +277,10 @@ test('test/motion/text-reveal.js through the CLI: the preview reveals left to ri
   assert.deepEqual(await verdict((e) => {
     leafOf(e, 'Card price', 'ADBE Text Opacity').value = 100;
   }), [['/animators/0/props/opacity', 'static']]);
+  // the selector's fields no key carries: Units, Mode and Shape each say what a range means, and each fails alone
+  for (const [mn, field] of [['ADBE Text Range Units', 'units'], ['ADBE Text Selector Mode', 'mode'], ['ADBE Text Range Shape', 'shape']] as const) {
+    assert.deepEqual(await verdict((e) => {
+      leafOf(e, 'Card price', mn).value = 3;
+    }), [[`/animators/0/selectors/0/${field}`, 'static']], mn);
+  }
 });

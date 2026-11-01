@@ -53,6 +53,12 @@ every warning the tools emit.
    Pass `--frames 0,15,30` to save the frames `aeb verify --against ae` will judge. After the animator's AE run,
    `aeb ae run <bundle>/aeb-export.jsx` then `aeb motion verify <bundle>`: its exit status is the Phase 2 gate, and it
    fails when nothing was compared.
+   `aeb evidence ingest` leaves what the run recorded in `EVIDENCE/run.decoded.json`. `parentTo` rebases where the chains come to
+   rest, so an exit needs no `{ at: 0 }`. A per-character reveal is `text.opacity.set(0)` with `text.range.start` keyed 0 to 100.
+   A chain that holds no design, waits and moves once needs `parentTo(h, { at })`. A time remap value stays within 0 and the nested
+   comp's length (`IR_VALUE_RANGE`), because After Effects fails the layer on anything else, and the last frame with a picture is the
+   end less one. `aeb ae run` exits 1 with `RUN_NO_EVIDENCE` when a bundle or the exporter left no evidence, and
+   `EVIDENCE/stopped-<ms>-<why>.txt` says why in its name.
 3. **Round trip (Phase 3, not built yet).** Only the first step exists. The animator runs `aeb-export.jsx` from the
    newest handoff folder, and `aeb ae ingest` decodes the saved `.aep` to JSON beside it, then stops at exit 1 with
    `MODULE_UNAVAILABLE`, because typing an export into an IR is `readExport`. `aeb merge` answers `NOT_IMPLEMENTED` and
@@ -74,8 +80,8 @@ are test fixtures.
 
 Run every probe marked DONE in `docs/ARCHITECTURE.md` section 16 on that machine (`aeb probe run p01 p02 p03 p04 p05
 p06 p07 p08 p10 p11 p12`, then `p13_blur_shadow p14_bgblur_alpha p15_bgblur_kernel` for the blur and shadow calibration P10,
-whose fitting and `calibration.json` steps section 16 lists), then `p16 p17 p19 p20 p30` for what the keyframe code and the
-exporter rely on (with AE free and the open project saved: they close it unsaved). The other probes from p18 to p31 are
+whose fitting and `calibration.json` steps section 16 lists), then `p16 p17 p19 p20 p30 p33 p37` for what the keyframe code and the
+exporter rely on (with AE free and the open project saved: they close it unsaved). The other probes from p18 to p36 are
 diagnoses of one finding or one cost, and section 16 says which symptom each answers; none of them is needed for a new
 version. Then build the ease matrix and run the six steps of `docs/dev-notes/phase2-contracts.md` section 4 on it: `aeb
 motion verify` is what proves the keys. Commit the results under `probes/results/<version>-<os>/` (26.5 on macOS is already

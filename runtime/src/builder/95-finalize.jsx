@@ -13,6 +13,7 @@
 // (EVIDENCE_FRAMES_MANUAL). The frame list is AEB_MANIFEST.options.frames when the build gives one, else the
 // first and the last frame of the main comp.
 // With the write preference on, EVIDENCE/run.json is also written as a file (UTF-8, Unix line feeds).
+// An unattended run that saved none of this has no palette either, so AEB.leaveStopReason leaves the reason in a file's name.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.frameList = function (ctx, cIR) {
@@ -194,13 +195,13 @@ AEB.channelDir = function (ctx) {
 // A run that stopped before it touched the project (a fatal in the manifest check, chunk loading or the project
 // setup) still reports through the folder channel: when the open project is empty, or saved and clean, it is
 // closed, a scratch project carries the channel into run-<nn>.aep, and the original project is reopened. An open
-// project with unsaved changes is never closed; the status line the script returns is then the only report.
+// project with unsaved changes is never closed: the palette says so, and an unattended run has AEB.leaveStopReason.
 AEB.saveScratchChannel = function (ctx, json, dir) {
   var proj = app.project, orig = AEB.projectFileOf(proj), dirty, res = null;
   if (proj && proj.numItems > 0) {
     dirty = AEB.projectDirty(proj);
     if (dirty !== false || !orig) {
-      ctx.evidenceNotes.push('the run stopped before building and the open project has unsaved changes, so no run-NN.aep was written; the status line and this palette are the report');
+      ctx.evidenceNotes.push('the run stopped before building and the open project has unsaved changes, so no run-NN.aep was written; this palette is the report');
       return null;
     }
   }
@@ -231,6 +232,17 @@ AEB.saveScratchChannel = function (ctx, json, dir) {
     ctx.evidenceNotes.push('could not reopen ' + (orig ? orig.fsName : 'the project') + ': ' + AEB.errText(e2));
   }
   return res;
+};
+
+// An unattended run with no evidence and no palette (the launcher answers RUN_NO_EVIDENCE either way, this says why). A build
+// asked for no evidence (--no-evidence-aep) is not a stopped one.
+AEB.leaveStopReason = function (ctx) {
+  var notes = ctx.evidenceNotes, why;
+  if (!ctx.unattended || ctx.evidenceSaved || (ctx.run.channel === 'none' && !ctx.fatal) || !AEB.evidence || typeof AEB.evidence.leaveReason !== 'function') {
+    return;
+  }
+  why = ctx.fatal ? ctx.fatal.error : (notes.length ? notes[notes.length - 1] : 'the run saved no evidence');
+  AEB.evidence.leaveReason(ctx.evidenceDir && ctx.evidenceDir.exists ? ctx.evidenceDir : ctx.bundle, why);
 };
 
 AEB.finalize = function (ctx) {
@@ -295,6 +307,7 @@ AEB.finalize = function (ctx) {
     ctx.step = 'scratch evidence';
     res = AEB.saveScratchChannel(ctx, json, dir);
     if (res) {
+      ctx.evidenceSaved = ctx.evidenceSaved || res.files.length > 0;
       for (i = 0; i < res.files.length; i++) {
         ctx.evidenceNotes.push('evidence saved from a scratch project: ' + res.files[i]);
       }
@@ -308,6 +321,7 @@ AEB.finalize = function (ctx) {
   if (json !== null && plan.file && ctx.evidenceDir && hasLib) {
     f = new File(ctx.evidenceDir.absoluteURI + '/run.json');
     if (AEB.evidence.writeText(f, json)) {
+      ctx.evidenceSaved = true;
       ctx.evidenceNotes.push('run.json written to ' + f.fsName);
     } else if (!plan.folders) {
       plan.folders = true;
@@ -330,6 +344,7 @@ AEB.finalize = function (ctx) {
         AEB.restoreBpc(ctx);
       }
     });
+    ctx.evidenceSaved = ctx.evidenceSaved || res.files.length > 0;
     for (i = 0; i < res.files.length; i++) {
       ctx.evidenceNotes.push('evidence saved: ' + res.files[i]);
     }

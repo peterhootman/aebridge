@@ -666,7 +666,7 @@ function flatten<T>(p: Plan<T>, run: BakeRun, ctx: KeyContext): void {
 }
 
 /** Keys inside [lo, hi] go, `fresh` takes their place, and the segments that were cut keep their handles on both new pieces. */
-function replaceRange<T>(p: Plan<T>, lo: number, hi: number, fresh: Keyframe<T>[], ctx: KeyContext): void {
+function replaceRange<T>(p: Plan<T>, lo: number, hi: number, fresh: Keyframe<T>[], ctx: KeyContext, retune = false): void {
   const head = fresh[0] as Keyframe<T>, tail = fresh[fresh.length - 1] as Keyframe<T>;
   if (p.opaque && p.opaque.from <= hi && p.opaque.to >= lo) {
     note('info', 'UNBAKE_NO_PROVENANCE', ctx, `a key write crossed the ${p.opaque.kind} bake at frames ${p.opaque.from} to ${p.opaque.to}: its record is gone`, { from: p.opaque.from, to: p.opaque.to });
@@ -687,7 +687,9 @@ function replaceRange<T>(p: Plan<T>, lo: number, hi: number, fresh: Keyframe<T>[
     if (run.to === lo && run.from < lo && same(anchorAt(p, lo)?.v, head.v)) continue;
     if (run.from === hi && run.to > hi && same(anchorAt(p, hi)?.v, tail.v)) continue;
     p.pending.splice(p.pending.indexOf(run), 1);
-    note('warn', 'UNBAKE_NO_PROVENANCE', ctx, `a key write crossed the unbaked ${run.kind} on frames ${run.from} to ${run.to}: nothing can bake it back, and its keys are what this write left`, { from: run.from, to: run.to });
+    // a spring over the run it was tuned from is the re-tune of 5.2 step 4: the run is replaced, and nothing is lost
+    if (retune && run.kind === 'spring' && run.from === lo) note('info', 'UNBAKE_NO_PROVENANCE', ctx, `the spring at frame ${lo} replaced the unbaked spring on frames ${run.from} to ${run.to}`, { from: run.from, to: run.to, replaced: true });
+    else note('warn', 'UNBAKE_NO_PROVENANCE', ctx, `a key write crossed the unbaked ${run.kind} on frames ${run.from} to ${run.to}: nothing can bake it back, and its keys are what this write left`, { from: run.from, to: run.to });
     if (p.pending.length === 0 && p.runs.length === 0) delete p.authored;
   }
   const keys = p.keys;
@@ -894,7 +896,7 @@ export function springTrack<T>(track: Animated<T>, call: ResolvedSpring<T>, ctx:
   const run: BakeRun = { kind: 'spring', from: at, to: stop, settled, authored };
   const out = edit(track, ctx, (p) => {
     const fresh: Keyframe<T>[] = stop === at ? [{ t: at, v: to, hold: true }] : [{ t: at, v: from }, { t: stop, v: to }];
-    replaceRange(p, at, Math.max(stop, at + (dur ?? 0)), fresh, ctx);
+    replaceRange(p, at, Math.max(stop, at + (dur ?? 0)), fresh, ctx, true);
     addRun(p, run, ctx);
   });
   reportSpring(run, unverified, ctx);
@@ -947,6 +949,41 @@ export function unbakeTrack<T>(track: KeyedTrack<T>, ctx: KeyContext): KeyedTrac
   return reformed({ ...p, runs: [], pending: runs, unbaked: { ...p.unbaked, source: { keys: [], runs: [] } } }, track, ctx);
 }
 
+/**
+ * A spring that settled, with parameters that now run past its last key, runs on to its own settle frame (L-31): sampled inside the
+ * old window a softer spring stops mid swing and snaps, with the record still saying it settled. The end key moves, up to the frame
+ * before the next key; one that is the next run's first key stays. A stiffer spring only gains a flat tail, and a run a `dur` or the
+ * comp's end cut stays cut, so neither moves anything.
+ */
+function runToSettle<T>(p: Plan<T>, runs: BakeRun[], ctx: KeyContext): void {
+  for (const run of runs) {
+    const au = run.authored;
+    if (run.kind !== 'spring' || run.settled !== 'threshold' || au?.kind !== 'spring') continue;
+    const j = p.keys.findIndex((k) => k.t === run.to);
+    const end = p.keys[j], next = p.keys[j + 1];
+    if (end === undefined) continue;
+    const shared = p.runs.some((r) => r.from === run.to);
+    const room = (shared ? run.to : next !== undefined ? next.t - 1 : Math.max(ctx.compEnd, run.to)) - au.at;
+    const settle = springSettle(springParams({ ...au, from: au.from as T, to: au.to as T }), ctx.fps, room);
+    if (settle.settled === 'threshold' && au.at + settle.frame <= run.to) continue;
+    const stop = settle.settled === 'threshold' ? au.at + settle.frame : au.at + room;
+    if (stop > run.to) {
+      release(p, p.keys, j, 'out', ctx);
+      if (next) release(p, p.keys, j + 1, 'in', ctx);
+      end.t = stop;
+      run.to = stop;
+      au.settleFrame = stop;
+    }
+    if (settle.settled !== 'threshold') {
+      run.settled = next !== undefined ? 'clipped' : 'compEnd';
+      if (next !== undefined) au.clipped = true;
+      note('warn', 'SPRING_CLIPPED', ctx, `this spring's parameters run past frame ${stop}, where ${next === undefined ? 'the comp ends' : `the key at frame ${next.t} stops it`}: the last key snaps to the target there. Move that key, or stiffen the spring`, { from: run.from, to: run.to, settled: run.settled });
+    } else {
+      reportSpring(run, undefined, ctx);
+    }
+  }
+}
+
 /** bake of one track: what unbake took off, or what `authored` says when nothing was taken off. null: nothing to bake. */
 export function rebakeTrack<T>(track: KeyedTrack<T>, ctx: KeyContext): KeyedTrack<T> | null {
   const was = track.unbaked;
@@ -964,9 +1001,11 @@ export function rebakeTrack<T>(track: KeyedTrack<T>, ctx: KeyContext): KeyedTrac
       p.every = was.everyFrame;
       p.smooth = was.smooth;
     }
-    p.runs = [...p.runs, ...p.pending].sort((x, y) => x.from - y.from);
+    const left = p.pending;
+    p.runs = [...p.runs, ...left].sort((x, y) => x.from - y.from);
     p.pending = [];
     delete p.unbaked;
+    runToSettle(p, left, ctx);
   } else if (au?.kind === 'spring') {
     p.runs = [{ kind: 'spring', from: au.at, to: au.settleFrame, settled: au.clipped ? 'clipped' : 'threshold', authored: au }];
   } else if (hasSampler(au) && au.kind === 'penner') {

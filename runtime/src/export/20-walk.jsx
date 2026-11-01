@@ -287,7 +287,7 @@ AEB.X.walkComps = function (ctx, roots) {
     }
     ctx.currentTokens = tokens;
     for (i = 1; i <= comp.numLayers; i++) {
-      t0 = AEB.X.now();
+      t0 = AEB.X.clock();
       layer = comp.layer(i);
       ctx.step = 'layer ' + comp.name + ' / ' + layer.name;
       AEB.X.progress(ctx, 'Reading layer ' + i + ' of ' + comp.numLayers + ' in ' + comp.name);
@@ -297,14 +297,14 @@ AEB.X.walkComps = function (ctx, roots) {
         props: AEB.X.readProps(ctx, layer),
         source: AEB.X.layerSource(layer)
       };
-      t1 = AEB.X.now();
+      t1 = AEB.X.clock();
       ms = t1 - t0;
       if (!timing.slowLayer || ms > timing.slowLayer.ms) {
         timing.slowLayer = { name: exp.identity.name, ms: ms };
       }
       rec.layers.push(AEB.rawJson(AEB.stringify(exp)));
       exp = null;
-      timing.stringifyMs += AEB.X.now() - t1;
+      timing.stringifyMs += AEB.X.clock() - t1;
       timing.walkMs += t1 - t0;
       ctx.layerCount++;
       try {

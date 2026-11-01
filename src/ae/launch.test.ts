@@ -9,6 +9,7 @@ import { execFileSync, type SpawnOptions } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
   acquireLock,
   aeIsRunning,
@@ -884,7 +885,7 @@ test('Windows: LAUNCH_TIMEOUT ends the process, with AfterFX.exe still running a
   // a real child with real pipes, which is what kept the process alive: a mock proves only that the promise settles
   writeFileSync(launcher, `
     import { spawn } from 'node:child_process';
-    import { run } from ${JSON.stringify(path.resolve(import.meta.dirname, 'launch.ts'))};
+    import { run } from ${JSON.stringify(pathToFileURL(path.resolve(import.meta.dirname, 'launch.ts')).href)};
     try {
       await run(${JSON.stringify(entry)}, { timeout: 1, aePath: ${JSON.stringify(exe)}, lockFile: ${JSON.stringify(path.join(dir, 'lock'))}, deps: {
         platform: 'win32',

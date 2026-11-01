@@ -6,7 +6,7 @@
 // formulas recover from the exported speed and influence. A field left out is listed in `skipped` with the rule that says so; a
 // whole keyed track left out is `uncompared`, and fails the gate, since a gate that did not look must not read as passed (L-19).
 import { lookup } from '../ae/matchnames.ts';
-import { trackInfoOf } from '../ae/track-info.ts';
+import { pointSpeedTrip, pointSpeedUnit, trackInfoOf } from '../ae/track-info.ts';
 import { qualifyPointer, toMatchPath } from '../ae/typed-map.ts';
 import type { AeEase, AeKeyData, ExportDoc, ExportLayer, Handle, Keyframe, Layer, PropertyGroup, RawProperty, RunJson, Snapshot } from '../ir/types.ts';
 import { walkTracks } from '../shared/compile.ts';
@@ -136,6 +136,23 @@ export function derivedNoise(kind: EaseKind | 'hold', keys: { t: number; v: unkn
   return noise;
 }
 
+/**
+ * Ruling L-32: how far a handle's y can sit from the same y worked out in doubles. y divides by the segment's delta, and AE's values are
+ * float32, so a delta of a few hundred ulps moves y by its own share of one ulp: 0.0022 at 99.3 is 288 ulps, and the 17.28 of a
+ * settling spring read 17.29. `rise` is the part of y that came through that division, on the Out side y and on the In side 1 - y.
+ * The bound is one ulp of the larger end over the delta (the norm of the components on spatial, 255 x that on COLOR, as L-4), and 0
+ * on SHAPE. On a plain segment, 0 to 100, it is 7.6e-6 of a unit on y of 1, so only a near-flat segment gets anything from it.
+ */
+export function handleNoise(kind: EaseKind | 'hold', seg: { from: unknown; to: unknown }, rise: number, delta: number): number {
+  if (kind === 'shape' || kind === 'hold' || delta === 0) return 0;
+  const values = [...numbersOf(seg.from), ...numbersOf(seg.to)];
+  const peak = Math.max(1e-30, ...values.map(Math.abs));
+  const ulp = 2 ** (Math.floor(Math.log2(peak)) - 23);
+  const parts = numbersOf(seg.from).length;
+  const norm = kind === 'spatial' ? Math.sqrt(parts) : kind === 'color' ? 255 * Math.sqrt(parts) : 1;
+  return (Math.abs(rise) * ulp * norm) / Math.abs(delta);
+}
+
 /** 11.3: scalars 1e-3 x max(1, abs), colors 1/255, paths 1e-3 per vertex, text exact. A TextDocument is compared in full but for runs. */
 function sameValue(kind: EaseKind | 'hold', a: unknown, b: unknown): boolean {
   if (kind === 'shape') {
@@ -248,7 +265,7 @@ export function checkEases(input: EaseCheckInput): EaseCheckResult {
           row(-1, 'keys', 'exact', track.keys.length, got ? 0 : 'leaf missing', false);
           return;
         }
-        compareTrack(track.keys, want.keys, got.keys, infoOf(pointer, layer, track), pointer, row, result, roving(run, token, path));
+        compareTrack(track.keys, want.keys, got.keys, infoOf(pointer, layer, track), pointer, row, result, roving(run, token, path), pointSpeedUnit(pointer, layer, comp.height), pointSpeedTrip(pointer, layer, snapshot.doc));
       });
       if (token === '' || !expComp) continue;
       // the walk above starts from the IR, so a property AE holds keys on and the build never wrote would pass unseen
@@ -301,7 +318,7 @@ function roving(run: RunJson | undefined, token: string, path: string): number[]
 
 type Row = (key: number, field: string, tier: EaseCheckTier, want: unknown, got: unknown, ok: boolean) => void;
 
-function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey[], info: TrackInfo, pointer: string, row: Row, result: EaseCheckResult, rovingTimes: number[] | undefined): void {
+function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey[], info: TrackInfo, pointer: string, row: Row, result: EaseCheckResult, rovingTimes: number[] | undefined, speedUnit: number, speedTrip: number | null): void {
   row(-1, 'keys', 'exact', ir.length, got.length, ir.length === got.length && want.length === got.length);
   if (ir.length !== got.length || want.length !== got.length) return;
   const skip = (key: number, field: string, reason: string): void => {
@@ -344,7 +361,7 @@ function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey
         }
         // AE derives the speed of an auto-Bezier key from its neighbours, nobody's literal number survives (p04 flags_set_true, p16 g)
         const literal = interp === 'BEZIER' && wa.temporalAutoBezier !== true;
-        const slack = literal ? 0 : derivedNoise(info.kind, want, k);
+        const slack = literal ? 0 : derivedNoise(info.kind, want, k) / speedUnit;
         // past the first or last key AE reads speed 0 whatever was written, on every family, and keeps the influence (p19)
         const outer = side === 'In' ? k === 0 : k === ir.length - 1;
         for (let n = 0; n < info.arity; n++) {
@@ -354,8 +371,12 @@ function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey
             const we = f === 'speed' && outer ? 0 : (e?.[f] as number);
             const ge = a?.[f];
             const derived = (x: number): boolean => readback(x, we) || (f === 'speed' && Math.abs(x - we) <= 1e-3 * Math.max(1, Math.abs(we)) + slack);
-            const ok = typeof ge === 'number' && (literal ? eqAeNumber(ge, we) : derived(ge));
+            const ok = typeof ge === 'number' && (literal ? eqAeNumber(ge, we) || (f === 'speed' && speedTrip !== null && ge === (we / speedTrip) * speedTrip) : derived(ge));
             row(k, `${f}${side}[${n}]`, literal ? 'bit' : 'readback', we, ge, ok);
+            // `expected` comes from the same build, so only the IR can say a speed was taken to AE's unit, and a literal ae key has no handle
+            // for the handle tier to catch it with (L-19's reason, L-38)
+            const written = f === 'speed' && literal && !outer && speedUnit !== 1 ? (side === 'In' ? ir[k]?.ae?.easeIn : ir[k]?.ae?.easeOut)?.[n]?.speed : undefined;
+            if (written !== undefined) row(k, `speedUnit${side}[${n}]`, 'bit', written / speedUnit, we, we === written / speedUnit);
           }
         }
       }
@@ -371,24 +392,30 @@ function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey
       row(k, flag, 'exact', wa[flag], ga?.[flag], ga?.[flag] === wa[flag]);
     }
   }
-  if (info.kind !== 'hold') compareHandles(ir, want, got, info, skip, row);
+  if (info.kind !== 'hold') compareHandles(ir, want, got, info, skip, row, speedUnit);
 }
 
 /** Per BEZIER segment and dimension: clampHandle of the IR handle against aeToHandles of the exported pair, absolute 1e-3 (P2-29). */
-function compareHandles(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey[], info: TrackInfo, skip: (key: number, field: string, reason: string) => void, row: Row): void {
+function compareHandles(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey[], info: TrackInfo, skip: (key: number, field: string, reason: string) => void, row: Row, speedUnit: number): void {
   const kind = info.kind as EaseKind;
+  // a handle comes from a speed in the units of its values, so a speed AE reads in comp heights goes back to px first: this is what
+  // makes the tier fail a build that wrote px, which every speed compare passes, since AE stores what it is given (L-38)
+  const inValues = (list: AeEase[]): AeEase[] => (speedUnit === 1 ? list : list.map((e) => ({ ...e, speed: e.speed * speedUnit })));
   for (let k = 0; k + 1 < ir.length; k++) {
     const a = ir[k] as Keyframe<unknown>;
     const b = ir[k + 1] as Keyframe<unknown>;
     const wa = (want[k] as NativeKey).ae as AeKeyData;
     const wb = (want[k + 1] as NativeKey).ae as AeKeyData;
-    if (wa.interpOut !== 'BEZIER' || wb.interpIn !== 'BEZIER') {
+    const bezierOut = wa.interpOut === 'BEZIER', bezierIn = wb.interpIn === 'BEZIER';
+    if (!bezierOut || !bezierIn) {
       // interp and speeds are judged against `expected`, which comes from the same compile, and so does `ae` in the snapshot: only
       // the IR's own fields can say an ease went missing, so a hold is one the key asks for, not one the build reads
-      const held = a.hold === true || (a.easeOut === undefined && a.ae?.interpOut === 'HOLD');
+      const held = a.hold === true || (a.easeOut === undefined && a.ae?.interpOut === 'HOLD') || (b.easeIn === undefined && b.ae?.interpIn === 'HOLD');
       const eased = (a.easeOut !== undefined && !isDiagonal(a.easeOut)) || (b.easeIn !== undefined && !isDiagonal(b.easeIn));
-      if (eased && !held) row(k, 'handle', 'exact', 'BEZIER', `${wa.interpOut} then ${wb.interpIn}`, false);
-      continue;
+      const hold = wa.interpOut === 'HOLD' || wb.interpIn === 'HOLD';
+      if ((eased || hold) && !held) row(k, 'handle', 'exact', 'BEZIER', `${wa.interpOut} then ${wb.interpIn}`, false);
+      // a straight segment with one side BEZIER (6.5 step 6) goes on to the diagonal below, that side alone
+      if (eased || hold || held || (!bezierOut && !bezierIn)) continue;
     }
     if (wa.roving === true || wb.roving === true) {
       skip(k, 'handle', 'a roving key has no handle of its own (p16 h)');
@@ -409,7 +436,7 @@ function compareHandles(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeK
     const from = (got[k] as NativeKey).v;
     const to = (got[k + 1] as NativeKey).v;
     const seg = { from, to, tanOut: ga.tanOut, tanIn: gb.tanIn };
-    const pair = aeToHandles({ ...seg, dur: (got[k + 1] as NativeKey).t - (got[k] as NativeKey).t, kind, interpOut: ga.interpOut, interpIn: gb.interpIn, easeOut: ga.easeOut, easeIn: gb.easeIn });
+    const pair = aeToHandles({ ...seg, dur: (got[k + 1] as NativeKey).t - (got[k] as NativeKey).t, kind, interpOut: ga.interpOut, interpIn: gb.interpIn, easeOut: inValues(ga.easeOut), easeIn: inValues(gb.easeIn) });
     const refOut = clampHandle(a.easeOut ?? { x: 1 / 6, y: 1 / 6 });
     const refIn = clampHandle(b.easeIn ?? { x: 5 / 6, y: 5 / 6 });
     // a straight segment named BEZIER (the rule of 6.5 step 6, an eased side on the far side of a key) has no handle to match, and
@@ -423,14 +450,16 @@ function compareHandles(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeK
       }
       const sides: ['Out' | 'In', Handle, Handle][] = [['Out', refOut, pair.out], ['In', refIn, pair.in]];
       for (const [side, ref, back] of sides) {
+        if (side === 'Out' ? !bezierOut : !bezierIn) continue;
         const r = handleAt(ref, n);
         const q = handleAt(back, n);
+        const slack = handleNoise(kind, { from, to }, q.y - (side === 'In' ? 1 : 0), size);
         if (straight) {
-          row(k, `handle${side}.diagonal[${n}]`, 'handle', q.x, q.y, Math.abs(q.y - q.x) <= 1e-3);
+          row(k, `handle${side}.diagonal[${n}]`, 'handle', q.x, q.y, Math.abs(q.y - q.x) <= 1e-3 + slack);
           continue;
         }
         row(k, `handle${side}.x[${n}]`, 'handle', r.x, q.x, Math.abs(q.x - r.x) <= 1e-3);
-        row(k, `handle${side}.y[${n}]`, 'handle', r.y, q.y, Math.abs(q.y - r.y) <= 1e-3);
+        row(k, `handle${side}.y[${n}]`, 'handle', r.y, q.y, Math.abs(q.y - r.y) <= 1e-3 + slack);
       }
     }
   }

@@ -40,6 +40,25 @@ AEB.X.now = function () {
   return new Date().getTime();
 };
 
+// Milliseconds on a clock that does not step back, for differences only. The wall clock did: a real export summed new Date() differences
+// to a read time of -554 ms (handoff/motion-example-20). $.hiresTimer counts microseconds since it was last read and reading it resets it,
+// so every read lands in one running total and nothing else may read it. The builder's chunk times read it live on 26.5; that it never
+// steps back is what the fake models, not a measurement.
+AEB.X.elapsed = 0;
+
+AEB.X.clock = function () {
+  var us = 0;
+  try {
+    us = $.hiresTimer;
+  } catch (e) {
+    us = 0;
+  }
+  if (us > 0) {
+    AEB.X.elapsed += us / 1000;
+  }
+  return AEB.X.elapsed;
+};
+
 AEB.X.errText = function (e) {
   try {
     return String(e && e.message !== undefined ? e.message : e);

@@ -146,6 +146,16 @@ test('a spatial key that reads what its block asks is left alone, and one that r
   assert.ok(ae.calls.includes('setSpatialTangentsAtKey ADBE Position 1 [0,0,0] [0,0,0]'), 'an AE whose new keys read otherwise still gets the block');
   assert.ok(ae.calls.includes('setSpatialAutoBezierAtKey ADBE Position 1 false'));
   assert.equal(ae.calls.filter((c) => c.startsWith('setSpatialContinuousAtKey ADBE Position')).length, 0, 'continuous already reads false');
+  // a tangent that differs in one element alone is a tangent that differs
+  const yOnly = build({
+    prepare: (mock) => {
+      mock.afterKeyCall = (mn, keys) => {
+        if (mn !== 'ADBE Position') return;
+        for (const k of keys) Object.assign(k, { tin: [0, 5, 0], tout: [0, 0, 5] });
+      };
+    },
+  });
+  assert.ok(yOnly.ae.calls.includes('setSpatialTangentsAtKey ADBE Position 1 [0,0,0] [0,0,0]'), 'the first element reads right and the rest do not');
 });
 
 test('Phase 0 fixture: builds 3 layers, closed comp, measured key order, run.json through the folder channel', () => {

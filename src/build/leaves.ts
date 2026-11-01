@@ -440,8 +440,10 @@ export function layerLeaves(layer: Layer, ctx: LeafContext): LayerLeaves {
     for (const p of fx.params) {
       const prop: RawProperty = { mn: p.matchName, type: rawType(p.matchName, p.value) };
       const v = p.value as { k?: unknown; keys?: { t: number; v: unknown; ae?: AeKeyData }[]; expression?: string };
-      if (Array.isArray(v.keys)) prop.keys = v.keys.map((k) => ({ t: k.t / ctx.fps, v: k.v, ...(k.ae ? { ae: k.ae } : {}) }));
-      else prop.value = v.k;
+      // AE reads a colour back as RGBA whatever it was handed, the typed path pads the same way (nativeValue)
+      const read = (x: unknown): unknown => (prop.type === 'Color' && Array.isArray(x) && x.length === 3 ? [...x, 1] : x);
+      if (Array.isArray(v.keys)) prop.keys = v.keys.map((k) => ({ t: k.t / ctx.fps, v: read(k.v), ...(k.ae ? { ae: k.ae } : {}) }));
+      else prop.value = read(v.k);
       if (typeof v.expression === 'string') prop.expression = v.expression;
       group.children.push(prop);
     }

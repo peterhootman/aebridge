@@ -3,7 +3,7 @@
 // (parse gate, one script at a time, the lock file, never kill osascript) live in run().
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { clearLaunchLock, LaunchError, probe, probeIngestAll, run, type RunResult } from '../ae/index.ts';
+import { clearLaunchLock, evidenceFiles, LaunchError, probe, probeIngestAll, readBundleManifest, run, stoppedFiles, type RunResult } from '../ae/index.ts';
 import type { ReportItem } from '../ir/index.ts';
 import { type CommandContext, type CommandResult, flag, numberFlag, resolvePath, str } from './context.ts';
 import { exportTimingLine } from './evidence.ts';
@@ -56,6 +56,53 @@ export function nextStep(script: string, reportDir: string, cwd: string, bundle 
   return `next: aeb ${path.basename(script) === 'aeb-export.jsx' ? 'motion verify' : 'evidence ingest'} ${display(reportDir, cwd)}`;
 }
 
+/**
+ * What a launch of this script has to leave. A loose script owes nothing, and neither does a build made with --no-evidence-aep, which
+ * asked for none.
+ */
+export function owedEvidence(script: string): 'run' | 'export' | null {
+  const manifest = readBundleManifest(path.dirname(script))?.manifest;
+  if (!manifest) return null;
+  const name = path.basename(script);
+  if (name === 'aeb-export.jsx') return 'export';
+  if (name !== (manifest.entry ?? `${manifest.name}.jsx`)) return null;
+  return manifest.options?.evidenceAep === false ? null : 'run';
+}
+
+/** The files a run could report through, with their mtimes, taken just before a launch: what differs afterwards is what the launch left. */
+export function evidenceStamps(dir: string): Map<string, number> {
+  return new Map([...evidenceFiles(dir), ...stoppedFiles(dir)].map((f) => [f.file, f.mtimeMs]));
+}
+
+/** The words in the name of an empty file a stopped run left (AEB.evidence.leaveReason). */
+export function stoppedReason(name: string): string {
+  return (/^stopped-\d+-(.*)\.txt$/.exec(name)?.[1] ?? '').replace(/-+/g, ' ').trim();
+}
+
+/**
+ * RUN_NO_EVIDENCE, or nothing. Exit 0 says After Effects took the script, and it says the same when the script refused the project in a
+ * second, so a launch that left none of its evidence is not a success: the step after it could only answer EXPORT_MISSING. Files are
+ * compared with `before`, not with a clock, so a volume whose clock differs from this machine's cannot read as a run that left nothing.
+ * The check is for osascript alone: AfterFX.exe may return at the hand-off, before the script has run (see runWindows in src/ae/launch.ts).
+ */
+export function noEvidenceProblems(r: Pick<RunResult, 'script' | 'path'>, before: Map<string, number>, stage: string): ReportItem[] {
+  const owed = owedEvidence(r.script);
+  if (owed === null || r.path !== 'applescript') return [];
+  const dir = path.dirname(r.script);
+  const left = (f: { file: string; mtimeMs: number }): boolean => before.get(f.file) !== f.mtimeMs;
+  const owes = (name: string): boolean => name.startsWith(`${owed}-`) || (owed === 'run' && name === 'run.json');
+  if (evidenceFiles(dir).some((f) => owes(f.name) && left(f))) return [];
+  const stopped = stoppedFiles(dir).filter(left).sort((a, b) => a.mtimeMs - b.mtimeMs).pop();
+  const reason = stopped ? stoppedReason(stopped.name) : '';
+  const want = owed === 'export' ? 'export-<nn> file' : 'run-<nn>.aep or run.json';
+  const said = reason === '' ? ' An unattended run opens no palette, so whatever it had to say is lost: run it from File > Scripts > Run Script File to read it.' : ` It left this reason: ${reason}.`;
+  return [
+    item('error', 'RUN_NO_EVIDENCE', stage, `${path.basename(r.script)} returned 0 and left no ${want} from this launch, so it did not do its work.${said} Two causes are known: a build refuses an open project with unsaved changes and changes nothing (save or close that project in After Effects, then run this again), and aeb-export.jsx finds none of the build's comps when another project is open (open the project the build saved in this folder, then run this again)`, {
+      data: { script: r.script, owed, reason },
+    }),
+  ];
+}
+
 /** aeb ae clear-lock: frees a lock with nothing launched. It writes no report: there is no output folder, as with aeb ls. */
 export function runAeClearLock(ctx: CommandContext): CommandResult {
   try {
@@ -76,7 +123,8 @@ export function runAeClearLock(ctx: CommandContext): CommandResult {
  * after a script that ran (measured 2026-10-28 on 26.5x89, the Phase 0 bundle) and 1 when AE refused it (a
  * second-script or parse-error modal on screen, measured during the probe suite). Anything but 0 (or a runtime status
  * line, should a host ever pass the script's result through) is SCRIPT_NOT_RUN; a status line that says STOPPED is
- * BUILD_FAILED_AT (runProblems). Whether the build itself succeeded is read from the evidence by `aeb evidence ingest`.
+ * BUILD_FAILED_AT (runProblems). Whether the build itself succeeded is read from the evidence by `aeb evidence ingest`, and a launch
+ * that left none answers RUN_NO_EVIDENCE (noEvidenceProblems).
  */
 export async function runAeRun(ctx: CommandContext): Promise<CommandResult> {
   const target = resolvePath(ctx, ctx.positionals[0] as string);
@@ -90,6 +138,7 @@ export async function runAeRun(ctx: CommandContext): Promise<CommandResult> {
   const aePath = str(ctx, 'ae-path');
   if (aePath !== undefined) opts.aePath = aePath;
   if (flag(ctx, 'clear-lock')) opts.clearLock = true;
+  const before = evidenceStamps(reportDir);
   let result;
   try {
     result = await run(target, opts);
@@ -97,7 +146,8 @@ export async function runAeRun(ctx: CommandContext): Promise<CommandResult> {
     if (err instanceof LaunchError) return { items: [err.item], payload: null, text: err.message, reportDir, exitCode: 1 };
     throw err;
   }
-  const items = runProblems(result, ctx.spec.stage);
+  const problems = runProblems(result, ctx.spec.stage);
+  const items = problems.length > 0 ? problems : noEvidenceProblems(result, before, ctx.spec.stage);
   const ok = items.length === 0;
   const spent = ok ? exportRunTiming(result) : null;
   const split = spent ? ` (${spent.waitMs} ms until After Effects reached the script, ${spent.runMs} ms running it)` : '';

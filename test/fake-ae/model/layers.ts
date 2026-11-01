@@ -589,6 +589,9 @@ export class AVLayerApi extends LayerApi {
   _remapCleared(): void {
     this._timeRemapEnabled = false;
   }
+  _remapRange(): [number, number] {
+    return [0, (this._source as { duration?: number } | null)?.duration ?? this._outPoint - this._startTime];
+  }
   _timeRemapOn(): boolean {
     return this._timeRemapEnabled;
   }

@@ -54,6 +54,8 @@ interface Ctx {
   compQueue: { comp: Comp; ci: number; offset: number }[];
   // comps the projection makes itself (the stencil precomp of a Stencil Alpha layer), by id
   synthetic: Map<string, { comp: Comp; ci: number; offset: number }>;
+  // null copies of a chain above a stencil, inside its precomp: they report nothing and own no layer id
+  parentCopies: Set<Layer>;
 }
 
 /** The contract of section 4: the IR as a Lottie animation plus the projection's loss list. */
@@ -76,6 +78,7 @@ export function project(doc: AeirProject, opts: ProjectOptions = {}): ProjectRes
     compsOut: new Set([root.id]),
     compQueue: [],
     synthetic: new Map(),
+    parentCopies: new Set(),
   };
   if (opts.glyphs !== false) ctx.glyphs = buildGlyphs(doc, opts.fonts ?? []);
 
@@ -248,7 +251,9 @@ function projectLayers(ctx: Ctx, comp: Comp, ci: number, offset = 0): LottieLaye
       out.push(l);
       return;
     }
-    const l = projectLayer(ctx, layer, at, comp, indOf, solo, false);
+    const copyOfParent = ctx.parentCopies.has(layer);
+    const l = projectLayer(ctx, layer, at, comp, indOf, solo, copyOfParent);
+    if (copyOfParent) delete l.ln;
     if (isSource) {
       const servesBelow = [...servedByOriginal.entries()].some(([c, s]) => s === layer.id && c === i + 1);
       if (servesBelow) l.td = 1;
@@ -469,8 +474,25 @@ function stencilSplit(ctx: Ctx, comp: Comp, ci: number, offset: number): Comp | 
       ctx.report.push(item('loss', 'IR_LOTTIE_UNSUPPORTED', STAGE, `layer "${l.name}" sits above the Stencil Alpha layer "${stencil.name}" but its parent is below it, inside the preview's stencil precomp; the preview drops the parent link`, `/comps/${ci}/layers/${k + offset}/parent`, { feature: 'stencil', layer: l.id }));
     }
   }
+  // a parent link crosses the stack in AE, and a layer of this comp takes a rig above the stencil (7.5's default place) as its parent.
+  // The precomp holds only what sits below, so the chain above it comes along as nulls, drawn by nothing, after the real layers so the
+  // layers keep their IR pointers
+  const carried: Layer[] = [];
+  const up = (l: Layer): Layer | undefined => comp.layers.find((x) => x.id === l.parent);
+  for (const l of below) {
+    const seen = new Set<string>();
+    for (let p = up(l); p !== undefined && !seen.has(p.id); p = up(p)) {
+      seen.add(p.id);
+      if (belowIds.has(p.id) || carried.some((c) => c.id === p?.id)) continue;
+      const copy: Layer = { id: p.id, name: p.name, role: p.role, inPoint: p.inPoint, outPoint: p.outPoint, startTime: p.startTime, ae: { ...p.ae, enabled: true, guide: false, solo: false }, blend: 'NORMAL', transform: p.transform, opacity: { k: 100 }, masks: [], effects: [], styles: [], markers: [], kind: 'null' };
+      if (p.parent !== undefined) copy.parent = p.parent;
+      if (p.stretch !== undefined) copy.stretch = p.stretch;
+      carried.push(copy);
+      ctx.parentCopies.add(copy);
+    }
+  }
   const innerId = `${comp.id}#stencil-${si + offset}`;
-  const inner: Comp = { ...comp, id: innerId, name: `${comp.name} (${stencil.name})`, layers: below, markers: [] };
+  const inner: Comp = { ...comp, id: innerId, name: `${comp.name} (${stencil.name})`, layers: [...below, ...carried], markers: [] };
   ctx.synthetic.set(innerId, { comp: inner, ci, offset: offset + si + 1 });
   const holder: PrecompLayer = {
     id: stencil.id,

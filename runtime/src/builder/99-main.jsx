@@ -57,6 +57,7 @@ AEB.newContext = function (manifest) {
     stopped: false,
     fatal: null,
     suppressed: false,
+    evidenceSaved: false,
     bpcRestore: null,
     projectFile: null,
     freshProject: false,
@@ -153,6 +154,7 @@ AEB.main = function (manifest) {
       // the status line still reports the run
     }
   }
+  AEB.leaveStopReason(ctx);
   AEB.logClose(ctx);
   AEB.lastRun = ctx.run;
   return AEB.statusLine(ctx);

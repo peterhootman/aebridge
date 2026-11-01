@@ -21,7 +21,7 @@ export function clampBaked(doc: AeirProject, report: ReportItem[]): void {
   eachTrack(doc, (track, pointer, layer) => {
     const b = track.baked;
     if (!b) return;
-    const range = rangeOf(pointer, layer);
+    const range = rangeOf(pointer, layer, doc.comps);
     if (!range) return;
     const [lo, hi] = range;
     const clamp = (x: number): number => (x < lo ? lo : x > hi ? hi : x);
@@ -51,7 +51,7 @@ export function rebakeUnbaked(doc: AeirProject): AeirProject {
   const out = structuredClone(doc);
   eachTrack(out, (track, pointer, layer, comp) => {
     if (!track.unbaked) return;
-    const next = rebakeTrack(track, trackContext(comp, layer, pointer, track, out.report));
+    const next = rebakeTrack(track, trackContext(out, comp, layer, pointer, track, out.report));
     if (next) replaceTrack(track, next);
   });
   return out;
@@ -62,7 +62,7 @@ export function bake(doc: AeirProject): AeirProject {
   const base = structuredClone(doc);
   eachTrack(base, (track, pointer, layer, comp) => {
     if ((track.baked && !track.unbaked) || (!track.authored && !track.unbaked)) return;
-    const next = rebakeTrack(track, trackContext(comp, layer, pointer, track, base.report));
+    const next = rebakeTrack(track, trackContext(base, comp, layer, pointer, track, base.report));
     if (next) replaceTrack(track, next);
   });
   const out = bakeOvershoot(base, { noSeparate: false });
@@ -75,7 +75,7 @@ export function unbake(doc: AeirProject): AeirProject {
   const out = structuredClone(doc);
   eachTrack(out, (track, pointer, layer, comp) => {
     if (!track.baked) return;
-    const next = unbakeTrack(track, trackContext(comp, layer, pointer, track, out.report));
+    const next = unbakeTrack(track, trackContext(out, comp, layer, pointer, track, out.report));
     if (next) replaceTrack(track, next);
     else out.report.push(motionItem('warn', 'UNBAKE_NO_PROVENANCE', `the ${track.baked.kind} bake on frames ${track.baked.from} to ${track.baked.to} records no ease to rebuild it from; its keys stay as they are`, `${layer.id}${pointer}`, { kind: track.baked.kind }));
   });

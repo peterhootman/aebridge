@@ -432,26 +432,48 @@ export function stillRunningSettled(lock: LockInfo, now: number = Date.now()): b
   if (!Number.isFinite(since)) return true;
   if (now - since > STILL_RUNNING_MAX_MS) return true;
   const dir = path.dirname(lock.script);
-  for (const d of [path.join(dir, 'EVIDENCE'), dir]) {
+  // part 1 of 5 means the script is still saving the rest: a split one is over only once the project's own save follows the part
+  return evidenceFiles(dir).some((f) => f.mtimeMs > since && (f.whole || projectSavedAfter(dir, f.mtimeMs)));
+}
+
+/** A file a run left, as found in EVIDENCE/ or beside the script. `whole` is false on a part of a split channel. */
+export interface EvidenceFile {
+  file: string;
+  name: string;
+  whole: boolean;
+  mtimeMs: number;
+}
+
+function filesBeside(scriptDir: string, keep: (name: string) => boolean | null): EvidenceFile[] {
+  const out: EvidenceFile[] = [];
+  for (const d of [path.join(scriptDir, 'EVIDENCE'), scriptDir]) {
     let names: string[] = [];
     try {
       names = readdirSync(d);
     } catch {
       continue;
     }
-    for (const n of names) {
-      const whole = /^(run|export)-\d{2,}\.aep$|^run\.json$|^export-\d{2,}\.json$/.test(n);
-      if (!whole && !/^(run|export)-\d{2,}\.\d+\.aep$/.test(n)) continue;
+    for (const name of names) {
+      const whole = keep(name);
+      if (whole === null) continue;
       try {
-        const m = statSync(path.join(d, n)).mtimeMs;
-        // part 1 of 5 means the script is still saving the rest: a split one is over only once the project's own save follows the part
-        if (m > since && (whole || projectSavedAfter(dir, m))) return true;
+        out.push({ file: path.join(d, name), name, whole, mtimeMs: statSync(path.join(d, name)).mtimeMs });
       } catch {
         /* vanished */
       }
     }
   }
-  return false;
+  return out;
+}
+
+/** The files a build or an exporter reports through: run-<nn>.aep, export-<nn>.aep, their split parts, run.json, export-<nn>.json. */
+export function evidenceFiles(scriptDir: string): EvidenceFile[] {
+  return filesBeside(scriptDir, (n) => (/^(run|export)-\d{2,}\.aep$|^run\.json$|^export-\d{2,}\.json$/.test(n) ? true : /^(run|export)-\d{2,}\.\d+\.aep$/.test(n) ? false : null));
+}
+
+/** The empty files an unattended run that saved no evidence leaves, whose name is the reason (AEB.evidence.leaveReason). */
+export function stoppedFiles(scriptDir: string): EvidenceFile[] {
+  return filesBeside(scriptDir, (n) => (/^stopped-\d+-.*\.txt$/.test(n) ? true : null));
 }
 
 /** The working project sits in the bundle folder, and the channel saves it back after the last part (AEB.evidence.saveChannel). */

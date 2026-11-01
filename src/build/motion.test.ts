@@ -23,6 +23,7 @@ import { figmaSource, roundPath, springMarkers } from './build-doc.ts';
 import { expectedExport, exportedComps, keyIssues } from './expected.ts';
 import { textAnchor } from './leaves.ts';
 import { phase1Fixture } from './fixture-phase1.ts';
+import { pointSpeedUnit } from '../ae/track-info.ts';
 import { bakedSpring, fullAnimator, keyEveryStatic, motionExampleDoc, stressDoc } from './fixture-motion.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -287,7 +288,10 @@ test('every key kind reaches the BuildDoc byte-exact, and the chunks reassemble 
         track.keys.forEach((k, i) => {
           const o = out.keys[i] as Track['keys'][number];
           assert.ok(k.ae, `${pointer} key ${i} has an ae block`);
-          assert.equal(JSON.stringify(o.ae), JSON.stringify(k.ae), `${pointer} key ${i} ae`);
+          // the one thing that moves: a speed on an effect's Point param on a shape or text layer, in the unit AE draws it in (L-38)
+          const unit = pointSpeedUnit(pointer, layer, comp.height);
+          const ae = unit === 1 ? k.ae : { ...k.ae, easeIn: k.ae.easeIn.map((e) => ({ ...e, speed: e.speed / unit })), easeOut: k.ae.easeOut.map((e) => ({ ...e, speed: e.speed / unit })) };
+          assert.equal(JSON.stringify(o.ae), JSON.stringify(ae), `${pointer} key ${i} ae`);
           assert.equal(o.t, k.t);
           assert.equal(o.hold, k.hold);
           const v = k.v && typeof k.v === 'object' && 'closed' in k.v ? roundPath(k.v as BezierPath) : k.v;

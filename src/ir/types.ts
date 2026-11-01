@@ -1626,7 +1626,7 @@ export interface CompareResult {
   text?: {
     // pixelsScored: --text-pixels kept the passing text in the pixel scores (`excluded` then counts what would have left)
     // inkRatio to strayInk: the identity gates, absent when the compare only reads them (a preview candidate)
-    gates: { bbox: number; shift: number; lines: 'equal'; color?: number; inkRatio?: number; localInk?: number; colorOff?: number; strayInk?: number; pixelsScored?: boolean };
+    gates: { bbox: number; shift: number; lines: 'equal'; color?: number; inkBand?: number[]; inkRatio?: number; localInk?: number; colorOff?: number; strayInk?: number; pixelsScored?: boolean };
     layers: {
       id: string;
       // ink bands inside the leaf's own rect in the reference and the candidate (pixels a neighbouring text leaf owns

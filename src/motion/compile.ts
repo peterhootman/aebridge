@@ -1,7 +1,6 @@
 // compileKeys (section 4: a thin wrapper over shared.compileAe) and the overshoot rule (P2-8), owner motion-compile.
 import { lookup } from '../ae/matchnames.ts';
-import { trackInfoOf } from '../ae/track-info.ts';
-import { qualifyPointer, toMatchPath } from '../ae/typed-map.ts';
+import { matchNameOf, trackInfoOf } from '../ae/track-info.ts';
 import { get as calibrationGet } from '../calibration.ts';
 import type { AeirProject, Comp, Keyframe, Layer, ReportItem } from '../ir/types.ts';
 import { compileAe } from '../shared/index.ts';
@@ -15,14 +14,22 @@ export function compileKeys(doc: AeirProject): AeirProject {
   return compileAe(doc, { kindOf: (pointer, layer) => trackInfoOf(pointer, layer) });
 }
 
-/** The AE range of a property in IR units, when matchnames.json gives one (the build refuses values past it, IR_VALUE_RANGE). */
-export function rangeOf(pointer: string, layer: Layer): [number, number] | null {
+/**
+ * The AE range of a property in IR units, when matchnames.json gives one (the build refuses values past it, IR_VALUE_RANGE). A time
+ * remap has no row to read it from: AE holds it to the nested comp's length, in that comp's frames (L-37).
+ */
+export function rangeOf(pointer: string, layer: Layer, comps: readonly Comp[]): [number, number] | null {
+  if (pointer === '/timeRemap' && layer.kind === 'precomp') {
+    const nested = comps.find((c) => c.id === layer.comp);
+    return nested === undefined ? null : [0, nested.durationFrames];
+  }
   try {
-    const mp = toMatchPath(qualifyPointer(layer as never, pointer));
-    const row = lookup((mp[mp.length - 1] as string).replace(/:\d+$/, ''));
+    const row = lookup(matchNameOf(pointer, layer));
     if (!row?.range) return null;
     const cal = row.calibration;
-    const scale = cal && cal.appliedBy === 'emitter' && !cal.key.startsWith('commands.') ? (calibrationGet(cal.key, '26.5', 'mac').value as number) : 1;
+    // a raw effect's param holds AE's own units: no emitter scales it
+    const raw = pointer.includes('/params/');
+    const scale = !raw && cal && cal.appliedBy === 'emitter' && !cal.key.startsWith('commands.') ? (calibrationGet(cal.key, '26.5', 'mac').value as number) : 1;
     return [(row.range[0] ?? -Infinity) / scale, (row.range[1] ?? Infinity) / scale];
   } catch {
     return null;
@@ -30,8 +37,8 @@ export function rangeOf(pointer: string, layer: Layer): [number, number] | null 
 }
 
 /** The KeyContext of a track reached through a document walk: the form the compile would read it in. */
-export function trackContext(comp: Comp, layer: Layer, pointer: string, track: { keys: Keyframe<unknown>[] }, report: ReportItem[]): KeyContext {
-  const range = rangeOf(pointer, layer);
+export function trackContext(doc: AeirProject, comp: Comp, layer: Layer, pointer: string, track: { keys: Keyframe<unknown>[] }, report: ReportItem[]): KeyContext {
+  const range = rangeOf(pointer, layer, doc.comps);
   return {
     ...(range === null ? {} : { range }),
     fps: comp.fps > 0 ? comp.fps : 30,
@@ -66,7 +73,7 @@ export function bakeOvershoot(doc: AeirProject, o: { noSeparate: boolean; report
     for (const layer of comp.layers) {
       walkTracks(layer, (track, pointer) => {
         if (track.keys.length < 2) return;
-        const ctx = trackContext(comp, layer, pointer, track, report);
+        const ctx = trackContext(out, comp, layer, pointer, track, report);
         if (ctx.info.kind !== 'spatial' && ctx.info.kind !== 'shape' && ctx.info.kind !== 'color') return;
         const curved = track.keys.some((k) => k.to !== undefined || k.ti !== undefined);
         if (ctx.separable && !o.noSeparate && !curved && !track.keys.some((k) => k.ae !== undefined)) return;

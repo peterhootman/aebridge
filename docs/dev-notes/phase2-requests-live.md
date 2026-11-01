@@ -131,13 +131,13 @@ None of these is in a path reconcile may edit. Nothing here blocks the exit.
 
 Requests for files this stage may not edit.
 
-1. **`CLAUDE.md`, workflow 2 and the verification loop.** Two lines would keep them true: `aeb evidence ingest` leaves `EVIDENCE/run.decoded.json` on the folder channel (the task texts and `phase2-live-cases.md` have been saying "read run.json", which is no file there), and `parentTo` needs no `{ at: 0 }` for an exit any more (L-23). **Status: open.**
-2. **`.github/` workflow timeouts.** From the review of 5f2a2ee: the fake's `SCRIPT_GUARD_MS` grew from 120 s to 1800 s, and no job sets `timeout-minutes`, so a hang in the fake now costs 30 minutes of a runner. **Status: open.**
+1. **`CLAUDE.md`, workflow 2 and the verification loop.** Two lines would keep them true: `aeb evidence ingest` leaves `EVIDENCE/run.decoded.json` on the folder channel (the task texts and `phase2-live-cases.md` have been saying "read run.json", which is no file there), and `parentTo` needs no `{ at: 0 }` for an exit any more (L-23). **Status: done.** Workflow 2 in `CLAUDE.md` says both, uncommitted at the time of this note.
+2. **`.github/` workflow timeouts.** From the review of 5f2a2ee: the fake's `SCRIPT_GUARD_MS` grew from 120 s to 1800 s, and no job sets `timeout-minutes`, so a hang in the fake now costs 30 minutes of a runner. **Status: done.** `.github/workflows/ci.yml` carries `timeout-minutes: 30`, uncommitted at the time of this note.
 
 ## From the live-cases stage (2026-10-31)
 
-1. **`CLAUDE.md`, "Before trusting a build on a new After Effects version".** It names p16 to p31. p32 to p36 joined them: `p33_keytime` holds the key time model the fake runs on, so a new AE version should run it, and the others are diagnoses. **Status: open.**
-2. **`aeb-export.jsx` on the wrong project.** Run with a project open that holds none of the build's comps, it exits 0, writes no `export-*.aep` and `aeb ae run` still prints `next: aeb motion verify`, whose answer is `EXPORT_MISSING`. Seen once, after a probe closed the bundle's project. Harmless and confusing: the notes go to a palette an unattended run does not open. **Status: open.**
+1. **`CLAUDE.md`, "Before trusting a build on a new After Effects version".** It names p16 to p31. p32 to p36 joined them: `p33_keytime` holds the key time model the fake runs on, so a new AE version should run it, and the others are diagnoses. **Status: done.** `CLAUDE.md` names p33 and p18 to p36, uncommitted at the time of this note.
+2. **`aeb-export.jsx` on the wrong project.** Run with a project open that holds none of the build's comps, it exits 0, writes no `export-*.aep` and `aeb ae run` still prints `next: aeb motion verify`, whose answer is `EXPORT_MISSING`. Seen once, after a probe closed the bundle's project. Harmless and confusing: the notes go to a palette an unattended run does not open. **Status: done by polish.** `RUN_NO_EVIDENCE`, exit 1, no `next:` line, and the reason comes back in the name of an empty file (section 6.10 rule 9, 6.8). Run through the fake; a live run of the two refusals is still wanted.
 
 ## From live-exit, the exit run (2026-10-31)
 
@@ -145,4 +145,33 @@ None of these is in a path live-exit may edit, and none blocks the exit, which p
 
 1. **`README.md`, the Status line.** It says Phase 2 "is built and awaits its last live run on After Effects 26.5". True now: Phase 2's exit criterion is met on 26.5 as of 2026-10-31, with Phase 3 not built. Wanted once the tree is committed: that sentence, pointing at `docs/ARCHITECTURE.md` section 13, and the commit named in place of "5f2a2ee with uncommitted changes" in section 13's Status and in the evidence file's table.
 2. **`runtime/src/export/20-walk.jsx`, `exportTimingLine`.** `handoff/motion-example-20`'s export printed `read -0.6 s, serialize 1.8 s`: `timing.walkMs` -554, summed from `new Date().getTime()` differences, so the clock a script sees inside AE stepped back during the walk. Cause not found, seen once in the 2 exports of this run, and the launcher's own 5323 ms is not touched. No gate reads it. It wants a look before anyone trusts the split on a short export; a clamp would only hide it.
+   **Status: done by polish, on the fake.** The times come from `$.hiresTimer` (`AEB.X.clock`, section 21 item 83), and a negative field is left off the line with the raw number kept in the JSON. Cause of the step not found. That `$.hiresTimer` does not step back on 26.5 is not measured.
 3. **The matrix has no row for keyed dashes or a keyed gradient.** p16 k and m measured them and they are in the contract's list, but `grep` finds neither in `test/motion/build-ease-matrix.ts`, so no real build has been through the gate with them. Adding rows changes the fixture, so it wants a new live run.
+   **Status: done by polish, on the fake; the live run is open.** 37 short rows, 797 cells, every kind of key the API can write (section 21 item 82, contract section 4, which also lists what has no row and why). Fixture regenerated, the 427 old layers byte-identical.
+
+## From polish (2026-10-31)
+
+None of these is in a path polish may edit. Nothing here blocks the exit.
+
+1. **`src/build/leaves.ts`, a raw effect's colour in `expected`.** The raw branch writes `k.v` and `v.k` as they stand, where the typed path pads through `nativeValue` (`if (type === 'Color') return pad(v, row.dims, 1)`). A script that hands a raw Color handle a triple, which `effect('ADBE Fill')['ADBE Fill-0002'].keys([[0, [1, 0, 0]], ...])` accepts, leaves `[r, g, b]` in `expected.export.json`, AE reads `[r, g, b, 1]`, and `aeb motion verify` fails `v` on a build that is right. The fake showed it: the `Raw Color` row with triples fails `v` on 135 of 135 keys (`work/polish/rawcolor.ts`). Wanted: pad a Color row's values and keys in that branch, and then the matrix row can go back to a triple. The row uses RGBA until then, the form a read-back carries. **Status: done by repair.** `read` in the raw branch pads a Color triple, `test/motion/raw-effect-keys.test.ts`. The matrix row stays RGBA until the next fixture change.
+2. **`src/motion/compile.ts`, `rangeOf`.** It reads through `toMatchPath`, which has no row for `/effects/<i>/params/<j>/value`, so a raw param has no range and a baked overshoot on one is not clamped (`BAKE_VALUE_CLAMPED`). `trackInfoOf` in `src/ae/track-info.ts` now resolves those pointers through `matchNameOf`; exporting it and reading it here is one line. **Status: done by repair.** The raw path takes no emitter scale, since a raw param holds AE's units.
+3. **`CLAUDE.md`, workflow 2.** One line: `aeb ae run` exits 1 with `RUN_NO_EVIDENCE` when a bundle or `aeb-export.jsx` left no evidence, and `EVIDENCE/stopped-<ms>-<why>.txt` says why in its name. **Status: open.**
+4. **A live run, after this stage's commit.** The four readings nothing else can give, none of which launched here: the new matrix (797 cells, about 1.8 times the export text, so expect `aeb motion verify` near 6 minutes of export where it took 214.7 s); a build refused by an open project with unsaved changes; `aeb-export.jsx` with another project open (both should leave `stopped-*.txt`, and `aeb ae run` should exit 1); and whether `timing.walkMs` reads sensibly from `$.hiresTimer`. **Status: open.**
+
+## From repair, the last stage (2026-10-31)
+
+Requests for files this stage may not edit.
+
+1. **`CLAUDE.md`, workflow 2, the `parentTo` sentence.** "`parentTo` rebases where the chains come to rest, so an exit needs no `{ at: 0 }`" stays true, and an exit on a new rig now is one too (L-30). One clause would keep it whole: a chain that holds no design, waits and then moves once refuses, asking for `{ at }`. **Status: open.**
+2. **`README.md`.** Nothing new. The Status line request of "From live-exit" still stands. **Status: open.**
+
+## From live-close, the closing run (2026-10-31)
+
+Requests for files this stage may not edit. Nothing here blocks the exit.
+
+1. **`CLAUDE.md`, workflow 2.** Polish's request still stands and is now measured on AE: `aeb ae run` exits 1 with `RUN_NO_EVIDENCE` when a bundle or `aeb-export.jsx` left no evidence, and `EVIDENCE/stopped-<ms>-<why>.txt` says why in its name. Both refusals ran on 26.5 (`phase2-exit-evidence.md`, closing step 2). With another project's comp in the viewer the exporter does export it, exit 0, and `aeb motion verify` answers with the two build ids, so one clause: "another project open" is caught there, not here. **Status: open.**
+2. **`CLAUDE.md`, workflow 2, one more clause.** Repair's L-30 request stands. L-37 wants a neighbour: a time remap value stays within 0 and the nested comp's length, because After Effects fails the layer on anything else, and the last frame with a picture is the end less one. **Status: open.**
+3. **`README.md`.** The Status line request of "From live-exit" still stands. **Status: open.**
+4. **`docs/fidelity.json`, a row for a collapsed-off precomp at a fractional position.** The rig bundles fail on it, `phase2-live-cases.md` under "Answered by the closing run": a tile's 1 px hairline at y 35.14 reads rows 238 / 251 in AE and 244 / 250 in the preview, centroid 0.525 to 0.751 px. It belongs beside `promoted-scale`. Not done here, because a row is a claim about three engines and only AE and Skottie were read. **Status: open.**
+5. **`src/render/compare.ts`, a faint plate fading.** `handoff/lc-fade-ctl-01`: the white card plate on the near-white page at 70 and 30 percent reads centroid -0.142, 1.47 and 4.166, 2.366 px, with the window at 0 and 1 of 28, so `aeb verify --against ae` exits 1 on a right picture. The plate's contrast is about 0.04 before the fade, and the `INK` rule of L-26 reads the span only. Left alone: it wants a ruling, not a tweak, and the exit does not meet it. **Status: open.**
+6. **`CLAUDE.md`, "Before trusting a build on a new After Effects version".** The list wants `p37_point_speed`: the build now divides speeds by what it measured (L-38), and a version that changes it would draw the wrong curve with the bit tier passing. The matrix's LINEAR rows on `Tile Center` would catch it, by luck. **Status: open.**

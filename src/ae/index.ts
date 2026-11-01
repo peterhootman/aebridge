@@ -24,7 +24,7 @@ export type { DecodedPng } from './png.ts';
 // ingestEvidence; the rest are the pieces the CLI needs (busy check, gate, probe ingest, the evidence detail).
 export {
   run, checkBusy, clearLaunchLock, resolveEntry, defaultLockFile, appleScriptProgram, osascriptArgs, LaunchError,
-  AE_BUNDLE_ID, DEFAULT_TIMEOUT_S,
+  evidenceFiles, stoppedFiles, AE_BUNDLE_ID, DEFAULT_TIMEOUT_S,
 } from './launch.ts';
 export type { RunOptions, RunResult, RunPath, LaunchErrorCode, LaunchDeps, BusyState, LockInfo } from './launch.ts';
 
@@ -34,5 +34,5 @@ export type { GateOptions, GateResult, GateProblem, GateWarning, GateInclude } f
 export { probe, ingest as probeIngest, ingestAll as probeIngestAll, resultTargets, resolveProbe, parseMatchnameTables } from './probe.ts';
 export type { ProbeOptions, ProbeRun, ProbeScriptRun, IngestOptions, IngestReport, IngestStatus } from './probe.ts';
 
-export { ingestEvidence, readEvidence, FRAME_WAIT_MS } from './evidence.ts';
+export { ingestEvidence, readBundleManifest, readEvidence, FRAME_WAIT_MS } from './evidence.ts';
 export type { EvidenceOptions, EvidenceResult, EvidenceFrame, CompareHookContext, LayerRow } from './evidence.ts';

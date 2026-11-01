@@ -39,7 +39,7 @@ Run it with `aeb probe run p16_motion`, alone, with AE free and Peter's project 
 | The exit, section 7 example | The six steps of `phase2-contracts.md` section 4 | `run.json` `layers[*].failed` empty; no `TEXT_ANIMATOR_FAILED`; every `EASE_SPEED_READBACK` explained; `aeb motion verify` |
 | The ease matrix | The same six steps on `test/fixtures/ir/ease-matrix.aeir.json` | The rows with a p16 letter above; any `KEY_READBACK` |
 
-| A bundle of more than 100 chunks, still open past 31 | The stress IR of `src/build/motion.test.ts` (200 layers of 300 keys, 101 chunks, 20 MB). The ramp stopped at 60 layers, 31 chunks, 6.1 MB, on its own rule: build flat (40.7 then 42.4 ms a layer), export not (3.98 then 5.74 s a layer). `phase2-exit-evidence.md`, the ramp | `AEB_DATA_100` passes the runtime's regex and the fake, and p08 measured single literals up to 5 MB; nobody has loaded this much across this many chunks. `layers[token].ms` and the total time |
+| A bundle of more than 100 chunks | **Answered by the closing run.** `handoff/stress200-02`, build only: 221 of 221 layers, 0 failed, 101 of 101 chunks, `AEB_DATA_100` loaded by name in 1229.8 ms, 137 s in all at load 43 to 381, 388.2 ms a dense layer. `phase2-exit-evidence.md`, closing step 3 | Nothing changed. Its export has still never run: at that size it would pass 3600 s |
 
 ## What each case's answer did
 
@@ -108,6 +108,26 @@ On the tree with L-22 to L-27. Numbers: `phase2-exit-evidence.md` under "Live ca
 | `set` on `text.position` and `text.scale` | Reaches AE, 4 of 4 frames | Nothing |
 | A rebase on a design frame | Children stay on their design rows while the card leaves | Nothing |
 | A 29.97 fps comp, not a row until now | Passes. Key times are not float32: `round(fround(t) * S) / S` | L-28, the fake's model |
+
+## Answered by the closing run (2026-10-31)
+
+Numbers: `phase2-exit-evidence.md` under "Closing run", step 1. Each bundle is `handoff/lc-<name>-01`.
+
+| Case | Answer | What changed |
+|---|---|---|
+| A remap value exactly on the nested comp's end | AE takes it and draws nothing from that frame on, as Skottie does. `lc-remap-03`, frames 29, 30, 31: 9 of 9 frames pass | L-35's `>=` stands |
+| A value past the end, and below 0 | AE refuses both, `Value 4 out of range 0 to 2`, `Value -0.33 out of range 0 to 2`, and the layer fails in the run with every Node command ok. The preview was the wrong model: it draws blank | L-37: `IR_VALUE_RANGE` at lint, a bake stops at the end, the fake refuses |
+| A stretched precomp under a remap | Keys in composition time on AE too: the clock read +7, +15, +29 px at frames 14, 30, 59 for 0 to 30 over 60 frames at stretch 200. 9 of 9 frames | Nothing |
+| A rig above a stencil with its children below | AE's parent link crosses the stack and the corners stay clipped. 9 of 10 frames, frame 66 failing, see below | Nothing |
+| An exit keyed on a rig before `parentTo` | L-30 holds on AE: design on 0 to 60, gone by 84, the frames read. 8 of 10, frames 70 and 76 failing, see below | Nothing |
+| `aeb verify --against ae` with a rig and a promoted group | Every text passes, so L-33's band says nothing on a keyed chain. 7 of 10: frame 12 is the row below; frames 36 and 44 read the same numbers with no rig (`lc-fade-ctl-01`), a white plate at 70 and 30 percent on a near-white page, so not the chain | Nothing. Open |
+| A selector on an empty text | Builds, 22 of 22 layers, frames pass, draws nothing, exports, `aeb motion verify` exit 0, 2 tracks, 4 keys, 49 comparisons | Nothing |
+
+| Rows new to AE, 37 of them, dashes and gradient keys among them | All pass on `handoff/ease-matrix-40`, read one row at a time, except what L-38 found on `Tile Center` and `Raw Point` on the first pass | L-38 |
+| `timing.walkMs` from `$.hiresTimer` | Positive on every export, 0.1 to 5.5 s | Nothing |
+| The matrix export at 797 cells | 387.3, about 389 and 598.0 s, near what polish expected and with the same unexplained spread | Nothing |
+
+**A collapsed-off precomp on a fractional position.** The frames that fail in the two rig bundles read a 1 px hairline: tile top at y 35.14 reads rows `238 / 251` in AE and `244 / 250` in the preview, centroid 0.525 to 0.751 px against the gate of 0.5, and the frame holding the rig on a half pixel fails the window at 29 of 28. Every frame with the rig on a whole pixel passes. AE rasterizes the CT-off tile and resamples it, the preview draws the vector, the family of `promoted-scale`. No gate moved, and these frames still fail, because neither bundle is part of the exit. Worth a `docs/fidelity.json` row.
 
 ## Left as they were, on purpose
 

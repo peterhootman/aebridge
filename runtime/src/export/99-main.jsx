@@ -4,8 +4,8 @@
 // unless $.global.AEB_EXPORT_DEFER is true, which lets a harness load the file and call AEB.X.main itself.
 // AEB.X.main returns { doc, text, channel, notes } and never throws; problems end up in the report palette.
 // The exporter is always full in this version (see 10-config).
-// ExportDoc.timing says where the time went: when the script started (epoch ms), reading the layers, serializing them (each as it is
-// read, then the assembly) and the slowest layer. The serialization cannot time itself from inside the text, so timing is added to the
+// ExportDoc.timing says where the time went: when the script started (epoch ms, the wall clock), and on AEB.X.clock reading the layers,
+// serializing them (each as it is read, then the assembly) and the slowest layer. The serialization cannot time itself from inside the text, so timing is added to the
 // finished text as its last member. What follows it, the channel, is the mtime of the last saved file less startedAt, the walk and the
 // serialization, and the report palette says it.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
@@ -20,16 +20,16 @@ AEB.X.newContext = function () {
     }
   }
   return {
-    t0: AEB.X.now(), notes: [], minted: 0, compCount: 0, layerCount: 0, propCount: 0, keyCount: 0, fatal: null,
+    t0: AEB.X.now(), clock0: AEB.X.clock(), notes: [], minted: 0, compCount: 0, layerCount: 0, propCount: 0, keyCount: 0, fatal: null,
     timing: { startedAt: 0, walkMs: 0, stringifyMs: 0, slowLayer: null }, progressAt: 0, progressLine: null,
-    step: 'start', channel: 'none', limits: limits, maxDepth: limits.maxDepth, caps: null, pref: null,
+    step: 'start', channel: 'none', limits: limits, maxDepth: limits.maxDepth, caps: null, pref: null, exportSaved: false,
     bundle: null, evidenceDir: null, currentTokens: null, groupAttrs: false, unattended: AEB.X.isUnattended()
   };
 };
 
 AEB.X.serialize = function (ctx, doc) {
-  var t0 = AEB.X.now(), text = AEB.stringify(doc);
-  ctx.timing.stringifyMs += AEB.X.now() - t0;
+  var t0 = AEB.X.clock(), text = AEB.stringify(doc);
+  ctx.timing.stringifyMs += AEB.X.clock() - t0;
   return text.substring(0, text.length - 1) + ',"timing":' + AEB.stringify(ctx.timing) + '}';
 };
 
@@ -121,8 +121,9 @@ AEB.X.main = function () {
         if (!ctx.evidenceDir.exists) {
           throw new Error('EVIDENCE_CHANNEL: EVIDENCE/ is missing next to aeb-export.jsx and could not be created');
         }
-        AEB.X.writeFolders(ctx, text);
+        ok = AEB.X.writeFolders(ctx, text);
       }
+      ctx.exportSaved = ok;
     }
   } catch (e) {
     ctx.fatal = 'at ' + ctx.step + ': ' + AEB.X.errText(e);
@@ -136,6 +137,7 @@ AEB.X.main = function () {
     }
   }
   AEB.X.report(ctx, text);
+  AEB.X.leaveStopReason(ctx);
   return { doc: doc, text: text, channel: ctx.channel, notes: ctx.notes };
 };
 

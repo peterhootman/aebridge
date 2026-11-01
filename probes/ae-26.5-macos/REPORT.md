@@ -566,6 +566,20 @@ X keyed, Y static, reads the same as Y on a flat track at every frame, worst 0. 
 
 The build is flat. The export grew 1.44 times per layer, so the 200-layer bundle stayed unlaunched: its case says to stop when either grows faster than linearly. Every part saves the whole project, 2.49 MB a part at 20 layers and 4.60 at 60. Both `aeb motion verify` runs passed, 108,041 and 324,081 comparisons. 101 chunks have still never loaded on AE.
 
+## 19. What a speed means on an effect's Point param (p37, p38, 2026-11-01)
+
+Found by the 797-cell matrix, `handoff/ease-matrix-30`: AE read every LINEAR speed on Motion Tile's Tile Center 400 times below the px/s chord, on a 400x400 comp. A control decided what that meant: a Position with the same keys and eases, sampled at every frame.
+
+| Layer holding the effect | LINEAR reads | A BEZIER speed of 156.2 written as px/s | The same divided by comp height | A written speed reads back |
+|---|---|---|---|---|
+| Solid, any size | chord px/s | 0.0065 px from the control | 26.6 px off | `x / h * h`, h the source's height: 400 of 400 |
+| Precomp | chord px/s | as a solid | as a solid | `x / h * h`, 400 of 400 |
+| Shape, text | chord / comp height: 300, 500, 360, 400 on comps of that height, scale 50 changes nothing | **24.7 px off a 78 px move** | **0.0065 px from the control** | unchanged, 400 of 400 |
+
+So AE holds this speed as a fraction of the source's height, and a layer with no source has height 1 going in and the comp's height when it draws. That is L-38. By the width the trip gives only 326 to 331 of 400, and unchanged 354 to 374. A Position beside them takes no trip: 400 of 400.
+
+p38 read a real bundle afterwards: `handoff/lc-tile-curve-01`, outExpo on Tile Center on a shape, a text, a solid and a precomp layer and a LINEAR control, `valueAtTime` at each of 31 frames against the IR's cubic, worst 0.002 px, on all five.
+
 ## Launcher requirement learned the hard way (applies to every probe and to the bridge CLI)
 
 - `DoScriptFile` AppleEvents are queued by AE. Killing `osascript` (shell timeout, or the default 120 s AppleEvent timeout `-1712`) does NOT stop the AE script; it keeps running with the "Executing Script <name>.jsx..." progress dialog blocking the UI (the dialog's time counter does not refresh while the engine is busy; its Cancel button works).

@@ -18,7 +18,8 @@
 // reference, decision R1b), its line count (ink bands, equal in both images) and each fill's ink-core colour (TEXT_GATES.color
 // levels), for every candidate. Against an After Effects frame the identity gates read the ink itself: its total (inkRatio,
 // another weight), the worst em window of what still differs (localInk: other glyphs, a line or a word moved), the colour of each
-// pixel of ink (colorOff) and ink just outside the text's region (strayInk); a preview candidate only reports those four. The
+// pixel of ink (colorOff) and ink just outside the text's region (strayInk); a preview candidate only reports those four, and is
+// held to a wide ink band (TEXT_STRENGTH) when the reference is an After Effects frame. The
 // footprint and mass centroids are readings and gate nothing. A text leaf that passes has its glyph pixels (only those) taken out
 // of the scoring mask, so the per-layer ratio, the global score and the window gate see only what is not glyph rasterization, the
 // backdrop inside the text box included. A text leaf that fails keeps its pixels and fails.
@@ -209,7 +210,7 @@ export function compare(
   const textInk = new Uint8Array(ignore.length);
   if (textLeaves.length > 0) {
     text = {
-      gates: { bbox: TEXT_GATES.bbox, shift: TEXT_GATES.shift, lines: 'equal', color: TEXT_GATES.color, ...(opts.textIdentity !== false ? { inkRatio: TEXT_GATES.inkRatio, localInk: TEXT_GATES.localInk, colorOff: TEXT_GATES.colorOff, strayInk: TEXT_GATES.strayInk } : {}), ...(opts.textPixels ? { pixelsScored: true } : {}) },
+      gates: { bbox: TEXT_GATES.bbox, shift: TEXT_GATES.shift, lines: 'equal', color: TEXT_GATES.color, ...(opts.textStrength === true && opts.textIdentity === false ? { inkBand: [...TEXT_STRENGTH] } : {}), ...(opts.textIdentity !== false ? { inkRatio: TEXT_GATES.inkRatio, localInk: TEXT_GATES.localInk, colorOff: TEXT_GATES.colorOff, strayInk: TEXT_GATES.strayInk } : {}), ...(opts.textPixels ? { pixelsScored: true } : {}) },
       // --text-pixels keeps the passing text in the scores: the verdicts mark a throwaway copy instead
       layers: textLeaves.map((leaf) =>
         textVerdict(
@@ -222,7 +223,7 @@ export function compare(
           textLeaves.filter((o) => o !== leaf).map((o) => o.rect),
           glyphs,
           unit,
-          { identity: opts.textIdentity !== false, ink: textInk },
+          { identity: opts.textIdentity !== false, strength: opts.textStrength === true, ink: textInk },
         ),
       ),
     };
@@ -366,6 +367,13 @@ export function compare(
  * are read and not gated (R3).
  */
 export const TEXT_GATES = { bbox: 1, shift: 0.75, color: 16, inkRatio: 0.1, localInk: 0.15, colorOff: 0.25, strayInk: 6 } as const;
+/**
+ * How much stronger or fainter a preview may draw a text than the After Effects frame it is held to (L-33). The identity gates are off
+ * for a preview, whose ink is Skia's, and every other gate reads a faint text as a good one: the same outline, and no ink core for
+ * the colour gate to read. On the real frames of the three bundles inkRatio reads 0.58 to 1.23 on correct text, and 4.28 and 4.99 on
+ * a text AE draws at 20 percent and the preview at 100.
+ */
+export const TEXT_STRENGTH: readonly [number, number] = [0.4, 2.5];
 /** Shape-leaf gates (comp pixels): ink-weighted centroid and each ink edge. Text is gated by TEXT_GATES. */
 export const GEOMETRY_GATES = { shape: { centroid: 0.5, edge: 1 } } as const;
 const INK = 0.1;
@@ -1183,9 +1191,10 @@ function coreColors(img: Bitmap, f: TextField, cov: Coverage, owned: Uint8Array)
  * grown by round(scale) frame pixels, are set in `scoring` (only those pixels: the backdrop inside the text box stays
  * scored). `glyphs`, when given, receives those glyph pixels whatever the verdict (the shape leaves are measured without
  * them), or the whole rect when the text could not be measured. `others` are the other text leaves' rects in comp px.
- * `opts.ink`, when given, receives the ink this leaf owns in either image, the fringe included.
+ * `opts.ink`, when given, receives the ink this leaf owns in either image, the fringe included. `opts.strength` holds a preview to
+ * the wide ink band of TEXT_STRENGTH with the identity gates off.
  */
-export function textVerdict(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scoring: Uint8Array, leaf: TextLeaf, scale: number, others: Rect[] = [], glyphs?: Uint8Array, unit = 1, opts: { identity?: boolean; ink?: Uint8Array } = {}): TextRow {
+export function textVerdict(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scoring: Uint8Array, leaf: TextLeaf, scale: number, others: Rect[] = [], glyphs?: Uint8Array, unit = 1, opts: { identity?: boolean; strength?: boolean; ink?: Uint8Array } = {}): TextRow {
   const grow = 2 * unit;
   const region = scaleRect({ x: leaf.rect.x - grow, y: leaf.rect.y - grow, width: leaf.rect.width + 2 * grow, height: leaf.rect.height + 2 * grow }, scale, ref.width, ref.height);
   const [x, y, w, h] = region;
@@ -1276,6 +1285,7 @@ export function textVerdict(ref: Bitmap, cand: Bitmap, ignore: Uint8Array, scori
     if ((out.strayInk as number) > TEXT_GATES.strayInk) why.push(`${out.strayInk} pixel(s) of ink just outside the text's box (gate ${TEXT_GATES.strayInk})`);
     if (!allow && agreement.localInk > TEXT_GATES.localInk) why.push(`the ink differs by ${out.localInk} in its worst em window (gate ${TEXT_GATES.localInk}: other glyphs, or glyphs or lines moved inside the text)`);
   }
+  if (!identity && opts.strength === true && agreement && !allow && (agreement.inkRatio < TEXT_STRENGTH[0] || agreement.inkRatio > TEXT_STRENGTH[1])) why.push(`${out.inkRatio} of the reference's ink (gate ${TEXT_STRENGTH[0]} to ${TEXT_STRENGTH[1]}: the same text at another strength, a fade on the wrong frames)`);
   const colorWhy: string[] = [];
   for (const c of out.colors) {
     if (c.ref && !c.cand) colorWhy.push(`no ink in fill ${c.fill} where the reference has ${c.ref}`);

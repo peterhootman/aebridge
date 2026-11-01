@@ -11,7 +11,7 @@ import type { AeKeyData, AeirProject, Animated, ExportDoc, Keyframe, Layer, Prop
 import { channelPrecision, checkEases, type EaseCheckResult } from '../../src/motion/check.ts';
 import { PENNER_BAKED, PENNER_CUBIC, PENNER_OVERSHOOT } from '../../src/motion/penner.ts';
 import { walkTracks } from '../../src/shared/compile.ts';
-import { buildEaseMatrix, MATRIX_CELLS, MATRIX_PATH } from './build-ease-matrix.ts';
+import { buildEaseMatrix, MATRIX_CELLS, MATRIX_PATH, MATRIX_SHORT_ROWS } from './build-ease-matrix.ts';
 
 const fixture = (): AeirProject => JSON.parse(readFileSync(MATRIX_PATH, 'utf8')) as AeirProject;
 
@@ -78,7 +78,53 @@ const TABLE: Record<string, string> = {
   'Selector Start': 'L O H H B H A A B B',
   'Selector End': 'L O H H B H A A B B',
   'Selector Offset': 'L O H H B H A A B B',
+  'Stroke Width': 'L O H H B H A A B B',
+  'COLOR Stroke': 'L O H B B H A A B B',
+  'Dash Offset': 'L O H H B H A A B B',
+  'Dash 1': 'L O H H B H A A B B',
+  'Gap 1': 'L O H H B H A A B B',
+  'Fill Opacity': 'L O H H B H A A B B',
+  'Gradient Start': 'L O H B B H A A B B',
+  'Gradient End': 'L O H B B H A A B B',
+  'Gradient Opacity': 'L O H H B H A A B B',
+  'Gradient Stroke Start': 'L O H B B H A A B B',
+  'Gradient Stroke End': 'L O H B B H A A B B',
+  'Gradient Stroke Opacity': 'L O H H B H A A B B',
+  'Rect Roundness': 'L O H H B H A A B B',
+  'Trim Start': 'L O H H B H A A B B',
+  'Trim End': 'L O H H B H A A B B',
+  'Trim Offset': 'L O H H B H A A B B',
+  'Group Opacity': 'L O H H B H A A B B',
+  'Animator Opacity': 'L O H H B H A A B B',
+  'Animator Rotation': 'L O H H B H A A B B',
+  'Shadow Color': 'L O H B B H A A B B',
+  'Shadow Direction': 'L O H H B H A A B B',
+  'Shadow Distance': 'L O H H B H A A B B',
+  'Shadow Softness': 'L O H H B H A A B B',
+  'Blur Blurriness': 'L O H H B H A A B B',
+  'Effect Fill Color': 'L O H B B H A A B B',
+  'Effect Fill Opacity': 'L O H H B H A A B B',
+  'Tint Black': 'L O H B B H A A B B',
+  'Tint White': 'L O H B B H A A B B',
+  'Tint Amount': 'L O H H B H A A B B',
+  'Tile Center': 'L O H B B H A A B B',
+  'Tile Width': 'L O H H B H A A B B',
+  'Tile Height': 'L O H H B H A A B B',
+  'Tile Output Width': 'L O H H B H A A B B',
+  'Tile Output Height': 'L O H H B H A A B B',
+  'Raw Scalar': 'L O H H B H A A B B',
+  'Raw Point': 'L O H B B H A A B B',
+  'Raw Color': 'L O H B B H A A B B',
 };
+
+test('the test\'s table is the contract\'s, row for row', () => {
+  const text = readFileSync(new URL('../../docs/dev-notes/phase2-contracts.md', import.meta.url), 'utf8');
+  const table = text.slice(text.indexOf('| Row (AE type, arity) |'), text.indexOf('A column stands for its whole family'));
+  const rows = table.split('\n').slice(2).filter((l) => l.startsWith('|') && !l.startsWith('| TEXT_DOCUMENT'));
+  const routes = rows.map((l) => l.split('|').slice(2, -1).map((c) => c.trim().replace(/ \(.*$/, '')).join(' '));
+  assert.deepEqual(routes, Object.values(TABLE));
+  assert.deepEqual(rows.slice(19).map((l) => (l.split('|')[1] as string).replace(/:.*$/, '').trim()), Object.keys(TABLE).slice(19), 'the rows the contract and this file name alike');
+});
 
 function familyOf(column: string): number {
   if (column === 'linear') return 0;
@@ -98,9 +144,10 @@ test('every cell of the contract table has its layer and its route; every family
       assert.deepEqual(got, want[f] === 'n' ? [] : [want[f]], `${row}, column ${f}`);
     }
     const oneD = row.startsWith('1D ');
-    assert.equal(cells.filter((c) => c.column.startsWith('cubic ')).length, oneD ? Object.keys(PENNER_CUBIC).length - PENNER_OVERSHOOT.length : 8, row);
-    assert.equal(cells.filter((c) => c.column.startsWith('back ')).length, 3, row);
-    assert.equal(cells.filter((c) => familyOf(c.column) === 4).length, oneD ? PENNER_BAKED.length : 2, row);
+    const short = MATRIX_SHORT_ROWS.includes(row);
+    assert.equal(cells.filter((c) => c.column.startsWith('cubic ')).length, short ? 1 : oneD ? Object.keys(PENNER_CUBIC).length - PENNER_OVERSHOOT.length : 8, row);
+    assert.equal(cells.filter((c) => c.column.startsWith('back ')).length, short ? 1 : 3, row);
+    assert.equal(cells.filter((c) => familyOf(c.column) === 4).length, short ? 1 : oneD ? PENNER_BAKED.length : 2, row);
   }
   assert.deepEqual(MATRIX_CELLS.filter((c) => c.row === 'TEXT_DOCUMENT'), [{ row: 'TEXT_DOCUMENT', column: 'hold', route: 'O' }]);
   const extras = MATRIX_CELLS.filter((c) => c.column === 'extra').map((c) => c.row);
@@ -144,6 +191,28 @@ test('every ease round-trips: bit-exact through the ae block, handles within 1e-
     'AE assigns a roving key its time (6.5 step 8)', 'AE assigns the eases of a roving key with its time (p16 h)', 'TEXT_DOCUMENT keys take no ease (measured p04)',
     'a roving key has no handle of its own (p16 h)', 'a zero-delta dimension', 'no handles',
   ]);
+});
+
+// What each short row keys: its own property, so a row that landed on the wrong leaf or on none cannot read as a pass.
+const LEAVES: Record<string, string> = {
+  'Stroke Width': 'ADBE Vector Stroke Width', 'COLOR Stroke': 'ADBE Vector Stroke Color', 'Dash Offset': 'ADBE Vector Stroke Offset', 'Dash 1': 'ADBE Vector Stroke Dash 1',
+  'Gap 1': 'ADBE Vector Stroke Gap 1', 'Fill Opacity': 'ADBE Vector Fill Opacity', 'Gradient Start': 'ADBE Vector Grad Start Pt', 'Gradient End': 'ADBE Vector Grad End Pt',
+  'Gradient Opacity': 'ADBE Vector Fill Opacity', 'Gradient Stroke Start': 'ADBE Vector Grad Start Pt', 'Gradient Stroke End': 'ADBE Vector Grad End Pt', 'Gradient Stroke Opacity': 'ADBE Vector Stroke Opacity',
+  'Rect Roundness': 'ADBE Vector Rect Roundness', 'Trim Start': 'ADBE Vector Trim Start', 'Trim End': 'ADBE Vector Trim End', 'Trim Offset': 'ADBE Vector Trim Offset', 'Group Opacity': 'ADBE Vector Group Opacity',
+  'Animator Opacity': 'ADBE Text Opacity', 'Animator Rotation': 'ADBE Text Rotation', 'Shadow Color': 'ADBE Drop Shadow-0001', 'Shadow Direction': 'ADBE Drop Shadow-0003', 'Shadow Distance': 'ADBE Drop Shadow-0004',
+  'Shadow Softness': 'ADBE Drop Shadow-0005', 'Blur Blurriness': 'ADBE Gaussian Blur 2-0001', 'Effect Fill Color': 'ADBE Fill-0002', 'Effect Fill Opacity': 'ADBE Fill-0005', 'Tint Black': 'ADBE Tint-0001',
+  'Tint White': 'ADBE Tint-0002', 'Tint Amount': 'ADBE Tint-0003', 'Tile Center': 'ADBE Tile-0001', 'Tile Width': 'ADBE Tile-0002', 'Tile Height': 'ADBE Tile-0003', 'Tile Output Width': 'ADBE Tile-0004',
+  'Tile Output Height': 'ADBE Tile-0005', 'Raw Scalar': 'ADBE Gaussian Blur 2-0001', 'Raw Point': 'ADBE Tile-0001', 'Raw Color': 'ADBE Fill-0002',
+};
+
+test('every short row keys the property it names, and the track has its one ease per side', () => {
+  assert.deepEqual(Object.keys(LEAVES).sort(), [...MATRIX_SHORT_ROWS].sort());
+  for (const [row, mn] of Object.entries(LEAVES)) {
+    const leaf = actualLeaves(`${row} cubic inOutCubic`).get(mn);
+    assert.equal(leaf?.keys?.length, 2, row);
+    assert.equal(leaf?.keys?.[0]?.ae?.easeOut.length, 1, row);
+  }
+  assert.deepEqual(built.run.run.easeArityAdjusted, [], 'a raw effect\'s point or colour takes one ease, as its row says');
 });
 
 function actualLeaves(layer: string): Map<string, RawProperty> {

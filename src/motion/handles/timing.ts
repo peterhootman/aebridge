@@ -36,6 +36,14 @@ function handlesFromAe(keys: Keyframe<unknown>[], pointer: string, layer: Layer,
   for (const k of keys) delete k.ae;
 }
 
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** Whether a key is one of a bake's samples, where a lower rate is meant to thin the keys out. */
+function inBake(track: KeyedTrack, t: number): boolean {
+  const b = track.baked;
+  return b !== undefined && t >= b.from && t <= b.to;
+}
+
 function rescaleKeys(state: MotionState, track: KeyedTrack, comp: Comp, layer: Layer, pointer: string, factor: number): void {
   handlesFromAe(track.keys, pointer, layer, comp.fps);
   const out: Keyframe<unknown>[] = [];
@@ -46,8 +54,16 @@ function rescaleKeys(state: MotionState, track: KeyedTrack, comp: Comp, layer: L
     if (Math.abs(t - exact) > 1e-9) state.report.push(motionItem('info', 'TIME_ROUNDED', `"${layer.name}" ${pointer}: key at frame ${key.t} lands on ${exact} at the new rate, rounded to ${t}`, at));
     const prev = out[out.length - 1];
     if (prev !== undefined && prev.t === t) {
+      // a step of one frame keeps a frame between its keys while one is free, or the track ramps from the earlier key to the next
+      const before = out[out.length - 2];
+      if (!same(prev.v, key.v) && !inBake(track, key.t) && t > 0 && (before === undefined || before.t < t - 1)) {
+        prev.t = t - 1;
+        out.push({ ...key, t });
+        return;
+      }
       // two keys on one frame: dense keys at a lower rate. The track's last key keeps its value, so it ends where it ended
-      state.report.push(motionItem('info', 'TIME_ROUNDED', `"${layer.name}" ${pointer}: two keys landed on frame ${t}, one was dropped`, at));
+      const lost = !same(prev.v, key.v) && !inBake(track, key.t);
+      state.report.push(motionItem(lost ? 'warn' : 'info', 'TIME_ROUNDED', `"${layer.name}" ${pointer}: two keys landed on frame ${t}, one was dropped`, at));
       if (i === track.keys.length - 1) out[out.length - 1] = { ...key, t };
       return;
     }

@@ -346,6 +346,42 @@ test('the stencil precomp is clipped once: corner pixels are blue at partial alp
   assert.ok(edge > 10, `the corner has an anti-aliased edge (${edge} px)`);
 });
 
+/** stencilDoc with a null above the stencil, keyed 100 px to the right over 30 frames, and the blue plate parented to it. */
+function rigDoc(grand = false): { doc: AeirProject; rig: string } {
+  const doc = stencilDoc();
+  const comp = doc.comps[0] as AeirProject['comps'][number];
+  const [stencil, blue] = comp.layers as [ShapeLayer, ShapeLayer];
+  const base = { role: 'content', inPoint: 0, outPoint: 60, startTime: 0, ae: { label: 0, shy: false, guide: false, locked: false, enabled: true }, blend: 'NORMAL', opacity: { k: 100 }, masks: [], effects: [], styles: [], markers: [], kind: 'null' };
+  const keyed = { anchor: { k: [0, 0] }, position: { keys: [{ t: 0, v: [0, 0] }, { t: 30, v: [100, 0] }] }, scale: { k: [100, 100] }, rotation: { k: 0 } };
+  const still = { anchor: { k: [0, 0] }, position: { k: [0, 0] }, scale: { k: [100, 100] }, rotation: { k: 0 } };
+  const rig = { ...base, id: 'cl:01JBG7QZ7V3M2X9K4N5P6R8RIG', name: 'Rig', transform: keyed } as unknown as Layer;
+  const low = { ...base, id: 'cl:01JBG7QZ7V3M2X9K4N5P6R8LOW', name: 'Low', transform: still, parent: rig.id } as unknown as Layer;
+  blue.parent = grand ? low.id : rig.id;
+  comp.layers = grand ? [rig, low, stencil, ...comp.layers.slice(1)] : [rig, stencil, ...comp.layers.slice(1)];
+  return { doc, rig: rig.id };
+}
+
+test('a layer below a stencil keeps a parent above it: a rig at the top of the stack still drives the layers the stencil clips', async () => {
+  for (const grand of [false, true]) {
+    const { doc, rig } = rigDoc(grand);
+    const { lottie, report } = project(doc);
+    const asset = lottie.assets.find((a) => a.id === `${doc.comps[0]?.id}#stencil-${grand ? 2 : 1}`) as { layers: LottieLayer[] } | undefined;
+    assert.ok(asset, 'the stencil precomp');
+    const plate = asset.layers.find((l) => l.ty === 4 && l.nm !== '■ BG') as LottieLayer;
+    assert.equal(typeof plate.parent, 'number', 'the old code dropped the link, so the plate sat still');
+    const copies = asset.layers.filter((l) => l.ty === 3);
+    assert.equal(copies.length, grand ? 2 : 1);
+    assert.ok(copies.every((l) => l.ln === undefined), 'the copy owns no layer id');
+    assert.equal((asset.layers.find((l) => l.ind === plate.parent) as LottieLayer).ty, 3);
+    assert.ok(!report.some((r) => (r.data as { feature?: string } | undefined)?.feature === 'stencil'));
+    assert.ok(lottie.layers.some((l) => l.ln === rig), 'the rig stays in its place in the stack');
+    const start = await ckFrame(lottie, {}, 0);
+    const moved = await ckFrame(lottie, {}, 30);
+    assert.deepEqual(start.px(60, 150), [0, 0, 255, 255], 'frame 0: the plate covers it');
+    assert.deepEqual(moved.px(60, 150), [255, 255, 255, 255], 'frame 30: the plate moved right and the white BG shows');
+  }
+});
+
 test('a stencil the preview cannot turn into a mask is hidden and reported, the layers below stay unclipped', () => {
   const { lottie, report } = project(stencilDoc({ keyed: true }));
   assert.deepEqual(lottie.layers.map((l) => [l.ty, l.nm, l.hd ?? false]), [[4, '▨ Phase0 corners', true], [4, 'Blue', false], [4, '■ BG', false]]);

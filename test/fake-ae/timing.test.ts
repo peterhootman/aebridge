@@ -133,3 +133,17 @@ test('the File shim lints every path below the bundle root (3.1): a bad name is 
   assert.deepEqual(fake.log.violations.map((v) => v.code), ['PATH_REJECTED']);
   assert.match(fake.log.violations[0]?.detail ?? '', /bad:name/);
 });
+
+test('a time remap holds 0 through the source length, both ends taken, and a value outside refuses as AE did (handoff/lc-remap-01, -02)', async () => {
+  const { snippet } = await import('./test-helpers.ts');
+  const { value } = snippet(
+    "var c = app.project.items.addComp('h', 100, 100, 1, 4, 30), n = app.project.items.addComp('n', 100, 100, 1, 2, 30);" +
+      " var l = c.layers.add(n); l.timeRemapEnabled = true; var r = l.property('ADBE Time Remapping');" +
+      " function T(f) { try { f(); return 'ok'; } catch (e) { return String(e); } }" +
+      " [T(function () { r.setValuesAtTimes([0, 1], [0, 2]); }), T(function () { r.setValuesAtTimes([1.5], [4]); }), T(function () { r.setValuesAtTimes([1.5], [-0.33]); })]",
+  );
+  const [end, past, under] = value as string[];
+  assert.equal(end, 'ok');
+  assert.match(past as string, /Unable to call .setValuesAtTimes. because of parameter 2\. Value 4 out of range 0 to 2\./);
+  assert.match(under as string, /Value -0\.33 out of range 0 to 2\./);
+});

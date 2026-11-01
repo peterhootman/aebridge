@@ -1,7 +1,7 @@
 // aeb ae run and the read commands say where an export's time went (ARCHITECTURE.md section 21 item 51). After Effects is not
 // launched here: exportRunTiming reads what a run left, so the export is written by hand.
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import type { ExportDoc, ExportTiming } from '../ir/index.ts';
@@ -23,6 +23,22 @@ function bundleWith(timing?: ExportTiming): string {
 test('the line reads as seconds for the steps and whole milliseconds for the slowest layer', () => {
   assert.equal(exportTimingLine(TIMING), 'export: read 2.9 s, serialize 5.6 s, slowest layer Animator Fill back inOutBack 516 ms');
   assert.equal(exportTimingLine({ ...TIMING, slowLayer: null }), 'export: read 2.9 s, serialize 5.6 s');
+});
+
+test('a negative time is left off the line, and stays in the document', async () => {
+  // handoff/motion-example-20 printed read -0.6 s: walkMs -554 from differences of a wall clock that stepped back
+  const stepped: ExportTiming = { ...TIMING, walkMs: -554 };
+  assert.equal(exportTimingLine(stepped), 'export: serialize 5.6 s, slowest layer Animator Fill back inOutBack 516 ms');
+  assert.equal(exportTimingLine({ ...TIMING, stringifyMs: -1 }), 'export: read 2.9 s, slowest layer Animator Fill back inOutBack 516 ms');
+  assert.equal(exportTimingLine({ ...TIMING, slowLayer: { name: 'x', ms: -3 } }), 'export: read 2.9 s, serialize 5.6 s');
+  assert.equal(exportTimingLine({ ...stepped, stringifyMs: -1, slowLayer: null }), 'export: no time to print, the script\'s clock stepped back');
+  const dir = bundleWith(stepped);
+  assert.deepEqual(newestExportTiming(dir), stepped, 'the raw number is kept');
+  const r = await run(['ae', 'ingest', path.join('EVIDENCE', 'export-01.json')], dir);
+  assert.doesNotMatch(r.stdout, /read -/);
+  assert.match(r.stdout, /export: serialize 5\.6 s/);
+  const decoded = JSON.parse(readFileSync(path.join(dir, 'EVIDENCE', 'export-01.json'), 'utf8')) as ExportDoc;
+  assert.equal(decoded.timing?.walkMs, -554);
 });
 
 test('newestExportTiming is null with no export, with an export older than the field, and on an export it cannot read', () => {

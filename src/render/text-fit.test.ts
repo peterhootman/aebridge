@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ROOT, run, tempDir } from '../cli/test-util.ts';
-import { prepareWith } from '../cli/render.ts';
+import { fidelityRows, prepareWith } from '../cli/render.ts';
 import type { AeirProject, TextLayer } from '../ir/types.ts';
 import * as fontsMod from '../fonts/index.ts';
 import * as lottieMod from '../lottie/index.ts';
@@ -63,6 +63,25 @@ const webDoc = (widths: Record<string, number>): LottieDoc => ({
   fr: 30, ip: 0, op: 1, w: 200, h: 200, layers: [],
   fonts: { list: [{ fName: 'F', fFamily: 'Fam', fStyle: 'Regular' }] },
   chars: Object.entries(widths).map(([ch, w]) => ({ ch, fFamily: 'Fam', style: 'Regular', w, size: 100 })),
+});
+
+test('a box text CanvasKit keeps on one line where the import predicts two is said, once and at info: the other engines break it', async () => {
+  const dir = tempDir('aeb-fit-whole-');
+  const imp = await run(['import', 'figma', path.join(ROOT, 'test', 'fixtures', 'figma', 'mcp', 'feature-grid'), '--source', 'mcp', '-o', 'fg.aeir.json'], dir);
+  assert.equal(imp.code, 0, imp.stderr);
+  const irFile = path.join(dir, 'fg.aeir.json');
+  const doc = JSON.parse(readFileSync(irFile, 'utf8')) as AeirProject;
+  const texts = doc.comps.flatMap((c) => c.layers).filter((l): l is TextLayer => l.kind === 'text' && l.place !== undefined);
+  const body = texts.find((l) => 'k' in l.doc && l.doc.k.text === 'See what grows each week.') as TextLayer;
+  assert.equal(body.place?.predicted.lineCount, 2);
+  const p = prepareWith({ fonts: fontsMod, lottie: lottieMod }, doc, irFile, dir, { glyphs: true, stage: 'render' });
+  const items = await fitBoxText(p.lottie, new Map(texts.flatMap((l) => (l.place ? [[l.id, l.place.predicted.lineCount] as [string, number]] : []))), p.fonts, p.assets);
+  const rows = items.filter((i) => i.code === 'TEXT_REFLOW_RISK' && /CanvasKit keeps 1 line/.test(i.message));
+  assert.equal(rows.length, 1, JSON.stringify(items.map((i) => i.message)));
+  assert.equal(rows[0]?.level, 'info');
+  assert.equal(rows[0]?.at, body.id);
+  assert.deepEqual(fidelityRows([], rows, 'canvaskit'), rows, 'fidelity.md says it on the engine it is true of');
+  assert.deepEqual(fidelityRows([], rows, 'skottie-native'), [], 'and only there');
 });
 
 test('lottieWebLines is lottie-web\'s own break loop: at the last space, mid-word without one, hard breaks, tracking, caps', () => {

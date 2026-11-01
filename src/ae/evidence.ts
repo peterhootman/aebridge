@@ -131,7 +131,8 @@ export interface NodeManifest {
   expected?: string;
   snapshot?: string;
   chunks?: { file: string; bytes?: number; sha8?: string; sha256?: string }[];
-  options?: { frames?: number[] };
+  entry?: string;
+  options?: { frames?: number[]; evidenceAep?: boolean };
   [k: string]: unknown;
 }
 

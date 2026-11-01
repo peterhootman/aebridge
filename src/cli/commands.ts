@@ -379,7 +379,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       str('ae-path', 'app', 'After Effects application to use'),
       bool('clear-lock', 'remove the launch lock a timed-out run left, then launch; aeb ae clear-lock does the first half alone'),
     ],
-    writes: '`EVIDENCE/` via the runtime (`EVIDENCE/.unattended` exists for the length of the launch, so the run shows no window), `report.*`',
+    writes: '`EVIDENCE/` via the runtime (`EVIDENCE/.unattended` exists for the length of the launch, so the run shows no window; a run that saved no evidence leaves `stopped-<ms>-<why>.txt`, empty, and the command answers `RUN_NO_EVIDENCE`), `report.*`',
     json: '`{ exit, ms, path, waitMs?, runMs? }`: `waitMs` and `runMs` split `ms` at the moment an exporter started, for `aeb-export.jsx` only',
   },
   {

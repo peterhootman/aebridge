@@ -997,6 +997,16 @@ function precompCompId(d: PlanDecision, layer: Layer, memberLayers: Layer[], siz
   return { id: derivedId('comp', layer.id), shared: false };
 }
 
+/** Whether the layer or anything it hangs from has a keyed transform. */
+function chainKeyed(comp: Comp, layer: Layer): boolean {
+  const seen = new Set<string>();
+  for (let l: Layer | undefined = layer; l !== undefined && !seen.has(l.id); l = comp.layers.find((x) => x.id === l?.parent)) {
+    seen.add(l.id);
+    if (transformKeyed(l)) return true;
+  }
+  return false;
+}
+
 /** Comp-space origin facts for a new precomp: the Figma box of its (0, 0) when the space it lifts is only translated. */
 function compOrigin(doc: AeirProject, comp: Comp, space: string | undefined, offset: Vec2, size: Vec2, source: Layer): Origin | undefined {
   const figma = source.origin?.figma;
@@ -1008,7 +1018,8 @@ function compOrigin(doc: AeirProject, comp: Comp, space: string | undefined, off
   let m: Mat | null = [1, 0, 0, 1, 0, 0];
   if (space !== undefined) {
     const s = comp.layers.find((l) => l.id === space);
-    m = s === undefined || transformKeyed(s) ? null : chainTo(comp, s, undefined, 0);
+    // frame 0 of a keyed chain is one place of many, not where the design has the space: a rig entering would move the box by its offset
+    m = s === undefined || chainKeyed(comp, s) ? null : chainTo(comp, s, undefined, 0);
   }
   if (root && m !== null && isTranslation(m)) {
     const ps = doc.meta.pixelScale;

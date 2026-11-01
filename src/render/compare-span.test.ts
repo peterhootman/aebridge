@@ -2,7 +2,7 @@
 // line count stays equal: what changed is which cells can fail the one, and what a fading text's rows and neighbours count for.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compare, leafGeometry } from './compare.ts';
+import { compare, GEOMETRY_GATES, leafGeometry } from './compare.ts';
 import { blank, encodePng, type Bitmap } from './pixels.ts';
 
 const W = 120;
@@ -100,4 +100,40 @@ test('a piece of a fading glyph where two rects overlap goes to the rect whose m
   const leaves = [textLeaf('value', { x: 30, y: 16, width: 20, height: 20 }), textLeaf('label', { x: 30, y: 34, width: 20, height: 16 })];
   const r = compare(encodePng(scene(false)), encodePng(scene(true)), [], [], { threshold: 0.1, scale: 1, leaves });
   assert.deepEqual(r.text?.layers.find((t) => t.id === 'value')?.bbox, [0, 0, 0, 0], 'the value does not take the label\'s ink, 6 px under its own');
+});
+
+// L-26 runs only with the centroid and the edges passing: a leaf that moved and changed span is no question of what counts as ink
+test('a span the agreed cells would pass still fails when the centroid fails too: the second reading is for a leaf that stayed put', () => {
+  const cand = plate(40, 60, 30.7, 50.7, 0.9);
+  shade(cand, 60, 30, 62, 50, 0.16);
+  const g = read(dot(0.07), cand);
+  assert.equal(g.pass, false, JSON.stringify(g));
+  assert.ok(Math.abs((g.centroid as [number, number])[1]) > GEOMETRY_GATES.shape.centroid, JSON.stringify(g));
+  assert.match(g.note ?? '', /ink span changed by/);
+});
+
+test('a span the agreed cells would pass still fails when an edge fails too', () => {
+  const ref = blank(W, H, [255, 255, 255, 255]);
+  shade(ref, 40, 30, 60, 50, 0.9);
+  shade(ref, 60, 30, 63, 50, 0.07);
+  const cand = blank(W, H, [255, 255, 255, 255]);
+  shade(cand, 40, 30, 60, 50, 0.9);
+  shade(cand, 60, 30, 63, 50, 0.16);
+  const g = leafGeometry(ref, cand, new Uint8Array(W * H), { id: 'dot', rect: { x: 35, y: 25, width: 35, height: 30 }, text: false }, 1);
+  assert.equal(g.pass, false, JSON.stringify(g));
+  assert.ok((g.edges as number[]).some((d) => Math.abs(d) > 2), JSON.stringify(g));
+});
+
+test('a tie the own rect is nearer stays with the leaf: the piece is its own ink, not the neighbour\'s', () => {
+  const scene = (piece: boolean): Bitmap => {
+    const b = blank(W, H, [255, 255, 255, 255]);
+    shade(b, 30, 20, 50, 30, 0.3); // the value, in the rect at 16 to 36
+    shade(b, 30, 40, 50, 48, 0.3); // the label, in the rect at 34 to 50
+    if (piece) shade(b, 34, 34, 38, 36, 0.3); // the foot of a value's letter, in the overlap of the two rects
+    return b;
+  };
+  const leaves = [textLeaf('value', { x: 30, y: 16, width: 20, height: 22 }), textLeaf('label', { x: 30, y: 34, width: 20, height: 26 })];
+  const r = compare(encodePng(scene(false)), encodePng(scene(true)), [], [], { threshold: 0.1, scale: 1, leaves });
+  assert.ok(((r.text?.layers.find((t) => t.id === 'value')?.bbox as number[])[3] as number) > 0, 'the bottom edge took the piece');
+  assert.deepEqual(r.text?.layers.find((t) => t.id === 'label')?.bbox, [0, 0, 0, 0], 'the label is not asked to own it');
 });

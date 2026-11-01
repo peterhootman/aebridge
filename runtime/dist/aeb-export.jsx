@@ -43,6 +43,25 @@ AEB.X.now = function () {
   return new Date().getTime();
 };
 
+// Milliseconds on a clock that does not step back, for differences only. The wall clock did: a real export summed new Date() differences
+// to a read time of -554 ms (handoff/motion-example-20). $.hiresTimer counts microseconds since it was last read and reading it resets it,
+// so every read lands in one running total and nothing else may read it. The builder's chunk times read it live on 26.5; that it never
+// steps back is what the fake models, not a measurement.
+AEB.X.elapsed = 0;
+
+AEB.X.clock = function () {
+  var us = 0;
+  try {
+    us = $.hiresTimer;
+  } catch (e) {
+    us = 0;
+  }
+  if (us > 0) {
+    AEB.X.elapsed += us / 1000;
+  }
+  return AEB.X.elapsed;
+};
+
 AEB.X.errText = function (e) {
   try {
     return String(e && e.message !== undefined ? e.message : e);
@@ -615,7 +634,7 @@ AEB.X.walkComps = function (ctx, roots) {
     }
     ctx.currentTokens = tokens;
     for (i = 1; i <= comp.numLayers; i++) {
-      t0 = AEB.X.now();
+      t0 = AEB.X.clock();
       layer = comp.layer(i);
       ctx.step = 'layer ' + comp.name + ' / ' + layer.name;
       AEB.X.progress(ctx, 'Reading layer ' + i + ' of ' + comp.numLayers + ' in ' + comp.name);
@@ -625,14 +644,14 @@ AEB.X.walkComps = function (ctx, roots) {
         props: AEB.X.readProps(ctx, layer),
         source: AEB.X.layerSource(layer)
       };
-      t1 = AEB.X.now();
+      t1 = AEB.X.clock();
       ms = t1 - t0;
       if (!timing.slowLayer || ms > timing.slowLayer.ms) {
         timing.slowLayer = { name: exp.identity.name, ms: ms };
       }
       rec.layers.push(AEB.rawJson(AEB.stringify(exp)));
       exp = null;
-      timing.stringifyMs += AEB.X.now() - t1;
+      timing.stringifyMs += AEB.X.clock() - t1;
       timing.walkMs += t1 - t0;
       ctx.layerCount++;
       try {
@@ -1443,6 +1462,17 @@ AEB.X.writeFolders = function (ctx, text) {
   return res.files.length > 0;
 };
 
+// An unattended run that saved no export has no report palette either, so the reason goes out in a file's name (the launcher answers
+// RUN_NO_EVIDENCE either way). Without lib/aeb-evidence.jsx there is nothing to leave it with.
+AEB.X.leaveStopReason = function (ctx) {
+  var notes = ctx.notes;
+  if (!ctx.unattended || ctx.exportSaved || !AEB.evidence || typeof AEB.evidence.leaveReason !== 'function') {
+    return;
+  }
+  AEB.evidence.leaveReason(ctx.evidenceDir && ctx.evidenceDir.exists ? ctx.evidenceDir : ctx.bundle,
+    ctx.fatal || (notes.length ? notes[notes.length - 1] : 'the export was not saved'));
+};
+
 AEB.X.paginate = function (text, size) {
   var pages = [], i;
   for (i = 0; i < text.length; i += size) {
@@ -1541,8 +1571,8 @@ AEB.X.report = function (ctx, json) {
   var lines = [], i;
   lines.push('aebridge export ' + AEB.X.VERSION + (ctx.fatal ? ' STOPPED: ' + ctx.fatal : ''));
   lines.push('comps ' + ctx.compCount + ', layers ' + ctx.layerCount + ', properties ' + ctx.propCount + ', keys ' + ctx.keyCount +
-    ', new tokens ' + ctx.minted + ', channel ' + ctx.channel + ', ' + (AEB.X.now() - ctx.t0) + ' ms (read ' + ctx.timing.walkMs +
-    ', serialize ' + ctx.timing.stringifyMs + ')');
+    ', new tokens ' + ctx.minted + ', channel ' + ctx.channel + ', ' + Math.round(AEB.X.clock() - ctx.clock0) + ' ms (read ' + Math.round(ctx.timing.walkMs) +
+    ', serialize ' + Math.round(ctx.timing.stringifyMs) + ')');
   for (i = 0; i < ctx.notes.length; i++) {
     lines.push(ctx.notes[i]);
   }
@@ -1563,8 +1593,8 @@ AEB.X.report = function (ctx, json) {
 // unless $.global.AEB_EXPORT_DEFER is true, which lets a harness load the file and call AEB.X.main itself.
 // AEB.X.main returns { doc, text, channel, notes } and never throws; problems end up in the report palette.
 // The exporter is always full in this version (see 10-config).
-// ExportDoc.timing says where the time went: when the script started (epoch ms), reading the layers, serializing them (each as it is
-// read, then the assembly) and the slowest layer. The serialization cannot time itself from inside the text, so timing is added to the
+// ExportDoc.timing says where the time went: when the script started (epoch ms, the wall clock), and on AEB.X.clock reading the layers,
+// serializing them (each as it is read, then the assembly) and the slowest layer. The serialization cannot time itself from inside the text, so timing is added to the
 // finished text as its last member. What follows it, the channel, is the mtime of the last saved file less startedAt, the walk and the
 // serialization, and the report palette says it.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
@@ -1579,16 +1609,16 @@ AEB.X.newContext = function () {
     }
   }
   return {
-    t0: AEB.X.now(), notes: [], minted: 0, compCount: 0, layerCount: 0, propCount: 0, keyCount: 0, fatal: null,
+    t0: AEB.X.now(), clock0: AEB.X.clock(), notes: [], minted: 0, compCount: 0, layerCount: 0, propCount: 0, keyCount: 0, fatal: null,
     timing: { startedAt: 0, walkMs: 0, stringifyMs: 0, slowLayer: null }, progressAt: 0, progressLine: null,
-    step: 'start', channel: 'none', limits: limits, maxDepth: limits.maxDepth, caps: null, pref: null,
+    step: 'start', channel: 'none', limits: limits, maxDepth: limits.maxDepth, caps: null, pref: null, exportSaved: false,
     bundle: null, evidenceDir: null, currentTokens: null, groupAttrs: false, unattended: AEB.X.isUnattended()
   };
 };
 
 AEB.X.serialize = function (ctx, doc) {
-  var t0 = AEB.X.now(), text = AEB.stringify(doc);
-  ctx.timing.stringifyMs += AEB.X.now() - t0;
+  var t0 = AEB.X.clock(), text = AEB.stringify(doc);
+  ctx.timing.stringifyMs += AEB.X.clock() - t0;
   return text.substring(0, text.length - 1) + ',"timing":' + AEB.stringify(ctx.timing) + '}';
 };
 
@@ -1680,8 +1710,9 @@ AEB.X.main = function () {
         if (!ctx.evidenceDir.exists) {
           throw new Error('EVIDENCE_CHANNEL: EVIDENCE/ is missing next to aeb-export.jsx and could not be created');
         }
-        AEB.X.writeFolders(ctx, text);
+        ok = AEB.X.writeFolders(ctx, text);
       }
+      ctx.exportSaved = ok;
     }
   } catch (e) {
     ctx.fatal = 'at ' + ctx.step + ': ' + AEB.X.errText(e);
@@ -1695,6 +1726,7 @@ AEB.X.main = function () {
     }
   }
   AEB.X.report(ctx, text);
+  AEB.X.leaveStopReason(ctx);
   return { doc: doc, text: text, channel: ctx.channel, notes: ctx.notes };
 };
 

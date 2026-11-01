@@ -171,6 +171,17 @@ AEB.X.writeFolders = function (ctx, text) {
   return res.files.length > 0;
 };
 
+// An unattended run that saved no export has no report palette either, so the reason goes out in a file's name (the launcher answers
+// RUN_NO_EVIDENCE either way). Without lib/aeb-evidence.jsx there is nothing to leave it with.
+AEB.X.leaveStopReason = function (ctx) {
+  var notes = ctx.notes;
+  if (!ctx.unattended || ctx.exportSaved || !AEB.evidence || typeof AEB.evidence.leaveReason !== 'function') {
+    return;
+  }
+  AEB.evidence.leaveReason(ctx.evidenceDir && ctx.evidenceDir.exists ? ctx.evidenceDir : ctx.bundle,
+    ctx.fatal || (notes.length ? notes[notes.length - 1] : 'the export was not saved'));
+};
+
 AEB.X.paginate = function (text, size) {
   var pages = [], i;
   for (i = 0; i < text.length; i += size) {
@@ -269,8 +280,8 @@ AEB.X.report = function (ctx, json) {
   var lines = [], i;
   lines.push('aebridge export ' + AEB.X.VERSION + (ctx.fatal ? ' STOPPED: ' + ctx.fatal : ''));
   lines.push('comps ' + ctx.compCount + ', layers ' + ctx.layerCount + ', properties ' + ctx.propCount + ', keys ' + ctx.keyCount +
-    ', new tokens ' + ctx.minted + ', channel ' + ctx.channel + ', ' + (AEB.X.now() - ctx.t0) + ' ms (read ' + ctx.timing.walkMs +
-    ', serialize ' + ctx.timing.stringifyMs + ')');
+    ', new tokens ' + ctx.minted + ', channel ' + ctx.channel + ', ' + Math.round(AEB.X.clock() - ctx.clock0) + ' ms (read ' + Math.round(ctx.timing.walkMs) +
+    ', serialize ' + Math.round(ctx.timing.stringifyMs) + ')');
   for (i = 0; i < ctx.notes.length; i++) {
     lines.push(ctx.notes[i]);
   }

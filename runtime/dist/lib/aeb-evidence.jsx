@@ -15,7 +15,7 @@
 // strings. That last property is what makes the fallback of chunk() legal: when a run of spaces is too long
 // to split around, every space is rewritten as the JSON escape  , which parses to the same value.
 //
-// Exposes AEB.evidence.{chunk, prefState, writeText, nextNumber, saveChannel, PARENT}.
+// Exposes AEB.evidence.{chunk, prefState, writeText, leaveReason, nextNumber, saveChannel, PARENT}.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 if (typeof AEB !== 'object' || AEB === null) {
@@ -144,6 +144,36 @@ AEB.evidence.writeText = function (file, text) {
     }
   }
   return ok;
+};
+
+// A run that saved no evidence still has one way to say why: the name of an empty file. File.open('w') creates the file and then
+// throws when the write preference is off (p01), and a script read a 100-character result back this way on 26.5 with the preference
+// off and no modal, so this needs no preference, no palette and no change to the project, which a refusal must leave as it was. The
+// time keeps the name new on every run. Written as stopped-<ms>-<why>.txt; Node reads it after the launch (src/cli/ae.ts). Returns
+// the file's name, or null when nothing could be left. Never throws.
+AEB.evidence.leaveReason = function (dir, why) {
+  var name, f;
+  try {
+    if (!dir || !dir.exists) {
+      return null;
+    }
+    name = 'stopped-' + new Date().getTime() + '-' + String(why).replace(/[^A-Za-z0-9_.]+/g, '-').substring(0, 180) + '.txt';
+    f = new File(dir.absoluteURI + '/' + name);
+  } catch (e) {
+    return null;
+  }
+  try {
+    if (f.open('w')) {
+      f.close();
+    }
+  } catch (e2) {
+    // the preference is off, which is what leaves the file
+  }
+  try {
+    return f.exists ? name : null;
+  } catch (e3) {
+    return null;
+  }
 };
 
 // The next free two-digit sequence number for <name>-<nn> in dir: a number is taken when any of

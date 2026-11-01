@@ -26,8 +26,12 @@ export const EVIDENCE_JSON_INVALID = 'EVIDENCE_JSON_INVALID';
 /** ExportDoc.timing as one line, so nobody has to open the channel by hand (11.1). The folder channel is what the run took beyond these. */
 export function exportTimingLine(timing: ExportTiming): string {
   const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
-  const slow = timing.slowLayer ? `, slowest layer ${timing.slowLayer.name} ${Math.round(timing.slowLayer.ms)} ms` : '';
-  return `export: read ${seconds(timing.walkMs)}, serialize ${seconds(timing.stringifyMs)}${slow}`;
+  const parts: string[] = [];
+  // a clock that stepped back left a negative sum, which no gate reads and no line should print as a time; the raw number stays in the JSON
+  if (timing.walkMs >= 0) parts.push(`read ${seconds(timing.walkMs)}`);
+  if (timing.stringifyMs >= 0) parts.push(`serialize ${seconds(timing.stringifyMs)}`);
+  if (timing.slowLayer && timing.slowLayer.ms >= 0) parts.push(`slowest layer ${timing.slowLayer.name} ${Math.round(timing.slowLayer.ms)} ms`);
+  return `export: ${parts.length > 0 ? parts.join(', ') : 'no time to print, the script\'s clock stepped back'}`;
 }
 /** An .aep handed to aeb ae ingest that carries no AEB: or PROBE: channel payload at all. */
 export const EXPORT_MISSING = 'EXPORT_MISSING';

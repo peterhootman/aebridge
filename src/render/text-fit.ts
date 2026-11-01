@@ -178,6 +178,8 @@ export async function fitBoxText(doc: LottieDoc, predicted: ReadonlyMap<string, 
       const measured = count(w0);
       if (measured < 0) continue;
       const lines = Math.max(measured, web(w0));
+      // no width helps a shaper that keeps the text whole: the other engines break it, so this is one backend's picture, and it is said
+      if (measured < want) out.push(item('info', 'TEXT_REFLOW_RISK', stage, `text "${typeof b.layer['nm'] === 'string' ? b.layer['nm'] : b.ln}": CanvasKit keeps ${measured} line(s) in the ${sz[0]} px box where the import predicts ${want}, so on --backend canvaskit it runs past its box; skottie-native and the browser break it`, { at: b.ln, data: { layer: b.ln, lines: measured, predicted: want, engine: 'canvaskit' } }));
       if (lines <= want) continue;
       let fit: number | null = null;
       for (let add = TEXT_FIT_STEP; add <= TEXT_FIT_MAX + 1e-9; add += TEXT_FIT_STEP) {

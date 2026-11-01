@@ -108,6 +108,8 @@ export interface Owner {
   /** The last key of ADBE Time Remapping went: AE switches remapping off (measured p16 e). */
   _remapCleared?(): void;
   _timeRemapOn?(): boolean;
+  /** What a time remap may hold, in seconds. */
+  _remapRange?(): [number, number];
   /** The comp's duration in seconds, on owners that live in a comp. */
   _compDuration?(): number;
   /** The comp's rate as given, what a key's time is stored against (p33). */
@@ -906,7 +908,7 @@ export class PropertyApi extends PropertyBaseApi {
       return [read('ADBE Position_0'), read('ADBE Position_1'), read('ADBE Position_2')];
     }
     if (p.pvt === 'MARKER') throw aeError('Can not get the value of a marker property; read keyValue(k).');
-    const v = p.keys.length > 0 && p.pvt !== 'TEXT_DOCUMENT' ? valueAtTime(p.kind, p.keys, t, p.arity) : p.keys.length > 0 ? holdText(p, t) : p.value;
+    const v = p.keys.length > 0 && p.pvt !== 'TEXT_DOCUMENT' ? valueAtTime(p.kind, p.keys, t, p.arity, pointUnit(p)) : p.keys.length > 0 ? holdText(p, t) : p.value;
     return this._out(v);
   }
   _out(v: unknown): unknown {
@@ -970,7 +972,7 @@ export class PropertyApi extends PropertyBaseApi {
     const p = this._p;
     if (!p.keyable() && p.pvt !== 'MARKER') throw aeError(`Can not create keyframes on ${p.mn}; it can not vary over time.`);
     const time = this._host._keyTime(Number(t), p.owner._compFps?.());
-    const v = p.pvt === 'NO_VALUE' ? undefined : p.keys.length > 0 ? cloneValue(p.pvt === 'TEXT_DOCUMENT' ? holdText(p, time) : valueAtTime(p.kind, p.keys, time, p.arity)) : cloneValue(p.value);
+    const v = p.pvt === 'NO_VALUE' ? undefined : p.keys.length > 0 ? cloneValue(p.pvt === 'TEXT_DOCUMENT' ? holdText(p, time) : valueAtTime(p.kind, p.keys, time, p.arity, pointUnit(p))) : cloneValue(p.value);
     return upsertKey(p, time, v, p.pvt === 'TEXT_DOCUMENT') + 1;
   }
   removeKey(k: unknown): void {
@@ -1030,11 +1032,11 @@ export class PropertyApi extends PropertyBaseApi {
   }
   keyInTemporalEase(k: unknown): KeyframeEaseApi[] {
     const i = this._easeIndex('keyInTemporalEase', k);
-    return reportedEase(this._p.kind, this._p.keys, i, 'in', this._p.arity).map((e) => rawEase(this._host, e));
+    return reportedEase(this._p.kind, this._p.keys, i, 'in', this._p.arity, pointUnit(this._p)).map((e) => rawEase(this._host, e));
   }
   keyOutTemporalEase(k: unknown): KeyframeEaseApi[] {
     const i = this._easeIndex('keyOutTemporalEase', k);
-    return reportedEase(this._p.kind, this._p.keys, i, 'out', this._p.arity).map((e) => rawEase(this._host, e));
+    return reportedEase(this._p.kind, this._p.keys, i, 'out', this._p.arity, pointUnit(this._p)).map((e) => rawEase(this._host, e));
   }
   setTemporalEaseAtKey(k: unknown, inEase: unknown, outEase?: unknown): void {
     const p = this._p;
@@ -1057,7 +1059,7 @@ export class PropertyApi extends PropertyBaseApi {
           this._host._trap('negative-speed-clamped', this._path(), `speed ${e.speed} stored as 0 on ${p.pvt}`);
           return { speed: 0, influence };
         }
-        return { speed: PERCENT_SPEED.has(p.mn) ? percentTrip(e.speed) : e.speed, influence };
+        return { speed: PERCENT_SPEED.has(p.mn) ? percentTrip(e.speed) : pointTrip(p, e.speed), influence };
       });
     if (key.inType !== 'BEZIER' || key.outType !== 'BEZIER') this._host._trap('ease-linear-to-bezier', this._path(), `key ${Number(k)} ${key.inType}/${key.outType} -> BEZIER/BEZIER`);
     key.inType = 'BEZIER';
@@ -1332,8 +1334,29 @@ function setSeparated(host: FakeAe, pos: PropNode, on: boolean): void {
   }
 }
 
+/** What AE reads a speed in on this property against px per second: comp heights on an effect's Point param on a shape or text layer, 1 elsewhere (measured p37). */
+export function pointUnit(p: PropNode): number {
+  if (p.pvt !== 'TwoD_SPATIAL') return 1;
+  const kind = p.owner._ownerKind();
+  if (kind !== 'shape' && kind !== 'text') return 1;
+  for (let up = p.parent; up !== null; up = up.parent) if (up.mn === 'ADBE Effect Parade') return p.owner._compSize()[1];
+  return 1;
+}
+
+/** A written speed on an effect's Point param goes in and out as a fraction of the source's height, one ulp away on 31 to 46 of 400 (measured p37). A shape or text layer has no source and keeps it. */
+function pointTrip(p: PropNode, x: number): number {
+  if (p.pvt !== 'TwoD_SPATIAL' || p.owner._ownerKind() !== 'av') return x;
+  for (let up = p.parent; up !== null; up = up.parent) {
+    if (up.mn !== 'ADBE Effect Parade') continue;
+    const h = p.owner._defaultsSize()[1];
+    return (x / h) * h;
+  }
+  return x;
+}
+
 function rangeCheck(p: PropNode, x: number, method: string, param: number): void {
-  const r = p.row?.range;
+  // a time remap has no range of its own: AE holds it to the source's length, both ends included (handoff/lc-remap-01 and -02)
+  const r = p.mn === 'ADBE Time Remapping' ? p.owner._remapRange?.() : p.row?.range;
   if (!r) return;
   const [lo, hi] = r;
   if ((lo !== null && x < lo) || (hi !== null && x > hi)) {

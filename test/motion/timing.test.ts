@@ -323,3 +323,22 @@ test('a rebase and a rescale are no key writes: they keep the picture, so a huma
   assert.deepEqual(pos.keys.map((k) => k.v), [[-190, -390], [-180, -390]]);
   assert.equal(pos.owner, 'human');
 });
+
+test('comp.fps to a lower rate keeps a one-frame step a step: the earlier key gives up a frame while one is free', () => {
+  const s = session();
+  s.api.sel('Hero').scale.keys([[0, [100, 100]], [41, [100, 100]], [42, [90, 90]], [60, [90, 90]]]);
+  s.api.comp.fps(15);
+  const t = (s.doc.comps.find((c) => c.name === 'Home') as Comp).layers.find((l) => l.name === 'Hero')?.transform.scale as Animated<[number, number]>;
+  assert.deepEqual(keysOf(t).map((k) => [k.t, k.v]), [[0, [100, 100]], [20, [100, 100]], [21, [90, 90]], [30, [90, 90]]]);
+});
+
+test('with no frame free the key is dropped and that warns, and a bake thinning out at a lower rate stays an info', () => {
+  const s = session();
+  s.api.sel('Hero').scale.keys([[0, [100, 100]], [40, [100, 100]], [41, [80, 80]], [42, [90, 90]], [60, [90, 90]]]);
+  s.api.sel('Fab').position.spring({ to: [320, 640], stiffness: 220, damping: 18, at: 12 });
+  s.api.comp.fps(15);
+  const rows = s.report.filter((i) => i.code === 'TIME_ROUNDED' && /two keys landed/.test(i.message));
+  assert.deepEqual(rows.filter((i) => i.level === 'warn').length, 1, JSON.stringify(rows.filter((i) => i.level === 'warn').map((i) => i.message)));
+  assert.match(rows.find((i) => i.level === 'warn')?.at ?? '', /transform\/scale/);
+  assert.ok(rows.filter((i) => i.level === 'info').length > 3, 'the spring\'s samples');
+});
