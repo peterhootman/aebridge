@@ -289,7 +289,8 @@ test('the BuildDoc: comps in dependency order, crop masks, shared defs, portable
 
 test('expected.export.json: sources, matte sources read back disabled, crop masks, effects, styles, text runs and the box anchor', () => {
   const { expected: e } = build();
-  assert.deepEqual(e.comps.map((c) => c.id), ['fig:1:1', 'fig:1:15', 'fig:1:10', 'fig:1:61'], 'the orphan comp is not exported back');
+  assert.deepEqual(e.comps.map((c) => c.id), ['fig:1:1', 'fig:1:15', 'fig:1:10', 'fig:1:61', 'cl:01JBPH1A000000000000000050'], 'the orphan comp carries the marker, so it is a root (P3-8)');
+  assert.deepEqual(e.roots, e.comps.map((c) => c.id));
   const main = e.comps[0];
   assert.ok(main);
   assert.deepEqual(main.markers.map((m) => [m.t, m.comment]), [[0, 'aeb'], [10 / 30, 'intro'], [45 / 30, 'outro']]);

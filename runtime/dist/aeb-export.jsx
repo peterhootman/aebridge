@@ -204,11 +204,9 @@ AEB.X.ulid = function () {
 // The exporter sits at the root of a handoff folder beside lib/ and aeb-export.config.jsx. The libs are
 // loaded with $.evalFile after an existence check, and the config is read and evaluated inside a function,
 // so a missing file is a message in the report palette instead of a missing-#include modal. The config
-// (section 6.1) is `var AEB_EXPORT = { buildId, manifest, scope: 'full' | 'delta', full, channel }`; when it
-// is absent a small dialog asks for the channel. One optional key beyond 6.1: groupAttrs (default false), which
-// adds the Mask Atom attributes to the export (30-props) once ExportDoc carries them. This exporter writes full exports: a 'delta' request is
-// exported in full and the report palette says so (the compare against the build's chunks of section 11.1
-// is not implemented yet), which readExport accepts because a full export carries every property.
+// (section 6.1) is `var AEB_EXPORT = { buildId, manifest, scope, full, channel, groupAttrs }`; when it
+// is absent a small dialog asks for the channel. groupAttrs (default true) sends the Mask Atom attributes (30-props). This exporter writes
+// full exports and nothing else (P3-20), which readExport takes because a full export carries every property.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.X.bundleDir = function () {
@@ -347,12 +345,16 @@ AEB.X.readConfig = function (ctx, dir) {
 // ---- 20-walk.jsx ----
 // 20-walk (exporter): which comps, their settings and markers, and every layer's identity and flags.
 //
-// Roots: the active comp; when none is active, every comp whose 'aeb' comp marker carries the config's
-// buildId (or any 'aeb' marker when the config names none). From the roots a queue visits every comp a
-// precomp layer references, once each. Identity (section 11.2): a layer's token is its first comment line
-// when it matches ^aeb:(fig|cl|ae|svg|lt):; a layer without one gets aeb:ae:<ulid> written as its new first comment
-// line, so the next export and the update build see the same token. Parent and matte references are written
-// as tokens, so every layer of a comp is tokenized before any layer is read. Times are seconds (AE-native).
+// Roots (P3-8): every comp whose 'aeb' comp marker carries the config's buildId, wherever the viewer is, so a precomp left open
+// exports the whole build; the active comp only when none does; every comp with an 'aeb' marker when the config names no build and
+// no comp is active. A queue reaches every comp a precomp layer references, once each, and ExportDoc.roots says where it started: a comp
+// nothing walked says nothing about its layers. Two passes (P3-23): the first collects every comp and layer and who keeps each token, since
+// AE copies a comment with a layer or a comp and leaves the original its id, so a copy always holds the higher one. Within one token
+// the lowest id keeps it and every other is minted aeb:ae:<ulid>, written back and exported with copyOf; a precompose gives moved layers
+// new ids and no copies, so their tokens stand. Identity (section 11.2): a token is a first comment line matching
+// ^aeb:(fig|cl|ae|svg|lt):; a layer or comp without one gets aeb:ae:<ulid> written as its new first comment line, so the next export and
+// the update build see the same token. Parent and matte references are written as tokens, so every layer of a comp is tokenized
+// before any layer is read. Times are seconds (AE-native).
 // Layer markers are the 'ADBE Marker' leaf of the props tree (type Custom, the marker list as its value, times
 // in seconds), the form src/build/expected.ts writes. Beyond the ExportLayer contract each layer carries
 // `source` (kind, and the comp id for precomps), which readExport needs to tell layer kinds apart.
@@ -444,8 +446,27 @@ AEB.X.aebMarker = function (comp) {
   return null;
 };
 
+// The comps whose 'aeb' marker holds the config's buildId, or any 'aeb' marker when the config names none.
+AEB.X.markedComps = function (cfg) {
+  var out = [], i, item, params;
+  for (i = 1; i <= app.project.numItems; i++) {
+    item = app.project.item(i);
+    if (!AEB.X.isComp(item)) {
+      continue;
+    }
+    params = AEB.X.aebMarker(item);
+    if (params && (!cfg.buildId || params.buildId === cfg.buildId)) {
+      out.push(item);
+    }
+  }
+  return out;
+};
+
 AEB.X.roots = function (ctx, cfg) {
-  var roots = [], active = null, i, item, params;
+  var roots = cfg.buildId ? AEB.X.markedComps(cfg) : [], active = null;
+  if (roots.length) {
+    return roots;
+  }
   try {
     active = app.project.activeItem;
   } catch (e) {
@@ -454,16 +475,7 @@ AEB.X.roots = function (ctx, cfg) {
   if (active && AEB.X.isComp(active)) {
     return [active];
   }
-  for (i = 1; i <= app.project.numItems; i++) {
-    item = app.project.item(i);
-    if (!AEB.X.isComp(item)) {
-      continue;
-    }
-    params = AEB.X.aebMarker(item);
-    if (params && (!cfg.buildId || params.buildId === cfg.buildId)) {
-      roots.push(item);
-    }
-  }
+  roots = AEB.X.markedComps(cfg);
   if (!roots.length) {
     throw new Error('NO_COMP: select the comp to export (or open it in the viewer) and run the exporter again');
   }
@@ -475,41 +487,93 @@ AEB.X.splitComment = function (c) {
   return { first: first, rest: rest.join('\r') };
 };
 
-// The token of one layer, writing aeb:ae:<ulid> into its comment when it has none.
-AEB.X.tokenize = function (ctx, layer) {
-  var c = '', parts, token, wasLocked = false;
+AEB.X.commentOf = function (item) {
   try {
-    c = String(layer.comment || '');
+    return String(item.comment || '');
   } catch (e) {
-    c = '';
+    return '';
   }
-  parts = AEB.X.splitComment(c);
-  if (AEB.X.TOKEN_RE.test(parts.first)) {
-    return { token: parts.first, comment: parts.rest };
-  }
-  token = 'aeb:ae:' + AEB.X.ulid();
-  try {
-    wasLocked = layer.locked === true;
-    if (wasLocked) {
-      layer.locked = false;
-    }
-    layer.comment = c.length ? token + '\r' + c : token;
-    if (wasLocked) {
-      layer.locked = true;
-    }
-    ctx.minted++;
-  } catch (e2) {
-    ctx.notes.push('could not write a token into ' + layer.name + ': ' + AEB.X.errText(e2));
-  }
-  return { token: token, comment: c };
 };
 
-AEB.X.compId = function (comp) {
-  var parts = AEB.X.splitComment(comp.comment);
-  if (AEB.X.TOKEN_RE.test(parts.first)) {
-    return parts.first.substring(4);
+// A token goes to the lowest id that holds it.
+AEB.X.claim = function (claims, comment, id) {
+  var first = AEB.X.splitComment(comment).first;
+  if (AEB.X.TOKEN_RE.test(first) && (!AEB.X.has(claims, first) || id < claims[first])) {
+    claims[first] = id;
   }
-  return 'ae:' + comp.id;
+};
+
+// The first pass: every comp the roots reach, each once, and who keeps each token. Comps and layers claim apart, as a comp's token is no layer's.
+AEB.X.survey = function (ctx, roots) {
+  var queue = roots.slice(0), seen = {}, comps = [], claims = { comps: {}, layers: {} }, comp, i, layer, src;
+  while (queue.length) {
+    comp = queue.shift();
+    if (AEB.X.has(seen, String(comp.id))) {
+      continue;
+    }
+    seen[String(comp.id)] = true;
+    comps.push(comp);
+    AEB.X.claim(claims.comps, AEB.X.commentOf(comp), comp.id);
+    for (i = 1; i <= comp.numLayers; i++) {
+      layer = comp.layer(i);
+      AEB.X.claim(claims.layers, AEB.X.commentOf(layer), AEB.X.layerId(layer));
+      try {
+        src = layer.source;
+        if (src && AEB.X.isComp(src)) {
+          queue.push(src);
+        }
+      } catch (e) {
+        // not an AV layer
+      }
+    }
+  }
+  return { comps: comps, claims: claims };
+};
+
+// A comment with a new token on top, the rest kept. A locked layer refuses a comment and nothing else stops it (p44).
+AEB.X.mint = function (ctx, item, rest, what) {
+  var token = 'aeb:ae:' + AEB.X.ulid(), wasLocked = false;
+  try {
+    wasLocked = what === 'layer' && item.locked === true;
+    if (wasLocked) {
+      item.locked = false;
+    }
+    item.comment = rest.length ? token + '\r' + rest : token;
+    if (wasLocked) {
+      item.locked = true;
+    }
+    ctx.minted++;
+  } catch (e) {
+    ctx.notes.push('could not write a token into ' + item.name + ': ' + AEB.X.errText(e));
+  }
+  return token;
+};
+
+// The token of one layer or comp: its own, or a new one where it has none or another holds its by the lower id.
+AEB.X.tokenize = function (ctx, item, claims, id, what) {
+  var c = AEB.X.commentOf(item), parts = AEB.X.splitComment(c), held = AEB.X.TOKEN_RE.test(parts.first), rec;
+  if (held && claims[parts.first] === id) {
+    return { token: parts.first, comment: parts.rest };
+  }
+  rec = { token: AEB.X.mint(ctx, item, held ? parts.rest : c, what), comment: held ? parts.rest : c };
+  if (held) {
+    rec.copyOf = parts.first;
+  }
+  return rec;
+};
+
+// Comps go first, since a layer's source names its comp by this id.
+AEB.X.compIdentities = function (ctx, comps, claims) {
+  var i, rec, id = {};
+  for (i = 0; i < comps.length; i++) {
+    rec = AEB.X.tokenize(ctx, comps[i], claims, comps[i].id, 'comp');
+    id[String(comps[i].id)] = { id: rec.token.substring(4), comment: rec.comment, copyOf: rec.copyOf ? rec.copyOf.substring(4) : null };
+  }
+  ctx.compIds = id;
+};
+
+AEB.X.compId = function (ctx, comp) {
+  return ctx.compIds[String(comp.id)].id;
 };
 
 // A solid source: instanceof SolidSource where the class is reachable, else a source with a color (only solids
@@ -530,7 +594,7 @@ AEB.X.isSolid = function (ms) {
   }
 };
 
-AEB.X.layerSource = function (layer) {
+AEB.X.layerSource = function (ctx, layer) {
   var src = { kind: 'other' }, s = null;
   try {
     if (layer.matchName === 'ADBE Vector Layer') {
@@ -549,7 +613,7 @@ AEB.X.layerSource = function (layer) {
       s = layer.source;
       if (s && AEB.X.isComp(s)) {
         src.kind = 'precomp';
-        src.comp = AEB.X.compId(s);
+        src.comp = AEB.X.compId(ctx, s);
       } else if (s && s.mainSource && AEB.X.isSolid(s.mainSource)) {
         src.kind = layer.adjustmentLayer === true ? 'adjustment' : 'solid';
         src.color = AEB.X.copy(s.mainSource.color);
@@ -592,15 +656,18 @@ AEB.X.flags = function (ctx, layer, tokens) {
     f.dimensionsSeparated = false;
   }
   try {
-    m = layer.trackMatteType;
-    if (m !== undefined && AEB.X.enumName('TrackMatteType', m) !== 'NO_TRACK_MATTE') {
+    // hasTrackMatte and not the type: a matte source moved away leaves its consumer at ALPHA with no source (p41), and the layer above is nothing to it
+    if (layer.hasTrackMatte === true) {
+      m = layer.trackMatteType;
       src = null;
       if (ctx.caps.trackMatteLayer && layer['trackMatteLayer']) {
         src = layer['trackMatteLayer'];
       } else if (layer.index > 1) {
         src = layer.containingComp.layer(layer.index - 1);
       }
-      f.matte = { source: src ? (tokens[src.index] || null) : null, type: AEB.X.enumName('TrackMatteType', m) };
+      if (src && tokens[src.index]) {
+        f.matte = { source: tokens[src.index], type: AEB.X.enumName('TrackMatteType', m) };
+      }
     }
   } catch (e14) {
     f.matte = null;
@@ -616,20 +683,31 @@ AEB.X.settings = function (comp) {
   return s;
 };
 
-// Walks the roots and the precomps they reference. Returns ExportDoc.comps.
-AEB.X.walkComps = function (ctx, roots) {
-  var queue = roots.slice(0), seen = {}, out = [], comp, i, layer, tokens, ids, rec, exp, src, t0, t1, ms, timing = ctx.timing;
-  while (queue.length) {
-    comp = queue.shift();
-    if (AEB.X.has(seen, String(comp.id))) {
-      continue;
-    }
-    seen[String(comp.id)] = true;
-    rec = { id: AEB.X.compId(comp), name: String(comp.name), settings: AEB.X.settings(comp), markers: AEB.X.readMarkers(comp.markerProperty), layers: [] };
+// One comp's record, with no layers yet.
+AEB.X.compRecord = function (ctx, comp) {
+  var ident = ctx.compIds[String(comp.id)], rec = { id: ident.id, name: String(comp.name), comment: ident.comment, label: 0, settings: AEB.X.settings(comp), markers: AEB.X.readMarkers(comp.markerProperty), layers: [] };
+  try {
+    rec.label = comp.label;
+  } catch (e) {
+    rec.label = 0;
+  }
+  if (ident.copyOf) {
+    rec.copyOf = ident.copyOf;
+  }
+  return rec;
+};
+
+// The second pass: every comp the survey found. Returns ExportDoc.comps.
+AEB.X.walkComps = function (ctx, comps, claims) {
+  var out = [], c, comp, i, layer, tokens, ids, rec, exp, t0, t1, ms, timing = ctx.timing;
+  for (c = 0; c < comps.length; c++) {
+    comp = comps[c];
+    rec = AEB.X.compRecord(ctx, comp);
     tokens = [];
     ids = [];
     for (i = 1; i <= comp.numLayers; i++) {
-      ids[i] = AEB.X.tokenize(ctx, comp.layer(i));
+      layer = comp.layer(i);
+      ids[i] = AEB.X.tokenize(ctx, layer, claims, AEB.X.layerId(layer), 'layer');
       tokens[i] = ids[i].token;
     }
     ctx.currentTokens = tokens;
@@ -642,8 +720,11 @@ AEB.X.walkComps = function (ctx, roots) {
         identity: { token: ids[i].token, layerId: AEB.X.layerId(layer), name: String(layer.name), comment: ids[i].comment },
         flags: AEB.X.flags(ctx, layer, tokens),
         props: AEB.X.readProps(ctx, layer),
-        source: AEB.X.layerSource(layer)
+        source: AEB.X.layerSource(ctx, layer)
       };
+      if (ids[i].copyOf) {
+        exp.identity.copyOf = ids[i].copyOf;
+      }
       t1 = AEB.X.clock();
       ms = t1 - t0;
       if (!timing.slowLayer || ms > timing.slowLayer.ms) {
@@ -654,14 +735,6 @@ AEB.X.walkComps = function (ctx, roots) {
       timing.stringifyMs += AEB.X.clock() - t1;
       timing.walkMs += t1 - t0;
       ctx.layerCount++;
-      try {
-        src = layer.source;
-        if (src && AEB.X.isComp(src) && !AEB.X.has(seen, String(src.id))) {
-          queue.push(src);
-        }
-      } catch (e) {
-        // not an AV layer
-      }
     }
     out.push(rec);
   }
@@ -688,17 +761,16 @@ AEB.X.layerId = function (layer) {
 // with gradient Type, Start, End, Highlight and Opacity, operators, dashes), masks, effects (without their
 // compositing-options groups), the enabled layer styles, the text document and text animators, and Time
 // Remapping when it is enabled, and the layer markers as the 'ADBE Marker' leaf (type Custom, value = the
-// marker list in seconds). 3D-only transform members, Material, Geometry and Audio options and the text path
-// and more-options groups are left out: the IR does not model them. The root group carries the layer's
-// `enabled` switch, like src/build/expected.ts.
+// marker list in seconds). 3D-only transform members, Material, Geometry and Audio options, a shape group's Materials, the text path
+// and more-options groups, an effect's compositing options and masks and a style that is off are left out: the IR does not model
+// them, and ExportDoc.filtered counts them by filter, with `modified` for those that read changed, so a human's work there does not
+// vanish with no row (P3-24). The root group carries the layer's `enabled` switch, like src/build/expected.ts.
 // Values are AE-native (RawProperty, section 3.2): arrays as AE reports them, SHAPE as { closed, v, i, o },
 // TEXT_DOCUMENT as an object of TextDocument attributes (50-text), LAYER_INDEX as the referenced layer's
 // token, MASK_INDEX as the mask's name. ADBE Vector Grad Colors is NO_VALUE (measured p02): it is exported
 // with its keys' times only, and its stops are recovered from the saved .aep in Node.
-// Mask Atom attributes (maskMode, inverted, locked) are not properties, and ExportDoc's PropertyGroup has no field
-// for them yet (docs/dev-notes/phase1-requests-runtime.md asks for `attrs`). They are written as
-// `attrs: { maskMode, inverted, locked }` on the Mask Atom group only when the config sets groupAttrs: true, so a
-// default export stays inside the committed schema.
+// Mask Atom attributes (maskMode, inverted, locked) are not properties: they go out as `attrs` on the Mask Atom group, or a human
+// change to them would be lost with no row (P3-17). A config with groupAttrs: false leaves them out.
 // ADBE Text Animator Properties lists all 103 properties from the moment the animator exists, a named group whose count
 // never moves (measured p16 f), and addProperty only un-hides the one it names. canSetExpression is the one attribute that
 // tells them apart: true on an added property, false on the rest and on Tracking Type (p17 e_props; enabled, active, elided,
@@ -734,6 +806,8 @@ AEB.X.TYPE_NAMES = {
   MASK_INDEX: 'MaskIndex', SHAPE: 'Shape', TEXT_DOCUMENT: 'TextDocument'
 };
 
+AEB.X.MATERIALS = 'ADBE Vector Materials Group';
+
 AEB.X.isLeaf = function (p) {
   try {
     return p.propertyType === PropertyType.PROPERTY;
@@ -742,42 +816,56 @@ AEB.X.isLeaf = function (p) {
   }
 };
 
-// Whether a child is exported, given the top-level group it lives under and its depth below it.
-AEB.X.keep = function (fr, p, separated) {
-  var mn = String(p.matchName);
+// The filter that leaves a child out, given the top-level group it lives under and its depth below it: null when it is exported, '' when
+// no human put it there and nothing is counted (a Position beside its separated axes, an animator's 103 listed properties).
+AEB.X.leftOut = function (fr, p, separated) {
+  var mn = String(p.matchName), kept;
   if (fr.mode === 'transform') {
-    if (!AEB.X.has(AEB.X.TRANSFORM_KEEP, mn)) {
-      return false;
-    }
     if (mn === 'ADBE Position') {
-      return !separated;
+      return separated ? '' : null;
     }
     if (mn === 'ADBE Position_0' || mn === 'ADBE Position_1') {
-      return separated;
+      return separated ? null : '';
     }
-    return true;
+    return AEB.X.has(AEB.X.TRANSFORM_KEEP, mn) ? null : 'transform';
+  }
+  if (mn === AEB.X.MATERIALS) {
+    return 'materials';
   }
   if (fr.mode === 'text' && fr.depth === 1) {
-    return AEB.X.has(AEB.X.TEXT_KEEP, mn);
+    return AEB.X.has(AEB.X.TEXT_KEEP, mn) ? null : 'text';
   }
   if (fr.mode === 'text' && String(fr.src.matchName) === 'ADBE Text Animator Properties') {
     try {
-      return p.canSetExpression === true;
+      return p.canSetExpression === true ? null : '';
     } catch (e0) {
-      return false;
+      return '';
     }
   }
   if (fr.mode === 'effects' && fr.depth === 2 && AEB.X.has(AEB.X.EFFECT_SKIP, mn)) {
-    return false;
+    return mn === 'ADBE Effect Mask Parade' ? 'effectMasks' : 'compositing';
   }
   if (fr.mode === 'styles' && fr.depth === 1) {
     try {
-      return p.enabled === true && !AEB.X.isLeaf(p) && mn !== 'ADBE Blend Options Group';
+      kept = p.enabled === true && !AEB.X.isLeaf(p) && mn !== 'ADBE Blend Options Group';
     } catch (e) {
-      return false;
+      kept = false;
     }
+    return kept ? null : 'styles';
   }
-  return true;
+  return null;
+};
+
+// One property a filter left out, as a count.
+AEB.X.noteFiltered = function (ctx, why, p) {
+  ctx.filtered[why] = (AEB.X.has(ctx.filtered, why) ? ctx.filtered[why] : 0) + 1;
+  try {
+    if (p.isModified === true) {
+      ctx.filtered.modified = (AEB.X.has(ctx.filtered, 'modified') ? ctx.filtered.modified : 0) + 1;
+    }
+  } catch (e) {
+    // a group with no such attribute
+  }
 };
 
 AEB.X.group = function (ctx, p) {
@@ -810,7 +898,7 @@ AEB.X.group = function (ctx, p) {
 
 AEB.X.readProps = function (ctx, layer) {
   var root = { mn: String(layer.matchName), name: String(layer.name), enabled: true, children: [] };
-  var stack = [], i, n, p, mode, g, fr, separated = false, max = ctx.maxDepth, markers;
+  var stack = [], i, n, p, mode, g, fr, separated = false, max = ctx.maxDepth, markers, why;
   try {
     root.enabled = layer.enabled === true;
   } catch (e0) {
@@ -834,6 +922,9 @@ AEB.X.readProps = function (ctx, layer) {
     p = layer.property(i);
     mode = AEB.X.has(AEB.X.TOP, String(p.matchName)) ? AEB.X.TOP[String(p.matchName)] : null;
     if (!mode) {
+      if (String(p.matchName) !== 'ADBE Marker') {
+        AEB.X.noteFiltered(ctx, 'layer', p);
+      }
       continue;
     }
     if (mode === 'timeRemap') {
@@ -871,7 +962,14 @@ AEB.X.readProps = function (ctx, layer) {
     }
     p = fr.src.property(fr.i);
     fr.i++;
-    if (!p || !AEB.X.keep(fr, p, separated)) {
+    if (!p) {
+      continue;
+    }
+    why = AEB.X.leftOut(fr, p, separated);
+    if (why !== null) {
+      if (why !== '') {
+        AEB.X.noteFiltered(ctx, why, p);
+      }
       continue;
     }
     if (AEB.X.isLeaf(p)) {
@@ -951,8 +1049,12 @@ AEB.X.readProp = function (ctx, p, layer) {
     return out;
   }
   try {
-    if (p.expressionEnabled === true && p.expression) {
-      expression = String(p.expression);
+    if (p.expression) {
+      if (p.expressionEnabled === true) {
+        expression = String(p.expression);
+      } else {
+        AEB.X.noteFiltered(ctx, 'expressionsOff', p);
+      }
     }
   } catch (e3) {
     // properties that cannot carry an expression
@@ -1638,7 +1740,7 @@ AEB.X.report = function (ctx, json) {
 // Runs as soon as the file is loaded (File > Scripts > Run Script File passes no arguments, section 6.1),
 // unless $.global.AEB_EXPORT_DEFER is true, which lets a harness load the file and call AEB.X.main itself.
 // AEB.X.main returns { doc, text, channel, notes } and never throws; problems end up in the report palette.
-// The exporter is always full in this version (see 10-config).
+// The exporter is always full (P3-20: the channel is the cost, not the serialization, and readExport reads a full export).
 // ExportDoc.timing says where the time went: when the script started (epoch ms, the wall clock), and on AEB.X.clock reading the layers,
 // serializing them (each as it is read, then the assembly) and the slowest layer. The serialization cannot time itself from inside the text, so timing is added to the
 // finished text as its last member. What follows it, the channel, is the mtime of the last saved file less startedAt, the walk and the
@@ -1655,7 +1757,7 @@ AEB.X.newContext = function () {
     }
   }
   return {
-    t0: AEB.X.now(), clock0: AEB.X.clock(), notes: [], minted: 0, compCount: 0, layerCount: 0, propCount: 0, keyCount: 0, fatal: null,
+    t0: AEB.X.now(), clock0: AEB.X.clock(), notes: [], minted: 0, compCount: 0, layerCount: 0, propCount: 0, keyCount: 0, fatal: null, compIds: {}, filtered: {},
     timing: { startedAt: 0, walkMs: 0, stringifyMs: 0, slowLayer: null }, progressAt: 0, progressLine: null,
     step: 'start', channel: 'none', limits: limits, maxDepth: limits.maxDepth, caps: null, pref: null, exportSaved: false,
     bundle: null, evidenceDir: null, currentTokens: null, groupAttrs: false, unattended: AEB.X.isUnattended()
@@ -1669,7 +1771,7 @@ AEB.X.serialize = function (ctx, doc) {
 };
 
 AEB.X.main = function () {
-  var ctx = AEB.X.newContext(), cfg = null, doc = null, text = null, roots, k, ok, buildId = null, params, suppressed = false;
+  var ctx = AEB.X.newContext(), cfg = null, doc = null, text = null, roots, walk, k, ok, buildId = null, params, suppressed = false;
   ctx.timing.startedAt = ctx.t0;
   AEB.X.resetWindows(ctx);
   try {
@@ -1701,10 +1803,7 @@ AEB.X.main = function () {
       }
       ctx.maxDepth = ctx.limits.maxDepth;
     }
-    ctx.groupAttrs = cfg.groupAttrs === true;
-    if (cfg.scope === 'delta' && cfg.full !== true) {
-      ctx.notes.push('delta export is not implemented in this exporter; the export is full');
-    }
+    ctx.groupAttrs = cfg.groupAttrs !== false;
     ctx.evidenceDir = new Folder(ctx.bundle.absoluteURI + '/EVIDENCE');
     if (!ctx.evidenceDir.exists) {
       try {
@@ -1720,6 +1819,9 @@ AEB.X.main = function () {
     if (params && params.buildId) {
       buildId = String(params.buildId);
     }
+    ctx.step = 'identity';
+    walk = AEB.X.survey(ctx, roots);
+    AEB.X.compIdentities(ctx, walk.comps, walk.claims.comps);
     ctx.step = 'walk';
     ctx.channel = AEB.X.chooseChannel(ctx, cfg);
     doc = {
@@ -1728,12 +1830,17 @@ AEB.X.main = function () {
       buildId: buildId,
       scope: 'full',
       channel: ctx.channel,
-      comps: []
+      roots: [],
+      comps: [],
+      filtered: ctx.filtered
     };
+    for (k = 0; k < roots.length; k++) {
+      doc.roots.push(AEB.X.compId(ctx, roots[k]));
+    }
     try { doc.app.version = String(app.version); } catch (e1) { doc.app.version = ''; }
     try { doc.app.os = String($.os); } catch (e2) { doc.app.os = ''; }
     doc.app.engine = 'ExtendScript';
-    doc.comps = AEB.X.walkComps(ctx, roots);
+    doc.comps = AEB.X.walkComps(ctx, walk.comps, walk.claims.layers);
     ctx.compCount = doc.comps.length;
     ctx.step = 'stringify';
     AEB.X.progress(ctx, 'Writing out ' + ctx.layerCount + ' layers, ' + ctx.keyCount + ' keys');

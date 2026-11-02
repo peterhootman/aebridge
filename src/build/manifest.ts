@@ -144,6 +144,7 @@ export interface ExportConfig {
   scope: 'full' | 'delta';
   full: boolean;
   channel: 'file' | 'folders' | 'pages';
+  groupAttrs: boolean; // the Mask Atom attributes go out with the export (P3-17)
 }
 
 /** `aeb-export.config.jsx`: var AEB_EXPORT = {...}; #included by the exporter (section 6.1). */

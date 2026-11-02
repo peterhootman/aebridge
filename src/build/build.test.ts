@@ -166,7 +166,7 @@ test('the manifest literal lists the chunks exactly, and the chunks reassemble t
   assert.deepEqual(norm(unchunk(texts)), norm(snap.build));
   assert.equal(snap.doc.meta.buildId, BUILD_ID);
   const cfg = evalLiteral(readFileSync(r.exportConfig, 'latin1'), 'AEB_EXPORT');
-  assert.deepEqual(cfg, { buildId: BUILD_ID, manifest: 'phase0.manifest.jsx', scope: 'delta', full: false, channel: 'folders' });
+  assert.deepEqual(cfg, { buildId: BUILD_ID, manifest: 'phase0.manifest.jsx', scope: 'full', full: true, channel: 'folders', groupAttrs: true });
   const mj = JSON.parse(readFileSync(path.join(out, 'manifest.json'), 'utf8')) as { buildId: string; chunks: { bytes: number }[] };
   assert.equal(mj.buildId, BUILD_ID);
   assert.deepEqual(mj.chunks.map((c) => c.bytes), manifest.chunks.map((c) => c.bytes));

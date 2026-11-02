@@ -1,0 +1,80 @@
+// One FakeAe across build, edit, export and a second bundle: the fake's side of a round trip (P3-21). runBundle news a fake for each call, so
+// nothing could sit between a build and its export; here a script a test or the exit harness writes runs on the project the bundle left, as it
+// does on real After Effects, and what comes back is read the way Node reads a real save: the newest export-<nn>.aep through src/ae/rifx.ts.
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { readChannelParts, walkRifx, type RifxChunk } from '../../src/ae/rifx.ts';
+import { FakeAe } from './host.ts';
+import { findEntry, FULL_OVERRIDE, FULL_PRELUDE, resolveExporter } from './index.ts';
+import { FakeAeError, type ExportDoc, type FakeAeOptions } from './types.ts';
+import { realToVirtual, virtualBase } from './vfs.ts';
+
+export interface SessionExport {
+  export: ExportDoc;
+  chunks: RifxChunk[]; // the first part's RIFX chunks: a project in full, what the gradient join reads
+  file: string; // the virtual path of the save
+}
+
+export class FakeSession {
+  readonly fake: FakeAe;
+  constructor(opts: FakeAeOptions = {}) {
+    this.fake = new FakeAe(opts);
+  }
+
+  private enter(bundleDir: string): { real: string; virtual: string } {
+    const real = path.resolve(bundleDir);
+    const virtual = realToVirtual(real);
+    this.fake._currentFolder = virtual;
+    this.fake._bundleRoot = virtual;
+    return { real, virtual };
+  }
+
+  /** The bundle's entry, on the project as it stands. */
+  build(bundleDir: string, opts: { entry?: string } = {}): void {
+    const { real } = this.enter(bundleDir);
+    const entry = opts.entry ? path.resolve(real, opts.entry) : findEntry(real);
+    this.fake.run({ file: realToVirtual(entry), label: 'build' });
+  }
+
+  /** A script of the caller's, as `aeb ae run` runs a loose .jsx. Returns its value, and throws what the script threw. */
+  edit(text: string, label = 'human'): unknown {
+    const out = this.fake.run({ file: `/fake-ae-session/${label}.jsx`, text, label });
+    if (out.error !== null) throw new FakeAeError('EDIT_FAILED', out.error, { calls: this.fake.log });
+    return out.value;
+  }
+
+  /** The bundle's aeb-export.jsx on the project as it stands, and the export it saved. */
+  export(bundleDir: string): SessionExport {
+    const { real, virtual } = this.enter(bundleDir);
+    const exporter = resolveExporter(real);
+    const opts: Parameters<FakeAe['run']>[0] = { file: `${virtual}/aeb-export.jsx`, label: 'export' };
+    if (path.resolve(exporter) !== path.join(real, 'aeb-export.jsx')) opts.text = readFileSync(exporter, 'utf8');
+    if (existsSync(path.join(real, 'aeb-export.config.jsx'))) opts.injectAfter = { file: 'aeb-export.config.jsx', text: FULL_OVERRIDE };
+    else opts.prelude = FULL_PRELUDE;
+    this.fake.run(opts);
+    return this.newestExport(virtual);
+  }
+
+  private newestExport(virtual: string): SessionExport {
+    let nn = -1;
+    let parts: { k: number; file: string; data: Buffer }[] = [];
+    for (const f of this.fake._vfs.files()) {
+      if (!f.path.startsWith(`${virtual}/`)) continue;
+      const m = /^export-(\d{2,})(?:\.(\d+))?\.aep$/.exec(virtualBase(f.path));
+      if (!m) continue;
+      const n = Number(m[1]);
+      const k = m[2] === undefined ? 0 : Number(m[2]);
+      if (n > nn) {
+        nn = n;
+        parts = [];
+      }
+      if (n === nn) parts.push({ k, file: f.path, data: f.data });
+    }
+    const first = parts.sort((a, b) => a.k - b.k)[0];
+    if (!first) throw new FakeAeError('EXPORT_MISSING', `the exporter saved no export-<nn>.aep under ${virtual}`, { calls: this.fake.log });
+    const perPart = parts.map((p) => walkRifx(p.data));
+    const text = readChannelParts(perPart)['export']?.text;
+    if (text === undefined) throw new FakeAeError('EXPORT_MISSING', `${first.file} holds no export channel`, { calls: this.fake.log });
+    return { export: JSON.parse(text) as ExportDoc, chunks: perPart[0] as RifxChunk[], file: first.file };
+  }
+}

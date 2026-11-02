@@ -5,17 +5,16 @@
 // with gradient Type, Start, End, Highlight and Opacity, operators, dashes), masks, effects (without their
 // compositing-options groups), the enabled layer styles, the text document and text animators, and Time
 // Remapping when it is enabled, and the layer markers as the 'ADBE Marker' leaf (type Custom, value = the
-// marker list in seconds). 3D-only transform members, Material, Geometry and Audio options and the text path
-// and more-options groups are left out: the IR does not model them. The root group carries the layer's
-// `enabled` switch, like src/build/expected.ts.
+// marker list in seconds). 3D-only transform members, Material, Geometry and Audio options, a shape group's Materials, the text path
+// and more-options groups, an effect's compositing options and masks and a style that is off are left out: the IR does not model
+// them, and ExportDoc.filtered counts them by filter, with `modified` for those that read changed, so a human's work there does not
+// vanish with no row (P3-24). The root group carries the layer's `enabled` switch, like src/build/expected.ts.
 // Values are AE-native (RawProperty, section 3.2): arrays as AE reports them, SHAPE as { closed, v, i, o },
 // TEXT_DOCUMENT as an object of TextDocument attributes (50-text), LAYER_INDEX as the referenced layer's
 // token, MASK_INDEX as the mask's name. ADBE Vector Grad Colors is NO_VALUE (measured p02): it is exported
 // with its keys' times only, and its stops are recovered from the saved .aep in Node.
-// Mask Atom attributes (maskMode, inverted, locked) are not properties, and ExportDoc's PropertyGroup has no field
-// for them yet (docs/dev-notes/phase1-requests-runtime.md asks for `attrs`). They are written as
-// `attrs: { maskMode, inverted, locked }` on the Mask Atom group only when the config sets groupAttrs: true, so a
-// default export stays inside the committed schema.
+// Mask Atom attributes (maskMode, inverted, locked) are not properties: they go out as `attrs` on the Mask Atom group, or a human
+// change to them would be lost with no row (P3-17). A config with groupAttrs: false leaves them out.
 // ADBE Text Animator Properties lists all 103 properties from the moment the animator exists, a named group whose count
 // never moves (measured p16 f), and addProperty only un-hides the one it names. canSetExpression is the one attribute that
 // tells them apart: true on an added property, false on the rest and on Tracking Type (p17 e_props; enabled, active, elided,
@@ -51,6 +50,8 @@ AEB.X.TYPE_NAMES = {
   MASK_INDEX: 'MaskIndex', SHAPE: 'Shape', TEXT_DOCUMENT: 'TextDocument'
 };
 
+AEB.X.MATERIALS = 'ADBE Vector Materials Group';
+
 AEB.X.isLeaf = function (p) {
   try {
     return p.propertyType === PropertyType.PROPERTY;
@@ -59,42 +60,56 @@ AEB.X.isLeaf = function (p) {
   }
 };
 
-// Whether a child is exported, given the top-level group it lives under and its depth below it.
-AEB.X.keep = function (fr, p, separated) {
-  var mn = String(p.matchName);
+// The filter that leaves a child out, given the top-level group it lives under and its depth below it: null when it is exported, '' when
+// no human put it there and nothing is counted (a Position beside its separated axes, an animator's 103 listed properties).
+AEB.X.leftOut = function (fr, p, separated) {
+  var mn = String(p.matchName), kept;
   if (fr.mode === 'transform') {
-    if (!AEB.X.has(AEB.X.TRANSFORM_KEEP, mn)) {
-      return false;
-    }
     if (mn === 'ADBE Position') {
-      return !separated;
+      return separated ? '' : null;
     }
     if (mn === 'ADBE Position_0' || mn === 'ADBE Position_1') {
-      return separated;
+      return separated ? null : '';
     }
-    return true;
+    return AEB.X.has(AEB.X.TRANSFORM_KEEP, mn) ? null : 'transform';
+  }
+  if (mn === AEB.X.MATERIALS) {
+    return 'materials';
   }
   if (fr.mode === 'text' && fr.depth === 1) {
-    return AEB.X.has(AEB.X.TEXT_KEEP, mn);
+    return AEB.X.has(AEB.X.TEXT_KEEP, mn) ? null : 'text';
   }
   if (fr.mode === 'text' && String(fr.src.matchName) === 'ADBE Text Animator Properties') {
     try {
-      return p.canSetExpression === true;
+      return p.canSetExpression === true ? null : '';
     } catch (e0) {
-      return false;
+      return '';
     }
   }
   if (fr.mode === 'effects' && fr.depth === 2 && AEB.X.has(AEB.X.EFFECT_SKIP, mn)) {
-    return false;
+    return mn === 'ADBE Effect Mask Parade' ? 'effectMasks' : 'compositing';
   }
   if (fr.mode === 'styles' && fr.depth === 1) {
     try {
-      return p.enabled === true && !AEB.X.isLeaf(p) && mn !== 'ADBE Blend Options Group';
+      kept = p.enabled === true && !AEB.X.isLeaf(p) && mn !== 'ADBE Blend Options Group';
     } catch (e) {
-      return false;
+      kept = false;
     }
+    return kept ? null : 'styles';
   }
-  return true;
+  return null;
+};
+
+// One property a filter left out, as a count.
+AEB.X.noteFiltered = function (ctx, why, p) {
+  ctx.filtered[why] = (AEB.X.has(ctx.filtered, why) ? ctx.filtered[why] : 0) + 1;
+  try {
+    if (p.isModified === true) {
+      ctx.filtered.modified = (AEB.X.has(ctx.filtered, 'modified') ? ctx.filtered.modified : 0) + 1;
+    }
+  } catch (e) {
+    // a group with no such attribute
+  }
 };
 
 AEB.X.group = function (ctx, p) {
@@ -127,7 +142,7 @@ AEB.X.group = function (ctx, p) {
 
 AEB.X.readProps = function (ctx, layer) {
   var root = { mn: String(layer.matchName), name: String(layer.name), enabled: true, children: [] };
-  var stack = [], i, n, p, mode, g, fr, separated = false, max = ctx.maxDepth, markers;
+  var stack = [], i, n, p, mode, g, fr, separated = false, max = ctx.maxDepth, markers, why;
   try {
     root.enabled = layer.enabled === true;
   } catch (e0) {
@@ -151,6 +166,9 @@ AEB.X.readProps = function (ctx, layer) {
     p = layer.property(i);
     mode = AEB.X.has(AEB.X.TOP, String(p.matchName)) ? AEB.X.TOP[String(p.matchName)] : null;
     if (!mode) {
+      if (String(p.matchName) !== 'ADBE Marker') {
+        AEB.X.noteFiltered(ctx, 'layer', p);
+      }
       continue;
     }
     if (mode === 'timeRemap') {
@@ -188,7 +206,14 @@ AEB.X.readProps = function (ctx, layer) {
     }
     p = fr.src.property(fr.i);
     fr.i++;
-    if (!p || !AEB.X.keep(fr, p, separated)) {
+    if (!p) {
+      continue;
+    }
+    why = AEB.X.leftOut(fr, p, separated);
+    if (why !== null) {
+      if (why !== '') {
+        AEB.X.noteFiltered(ctx, why, p);
+      }
       continue;
     }
     if (AEB.X.isLeaf(p)) {
@@ -268,8 +293,12 @@ AEB.X.readProp = function (ctx, p, layer) {
     return out;
   }
   try {
-    if (p.expressionEnabled === true && p.expression) {
-      expression = String(p.expression);
+    if (p.expression) {
+      if (p.expressionEnabled === true) {
+        expression = String(p.expression);
+      } else {
+        AEB.X.noteFiltered(ctx, 'expressionsOff', p);
+      }
     }
   } catch (e3) {
     // properties that cannot carry an expression

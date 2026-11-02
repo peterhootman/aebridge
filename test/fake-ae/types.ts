@@ -130,6 +130,7 @@ export type FakeAeErrorCode =
   | 'RUN_JSON_MISSING'
   | 'EXPORT_MISSING'
   | 'CHANNEL_INVALID'
+  | 'EDIT_FAILED'
   | 'VIOLATIONS';
 
 /** Raised by runJsx; `partial` carries whatever the run produced so a failing test can show it. */

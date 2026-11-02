@@ -374,15 +374,23 @@ test('exporter: reads back footage, solids, precomps, mattes, Set Matte tokens, 
   assert.equal(gfill['mn'], 'ADBE Vector Graphic - G-Fill');
   assert.equal(node(gfill, ['ADBE Vector Grad Type'])['value'], 2);
   assert.deepEqual(node(gfill, ['ADBE Vector Grad Colors']), { mn: 'ADBE Vector Grad Colors', type: 'NoValue', value: null }, 'stops: null (11.1)');
-  // without groupAttrs the export stays inside the committed schema: no attrs
+  // a config can leave them out, and they are on by default (P3-17)
   const plainDoc = (() => {
-    const r = build();
+    const r = build({ bundle: { exportConfig: { buildId: null, scope: 'full', full: true, channel: 'folders', groupAttrs: false } } });
     const n = r.ae.saves.length;
     r.ae.runFile(`${r.b.dir}/aeb-export.jsx`);
     return JSON.parse(decodeChannel(r.ae.saves[n]!.folders, 'export')) as AnyRec;
   })();
   const atom2 = node(plainDoc['comps'][0]['layers'].find((l: AnyRec) => l['identity']['token'] === 'aeb:fig:1:43')['props'], ['ADBE Mask Parade', 1]);
   assert.equal(atom2['attrs'], undefined);
+  const unsaid = (() => {
+    const r = build();
+    const n = r.ae.saves.length;
+    r.ae.runFile(`${r.b.dir}/aeb-export.jsx`);
+    return JSON.parse(decodeChannel(r.ae.saves[n]!.folders, 'export')) as AnyRec;
+  })();
+  const atom3 = node(unsaid['comps'][0]['layers'].find((l: AnyRec) => l['identity']['token'] === 'aeb:fig:1:43')['props'], ['ADBE Mask Parade', 1]);
+  assert.deepEqual(atom3['attrs'], { maskMode: 'SUBTRACT', inverted: true, locked: false }, 'a config that says nothing sends them');
 });
 
 test('rollback after a failure removes footage and solid items too', () => {

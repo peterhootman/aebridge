@@ -3,7 +3,7 @@
 // Runs as soon as the file is loaded (File > Scripts > Run Script File passes no arguments, section 6.1),
 // unless $.global.AEB_EXPORT_DEFER is true, which lets a harness load the file and call AEB.X.main itself.
 // AEB.X.main returns { doc, text, channel, notes } and never throws; problems end up in the report palette.
-// The exporter is always full in this version (see 10-config).
+// The exporter is always full (P3-20: the channel is the cost, not the serialization, and readExport reads a full export).
 // ExportDoc.timing says where the time went: when the script started (epoch ms, the wall clock), and on AEB.X.clock reading the layers,
 // serializing them (each as it is read, then the assembly) and the slowest layer. The serialization cannot time itself from inside the text, so timing is added to the
 // finished text as its last member. What follows it, the channel, is the mtime of the last saved file less startedAt, the walk and the
@@ -20,7 +20,7 @@ AEB.X.newContext = function () {
     }
   }
   return {
-    t0: AEB.X.now(), clock0: AEB.X.clock(), notes: [], minted: 0, compCount: 0, layerCount: 0, propCount: 0, keyCount: 0, fatal: null,
+    t0: AEB.X.now(), clock0: AEB.X.clock(), notes: [], minted: 0, compCount: 0, layerCount: 0, propCount: 0, keyCount: 0, fatal: null, compIds: {}, filtered: {},
     timing: { startedAt: 0, walkMs: 0, stringifyMs: 0, slowLayer: null }, progressAt: 0, progressLine: null,
     step: 'start', channel: 'none', limits: limits, maxDepth: limits.maxDepth, caps: null, pref: null, exportSaved: false,
     bundle: null, evidenceDir: null, currentTokens: null, groupAttrs: false, unattended: AEB.X.isUnattended()
@@ -34,7 +34,7 @@ AEB.X.serialize = function (ctx, doc) {
 };
 
 AEB.X.main = function () {
-  var ctx = AEB.X.newContext(), cfg = null, doc = null, text = null, roots, k, ok, buildId = null, params, suppressed = false;
+  var ctx = AEB.X.newContext(), cfg = null, doc = null, text = null, roots, walk, k, ok, buildId = null, params, suppressed = false;
   ctx.timing.startedAt = ctx.t0;
   AEB.X.resetWindows(ctx);
   try {
@@ -66,10 +66,7 @@ AEB.X.main = function () {
       }
       ctx.maxDepth = ctx.limits.maxDepth;
     }
-    ctx.groupAttrs = cfg.groupAttrs === true;
-    if (cfg.scope === 'delta' && cfg.full !== true) {
-      ctx.notes.push('delta export is not implemented in this exporter; the export is full');
-    }
+    ctx.groupAttrs = cfg.groupAttrs !== false;
     ctx.evidenceDir = new Folder(ctx.bundle.absoluteURI + '/EVIDENCE');
     if (!ctx.evidenceDir.exists) {
       try {
@@ -85,6 +82,9 @@ AEB.X.main = function () {
     if (params && params.buildId) {
       buildId = String(params.buildId);
     }
+    ctx.step = 'identity';
+    walk = AEB.X.survey(ctx, roots);
+    AEB.X.compIdentities(ctx, walk.comps, walk.claims.comps);
     ctx.step = 'walk';
     ctx.channel = AEB.X.chooseChannel(ctx, cfg);
     doc = {
@@ -93,12 +93,17 @@ AEB.X.main = function () {
       buildId: buildId,
       scope: 'full',
       channel: ctx.channel,
-      comps: []
+      roots: [],
+      comps: [],
+      filtered: ctx.filtered
     };
+    for (k = 0; k < roots.length; k++) {
+      doc.roots.push(AEB.X.compId(ctx, roots[k]));
+    }
     try { doc.app.version = String(app.version); } catch (e1) { doc.app.version = ''; }
     try { doc.app.os = String($.os); } catch (e2) { doc.app.os = ''; }
     doc.app.engine = 'ExtendScript';
-    doc.comps = AEB.X.walkComps(ctx, roots);
+    doc.comps = AEB.X.walkComps(ctx, walk.comps, walk.claims.layers);
     ctx.compCount = doc.comps.length;
     ctx.step = 'stringify';
     AEB.X.progress(ctx, 'Writing out ' + ctx.layerCount + ' layers, ' + ctx.keyCount + ' keys');

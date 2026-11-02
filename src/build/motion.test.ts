@@ -20,7 +20,7 @@ import { qualifyPointer, toMatchPath } from '../ae/typed-map.ts';
 import { compareExports, flattenProps, runBundle } from '../../test/fake-ae/index.ts';
 import { astGate, BuildError, buildAe, chunk, resolveIncludes, toBuildDoc, unchunk } from './index.ts';
 import { figmaSource, roundPath, springMarkers } from './build-doc.ts';
-import { expectedExport, exportedComps, keyIssues } from './expected.ts';
+import { expectedExport, keyIssues } from './expected.ts';
 import { textAnchor } from './leaves.ts';
 import { phase1Fixture } from './fixture-phase1.ts';
 import { trackSpeedUnit } from '../ae/track-info.ts';
@@ -308,11 +308,11 @@ test('every key kind reaches the BuildDoc byte-exact, and the chunks reassemble 
   assert.deepEqual(keyIssues(build), []);
 });
 
-test('expected.export.json holds every keyed track of the reachable comps, in AE-native units, eases included', () => {
+test('expected.export.json holds every keyed track of every comp, in AE-native units, eases included', () => {
   const { doc } = everyKind();
   const build = toBuildDoc(compiled(doc), { buildId: BUILD_ID });
   const expected = expectedExport(build);
-  const comps = exportedComps(build);
+  const comps = build.comps;
   assert.equal(expected.comps.length, comps.length);
   comps.forEach((comp, ci) => {
     comp.layers.forEach((layer, li) => {
@@ -620,4 +620,19 @@ test('a motion solid reaches the BuildDoc with its Solids folder; a comp marker 
   const footage = build.footage.find((f) => f.id === solid.footage) as Footage;
   assert.equal(build.folders.find((f) => f.id === footage.folder)?.name, 'Solids');
   assert.deepEqual(build.comps[0]?.markers.find((m) => m.comment === 'intro'), { t: 1, comment: 'intro', duration: 30 });
+});
+
+test('P3-7: toBuildDoc finds a stale aeb marker by its comment, wherever a slide left it, so the next build adds no second one', () => {
+  const { doc } = everyKind();
+  const layer = doc.comps[0]?.layers[0] as Layer;
+  layer.markers = [{ t: 15, comment: 'aeb', params: {} }, { t: 20, comment: 'kept' }];
+  const built = toBuildDoc(compiled(doc), { buildId: BUILD_ID }).comps.flatMap((c) => c.layers).find((l) => l.id === layer.id) as Layer;
+  assert.deepEqual(built.markers.map((m) => [m.t, m.comment]), [[0, 'aeb'], [20, 'kept']]);
+});
+
+test('P3-4: a document read from an export keeps the source it came from, so a build finds its file key through ae as through motion', () => {
+  const fig: SourceInfo = { kind: 'figma', fileKey: 'KEY', version: '7', nodeIds: [], access: 'mcp', transformSpace: 'parent' };
+  const through: SourceInfo = { kind: 'ae', appVersion: '26.5', exportedAt: '', from: { kind: 'motion', script: '/abs/intro.js', base: 'x', from: fig } };
+  assert.deepEqual(figmaSource(through), fig);
+  assert.equal(figmaSource({ kind: 'ae', appVersion: '26.5', exportedAt: '' }), null);
 });

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { readAepBuffer } from '../../src/ae/rifx.ts';
+import { paintsByToken, readAepBuffer, walkRifx } from '../../src/ae/rifx.ts';
 import { decodePng } from '../../src/ae/png.ts';
 import { FakeAe } from './host.ts';
 import { HERE, makePng, REPO, snippet as run, snippetWith, TINY } from './test-helpers.ts';
@@ -124,8 +124,9 @@ test('preset-raw-template, grad-colors-untouched-absent: placeholders are ignore
   const saved = fake._vfs.readFile(`${out}/g.aep`);
   assert.ok(saved);
   const g = readAepBuffer(saved).gradients;
-  assert.deepEqual(g['L_raw'], { keyed: false, stops: null });
-  assert.deepEqual(g['L_untouched'], { keyed: false, stops: null });
+  // a paint that never took a preset has no Grad Colors stream at all, so a stream's ordinal is no paint's (measured p45 L_three)
+  assert.equal(g['L_raw'], undefined);
+  assert.equal(g['L_untouched'], undefined);
   // l2_unsorted.ffx lists position 1 first; AE re-sorts (measured p02 L2)
   assert.deepEqual(g['L_unsorted']?.stops?.color.map((c) => c.pos), [0, 1]);
   assert.deepEqual(g['L_unsorted']?.stops?.color[0]?.rgb, [0, 0.85, 1]);
@@ -948,6 +949,151 @@ test('long-array-quadratic: a push past 10,000 members is a violation and costs 
   assert.deepEqual(long.fake.log.violations.map((v) => v.code), ['ARRAY_TOO_LONG'], 'once a run, however many pushes');
   const ms = long.value as number;
   assert.ok(ms > 20000 && ms < 28000, `measured 8 s for the pushes and 15 s for the join, the fake bills ${ms} ms`);
+});
+
+// ---------------------------------------------------------------------------------------- what p41 and p43 measured of a human's edits
+
+const PEOPLE = `${SETUP}
+  comp.openInViewer();
+  function shaped(name, token) {
+    var l = comp.layers.addShape(); l.name = name; l.comment = token + '\\rnote';
+    l.property('ADBE Root Vectors Group').addProperty('ADBE Vector Group');
+    var mv = new MarkerValue('aeb'); mv.setParameters({ nodeId: '1:1', fileKey: 'K', url: '' }); mv.protectedRegion = true;
+    l.property('ADBE Marker').setValueAtTime(0, mv);
+    return l;
+  }
+  function pos(l) { return l.property('ADBE Transform Group').property('ADBE Position'); }
+  var mv = new MarkerValue('aeb'); mv.setParameters({ fileKey: 'K', version: '1', buildId: 'B' }); mv.protectedRegion = true;
+  comp.comment = 'aeb:fig:1:1\\rthe comp'; comp.markerProperty.setValueAtTime(0, mv);
+  var bg = shaped('bg', 'aeb:fig:1:9');
+  var parent = shaped('parent', 'aeb:fig:1:8'); pos(parent).setValue([200, 100, 0]);
+  var kid = shaped('kid', 'aeb:fig:1:7'); kid.parent = null; kid.setParentWithJump(parent);
+  pos(kid).setValuesAtTimes([0, 1], [[-70, 0, 0], [100, 40, 0]]);
+  var inner = shaped('inner', 'aeb:fig:1:6'); inner.setParentWithJump(kid);
+  var source = shaped('source', 'aeb:fig:1:5');
+  var consumer = shaped('consumer', 'aeb:fig:1:4'); consumer.setTrackMatte(source, TrackMatteType.ALPHA);
+  var ids = { kid: kid.id, inner: inner.id, source: source.id };
+`;
+
+test('precompose with moveAllAttributes: moved layers keep comment, marker and keys on new ids, and the new comp takes the old one\'s comment and marker', () => {
+  const { value, error } = snippet(`${PEOPLE}
+    var sub = comp.layers.precompose([kid.index, inner.index], 'Group', true);
+    var b = sub.layer(1), a = sub.layer(2), held = comp.layers.byName('Group');
+    ({ sub: [sub.comment, sub.markerProperty.numKeys, sub.markerProperty.keyValue(1).getParameters().buildId, sub.width, sub.frameRate],
+       moved: [a.comment, a.property('ADBE Marker').numKeys, a.id > ids.kid, b.comment, b.id > ids.inner],
+       innerParent: b.parent === a,
+       keys: [pos(a).numKeys, pos(a).keyValue(1), pos(a).keyValue(2)],
+       left: [held.comment, held.property('ADBE Marker').numKeys, held.startTime, held.stretch, held.index, held.source === sub],
+       active: app.project.activeItem === comp })`);
+  assert.equal(error, null);
+  const v = value as { sub: unknown[]; moved: unknown[]; innerParent: boolean; keys: unknown[]; left: unknown[]; active: boolean };
+  assert.deepEqual(v.sub, ['aeb:fig:1:1\rthe comp', 1, 'B', 400, 30]);
+  assert.deepEqual(v.moved, ['aeb:fig:1:7\rnote', 1, true, 'aeb:fig:1:6\rnote', true]);
+  assert.equal(v.innerParent, true, 'a parent that moves too stays, on its new id');
+  // [-70,0] reads [130,100] with the parent at [200,100] (p41 true_new)
+  assert.deepEqual(v.keys, [2, [130, 100, 0], [300, 140, 0]]);
+  assert.deepEqual(v.left, ['', 0, 0, 100, 3, true], 'the topmost selected index');
+  assert.equal(v.active, true, 'activeItem does not move');
+});
+
+test('precompose and mattes: a moved source leaves its consumer at ALPHA with no source; a moved consumer takes a copy of its matte along', () => {
+  const source = snippet(`${PEOPLE}
+    var sub = comp.layers.precompose([source.index], 'S', true);
+    ({ has: consumer.hasTrackMatte, layer: consumer.trackMatteLayer, type: consumer.trackMatteType === TrackMatteType.ALPHA, moved: [sub.layer(1).isTrackMatte, sub.layer(1).enabled] })`);
+  assert.deepEqual(source.value, { has: false, layer: null, type: true, moved: [false, false] });
+  const consumer = snippet(`${PEOPLE}
+    var sub = comp.layers.precompose([consumer.index], 'C', true);
+    var copy = sub.layer(1), moved = sub.layer(2);
+    ({ count: sub.numLayers, reads: moved.trackMatteLayer === copy, comment: copy.comment, higher: copy.id > ids.source, stays: [source.comment, source.isTrackMatte, source.enabled] })`);
+  assert.deepEqual(consumer.value, { count: 2, reads: true, comment: 'aeb:fig:1:5\rnote', higher: true, stays: ['aeb:fig:1:5\rnote', false, false] });
+});
+
+test('precompose without moveAllAttributes refuses a shape and makes nothing; a solid stays the same layer on a new comp', () => {
+  const { value } = snippet(`${PEOPLE}
+    var n = app.project.numItems;
+    var refused = T(function () { comp.layers.precompose([bg.index], 'X', false); });
+    var solid = comp.layers.addSolid([1, 0, 0], 'Solid', 200, 100, 1); solid.comment = 'aeb:fig:1:3'; var id = solid.id;
+    var made = comp.layers.precompose([solid.index], 'Y', false);
+    ({ refused: refused, same: n === app.project.numItems - 2, sameId: solid.id === id, comment: solid.comment, source: solid.source === made, size: [made.width, made.height], inner: made.layer(1).comment })`);
+  const v = value as { refused: string; same: boolean; sameId: boolean; comment: string; source: boolean; size: number[]; inner: string };
+  assert.equal(v.refused, `ERR Error: ${AE}layer does not have a source.`);
+  assert.deepEqual([v.sameId, v.comment, v.source, v.size, v.inner], [true, 'aeb:fig:1:3', true, [200, 100], '']);
+});
+
+test('layer-duplicate-identity, copy-to-comp-identity, comp-duplicate-identity: a copy holds the comment and the marker on a higher id, and the original keeps its own', () => {
+  const dup = snippet(`${PEOPLE}
+    var was = kid.id, copy = kid.duplicate();
+    ({ name: copy.name, above: copy.index === kid.index - 1, comment: copy.comment, marker: copy.property('ADBE Marker').numKeys, higher: copy.id > was, kept: kid.id === was, parent: copy.parent === parent, keys: pos(copy).numKeys,
+       matte: consumer.duplicate().trackMatteLayer === source, off: [source.duplicate().isTrackMatte] })`);
+  assert.deepEqual(dup.value, { name: 'kid 2', above: true, comment: 'aeb:fig:1:7\rnote', marker: 1, higher: true, kept: true, parent: true, keys: 2, matte: true, off: [false] });
+  const copied = snippet(`${PEOPLE}
+    var other = app.project.items.addComp('O', 100, 100, 1, 4, 30);
+    var r = kid.copyToComp(other);
+    consumer.copyToComp(other);
+    var k = other.layer(2), c = other.layer(1);
+    ({ r: r === undefined, comment: k.comment, parent: k.parent, key: pos(k).keyValue(1), higher: k.id > ids.kid, matte: [c.hasTrackMatte, c.trackMatteType === TrackMatteType.ALPHA, c.trackMatteLayer] })`);
+  assert.deepEqual(copied.value, { r: true, comment: 'aeb:fig:1:7\rnote', parent: null, key: [130, 100, 0], higher: true, matte: [false, true, null] });
+  const whole = snippet(`${PEOPLE}
+    var c = comp.duplicate(), i, near;
+    near = c.layer(kid.index);
+    ({ name: c.name, comment: c.comment, marker: c.markerProperty.keyValue(1).getParameters().buildId, parent: near.parent === c.layer(parent.index), matte: c.layer(consumer.index).trackMatteLayer === c.layer(source.index), higher: near.id > ids.kid, kept: near.comment })`);
+  assert.deepEqual(whole.value, { name: 'C 2', comment: 'aeb:fig:1:1\rthe comp', marker: 'B', parent: true, matte: true, higher: true, kept: 'aeb:fig:1:7\rnote' });
+});
+
+test('negative-stretch-keys, negative-stretch-shift: key 1 is the comp\'s last, the speed is signed and the keys move early by 0.01 frame x |S| / 100', () => {
+  const { value } = snippet(`${SETUP}
+    var r = shape.property('ADBE Transform Group').property('ADBE Rotate Z');
+    r.setValuesAtTimes([0, 1], [10, 100]);
+    r.setInterpolationTypeAtKey(1, KeyframeInterpolationType.LINEAR);
+    shape.startTime = 2;
+    shape.stretch = -100;
+    ({ first: r.keyTime(1), second: r.keyTime(2), v: [r.keyValue(1), r.keyValue(2)], speed: r.keyOutTemporalEase(1)[0].speed, mid: r.valueAtTime((r.keyTime(1) + r.keyTime(2)) / 2, true), inPoint: shape.inPoint })`);
+  const v = value as { first: number; second: number; v: number[]; speed: number; mid: number; inPoint: number };
+  assert.ok(v.first > v.second, 'keyTime descends with the index');
+  assert.deepEqual(v.v, [10, 100], 'the order is layer time');
+  assert.ok(Math.abs(v.first - (2 - 1 / 3000)) < 1e-9, `${v.first}: 3.3e-4 s early at -100 and 30 fps`);
+  assert.equal(Math.round(v.speed), 90, `per layer second, ${v.speed}`);
+  assert.ok(Math.abs(v.mid - 55) < 1e-6, String(v.mid));
+  assert.ok(Math.abs(v.inPoint - (2 - 1 / 3000)) < 1e-9);
+});
+
+test('cmta-keeps-comment, grad-untouched-no-stream: a saved layer holds its comment whole, and streams join by the paint they follow', () => {
+  const fake = new FakeAe();
+  const out = realToVirtual(path.join(REPO, 'tmp-fake-ae-never-written'));
+  fake._vfs.mkdir(out);
+  fake.run({
+    file: '/fake-ae-snippet/s.jsx',
+    label: 'snippet',
+    text: `${SETUP}
+      comp.openInViewer();
+      function paint(l) {
+        var g = l.property('ADBE Root Vectors Group').addProperty('ADBE Vector Group');
+        g.property('ADBE Vectors Group').addProperty('ADBE Vector Shape - Rect');
+        return g.property('ADBE Vectors Group').addProperty('ADBE Vector Graphic - G-Fill');
+      }
+      var l = comp.layer(1); l.comment = 'aeb:fig:1:2\\rsecond line';
+      paint(l);
+      var two = paint(l);
+      app.executeCommand(2004); two.selected = true;
+      l.applyPreset(new File(${V(path.join(PROBE_DATA, 'a2.ffx'))}));
+      app.project.save(new File(${JSON.stringify(out)} + '/g.aep'));`,
+  });
+  for (const id of Object.keys(fake.log.traps)) hit.add(id);
+  assert.deepEqual(fake.log.uncaught, []);
+  const paints = paintsByToken(walkRifx(fake._vfs.readFile(`${out}/g.aep`) as Buffer));
+  assert.deepEqual(Object.keys(paints), ['aeb:fig:1:2']);
+  assert.deepEqual(paints['aeb:fig:1:2']?.map((p) => [p.paint, p.keyed, p.stops?.color.length]), [[1, false, 2]], 'the untouched first paint has no stream, so this one is paint 1');
+});
+
+test('collapse-reads-true, bg-color-8-bit: what a build wrote is not what these read', () => {
+  const { value } = snippet(`${SETUP}
+    comp.bgColor = [0.97, 0.5, 0];
+    var solid = comp.layers.addSolid([1, 0, 0], 'S', 10, 10, 1);
+    ({ bg: comp.bgColor, shape: shape.collapseTransformation, solid: solid.collapseTransformation })`);
+  const v = value as { bg: number[]; shape: boolean; solid: boolean };
+  assert.deepEqual(v.bg.map((c) => Math.round(c * 255)), [247, 128, 0]);
+  assert.equal(v.bg[0], 247 / 255);
+  assert.deepEqual([v.shape, v.solid], [true, false]);
 });
 
 test('every trap in traps.json was exercised above, and traps.json lists exactly the ids the fake raises', () => {

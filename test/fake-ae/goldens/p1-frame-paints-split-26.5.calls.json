@@ -1,7 +1,9 @@
 {
  "traps": {
   "new-layer-selected": 5,
-  "save-frame-async": 2
+  "save-frame-async": 2,
+  "bg-color-8-bit": 1,
+  "collapse-reads-true": 1
  },
  "violations": [],
  "unmodeled": [],
@@ -3015,6 +3017,22 @@
   },
   {
    "run": "export",
+   "kind": "trap",
+   "target": "item#7",
+   "member": "bg-color-8-bit",
+   "value": "read to 8 bits a channel",
+   "trap": "bg-color-8-bit"
+  },
+  {
+   "run": "export",
+   "kind": "trap",
+   "target": "layer#5",
+   "member": "collapse-reads-true",
+   "value": "a shape or text layer",
+   "trap": "collapse-reads-true"
+  },
+  {
+   "run": "export",
    "kind": "call",
    "target": "project/items",
    "member": "addFolder",
@@ -3032,7 +3050,7 @@
    "member": "channel-folders",
    "value": {
     "channel": "export",
-    "folders": 85
+    "folders": 83
    }
   },
   {
@@ -3102,7 +3120,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 1, layers 5, properties 138, keys 0, new tokens 0, channel folders, 264 ms (read 143, serialize 0)\rdelta export is not implemented in this exporter; the export is full\rexport saved: <bundle>/EVIDENCE/export-01.ae...(321 chars)",
+    "aebridge export 0.1.0\rcomps 1, layers 5, properties 138, keys 0, new tokens 0, channel folders, 271 ms (read 145, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/frame-paints-split.aep\r#aeb-crc32 e8...(252 chars)",
     {
      "multiline": true,
      "readonly": true,

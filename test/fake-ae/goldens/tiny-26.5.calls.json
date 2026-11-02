@@ -26,6 +26,7 @@
   "roving-first-key": 1,
   "roving-moves-key": 1,
   "position-hidden-when-joined": 1,
+  "layer-duplicate-identity": 1,
   "separate-discards-eases": 1,
   "addboxtext-two-args": 1,
   "box-text-centred": 4,
@@ -46,7 +47,10 @@
   "item-name-trim": 1,
   "shape-tangent-lengths": 1,
   "save-frame-async": 1,
-  "grad-colors-untouched-absent": 5
+  "grad-colors-untouched-absent": 5,
+  "grad-untouched-no-stream": 5,
+  "bg-color-8-bit": 1,
+  "collapse-reads-true": 1
  },
  "violations": [],
  "unmodeled": [],
@@ -1637,6 +1641,14 @@
   },
   {
    "run": "build",
+   "kind": "trap",
+   "target": "layer#5",
+   "member": "layer-duplicate-identity",
+   "value": "layer#4 copied with its comment and marker",
+   "trap": "layer-duplicate-identity"
+  },
+  {
+   "run": "build",
    "kind": "call",
    "target": "layer#4",
    "member": "duplicate",
@@ -3103,6 +3115,14 @@
   },
   {
    "run": "build",
+   "kind": "trap",
+   "target": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2/ADBE Vector Grad Colors",
+   "member": "grad-untouched-no-stream",
+   "value": "its paint tdmn stands alone",
+   "trap": "grad-untouched-no-stream"
+  },
+  {
+   "run": "build",
    "kind": "call",
    "target": "project",
    "member": "save",
@@ -3155,6 +3175,14 @@
   },
   {
    "run": "build",
+   "kind": "trap",
+   "target": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2/ADBE Vector Grad Colors",
+   "member": "grad-untouched-no-stream",
+   "value": "its paint tdmn stands alone",
+   "trap": "grad-untouched-no-stream"
+  },
+  {
+   "run": "build",
    "kind": "call",
    "target": "project",
    "member": "save",
@@ -3183,6 +3211,14 @@
   },
   {
    "run": "build",
+   "kind": "trap",
+   "target": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2/ADBE Vector Grad Colors",
+   "member": "grad-untouched-no-stream",
+   "value": "its paint tdmn stands alone",
+   "trap": "grad-untouched-no-stream"
+  },
+  {
+   "run": "build",
    "kind": "call",
    "target": "project",
    "member": "save",
@@ -3192,6 +3228,22 @@
     }
    ],
    "result": true
+  },
+  {
+   "run": "export",
+   "kind": "trap",
+   "target": "item#3",
+   "member": "bg-color-8-bit",
+   "value": "read to 8 bits a channel",
+   "trap": "bg-color-8-bit"
+  },
+  {
+   "run": "export",
+   "kind": "trap",
+   "target": "layer#8",
+   "member": "collapse-reads-true",
+   "value": "a shape or text layer",
+   "trap": "collapse-reads-true"
   },
   {
    "run": "export",
@@ -3232,6 +3284,14 @@
   },
   {
    "run": "export",
+   "kind": "trap",
+   "target": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2/ADBE Vector Grad Colors",
+   "member": "grad-untouched-no-stream",
+   "value": "its paint tdmn stands alone",
+   "trap": "grad-untouched-no-stream"
+  },
+  {
+   "run": "export",
    "kind": "call",
    "target": "project",
    "member": "save",
@@ -3257,6 +3317,14 @@
    "member": "grad-colors-untouched-absent",
    "value": "untouched Grad Colors stream not serialized",
    "trap": "grad-colors-untouched-absent"
+  },
+  {
+   "run": "export",
+   "kind": "trap",
+   "target": "layer#12/ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:2/ADBE Vector Grad Colors",
+   "member": "grad-untouched-no-stream",
+   "value": "its paint tdmn stands alone",
+   "trap": "grad-untouched-no-stream"
   },
   {
    "run": "export",

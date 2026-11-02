@@ -405,3 +405,20 @@ test('IR_EMITTER_MARK: identity tokens and frame-0 aeb markers are emitter-only 
   assert.deepEqual(items.map((i) => i.at).sort(), ['/comps/0/layers/1/ae/comment', '/comps/0/layers/1/markers/0', '/comps/0/markers/0', '/folders/0/comment']);
   assert.ok(items.every((i) => i.level === 'error'));
 });
+
+test('P3-16: a document back from After Effects goes unchecked against its Figma boxes, with the row, since a human may have moved anything', () => {
+  const doc = loadPhase0();
+  const moved = structuredClone(doc);
+  const figma = doc.meta.source;
+  moved.meta.source = { kind: 'ae', appVersion: '26.5x89', exportedAt: '', from: figma };
+  (moved.comps[0]?.layers[0] as { origin?: unknown }).origin = { figma: { nodeId: '1:1', absoluteBoundingBox: { x: 0, y: 0, width: 1, height: 1 } } };
+  const items = lint(moved);
+  assert.deepEqual(items.filter((i) => i.code === 'AABB_MISMATCH'), []);
+  assert.ok(items.some((i) => i.code === 'AABB_UNCHECKED' && /came back from After Effects/.test(i.message)));
+});
+
+test('P3-7: an aeb marker is found by its comment on any frame, since markers follow startTime (p17)', () => {
+  const doc = loadPhase0();
+  (doc.comps[0]?.layers[0] as { markers: unknown[] }).markers = [{ t: 12, comment: 'aeb', params: {} }];
+  assert.equal(only(lint(doc), 'IR_EMITTER_MARK').length, 1);
+});

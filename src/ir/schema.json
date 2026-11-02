@@ -280,6 +280,9 @@
             },
             "next": {
               "type": "string"
+            },
+            "from": {
+              "$ref": "#/$defs/SourceInfo"
             }
           },
           "required": [
@@ -2613,6 +2616,9 @@
         "enabled": {
           "type": "boolean"
         },
+        "attrs": {
+          "$ref": "#/$defs/MaskAttrs"
+        },
         "children": {
           "type": "array",
           "items": {
@@ -2631,6 +2637,21 @@
         "mn",
         "children"
       ],
+      "additionalProperties": false
+    },
+    "MaskAttrs": {
+      "type": "object",
+      "properties": {
+        "maskMode": {
+          "type": "string"
+        },
+        "inverted": {
+          "type": "boolean"
+        },
+        "locked": {
+          "type": "boolean"
+        }
+      },
       "additionalProperties": false
     },
     "RawProperty": {
@@ -6546,7 +6567,14 @@
             "base",
             "perKey"
           ]
-        }
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "other": {}
       },
       "required": [
         "ae",

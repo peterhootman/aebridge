@@ -116,8 +116,8 @@ export function spatialLength(a: number[], outTan: number[] | null, inTan: numbe
 
 /** Average speed of the segment k -> k+1 per dimension as AE reports it on LINEAR keys. */
 export function segmentSpeed(kind: ValueKind, a: Key, b: Key, arity: number): number[] {
-  const dt = b.t - a.t;
-  if (dt <= 0) return new Array<number>(arity).fill(0);
+  const dt = b.t - a.t; // negative on a reversed layer, whose key 1 is the comp's last (p43)
+  if (dt === 0) return new Array<number>(arity).fill(0);
   if (kind === 'shape') return [1];
   if (kind === 'spatial') return [spatialLength(asVec(a.v), a.outTan, b.inTan, asVec(b.v)) / dt];
   if (kind === 'color') {
@@ -427,7 +427,14 @@ function rovingValue(kind: ValueKind, keys: Key[], k: number, t: number): number
 }
 
 /** Value of a keyed track at time t (seconds). */
-export function valueAtTime(kind: ValueKind, keys: Key[], t: number, arity: number, unit = 1): unknown {
+/** The keys in the comp's order: key order follows layer time, so on a negative stretch key 1 is the comp's last and a layer side is the other comp side (measured p43). */
+function inCompTime(keys: Key[]): Key[] {
+  if (keys.length < 2 || (keys[0] as Key).t <= (keys[keys.length - 1] as Key).t) return keys;
+  return [...keys].reverse().map((k) => ({ ...k, inType: k.outType, outType: k.inType, inEase: k.outEase, outEase: k.inEase, inTan: k.outTan, outTan: k.inTan }));
+}
+
+export function valueAtTime(kind: ValueKind, list: Key[], t: number, arity: number, unit = 1): unknown {
+  const keys = inCompTime(list);
   const first = keys[0] as Key;
   const last = keys[keys.length - 1] as Key;
   if (t <= first.t) return cloneValue(first.v);

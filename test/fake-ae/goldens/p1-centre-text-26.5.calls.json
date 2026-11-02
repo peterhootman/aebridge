@@ -5,7 +5,9 @@
   "addboxtext-two-args": 1,
   "box-text-centred": 2,
   "first-baseline-minimum-absolute": 1,
-  "save-frame-async": 2
+  "save-frame-async": 2,
+  "bg-color-8-bit": 1,
+  "collapse-reads-true": 1
  },
  "violations": [],
  "unmodeled": [],
@@ -1793,6 +1795,22 @@
   },
   {
    "run": "export",
+   "kind": "trap",
+   "target": "item#7",
+   "member": "bg-color-8-bit",
+   "value": "read to 8 bits a channel",
+   "trap": "bg-color-8-bit"
+  },
+  {
+   "run": "export",
+   "kind": "trap",
+   "target": "layer#3",
+   "member": "collapse-reads-true",
+   "value": "a shape or text layer",
+   "trap": "collapse-reads-true"
+  },
+  {
+   "run": "export",
    "kind": "call",
    "target": "project/items",
    "member": "addFolder",
@@ -1880,7 +1898,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 1, layers 3, properties 34, keys 0, new tokens 0, channel folders, 167 ms (read 53, serialize 0)\rdelta export is not implemented in this exporter; the export is full\rexport saved: <bundle>/EVIDENCE/export-01.aep\r...(311 chars)",
+    "aebridge export 0.1.0\rcomps 1, layers 3, properties 34, keys 0, new tokens 0, channel folders, 173 ms (read 55, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/centre-text.aep\r#aeb-crc32 92a5952c 71...(242 chars)",
     {
      "multiline": true,
      "readonly": true,

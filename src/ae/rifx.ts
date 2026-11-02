@@ -4,7 +4,10 @@
 //      AEB:<name>:END:<count>; readAep reassembles each name by index and verifies the END count;
 //   2. gradient stop recovery: ADBE Vector Grad Colors is NO_VALUE through the API (measured p02), so the
 //      stops are read from the <prop.map> XML blob that follows the property's tdmn record, with the keyed
-//      layout LIST(list){ lhd3, ldat } detected and reduced to the first blob's stops.
+//      layout LIST(list){ lhd3, ldat } detected and reduced to the first blob's stops. A stream joins its paint through the layer's
+//      comment and the paint's place in the layer (P3-17): RIFX order is not walk order across a project, every LIST(Layr) holds the
+//      comment in a cmta, and within a layer the paint tdmns stand in walk order, each stream after its paint (p45). A paint that never
+//      got a preset has no stream, so a stream's ordinal is not its paint's.
 // The walker and the extraction are ports of the probe suite's extract.mjs (probes/ae-26.5-macos), which
 // reassembled every probe result and read 23 gradient blobs back from p02; nothing here is re-derived.
 import { readFileSync } from 'node:fs';
@@ -204,8 +207,12 @@ const GRAD_COLORS = 'ADBE Vector Grad Colors';
 export interface GradientBlob {
   /** The enclosing layer's name, or null when the stream sits outside a layer (a .ffx preset). */
   layer: string | null;
-  /** Index of the Grad Colors property within its layer, document order, 0 for the first paint. */
+  /** Index of the Grad Colors property within its layer, document order, 0 for the first stream. */
   indexInLayer: number;
+  /** Index of the paint within its layer, walk order, 0 for the first gradient paint, stream or no stream; -1 outside a paint. */
+  paint: number;
+  /** The enclosing layer's comment (the cmta chunk), or null when it has none. */
+  comment: string | null;
   /** Ordinal of the enclosing LIST(Layr) in document order (0 for the first layer of the file), -1 outside a layer. */
   layerOrdinal: number;
   /** Byte offset of the tdmn chunk that owns the stream. */
@@ -214,16 +221,22 @@ export interface GradientBlob {
   keyed: boolean;
   /** Number of ldat records seen, 0 when static. */
   keyCount: number;
-  /** Stops from the first <prop.map> blob, or null when the stream has none (the untouched AE default). */
+  /** Stops from the first <prop.map> blob, or null when the stream has none (the untouched AE default) or the blob could not be read. */
   stops: GradientStops | null;
+  /** Why a blob could not be read: one bad blob reports and does not stop the ingest (P3-17). */
+  error?: string;
 }
+
+const PAINT_GROUPS = new Set(['ADBE Vector Graphic - G-Fill', 'ADBE Vector Graphic - G-Stroke']);
 
 /** Every ADBE Vector Grad Colors stream in document order, with its blob (if any) parsed. */
 export function readGradients(chunks: RifxChunk[]): GradientBlob[] {
   const out: GradientBlob[] = [];
+  const comments = new Map<number, string>();
   let lastLayer: string | null = null;
   let inLayer = false;
   let perLayer = 0;
+  let paint = -1;
   let layerOrdinal = -1;
   for (let i = 0; i < chunks.length; i++) {
     const c = chunks[i] as RifxChunk;
@@ -231,6 +244,7 @@ export function readGradients(chunks: RifxChunk[]): GradientBlob[] {
       lastLayer = null;
       inLayer = true;
       perLayer = 0;
+      paint = -1;
       layerOrdinal++;
       continue;
     }
@@ -238,7 +252,14 @@ export function readGradients(chunks: RifxChunk[]): GradientBlob[] {
       lastLayer = chunkText(c);
       continue;
     }
-    if (c.id !== 'tdmn' || chunkMatchName(c) !== GRAD_COLORS) continue;
+    if (c.id === 'cmta' && c.parent === 'Layr') {
+      comments.set(layerOrdinal, chunkText(c));
+      continue;
+    }
+    if (c.id !== 'tdmn') continue;
+    const mn = chunkMatchName(c);
+    if (PAINT_GROUPS.has(mn)) paint++;
+    if (mn !== GRAD_COLORS) continue;
 
     // Project layout (Egg!): the property's stream is the LIST that follows its tdmn at the same depth, and
     // everything deeper than the tdmn up to the next sibling belongs to it (keyframe records, GCky blobs).
@@ -273,15 +294,38 @@ export function readGradients(chunks: RifxChunk[]): GradientBlob[] {
         }
       }
     }
-    out.push({
-      layer: lastLayer,
-      indexInLayer: perLayer++,
-      layerOrdinal: inLayer ? layerOrdinal : -1,
-      offset: c.offset,
-      keyed: keyCount > 0,
-      keyCount,
-      stops: blob === null ? null : parsePropMap(blob),
-    });
+    const read: GradientBlob = { layer: lastLayer, indexInLayer: perLayer++, paint, comment: null, layerOrdinal: inLayer ? layerOrdinal : -1, offset: c.offset, keyed: keyCount > 0, keyCount, stops: null };
+    try {
+      if (blob !== null) read.stops = parsePropMap(blob);
+    } catch (err) {
+      if (!(err instanceof RifxError)) throw err;
+      read.error = err.message;
+    }
+    out.push(read);
+  }
+  for (const g of out) g.comment = comments.get(g.layerOrdinal) ?? null;
+  return out;
+}
+
+export interface PaintStops {
+  /** The paint's place among the layer's gradient paints, walk order. */
+  paint: number;
+  keyed: boolean;
+  stops: GradientStops | null;
+  error?: string;
+}
+
+const TOKEN_LINE = /^aeb:(fig|cl|ae|svg|lt):/;
+
+/** Every stream of a project by the identity token on its layer's comment, in paint order (P3-17). Streams on a layer with no token are left out: nothing in an export can name them. */
+export function paintsByToken(chunks: RifxChunk[]): Record<string, PaintStops[]> {
+  const out: Record<string, PaintStops[]> = {};
+  for (const g of readGradients(chunks)) {
+    const token = (g.comment ?? '').split(/\r\n|\r|\n/)[0] as string;
+    if (!TOKEN_LINE.test(token)) continue;
+    const paint: PaintStops = { paint: g.paint, keyed: g.keyed, stops: g.stops };
+    if (g.error !== undefined) paint.error = g.error;
+    (out[token] ??= []).push(paint);
   }
   return out;
 }

@@ -166,7 +166,7 @@ test('the exit: aeb build ae, the bundle and the exporter in the fake, aeb evide
 /** The export of the example's bundle, as the JSON aeb ae ingest would write, with one thing changed. */
 async function tampered(edit: (e: ExportDoc) => void): Promise<{ code: number; result: EaseCheckResult | null; report: ReportItem[] }> {
   const ingest = await run(['ae', 'ingest', evidenceExport(), '-o', 'tamper/out.aeir.json'], cwd);
-  assert.equal(ingest.code, 1, 'typing the export into an IR is Phase 3');
+  assert.equal(ingest.code, 0, ingest.stderr);
   const name = readdirSync(path.join(cwd, 'tamper')).find((f) => f.endsWith('.export.json')) as string;
   const doc = json<ExportDoc>(readFileSync(path.join(cwd, 'tamper', name), 'utf8'));
   edit(doc);

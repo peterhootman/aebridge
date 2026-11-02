@@ -6,7 +6,7 @@
 // formulas recover from the exported speed and influence. A field left out is listed in `skipped` with the rule that says so; a
 // whole keyed track left out is `uncompared`, and fails the gate, since a gate that did not look must not read as passed (L-19).
 import { lookup } from '../ae/matchnames.ts';
-import { matchNameOf, pointSpeedTrip, trackInfoOf, trackSpeedUnit } from '../ae/track-info.ts';
+import { flipKeys, keysReversed, matchNameOf, pointSpeedTrip, trackInfoOf, trackSpeedUnit } from '../ae/track-info.ts';
 import { qualifyPointer, toMatchPath } from '../ae/typed-map.ts';
 import type { AeEase, AeKeyData, Comp, ExportDoc, ExportLayer, Handle, Keyframe, Layer, PlayedReadings, PropertyGroup, RawProperty, ReportItem, RunJson, Snapshot } from '../ir/types.ts';
 import { walkTracks } from '../shared/compile.ts';
@@ -169,7 +169,7 @@ export function derivedNoise(kind: EaseKind | 'hold', keys: { t: number; v: unkn
  * past the rule `t` fails the key and its speed gets nothing for it, and neither does a key its layer cannot put off the grid. A roving key's
  * time is AE's to give. An auto-Bezier side averages both segments beside it, so it takes the worse.
  */
-export function lengthShare(want: NativeKey[], got: NativeKey[], segments: number[], place: KeyPlace, timeRule = timeSlack(place.stretch)): number {
+export function lengthShare(want: NativeKey[], got: NativeKey[], segments: number[], place: KeyPlace, timeRule = timeSlack(place.stretch, place.fps)): number {
   let share = 0;
   for (const j of segments) {
     const a = want[j], b = want[j + 1], x = got[j], y = got[j + 1];
@@ -199,7 +199,7 @@ export function handleNoise(kind: EaseKind | 'hold', seg: { from: unknown; to: u
 }
 
 /** 11.3: scalars 1e-3 x max(1, abs), colors 1/255, paths 1e-3 per vertex, text exact. A TextDocument is compared in full but for runs. */
-function sameValue(kind: EaseKind | 'hold', a: unknown, b: unknown): boolean {
+export function sameValue(kind: EaseKind | 'hold', a: unknown, b: unknown): boolean {
   if (kind === 'shape') {
     const pa = a as { closed?: unknown; v?: number[][]; i?: number[][]; o?: number[][] } | null;
     const pb = b as typeof pa;
@@ -301,8 +301,8 @@ export function checkEases(input: EaseCheckInput): EaseCheckResult {
         result.keys += track.keys.length;
         const path = matchPath.join('/');
         walked.add(path);
-        const want = expLeaves?.byPath.get(path);
-        const got = actLeaves?.byPath.get(path);
+        const want = inCompOrder(expLeaves?.byPath.get(path), layer.stretch);
+        const got = inCompOrder(actLeaves?.byPath.get(path), layer.stretch);
         if (!want?.keys) {
           row(-1, 'expected', 'exact', path, undefined, false);
           return;
@@ -313,7 +313,7 @@ export function checkEases(input: EaseCheckInput): EaseCheckResult {
         }
         const info = infoOf(pointer, layer, track);
         compareTrack(track.keys, want.keys, got.keys, info, pointer, row, result, roving(run, token, path), trackSpeedUnit(pointer, layer, comp.height), pointSpeedTrip(pointer, layer, snapshot.doc), place);
-        if (track.keys.length === got.keys.length) comparePlayed({ ...place, ir: track.keys, got: got.keys, readings: got.played, info, range: rangeOf(pointer, layer, snapshot.doc.comps), timeRule: timeSlack(layer.stretch) }, pointer, row, result, input.observe === undefined ? undefined : (s) => (input.observe as (x: PlayedSample) => void)({ ...s, comp: comp.id, layer: layer.name, pointer }));
+        if (track.keys.length === got.keys.length) comparePlayed({ ...place, ir: track.keys, got: got.keys, readings: got.played, info, range: rangeOf(pointer, layer, snapshot.doc.comps), timeRule: timeSlack(layer.stretch, comp.fps) }, pointer, row, result, input.observe === undefined ? undefined : (s) => (input.observe as (x: PlayedSample) => void)({ ...s, comp: comp.id, layer: layer.name, pointer }));
       });
       if (token === '' || !expComp) continue;
       // the walk above starts from the IR, so a property AE holds keys on and the build never wrote would pass unseen
@@ -375,6 +375,15 @@ function compareExpressions(comp: string, token: string, want: Leaves | null, go
   }
 }
 
+/** A leaf's keys and readings as the IR lists them: AE's own order runs the other way on a negative stretch (P3-25), and the tiers below all walk the comp's. */
+export function inCompOrder(leaf: RawProperty | undefined, stretch: number | undefined): RawProperty | undefined {
+  if (leaf?.keys === undefined || !keysReversed(stretch)) return leaf;
+  const last = leaf.keys.length - 2;
+  const out: RawProperty = { ...leaf, keys: flipKeys(leaf.keys) };
+  if (leaf.played) out.played = { ...leaf.played, rows: leaf.played.rows.map((r) => [last - (r[0] as number), ...r.slice(1).reverse()]) };
+  return out;
+}
+
 /** The range of a track's property, in AE's units, or null where matchnames.json has none. A time remap holds 0 to the nested comp's length (L-37). */
 function rangeOf(pointer: string, layer: Layer, comps: readonly Comp[]): readonly (number | null)[] | null {
   if (pointer === '/timeRemap' && layer.kind === 'precomp') {
@@ -397,7 +406,7 @@ type Row = (key: number, field: string, tier: EaseCheckTier, want: unknown, got:
 function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey[], info: TrackInfo, pointer: string, row: Row, result: EaseCheckResult, rovingTimes: number[] | undefined, speedUnit: number, speedTrip: number | null, place: KeyPlace): void {
   row(-1, 'keys', 'exact', ir.length, got.length, ir.length === got.length && want.length === got.length);
   if (ir.length !== got.length || want.length !== got.length) return;
-  const timeRule = timeSlack(place.stretch);
+  const timeRule = timeSlack(place.stretch, place.fps);
   const skip = (key: number, field: string, reason: string): void => {
     result.skipped.push({ pointer, key, field, reason });
   };

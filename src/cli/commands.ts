@@ -399,11 +399,11 @@ export const COMMANDS: readonly CommandSpec[] = [
   {
     words: ['ae', 'ingest'],
     stage: 'ae',
-    summary: 'Decode an exporter result (saved .aep, JSON or pasted pages) beside it; typing it into an IR is Phase 3',
+    summary: 'Type an exporter result (saved .aep, JSON or pasted pages) onto the snapshot of its build',
     positional: one('<export.aep|.json|.txt>'),
-    flags: [out('<ir>', 'IR document to write, once Phase 3 types it'), str('build', '<dir>', 'build snapshot directory (default from the export buildId)')],
-    writes: '`<stem>.export.json`, `report.*`; never `<ir>` in Phase 2: exit 1 with `MODULE_UNAVAILABLE`',
-    json: 'the error envelope of `MODULE_UNAVAILABLE`',
+    flags: [out('<ir>', 'IR document to write, the ancestor with the human changes over it'), str('build', '<dir>', 'folder holding the snapshot (default: the bundle, then .aeb/builds/<buildId>)')],
+    writes: '`<stem>.export.json` for an `.aep`, `<ir>` with `-o`, `report.*`',
+    json: '`AeirProject`',
   },
   {
     words: ['evidence', 'ingest'],

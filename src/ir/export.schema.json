@@ -53,42 +53,20 @@
             "pages"
           ]
         },
+        "roots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "comps": {
           "type": "array",
           "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "settings": {
-                "$ref": "#/$defs/ExportSettings"
-              },
-              "markers": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/ExportMarker"
-                }
-              },
-              "layers": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/ExportLayer"
-                }
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "settings",
-              "markers",
-              "layers"
-            ],
-            "additionalProperties": false
+            "$ref": "#/$defs/ExportComp"
           }
+        },
+        "filtered": {
+          "$ref": "#/$defs/Record%3Cstring%2Cnumber%3E"
         },
         "timing": {
           "$ref": "#/$defs/ExportTiming"
@@ -101,6 +79,49 @@
         "scope",
         "channel",
         "comps"
+      ],
+      "additionalProperties": false
+    },
+    "ExportComp": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "comment": {
+          "type": "string"
+        },
+        "label": {
+          "type": "number"
+        },
+        "copyOf": {
+          "type": "string"
+        },
+        "settings": {
+          "$ref": "#/$defs/ExportSettings"
+        },
+        "markers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExportMarker"
+          }
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExportLayer"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "settings",
+        "markers",
+        "layers"
       ],
       "additionalProperties": false
     },
@@ -203,6 +224,9 @@
               "type": "string"
             },
             "comment": {
+              "type": "string"
+            },
+            "copyOf": {
               "type": "string"
             }
           },
@@ -356,18 +380,6 @@
         },
         "props": {
           "$ref": "#/$defs/PropertyGroup"
-        },
-        "removed": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "added": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/PropertyGroup"
-          }
         }
       },
       "required": [
@@ -389,6 +401,9 @@
         "enabled": {
           "type": "boolean"
         },
+        "attrs": {
+          "$ref": "#/$defs/MaskAttrs"
+        },
         "children": {
           "type": "array",
           "items": {
@@ -407,6 +422,21 @@
         "mn",
         "children"
       ],
+      "additionalProperties": false
+    },
+    "MaskAttrs": {
+      "type": "object",
+      "properties": {
+        "maskMode": {
+          "type": "string"
+        },
+        "inverted": {
+          "type": "boolean"
+        },
+        "locked": {
+          "type": "boolean"
+        }
+      },
       "additionalProperties": false
     },
     "RawProperty": {
@@ -637,6 +667,12 @@
         "rows"
       ],
       "additionalProperties": false
+    },
+    "Record<string,number>": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      }
     },
     "ExportTiming": {
       "type": "object",

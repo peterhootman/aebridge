@@ -52,7 +52,7 @@ export type LayerKind = 'shape' | 'text' | 'solid' | 'null' | 'footage' | 'preco
 export abstract class LayerApi extends ApiObject implements Owner {
   readonly _comp: CompItemApi;
   readonly _id: number;
-  readonly _kind: LayerKind;
+  _kind: LayerKind;
   _name: string;
   _nameSet = false;
   _comment = '';
@@ -109,6 +109,9 @@ export abstract class LayerApi extends ApiObject implements Owner {
   }
   _stretchOf(): number {
     return this._stretch;
+  }
+  _negativeStretch(at: string): void {
+    this._host._trap('negative-stretch-keys', at, `stretch ${this._stretch}: keys in layer time, sides swapped, speed signed`);
   }
   _ownerKind(): 'shape' | 'text' | 'av' | 'comp' | 'camera' | 'light' {
     if (this._kind === 'shape' || this._kind === 'text' || this._kind === 'camera' || this._kind === 'light') return this._kind;
@@ -302,7 +305,11 @@ export abstract class LayerApi extends ApiObject implements Owner {
     // composition time = startTime + layer time x stretch / 100: keys, and the in and out points, scale about startTime
     // (measured p17 i_stretch: stretch 50 on a 2 s layer, then startTime 0.5, reads 0.5 to 1.5)
     if (s !== old && old !== 0 && Number.isFinite(s)) {
-      const scale = (t: number): number => this._startTime + ((t - this._startTime) * s) / old;
+      // going negative moves the keys and the in point early by 0.01 frame x |S| / 100 (measured p43 neg*_before_*: 3.3e-4 s at -100 and 30 fps);
+      // key order stays layer time, so keyTime descends with the index from there
+      const early = s < 0 && old > 0 ? (0.01 * Math.abs(s)) / 100 / this._compFps() : 0;
+      if (early !== 0) this._host._trap('negative-stretch-shift', `layer#${this._id}`, `${early} s early at stretch ${s}`);
+      const scale = (t: number): number => this._startTime + ((t - this._startTime) * s) / old - early;
       this._mapKeyTimes(scale);
       this._inPoint = scale(this._inPoint);
       this._outPoint = scale(this._outPoint);
@@ -430,17 +437,25 @@ export abstract class LayerApi extends ApiObject implements Owner {
     if (!(other instanceof LayerApi) || other._comp !== this._comp || other === this) throw paramError('moveBefore', 1, 'Value is not another layer of this composition.');
     this._move(this._comp._layers.indexOf(other) - (this._comp._layers.indexOf(this) < this._comp._layers.indexOf(other) ? 1 : 0));
   }
+  /** A new layer directly above, `<name> 2`, a new id, the same comment, marker, keys and timing; the original keeps its id (measured p41 dup_after). */
   duplicate(): LayerApi {
     const copy = this._host._cloneLayer(this, this._comp);
     copy._name = `${this._name} 2`;
+    copy._parent = this._parent;
+    if (copy instanceof AVLayerApi && this instanceof AVLayerApi && this._matte) copy._matte = { ...this._matte };
     const list = this._comp._layers;
     list.splice(list.indexOf(this), 0, copy);
+    this._host._trap('layer-duplicate-identity', `layer#${copy._id}`, `layer#${this._id} copied with its comment and marker`);
     return copy;
   }
+  /** Layer 1 of the target, a new id, the same comment, marker, keys and timing (measured p41 copy_into_after). */
   copyToComp(comp: unknown): void {
     if (!this._host._isComp(comp)) throw paramError('copyToComp', 1, 'Value is not a CompItem.');
     const copy = this._host._cloneLayer(this, comp as CompItemApi);
     (comp as CompItemApi)._layers.unshift(copy);
+    this._host._trap('copy-to-comp-identity', `layer#${copy._id}`, `layer#${this._id} copied with its comment and marker`);
+    dropParentAcross(this, copy);
+    if (copy instanceof AVLayerApi && this instanceof AVLayerApi && this._matte) copy._matte = { layer: null, active: false };
   }
   applyPreset(file: unknown): void {
     this._host._applyPreset(this, file);
@@ -540,8 +555,11 @@ export class AVLayerApi extends LayerApi {
   get threeDPerChar(): boolean {
     return false;
   }
+  /** Shape and text layers read true whatever a build wrote: 391 of 391 layers across 11 live bundles (P3-5). */
   get collapseTransformation(): boolean {
-    return this._collapse;
+    if (this._kind !== 'shape' && this._kind !== 'text') return this._collapse;
+    this._host._trapOnce('collapse-reads-true', `layer#${this._id}`, 'a shape or text layer');
+    return true;
   }
   set collapseTransformation(v: unknown) {
     if (!this.canSetCollapseTransformation) {
@@ -634,6 +652,11 @@ export class AVLayerApi extends LayerApi {
   get hasTrackMatte(): boolean {
     return this._matte !== null && this._matte.active && this._matte.layer !== null && !this._matte.layer._removed;
   }
+  /** Its matte source went to another comp: trackMatteType stays and hasTrackMatte reads false (measured p41 true_old). */
+  _matteLeft(): void {
+    this._matte = { layer: null, active: false };
+    this._host._trap('precompose-matte-source-moved', `layer#${this._id}`, `trackMatteType stays ${this._matteType}, hasTrackMatte false`);
+  }
   get isTrackMatte(): boolean {
     return this._comp._layers.some((l) => l instanceof AVLayerApi && l.hasTrackMatte && l._matte?.layer === this);
   }
@@ -724,6 +747,24 @@ export class LightLayerApi extends LayerApi {
   override get matchName(): string {
     return 'ADBE Light Layer';
   }
+}
+
+/**
+ * A layer leaving its parent's comp: the parent goes and every Position value and key shifts by one constant, the parent's Position at time 0 or
+ * at its first key, not at the playhead, speeds and influences unchanged (measured p41 true_new, time_new, with parents that only translate).
+ */
+export function dropParentAcross(src: LayerApi, moved: LayerApi): void {
+  const parent = src._parent;
+  moved._parent = null;
+  if (!parent || parent._removed) return;
+  const from = parent._root.group('ADBE Transform Group')?.prop('ADBE Position');
+  const to = moved._root.group('ADBE Transform Group')?.prop('ADBE Position');
+  if (!from || !to) return;
+  const at = (from.keys[0]?.v ?? from.value) as number[];
+  const shift = (v: unknown): number[] => (v as number[]).map((x, i) => x + (at[i] ?? 0));
+  to.value = shift(to.value);
+  for (const k of to.keys) k.v = shift(k.v);
+  src._host._trap('precompose-parent-across', `layer#${moved._id}`, `parent gone, Position shifted by [${at.join(', ')}]`);
 }
 
 /** Deep copy of a layer into a comp (duplicate, copyToComp, project reopen). */

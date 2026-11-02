@@ -1,0 +1,203 @@
+// What counts as a change (P3-5, amending 11.3): the measured noise of an export, never 11.3's table. Every rule below names what earned it
+// (L-53): the control (test/roundtrip/control.test.ts) reads 0 of these on the bundles of the last exit, and each is moved past and inside in
+// test/roundtrip/mutation.test.ts. The numbers come from src/motion/check.ts and src/motion/played.ts, which hold a build to the same export.
+import type { AeEase, AeKeyData, Keyframe } from '../ir/types.ts';
+import { derivedNoise, eqAeNumber, lengthShare } from '../motion/check.ts';
+import { type KeyPlace, timeSlack } from '../motion/played.ts';
+import type { TrackInfo } from '../shared/index.ts';
+
+export type { KeyPlace };
+
+/** One float32 ulp of the larger of two numbers. AE keeps values as float32 (p17 b_values), and an export reads within half of this of the double a build wrote, on every static and key value of 104 exports. */
+export function floatStep(a: number, b: number): number {
+  return 2 ** (Math.floor(Math.log2(Math.max(Math.abs(a), Math.abs(b), 1e-30))) - 23);
+}
+
+/** A value AE keeps: float32 against a double (p17 b_values). */
+export function sameNumber(a: number, b: number): boolean {
+  return Math.abs(a - b) <= floatStep(a, b);
+}
+
+/** Half a step of an 8-bit channel: a comp's background reads 8 bits, 0.97 as 0.96862745098039, 1.37e-3 off (P3-5, 44 bundles). */
+export const BG_STEP = 0.5 / 255 + 1e-9;
+
+export function sameBackground(a: readonly number[], b: readonly number[]): boolean {
+  return a.length === b.length && a.every((x, i) => Math.abs(x - (b[i] as number)) <= BG_STEP);
+}
+
+/** A path's vertices and tangents: AE reads one 3.3e-5 from the 3-decimal number a build wrote, near zero too (0.335 reads 0.33500671, UI Card), past float32 by 225 ulps. */
+export const PATH_NOISE = 4e-5;
+
+/** A text fill: 0.086275 reads 0.08627999573946, 5e-6 off, past float32 by 670 ulps, on UI Card's text. */
+export const TEXT_FILL_NOISE = 6e-6;
+
+/** Gradient stops read from a blob: 94 of 94 streams within 2e-8 of the IR, whose six decimals the blob prints as eight (P3-17). */
+export const STOP_NOISE = 1e-6;
+
+/** A key's time, on the layer's own terms: the grain of its ticks (L-47) and what a negative stretch does (p43), from timeSlack. */
+export function timeRule(place: KeyPlace): number {
+  return timeSlack(place.stretch, place.fps);
+}
+
+function sameList(kind: 'plain' | 'color', a: unknown, b: unknown): boolean {
+  if (typeof b === 'number') return typeof a === 'number' && sameNumber(a, b);
+  if (!Array.isArray(b)) return a === b;
+  return Array.isArray(a) && a.length === b.length && b.every((y, i) => sameList(kind, a[i], y));
+}
+
+function samePath(a: unknown, b: unknown): boolean {
+  const pa = a as { closed?: unknown; v?: number[][]; i?: number[][]; o?: number[][] } | null;
+  const pb = b as typeof pa;
+  if (!pa || !pb || pa.closed !== pb.closed) return false;
+  return (['v', 'i', 'o'] as const).every((f) => {
+    const x = pa[f], y = pb[f];
+    if (!Array.isArray(x) || !Array.isArray(y) || x.length !== y.length) return false;
+    return y.every((p, n) => p.every((c, d) => Math.abs((x[n]?.[d] ?? NaN) - c) <= PATH_NOISE));
+  });
+}
+
+interface RunStyle {
+  font?: unknown;
+  size?: unknown;
+  fill?: unknown;
+  tracking?: unknown;
+}
+const RUN_FIELDS: (keyof RunStyle)[] = ['font', 'size', 'fill', 'tracking'];
+
+/** Per-character style of a native text document: the document's font, size, fill and tracking, then each run over it. */
+export function perChar(doc: Record<string, unknown>, length: number): RunStyle[] {
+  const base: RunStyle = {};
+  for (const f of RUN_FIELDS) if (doc[f] !== undefined) base[f] = doc[f];
+  const out: RunStyle[] = [];
+  for (let i = 0; i < length; i++) out.push({ ...base });
+  const runs = Array.isArray(doc['runs']) ? (doc['runs'] as Record<string, unknown>[]) : [];
+  for (const r of runs) {
+    const a = Math.max(0, Number(r['start']));
+    const b = Math.min(length, Number(r['end']));
+    for (let i = a; i < b; i++) for (const f of RUN_FIELDS) if (r[f] !== undefined) (out[i] as RunStyle)[f] = r[f];
+  }
+  return out;
+}
+
+function sameFill(a: unknown, b: unknown): boolean {
+  if (!Array.isArray(a) || !Array.isArray(b)) return a === b;
+  return a.length === b.length && b.every((y, i) => Math.abs((a[i] as number) - (y as number)) <= TEXT_FILL_NOISE);
+}
+
+/** One attribute of a text document, native on both sides. The expected side says which there are: `ae` and what a run overrides are not the document's. */
+function sameTextField(field: string, a: unknown, b: unknown): boolean {
+  if (field === 'fill') return sameFill(a, b);
+  if (field === 'stroke') {
+    const x = a as { color?: unknown; width?: number; overFill?: unknown } | undefined, y = b as typeof x;
+    return x !== undefined && y !== undefined && sameFill(x.color, y.color) && sameNumber(x.width as number, y.width as number) && x.overFill === y.overFill;
+  }
+  if (field === 'box') {
+    const x = a as Record<string, unknown> | undefined, y = b as Record<string, unknown> | undefined;
+    return x !== undefined && y !== undefined && Object.keys(y).every((k) => sameList('plain', x[k], y[k]));
+  }
+  return sameList('plain', a, b);
+}
+
+/** A text document on both sides, compared by attribute and, for runs, by character: AE's partition is its own, and one style over two runs is no change. */
+export function textFieldsThatDiffer(actual: Record<string, unknown>, expected: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  const text = typeof actual['text'] === 'string' ? (actual['text'] as string) : '';
+  for (const f of Object.keys(expected)) {
+    if (f === 'runs') continue;
+    if (!sameTextField(f, actual[f], expected[f])) out.push(f);
+  }
+  if (out.includes('text')) return out;
+  const end = text.endsWith('\r') ? text.length - 1 : text.length;
+  const a = perChar(actual, end), b = perChar(expected, end);
+  for (let i = 0; i < end; i++) {
+    const x = a[i] as RunStyle, y = b[i] as RunStyle;
+    if (RUN_FIELDS.some((f) => (f === 'fill' ? y.fill !== undefined && !sameFill(x.fill, y.fill) : y[f] !== undefined && !sameList('plain', x[f], y[f])))) {
+      out.push('runs');
+      break;
+    }
+  }
+  return out;
+}
+
+/** A leaf's value on both sides, by its RawProperty type. */
+export function sameValue(type: string, a: unknown, b: unknown): boolean {
+  if (type === 'Shape') return samePath(a, b);
+  if (type === 'TextDocument') {
+    if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return a === b;
+    return textFieldsThatDiffer(a as Record<string, unknown>, b as Record<string, unknown>).length === 0;
+  }
+  return sameList('plain', a, b);
+}
+
+function speedSame(got: number, want: number, literal: boolean, slack: number, moved: number, trip: number | null): boolean {
+  if (literal) return eqAeNumber(got, want) || (trip !== null && got === (want / trip) * trip); // L-1, L-20, and an effect Point's trip through the source's height (p37)
+  return Math.abs(got - want) <= 1e-3 * Math.max(1, Math.abs(want)) + slack + moved * Math.abs(want); // a derived speed: L-4, L-47
+}
+
+function influenceSame(got: number, want: number, literal: boolean): boolean {
+  return literal ? eqAeNumber(got, want) : Math.abs(got - want) <= 1e-3 * Math.max(1, Math.abs(want));
+}
+
+function easeOf(list: AeEase[] | undefined, n: number): AeEase | undefined {
+  return Array.isArray(list) ? (list[n] ?? list[0]) : undefined;
+}
+
+const FLAGS = ['temporalContinuous', 'temporalAutoBezier', 'spatialContinuous', 'spatialAutoBezier', 'roving'] as const;
+
+/** Whether key k's ease, tangents and flags stand: only a BEZIER side has a speed of its own, and a side past the end reads speed 0 (p19). */
+function aeBlockChanged(want: Keyframe<unknown>[], got: Keyframe<unknown>[], k: number, info: TrackInfo, place: KeyPlace, speedUnit: number, trip: number | null): boolean {
+  const wa = (want[k] as Keyframe<unknown>).ae as AeKeyData;
+  const ga = (got[k] as Keyframe<unknown>).ae;
+  if (!ga || ga.interpIn !== wa.interpIn || ga.interpOut !== wa.interpOut) return true;
+  if (info.kind === 'hold') return false; // TEXT_DOCUMENT keys take no ease (p04)
+  for (const flag of FLAGS) if ((ga[flag] ?? false) !== (wa[flag] ?? false)) return true; // a flag the build left to AE reads false, on every key of the corpus
+  if (wa.roving !== true) {
+    const rule = timeRule(place);
+    for (const side of ['In', 'Out'] as const) {
+      if ((side === 'In' ? wa.interpIn : wa.interpOut) !== 'BEZIER') continue; // a LINEAR side reads a chord AE works out, P3-5
+      const wl = side === 'In' ? wa.easeIn : wa.easeOut, gl = side === 'In' ? ga.easeIn : ga.easeOut;
+      const outer = side === 'In' ? k === 0 : k === want.length - 1;
+      const literal = wa.temporalAutoBezier !== true;
+      const slack = literal ? 0 : derivedNoise(info.kind, want as never, k) / Math.abs(speedUnit);
+      const moved = literal ? 0 : lengthShare(want as never, got as never, [k - 1, k], place, rule);
+      for (let n = 0; n < info.arity; n++) {
+        const e = easeOf(wl, n), a = gl?.[n];
+        if (!e || !a) return true;
+        if (!influenceSame(a.influence, e.influence, literal)) return true;
+        if (!speedSame(a.speed, outer ? 0 : e.speed, literal, slack, moved, trip)) return true;
+      }
+    }
+  }
+  for (const field of ['tanIn', 'tanOut'] as const) {
+    const wt = wa[field];
+    if (!wt) continue;
+    const gt = ga[field];
+    if (!gt || gt.length !== wt.length || !wt.every((x, n) => sameNumber(gt[n] as number, x))) return true;
+  }
+  return false;
+}
+
+/** The ordinals of the keys that moved, both lists in the comp's order and `want` already in the layer's new time; every ordinal where the counts differ. */
+export function keysThatDiffer(type: string, want: Keyframe<unknown>[], got: Keyframe<unknown>[], info: TrackInfo, place: KeyPlace, speedUnit: number, trip: number | null): number[] {
+  const n = Math.max(want.length, got.length);
+  if (want.length !== got.length) return Array.from({ length: n }, (_, i) => i);
+  const out: number[] = [];
+  const rule = timeRule(place);
+  for (let k = 0; k < n; k++) {
+    const w = want[k] as Keyframe<unknown>, g = got[k] as Keyframe<unknown>;
+    const timeMoved = w.ae?.roving !== true && Math.abs(g.t - w.t) > rule; // AE gives a roving key its time, 0.4977 against 2 (6.5 step 8)
+    if (timeMoved || !sameValue(type, g.v, w.v) || (w.ae !== undefined && aeBlockChanged(want, got, k, info, place, speedUnit, trip))) out.push(k);
+  }
+  return out;
+}
+
+/** What a leaf no build writes reads where the default column of matchnames.json has nothing: an inner shadow's, on 6 of 6 of UI Card's exports. */
+const UNWRITTEN: Readonly<Record<string, unknown>> = { 'innerShadow/mode2': 5, 'innerShadow/noise': 0, 'innerShadow/useGlobalAngle': 0 };
+
+/** Whether a leaf nothing wrote reads AE's own default, so it is nobody's work; undefined where neither table says. A LayerIndex or MaskIndex that names nothing reads null. */
+export function atDefault(mn: string, type: string, value: unknown, tableDefault: unknown): boolean | undefined {
+  if (value === null) return true;
+  const want = UNWRITTEN[mn] ?? tableDefault;
+  if (want === undefined || want === null) return undefined;
+  return sameValue(type, value, want);
+}

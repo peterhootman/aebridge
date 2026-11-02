@@ -130,7 +130,7 @@ test('an exporter that loses a field fails on that field: tangents, flags, the s
   withBroken(exporter(/ae\.roving = p\.keyRoving\(k\) === true;/, ''), (b) => {
     assert.ok(harness(b).failures.some((f) => f.field === 'roving'));
   });
-  withBroken(exporter(/if \(mn === 'ADBE Position_0' \|\| mn === 'ADBE Position_1'\) \{\s*return separated;/, "if (mn === 'ADBE Position_0' || mn === 'ADBE Position_1') {\n      return false;"), (b) => {
+  withBroken(exporter(/if \(mn === 'ADBE Position_0' \|\| mn === 'ADBE Position_1'\) \{\s*return separated \? null : '';/, "if (mn === 'ADBE Position_0' || mn === 'ADBE Position_1') {\n      return '';"), (b) => {
     assert.ok(harness(b).failures.some((f) => f.pointer === '/transform/position/x' && f.actual === 'leaf missing'));
   });
   withBroken(exporter("AEB.X.TEXT_KEEP = { 'ADBE Text Document': 1, 'ADBE Text Animators': 1 };", "AEB.X.TEXT_KEEP = { 'ADBE Text Document': 1 };"), (b) => {

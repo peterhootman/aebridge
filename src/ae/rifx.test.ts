@@ -5,6 +5,7 @@ import path from 'node:path';
 import {
   chunkMatchName,
   chunkText,
+  paintsByToken,
   parsePropMap,
   readAep,
   readAepBuffer,
@@ -332,3 +333,20 @@ test('readChannelParts reads each part as its own channel and joins the texts in
 function item(name: string): Buffer {
   return list('Item', [chunk('Utf8', Buffer.from(name, 'utf8'))]);
 }
+
+test('P3-17: a stream joins its paint by the layer\'s cmta and the paint tdmn it follows, and a bad blob reports and does not stop the read', () => {
+  const blob = gradientXml([[0, 0.5, 1, 0, 0, 1], [1, 0.5, 0, 0, 1, 1]], [[0, 0.5, 1], [1, 0.5, 1]]);
+  const fill = 'ADBE Vector Graphic - G-Fill', stroke = 'ADBE Vector Graphic - G-Stroke';
+  const buf = rifx('Egg!', [
+    layer('L', chunk('cmta', Buffer.from('aeb:fig:1:2\rsecond line', 'utf8')), tdmn(fill), tdmn(fill), ...gradStream([blob], 0), tdmn(stroke), ...gradStream(['<prop.map></prop.map>'], 0)),
+    layer('Other', chunk('cmta', Buffer.from('plain note', 'utf8')), tdmn(fill), ...gradStream([blob], 0)),
+  ]);
+  const chunks = walkRifx(buf);
+  const paints = paintsByToken(chunks);
+  assert.deepEqual(Object.keys(paints), ['aeb:fig:1:2'], 'a layer with no token has nothing in an export to name it');
+  assert.deepEqual(paints['aeb:fig:1:2']?.map((p) => p.paint), [1, 2], 'the first paint has no stream, so a stream ordinal is no paint ordinal');
+  assert.ok(paints['aeb:fig:1:2']?.[0]?.stops);
+  assert.equal(paints['aeb:fig:1:2']?.[1]?.stops, null);
+  assert.match(paints['aeb:fig:1:2']?.[1]?.error as string, /no Color Stops/);
+  assert.equal(readGradients(chunks)[0]?.comment, 'aeb:fig:1:2\rsecond line');
+});

@@ -263,6 +263,10 @@ export class FakeAe {
     this._log.traps[id] = (this._log.traps[id] ?? 0) + 1;
     this.entry({ kind: 'trap', target: this.displayText(target), member: id, value: this.displayText(detail), trap: id });
   }
+  /** A trap every read would raise: once a run is enough to say it happened. */
+  _trapOnce(id: string, target: string, detail: string): void {
+    if (this._log.traps[id] === undefined) this._trap(id, target, detail);
+  }
   // Past LONG_ARRAY an element costs in proportion to the array's length and join in proportion to its square: fitted to p26 and p28
   // (a push at 40,000 members 0.4 ms, 40,000 pushes 8 s, a join of 40,000 short strings 15 s). Billed to the virtual clock, so a
   // run's timings show what the real one would, and a violation once a run, since no script of this repo may grow one.

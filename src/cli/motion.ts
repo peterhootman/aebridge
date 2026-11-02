@@ -19,7 +19,8 @@ import type { RunOptions } from '../motion/types.ts';
 import { expressionsLost, walkTracks } from '../shared/compile.ts';
 import { shellArg } from '../shared/shell.ts';
 import { type CommandContext, type CommandResult, flag, resolvePath, str } from './context.ts';
-import { EVIDENCE_JSON_INVALID, EXPORT_MISSING, exportTimingLine, readAepChannel } from './evidence.ts';
+import { readAepChannel } from '../roundtrip/index.ts';
+import { EVIDENCE_JSON_INVALID, EXPORT_MISSING, exportTimingLine } from './evidence.ts';
 import { assetDirFor, assetRootFor, irOutPath, readIr, writeIr } from './files.ts';
 import { display, realOr } from './paths.ts';
 import { CLI_CODES, CliError, heldRows, item, namingIr, type ReportDocument } from './report.ts';
@@ -345,7 +346,7 @@ function namedExport(ctx: CommandContext, file: string): FoundExport {
 }
 
 /** run.json of the newest run, for the roving times; a run that cannot be read leaves those rows in `skipped`. */
-function newestRun(bundle: string): RunJson | null {
+export function newestRun(bundle: string): RunJson | null {
   for (const dir of evidenceDirs(bundle)) {
     const group = evidenceAepGroups(dir).filter((g) => g.kind === 'run').pop();
     const file = path.join(dir, 'run.json');

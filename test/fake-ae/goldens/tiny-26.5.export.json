@@ -18,9 +18,9 @@
     "fps": 30,
     "duration": 2,
     "bgColor": [
-     0.94,
-     0.94,
-     0.94
+     0.9411764705882353,
+     0.9411764705882353,
+     0.9411764705882353
     ],
     "workArea": [
      0,
@@ -885,7 +885,7 @@
       "outPoint": 2,
       "startTime": 0,
       "stretch": 100,
-      "collapse": false,
+      "collapse": true,
       "motionBlur": false,
       "dimensionsSeparated": false
      },
@@ -2546,7 +2546,7 @@
       "outPoint": 2,
       "startTime": 0,
       "stretch": 100,
-      "collapse": false,
+      "collapse": true,
       "motionBlur": false,
       "dimensionsSeparated": false
      },
@@ -3369,7 +3369,7 @@
       "outPoint": 2,
       "startTime": 0,
       "stretch": 100,
-      "collapse": false,
+      "collapse": true,
       "motionBlur": false,
       "dimensionsSeparated": false
      },
@@ -4201,7 +4201,7 @@
       "outPoint": 2,
       "startTime": 0,
       "stretch": 100,
-      "collapse": false,
+      "collapse": true,
       "motionBlur": false,
       "dimensionsSeparated": true
      },
@@ -5023,7 +5023,7 @@
       "outPoint": 2,
       "startTime": 0,
       "stretch": 100,
-      "collapse": false,
+      "collapse": true,
       "motionBlur": false,
       "dimensionsSeparated": false
      },
@@ -6019,7 +6019,7 @@
       "outPoint": 2,
       "startTime": 0,
       "stretch": 100,
-      "collapse": false,
+      "collapse": true,
       "motionBlur": false,
       "dimensionsSeparated": false
      },

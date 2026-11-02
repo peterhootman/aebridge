@@ -239,13 +239,13 @@ test('aeb evidence ingest reads run.json from a split run-<nn>.aep and reports a
   assert.equal(notDir.code, 2);
 });
 
-test('aeb ae ingest decodes the folder channel of a committed probe .aep and stops before the IR (Phase 3)', async () => {
+test('aeb ae ingest decodes the folder channel of a committed probe .aep, and refuses a project that holds no export', async () => {
   const dir = tempDir();
   copyFileSync(path.join(ROOT, 'probes', 'ae-26.5-macos', 'results', 'p01_channel.aep'), path.join(dir, 'p01_channel.aep'));
   const r = await run(['ae', 'ingest', 'p01_channel.aep', '-o', 'work/p01.aeir.json', '--json'], dir);
   assert.equal(r.code, 1);
   const env = JSON.parse(r.stdout) as { error: { code: string }; report: ReportItem[] };
-  assert.equal(env.error.code, 'MODULE_UNAVAILABLE');
+  assert.equal(env.error.code, 'EXPORT_MISSING');
   const decoded = JSON.parse(readFileSync(path.join(dir, 'work', 'p01_channel.p01_channel.json'), 'utf8')) as { probe: string; app_version: string };
   assert.equal(decoded.probe, 'p01_channel');
   assert.equal(decoded.app_version, '26.5x89');

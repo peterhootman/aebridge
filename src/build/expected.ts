@@ -63,6 +63,8 @@ export function targetMeasured(aeTarget: string, os: string): boolean {
   return calibrationTargets().includes(targetKey(aeTarget, os));
 }
 
+const TOKEN_LINE = /^aeb:(fig|cl|ae|svg|lt):/;
+
 const ORDER = new Map<string, number>();
 rows().forEach((r, i) => {
   if (!ORDER.has(r.mn)) ORDER.set(r.mn, i);
@@ -80,7 +82,7 @@ export function tokenOf(layer: Layer): string {
   return (layer.ae.comment ?? '').split(/\r\n|\r|\n/)[0] as string;
 }
 
-function scaleFor(aeTarget: string, os: string): (key: string) => number {
+export function scaleFor(aeTarget: string, os: string): (key: string) => number {
   return (key: string): number => {
     const v = calibrationGet(key, aeTarget, os).value;
     if (typeof v !== 'number') throw new Error(`expectedExport: calibration ${key} has no numeric value for ${aeTarget}-${os}`);
@@ -171,25 +173,6 @@ export function compMarkersWithNotes(comp: Comp, notes: string[]): Comp['markers
   return out.sort((a, b) => a.t - b.t);
 }
 
-/** Comps reachable from comps[0] through precomp layers, in BuildDoc order. */
-export function exportedComps(build: BuildDoc): Comp[] {
-  const first = build.comps[0];
-  if (!first) return [];
-  const byId = new Map(build.comps.map((c) => [c.id, c]));
-  const reached = new Set<string>([first.id]);
-  const queue = [first];
-  while (queue.length) {
-    const c = queue.shift() as Comp;
-    for (const l of c.layers) {
-      if (l.kind === 'precomp' && !reached.has(l.comp) && byId.has(l.comp)) {
-        reached.add(l.comp);
-        queue.push(byId.get(l.comp) as Comp);
-      }
-    }
-  }
-  return build.comps.filter((c) => reached.has(c.id));
-}
-
 const ORDER_KEY = new WeakMap<object, number>();
 
 function orderOf(el: string, rootLevel: boolean): number {
@@ -215,6 +198,7 @@ function sortTree(root: PropertyGroup): void {
 export function propsTree(layer: Layer, leaves: Leaf[], raw: PropertyGroup[]): PropertyGroup {
   const root: PropertyGroup = { mn: layerMatchName(layer.kind), name: layer.name, enabled: layer.ae.enabled, children: [] };
   const groups = new Map<string, PropertyGroup>();
+  // a mask's mode, inverted and locked are no properties of it, and travel on its group (P3-17)
   const groupAt = (parent: PropertyGroup, key: string, el: string, rootLevel: boolean): PropertyGroup => {
     let g = groups.get(key);
     if (!g) {
@@ -239,6 +223,7 @@ export function propsTree(layer: Layer, leaves: Leaf[], raw: PropertyGroup[]): P
         if (fresh && o) {
           if (o.name !== undefined) parent.name = o.name;
           if (o.enabled !== undefined) parent.enabled = o.enabled;
+          if (o.attrs !== undefined) parent.attrs = o.attrs;
         }
       }
     }
@@ -299,7 +284,8 @@ function exportLayer(layer: Layer, comp: Comp, leaves: Leaf[], raw: PropertyGrou
 export function expectedExport(build: BuildDoc, opts: ExpectedOptions = {}): ExportDoc {
   const styleCommand = styleCommandMeasured(opts.aeTarget ?? build.aeTarget ?? '26.5', opts.os ?? 'mac');
   const missing = new Set(opts.missingAssets ?? []);
-  const comps = exportedComps(build).map((comp) => {
+  // every comp a build makes carries the aeb marker with its id, so every one is a root (P3-8), reached or not
+  const comps = build.comps.map((comp) => {
     const ctx = contextFor(build, comp, opts, true);
     const mattes = matteSources(comp);
     const fps = comp.fps;
@@ -308,6 +294,9 @@ export function expectedExport(build: BuildDoc, opts: ExpectedOptions = {}): Exp
     return {
       id: comp.id,
       name: emittedValue(comp.name),
+      comment: (comp.comment ?? '').split(/\r\n|\r|\n/).filter((line, i) => i > 0 || !TOKEN_LINE.test(line)).join('\r'),
+      // a comp with no label reads the machine's own default for new comps, which a build cannot know
+      ...(comp.label !== undefined ? { label: comp.label } : {}),
       settings: {
         // the runtime clamps a comp to at least 4 x 4 (40-project.jsx)
         width: Math.max(4, Math.round(comp.width)),
@@ -333,6 +322,7 @@ export function expectedExport(build: BuildDoc, opts: ExpectedOptions = {}): Exp
     buildId: build.buildId,
     scope: 'full',
     channel: 'file',
+    roots: comps.map((c) => c.id),
     comps,
   }) as ExportDoc;
 }

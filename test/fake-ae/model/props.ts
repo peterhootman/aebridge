@@ -116,6 +116,8 @@ export interface Owner {
   _compFps?(): number;
   /** The layer's stretch: AE keeps a speed per second of the layer's own time. */
   _stretchOf?(): number;
+  /** Raises the trap of a read on a reversed layer. */
+  _negativeStretch?(at: string): void;
 }
 
 let ROW_VERSION_CACHE = new Map<string, boolean>();
@@ -1350,11 +1352,13 @@ function setSeparated(host: FakeAe, pos: PropNode, on: boolean): void {
 
 /**
  * What AE reads a speed in on this property against units per composition second: comp heights on an effect's Point param on a shape or
- * text layer (measured p37), and per second of the layer's own time on a stretched layer, SHAPE aside (measured handoff/played-stretch-01).
+ * text layer (measured p37), and per second of the layer's own time on a stretched layer, SHAPE aside (measured handoff/played-stretch-01),
+ * signed on a negative stretch (measured p43).
  */
 export function pointUnit(p: PropNode): number {
   const stretch = p.owner._stretchOf?.() ?? 100;
-  return pointHeight(p) * (stretch > 0 && p.pvt !== 'SHAPE' ? 100 / stretch : 1);
+  if (stretch < 0) p.owner._negativeStretch?.(p.path());
+  return pointHeight(p) * (stretch !== 0 && p.pvt !== 'SHAPE' ? 100 / stretch : 1);
 }
 
 function pointHeight(p: PropNode): number {

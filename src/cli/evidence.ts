@@ -8,14 +8,18 @@
 // aeb ae ingest reads what the exporter left: a saved .aep whose project folders carry the folder channel of
 // section 6.8 (reassembled through src/ae/rifx.ts; payloads above runtime.evidenceMaxBytes are split across
 // part files of one sequence number, export-01.1.aep, export-01.2.aep, walked together), a JSON file, or pasted
-// pages. Typing an ExportDoc into an IR is roundtrip.readExport (Phase 3); until that module exists the command
-// writes the decoded payloads beside the input and fails with MODULE_UNAVAILABLE.
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+// pages, and types it through roundtrip.readExport onto the snapshot of the build it came from. With -o the document is
+// rewritten whole (P3-19). It refuses what it cannot tie to a build, and an export that did not walk every root (P3-8), since a comp nothing
+// walked would read as a human's deletion.
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { readAep, readEvidence, readGradients, RifxError, walkRifx, type EvidenceOptions } from '../ae/index.ts';
-import { readChannelParts } from '../ae/rifx.ts';
-import type { ExportDoc, ExportTiming, ReportItem } from '../ir/index.ts';
+import { readBundleManifest, readEvidence, RifxError, type EvidenceOptions } from '../ae/index.ts';
+import { findExpected, findSnapshot } from '../ae/evidence.ts';
+import type { PaintStops } from '../ae/rifx.ts';
+import { validate, validateContract, type AeirProject, type ExportDoc, type ExportTiming, type ReportItem, type RunJson, type Snapshot } from '../ir/index.ts';
+import { PageError, readAepChannel, readExport, readPages, type ChannelRead } from '../roundtrip/index.ts';
 import { type CommandContext, type CommandResult, flag, numberFlag, resolvePath, str } from './context.ts';
+import { writeIr } from './files.ts';
 import { CLI_CODES, CliError, item } from './report.ts';
 import { display } from './paths.ts';
 import { evidenceCompareHook, previewDirFor } from './render.ts';
@@ -35,47 +39,6 @@ export function exportTimingLine(timing: ExportTiming): string {
 }
 /** An .aep handed to aeb ae ingest that carries no AEB: or PROBE: channel payload at all. */
 export const EXPORT_MISSING = 'EXPORT_MISSING';
-
-export interface ChannelRead {
-  /** Reassembled text per channel name (run, export, or a probe name). */
-  payloads: Record<string, string>;
-  /** The .aep files read, in part order. */
-  files: string[];
-  gradients: Record<string, { keyed: boolean; stops: unknown }>;
-}
-
-/** Part files of one evidence save: run-01.aep alone, or run-01.1.aep, run-01.2.aep, ... in part order. */
-export function partFiles(file: string): string[] {
-  const dir = path.dirname(file);
-  const base = path.basename(file);
-  const m = /^(.*?-\d{2})(?:\.(\d+))?\.aep$/i.exec(base);
-  if (!m || !existsSync(dir)) return [file];
-  const stem = m[1] as string;
-  const parts = readdirSync(dir)
-    .map((f) => ({ f, m: new RegExp(`^${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.(\\d+)\\.aep$`, 'i').exec(f) }))
-    .filter((x) => x.m !== null)
-    .sort((a, b) => Number((a.m as RegExpExecArray)[1]) - Number((b.m as RegExpExecArray)[1]))
-    .map((x) => path.join(dir, x.f));
-  return parts.length > 0 ? parts : [file];
-}
-
-/** Reads the channel payloads of an .aep (and its sibling parts) through src/ae/rifx.ts. */
-export function readAepChannel(file: string): ChannelRead {
-  const files = partFiles(file);
-  if (files.length === 1) {
-    const r = readAep(files[0] as string);
-    return { payloads: r.chunks, files, gradients: r.gradients };
-  }
-  // each part is a complete channel (indices from 000, its own END), so the parts are read one by one and joined
-  const perPart = files.map((f) => walkRifx(readFileSync(f)));
-  const channel = readChannelParts(perPart);
-  const chunks = perPart.flat();
-  const payloads: Record<string, string> = {};
-  for (const [name, p] of Object.entries(channel)) payloads[name] = p.text;
-  const gradients: Record<string, { keyed: boolean; stops: unknown }> = {};
-  for (const g of readGradients(chunks)) if (g.layer !== null && g.indexInLayer === 0) gradients[g.layer] = { keyed: g.keyed, stops: g.stops };
-  return { payloads, files, gradients };
-}
 
 /** A RifxError (EVIDENCE_CHUNK_MISSING, EVIDENCE_END_MISSING, ...) as a report item; other errors rethrow. */
 function rifxItem(err: unknown, stage: string, file: string): ReportItem {
@@ -124,43 +87,71 @@ function isExportDoc(v: unknown): v is ExportDoc {
   return !!v && typeof v === 'object' && (v as { aebExport?: unknown }).aebExport === 1;
 }
 
-/** Where the snapshot of a build lives: --build <dir> or .aeb/builds/<buildId>/ under the working directory. */
-function snapshotItems(ctx: CommandContext, doc: ExportDoc, stage: string): ReportItem[] {
-  const items: ReportItem[] = [];
-  const explicit = str(ctx, 'build');
-  const dir = explicit !== undefined ? resolvePath(ctx, explicit) : doc.buildId ? path.join(ctx.io.cwd, '.aeb', 'builds', doc.buildId) : null;
-  if (!dir) {
-    items.push(item('warn', 'SNAPSHOT_MISSING', stage, 'the export carries no buildId (no aeb comp marker) and --build was not given; identity will be low confidence'));
-    return items;
-  }
-  const snap = path.join(dir, 'snapshot.json');
-  if (!existsSync(snap)) {
-    items.push(item('warn', 'SNAPSHOT_MISSING', stage, `no snapshot at ${display(snap, ctx.io.cwd)} for buildId ${doc.buildId ?? 'null'}`, { data: { snapshot: snap } }));
-    return items;
-  }
-  try {
-    const buildId = (JSON.parse(readFileSync(snap, 'utf8')) as { buildId?: unknown }).buildId;
-    if (explicit !== undefined && doc.buildId && typeof buildId === 'string' && buildId !== doc.buildId) {
-      items.push(item('error', 'BUILD_ID_MISMATCH', stage, `--build names snapshot ${buildId} but the export came from build ${doc.buildId}`, { data: { snapshot: buildId, export: doc.buildId } }));
-    } else {
-      items.push(item('info', 'EVIDENCE_CHANNEL', stage, `snapshot ${display(snap, ctx.io.cwd)}`, { data: { snapshot: snap } }));
-    }
-  } catch {
-    items.push(item('warn', 'SNAPSHOT_MISSING', stage, `snapshot ${display(snap, ctx.io.cwd)} is not readable JSON`));
-  }
-  return items;
+/** What the build wrote into a comp marker, which came from a project file before it joins a path (P3-19). */
+const BUILD_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+interface Base {
+  snapshot: Snapshot;
+  expected: ExportDoc;
+  file: string;
+  bundle: string;
 }
 
-export function runAeIngest(ctx: CommandContext): CommandResult {
+const refusal = (code: string, stage: string, message: string, data?: Record<string, unknown>): ReportItem => item('error', code, stage, message, data ? { data } : {});
+
+/** The bundle an export sits in: <bundle>/EVIDENCE/export-<nn>.aep, or the folder that holds it. */
+function bundleOf(input: string): string {
+  const dir = path.dirname(input);
+  return path.basename(dir) === 'EVIDENCE' ? path.dirname(dir) : dir;
+}
+
+/** The snapshot and expected export of the build an export came from: --build <dir>, or findSnapshot's search, the bundle's own snapshot.json first (P3-3). */
+function findBase(ctx: CommandContext, doc: ExportDoc, input: string, stage: string): Base | ReportItem {
+  const explicit = str(ctx, 'build');
+  const id = doc.buildId;
+  if (id !== null && !BUILD_ID.test(id)) return refusal('BUILD_ID_INVALID', stage, `the export names build ${JSON.stringify(id)}, which is no build id, so it joins no path`, { buildId: id });
+  if (explicit === undefined && id === null) return refusal('SNAPSHOT_MISSING', stage, 'the export names no build (its comps hold no aeb marker) and --build was not given, so nothing says which snapshot to read: export a comp of the build, or pass --build <dir>');
+  const bundle = explicit !== undefined ? resolvePath(ctx, explicit) : bundleOf(input);
+  const roots = { searchRoots: [bundle, path.dirname(bundle), path.dirname(path.dirname(bundle)), ctx.io.cwd] };
+  const manifest = readBundleManifest(bundle)?.manifest ?? null;
+  const expectedFile = findExpected(bundle, id, manifest, roots);
+  const snapshotFile = findSnapshot(bundle, id, manifest, expectedFile, roots);
+  if (expectedFile === null || snapshotFile === null) return refusal('SNAPSHOT_MISSING', stage, `no snapshot.json and expected.export.json for build ${id ?? 'null'} under ${display(bundle, ctx.io.cwd)} or its .aeb folder: keep the bundle whole, or pass --build <dir>`, { buildId: id });
+  let snapshot: Snapshot, expected: ExportDoc;
+  try {
+    snapshot = JSON.parse(readFileSync(snapshotFile, 'utf8')) as Snapshot;
+    expected = JSON.parse(readFileSync(expectedFile, 'utf8')) as ExportDoc;
+  } catch (err) {
+    return refusal('SNAPSHOT_MISSING', stage, `the snapshot at ${display(snapshotFile, ctx.io.cwd)} is not readable JSON: ${(err as Error).message}`);
+  }
+  if (id !== null && snapshot.buildId !== id) return refusal('BUILD_ID_MISMATCH', stage, `${display(snapshotFile, ctx.io.cwd)} is build ${snapshot.buildId} and the export came from build ${id}`, { snapshot: snapshot.buildId, export: id });
+  return { snapshot, expected, file: snapshotFile, bundle };
+}
+
+/** The tokens the run could not build: the snapshot lists them and AE never had them, so they are no deletions (P3-8). */
+function failedTokens(bundle: string, read: (bundle: string) => RunJson | null): Set<string> {
+  const run = read(bundle);
+  const out = new Set<string>();
+  for (const [token, rec] of Object.entries(run?.layers ?? {})) if (rec.failed !== undefined) out.add(token);
+  return out;
+}
+
+export function runAeIngest(ctx: CommandContext, newestRun: (bundle: string) => RunJson | null): CommandResult {
   const input = resolvePath(ctx, ctx.positionals[0] as string);
   if (!existsSync(input)) throw new CliError(CLI_CODES.inputUnreadable, `${input} does not exist`);
   const stage = ctx.spec.stage;
   const items: ReportItem[] = [];
   const written: string[] = [];
   const outArg = str(ctx, 'out');
-  const outDir = outArg !== undefined ? path.dirname(resolvePath(ctx, outArg)) : path.dirname(input);
+  const out = outArg !== undefined ? resolvePath(ctx, outArg) : null;
+  if (out !== null && existsSync(out) && realpathSync(out) === realpathSync(input)) throw new CliError(CLI_CODES.usage, `-o ${display(out, ctx.io.cwd)} is the export this command reads, which it would replace`);
+  const outDir = out !== null ? path.dirname(out) : path.dirname(input);
   const stem = path.basename(input).replace(/\.(aep|json|txt)$/i, '');
   let exportDoc: ExportDoc | null = null;
+  let gradients: Record<string, PaintStops[]> = {};
+  const lines = (): string[] => [...written.map((f) => `wrote ${display(f, ctx.io.cwd)}`), ...(exportDoc?.timing ? [exportTimingLine(exportDoc.timing)] : [])];
+  // what a refusal leaves: the rows of the stages it did not reach stay, and with -o the report names the IR it would have written
+  const refused = (): CommandResult => ({ items, payload: null, text: lines().join('\n'), reportDir: outDir, ...(out === null ? {} : { document: { file: out } }), reached: [stage], exitCode: 1 });
 
   const ext = path.extname(input).toLowerCase();
   if (ext === '.aep') {
@@ -171,9 +162,10 @@ export function runAeIngest(ctx: CommandContext): CommandResult {
       items.push(rifxItem(err, stage, input));
     }
     if (read) {
+      gradients = read.gradients;
       mkdirSync(outDir, { recursive: true });
       const names = Object.keys(read.payloads);
-      if (names.length === 0) items.push(item('error', EXPORT_MISSING, stage, `${display(input, ctx.io.cwd)} holds no AEB: or PROBE: channel payload`));
+      if (!names.includes('export')) items.push(item('error', EXPORT_MISSING, stage, `${display(input, ctx.io.cwd)} holds no export channel: run aeb-export.jsx from the bundle on this project`));
       for (const name of names) {
         const text = read.payloads[name] as string;
         let parsed: unknown = undefined;
@@ -188,9 +180,6 @@ export function runAeIngest(ctx: CommandContext): CommandResult {
         items.push(item('info', 'EVIDENCE_CHANNEL', stage, `channel ${name} (${text.length} chars from ${read.files.map((f) => display(f, ctx.io.cwd)).join(', ')}) written to ${display(file, ctx.io.cwd)}`, { data: { name, file, chars: text.length } }));
         if (name === 'export' && isExportDoc(parsed)) exportDoc = parsed;
       }
-      if (Object.keys(read.gradients).length > 0) {
-        items.push(item('info', 'EVIDENCE_CHANNEL', stage, `${Object.keys(read.gradients).length} gradient stop list(s) recovered from prop.map blobs`, { data: read.gradients }));
-      }
     }
   } else if (ext === '.json') {
     let parsed: unknown;
@@ -202,17 +191,41 @@ export function runAeIngest(ctx: CommandContext): CommandResult {
     if (isExportDoc(parsed)) exportDoc = parsed;
     else items.push(item('error', EVIDENCE_JSON_INVALID, stage, `${display(input, ctx.io.cwd)} is JSON but not an ExportDoc (aebExport: 1 expected)`));
   } else {
-    items.push(item('error', CLI_CODES.moduleUnavailable, stage, 'pasted pages (.txt) are reassembled by roundtrip.ingest (crc32 per page), which is not in this build (Phase 3)'));
+    try {
+      const parsed: unknown = JSON.parse(readPages(readFileSync(input, 'utf8')));
+      if (isExportDoc(parsed)) exportDoc = parsed;
+      else items.push(item('error', EVIDENCE_JSON_INVALID, stage, `the pages of ${display(input, ctx.io.cwd)} hold JSON that is not an ExportDoc (aebExport: 1 expected)`));
+    } catch (err) {
+      if (err instanceof PageError) items.push(item('error', 'CHECKSUM_MISMATCH', stage, err.message, { data: { page: err.page } }));
+      else items.push(item('error', EVIDENCE_JSON_INVALID, stage, `the pages of ${display(input, ctx.io.cwd)} are not JSON: ${(err as Error).message}`));
+    }
   }
+  if (!exportDoc) return refused();
 
-  if (exportDoc) items.push(...snapshotItems(ctx, exportDoc, stage));
-  items.push(
-    item('error', CLI_CODES.moduleUnavailable, stage, 'typing the export into an IR document needs roundtrip.readExport (src/roundtrip, Phase 3); no IR was written', {
-      data: { written, out: outArg ?? null },
-    }),
-  );
-  const lines = written.map((f) => `wrote ${display(f, ctx.io.cwd)}`);
-  if (exportDoc?.timing) lines.push(exportTimingLine(exportDoc.timing));
-  // with -o the report lands beside the IR this will write, so it names that one. Without it, it lands beside the export
-  return { items, payload: null, text: lines.join('\n'), reportDir: outDir, ...(outArg === undefined ? {} : { document: { file: resolvePath(ctx, outArg) } }), reached: [stage], degraded: ['IR typing (src/roundtrip readExport, Phase 3)'], exitCode: 1 };
+  const doc: ExportDoc = exportDoc;
+  const problems = validateContract('ExportDoc', doc);
+  if (problems.length > 0) {
+    items.push(item('error', EVIDENCE_JSON_INVALID, stage, `the export does not match its schema, ${problems.length} problem(s), the first: ${problems[0]}`, { data: { problems } }));
+    return refused();
+  }
+  const base = findBase(ctx, doc, input, stage);
+  if ('level' in base) {
+    items.push(base);
+    return refused();
+  }
+  items.push(item('info', 'EVIDENCE_CHANNEL', stage, `snapshot ${display(base.file, ctx.io.cwd)}`, { data: { snapshot: base.file } }));
+  const ancestor: AeirProject = base.snapshot.ancestor ?? base.snapshot.doc;
+  const read = readExport(ancestor, base.expected, doc, gradients, { failed: failedTokens(base.bundle, newestRun) });
+  if (read.missingRoots.length > 0) {
+    const missing = read.missingRoots.join(', ');
+    items.push(item('error', 'EXPORT_PARTIAL', stage, `the export did not walk comp(s) ${missing} of build ${base.snapshot.buildId}: a comp nothing walked says nothing about its layers, and reading them as deleted would be permanent. Run aeb-export.jsx from the bundle of this build, with the project that holds them open`, { data: { missing: read.missingRoots } }));
+    return refused();
+  }
+  items.push(...read.items, ...validate(read.doc, stage));
+  if (out !== null) {
+    writeIr(out, read.doc);
+    written.push(out);
+  }
+  const summary = `${read.changes.length} human change(s), ${read.added.length} layer(s) added, ${read.deleted.length} deleted, ${read.moved.length} moved, against build ${base.snapshot.buildId}: ${read.counts.leaves} leaves and ${read.counts.keys} keys compared on ${read.counts.layers} layers, ${read.counts.notTyped} not typed, ${read.uncompared.length} not compared`;
+  return { items, payload: read.doc, text: [...lines(), summary].join('\n'), reportDir: outDir, ...(out === null ? {} : { document: { file: out, rewritten: true } }) };
 }

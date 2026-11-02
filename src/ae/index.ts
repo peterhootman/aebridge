@@ -14,8 +14,8 @@ export {
 } from './typed-map.ts';
 export type { PointerSegment } from './typed-map.ts';
 
-export { readAep, readAepBuffer, readChannel, readGradients, parsePropMap, walkRifx, RifxError } from './rifx.ts';
-export type { AepContents, ChannelPayload, GradientBlob, RifxChunk } from './rifx.ts';
+export { paintsByToken, readAep, readAepBuffer, readChannel, readChannelParts, readGradients, parsePropMap, walkRifx, RifxError } from './rifx.ts';
+export type { AepContents, ChannelPayload, GradientBlob, PaintStops, RifxChunk } from './rifx.ts';
 
 export { decodePng, isPng, PngError, PNG_SIGNATURE } from './png.ts';
 export type { DecodedPng } from './png.ts';

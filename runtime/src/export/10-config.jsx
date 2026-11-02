@@ -3,11 +3,9 @@
 // The exporter sits at the root of a handoff folder beside lib/ and aeb-export.config.jsx. The libs are
 // loaded with $.evalFile after an existence check, and the config is read and evaluated inside a function,
 // so a missing file is a message in the report palette instead of a missing-#include modal. The config
-// (section 6.1) is `var AEB_EXPORT = { buildId, manifest, scope: 'full' | 'delta', full, channel }`; when it
-// is absent a small dialog asks for the channel. One optional key beyond 6.1: groupAttrs (default false), which
-// adds the Mask Atom attributes to the export (30-props) once ExportDoc carries them. This exporter writes full exports: a 'delta' request is
-// exported in full and the report palette says so (the compare against the build's chunks of section 11.1
-// is not implemented yet), which readExport accepts because a full export carries every property.
+// (section 6.1) is `var AEB_EXPORT = { buildId, manifest, scope, full, channel, groupAttrs }`; when it
+// is absent a small dialog asks for the channel. groupAttrs (default true) sends the Mask Atom attributes (30-props). This exporter writes
+// full exports and nothing else (P3-20), which readExport takes because a full export carries every property.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.X.bundleDir = function () {

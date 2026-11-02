@@ -190,10 +190,12 @@ export const READING_SLACK = 1e-4;
 /**
  * How far a key's time may sit from where the IR puts it (11.3's 1e-4 s). AE keeps a key in ticks of the layer's own time, so a stretch
  * spreads that grain in comp seconds: stretch 730 reads a key 1.233e-4 s off on AE, and from about stretch 240 one tick is past 1e-4 s
- * (L-47). Below that the number is 1e-4 s, as it always was.
+ * (L-47). Below that the number is 1e-4 s, as it always was. A negative stretch moves the keys it finds early by 0.01 frame x |S| / 100,
+ * 3.3e-4 s at -100 and 30 fps (p43), and a build writes its keys before the stretch, so that is on top where the rate is known.
  */
-export function timeSlack(stretch = 100): number {
-  return Math.max(1e-4, (Math.abs(stretch) / 100) * KEY_TICK);
+export function timeSlack(stretch = 100, fps?: number): number {
+  const grain = Math.max(1e-4, (Math.abs(stretch) / 100) * KEY_TICK);
+  return stretch < 0 && fps !== undefined ? grain + (0.01 * Math.abs(stretch)) / 100 / fps : grain;
 }
 
 export function playedSlack(kind: EaseKind, from: number[], to: number[], n: number, reach = 0, length = 0): number {
@@ -284,7 +286,7 @@ export class PlayedTrack {
     const { ir, got, fps } = this.input;
     const a = ir[k] as Keyframe<unknown>, b = ir[k + 1] as Keyframe<unknown>;
     if (blockOf(a)?.roving === true || blockOf(b)?.roving === true) return false;
-    return segmentOffGrid(a.t / fps, b.t / fps, (got[k] as { t: number }).t, (got[k + 1] as { t: number }).t, this.input.timeRule ?? timeSlack(this.input.stretch), this.input);
+    return segmentOffGrid(a.t / fps, b.t / fps, (got[k] as { t: number }).t, (got[k + 1] as { t: number }).t, this.input.timeRule ?? timeSlack(this.input.stretch, this.input.fps), this.input);
   }
 
   /** The length of segment k in seconds, the one a speed plays over: AE's own off the grid, the IR's on it, so nothing on the grid moves. */

@@ -11,7 +11,9 @@
 import { lookup } from '../../src/ae/matchnames.ts';
 import { fromMatchPath } from '../../src/ae/typed-map.ts';
 import { derivedNoise } from '../../src/motion/check.ts';
-import type { ExportDoc, PropertyGroup, RawProperty } from '../../src/ir/types.ts';
+import { timeSlack } from '../../src/motion/played.ts';
+import { perChar, sameBackground } from '../../src/roundtrip/tolerance.ts';
+import type { AeKeyData, ExportDoc, PropertyGroup, RawProperty } from '../../src/ir/types.ts';
 
 export interface ExportDiff {
   /** comp id / layer token / matchName path. */
@@ -100,42 +102,28 @@ function contains(actual: unknown, expected: unknown, kind: 'time' | 'color' | '
  * A keyed leaf: `contains`, with the speeds AE derives from its float32 values allowed that noise (ruling L-4, derivedNoise). Only a
  * key's speed moves by it, and only where the plain tolerance failed, so a literal ease is as tight as ever in practice.
  */
-function containsKeys(actual: unknown, expected: { t: number; v: unknown }[], kind: 'time' | 'color' | 'ease' | 'path' | 'scalar', diffs: string[]): void {
+function containsKeys(actual: unknown, expected: { t: number; v: unknown; ae?: AeKeyData }[], kind: 'time' | 'color' | 'ease' | 'path' | 'scalar', diffs: string[], stretch = 100): void {
   const found: string[] = [];
   contains(actual, expected, kind, 'keys', found);
   const noiseKind = kind === 'color' ? 'color' : Array.isArray(expected[0]?.v) && (expected[0]?.v as unknown[]).length === 3 ? 'spatial' : 'oneD';
   for (const line of found) {
-    const m = /^keys\[(\d+)\]\.ae\.ease(?:In|Out)\[\d+\]\.speed: (-?[\d.e+-]+) vs (-?[\d.e+-]+)$/.exec(line);
+    const m = /^keys\[(\d+)\]\.ae\.ease(In|Out)\[\d+\]\.speed: (-?[\d.e+-]+) vs (-?[\d.e+-]+)$/.exec(line);
     if (m) {
-      const a = Number(m[2]);
-      const b = Number(m[3]);
-      if (Math.abs(a - b) <= 1e-3 * Math.max(1, Math.abs(b)) + derivedNoise(noiseKind, expected, Number(m[1]))) continue;
+      const a = Number(m[3]);
+      const b = Number(m[4]);
+      const key = expected[Number(m[1])];
+      // a side that is not BEZIER has no speed of its own: it reads a chord AE works out from a segment of its own length (P3-5, L-47)
+      if ((m[2] === 'In' ? key?.ae?.interpIn : key?.ae?.interpOut) !== 'BEZIER' || Math.abs(a - b) <= 1e-3 * Math.max(1, Math.abs(b)) + derivedNoise(noiseKind, expected, Number(m[1]))) continue;
     }
+    // a key's time on the layer's own ticks (L-47)
+    const t = /^keys\[\d+\]\.t: (-?[\d.e+-]+) vs (-?[\d.e+-]+)$/.exec(line);
+    if (t && Math.abs(Number(t[1]) - Number(t[2])) <= timeSlack(stretch)) continue;
     diffs.push(line);
   }
 }
 
 const RUNTIME_NOTE = /^(needs-human:|AEB FAILED AT)/;
 
-type RunStyle = { font?: unknown; size?: unknown; fill?: unknown; tracking?: unknown };
-const RUN_FIELDS: (keyof RunStyle)[] = ['font', 'size', 'fill', 'tracking'];
-
-/** Per-character style of a text document value: the document's font, size, fill and tracking, then each run over it. */
-function perChar(doc: Record<string, unknown>, length: number): RunStyle[] {
-  const base: RunStyle = {};
-  for (const f of RUN_FIELDS) if (doc[f] !== undefined) base[f] = doc[f];
-  const out: RunStyle[] = [];
-  for (let i = 0; i < length; i++) out.push({ ...base });
-  const runs = Array.isArray(doc['runs']) ? (doc['runs'] as Record<string, unknown>[]) : [];
-  for (const r of runs) {
-    const a = Math.max(0, Number(r['start']));
-    const b = Math.min(length, Number(r['end']));
-    for (let i = a; i < b; i++) for (const f of RUN_FIELDS) if (r[f] !== undefined) (out[i] as RunStyle)[f] = r[f];
-  }
-  return out;
-}
-
-/** A text document value: everything but runs as usual, runs per character (first differing character per field). */
 function containsText(actual: unknown, expected: Record<string, unknown>, at: string, diffs: string[]): void {
   if (actual === null || typeof actual !== 'object') {
     diffs.push(`${at}: ${JSON.stringify(actual)} vs a text document`);
@@ -148,12 +136,12 @@ function containsText(actual: unknown, expected: Record<string, unknown>, at: st
   const length = text.endsWith('\r') ? text.length - 1 : text.length;
   const want = perChar(expected, length);
   const got = perChar(actual as Record<string, unknown>, length);
-  for (const f of RUN_FIELDS) {
+  for (const f of ['font', 'size', 'fill', 'tracking'] as const) {
     for (let i = 0; i < length; i++) {
-      const e = (want[i] as RunStyle)[f];
+      const e = (want[i] as ReturnType<typeof perChar>[number])[f];
       if (e === undefined) continue;
       const d: string[] = [];
-      contains((got[i] as RunStyle)[f], e, f === 'fill' ? 'color' : 'scalar', `${at}.runs[char ${i}].${f}`, d);
+      contains((got[i] as ReturnType<typeof perChar>[number])[f], e, f === 'fill' ? 'color' : 'scalar', `${at}.runs[char ${i}].${f}`, d);
       if (d.length) {
         diffs.push(d[0] as string);
         break;
@@ -179,6 +167,7 @@ export function compareExports(actual: ExportDoc, expected: ExportDoc): ExportDi
   if (actual.aebExport !== expected.aebExport) top('aebExport', expected.aebExport, actual.aebExport);
   if (actual.buildId !== expected.buildId) top('buildId', expected.buildId, actual.buildId);
   if (actual.scope !== expected.scope) top('scope', expected.scope, actual.scope);
+  if (actual.roots !== undefined && expected.roots !== undefined && [...actual.roots].sort().join() !== [...expected.roots].sort().join()) top('roots', expected.roots, actual.roots);
   if (majorMinor(actual.app.version) !== majorMinor(expected.app.version)) top('app.version', expected.app.version, actual.app.version);
   if (osToken(actual.app.os) !== osToken(expected.app.os)) top('app.os', expected.app.os, actual.app.os);
   for (const ec of expected.comps) {
@@ -189,7 +178,12 @@ export function compareExports(actual: ExportDoc, expected: ExportDoc): ExportDi
     }
     const d: string[] = [];
     if (ac.name !== ec.name) d.push(`name: ${ac.name} vs ${ec.name}`);
-    contains(ac.settings, ec.settings, 'scalar', 'settings', d);
+    if (ec.comment !== undefined && ac.comment !== ec.comment) d.push(`comment: ${JSON.stringify(ac.comment)} vs ${JSON.stringify(ec.comment)}`);
+    if (ec.label !== undefined && ac.label !== ec.label) d.push(`label: ${ac.label} vs ${ec.label}`);
+    // 8 bits a channel, whatever a build wrote (P3-5)
+    const { bgColor, ...settings } = ec.settings;
+    contains(ac.settings, settings, 'scalar', 'settings', d);
+    if (!sameBackground(ac.settings.bgColor, bgColor)) d.push(`settings.bgColor: ${JSON.stringify(ac.settings.bgColor)} vs ${JSON.stringify(bgColor)}`);
     const notes = new Set(ec.markers.map((m) => m.comment));
     const markers = ac.markers.filter((m) => !RUNTIME_NOTE.test(m.comment) || notes.has(m.comment));
     contains(markers, ec.markers, 'scalar', 'markers', d);
@@ -204,7 +198,9 @@ export function compareExports(actual: ExportDoc, expected: ExportDoc): ExportDi
       const ld: string[] = [];
       if (al.identity.name !== el.identity.name) ld.push(`identity.name: ${JSON.stringify(al.identity.name)} vs ${JSON.stringify(el.identity.name)}`);
       if (al.identity.comment !== el.identity.comment) ld.push(`identity.comment: ${JSON.stringify(al.identity.comment)} vs ${JSON.stringify(el.identity.comment)}`);
-      contains(al.flags, el.flags, 'time', 'flags', ld);
+      // collapse reads true on every shape and text layer whatever a build wrote (P3-5)
+      const flat = el.source?.kind === 'shape' || el.source?.kind === 'text';
+      contains(flat ? { ...al.flags, collapse: el.flags.collapse } : al.flags, el.flags, 'time', 'flags', ld);
       // what the layer is made from (the exporter's 20-walk form, which the build now predicts): kind, precomp comp,
       // solid colour and size, footage name and pixel size
       if (el.source !== undefined) contains(al.source ?? null, el.source, 'scalar', 'source', ld);
@@ -219,6 +215,7 @@ export function compareExports(actual: ExportDoc, expected: ExportDoc): ExportDi
         }
         if (g.name !== undefined && a.name !== g.name) out.push({ at: `${at}/${p}`, why: `name ${JSON.stringify(a.name)} vs ${JSON.stringify(g.name)}` });
         if (g.enabled !== undefined && a.enabled !== g.enabled) out.push({ at: `${at}/${p}`, why: `enabled ${a.enabled} vs ${g.enabled}` });
+        if (g.attrs !== undefined && JSON.stringify(a.attrs) !== JSON.stringify(g.attrs)) out.push({ at: `${at}/${p}`, why: `attrs ${JSON.stringify(a.attrs)} vs ${JSON.stringify(g.attrs)}` });
       }
       const af = flattenProps(al.props);
       for (const [p, { leaf, path }] of flattenProps(el.props)) {
@@ -249,7 +246,7 @@ export function compareExports(actual: ExportDoc, expected: ExportDoc): ExportDi
             contains(got, rest, kind, `keys[${i}]`, ld2);
             if (v !== null && typeof v === 'object') containsText(got?.v, v as Record<string, unknown>, `keys[${i}].v`, ld2);
           });
-        } else if (leaf.keys !== undefined) containsKeys(a.leaf.keys, leaf.keys, kind, ld2);
+        } else if (leaf.keys !== undefined) containsKeys(a.leaf.keys, leaf.keys, kind, ld2, al.flags.stretch);
         else if (leaf.value !== undefined) contains(a.leaf.value, leaf.value, kind, 'value', ld2);
         if (leaf.expression !== undefined && a.leaf.expression !== leaf.expression) ld2.push(`expression ${JSON.stringify(a.leaf.expression)} vs ${JSON.stringify(leaf.expression)}`);
         for (const m of ld2) out.push({ ...base, why: m });

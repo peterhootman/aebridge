@@ -64,7 +64,7 @@ test('the unit is the time a layer second takes, and SHAPE has none', () => {
   assert.equal(trackSpeedUnit('/transform/rotation', layer, 800), 0.5);
   assert.equal(trackSpeedUnit('/transform/rotation', { ...layer, stretch: 50 } as Layer, 800), 2);
   assert.equal(trackSpeedUnit('/transform/rotation', { ...layer, stretch: 100 } as Layer, 800), 1);
-  assert.equal(trackSpeedUnit('/transform/rotation', { ...layer, stretch: -100 } as Layer, 800), 1, 'no reading has been taken of a reversed layer');
+  assert.equal(trackSpeedUnit('/transform/rotation', { ...layer, stretch: -200 } as Layer, 800), -0.5, 'signed on a reversed layer (P3-25)');
 });
 
 test('the old build, which wrote the IR\'s number on a stretched layer, fails the played tier', () => {

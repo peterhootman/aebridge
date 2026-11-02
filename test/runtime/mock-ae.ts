@@ -696,6 +696,7 @@ class LayerM {
   private _timeRemap = false;
   trackMatteType = ENUMS['TrackMatteType']!['NO_TRACK_MATTE']!;
   trackMatteLayer: LayerM | null = null;
+  get hasTrackMatte(): boolean { return this.trackMatteLayer !== null; }
   selected = false;
   id: number;
   root: GroupNode;

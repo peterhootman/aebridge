@@ -37,7 +37,7 @@
 //   travel to another machine and a bundle carries no builder path (6.1, as for FontRef.resolved.file above).
 import { createHash } from 'node:crypto';
 import type { AeirProject, Asset, Authored, BakeInfo, BezierPath, BuildDoc, Comp, FontRef, GradientStops, Layer, Mask, Marker, Origin, ReportItem, ShapeItem, SourceInfo } from '../ir/types.ts';
-import { trackSpeedUnit } from '../ae/track-info.ts';
+import { flipKeys, keysReversed, trackSpeedUnit } from '../ae/track-info.ts';
 import { isFigId, toToken } from '../ir/index.ts';
 import { walkTracks } from '../shared/compile.ts';
 import { presetSha, type PaintKind } from './ffx.ts';
@@ -102,20 +102,21 @@ export function pathDefId(p: BezierPath): string {
   return 'path_' + createHash('sha256').update(JSON.stringify(p)).digest('hex').slice(0, 16);
 }
 
+// by its comment and never by its frame: markers follow startTime (p17), so a slid layer's sits elsewhere and the build would add a second (P3-7)
 function stripMarkers(markers: Marker[] | undefined): Marker[] {
-  return (markers ?? []).filter((m) => !(m.t === 0 && m.comment === 'aeb'));
+  return (markers ?? []).filter((m) => m.comment !== 'aeb');
 }
 
 function figmaOf(o: { origin?: Origin }): NonNullable<Origin['figma']> | undefined {
   return o.origin?.figma;
 }
 
-/** The Figma source of a document, following the `from` link a motion pass leaves (P2-22); null when there is none. */
+/** The Figma source of a document, following the `from` link a motion pass (P2-22) or a read of an export (P3-4) leaves; null when there is none. */
 export function figmaSource(source: SourceInfo): Extract<SourceInfo, { kind: 'figma' }> | null {
   let s: SourceInfo | undefined = source;
   while (s) {
     if (s.kind === 'figma') return s;
-    s = s.kind === 'motion' ? s.from : undefined;
+    s = s.kind === 'motion' || s.kind === 'ae' ? s.from : undefined;
   }
   return null;
 }
@@ -167,14 +168,18 @@ function remapToHostFrames(layer: Layer, hostFps: number, fpsOf: ReadonlyMap<str
 
 // A speed the IR holds in units per composition second, as AE reads it on this track (L-38, L-40). Only the speeds move: the values stay, so
 // this is no valueScale, and the runtime writes what it is given. `expected` is built from this document, so the gate's reference moves with it.
+// On a negative stretch the list goes in AE's order with its sides swapped (P3-25): the runtime writes a key by its place in the list, and
+// layer time runs backwards there.
 function speedsToAe(layer: Layer, compHeight: number): void {
   walkTracks(layer, (track, pointer) => {
     const unit = trackSpeedUnit(pointer, layer, compHeight);
-    if (unit === 1) return;
-    for (const key of track.keys) {
-      if (!key.ae) continue;
-      for (const e of [...key.ae.easeIn, ...key.ae.easeOut]) e.speed /= unit;
+    if (unit !== 1) {
+      for (const key of track.keys) {
+        if (!key.ae) continue;
+        for (const e of [...key.ae.easeIn, ...key.ae.easeOut]) e.speed /= unit;
+      }
     }
+    if (keysReversed(layer.stretch)) track.keys = flipKeys(track.keys);
   });
 }
 
@@ -323,8 +328,8 @@ function portableScript(script: string): string {
 }
 
 function portableSource(source: SourceInfo): SourceInfo {
-  if (source.kind !== 'motion') return source;
-  const out: SourceInfo = { ...source, script: portableScript(source.script) };
+  if (source.kind !== 'motion' && source.kind !== 'ae') return source;
+  const out: SourceInfo = source.kind === 'motion' ? { ...source, script: portableScript(source.script) } : { ...source };
   if (source.from) out.from = portableSource(source.from);
   return out;
 }

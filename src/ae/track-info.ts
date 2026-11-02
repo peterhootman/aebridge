@@ -2,7 +2,7 @@
 // compile share (section 4: build never carries a second table). undefined falls back to shared's built-in kinds.
 import { lookup } from './matchnames.ts';
 import { qualifyPointer, toMatchPath } from './typed-map.ts';
-import type { AeirProject, Layer } from '../ir/types.ts';
+import type { AeirProject, AeKeyData, Layer } from '../ir/types.ts';
 import type { TrackInfo } from '../shared/index.ts';
 
 /** The matchName a track's value lives under. A raw effect's param names its own, which typed-map has no row for. */
@@ -63,13 +63,36 @@ export function pointSpeedUnit(pointer: string, layer: Layer, compHeight: number
 /**
  * What a speed on this track is measured in, against the IR's units per composition second. AE keeps a key's speed per second of the
  * layer's own time (L-40): stretch 200 reads a LINEAR 40 per second as 80, and a written speed plays the same, so on a stretched layer
- * every eased segment with a speed drew another curve. SHAPE's speed is 1 per segment, in no time at all. A negative stretch is left
- * alone: it plays the keys backwards, and no reading has been taken of one.
+ * every eased segment with a speed drew another curve. SHAPE's speed is 1 per segment, in no time at all. The stretch is signed (P3-25, p43):
+ * at -200 a comp speed is the stored one x -0.5, and the sides and the order of the keys go with it, which `flipKeys` does.
  */
 export function trackSpeedUnit(pointer: string, layer: Layer, compHeight: number): number {
   const stretch = layer.stretch ?? 100;
-  const timed = stretch > 0 && stretch !== 100 && trackInfoOf(pointer, layer)?.kind !== 'shape';
+  const timed = stretch !== 0 && stretch !== 100 && trackInfoOf(pointer, layer)?.kind !== 'shape';
   return pointSpeedUnit(pointer, layer, compHeight) * (timed ? 100 / stretch : 1);
+}
+
+/** Whether AE holds this layer's keys in the other order from the comp's: key order follows layer time, and a negative stretch runs it backwards (p43). */
+export function keysReversed(stretch: number | undefined): boolean {
+  return (stretch ?? 100) < 0;
+}
+
+function flipSides(ae: AeKeyData): AeKeyData {
+  const out: AeKeyData = { ...ae, interpIn: ae.interpOut, interpOut: ae.interpIn, easeIn: ae.easeOut, easeOut: ae.easeIn };
+  delete out.tanIn;
+  delete out.tanOut;
+  if (ae.tanOut !== undefined) out.tanIn = ae.tanOut;
+  if (ae.tanIn !== undefined) out.tanOut = ae.tanIn;
+  return out;
+}
+
+/**
+ * A key list between the comp's order and AE's on a negative stretch, the same call either way (P3-25, p43): key 1 is the comp's last and a
+ * layer side is the other comp side, so the comp's out speed at its first key is the in side of the higher index. Only Rotation was read,
+ * and Position's tangents go with their sides on that reading.
+ */
+export function flipKeys<K extends { ae?: AeKeyData }>(keys: readonly K[]): K[] {
+  return [...keys].reverse().map((k) => (k.ae ? { ...k, ae: flipSides(k.ae) } : k));
 }
 
 /**

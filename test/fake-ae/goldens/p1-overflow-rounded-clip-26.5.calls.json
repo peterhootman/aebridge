@@ -1,7 +1,9 @@
 {
  "traps": {
   "new-layer-selected": 4,
-  "save-frame-async": 2
+  "save-frame-async": 2,
+  "bg-color-8-bit": 1,
+  "collapse-reads-true": 1
  },
  "violations": [],
  "unmodeled": [],
@@ -2583,6 +2585,22 @@
   },
   {
    "run": "export",
+   "kind": "trap",
+   "target": "item#8",
+   "member": "bg-color-8-bit",
+   "value": "read to 8 bits a channel",
+   "trap": "bg-color-8-bit"
+  },
+  {
+   "run": "export",
+   "kind": "trap",
+   "target": "layer#1",
+   "member": "collapse-reads-true",
+   "value": "a shape or text layer",
+   "trap": "collapse-reads-true"
+  },
+  {
+   "run": "export",
    "kind": "call",
    "target": "project/items",
    "member": "addFolder",
@@ -2670,7 +2688,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 2, layers 4, properties 75, keys 0, new tokens 0, channel folders, 205 ms (read 87, serialize 0)\rdelta export is not implemented in this exporter; the export is full\rexport saved: <bundle>/EVIDENCE/export-01.aep\r...(322 chars)",
+    "aebridge export 0.1.0\rcomps 2, layers 4, properties 75, keys 0, new tokens 0, channel folders, 214 ms (read 90, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/overflow-rounded-clip.aep\r#aeb-crc32 f...(253 chars)",
     {
      "multiline": true,
      "readonly": true,

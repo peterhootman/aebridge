@@ -261,7 +261,7 @@ test('test/motion/text-reveal.js through the CLI: the preview reveals left to ri
   assert.ok(result.tracks >= 3, `${result.tracks} tracks: the two selectors and the spinner's dot`);
 
   const ingest = await run(['ae', 'ingest', path.join('handoff/reveal-01/EVIDENCE', readdirSync(path.join(d, 'handoff/reveal-01/EVIDENCE')).find((f) => /^export-01(\.1)?\.aep$/.test(f)) as string), '-o', 'tamper/out.aeir.json'], d);
-  assert.equal(ingest.code, 1, 'typing the export into an IR is Phase 3');
+  assert.equal(ingest.code, 0, ingest.stderr);
   const name = readdirSync(path.join(d, 'tamper')).find((f) => f.endsWith('.export.json')) as string;
   const verdict = async (edit: (e: ExportDoc) => void): Promise<[string, string][]> => {
     const e = JSON.parse(readFileSync(path.join(d, 'tamper', name), 'utf8')) as ExportDoc;

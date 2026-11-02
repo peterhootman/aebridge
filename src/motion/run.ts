@@ -51,7 +51,7 @@ function reportGuides(doc: AeirProject, ids: Set<string>, report: ReportItem[]):
 /** A scene that is already this script's output: the script runs over its own keys, which is never what iterating on it means. */
 function rerun(doc: AeirProject, script: string): ReportItem | null {
   const name = path.parse(script).name;
-  for (let s: SourceInfo | undefined = doc.meta.source; s !== undefined; s = s.kind === 'motion' ? s.from : undefined) {
+  for (let s: SourceInfo | undefined = doc.meta.source; s !== undefined; s = s.kind === 'motion' || s.kind === 'ae' ? s.from : undefined) {
     if (s.kind === 'motion' && path.parse(s.script).name === name) {
       return motionItem('warn', 'MOTION_SCENE_RERUN', `--scene already holds what ${path.basename(s.script)} wrote, so this run stacks on it: the layers it adds double and a relative move starts from the keyed value. Run a script from the imported scene each time`);
     }

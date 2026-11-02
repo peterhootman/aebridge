@@ -18,7 +18,8 @@ import type { FakeAe } from '../host.ts';
 import { aeError, paramError } from '../types.ts';
 import { AlphaMode, enumName, ImportAsType } from './enums.ts';
 import { FileApi, resolveScriptPath } from './files.ts';
-import { AVLayerApi, CameraLayerApi, LayerApi, LightLayerApi, ShapeLayerApi, stencilPolygons, TextLayerApi } from './layers.ts';
+import { cloneKey } from './keys.ts';
+import { AVLayerApi, CameraLayerApi, dropParentAcross, LayerApi, LightLayerApi, ShapeLayerApi, stencilPolygons, TextLayerApi } from './layers.ts';
 import { fileKindOf, importTypesFor, pngInfo, rasterInfo, svgShapes, svgSize, type SvgShapes } from './media.ts';
 import { addPropertyTo, buildProp, GroupNode, handleFor, PropNode, type Owner, type PropertyBaseApi } from './props.ts';
 import { defaultTextState, type TextState } from './text.ts';
@@ -449,8 +450,10 @@ export class CompItemApi extends AVItemApi {
   set workAreaDuration(v: unknown) {
     this._workAreaDuration = Number(v);
   }
+  /** 8 bits a channel: 0.97 reads 0.96862745098039 (P3-5, 14 of 16 bundles read so). */
   get bgColor(): number[] {
-    return [...this._bgColor];
+    this._host._trapOnce('bg-color-8-bit', `item#${this._id}`, 'read to 8 bits a channel');
+    return this._bgColor.map((c) => Math.round(c * 255) / 255);
   }
   set bgColor(v: unknown) {
     if (!Array.isArray(v) || v.length < 3) throw paramError('bgColor', 1, 'Value is not an array of 3 numbers.');
@@ -561,11 +564,24 @@ export class CompItemApi extends AVItemApi {
     this._host._activeViewer = this;
     return null;
   }
+  /** A new item id, `<name> 2`, the same comment and comp markers, every layer a new id, parents and mattes remapped inside the copy (measured p41 compdup_*). */
   duplicate(): CompItemApi {
     const c = new CompItemApi(this._host, this._project, `${this._name} 2`, this._width, this._height, this._pixelAspect, this._duration, this._fps);
     c._bgColor = [...this._bgColor];
-    for (const l of this._layers) c._layers.push(this._host._cloneLayer(l, c));
+    c._comment = this._comment;
+    (c._markerRoot.prop('ADBE Marker') as PropNode).keys = (this._markerRoot.prop('ADBE Marker') as PropNode).keys.map((k) => cloneKey(k));
+    const copies = new Map<LayerApi, LayerApi>();
+    for (const l of this._layers) {
+      const copy = this._host._cloneLayer(l, c);
+      copies.set(l, copy);
+      c._layers.push(copy);
+    }
+    for (const [l, copy] of copies) {
+      copy._parent = l._parent ? (copies.get(l._parent) ?? null) : null;
+      if (l instanceof AVLayerApi && copy instanceof AVLayerApi && l._matte) copy._matte = { layer: l._matte.layer ? (copies.get(l._matte.layer) ?? null) : null, active: l._matte.active };
+    }
     this._project._items.push(c);
+    this._host._trap('comp-duplicate-identity', `item#${c._id}`, `copy of item#${this._id}`);
     return c;
   }
   saveFrameToPng(t: unknown, file: unknown): void {
@@ -711,22 +727,76 @@ export class LayerCollectionApi extends ApiObject {
   byName(name: unknown): LayerApi | null {
     return this._comp._layers.find((l) => l.name === String(name)) ?? null;
   }
-  precompose(indices: unknown, name: unknown, _moveAll?: unknown): CompItemApi {
+  /**
+   * Measured p41. moveAllAttributes true: the layers move with comment, markers, keys, eases and timing on new ids, and the new comp takes the old
+   * comp's comment, comp markers, size, aspect, duration and rate. What stays is one layer at the topmost index, comment empty, no marker, a
+   * new id, start 0, stretch 100, the comp's length. false: a shape or text layer refuses and nothing is made; a solid stays the same layer on a
+   * new comp of its source's size. comp.time and activeItem do not move.
+   */
+  precompose(indices: unknown, name: unknown, moveAll?: unknown): CompItemApi {
     if (!Array.isArray(indices) || indices.length === 0) throw paramError('precompose', 1, 'Value is not an array of layer indices.');
     const comp = this._comp;
     const picked = indices.map((i) => comp._layers[Number(i) - 1]).filter((l): l is LayerApi => l !== undefined);
+    if (moveAll === false) return this._precomposeInPlace(picked, String(name));
     const sub = new CompItemApi(this._host, comp._project, String(name), comp._width, comp._height, comp._pixelAspect, comp._duration, comp._fps);
+    sub._comment = comp._comment;
+    (sub._markerRoot.prop('ADBE Marker') as PropNode).keys = (comp._markerRoot.prop('ADBE Marker') as PropNode).keys.map((k) => cloneKey(k));
     comp._project._items.push(sub);
+    this._host._trap('precompose-copies-comp-identity', `item#${sub._id}`, `took the comment and markers of item#${comp._id}`);
     const at = Math.min(...picked.map((l) => comp._layers.indexOf(l)));
-    for (const l of picked) comp._layers.splice(comp._layers.indexOf(l), 1);
-    for (const l of picked) {
-      const moved = this._host._cloneLayer(l, sub);
-      sub._layers.push(moved);
+    const ordered = comp._layers.filter((l) => picked.includes(l));
+    const moved = new Map<LayerApi, LayerApi>();
+    for (const l of ordered) {
+      const m = this._host._cloneLayer(l, sub);
+      moved.set(l, m);
+      sub._layers.push(m);
+      this._host._trap('precompose-moves-identity', `layer#${m._id}`, `layer#${l._id} moved with its comment, keys and timing on a new id`);
+    }
+    for (const l of ordered) {
+      const m = moved.get(l) as LayerApi;
+      const inside = l._parent ? moved.get(l._parent) : undefined;
+      if (inside) {
+        m._parent = inside;
+        this._host._trap('precompose-parent-inside', `layer#${m._id}`, `parent is layer#${inside._id}`);
+      } else dropParentAcross(l, m);
+      if (!(l instanceof AVLayerApi) || !(m instanceof AVLayerApi) || !l._matte?.layer) continue;
+      const source = l._matte.layer;
+      let reads = moved.get(source);
+      if (!reads) {
+        // a consumer moved away from its matte: AE copies the matte in, and the original stays, off
+        reads = this._host._cloneLayer(source, sub);
+        sub._layers.splice(sub._layers.indexOf(m), 0, reads);
+        this._host._trap('precompose-matte-consumer-moved', `layer#${reads._id}`, `a copy of layer#${source._id}`);
+      }
+      m._matte = { layer: reads, active: l._matte.active };
+    }
+    for (const c of comp._layers) {
+      if (!(c instanceof AVLayerApi) || picked.includes(c) || !c._matte?.layer) continue;
+      if (picked.includes(c._matte.layer)) c._matteLeft();
+    }
+    for (const l of ordered) {
+      comp._layers.splice(comp._layers.indexOf(l), 1);
       l._removed = true;
     }
     const pl = new AVLayerApi(this._host, comp, 'precomp', sub._name, comp._duration, sub, [sub._width, sub._height]);
     pl._buildTop();
     comp._layers.splice(at, 0, pl);
+    this._host._trap('precompose-layer-left', `layer#${pl._id}`, `at index ${at + 1}, comment empty, on item#${sub._id}`);
+    return sub;
+  }
+  _precomposeInPlace(picked: LayerApi[], name: string): CompItemApi {
+    const l = picked[0] as LayerApi;
+    if (picked.length !== 1 || !(l instanceof AVLayerApi) || l._kind !== 'solid') throw aeError('layer does not have a source.', 'precompose-leave-attributes');
+    const comp = this._comp;
+    const [w, h] = l._size;
+    const sub = new CompItemApi(this._host, comp._project, name, w, h, comp._pixelAspect, comp._duration, comp._fps);
+    comp._project._items.push(sub);
+    const inner = new AVLayerApi(this._host, sub, l._kind, l._name, comp._duration, l._source, l._size);
+    inner._buildTop();
+    sub._layers.push(inner);
+    l._source = sub;
+    l._kind = 'precomp';
+    this._host._trap('precompose-leave-attributes', `layer#${l._id}`, `keeps its id on item#${sub._id}`);
     return sub;
   }
 }

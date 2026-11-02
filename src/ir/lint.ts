@@ -635,6 +635,8 @@ class Linter {
     const expected = figma.absoluteBoundingBox;
     if (expected === undefined || expected === null) return unchecked('the Figma box is null');
     if (figma.boxRebased === true) return unchecked('parentTo re-based it through an animated chain, so it sits where that chain lands');
+    // a Figma box says nothing about a layer a human moved, and a false refusal on the animator's work outranks a missed check (P3-16, L-91)
+    if (doc.meta.source.kind === 'ae') return unchecked('the document came back from After Effects, where a human may have moved it');
     // comp space anchors on the comp's own Figma box, or (a clip, isolation or component precomp the planner made) on the
     // single precomp layer that holds the comp, through its chain into a comp that has one
     const anchorOf = anchorChain(doc, comp.id, new Set());
@@ -1006,8 +1008,9 @@ function checkEmitterMarks(linter: Linter, doc: AeirProject): void {
   const markers = (list: unknown, at: string): void => {
     if (!Array.isArray(list)) return;
     list.forEach((m, i) => {
-      if (isRecord(m) && m['t'] === 0 && m['comment'] === 'aeb') {
-        linter.report('error', 'IR_EMITTER_MARK', `${at}/${i}`, `${at}/${i}: the frame-0 'aeb' marker is written by the emitter (11.2) and never carried in the IR`);
+      // by its comment, since markers follow startTime (p17): a slid layer's is on no frame 0 (P3-7)
+      if (isRecord(m) && m['comment'] === 'aeb') {
+        linter.report('error', 'IR_EMITTER_MARK', `${at}/${i}`, `${at}/${i}: the 'aeb' marker is written by the emitter (11.2) and never carried in the IR`);
       }
     });
   };

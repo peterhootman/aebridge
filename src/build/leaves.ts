@@ -23,7 +23,7 @@
 // command id is not measured for the target are left out (the runtime skips them, 6.7).
 // Typed fields AE has no property for (the repeater's skew, skewAxis and opacity; blend on items other than groups and
 // paints, measured p06) do not map through typed-map and are listed in `skipped`, never guessed.
-import type { AeEase, AeKeyData, BezierPath, BuildDoc, FontRef, Layer, Marker, PropertyGroup, RawProperty, TextDocument, TextLayer, Vec2 } from '../ir/types.ts';
+import type { AeEase, AeKeyData, BezierPath, BuildDoc, FontRef, Layer, MaskAttrs, Marker, PropertyGroup, RawProperty, TextDocument, TextLayer, Vec2 } from '../ir/types.ts';
 import { lookup, type MatchRow, type ValueType } from '../ae/matchnames.ts';
 import { toMatchPath } from '../ae/typed-map.ts';
 import enums from '../ir/enums.json' with { type: 'json' };
@@ -43,7 +43,13 @@ export interface Leaf {
   value?: unknown;
   keys?: NativeKey[];
   expression?: string;
-  owners: { name?: string; enabled?: boolean }[]; // the IR objects behind the ':n' elements, in order
+  owners: LeafOwner[]; // the IR objects behind the ':n' elements, in order
+}
+
+export interface LeafOwner {
+  name?: string;
+  enabled?: boolean;
+  attrs?: MaskAttrs;
 }
 
 export interface LeafContext {
@@ -271,7 +277,7 @@ export function nativeMarkers(markers: readonly Marker[], fps: number): Marker[]
 interface Visit {
   node: unknown;
   pointer: string;
-  owners: { name?: string; enabled?: boolean }[];
+  owners: LeafOwner[];
   field: string;
 }
 
@@ -382,9 +388,10 @@ export function layerLeaves(layer: Layer, ctx: LeafContext): LayerLeaves {
         if (!el || typeof el !== 'object') continue;
         if (field === 'effects' && el['kind'] === 'raw') continue; // raw effects below
         const seg = qualify ? `${i}@${String(el['kind'])}` : String(i);
-        const owner: { name?: string; enabled?: boolean } = {};
+        const owner: LeafOwner = {};
         if (typeof el['name'] === 'string') owner.name = el['name'];
         if (typeof el['enabled'] === 'boolean') owner.enabled = el['enabled'];
+        if (field === 'masks') owner.attrs = { maskMode: String(el['mode']), inverted: el['inverted'] === true, locked: el['locked'] === true };
         stack.push({ node: el, pointer: `${pointer}/${seg}`, owners: field === 'dashes' ? owners : [...owners, owner], field: String(i) });
       }
       continue;

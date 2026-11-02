@@ -3,7 +3,7 @@
 // with the Figma export, evidence ingest --figma does the same per bundle (a built bundle, so the snapshot gives the
 // layer rects), --reference-bg is parsed, and the preview payload URL is a real file URL.
 import assert from 'node:assert/strict';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import type { CompareResult, ReportItem, RunJson } from '../ir/index.ts';
@@ -136,6 +136,7 @@ test('evidence ingest --figma compares the AE frame with the export using the bu
   assert.equal(json<ReportItem[]>(noFrame.stdout).find((i) => i.code === 'EVIDENCE_COMPARE_SKIPPED')?.level, 'error');
   const away = tempDir();
   cpSync(path.join(dir, 'handoff', 'min-01'), path.join(away, 'min-01'), { recursive: true });
+  rmSync(path.join(away, 'min-01', 'snapshot.json')); // a bundle carries its own now (P3-3), so this is an older one
   const moved = await run(['evidence', 'ingest', 'min-01', '--timeout', '0', '--preview', 'none', '--figma', path.join(dir, 'preview', 'min', 'frames', 'frame-0000.png'), '--json'], away, env(away));
   assert.equal(moved.code, 1);
   assert.equal(json<ReportItem[]>(moved.stdout).find((i) => i.code === 'EVIDENCE_COMPARE_SKIPPED')?.level, 'error');

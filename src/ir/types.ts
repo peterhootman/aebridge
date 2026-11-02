@@ -58,6 +58,8 @@ export interface MergeChange {
   ae: boolean;
   next: boolean;
   result: 'ae' | 'next' | 'base' | 'perKey';
+  path?: string[]; // the live AE path as exported (P3-9), so an op addresses what AE holds without reading the ae document
+  other?: unknown; // the losing side's full value behind a conflict marker (P3-18)
 }
 
 /** @discriminator kind */
@@ -80,8 +82,9 @@ export type SourceInfo =
   | { kind: 'svg'; file: string; sha256: string }
   | { kind: 'lottie'; file: string; sha256: string; generator?: string }
   // base: the buildId of the snapshot readExport resolved from ExportDoc.buildId (aeb merge defaults --base to it);
-  // after a merge, base and next name the merge's inputs
-  | { kind: 'ae'; appVersion: string; project?: string; exportedAt: string; base?: string; next?: string }
+  // after a merge, base and next name the merge's inputs; from: the ancestor's source (P3-4), so a merged document keeps its fileKey,
+  // version and renderBounds
+  | { kind: 'ae'; appVersion: string; project?: string; exportedAt: string; base?: string; next?: string; from?: SourceInfo }
   // from: the scene's own source, kept through a motion pass (P2-22: build reads fileKey and version from it, the compare renderBounds)
   | { kind: 'motion'; script: string; base: string; from?: SourceInfo };
 
@@ -669,7 +672,14 @@ export interface PropertyGroup {
   mn: string;
   name?: string;
   enabled?: boolean;
+  attrs?: MaskAttrs; // a Mask Atom's attributes, which are not properties (P3-17); absent on an export older than this field
   children: (PropertyGroup | RawProperty)[];
+}
+
+export interface MaskAttrs {
+  maskMode?: string; // the MaskMode enum name, the IR's Mask.mode
+  inverted?: boolean;
+  locked?: boolean;
 }
 
 export interface RawProperty {
@@ -1226,8 +1236,10 @@ export type UpdateOp = { layer: string } & (
   | { op: 'setBuildId'; value: string } // always the last op; only reached when every op before it succeeded
 );
 
-// .aeb/builds/<buildId>/snapshot.json. doc = the IR exactly as sent (an update build stores the merged IR as the UpdateOps left it);
-// build = the BuildDoc the chunks were emitted from.
+// .aeb/builds/<buildId>/snapshot.json, and snapshot.json in the bundle (P3-3). doc = the IR after compile and plan, which on an update
+// build is the merged document; ancestor = on an update build, the last document Claude produced after the same compile and plan
+// (P3-2: a merge is three-way between it, ae and next; absent on a new build, where doc is the ancestor); build = the BuildDoc the chunks
+// were emitted from. expected.export.json is always the expected export of the ancestor.
 // fingerprints: token -> matchPath.join('/') -> sha256 of the canonical string, a Node-only concept used by `aeb diff` and REPORT.md;
 // the exporter never computes one (section 11.1).
 // Canonical string (src/build/fingerprint.ts): matchPath.join('/') + '|' + propertyValueType + '|' + (static: the AE-native value with
@@ -1237,6 +1249,7 @@ export type UpdateOp = { layer: string } & (
 export interface Snapshot {
   buildId: string;
   doc: AeirProject;
+  ancestor?: AeirProject;
   build: BuildDoc;
   fingerprints: Record<string, Record<string, string>>;
 }
@@ -1276,9 +1289,25 @@ export interface ExportDoc {
   buildId: string | null;
   scope: 'full' | 'delta';
   channel: 'file' | 'folders' | 'pages';
-  comps: { id: string; name: string; settings: ExportSettings; markers: ExportMarker[]; layers: ExportLayer[] }[];
+  // the comps the walk started from, by id: every comp whose aeb marker holds the build's id, wherever the viewer is, or the active comp
+  // when none does (P3-8). A comp in no walk says nothing about its layers. Absent on an export older than this field
+  roots?: string[];
+  comps: ExportComp[];
+  // what the exporter's filters left out, as counts by filter (P3-24); absent on an export older than this field
+  filtered?: Record<string, number>;
   // where the export's time went, in milliseconds; absent on an export older than this field
   timing?: ExportTiming;
+}
+
+export interface ExportComp {
+  id: string; // the token of the comp comment less 'aeb:'
+  name: string;
+  comment?: string; // the comment's lines below the token; absent on an export older than this field
+  label?: number; // absent on an export older than this field
+  copyOf?: string; // the id this comp's comment held when a comp with a lower CompItem.id kept it (P3-23)
+  settings: ExportSettings;
+  markers: ExportMarker[];
+  layers: ExportLayer[];
 }
 
 export interface ExportTiming {
@@ -1315,8 +1344,9 @@ export interface ExportSettings {
 // reports them (three position elements, four color channels), raw ease numbers in the ae block, LayerIndex and MaskIndex values
 // as tokens or mask names. readExport converts to IR units; the IR never holds AE units.
 export interface ExportLayer {
-  // token: the first comment line matching ^aeb:(fig|cl|ae|svg|lt): (the exporter mints aeb:ae:<ulid> when none); comment: the remaining lines
-  identity: { token: string; layerId: number; name: string; comment: string };
+  // token: the first comment line matching ^aeb:(fig|cl|ae|svg|lt): (the exporter mints aeb:ae:<ulid> when none); comment: the remaining lines;
+  // copyOf: the token a layer with a lower Layer.id kept, where this one held it too and was minted (P3-23)
+  identity: { token: string; layerId: number; name: string; comment: string; copyOf?: string };
   // seconds; parent and matte.source are tokens (the walker resolves Layer references to tokens; a layer without a token gets one first)
   flags: {
     enabled: boolean;
@@ -1347,9 +1377,7 @@ export interface ExportLayer {
     name?: string;
     error?: string;
   };
-  props: PropertyGroup; // full export: every property; delta export: only the leaves that differ from the build's values (section 11.1), each as a full RawProperty
-  removed?: string[]; // delta only: matchName paths (joined by '/') of groups present in the build and absent in AE (a deleted effect, mask or shape item)
-  added?: PropertyGroup[]; // delta only: groups present in AE and absent in the build, in full (a human-added effect, mask, style or shape item)
+  props: PropertyGroup; // every property the exporter's filters keep (P3-20: the export is always full)
 }
 
 // what `motion(name, fn)` returns and the loader of section 7.1 executes

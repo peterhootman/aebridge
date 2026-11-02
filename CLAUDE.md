@@ -26,7 +26,7 @@ every warning the tools emit.
 - Every CLI command writes `report.json` and `report.md` beside its output (`aeb ls`, `aeb validate`, `aeb diff`,
   `aeb ae clear-lock`, `aeb figma mcp` without `--next` or `--record` or with `--next` on a folder that does not exist yet, and the not built commands `aeb merge` and `aeb import figma-motion` write none) and accepts `--json`; a new report code goes into `docs/report-codes.md` in the same change.
   A command with a document of its own names it on the third line of `report.md`: import, `fonts doctor`, `motion run`, `bake` and `unbake`, `render`,
-  `preview`, `verify` and `build ae` (the bundle's `aeb-report.md` and a refusal beside the IR), `aeb ae ingest -o` the IR it would write and
+  `preview`, `verify` and `build ae` (the bundle's `aeb-report.md` and a refusal beside the IR), `aeb ae ingest -o` the IR it writes, or on a refusal the one it would have written, and
   `aeb motion verify -o` to a folder outside its bundle that bundle. An import reports beside the IR it would have written on every path, with or without `-o`, failed, dry-run or finished, and one whose input is missing or, for `aeb import png`, is not a PNG exits 2 with no report. A failed or dry-run `aeb figma fetch` reports in `.aeb/fetch/`, which holds the last fetch that stopped short. A refused `aeb motion run`, `bake` or `unbake` names the document it read, so its rows survive the next command and a second attempt, and a report it leaves beside a `-o` that was never written stays until a run lands there.
   A command on another document starts both files fresh: what an import or `aeb motion run` wrote to the IR stays in that IR's own `report`, and every other row of the report files leaves with the document and comes back by running that command again. A report with no document line is no document's, so the first command with a document starts it fresh. A finished import starts its own report fresh, a finished `aeb motion run`, `bake` or `unbake` writes the rows the output holds and this run's on every path, so the same command run twice gives one report, with the other stages of a report that still names the document it was made from on top, but for an error row, and a finished `aeb build ae` drops the build rows of the report beside its IR when that report names that IR. A row a new row repeats by code, at and message goes. A refusal from a command with a document keeps the rows of the
   stages it did not reach (only the stages it got to and the stage of each new row lose theirs), and a command with no document of its own leaves the line where it stands.
@@ -91,12 +91,11 @@ every warning the tools emit.
    unlike every other opacity, and a value outside that refuses at the verb. A relative `from()` is a step, so its refusal gives the step that
    lands on the end, which passes when pasted and animates: a segment that ends on that end, on a target or on the rest, gets the step to the other end. A precomp's `duplicate` shares its comp (`PRECOMP_SHARED`), so
    an edit inside one shows in all of them.
-3. **Round trip (Phase 3, not built yet).** Only the first step exists. The animator runs `aeb-export.jsx` from the
-   newest handoff folder, and `aeb ae ingest` decodes the saved `.aep` to JSON beside it, then stops at exit 1 with
-   `MODULE_UNAVAILABLE`, because typing an export into an IR is `readExport`. `aeb merge` answers `NOT_IMPLEMENTED` and
-   `aeb build ae --update` answers `UPDATE_UNSUPPORTED`. The plan (`docs/ARCHITECTURE.md` section 11): `aeb ae ingest`
-   types the export (pasted pages too), `aeb merge --base <build-dir> --ae <ir> --next <ir>`, then `aeb build ae --update
-   <build-dir>` writes an update script that never deletes the human's work.
+3. **Round trip (Phase 3, the read side is built).** The animator runs `aeb-export.jsx` from the newest handoff folder, and
+   `aeb ae ingest handoff/<name>-<nn>/EVIDENCE/export-<nn>.aep -o work/<name>.ae.aeir.json` types it (a `.json` or pasted `.txt` pages too) onto the
+   snapshot of its build, which it finds in the bundle, in `.aeb/builds/<buildId>/` or through `--build <dir>`: the ancestor with only what differs written over it, and a changed track `owner: 'human'`. An untouched bundle reads 0 human changes. It refuses `SNAPSHOT_MISSING`, `BUILD_ID_MISMATCH`, `BUILD_ID_INVALID` and `EXPORT_PARTIAL`. `aeb merge` answers `NOT_IMPLEMENTED` and
+   `aeb build ae --update` answers `UPDATE_UNSUPPORTED`. The plan (`docs/ARCHITECTURE.md` section 11 as `docs/dev-notes/phase3-contracts.md` amends it):
+   `aeb merge --ae <ir> --next <ir>`, then `aeb build ae --update <build-dir>` writes an update script that never deletes the human's work.
 
 ## Install Inter 3.19, not 4.x
 
@@ -128,4 +127,4 @@ for `dist/`, `runtime/dist/` and `src/figma/extract.plugin.js` (CI asserts byte-
 section 5.4 is held to the generated rows by `src/cli/docs.test.ts`, so a changed command row is copied there by hand after `check-docs --write`. For
 AE-side changes, build the Phase 0 fixture (`test/fixtures/ir/phase0.aeir.json`) and run it through
 `test/fake-ae` and, on a Mac with AE, `aeb ae run` followed by `aeb evidence ingest`. For keyframe or exporter changes,
-also `aeb ae run <bundle>/aeb-export.jsx` and `aeb motion verify <bundle>` on the section 7 example and the ease matrix.
+also `aeb ae run <bundle>/aeb-export.jsx`, `aeb motion verify <bundle>` and `aeb ae ingest <bundle>/EVIDENCE/export-<nn>.aep` on the section 7 example and the ease matrix: the ingest of an untouched bundle reads 0 human changes.

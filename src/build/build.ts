@@ -513,7 +513,7 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   files.push({ rel: manifestFile, data: manifestText(manifest, lineChars), ascii: true });
   files.push({
     rel: 'aeb-export.config.jsx',
-    data: exportConfigText({ buildId, manifest: manifestFile, scope: opts.exportScope ?? 'delta', full: opts.exportFull ?? false, channel: opts.exportChannel ?? 'folders' }, lineChars),
+    data: exportConfigText({ buildId, manifest: manifestFile, scope: opts.exportScope ?? 'full', full: opts.exportFull ?? true, channel: opts.exportChannel ?? 'folders', groupAttrs: true }, lineChars),
     ascii: true,
   });
   files.push({ rel: entryFile, data: entryText({ name, buildId, libs }), ascii: true });
@@ -597,6 +597,8 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   files.push({ rel: 'README-RUN.txt', data: readme });
   files.push({ rel: 'manifest.json', data: JSON.stringify(manifestJson, null, 2) + '\n' });
   files.push({ rel: 'expected.export.json', data: JSON.stringify(expected, null, 2) + '\n' });
+  // .aeb is gitignored and Peter works across machines: a bundle with no snapshot cannot be merged (P3-3)
+  files.push({ rel: 'snapshot.json', data: JSON.stringify(snapshot) + '\n' });
 
   // ---- write
   // EVIDENCE/ carries a README so the folder survives tools that drop empty folders on the way to the animator.
