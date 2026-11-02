@@ -206,7 +206,8 @@ test('a command on a bundle has a document only where -o takes it out of the bun
   assert.match(md(dir), /Document: `\.\.\/handoff\/example-01`/);
   assert.deepEqual(stages(items(dir)), { motion: 1 }, 'not filed under UI Card');
   assert.equal((await run(['motion', 'verify', 'handoff/example-01'], dir, env(dir))).code, 1);
-  assert.doesNotMatch(readFileSync(path.join(dir, 'handoff/example-01/report.md'), 'utf8').split('\n')[2] ?? '', /Document/);
+  // with no -o it reports in the bundle's own folder, EVIDENCE/, which is a folder of that one bundle (a case-insensitive disk would open the build's REPORT.md for report.md)
+  assert.doesNotMatch(readFileSync(path.join(dir, 'handoff/example-01/EVIDENCE/report.md'), 'utf8').split('\n')[2] ?? '', /Document/);
 });
 
 test('aeb motion verify -o on the bundle, or on a folder in it, is the bundle\'s own folder: no Document line of nothing, and none of ..', async () => {

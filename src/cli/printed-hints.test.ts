@@ -96,8 +96,9 @@ test('a plain path prints as it stands, and one a shell would take apart prints 
   assert.equal(shellArg('a`b'), '"a\\`b"');
   assert.equal(shellArg('a"b'), '"a\\"b"');
   assert.equal(shellArg('I1:2;3:4'), '"I1:2;3:4"', 'a Figma instance id is not a path, and a shell reads it the same way');
-  assert.equal(shellArg('a!b'), "'a!b'", 'an interactive shell reads ! inside double quotes');
-  assert.equal(shellArg("it's!"), "'it'\\''s!'");
+  // POSIX shells read ! inside double quotes, and cmd and PowerShell read no single quotes, so Windows keeps double ones
+  assert.equal(shellArg('a!b'), path.sep === '/' ? "'a!b'" : '"a!b"', 'an interactive shell reads ! inside double quotes');
+  assert.equal(shellArg("it's!"), path.sep === '/' ? "'it'\\''s!'" : '"it\'s!"');
   assert.equal(shellArg('=d'), '"=d"', 'zsh runs a command lookup on a word that starts with =');
   assert.equal(shellArg('a=~'), '"a=~"', 'bash expands ~ after =');
   assert.equal(shellArg('a:~b'), '"a:~b"', 'bash expands ~ after :');
