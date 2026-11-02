@@ -37,7 +37,8 @@ SVG or PNG export.
   (`FONT_BUILD_MISMATCH`, `FONT_METRICS_DIFFER`); with no Inter, After Effects substitutes another font
   (`FONT_SUBSTITUTED`). `aeb fonts doctor` reports the first and the last, `aeb import figma` the second.
 - For Figma: Claude Code with the Figma MCP server connected, or a personal access token with
-  `file_content:read` and `file_metadata:read`, or a manual export from the Figma UI.
+  `file_content:read`, `file_metadata:read` and `current_user:read` on Node 22.19 or newer (the REST path's
+  HTTP client needs it, and the MCP dump and manual exports do not), or a manual export from the Figma UI.
 
 ## Status
 

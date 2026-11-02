@@ -12,7 +12,7 @@
 //   KEY_OUTSIDE_COMP      keys before frame 0 or after the comp's last frame (warn; a key exactly at durationFrames is allowed, P2-21)
 //   IR_TRACK_UNMAPPED     a keyed track at a pointer that names no After Effects property, so the build has nowhere to write it
 //   IR_TRACK_NOT_KEYABLE  a keyed track on a property matchnames.json says cannot take keys
-//   IR_VALUE_RANGE        a key value outside the property's AE range (the build refuses the same value; lint says so at motion time), or a time remap outside its nested comp (L-37)
+//   IR_VALUE_RANGE        a key value outside the property's AE range (the build refuses the same value; lint says so at motion time), a time remap outside its nested comp (L-37), or a comp of no size
 //   OPACITY_INERT         keyed opacity on a layer that renders nothing, a guide handle left unpromoted or a null (warn)
 //   SPATIAL_SPEED_NEGATIVE a negative speed on a spatial property: AE clamps it to 0 (warn, measured p04)
 //   IR_HANDLE_RANGE       a cubic handle whose x is outside [0, 1]
@@ -56,6 +56,7 @@ import type {
 } from './types.ts';
 import { lookup } from '../ae/matchnames.ts';
 import { qualifyPointer, toMatchPath } from '../ae/typed-map.ts';
+import { sampleTrack } from '../shared/bounds.ts';
 import { defaultArity, type ArityResolver } from './arity.ts';
 import { escapePointer } from './walk.ts';
 import enums from './enums.json' with { type: 'json' };
@@ -228,6 +229,9 @@ class Linter {
     pointer: string,
     refs: { footageIds: Set<string>; footageById: Map<string, AeirProject['footage'][number]>; compById: Map<string, Comp>; fontIds: Set<string> },
   ): void {
+    for (const side of ['width', 'height'] as const) {
+      if (comp[side] <= 0) this.report('error', 'IR_VALUE_RANGE', `${pointer}/${side}`, `comp "${comp.name}": its ${side} is ${comp[side]}, and a comp needs a size above 0`);
+    }
     const layerIds = this.uniqueIds(comp.layers, `${pointer}/layers`, `comp "${comp.name}"`);
     const indexById = new Map<string, number>();
     comp.layers.forEach((layer, j) => {
@@ -349,7 +353,7 @@ class Linter {
       return;
     }
     if (value.unbaked !== undefined) {
-      this.report('warn', 'TRACK_UNBAKED', pointer, `${name}: ${rel} was unbaked and not baked again, so a build writes its ${value.unbaked.kind} as its end keys and a straight line; run aeb motion bake`);
+      this.report('warn', 'TRACK_UNBAKED', pointer, `${name}: ${rel} was unbaked and not baked again, so a build writes its ${value.unbaked.kind} as its end keys and a straight line; run aeb motion bake <ir> -o <ir>`);
     }
     const isText = rel === '/doc';
     const arity = isText ? 0 : this.arity(rel, layer);
@@ -561,9 +565,27 @@ class Linter {
   }
 
   /**
+   * The whole frames the layer draws on which a remap's curve asks for the end or past it, read between the keys: an overshoot's keys sit
+   * in range and its curve does not, and no key says so (L-66). A hold has no curve. Below 0 is left out: no run has read what that draws.
+   */
+  remapPastEnd(comp: Comp, layer: PrecompLayer, remap: Animated<number>, end: number): { from: number; to: number; peak: number } | null {
+    if (!('keys' in remap)) return null;
+    let past: { from: number; to: number; peak: number } | null = null;
+    remap.keys.forEach((a, i) => {
+      const b = remap.keys[i + 1];
+      if (b === undefined) return;
+      for (let f = Math.max(Math.ceil(a.t), Math.ceil(layer.inPoint)); f <= b.t && f < layer.outPoint; f++) {
+        const v = sampleTrack(remap, f, comp.fps);
+        if (v >= end - 1e-6) past = { from: past?.from ?? f, to: f, peak: Math.max(past?.peak ?? v, v) };
+      }
+    });
+    return past;
+  }
+
+  /**
    * A time remap chooses its own frames. After Effects holds it to 0 through the nested comp's length, both ends included, and a value
    * outside that fails the layer in the run (L-37). The end itself is accepted and draws nothing, the same blank as a layer running
-   * past its comp, so the last frame with a picture is one before the end (L-35).
+   * past its comp, so the last frame with a picture is one before the end (L-35). A curve can get there with no key on it (L-66).
    */
   checkRemapEnd(comp: Comp, layer: PrecompLayer, nested: Comp, lp: string): void {
     const remap = layer.timeRemap as Animated<number>;
@@ -576,12 +598,20 @@ class Linter {
       this.report('error', 'IR_VALUE_RANGE', at, `layer "${layer.name}": its time remap holds frame ${held} of comp ${nested.name}, outside the 0 to ${end} After Effects accepts, so the layer would fail in the run; ${held < 0 ? 'raise the key to 0 or above' : `lower the key, or lengthen ${nested.name}`}`, { range: [0, end] });
       return;
     }
+    const curve = this.remapPastEnd(comp, layer, remap, end);
     const j = keys.findIndex((k) => k.v >= end - 1e-6);
-    if (j < 0) return;
+    if (j < 0) {
+      if (curve === null) return;
+      const peak = Math.round(curve.peak * 1000) / 1000;
+      this.report('warn', 'PRECOMP_RUNS_OUT', lp, `layer "${layer.name}": its time remap's keys sit inside comp ${nested.name}, and its ease carries the curve between them to frame ${peak}, past the end at frame ${end}, so everything inside goes blank from about frame ${curve.from} to about frame ${curve.to} of comp ${comp.name}: the last frame with a picture is ${end - 1}; use an ease that does not overshoot, or lengthen ${nested.name}`, { frame: curve.from, remap: peak, end });
+      return;
+    }
     const b = keys[j] as { t: number; v: number };
     const a = keys[j - 1] as ({ t: number; v: number; hold?: boolean } | undefined);
     // before the first key the remap holds it; on a ramp the frame is where a straight line crosses, and an ease moves that a little
-    const from = a === undefined ? layer.inPoint : a.hold === true || b.v === a.v ? b.t : Math.ceil(a.t + ((end - a.v) / (b.v - a.v)) * (b.t - a.t) - 1e-6);
+    const ramp = a === undefined ? layer.inPoint : a.hold === true || b.v === a.v ? b.t : Math.ceil(a.t + ((end - a.v) / (b.v - a.v)) * (b.t - a.t) - 1e-6);
+    // an overshoot that lands on the end gets there first
+    const from = curve === null ? ramp : Math.min(ramp, curve.from);
     if (from >= layer.outPoint) return;
     // a remap that leaves the end again draws again: a reverse from it, or a spring whose overshoot was clamped on it, is blank only there
     const stays = keys.slice(j).every((k) => k.v >= end - 1e-6);
@@ -1100,6 +1130,16 @@ function multiplyMat(a: Mat, b: Mat): Mat {
 }
 
 /**
+ * The precomp layers that show a comp, those with a Figma origin where there are any: a duplicate has none, so a comp stays anchored on the
+ * holder Figma's boxes describe (L-90). A holder a script added has none either, and with no other it is the holder.
+ */
+export function figmaHolders(doc: AeirProject, compId: string): { comp: Comp; layer: Layer }[] {
+  const holders = doc.comps.flatMap((comp) => comp.layers.filter((l) => l.kind === 'precomp' && l.comp === compId).map((layer) => ({ comp, layer })));
+  const figma = holders.filter((h) => h.layer.origin?.figma !== undefined);
+  return figma.length > 0 ? figma : holders;
+}
+
+/**
  * The matrix from a comp's space into the space of the nearest comp that carries a Figma box, and that box. A comp
  * without one is anchored through the one precomp layer that holds it (a shared component comp with several holders, or
  * a keyed holder, is not anchored).
@@ -1111,8 +1151,7 @@ function anchorChain(doc: AeirProject, compId: string, seen: Set<string>): { mat
   if (!comp) return null;
   const box = comp.origin?.figma?.absoluteBoundingBox;
   if (box !== undefined && box !== null) return { matrix: [1, 0, 0, 1, 0, 0], root: box };
-  const holders: { comp: Comp; layer: Layer }[] = [];
-  for (const c of doc.comps) for (const l of c.layers) if (l.kind === 'precomp' && l.comp === compId) holders.push({ comp: c, layer: l });
+  const holders = figmaHolders(doc, compId);
   if (holders.length !== 1) return null;
   const h = holders[0] as { comp: Comp; layer: Layer };
   const up = anchorChain(doc, h.comp.id, seen);

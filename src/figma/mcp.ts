@@ -16,6 +16,7 @@ import path from 'node:path';
 import { Ajv2020, type ValidateFunction } from 'ajv/dist/2020.js';
 import schema from './dump.schema.json' with { type: 'json' };
 import type { AebImage, AebNodes, AebPlan, AebSplit, AebSvg, ReportItem } from '../ir/types.ts';
+import { shellArg } from '../shared/shell.ts';
 import { isSafeName, safeChild } from './safe-path.ts';
 
 export const EXTRACTOR_ID = 'aeb-extract 2.0';
@@ -388,7 +389,7 @@ export function nextStep(dir: string, opts: NextOptions = {}): McpStep {
   const cacheDir = opts.imageCacheDir === undefined ? defaultImageCache(dir) : opts.imageCacheDir;
   if (!state.plan) {
     if (!opts.plan || !opts.plan.fileKey || !opts.plan.roots.length) {
-      throw new McpError('MCP_DUMP_INCOMPLETE', `no plan.json in ${dir}: start with the plan op (aeb figma mcp ${dir} --op plan --file-key <key> --roots <ids>)`);
+      throw new McpError('MCP_DUMP_INCOMPLETE', `no plan.json in ${dir}: start with the plan op (aeb figma mcp ${shellArg(dir)} --op plan --file-key <key> --roots <ids>)`);
     }
     const args: AebArgs = { ...DEFAULT_ARGS, ...opts.plan, op: 'plan', ids: [], hash: '', planHash: '', extractor: EXTRACTOR_ID };
     const text = mcpScript(args, opts);

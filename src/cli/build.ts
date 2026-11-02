@@ -1,15 +1,17 @@
 // aeb build ae <ir> [-o handoff/<name>-<nn>] ...: src/build buildAe (ARCHITECTURE.md sections 5.1 step 6 and 6.1).
 // Flags map onto BuildOptions; the ones buildAe does not take yet (--single-file, --allow-raw, --keyed) are
 // refused with NOT_IMPLEMENTED rather than silently ignored. A BuildError is a refusal: nothing was written and its
-// report goes beside the IR.
+// report goes beside the IR, under that IR's name, so a folder of documents never files it under the last one named there. A finished
+// build reports in its bundle, so it takes those rows back out (L-76).
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { BuildError, buildAe, bundleName, type BuildOptions } from '../build/index.ts';
 import type { AeirProject, ReportItem } from '../ir/index.ts';
 import { applyPlan, planIsolation } from '../plan/index.ts';
 import { holdsKeys } from '../shared/compile.ts';
+import { shellArg } from '../shared/shell.ts';
 import { type CommandContext, type CommandResult, flag, readJson, resolvePath, str } from './context.ts';
-import { CLI_CODES, CliError, item } from './report.ts';
+import { CLI_CODES, CliError, item, namingIr } from './report.ts';
 import { assetRootFor, frameList } from './files.ts';
 import { display } from './paths.ts';
 
@@ -84,7 +86,7 @@ export function runBuildAe(ctx: CommandContext): CommandResult {
   const file = resolvePath(ctx, ctx.positionals[0] as string);
   const doc = readJson(file, 'build') as AeirProject;
   if (!doc || typeof doc !== 'object' || !Array.isArray((doc as { comps?: unknown }).comps) || !doc.meta) {
-    throw new CliError(CLI_CODES.inputUnreadable, `${file} is not an aeir document; run aeb validate on it`);
+    throw new CliError(CLI_CODES.inputUnreadable, `${file} is not an aeir document; run aeb validate ${shellArg(file)}`);
   }
   const opts = buildOptions(ctx, doc);
   // importers write Asset.path relative to the IR's folder (files.ts); older documents used the working directory
@@ -92,21 +94,25 @@ export function runBuildAe(ctx: CommandContext): CommandResult {
   // the planner is passed in, not found by buildAe's createRequire probe: inside dist/aeb.cjs there is no src/plan
   // folder beside the bundle, so the probe found nothing and every bundled build reported PLAN_SKIPPED
   if (opts.planner === undefined) opts.planner = { planIsolation, applyPlan };
+  const rel = (p: string): string => display(p, ctx.io.cwd);
+  const shown = shellArg(rel(file));
   try {
     const result = buildAe(doc, opts);
-    const rel = (p: string): string => display(p, ctx.io.cwd);
     const text = [
       `bundle ${rel(result.dir)} (build ${result.buildId})`,
       `entry ${rel(result.entry)}`,
       `snapshot ${rel(result.snapshot)}`,
-      `next: run ${rel(result.entry)} in After Effects (File > Scripts > Run Script File) or aeb ae run ${rel(result.dir)}, then aeb evidence ingest ${rel(result.dir)}`,
-      ...(holdsKeys(doc) ? [`then the ease gate: aeb ae run ${rel(path.join(result.dir, 'aeb-export.jsx'))}, then aeb motion verify ${rel(result.dir)}`] : []),
+      `next: run ${rel(result.entry)} in After Effects (File > Scripts > Run Script File) or aeb ae run ${shellArg(rel(result.dir))}${opts.evidenceAep === false ? '' : `, then aeb evidence ingest ${shellArg(rel(result.dir))}`}`,
+      ...(holdsKeys(doc) ? [`then the ease gate: aeb ae run ${shellArg(rel(path.join(result.dir, 'aeb-export.jsx')))}, then aeb motion verify ${shellArg(rel(result.dir))}`] : []),
     ].join('\n');
-    return { items: result.report, payload: result, text, reportDir: result.dir };
+    // a refusal reported beside the IR, and this run reports in its bundle: that row is over, and it says so where it was read
+    const report = namingIr(result.report, shown);
+    return { items: report, payload: { ...result, report }, text, reportDir: result.dir, document: { file }, settles: path.dirname(file) };
   } catch (err) {
     if (!(err instanceof BuildError)) throw err;
-    const items: ReportItem[] = err.report.length > 0 ? [...err.report] : [];
-    if (!items.some((i) => i.level === 'error')) items.push(item('error', err.code, 'build', err.message));
-    return { items, payload: null, text: err.message, reportDir: path.dirname(file), exitCode: 1 };
+    const message = err.message.replace('<ir>', () => shown);
+    const items: ReportItem[] = namingIr(err.report, shown);
+    if (!items.some((i) => i.level === 'error')) items.push(item('error', err.code, 'build', message));
+    return { items, payload: null, text: message, reportDir: path.dirname(file), document: { file }, reached: ['build'], exitCode: 1 };
   }
 }

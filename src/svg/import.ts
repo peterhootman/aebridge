@@ -251,6 +251,7 @@ export function importSvgDetailed(text: string, options: Partial<SvgImportOption
   detachIsolatingPlates(doc);
   // the isolation planner at stage import (section 3.2): whatever it decides on top of the importer's own structure
   if (opts.plan !== false) doc = runPlanner(doc, opts, rep);
+  if (opts.force && doc.comps.some((c) => c.layers.length > opts.layerBudget.refuse)) doc.meta.layerBudgetForced = true;
 
   checkBlurPlates(doc, rep);
   const problems = [...validate(doc, 'svg'), ...lint(doc, 'ae', { stage: 'svg' })].filter((r) => r.level !== 'info');

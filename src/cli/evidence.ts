@@ -110,13 +110,13 @@ export async function runEvidenceIngest(ctx: CommandContext): Promise<CommandRes
   const lines: string[] = [];
   if (res.summaryFile) lines.push(`summary: ${display(res.summaryFile, ctx.io.cwd)}`);
   for (const i of res.items) if (i.level !== 'info') lines.push(`${i.level} ${i.code}${i.at ? ` ${i.at}` : ''}: ${i.message}`);
-  const frames = res.frames.filter((f) => f.exists).length;
+  const frames = res.frames.filter((f) => f.exists).map((f) => f.n);
   return {
     items: res.items,
     payload: res.items,
     text: lines.join('\n'),
     reportDir: existsSync(res.evidenceDir) ? res.evidenceDir : res.bundleDir,
-    degraded: res.run && frames > 0 && preview === null && str(ctx, 'preview') !== 'none' ? [`frame compare against the preview (no preview folder: aeb render <ir> -o preview/<name> --frames <n> first, or pass --preview dir)${figma ? '' : '; no --figma export either'}`] : [],
+    degraded: res.run && frames.length > 0 && preview === null && str(ctx, 'preview') !== 'none' ? [`frame compare against the preview (no preview folder: aeb render <ir> -o preview/<name> --frames ${frames.join(',')} first, or pass --preview dir)${figma ? '' : '; no --figma export either'}`] : [],
   };
 }
 
@@ -213,5 +213,6 @@ export function runAeIngest(ctx: CommandContext): CommandResult {
   );
   const lines = written.map((f) => `wrote ${display(f, ctx.io.cwd)}`);
   if (exportDoc?.timing) lines.push(exportTimingLine(exportDoc.timing));
-  return { items, payload: null, text: lines.join('\n'), reportDir: outDir, degraded: ['IR typing (src/roundtrip readExport, Phase 3)'], exitCode: 1 };
+  // with -o the report lands beside the IR this will write, so it names that one. Without it, it lands beside the export
+  return { items, payload: null, text: lines.join('\n'), reportDir: outDir, ...(outArg === undefined ? {} : { document: { file: resolvePath(ctx, outArg) } }), reached: [stage], degraded: ['IR typing (src/roundtrip readExport, Phase 3)'], exitCode: 1 };
 }

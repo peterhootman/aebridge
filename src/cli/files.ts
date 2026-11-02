@@ -9,6 +9,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { AeirProject, Asset } from '../ir/index.ts';
+import { shellArg } from '../shared/shell.ts';
 import { type CommandContext, readJson, resolvePath, str } from './context.ts';
 import { CLI_CODES, CliError } from './report.ts';
 
@@ -16,7 +17,7 @@ import { CLI_CODES, CliError } from './report.ts';
 export function readIr(file: string, stage: string): AeirProject {
   const doc = readJson(file, stage) as AeirProject;
   if (!doc || typeof doc !== 'object' || !Array.isArray((doc as { comps?: unknown }).comps) || !doc.meta) {
-    throw new CliError(CLI_CODES.inputUnreadable, `${file} is not an aeir document; run aeb validate on it`);
+    throw new CliError(CLI_CODES.inputUnreadable, `${file} is not an aeir document; run aeb validate ${shellArg(file)}`);
   }
   return doc;
 }

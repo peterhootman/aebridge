@@ -816,8 +816,7 @@ async function runPlan(ctx: ImportCtx, doc: AeirProject): Promise<AeirProject> {
     const planOpts = { components: opts.components, flattenPlainGroups: opts.flattenPlainGroups, layerBudget: opts.layerBudget, force: opts.force, stage: 'import' as const, keepEmpty: opts.keepEmpty === true, keep: opts.keep ?? [], rasterScale: opts.rasterScale ?? 2 };
     decisions = deps.planIsolation(doc, planOpts);
   } catch (err) {
-    const code = (err as { code?: unknown }).code;
-    report(ctx, 'error', 'PLAN_FAILED', `planIsolation threw${typeof code === 'string' ? ` ${code}` : ''}: ${(err as Error).message}; the document is left unplanned`);
+    planFailed(ctx, 'planIsolation', err);
     return doc;
   }
   // the two-phase rasterize protocol (3.2): rasterize and frameFootage decisions get their asset here
@@ -840,7 +839,7 @@ async function runPlan(ctx: ImportCtx, doc: AeirProject): Promise<AeirProject> {
           }
         }
         if (!asset) {
-          report(ctx, 'loss', 'IMAGE_RASTERIZED', `${d.target}: a whole-node raster needs Figma's own PNG export (dump it with rasterIds, or aeb figma fetch --rasters); the node stays vector`, d.target);
+          report(ctx, 'loss', 'IMAGE_RASTERIZED', `${d.target}: a whole-node raster needs Figma's own PNG export (plan a dump with --raster-ids); the node stays vector`, d.target);
           continue;
         }
       } else if (deps.rasterizePaint) {
@@ -895,10 +894,10 @@ async function runPlan(ctx: ImportCtx, doc: AeirProject): Promise<AeirProject> {
         planned.report.push({ level: 'warn', code: 'LAYER_BUDGET_WARN', stage: 'plan', at: c.id, message: `comp "${c.name}" holds ${c.layers.length} layers, above the warn budget of ${warnAt}; After Effects will need about ${(p.ms / 1000).toFixed(1)} s to build it (${p.shapeLayers + p.otherLayers} x ${rates.msPerShapeLayer} ms, ${p.textLayers} text x ${rates.msPerTextLayer} ms, ${p.presets} preset(s) x ${rates.msPerPreset} ms)`, data: { layers: c.layers.length, warn: warnAt, predictedMs: p.ms, rates } });
       }
     }
+    if (opts.force && planned.comps.some((c) => c.layers.length > opts.layerBudget.refuse)) planned.meta.layerBudgetForced = true;
     return planned;
   } catch (err) {
-    const code = (err as { code?: unknown }).code;
-    report(ctx, 'error', 'PLAN_FAILED', `applyPlan threw${typeof code === 'string' ? ` ${code}` : ''}: ${(err as Error).message}; the document is left unplanned`);
+    planFailed(ctx, 'applyPlan', err);
     return doc;
   }
 }
@@ -911,6 +910,13 @@ async function runPlan(ctx: ImportCtx, doc: AeirProject): Promise<AeirProject> {
  * COMPARE_REFERENCE_CROPPED). The frame's other effects (inner shadow, layer or background blur) are not built on the
  * comp either: FRAME_EFFECT_APPROX (loss).
  */
+/** PLAN_FAILED. The planner knows no file, so the command past the layer budget is the caller's to name. */
+function planFailed(ctx: ImportCtx, step: string, err: unknown): void {
+  const code = (err as { code?: unknown }).code;
+  const past = code === 'LAYER_BUDGET_REFUSED' && ctx.opts.rerun !== undefined ? ` (${ctx.opts.rerun})` : '';
+  report(ctx, 'error', 'PLAN_FAILED', `${step} threw${typeof code === 'string' ? ` ${code}` : ''}: ${(err as Error).message}${past}; the document is left unplanned`);
+}
+
 function reportTopEffects(ctx: ImportCtx, top: FNode, compId: string, w: number, h: number): void {
   const effects = (top.effects ?? []).filter((e) => e.visible !== false);
   const outer = effects.filter((e) => e.type === 'DROP_SHADOW');

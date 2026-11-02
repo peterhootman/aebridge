@@ -49,6 +49,10 @@
                 "25.1",
                 "26.5"
               ]
+            },
+            "layerBudgetForced": {
+              "type": "boolean",
+              "const": true
             }
           },
           "required": [

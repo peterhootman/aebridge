@@ -31,6 +31,7 @@ export interface AeirProject {
     source: SourceInfo;
     buildId?: string;
     aeTarget?: '24.0' | '24.6' | '25.1' | '26.5';
+    layerBudgetForced?: true; // the import was told to go past the refuse budget (10.18) and did, so the build's own check lets this document pass; absent otherwise
   };
   folders: Folder[]; // project panel tree
   footage: Footage[];

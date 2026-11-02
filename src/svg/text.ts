@@ -156,7 +156,7 @@ export function buildTextLayers(node: SceneText, tc: TextContext, idFor: (k: num
       if (!fams.length) tc.rep.add('warn', 'FONT_SUBSTITUTED', `${at}: the text names no font-family; ${DEFAULT_FAMILY} (Figma's default face) is assumed`, at, { family: DEFAULT_FAMILY });
       const pick = pickFont(fams, st.fontWeight, st.fontStyle === 'italic', tc.fontIndex);
       if (!pick.resolvedFamily) {
-        tc.rep.add('warn', 'FONT_SUBSTITUTED', `font "${pick.ref.family} ${pick.ref.style}" is not installed on this machine; After Effects will substitute it and the preview draws the vendored fallback (install it, or run aeb fonts doctor)`, undefined, { family: pick.ref.family, style: pick.ref.style, requested: st.fontFamily });
+        tc.rep.add('warn', 'FONT_SUBSTITUTED', `font "${pick.ref.family} ${pick.ref.style}" is not installed on this machine; After Effects will substitute it and the preview draws the vendored fallback (install it, or run aeb fonts doctor <ir>)`, undefined, { family: pick.ref.family, style: pick.ref.style, requested: st.fontFamily });
       }
       if (!tc.fonts.has(pick.ref.id)) tc.fonts.set(pick.ref.id, pick.ref);
       tc.picks.set(key, pick.ref);

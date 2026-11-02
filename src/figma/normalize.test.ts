@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { AebDump, DumpNode } from '../ir/types.ts';
+import type { AebDump, DumpNode, ReportItem } from '../ir/types.ts';
 import { invert, multiply } from '../shared/matrix.ts';
 import type { Mat2x3 } from '../shared/types.ts';
 import { chainScene, checkAabb } from './aabb.ts';
@@ -71,6 +71,24 @@ test('REST nodes response: keys normalized, null entries reported, the file key 
   assert.equal((scene.nodes[0] as unknown as FNode).id, '1:2');
   assert.equal(scene.images['ref1'], path.join(cache, 'img', 'ref1.png'));
   assert.ok(sceneReport(scene).some((i) => i.code === 'FIGMA_NODE_MISSING'));
+});
+
+test('L-98: ASSET_MISSING prints the key and the ids the response holds, and placeholders where it holds none', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'aeb-norm-'));
+  const cache = path.join(dir, '.aeb', 'cache', 'figma', 'AbCdEf123456', '42');
+  mkdirSync(cache, { recursive: true });
+  const node = { id: '1:2', name: 'F', type: 'FRAME', relativeTransform: [[1, 0, 0], [0, 1, 0]], size: { x: 10, y: 10 }, absoluteBoundingBox: { x: 0, y: 0, width: 10, height: 10 }, fills: [{ type: 'IMAGE', imageRef: 'gone' }] };
+  const missing = (file: string): string => {
+    const report: ReportItem[] = [];
+    normalize(file, { report });
+    return report.find((i) => i.code === 'ASSET_MISSING')?.message ?? '';
+  };
+  const known = path.join(cache, 'nodes-x.json');
+  writeFileSync(known, JSON.stringify({ version: '42', nodes: { '1:2': { document: node } } }));
+  assert.ok(missing(known).includes('fetch it with aeb figma fetch AbCdEf123456 --nodes 1:2, which writes'), missing(known));
+  const loose = path.join(dir, 'loose.json');
+  writeFileSync(loose, JSON.stringify({ version: '42', nodes: { '1:2': { document: node } } }));
+  assert.ok(missing(loose).includes('fetch it with aeb figma fetch <key> --nodes <ids>, which writes'), missing(loose));
 });
 
 test('mask sibling sets: the first mask and the siblings above it, a hidden mask masks nothing', () => {
@@ -181,6 +199,19 @@ test('MCP dumps: unknown, stale and incomplete sets are refused', () => {
   // allowIncomplete reports instead of throwing
   const scene = normalize([replies[0], replies[2]], { allowIncomplete: true, imgDir: mkdtempSync(path.join(os.tmpdir(), 'aeb-img-')) });
   assert.ok(sceneReport(scene).some((i) => i.code === 'MCP_DUMP_INCOMPLETE'));
+});
+
+test('MCP_DUMP_INCOMPLETE prints a command that names the dump: the folder as it was given, the folder itself, or a placeholder with no folder', () => {
+  const root = restRoot('vlc_nesting2.json');
+  const { replies } = dumpFrom(root, 'TWINFILE0001');
+  const message = (o: object): string => (sceneReport(normalize([replies[0], replies[2]], { allowIncomplete: true, imgDir: mkdtempSync(path.join(os.tmpdir(), 'aeb-img-')), ...o })).find((i) => i.code === 'MCP_DUMP_INCOMPLETE') as { message: string }).message;
+  assert.match(message({}), /run aeb figma mcp <dump-dir> --next until it prints complete$/);
+  assert.match(message({ shownDir: 'work/dump' }), /run aeb figma mcp work\/dump --next until it prints complete$/);
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'aeb-dump-'));
+  (replies as { op: string }[]).forEach((r, i) => {
+    if (i !== 1) writeFileSync(path.join(dir, r.op === 'plan' ? 'plan.json' : `nodes-${i}.json`), JSON.stringify(r));
+  });
+  assert.throws(() => normalize(dir, { imgDir: mkdtempSync(path.join(os.tmpdir(), 'aeb-img-')) }), (e: unknown) => e instanceof FigmaError && e.message.endsWith(`run aeb figma mcp ${dir} --next until it prints complete`));
 });
 
 test('MCP dumps: split replies are covered by their children and recorded', () => {

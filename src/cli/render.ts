@@ -16,6 +16,7 @@ import { CLI_CODES, CliError, item } from './report.ts';
 import { display } from './paths.ts';
 import { sampleTrack } from '../shared/bounds.ts';
 import { walkTracks } from '../shared/compile.ts';
+import { shellArg } from '../shared/shell.ts';
 import { activeAt, clippedByComp, growRect, leafAtFrame, nestedFrame, textAtFrame, type CompClip } from '../render/motion-rects.ts';
 
 type RenderModule = typeof import('../render/index.ts');
@@ -654,7 +655,7 @@ export async function runRender(ctx: CommandContext): Promise<CommandResult> {
     rendered = await r.collectFrames(stream);
   } catch (err) {
     items.push(...stream.report, renderErrorItem(r, err, stage));
-    return { items, payload: null, text: (err as Error).message, reportDir: outDir, exitCode: 1 };
+    return { items, payload: null, text: (err as Error).message, reportDir: outDir, document: { file: irFile }, reached: [stage], exitCode: 1 };
   }
   items.push(...stream.report);
   mkdirSync(path.join(outDir, 'frames'), { recursive: true });
@@ -743,7 +744,7 @@ export async function runRender(ctx: CommandContext): Promise<CommandResult> {
   if (clips.length > 0) lines.push(`${clips.length} keyed layer(s) go past the edge of their comp, which cuts them in AE too; ${rel(path.join(outDir, 'fidelity.md'))} names them`);
   const payload: { manifest: unknown; compare?: CompareResult } = { manifest };
   if (compareResult) payload.compare = compareResult;
-  return { items, payload, text: lines.join('\n'), reportDir: outDir, degraded };
+  return { items, payload, text: lines.join('\n'), reportDir: outDir, document: { file: irFile }, degraded };
 }
 
 // ------------------------------------------------------------------------------------------------ preview
@@ -786,7 +787,7 @@ export async function runPreview(ctx: CommandContext): Promise<CommandResult> {
     if (ctx.io.env.AEB_SERVE_ONCE === '1') await served.close();
   }
   if (!flag(ctx, 'embed-fonts') && doc.fonts.length > 0) items.push(item('info', 'PREVIEW_FONTS_NOT_EMBEDDED', stage, `text draws from chars[] outlines; the ${doc.fonts.length} font file(s) were not embedded (--embed-fonts embeds them for text the outlines do not cover)`));
-  return { items, payload: { url, file, ...(artifactFile ? { artifact: artifactFile } : {}) }, text: lines.join('\n'), reportDir: dir };
+  return { items, payload: { url, file, ...(artifactFile ? { artifact: artifactFile } : {}) }, text: lines.join('\n'), reportDir: dir, document: { file: irFile } };
 }
 
 // ------------------------------------------------------------------------------------------------ verify
@@ -801,6 +802,11 @@ async function renderSome(r: RenderModule, prepared: Prepared, frames: number[],
   } catch (err) {
     return { frames: out, items: [...stream.report, renderErrorItem(r, err, stage)], losses: stream.choice?.losses ?? [] };
   }
+}
+
+/** What the terminal says under a FAIL line, as aeb render does: where the two images differ, and the end of COMPARE_FAILED's message when it has one. */
+function underFail(ctx: CommandContext, dir: string, hint: string): string[] {
+  return [`read ${display(path.join(dir, 'diff.png'), ctx.io.cwd)}: it shows where the images differ`, ...(hint === '' ? [] : [hint.slice(2)])];
 }
 
 /**
@@ -835,13 +841,20 @@ export async function runVerify(ctx: CommandContext): Promise<CommandResult> {
       const candFile = resolvePath(ctx, candidateArg);
       const m = /frame-(\d+)\.png$/i.exec(candFile);
       if (cmp.compareFrame === undefined && m) frame = Number(m[1]);
-      const got = await compareReference(r, { doc, prepared, ref: readPng(ctx, targetPath), frame, cand1x: readPng(ctx, candFile), cmp, outDir, stage, backend, losses: [], aeFrame: true });
+      const items: ReportItem[] = prepared.report.filter((i) => i.code === 'FONT_SUBSTITUTED');
+      let res: CompareResult | null = null;
+      try {
+        const got = await compareReference(r, { doc, prepared, ref: readPng(ctx, targetPath), frame, cand1x: readPng(ctx, candFile), cmp, outDir, stage, backend, losses: [], aeFrame: true });
+        items.push(...got.items);
+        res = got.result;
+      } catch (err) {
+        items.push(renderErrorItem(r, err, stage));
+      }
       mkdirSync(outDir, { recursive: true });
-      const items: ReportItem[] = [...prepared.report.filter((i) => i.code === 'FONT_SUBSTITUTED'), ...got.items];
-      if (!got.result) return { items, payload: null, text: 'nothing was compared', reportDir: outDir, exitCode: 1 };
-      const res = got.result;
-      const text = `AE frame ${frame} against Figma: ${res.pass ? 'pass' : 'FAIL'} (window ${res.windowDiff}/${res.maxWindowDiff}, ${res.layers.filter((l) => l.pass === false).length} failing layer(s), ${res.checked?.layers ?? 0} of ${res.layers.length} layers and ${res.checked?.leaves ?? 0} of ${(res.geometry ?? []).length} leaves checked${textSummary(res)})`;
-      return { items, payload: res, text, reportDir: outDir };
+      if (res === null) return { items, payload: null, text: 'nothing was compared', reportDir: outDir, document: { file: irFile }, exitCode: 1 };
+      const lines = [`AE frame ${frame} against Figma: ${res.pass ? 'pass' : 'FAIL'} (window ${res.windowDiff}/${res.maxWindowDiff}, ${res.layers.filter((l) => l.pass === false).length} failing layer(s), ${res.checked?.layers ?? 0} of ${res.layers.length} layers and ${res.checked?.leaves ?? 0} of ${(res.geometry ?? []).length} leaves checked${textSummary(res)})`];
+      if (!res.pass) lines.push(...underFail(ctx, outDir, notTheDesign(doc, frame)));
+      return { items, payload: res, text: lines.join('\n'), reportDir: outDir, document: { file: irFile } };
     }
     refs.push({ frame, file: targetPath });
   } else {
@@ -873,13 +886,16 @@ export async function runVerify(ctx: CommandContext): Promise<CommandResult> {
     }
   }
   mkdirSync(outDir, { recursive: true });
-  if (results.length === 0) return { items, payload: null, text: 'nothing was compared', reportDir: outDir, exitCode: 1 };
+  if (results.length === 0) return { items, payload: null, text: 'nothing was compared', reportDir: outDir, document: { file: irFile }, exitCode: 1 };
   // section 8: compare.json is exactly one CompareResult, so several frames get one folder each (written by compare)
   // and the index has its own name, with paths relative to it
   if (refs.length > 1) writeFileSync(path.join(outDir, 'compare-index.json'), JSON.stringify({ frames: results.map((x) => ({ frame: x.frame, pass: x.result.pass, compare: `frame-${x.frame}/compare.json` })) }, null, 2) + '\n');
-  const lines = results.map(({ frame, result }) => `frame ${frame}: ${result.pass ? 'pass' : 'FAIL'} (window ${result.windowDiff}/${result.maxWindowDiff}, ${result.layers.filter((l) => l.pass === false).length} failing layer(s), ${result.checked?.layers ?? 0} of ${result.layers.length} layers and ${result.checked?.leaves ?? 0} of ${(result.geometry ?? []).length} leaves checked${textSummary(result)}${result.worst.length ? `, worst ${result.worst.slice(0, 3).join(', ')}` : ''})`);
+  const lines = results.flatMap(({ frame, result }) => [
+    `frame ${frame}: ${result.pass ? 'pass' : 'FAIL'} (window ${result.windowDiff}/${result.maxWindowDiff}, ${result.layers.filter((l) => l.pass === false).length} failing layer(s), ${result.checked?.layers ?? 0} of ${result.layers.length} layers and ${result.checked?.leaves ?? 0} of ${(result.geometry ?? []).length} leaves checked${textSummary(result)}${result.worst.length ? `, worst ${result.worst.slice(0, 3).join(', ')}` : ''})`,
+    ...(result.pass ? [] : underFail(ctx, refs.length === 1 ? outDir : path.join(outDir, `frame-${frame}`), against === 'ae' ? '' : notTheDesign(doc, frame))),
+  ]);
   const payload = results.length === 1 && refs.length === 1 ? (results[0] as { result: CompareResult }).result : { frames: results };
-  return { items, payload, text: lines.join('\n'), reportDir: outDir };
+  return { items, payload, text: lines.join('\n'), reportDir: outDir, document: { file: irFile } };
 }
 
 // ------------------------------------------------------------------------------------------------ evidence hook
@@ -1045,7 +1061,7 @@ export async function evidenceCompareHook(
       for (const f of frames) {
         const cand = path.join(previewDir, 'frames', frameFile(f.n));
         if (!existsSync(cand)) {
-          items.push(item('warn', 'EVIDENCE_PREVIEW_MISSING', stage, `no preview frame ${f.n} at ${cand}; render it with aeb render <ir> -o ${previewDir} --frames ${f.n}`, { data: { frame: f.n, preview: cand } }));
+          items.push(item('warn', 'EVIDENCE_PREVIEW_MISSING', stage, `no preview frame ${f.n} at ${cand}; render it with aeb render <ir> -o ${shellArg(previewDir)} --frames ${f.n}`, { data: { frame: f.n, preview: cand } }));
           continue;
         }
         try {
@@ -1060,6 +1076,7 @@ export async function evidenceCompareHook(
             textStrength: true,
             ...(opts.textPixels ? { textPixels: true } : {}),
             outDir,
+            sizeWayOut: `render the preview again at the frame's size (aeb render <ir> -o ${shellArg(previewDir)} --frames ${f.n})`,
           });
           index.push({ frame: f.n, against: 'preview', pass: res.pass, ...(res.checked ? { checked: res.checked } : {}), compare: rel(path.join(outDir, 'compare.json')) });
           items.push(...r.compareReport(res, stage).map((i) => ({ ...i, message: `frame ${f.n} against the preview: ${i.message}` })));
@@ -1093,7 +1110,8 @@ export async function evidenceCompareHook(
         } else {
           try {
             const outDir = path.join(path.dirname(f.path), 'verify-figma');
-            const got = figmaCompareSync(r, shared, { doc, prepared, ref: new Uint8Array(readFileSync(opts.figma.file)), cand: new Uint8Array(readFileSync(f.path)), frame: f.n, cmp, outDir, stage, stale: stale.ids });
+            const sizeWayOut = `pass the 1x export, or resample the AE frame with aeb verify <ir> --against figma ${shellArg(opts.figma.file)} --candidate ${shellArg(f.path)} --resample (recorded as resampled)`;
+            const got = figmaCompareSync(r, shared, { doc, prepared, ref: new Uint8Array(readFileSync(opts.figma.file)), cand: new Uint8Array(readFileSync(f.path)), frame: f.n, cmp, outDir, stage, stale: stale.ids, sizeWayOut });
             items.push(...got.items.map((i) => ({ ...i, message: `frame ${f.n} against Figma: ${i.message}` })));
             if (got.result) {
               index.push({ frame: f.n, against: 'figma', pass: got.result.pass, ...(got.result.checked ? { checked: got.result.checked } : {}), compare: rel(path.join(outDir, 'compare.json')) });
@@ -1117,7 +1135,7 @@ export async function evidenceCompareHook(
 export function figmaCompareSync(
   r: RenderModule,
   shared: typeof import('../shared/index.ts'),
-  args: { doc: AeirProject; prepared: Prepared; ref: Uint8Array; cand: Uint8Array; frame: number; cmp: CompareFlags; outDir: string; stage: string; stale?: ReadonlySet<string> },
+  args: { doc: AeirProject; prepared: Prepared; ref: Uint8Array; cand: Uint8Array; frame: number; cmp: CompareFlags; outDir: string; stage: string; stale?: ReadonlySet<string>; sizeWayOut?: string },
 ): { result: CompareResult | null; items: ReportItem[] } {
   const { doc, prepared, cmp, stage } = args;
   const items: ReportItem[] = [];
@@ -1127,7 +1145,7 @@ export function figmaCompareSync(
     ref = cropPngBytes(r, ref, fit.crop);
     items.push(croppedItem(fit.crop, stage));
   }
-  if (fit.k > 1) throw new CliError(CLI_CODES.usage, `the Figma reference is ${fit.k}x the comp, but an After Effects frame is comp-sized and cannot be rendered again; pass the 1x export, or --resample to box-filter the AE frame up (recorded as resampled)`);
+  if (fit.k > 1) throw new CliError(CLI_CODES.usage, `the Figma reference is ${fit.k}x the comp, but an After Effects frame is comp-sized and cannot be rendered again; ${args.sizeWayOut ?? 'pass the 1x export, or --resample to box-filter the AE frame up (recorded as resampled)'}`);
   const { layers, masked, leaves } = compareRectsWith(shared, doc, { substituted: new Set() }, cmp.ignore, args.frame);
   const result = r.compare(ref, args.cand, layers, masked, {
     threshold: cmp.threshold,
@@ -1142,6 +1160,7 @@ export function figmaCompareSync(
     leaves: args.stale?.size ? leaves.map((l) => (args.stale?.has(l.id) ? withoutPrediction([l])[0] as typeof l : l)) : leaves,
     matte: { candidate: compBackground(doc) },
     ...(cmp.textPixels ? { textPixels: true } : {}),
+    ...(args.sizeWayOut ? { sizeWayOut: args.sizeWayOut } : {}),
   });
   items.push(...r.compareReport(result, stage, notTheDesign(doc, args.frame)));
   return { result, items };

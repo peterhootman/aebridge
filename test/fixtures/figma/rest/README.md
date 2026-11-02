@@ -7,3 +7,7 @@ reconstructed from the relativeTransform chain within 0.0016 px) and the importe
 0:1355 is the saturated corner-smoothing golden (135x5 rectangle, radius 10, smoothing 0.6).
 
 They are third-party API output kept for testing only; the repository is private.
+
+`search-icon-open-tail.nodes.json` is the exception: a stub written here, not API output. One unrotated VECTOR, stroke only, whose
+fillGeometry holds a closed circle and whose open handle reaches the box corner, so what REST lets the importer draw covers part of the
+node's box (L-99, which withdrew L-91).

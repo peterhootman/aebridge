@@ -3,11 +3,11 @@
 //
 // aeb motion run is runScript (load, evaluate, selectors, bake, compile, isolate promotions through the planner: 5.2 step 2) plus
 // what only the CLI knows: where the IR goes and that relative asset paths follow it. A MotionError is a refusal, the same way a
-// BuildError is: nothing is written and its report goes beside the output.
+// BuildError is: nothing is written and its report goes beside the output, naming the document the command read (L-78).
 //
 // aeb motion verify is the exit of Phase 2: the ExportDoc the real exporter left, the build it came from, and checkEases over
 // them. A gate that did not run must never read as passed, so no export, no snapshot and nothing compared are all exit 1.
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { evidenceAepGroups, findExpected, findSnapshot, readBundleManifest, readChannelParts } from '../ae/evidence.ts';
 import { RifxError } from '../ae/rifx.ts';
@@ -16,30 +16,29 @@ import { lint, validate } from '../ir/index.ts';
 import { channelPrecision, checkEases, type EaseCheckResult, type EaseCheckRow } from '../motion/check.ts';
 import { bake, compileKeys, MotionError, runScript, unbake } from '../motion/index.ts';
 import type { RunOptions } from '../motion/types.ts';
-import { walkTracks } from '../shared/compile.ts';
+import { expressionsLost, walkTracks } from '../shared/compile.ts';
+import { shellArg } from '../shared/shell.ts';
 import { type CommandContext, type CommandResult, flag, resolvePath, str } from './context.ts';
 import { EVIDENCE_JSON_INVALID, EXPORT_MISSING, exportTimingLine, readAepChannel } from './evidence.ts';
 import { assetDirFor, assetRootFor, irOutPath, readIr, writeIr } from './files.ts';
-import { display } from './paths.ts';
-import { CLI_CODES, CliError, item, type ReportDocument } from './report.ts';
+import { display, realOr } from './paths.ts';
+import { CLI_CODES, CliError, heldRows, item, namingIr, type ReportDocument } from './report.ts';
 
 const STAGE = 'motion';
 /** One EASE_ROUNDTRIP_FAILED per failing row up to this many; ease-check.json holds them all. */
 const FAILURE_ROWS = 50;
 
-/** A path with its symlinks followed, or as it stands when it does not exist yet. */
-function realOr(p: string): string {
-  try {
-    return realpathSync(p);
-  } catch {
-    return p;
-  }
-}
-
 /** Whether `file` lies in the folder tree of `root`, symlinks followed: the rule of the build's ASSET_PATH_UNSAFE, section 15. */
 function insideTree(file: string, root: string): boolean {
   const rel = path.relative(realOr(root), realOr(file));
   return rel === '' || (rel.split(path.sep)[0] !== '..' && !path.isAbsolute(rel));
+}
+
+/** Whether -o stays in the bundle: its deepest folder that exists yet, since the report makes the rest. */
+function inBundle(outDir: string, bundle: string): boolean {
+  let dir = outDir;
+  while (!existsSync(dir) && dir !== path.dirname(dir)) dir = path.dirname(dir);
+  return insideTree(dir, bundle);
 }
 
 /**
@@ -125,11 +124,33 @@ function warnLines(items: readonly ReportItem[]): string[] {
   return items.filter((i) => i.level === 'warn').map((i) => `warn ${i.code}: ${i.message}`);
 }
 
-/** The refusal of a script: its report so far, then the error itself. Nothing was written. */
-function refused(err: MotionError, reportDir: string, document: ReportDocument): CommandResult {
-  const message = err.message.startsWith(`${err.code}: `) ? err.message.slice(err.code.length + 2) : err.message;
+/**
+ * What a refusal reports on: the document it read, since it wrote none and -o may not be there. The other stages of a report on that one
+ * stay for the next command and a second attempt, and its rows are the ones that document holds (L-78, L-94).
+ */
+function readDocument(file: string, doc: AeirProject): ReportDocument {
+  return { file, holds: heldRows(doc.report) };
+}
+
+/** What a finished motion command reports on: the rows the output holds that are not this run's, wherever it reports (L-94). */
+function writtenDocument(file: string, from: string, out: AeirProject, input: AeirProject): ReportDocument {
+  return { file, from, holds: heldRows(out.report.slice(0, input.report.length)) };
+}
+
+/** The refusal of a document that fails the schema, which no motion command reads further: it wrote nothing, and aeb validate names the rows. */
+function schemaRefusal(ctx: CommandContext, doc: AeirProject, file: string, reportDir: string, read: ReportDocument): CommandResult | null {
+  const invalid = validate(doc, STAGE);
+  if (!invalid.some((i) => i.level === 'error')) return null;
+  const shown = shellArg(display(file, ctx.io.cwd));
+  return { items: invalid, payload: null, text: `${shown} does not match the IR schema; run aeb validate ${shown}`, reportDir, document: read, reached: [STAGE], exitCode: 1 };
+}
+
+/** The refusal of a script: its report so far, then the error itself, with the document it read where it names one (L-89). Nothing was written. */
+function refused(err: MotionError, reportDir: string, document: ReportDocument, shown = '<ir>'): CommandResult {
+  const text = err.message.replace('<ir>', () => shown);
+  const message = text.startsWith(`${err.code}: `) ? text.slice(err.code.length + 2) : text;
   const items: ReportItem[] = [...err.items, item('error', err.code, STAGE, message, err.at === undefined ? {} : { at: err.at })];
-  return { items, payload: null, text: err.message, reportDir, document, exitCode: 1 };
+  return { items, payload: null, text, reportDir, document, reached: [STAGE], exitCode: 1 };
 }
 
 /** aeb motion run <script.ts|js> --scene <ir> -o <ir> [--no-separate] [--no-rescale]. */
@@ -143,19 +164,18 @@ export function runMotionRun(ctx: CommandContext): CommandResult {
   const outFile = irOutPath(ctx, script);
   refuseOverwrite(ctx, outFile, [{ file: script, what: 'script', force: false }, { file: sceneFile, what: 'scene', force: flag(ctx, 'force') }]);
   const reportDir = path.dirname(outFile);
-  const document = { file: outFile, from: sceneFile };
-  const invalid = validate(scene, STAGE);
-  if (invalid.some((i) => i.level === 'error')) {
-    return { items: invalid, payload: null, text: `${display(sceneFile, ctx.io.cwd)} does not match the IR schema; run aeb validate on it`, reportDir, document, exitCode: 1 };
-  }
-  const opts: RunOptions = { script: display(script, ctx.io.cwd) };
+  const read = readDocument(sceneFile, scene);
+  const invalid = schemaRefusal(ctx, scene, sceneFile, reportDir, read);
+  if (invalid !== null) return invalid;
+  // the document's own record of the script, and display's ./ is for a printed command
+  const opts: RunOptions = { script: display(script, ctx.io.cwd).replace(/^\.\/(?=-)/, '') };
   if (flag(ctx, 'no-separate')) opts.noSeparate = true;
   if (flag(ctx, 'no-rescale')) opts.noRescale = true;
   let out: AeirProject;
   try {
     out = runScript(script, scene, opts);
   } catch (err) {
-    if (err instanceof MotionError) return refused(err, reportDir, document);
+    if (err instanceof MotionError) return refused(err, reportDir, read, shellArg(display(sceneFile, ctx.io.cwd)));
     throw err;
   }
   // runScript's document holds the scene's report first (phase2-requests-motion-api.md item 2); this command's is the rest
@@ -166,9 +186,9 @@ export function runMotionRun(ctx: CommandContext): CommandResult {
   const lines = [`wrote ${rel(outFile)}`];
   if (copied !== null) lines.push(`copied the scene's images to ${rel(copied)}`);
   lines.push(...summaryLines(out, items), ...warnLines(items));
-  lines.push(`next: aeb render ${rel(outFile)} --every 5 --sheet --gif, read contact.png with fidelity.md, then aeb build ae ${rel(outFile)}`);
+  lines.push(`next: aeb render ${shellArg(rel(outFile))} --every 5 --sheet --gif, read contact.png with fidelity.md, then aeb build ae ${shellArg(rel(outFile))}`);
   const text = lines.join('\n');
-  return { items, payload: out, text, reportDir, document };
+  return { items, payload: out, text, reportDir, document: writtenDocument(outFile, sceneFile, out, scene), reached: [STAGE, 'validate'] };
 }
 
 /** aeb motion unbake <ir> -o <ir>: authored keys back from provenance (P2-24); what cannot be restored stays and says so. */
@@ -178,23 +198,25 @@ export function runMotionUnbake(ctx: CommandContext): CommandResult {
   const outFile = irOutPath(ctx, file);
   refuseOverwrite(ctx, outFile, [{ file, what: 'input', force: flag(ctx, 'force') }]);
   const reportDir = path.dirname(outFile);
-  const document = { file: outFile, from: file };
+  const read = readDocument(file, doc);
+  const invalid = schemaRefusal(ctx, doc, file, reportDir, read);
+  if (invalid !== null) return invalid;
   let out: AeirProject;
   try {
     out = unbake(doc);
   } catch (err) {
-    if (err instanceof MotionError) return refused(err, reportDir, document);
+    if (err instanceof MotionError) return refused(err, reportDir, read);
     throw err;
   }
   const items = out.report.slice(doc.report.length);
-  const found = [...validate(out, STAGE), ...lint(out, 'ae', { stage: STAGE })];
+  const found = namingIr([...validate(out, STAGE), ...lint(out, 'ae', { stage: STAGE })], shellArg(display(outFile, ctx.io.cwd)));
   items.push(...found);
   const errors = found.filter((i) => i.level === 'error').length;
-  if (errors > 0) return { items, payload: null, text: `${errors} error(s) in the unbaked document; nothing was written`, reportDir, document, exitCode: 1 };
+  if (errors > 0) return { items, payload: null, text: `${errors} error(s) in the unbaked document; nothing was written`, reportDir, document: read, reached: [STAGE, 'validate'], exitCode: 1 };
   followAssets(out, file, outFile, ctx.io.cwd);
   writeIr(outFile, out);
   const restored = items.filter((i) => i.code === 'UNBAKE_NO_PROVENANCE').length;
-  return { items, payload: out, text: `wrote ${display(outFile, ctx.io.cwd)}${restored > 0 ? `; ${restored} bake(s) kept their keys (UNBAKE_NO_PROVENANCE)` : ''}`, reportDir, document };
+  return { items, payload: out, text: `wrote ${display(outFile, ctx.io.cwd)}${restored > 0 ? `; ${restored} bake(s) kept their keys (UNBAKE_NO_PROVENANCE)` : ''}`, reportDir, document: writtenDocument(outFile, file, out, doc), reached: [STAGE, 'validate'] };
 }
 
 /** aeb motion bake <ir> -o <ir>: the bakes unbake took off, and every overshoot the compile rule refuses (P2-24, 5.2 step 4). */
@@ -204,22 +226,25 @@ export function runMotionBake(ctx: CommandContext): CommandResult {
   const outFile = irOutPath(ctx, file);
   refuseOverwrite(ctx, outFile, [{ file, what: 'input', force: flag(ctx, 'force') }]);
   const reportDir = path.dirname(outFile);
-  const document = { file: outFile, from: file };
+  const read = readDocument(file, doc);
+  const invalid = schemaRefusal(ctx, doc, file, reportDir, read);
+  if (invalid !== null) return invalid;
   let out: AeirProject;
   try {
     out = compileKeys(bake(doc));
   } catch (err) {
-    if (err instanceof MotionError) return refused(err, reportDir, document);
+    if (err instanceof MotionError) return refused(err, reportDir, read);
     throw err;
   }
+  for (const at of expressionsLost(doc, out)) out.report.push(item('warn', 'EXPRESSION_DROPPED', STAGE, 'a static Position flagged separated compiles to two 1D axes, and an expression written for one joint property does not go onto them; the document this bake writes does not hold it', { at }));
   const items = out.report.slice(doc.report.length);
-  const found = [...validate(out, STAGE), ...lint(out, 'ae', { stage: STAGE })];
+  const found = namingIr([...validate(out, STAGE), ...lint(out, 'ae', { stage: STAGE })], shellArg(display(outFile, ctx.io.cwd)));
   items.push(...found);
   const errors = found.filter((i) => i.level === 'error').length;
-  if (errors > 0) return { items, payload: null, text: `${errors} error(s) in the baked document; nothing was written`, reportDir, document, exitCode: 1 };
+  if (errors > 0) return { items, payload: null, text: `${errors} error(s) in the baked document; nothing was written`, reportDir, document: read, reached: [STAGE, 'validate'], exitCode: 1 };
   followAssets(out, file, outFile, ctx.io.cwd);
   writeIr(outFile, out);
-  return { items, payload: out, text: `wrote ${display(outFile, ctx.io.cwd)}`, reportDir, document };
+  return { items, payload: out, text: `wrote ${display(outFile, ctx.io.cwd)}`, reportDir, document: writtenDocument(outFile, file, out, doc), reached: [STAGE, 'validate'] };
 }
 
 interface FoundExport {
@@ -363,9 +388,11 @@ export function runMotionVerify(ctx: CommandContext): CommandResult {
   const outDir = outArg !== undefined ? resolvePath(ctx, outArg) : existsSync(path.join(bundle, 'EVIDENCE')) ? path.join(bundle, 'EVIDENCE') : bundle;
   const exportArg = str(ctx, 'export');
   const items: ReportItem[] = [];
+  // the bundle's own folder has one owner, and -o inside it is that folder; -o elsewhere can name a folder of documents, so there the report says which bundle it is about
+  const document = outArg === undefined || inBundle(outDir, bundle) ? {} : { document: { file: bundle } };
   try {
     const found = exportArg !== undefined ? namedExport(ctx, resolvePath(ctx, exportArg)) : newestExport(bundle);
-    if (!found) throw stop(EXPORT_MISSING, `no export-<nn>.aep or export-<nn>.json in ${display(bundle, ctx.io.cwd)}: run aeb-export.jsx from this bundle first (aeb ae run ${display(path.join(bundle, 'aeb-export.jsx'), ctx.io.cwd)})`);
+    if (!found) throw stop(EXPORT_MISSING, `no export-<nn>.aep or export-<nn>.json in ${display(bundle, ctx.io.cwd)}: run aeb-export.jsx from this bundle first (aeb ae run ${shellArg(display(path.join(bundle, 'aeb-export.jsx'), ctx.io.cwd))})`);
     const manifest = readBundleManifest(bundle)?.manifest ?? null;
     const buildId = manifest?.buildId ?? found.doc.buildId ?? null;
     const roots = { searchRoots: [bundle, path.dirname(bundle), path.dirname(path.dirname(bundle)), ctx.io.cwd] };
@@ -388,7 +415,7 @@ export function runMotionVerify(ctx: CommandContext): CommandResult {
     const checkFile = path.join(outDir, 'ease-check.json');
     writeFileSync(checkFile, JSON.stringify({ buildId: snapshot.buildId, export: found.files.map((f) => display(f, ctx.io.cwd)), ...result }, null, 2) + '\n');
     // a bundle carries its own copy of the exporter, so running that one again reads nothing new: only a new build does (L-48)
-    const noReadings = result.played.judged === 0 && result.played.unread > 0 ? 'this export holds no readings of what After Effects plays, so its exporter is older than the played tier, and aeb-export.jsx from this bundle will read none either. Run aeb build ae, run the new bundle, then its aeb-export.jsx, then aeb motion verify on that bundle' : null;
+    const noReadings = result.played.judged === 0 && result.played.unread > 0 ? 'this export holds no readings of what After Effects plays, so its exporter is older than the played tier, and aeb-export.jsx from this bundle will read none either. Run aeb build ae <ir>, run the new bundle, then its aeb-export.jsx, then aeb motion verify <new-bundle>' : null;
     if (noReadings !== null) items.push(item('error', 'EASE_READINGS_MISSING', STAGE, noReadings, { data: { unread: result.played.unread } }));
     for (const row of result.failures.slice(0, FAILURE_ROWS)) items.push(failureItem(row));
     if (result.failures.length > FAILURE_ROWS) items.push(item('error', 'EASE_ROUNDTRIP_FAILED', STAGE, `and ${result.failures.length - FAILURE_ROWS} more failing row(s); ease-check.json holds them all`, { data: { failures: result.failures.length } }));
@@ -399,13 +426,13 @@ export function runMotionVerify(ctx: CommandContext): CommandResult {
     else if (result.failures.length === 0 && result.uncompared.length === 0) items.push(item('error', 'EASE_ROUNDTRIP_FAILED', STAGE, `no segment was judged at the played tier, so nothing says what After Effects plays (${counts})`, { data: { played: result.played } }));
     const lines = [`ease round trip: ${result.pass ? 'pass' : 'FAIL'} (${counts})`];
     if (noReadings !== null) lines.push(`EASE_READINGS_MISSING: ${noReadings}`);
-    else if (result.failures.length > 0) lines.push('read the first row in report.md: an edit made in After Effects after the build is that row, so run a new aeb build ae and its bundle untouched, then its aeb-export.jsx and aeb motion verify. A row that comes back is After Effects not holding what the build wrote, so do not hand this bundle off');
+    else if (result.failures.length > 0) lines.push('read the first row in report.md: an edit made in After Effects after the build is that row, so run a new aeb build ae <ir> and its bundle untouched, then its aeb-export.jsx and aeb motion verify <new-bundle>. A row that comes back is After Effects not holding what the build wrote, so do not hand this bundle off');
     if (found.doc.timing) lines.push(exportTimingLine(found.doc.timing));
     lines.push(`wrote ${display(checkFile, ctx.io.cwd)}`);
-    return { items, payload: { ...result, items }, text: lines.join('\n'), reportDir: outDir };
+    return { items, payload: { ...result, items }, text: lines.join('\n'), reportDir: outDir, ...document };
   } catch (err) {
     if (!(err instanceof VerifyStop)) throw err;
     items.push(err.item);
-    return { items, payload: null, text: err.message, reportDir: outDir, exitCode: 1 };
+    return { items, payload: null, text: err.message, reportDir: outDir, ...document, reached: [STAGE], exitCode: 1 };
   }
 }

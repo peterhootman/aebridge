@@ -168,6 +168,8 @@ export interface FigmaImportOptions extends ImportOptions {
   motionMap?: import('./motion.ts').FigmaMotionMap;
   /** raster scale for locally rasterized paints (default 2) */
   rasterScale?: number;
+  /** the command that imports this input past the layer budget, which only the caller can name (PLAN_FAILED prints it) */
+  rerun?: string;
 }
 
 /** The style object handed to fonts.match / fonts.fallback: the REST TypeStyle fields that name a face. */

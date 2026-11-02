@@ -160,7 +160,7 @@ export function compare(
     if (!opts.resample) {
       throw new CompareError(
         'COMPARE_SIZE_MISMATCH',
-        `the reference is ${refRaw.width}x${refRaw.height} and the candidate ${candRaw.width}x${candRaw.height}; render again at the reference's integer multiple or pass --resample`,
+        `the reference is ${refRaw.width}x${refRaw.height} and the candidate ${candRaw.width}x${candRaw.height}; ${opts.sizeWayOut ?? "render again at the reference's integer multiple or pass --resample"}`,
         { reference: [refRaw.width, refRaw.height], candidate: [candRaw.width, candRaw.height] },
       );
     }

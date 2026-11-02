@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, w
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { shellArg } from '../shared/shell.ts';
 import {
   acquireLock,
   aeIsRunning,
@@ -485,6 +486,35 @@ test('manifest.json names the entry the build wrote', () => {
 
 test('the lock is ~/.aeb/launch.lock (6.10 rule 2)', () => {
   assert.equal(defaultLockFile('/Users/x'), path.join('/Users/x', '.aeb', 'launch.lock'));
+});
+
+test('LAUNCH_TIMEOUT names the step nextStep would: the gate for an exporter, the evidence for a build, and no command for a script that owes neither', async () => {
+  const said = async (dir: string, name: string): Promise<string> => {
+    const lockFile = path.join(dir, `${name}.lock`);
+    const entry = script(dir, name, 'var a = 1;\n');
+    const timedOut = mockDeps({ onSpawn: (call) => { call.child.stderr.write('execution error: After Effects got an error: AppleEvent timed out. (-1712)'); call.child.finish(1); } });
+    try {
+      await run(entry, { deps: timedOut.deps, lockFile, timeout: 5 });
+    } catch (e) {
+      assert.ok(e instanceof LaunchError && e.code === 'LAUNCH_TIMEOUT');
+      return e.message;
+    }
+    throw new Error('it answered');
+  };
+  const bundle = tmp();
+  writeFileSync(path.join(bundle, 'manifest.json'), JSON.stringify({ name: 'home', entry: 'home.jsx', chunks: [] }));
+  mkdirSync(path.join(bundle, 'lib'));
+  writeFileSync(path.join(bundle, 'lib', 'aeb-stringify.jsx'), 'var a = 1;\n');
+  writeFileSync(path.join(bundle, 'lib', 'aeb-evidence.jsx'), 'var b = 1;\n');
+  writeFileSync(path.join(bundle, 'aeb-export.config.jsx'), 'var AEB_EXPORT = { "scope": "full" };\n');
+  assert.ok((await said(bundle, 'aeb-export.jsx')).includes(`Wait for its evidence, then aeb motion verify ${shellArg(bundle)}; run aeb ae clear-lock`));
+  assert.ok((await said(bundle, 'home.jsx')).includes(`Wait for its evidence, then aeb evidence ingest ${shellArg(bundle)}; run aeb ae clear-lock`));
+  const loose = await said(tmp(), 'loose.jsx');
+  assert.ok(loose.includes('Wait for it to finish; run aeb ae clear-lock'), loose);
+  assert.doesNotMatch(loose, /evidence ingest|motion verify/);
+  const noEvidence = tmp();
+  writeFileSync(path.join(noEvidence, 'manifest.json'), JSON.stringify({ name: 'home', entry: 'home.jsx', chunks: [], options: { evidenceAep: false } }));
+  assert.doesNotMatch(await said(noEvidence, 'home.jsx'), /evidence ingest/, 'a build made with --no-evidence-aep owes none');
 });
 
 test('an AppleEvent timeout keeps the lock while AE still runs the script; its evidence or --clear-lock releases it', async () => {

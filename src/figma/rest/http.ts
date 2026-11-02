@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import nodeHttp from 'node:http';
 import nodeHttps from 'node:https';
 import tls from 'node:tls';
+import { PLAN_COMMAND } from '../../shared/shell.ts';
 import { FigmaError, item } from '../errors.ts';
 
 export type FetchLike = (url: string, init: { method?: string; headers?: Record<string, string>; dispatcher?: unknown; signal?: AbortSignal; redirect?: 'follow' | 'manual' | 'error' }) => Promise<{
@@ -189,13 +190,13 @@ export function errorChain(err: unknown): { message: string; code?: string }[] {
 
 /** The commands that export the OS trust store for --ca-file (section 9.3). */
 export function caExportHelp(platform: NodeJS.Platform = process.platform): string {
-  if (platform === 'darwin') return 'security find-certificate -a -p /Library/Keychains/System.keychain /System/Library/Keychains/SystemRootCertificates.keychain > ~/.aeb/ca.pem, then aeb figma fetch ... --ca-file ~/.aeb/ca.pem';
-  if (platform === 'win32') return 'certutil -generateSSTFromWU roots.sst is not enough for a corporate root: export it with certmgr.msc (Trusted Root Certification Authorities, Base-64 .cer) to %USERPROFILE%\\.aeb\\ca.pem, then aeb figma fetch ... --ca-file %USERPROFILE%\\.aeb\\ca.pem';
-  return 'cat /etc/ssl/certs/ca-certificates.crt > ~/.aeb/ca.pem (or your distribution\'s bundle), then aeb figma fetch ... --ca-file ~/.aeb/ca.pem';
+  if (platform === 'darwin') return 'mkdir -p ~/.aeb && security find-certificate -a -p /Library/Keychains/System.keychain /System/Library/Keychains/SystemRootCertificates.keychain > ~/.aeb/ca.pem, then aeb figma fetch <key> --nodes <ids> --ca-file ~/.aeb/ca.pem';
+  if (platform === 'win32') return 'certutil -generateSSTFromWU roots.sst is not enough for a corporate root: export it with certmgr.msc (Trusted Root Certification Authorities, Base-64 .cer) to %USERPROFILE%\\.aeb\\ca.pem, then aeb figma fetch <key> --nodes <ids> --ca-file %USERPROFILE%\\.aeb\\ca.pem';
+  return 'mkdir -p ~/.aeb && cat /etc/ssl/certs/ca-certificates.crt > ~/.aeb/ca.pem (or your distribution\'s bundle), then aeb figma fetch <key> --nodes <ids> --ca-file ~/.aeb/ca.pem';
 }
 
 function tlsError(code: string, detail: string): FigmaError {
-  const msg = `TLS to api.figma.com failed with ${code}: a proxy or security product is inspecting HTTPS with a certificate this Node does not trust. Run with --use-system-ca (Node 22.15+, aeb re-runs itself with it when it can), or export the trust store: ${caExportHelp()}`;
+  const msg = `TLS to api.figma.com failed with ${code}: a proxy or security product is inspecting HTTPS with a certificate this Node does not trust. aeb re-runs itself under Node's own --use-system-ca where it can (Node 22.15+), so what is left is to export the trust store: ${caExportHelp()}`;
   return new FigmaError('FIGMA_TLS_UNTRUSTED', msg, [item('error', 'FIGMA_TLS_UNTRUSTED', `${code}: ${detail}`, undefined, { code, fallback: caExportHelp() }, 'fetch')]);
 }
 
@@ -250,11 +251,11 @@ export interface HttpResult {
 
 function proxyError(header: string | null): FigmaError {
   if (header && /ntlm|negotiate/i.test(header)) {
-    return new FigmaError('PROXY_AUTH_UNSUPPORTED', 'This proxy needs NTLM or Kerberos, which the REST client cannot do. Use the MCP dump (aeb help mcp) or a UI export (aeb import svg).', [
+    return new FigmaError('PROXY_AUTH_UNSUPPORTED', `This proxy needs NTLM or Kerberos, which the REST client cannot do. Use the MCP dump (${PLAN_COMMAND}) or a UI export (aeb import svg <file.svg>).`, [
       item('error', 'PROXY_AUTH_UNSUPPORTED', `the proxy answered 407 with Proxy-Authenticate: ${header.split(',')[0]}; the REST client supports basic proxy credentials only`, undefined, undefined, 'fetch'),
     ]);
   }
-  return new FigmaError('PROXY_AUTH_REQUIRED', 'The proxy needs credentials: set HTTPS_PROXY=https://user:pass@host:port (the Figma token still never travels in a URL), or use the MCP dump (aeb help mcp).', [
+  return new FigmaError('PROXY_AUTH_REQUIRED', `The proxy needs credentials: set HTTPS_PROXY=https://user:pass@host:port (the Figma token still never travels in a URL), or use the MCP dump (${PLAN_COMMAND}).`, [
     item('error', 'PROXY_AUTH_REQUIRED', `the proxy answered 407${header ? ` (${header.split(',')[0]})` : ''}`, undefined, undefined, 'fetch'),
   ]);
 }
@@ -304,7 +305,7 @@ export async function get(
       } catch {
         // an unparsable Location: named generically
       }
-      throw new FigmaError('FIGMA_HTTP_ERROR', `GET ${redact(url, http.token).split('?')[0]} answered ${res.status}, a redirect to ${where}; the token is never sent on a redirect (a proxy login page or an inspecting gateway asks for it). Sign in to the proxy, or use the MCP dump (aeb help mcp)`, [
+      throw new FigmaError('FIGMA_HTTP_ERROR', `GET ${redact(url, http.token).split('?')[0]} answered ${res.status}, a redirect to ${where}; the token is never sent on a redirect (a proxy login page or an inspecting gateway asks for it). Sign in to the proxy, or use the MCP dump (${PLAN_COMMAND})`, [
         item('error', 'FIGMA_HTTP_ERROR', `redirect ${res.status} to ${where}, not followed with the token`, undefined, { status: res.status, location: where }, 'fetch'),
       ]);
     }

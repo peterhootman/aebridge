@@ -179,7 +179,7 @@ export function readmeRun(opts: { name: string; buildId: string; aeTarget: strin
       : []),
     'ROUND TRIP',
     'After editing in After Effects, run aeb-export.jsx from the NEWEST handoff folder of this project (it names the build',
-    'it belongs to), then give the saved EVIDENCE/export-<nn>.aep to aeb ae ingest.',
+    'it belongs to), then, where aebridge is installed, aeb ae ingest EVIDENCE/export-<nn>.aep.',
     '',
   ];
   return lines.join('\n');

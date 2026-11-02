@@ -198,7 +198,7 @@ export function planFonts(doc: LottieDoc, fonts: RenderFont[], stage = 'render')
     }
   }
   if (textLayers > 0 && fonts.length === 0 && faces.some((f) => f.match === 'none')) {
-    report.push(item('warn', 'RENDER_TEXT_NO_FONT', stage, `${textLayers} text layer(s) and no font bytes: CanvasKit and skottie-native draw nothing for them; pass the resolved faces plus a fallback (aeb fonts doctor)`));
+    report.push(item('warn', 'RENDER_TEXT_NO_FONT', stage, `${textLayers} text layer(s) and no font bytes: CanvasKit and skottie-native draw nothing for them; pass the resolved faces plus a fallback (aeb fonts doctor <ir>)`));
   }
   return { faces, fallback, fallbackTextLayers, report };
 }

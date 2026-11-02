@@ -23,6 +23,7 @@ import path from 'node:path';
 import { parse } from 'acorn';
 import type { BuildDoc, ExportDoc, Layer, ReportItem, RunJson, Snapshot } from '../ir/types.ts';
 import { validateContract } from '../ir/validate.ts';
+import { shellArg } from '../shared/shell.ts';
 import { readChannelParts as readPartChannels, RifxError, walkRifx } from './rifx.ts';
 
 /** Slack before a run's start (mtime of its evidence minus summary.ms) within which a frame still counts as this run's. */
@@ -239,6 +240,25 @@ function literalValue(node: unknown, depth = 0): unknown {
  * manifest.json, else the AEB_MANIFEST literal of <name>.manifest.jsx parsed with acorn (never evaluated). The literal
  * also fills options (the frames list) when manifest.json does not carry them.
  */
+/**
+ * What a launch of this script has to leave. A loose script owes nothing, and neither does a build made with --no-evidence-aep, which
+ * asked for none.
+ */
+export function owedEvidence(script: string): 'run' | 'export' | null {
+  const manifest = readBundleManifest(path.dirname(script))?.manifest;
+  if (!manifest) return null;
+  const name = path.basename(script);
+  if (name === 'aeb-export.jsx') return 'export';
+  if (name !== (manifest.entry ?? `${manifest.name}.jsx`)) return null;
+  return manifest.options?.evidenceAep === false ? null : 'run';
+}
+
+/** The command after a launch of this script: an exporter's run goes to the gate and a build's to its evidence. What owes neither has none. */
+export function stepAfter(script: string, shown: string): string | null {
+  const owed = owedEvidence(script);
+  return owed === null ? null : `aeb ${owed === 'export' ? 'motion verify' : 'evidence ingest'} ${shellArg(shown)}`;
+}
+
 export function readBundleManifest(bundleDir: string): { manifest: NodeManifest; file: string } | null {
   const json = path.join(bundleDir, 'manifest.json');
   if (existsSync(json)) {

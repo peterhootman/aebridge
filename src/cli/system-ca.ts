@@ -4,6 +4,8 @@
 // never loops; AEB_NO_SYSTEM_CA=1 turns the re-exec off. Without the flag, FIGMA_TLS_UNTRUSTED carries the export
 // commands for --ca-file.
 import { spawnSync } from 'node:child_process';
+import { normalizeNodeIds, parseFigmaRef } from '../figma/ids.ts';
+import { PLAN_COMMAND, planCommand } from '../shared/shell.ts';
 
 export type SystemCaPlan = 'reexec' | 'unsupported' | 'skip';
 
@@ -17,7 +19,27 @@ export function nodeTooOldForFigma(args: readonly string[], version: string = pr
   if (!reachesFigma(args)) return null;
   const [maj, min] = version.split('.').map(Number) as [number, number];
   if (maj > FIGMA_MIN_NODE[0] || (maj === FIGMA_MIN_NODE[0] && min >= FIGMA_MIN_NODE[1])) return null;
-  return `this command reaches api.figma.com through the bundled undici, which needs Node ${FIGMA_MIN_NODE.join('.')} or newer; this is Node ${version}. Use the MCP dump (aeb figma mcp) or a manual export (aeb import svg), which run on Node 20`;
+  return `this command reaches api.figma.com through the bundled undici, which needs Node ${FIGMA_MIN_NODE.join('.')} or newer; this is Node ${version}. Use the MCP dump (${planFor(args)}) or a manual export (aeb import svg <file.svg>), which run on Node 20`;
+}
+
+/** The plan command for what this argv names: the first word that reads as a file key or URL, with --nodes or the URL's node id. */
+function planFor(args: readonly string[]): string {
+  const at = args.indexOf('--nodes');
+  const nodes = at >= 0 ? args[at + 1] : args.find((a) => a.startsWith('--nodes='))?.slice('--nodes='.length);
+  for (const word of args.slice(2)) {
+    // a word past a flag can be that flag's value, so the placeholders stand, and --name=value holds its own
+    if (word.startsWith('-') && word.includes('=')) continue;
+    if (word.startsWith('-')) break;
+    if (word === nodes) continue;
+    try {
+      const ref = parseFigmaRef(word);
+      const ids = nodes !== undefined ? normalizeNodeIds(nodes) : ref.nodeIds;
+      if (ids.length > 0) return planCommand(ref.fileKey, ids);
+    } catch {
+      // no key: the placeholders stand
+    }
+  }
+  return PLAN_COMMAND;
 }
 
 /** Whether this argv reaches api.figma.com. */

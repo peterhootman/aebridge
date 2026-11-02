@@ -26,6 +26,12 @@ export interface MotionState {
   added?: Map<string, Layer>;
   /** Layers a verb brought back from shy, by id, for GUIDE_SHOWN when the plan has run. */
   shownGuides?: Set<string>;
+  /** Layers parentTo left away from the design, by id: what hangs from one went with it (L-68). One read back on its design leaves the set (L-71). */
+  rebased?: Set<string>;
+  /** The frames parentTo lines rebased on, by layer id: one of them can be what holds the layer, so a default reads them too (L-83, L-99). */
+  atFrames?: Map<string, number[]>;
+  /** The last line that read each layer onto its design, by id, and whether the chains it read still stand: that ends the checks above it (L-87). */
+  landed?: Map<string, () => boolean>;
 }
 
 /** What the key math needs to know about one track. */
@@ -90,4 +96,8 @@ export interface MorphResult<T> {
 
 export interface FinishOptions {
   noSeparate: boolean;
+  /** MotionState.rebased. */
+  rebased?: ReadonlySet<string>;
+  /** MotionState.scene: a comp it does not hold is one this run's plan made (L-72). */
+  scene?: AeirProject;
 }

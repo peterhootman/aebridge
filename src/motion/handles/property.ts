@@ -34,6 +34,11 @@ export interface Target<T> {
   read(): Animated<T>;
   write(track: Animated<T>): void;
   coerce(v: unknown): T;
+  /**
+   * A number with ends: where a relative step lands, refused in step words past one (L-64). `goal` reads where the segment ends, and only
+   * a refusal calls it (L-67). Without it the sum goes through `coerce`.
+   */
+  step?(rest: number, by: number, goal: () => number): number;
   /** A comp-space value to the track's space, for `.to(v, { space: 'comp' })`. */
   fromComp?(v: T): T;
   /** A scale handle's signs: its values are magnitudes, so a literal speed flips with the axis (7.2). */
@@ -104,7 +109,7 @@ function isSpring(e: Ease | undefined): e is Extract<Ease, { kind: 'spring' }> {
 }
 
 /** Two values no eye can tell apart, whatever shape a track holds: a start copied from a printed value is that value. */
-function holds(a: unknown, b: unknown): boolean {
+export function holds(a: unknown, b: unknown): boolean {
   if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) <= 1e-3;
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => holds(v, b[i]));
   if (a !== null && b !== null && typeof a === 'object' && typeof b === 'object') {
@@ -115,7 +120,7 @@ function holds(a: unknown, b: unknown): boolean {
 }
 
 /** A value for a message: three decimals say what a sampled curve holds, and the eleven the sample came with say nothing. */
-function brief(v: unknown): string {
+export function brief(v: unknown): string {
   return show(JSON.parse(JSON.stringify(v, (_, x: unknown) => (typeof x === 'number' ? Math.round(x * 1000) / 1000 : x))));
 }
 
@@ -132,6 +137,17 @@ const SPRING_OPTIONS = ['to', 'from', 'at', 'dur', 'clip', 'mass', 'stiffness', 
 function checkBake(o: { every?: unknown; smooth?: unknown } | undefined, label: string): void {
   if (o?.every !== undefined && o.every !== 1 && o.every !== 2) throw invalid(`${label}: every is 1 or 2, got ${show(o.every)}`);
   if (o?.smooth !== undefined && typeof o.smooth !== 'boolean') throw invalid(`${label}: smooth is true or false, got ${show(o.smooth)}`);
+}
+
+/** Whether `.to(v, { space: 'comp' })` takes this track: a script asked for comp space, on a position whose chain stands still. */
+function convertible<T>(t: Target<T>, space: unknown): boolean {
+  if (space !== 'comp' || t.fromComp === undefined) return false;
+  try {
+    t.fromComp(sampleOf(t.read()) as T);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export interface VerbOptions<T> {
@@ -201,9 +217,9 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
     return dur;
   };
 
-  const add = (t: Target<T>, rest: T, by: unknown): T => {
+  const add = (t: Target<T>, rest: T, by: unknown, goal: () => T): T => {
     // a step is not a value: what the property has to take is where it lands, so a step down on an effect's 0 to 1 passes, and one past the end does not
-    if (t.family === 'number') return t.coerce((rest as number) + num(by, t.label));
+    if (t.family === 'number') return (t.step === undefined ? t.coerce((rest as number) + num(by, t.label)) : t.step(rest as number, num(by, t.label), goal as () => number)) as T;
     if (t.family === 'vector') {
       const d = t.coerce(by) as number[];
       return (rest as number[]).map((x, i) => x + (d[i] ?? 0)) as T;
@@ -237,13 +253,20 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
 
     from(v, opts) {
       checkOptions(opts, ['relative'], 'from()');
+      // a from() that never reaches .to() writes nothing, and the verbs beside it refuse rather than do nothing (L-93)
+      const line = state.keyLines === undefined ? null : callerLine(state.keyLines.file);
+      let reached = false;
+      state.afterScript?.push(() => {
+        if (!reached) throw invalid(`${get().label}: from() never reached .to(), so it writes nothing: finish it with .to({ at, dur })${line === null ? '' : ` (line ${line})`}`);
+      });
       const to = (a: unknown, b?: unknown): void => {
+        reached = true;
         const target = b === undefined ? undefined : { v: a };
         const options = (b === undefined ? a : b) as (KeyOpts & { at: number | string; dur?: number | string }) | undefined;
-        if (options === null || typeof options !== 'object') throw invalid(`from().to() takes { at, dur?, ease? }, got ${show(options)}`);
+        if (options === null || typeof options !== 'object' || Array.isArray(options)) throw invalid(`from().to() takes { at, dur?, ease? }, got ${show(options)}`);
         const { t, track, ctx } = begin(options.force, options);
         // the start value is in the track's space, so a target in another would be half a conversion: refused, and never ignored
-        if ('space' in options) throw invalid(`${t.label}: from().to() takes no space: both values are in the layer's parent space. Convert with .to(v, { at, dur, space: 'comp' }), which starts from where the layer is`);
+        if ('space' in options) throw invalid(`${t.label}: from().to() takes no space: both values are in the layer's parent space${convertible(t, options.space) ? ". Convert with .to(v, { at, dur, space: 'comp' }), which starts from where the layer is" : ''}`);
         checkOptions(options, SEGMENT_OPTIONS, `${t.label} from().to()`);
         checkBake(options, `${t.label} from().to()`);
         if (t.family === 'doc') throw holdOnly(t, 'from()');
@@ -257,8 +280,9 @@ export function propertyHandle<T>(state: MotionState, get: () => Target<T>, o: V
         if (JSON.stringify(rest) !== JSON.stringify(here)) {
           state.report.push(motionItem('info', 'MOTION_TARGET_KEYED', `${t.label}: from().to() names no target and this track moves, so the segment ends on what the track holds at frame ${end}, ${show(rest)}, not on the ${show(here)} of frame ${at}`, `${t.layer.id}${t.pointer}`, { at, end }));
         }
-        const start = opts?.relative === true ? add(t, rest, v) : t.coerce(v);
-        const goal = target === undefined ? rest : t.coerce(target.v);
+        const ends = (): T => (target === undefined ? rest : t.coerce(target.v));
+        const start = opts?.relative === true ? add(t, rest, v, ends) : t.coerce(v);
+        const goal = ends();
         noteJump(t, track, ctx, start, at, 'from()');
         if (isSpring(options.ease)) springFrom(t, track, ctx, start, goal, at, dur, options.ease);
         else commit(t, insertSegment(track, start, goal, at, needDur(t, dur, 'from().to()'), options.ease, ctx));

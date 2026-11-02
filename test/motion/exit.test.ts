@@ -279,7 +279,7 @@ test('failing rows are capped in the report and all kept in ease-check.json', as
   const r = await run(['motion', 'verify', 'handoff/home-01', '-o', 'check'], dir);
   assert.equal(r.code, 1);
   assert.match(r.stdout, /ease round trip: FAIL/);
-  assert.match(r.stdout, /^read the first row in report\.md: .*run a new aeb build ae and its bundle untouched.*do not hand this bundle off$/m, 'a step a person can take');
+  assert.match(r.stdout, /^read the first row in report\.md: .*run a new aeb build ae <ir> and its bundle untouched.*do not hand this bundle off$/m, 'a step a person can take');
   const report = items(path.join(dir, 'check', 'report.json')).filter((i) => i.code === 'EASE_ROUNDTRIP_FAILED');
   const all = json<EaseCheckResult>(readFileSync(path.join(dir, 'check', 'ease-check.json'), 'utf8')).failures;
   assert.ok(all.length > 50, `${all.length} rows`);

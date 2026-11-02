@@ -140,6 +140,8 @@ export interface CompareOptions {
   engine?: 'pixelmatch' | 'odiff';
   /** Opt-in box-filter resampling of the candidate to the reference size; recorded as resampled: true. */
   resample?: boolean;
+  /** What COMPARE_SIZE_MISMATCH offers, from a caller with no --resample to pass. */
+  sizeWayOut?: string;
   /** When set: diff.png, compare.json and crops/<layer>.png are written here. */
   outDir?: string;
   /** The comp background both images are composited over (default white). '#rrggbb', 0..255 or 0..1 triples. */

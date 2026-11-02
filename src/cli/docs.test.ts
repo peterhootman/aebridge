@@ -21,6 +21,16 @@ test('the generated rows equal the committed docs/commands.md rows byte for byte
   generated.forEach((row, i) => assert.equal(row, rows[i], `row ${i + 1}`));
 });
 
+test('the table of ARCHITECTURE.md section 5.4 is those rows byte for byte, so what is not built reads so in the spec too', () => {
+  const spec = readFileSync(path.join(ROOT, 'docs', 'ARCHITECTURE.md'), 'utf8');
+  const section = spec.slice(spec.indexOf('### 5.4 Command table'), spec.indexOf('## 6. The generated'));
+  const rows = tableRows(section);
+  const generated = docRows();
+  assert.equal(rows.length, generated.length);
+  generated.forEach((row, i) => assert.equal(rows[i], row, `row ${i + 1}`));
+  assert.ok(section.includes('`--rasters` (not built)'));
+});
+
 test('every committed row names exactly the flags and positionals its parseArgs definitions declare', () => {
   const byRow = new Map<string, CommandSpec[]>();
   for (const spec of COMMANDS) {
@@ -52,10 +62,10 @@ test('what does nothing in this build says so in the table, the help and the han
   const rows = tableRows(committed);
   const row = (name: string): string => rows.find((r) => r.startsWith(`| \`aeb ${name}\``)) as string;
   for (const name of ['import figma-motion', 'merge']) {
-    assert.match(row(name), /not built: exit 2 with `NOT_IMPLEMENTED`/, name);
+    assert.match(row(name), /not built: exit 2 with `NOT_IMPLEMENTED`, nothing written \| the error envelope of `NOT_IMPLEMENTED` \|$/, name);
     assert.equal(REGISTRY[name]?.available(), false, `${name} has a handler now: take the mark off`);
   }
-  for (const [name, flags] of [['build ae', ['--single-file', '--allow-raw', '--keyed add', '--update <build-dir>']], ['render', ['--tint-substituted']], ['import figma', ['--rasters', '--outline-missing', '--hard-wrap']]] as const) {
+  for (const [name, flags] of [['build ae', ['--single-file', '--allow-raw', '--keyed add', '--update <build-dir>']], ['render', ['--tint-substituted']], ['import figma', ['--rasters', '--outline-missing', '--hard-wrap']], ['figma fetch', ['--rasters']]] as const) {
     for (const f of flags) assert.ok(row(name).includes(`\`${f}\` (not built)`), `${name} ${f}`);
   }
   assert.match(commandHelp(COMMANDS.find((c) => c.words.join(' ') === 'build ae') as CommandSpec), /--single-file\s+inline every chunk into one \.jsx \[not built\]/);

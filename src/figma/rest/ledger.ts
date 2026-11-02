@@ -7,6 +7,7 @@
 // the first 16 hex digits of its sha256.
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { PLAN_COMMAND } from '../../shared/shell.ts';
 import { FigmaError } from '../errors.ts';
 
 export const LOW_TIER_CAP = 6;
@@ -195,8 +196,8 @@ export function remainingTier1(e: RestEntry): number | 'unknown' {
   return e.cap === null ? 'unknown' : Math.max(0, e.cap - e.tier1);
 }
 
-/** Count one call of a tier before it is sent; refuses a Tier 1 call over the cap with BUDGET_BLOCKED. */
-export function spend(home: string, ledger: Ledger, key: string, tier: 1 | 2 | 3): void {
+/** Count one call of a tier before it is sent; refuses a Tier 1 call over the cap with BUDGET_BLOCKED, whose way out is the caller's to fill in: it holds the key and the ids. */
+export function spend(home: string, ledger: Ledger, key: string, tier: 1 | 2 | 3, wayOut = `use the MCP dump (${PLAN_COMMAND})`): void {
   const mine = ledger.rest[key];
   if (!mine) throw new Error(`ledger: no entry ${key}`);
   // the count and the cap check happen on the copy on disk, inside the lock, so a concurrent spender is counted
@@ -204,7 +205,7 @@ export function spend(home: string, ledger: Ledger, key: string, tier: 1 | 2 | 3
     const e = l.rest[key] ?? (l.rest[key] = { ...mine, tier1: 0, tier2: 0, tier3: 0 });
     e.cap = mine.cap;
     if (tier === 1 && e.cap !== null && e.tier1 >= e.cap) {
-      throw new FigmaError('BUDGET_BLOCKED', `the monthly Tier 1 budget is spent (${e.tier1} of ${e.cap}); pass --plan-info whoami.json or --seat/--plan if your seat allows more, or use the MCP dump (aeb figma mcp)`);
+      throw new FigmaError('BUDGET_BLOCKED', `the monthly Tier 1 budget is spent (${e.tier1} of ${e.cap}); ${wayOut}`);
     }
     if (tier === 1) e.tier1++;
     else if (tier === 2) e.tier2++;

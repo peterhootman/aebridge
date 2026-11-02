@@ -4,6 +4,7 @@
 // the worst level the doctor emits is warn, so the command exits 0 unless the IR cannot be read.
 import path from 'node:path';
 import type { ReportItem, RunJson } from '../ir/index.ts';
+import { shellArg } from '../shared/shell.ts';
 import { type CommandContext, type CommandResult, readJson, resolvePath, str } from './context.ts';
 import { readIr } from './files.ts';
 import { CLI_CODES, CliError } from './report.ts';
@@ -12,7 +13,7 @@ export async function runFontsDoctor(ctx: CommandContext): Promise<CommandResult
   const fonts = await import('../fonts/index.ts');
   const file = resolvePath(ctx, ctx.positionals[0] as string);
   const doc = readIr(file, ctx.spec.stage);
-  if (!Array.isArray(doc.fonts)) throw new CliError(CLI_CODES.inputUnreadable, `${file} has no fonts list; run aeb validate on it`);
+  if (!Array.isArray(doc.fonts)) throw new CliError(CLI_CODES.inputUnreadable, `${file} has no fonts list; run aeb validate ${shellArg(file)}`);
   let run: RunJson | undefined;
   const runArg = str(ctx, 'run');
   if (runArg !== undefined) {

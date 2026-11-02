@@ -3,7 +3,7 @@
 // the design and names --compare-frame last, through aeb render --compare and through aeb evidence ingest --figma. It says "may" because an
 // exit holds the same keys with frame 0 as its design, and a layer that is switched off and that nothing reads draws nothing (L-60).
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import type { AeirProject, ReportItem, RunJson } from '../ir/index.ts';
@@ -32,6 +32,40 @@ test('aeb render --compare on frame 0 of an entrance says so, in the report and 
   assert.match(failed?.message ?? '', /diff\.png shows where the images differ/);
   assert.match(r.stdout, /compare frame 0: FAIL/);
   assert.match(r.stdout, /^The document holds keys .*--compare-frame last$/m);
+});
+
+test('aeb verify --against figma says it on the terminal too: the diff.png path and the same sentence, under the FAIL line', async () => {
+  const dir = await imported();
+  const r = await run(['verify', 'work/motion.aeir.json', '--against', 'figma', SCREEN, '-o', 'v'], dir, env(dir));
+  assert.equal(r.code, 1, r.stderr);
+  const lines = r.stdout.trim().split('\n');
+  assert.match(lines[0] as string, /^frame 0: FAIL/);
+  assert.equal(lines[1], 'read v/diff.png: it shows where the images differ');
+  assert.match(lines[2] as string, /^The document holds keys .*--compare-frame last$/);
+  assert.ok(existsSync(path.join(dir, 'v', 'diff.png')));
+  const rendered = await run(['render', 'work/motion.aeir.json', '-o', 'p', '--frames', '0', '--compare', SCREEN], dir, env(dir));
+  assert.ok(rendered.stdout.split('\n').includes(lines[2] as string), 'the sentence aeb render prints');
+});
+
+test('aeb verify --candidate says the same under its FAIL line, and a pass prints neither', async () => {
+  const dir = await imported();
+  assert.equal((await run(['render', 'work/motion.aeir.json', '-o', 'p', '--frames', '0'], dir, env(dir))).code, 0);
+  const failing = await run(['verify', 'work/motion.aeir.json', '--against', 'figma', SCREEN, '--candidate', 'p/frames/frame-0000.png', '-o', 'v'], dir, env(dir));
+  assert.equal(failing.code, 1, failing.stderr);
+  assert.match(failing.stdout, /^AE frame 0 against Figma: FAIL.*\nread v\/diff\.png: it shows where the images differ\nThe document holds keys /);
+  const same = await run(['verify', 'work/motion.aeir.json', '--against', 'figma', 'p/frames/frame-0000.png', '-o', 'w'], dir, env(dir));
+  assert.equal(same.code, 0, same.stderr);
+  assert.doesNotMatch(same.stdout, /diff\.png|compare-frame last/, 'control');
+});
+
+test('aeb verify --against ae prints the diff.png path under a FAIL line and no such sentence, since that compare is not with the design', async () => {
+  const dir = await imported();
+  mkdirSync(path.join(dir, 'ev'));
+  copyFileSync(SCREEN, path.join(dir, 'ev', 'frame-0.png'));
+  const r = await run(['verify', 'work/motion.aeir.json', '--against', 'ae', 'ev', '-o', 'v'], dir, env(dir));
+  assert.equal(r.code, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /^frame 0: FAIL.*\nread v\/diff\.png: it shows where the images differ$/m);
+  assert.doesNotMatch(r.stdout, /--compare-frame last/);
 });
 
 test('control: on the last frame there is no hint, whatever the compare says', async () => {

@@ -355,6 +355,46 @@ test('an expression on Source Text is dropped whatever the flags, since the runt
   assert.equal((snap.doc.comps[0]?.layers[li] as Layer & { doc: { expression?: string } }).doc.expression, 'text.sourceText + "!"', 'the snapshot (merge base) keeps it');
 });
 
+const staticPosition = (l: Layer): boolean => 'k' in l.transform.position;
+
+test('a static Position flagged separated says it lost its expression, with the flag or without, and the axes do not take the text', () => {
+  for (const allowExpressions of [false, true]) {
+    const doc = phase0();
+    doc.meta.source = { kind: 'motion', script: 'motion/phase0.ts', base: 'fig' };
+    const li = doc.comps[0]?.layers.findIndex(staticPosition) as number;
+    const card = doc.comps[0]?.layers[li] as ShapeLayer;
+    card.ae.dimensionsSeparated = true;
+    (card.transform.position as { expression?: string }).expression = 'value + [10, 0]';
+    const d = dirs();
+    const r = buildAe(doc, { out: d.out, stateDir: d.state, buildId: BUILD_ID, runtimeDir: fakeRuntime(), allowExpressions });
+    const dropped = r.report.filter((i) => i.code === 'EXPRESSION_DROPPED');
+    assert.deepEqual(dropped.map((i) => i.at), [`/comps/0/layers/${li}/transform/position/expression`]);
+    assert.equal(dropped[0]?.level, 'warn');
+    assert.match(dropped[0]?.message ?? '', /static Position flagged separated.*the IR keeps it, the build snapshot does not/);
+    const data = readdirSync(d.out).filter((f) => /\.data\.\d+\.jsx$/.test(f)).map((f) => readFileSync(path.join(d.out, f), 'latin1')).join('');
+    assert.ok(!data.includes('value + [10, 0]'), 'an array on a 1D axis is an error on After Effects that nothing has read');
+    assert.ok(!readFileSync(r.expected, 'utf8').includes('value + [10, 0]'));
+  }
+});
+
+test('control: a keyed Position flagged separated keeps its expression on both axes, and an empty text on a static one has no row', () => {
+  const doc = phase0();
+  doc.meta.source = { kind: 'motion', script: 'motion/phase0.ts', base: 'fig' };
+  const card = doc.comps[0]?.layers.find(staticPosition) as ShapeLayer;
+  const at = (card.transform.position as { k: [number, number] }).k;
+  card.ae.dimensionsSeparated = true;
+  card.transform.position = { keys: [{ t: 0, v: at }, { t: 10, v: [at[0] + 10, at[1]] }], expression: 'value' } as ShapeLayer['transform']['position'];
+  const d = dirs();
+  const r = buildAe(doc, { out: d.out, stateDir: d.state, buildId: BUILD_ID, runtimeDir: fakeRuntime(), allowExpressions: true });
+  assert.ok(!r.report.some((i) => i.code === 'EXPRESSION_DROPPED'), JSON.stringify(r.report.filter((i) => i.code === 'EXPRESSION_DROPPED')));
+  const empty = phase0();
+  const plain = empty.comps[0]?.layers.find(staticPosition) as ShapeLayer;
+  plain.ae.dimensionsSeparated = true;
+  (plain.transform.position as { expression?: string }).expression = '';
+  const e = dirs();
+  assert.ok(!buildAe(empty, { out: e.out, stateDir: e.state, buildId: BUILD_ID, runtimeDir: fakeRuntime() }).report.some((i) => i.code === 'EXPRESSION_DROPPED'));
+});
+
 test('an empty expression is no expression: nothing to report and nothing built, on a typed track and an extra tree, and a marker param named expression stays', () => {
   const doc = phase0();
   doc.meta.source = { kind: 'motion', script: 'motion/phase0.ts', base: 'fig' };

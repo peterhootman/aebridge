@@ -135,6 +135,8 @@ function orbit(keys: string, turning = false): AeirProject {
     const dot = scene.comps.flatMap((c) => c.layers).find((l) => l.name === 'Spinner dot') as Layer;
     dot.transform.rotation = { k: 0 };
     dot.transform.anchor = { k: [4, 4] };
+    // a scene that fails its own box check refuses before the script runs (L-89), and this dot is no longer the one Figma boxed
+    delete dot.origin?.figma?.absoluteBoundingBox;
   }
   const doc = script(`  sel('Spinner/Spinner dot').position.keys(${keys});`, scene);
   for (const l of doc.comps[0]?.layers ?? []) if (l.kind === 'precomp' && l.name === 'Spinner') delete (l.ae as { collapse?: boolean }).collapse;

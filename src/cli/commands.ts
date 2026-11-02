@@ -54,6 +54,7 @@ export interface CommandSpec {
 /** The note and the writes cell of what this build registers and cannot do yet: the table is where CLAUDE.md sends a person. */
 const NOT_BUILT = '(not built)';
 const notBuiltCommand = (answer: string): string => `not built: exit 2 with \`${answer}\`, nothing written`;
+const notBuiltJson = (answer: string): string => `the error envelope of \`${answer}\``;
 
 /** Flags every command accepts; not repeated in the table rows (the docs preamble names them). */
 export const GLOBAL_FLAGS: readonly FlagSpec[] = [
@@ -92,8 +93,8 @@ export const COMMANDS: readonly CommandSpec[] = [
       str('seat', '', 'seat type when no whoami.json is at hand'),
       str('plan', '', 'plan tier when no whoami.json is at hand'),
       str('ids-per-request', 'n', 'node ids per nodes request'),
-      bool('dry-run', 'print the requests and the budget they would spend, send nothing'),
-      bool('rasters', 'also call GET /v1/images for nodes that need rasters (opt-in, spends budget)'),
+      bool('dry-run', 'print the requests and the budget they would spend; it sends the Tier 3 /meta version check when a token is present and no --version pins it, and nothing else'),
+      bool('rasters', 'would also call GET /v1/images for nodes that need rasters; for now it reports FIGMA_RASTERS_DEFERRED and changes nothing', NOT_BUILT),
       str('ca-file', '', 'PEM file with the inspecting proxy CA'),
     ],
     writes: '`.aeb/cache/figma/<key>/<version>/...`',
@@ -137,7 +138,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       str('plan-info', 'whoami.json', 'saved whoami reply: --next refuses with MCP_CALL_BUDGET when the remaining calls exceed the seat\'s budget'),
       str('fallback', 'svg', 'with --next: after the nodes and images, one svg op (SVG_STRING export) per node of a type the importer cannot build (9.2)'),
     ],
-    writes: 'nothing (prints the paste text to stdout; `--next` reads the directory)',
+    writes: '`--record`: the reply under its protocol name; `--next` and `--record`: `report.*`; otherwise nothing (prints the paste text to stdout; `--next` reads the directory)',
     json: "`{ op, ids?, hash?, save, text, chars, remaining: { nodes: string[], images: string[] }, recorded? }` or `{ op: 'complete', lost, remaining }`",
   },
   {
@@ -159,11 +160,11 @@ export const COMMANDS: readonly CommandSpec[] = [
       bool('hard-wrap', 'hard-wrap box text at Figma line breaks', NOT_BUILT),
       bool('strict', 'abort on AABB_MISMATCH'),
       bool('no-reference', 'skip the reference plate'),
-      bool('fetch', 'allow a REST fetch when the cache misses'),
+      bool('fetch', 'allow a REST fetch when the cache misses', '(under `--dry-run` too: the fetch runs, spends its budget and writes the cache)'),
       bool('force', 'import past the layer budget refusal'),
       bool('dry-run', 'print the payload banner of scene counts and stop', '(the payload banner of 3.4, no IR written)'),
       bool('keep-empty', 'keep nodes without paint', '(disables the no-paint skip of 10.21)'),
-      str('keep', '<selectors>', 'selectors exempt from the no-paint skip', '(comma-separated selectors of 7.2 whose matches are exempt from the 10.21 skip)'),
+      str('keep', '<names>', 'layer names or ids exempt from the no-paint skip', '(comma-separated layer names, `#<nodeId>` or `fig:<nodeId>` ids exempt from the 10.21 skip; no globs or role filters)'),
       bool('no-box-safety', 'keep Figma text boxes unextended', "(disables the fixed-box extension of 10.13 so pixel comparisons see Figma's box)"),
       str('fallback', 'svg', 'fallback path for nodes the extractor cannot handle', '(sends a node the extractor cannot handle through the `aeb import svg` fallback path of 9.2 instead of failing)'),
     ],
@@ -177,7 +178,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     positional: one('<motion.json>'),
     flags: [str('scene', '<ir>', 'IR document the motion applies to'), out('<ir>', 'IR document to write')],
     writes: notBuiltCommand('NOT_IMPLEMENTED'),
-    json: '`AeirProject`',
+    json: notBuiltJson('NOT_IMPLEMENTED'),
   },
   {
     words: ['import', 'svg'],
@@ -433,7 +434,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       str('keyed', 'add', 'keyed merge policy'),
     ],
     writes: notBuiltCommand('NOT_IMPLEMENTED'),
-    json: '`AeirProject`',
+    json: notBuiltJson('NOT_IMPLEMENTED'),
   },
   {
     words: ['diff'],
@@ -470,7 +471,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: 'Check Node, packages, the vendored renderer and the After Effects install',
     positional: none,
     flags: [bool('figma', 'also check the Figma proxy and certificate setup'), str('file', 'key', 'with --figma: run the Tier 3 /meta probe on this file (needs a token)'), bool('ae', 'also check the AE launcher prerequisites')],
-    writes: 'nothing',
+    writes: '`.aeb/doctor/report.*`',
     json: '`ReportItem[]`',
   },
 ];

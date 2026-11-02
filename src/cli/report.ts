@@ -6,10 +6,15 @@
 // section 5.1 step 4, "each under its own stage"), so the writer merges: it keeps the items of other stages
 // already in report.json and replaces those of the stages this run owns (the command's stage, the library
 // stages it calls, and every stage among the new items). Every document lands in work/, so a command on a document says
-// which one, report.md carries it, and a report on another document starts fresh instead of keeping that one's rows.
+// which one, report.md carries it, and a report on another document starts fresh: what an import or aeb motion run wrote to that IR stays in
+// that IR's own report, and every other row leaves with the document and comes back by running that command again. A finished import starts
+// its own document's report fresh too, since it rewrites the whole document, and a finished motion command writes the rows its output holds,
+// with the other stages of a report that still names the scene on top. A command with no document of its own (a bundle's, a dump's, the
+// .aeb folders') leaves the line where it stands.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ReportItem } from '../ir/index.ts';
+import { realOr } from './paths.ts';
 
 export type Level = ReportItem['level'];
 
@@ -33,7 +38,7 @@ export const OWNED_STAGES: Readonly<Record<string, readonly string[]>> = {
   ae: ['launch', 'export'],
   evidence: ['launch'],
   merge: ['export'],
-  motion: ['plan', 'validate'],
+  motion: ['validate'],
 };
 
 /** A failure the CLI reports without a payload: exit status 2 and the --json error envelope. */
@@ -63,20 +68,36 @@ export function countLevels(items: readonly ReportItem[]): Record<Level, number>
 function isReportItem(v: unknown): v is ReportItem {
   if (!v || typeof v !== 'object') return false;
   const o = v as Record<string, unknown>;
-  return typeof o.level === 'string' && typeof o.code === 'string' && typeof o.stage === 'string' && typeof o.message === 'string';
+  return typeof o.level === 'string' && typeof o.code === 'string' && typeof o.stage === 'string' && typeof o.message === 'string' && (o.at === undefined || typeof o.at === 'string');
+}
+
+/** One finding: rows of one key say the same thing, whichever run or stage filed them. */
+const rowKey = (i: ReportItem): string => JSON.stringify([i.code, i.at, i.message]);
+
+/** The rows a document holds, as a report takes them: what is no row reaches neither file, a check's old rows give way to its own (L-81), and what a chain of runs held twice prints once. */
+export function heldRows(rows: unknown): ReportItem[] {
+  if (!Array.isArray(rows)) return [];
+  const held = rows.filter(isReportItem).filter((r) => r.stage !== 'validate');
+  const last = new Map(held.map((r, i) => [rowKey(r), i]));
+  return held.filter((r, i) => last.get(rowKey(r)) === i);
 }
 
 export const REPORT_MD_HEADER = '# aeb report';
 
-/** What a report is about: `file`, and the document it was made from, whose rows still belong here. */
+/** What a report is about, and what a run on it leaves of the rows already there. */
 export interface ReportDocument {
   file: string;
+  /** What a finished motion command was made from: a report that still names it keeps its other stages, but for an error row, which was about that input. One that names `file` may hold another scene's. */
   from?: string;
+  /** The rows the document holds itself, written ahead of the run's own on every path, and in place of their stages' rows on a report that is kept. */
+  holds?: readonly ReportItem[];
+  /** A finished import: it rewrote the whole document, so no row of an old report is about it. */
+  rewritten?: boolean;
 }
 
 const DOCUMENT_LINE = /^Document: `(.+)`$/;
 
-/** The document a report.md names on its third line, or null: another owner's file, a missing one, or one from before the line. */
+/** The document a report.md names on its third line, or null: a report no document owns, being another owner's file, a missing one, one a command with no document wrote, or one from before the line. */
 function documentOf(md: string): string | null {
   try {
     return DOCUMENT_LINE.exec(readFileSync(md, 'utf8').split('\n')[2] ?? '')?.[1] ?? null;
@@ -126,10 +147,20 @@ export function readReport(file: string): ReportItem[] {
   }
 }
 
-/** The merged list: items of stages this run does not own stay, in their order, then the new items. */
-export function mergeReport(existing: readonly ReportItem[], stage: string, items: readonly ReportItem[]): ReportItem[] {
-  const owned = new Set<string>([stage, ...(OWNED_STAGES[stage] ?? []), ...items.map((i) => i.stage)]);
+/**
+ * The merged list: items of stages this run does not own stay, in their order, then the new items. `reached` stands for the command's
+ * stage and its table on a run that stopped short: those it names lose their rows, and so does the stage of each new item, so a build
+ * that planned nothing leaves the plan rows of its document and an import that failed reading its dump leaves the import rows.
+ */
+export function mergeReport(existing: readonly ReportItem[], stage: string, items: readonly ReportItem[], reached?: readonly string[]): ReportItem[] {
+  const owned = new Set<string>([...(reached ?? [stage, ...(OWNED_STAGES[stage] ?? [])]), ...items.map((i) => i.stage)]);
   return [...existing.filter((i) => !owned.has(i.stage)), ...items];
+}
+
+/** `rows` less what `newer` repeats. */
+function withoutRepeats(rows: readonly ReportItem[], newer: readonly ReportItem[]): ReportItem[] {
+  const repeated = new Set(newer.map(rowKey));
+  return rows.filter((i) => !repeated.has(rowKey(i)));
 }
 
 function mdCell(s: string): string {
@@ -195,18 +226,37 @@ export interface WrittenReport {
  * Writes report.json and report.md in dir (created when missing), merged by stage with what is there. When the
  * folder already holds a file of another owner under one of those names in any letter case (the REPORT.md of a
  * build bundle), the CLI's copy is written as aeb-report.json or aeb-report.md instead of overwriting it. With a
- * `document`, rows the folder holds for another document go: the file name stays the same, and what it reports is this one.
+ * `document`, a report is kept only when it names that document, or the one it was made from, read as the same file whatever spelling or
+ * link reached it: rows for another document or for none go, as do all of them on a run that rewrote the document. The rows the document
+ * holds go first on either path. The file name stays the same, and what it reports is this one.
  */
-export function writeReport(dir: string, stage: string, items: readonly ReportItem[], document?: ReportDocument): WrittenReport {
+export function writeReport(dir: string, stage: string, items: readonly ReportItem[], document?: ReportDocument, reached?: readonly string[]): WrittenReport {
   mkdirSync(dir, { recursive: true });
   const { json, md } = reportPaths(dir);
   const relative = (file: string): string => path.relative(dir, file).split(path.sep).join('/');
   const held = documentOf(md);
-  const ours = document === undefined || held === null || [document.file, document.from].some((f) => f !== undefined && relative(f) === held);
-  const merged = mergeReport(ours ? readReport(json) : [], stage, items);
+  const ours = document === undefined || (held !== null && document.rewritten !== true && realOr(path.resolve(dir, held)) === realOr(document.from ?? document.file));
+  const kept = ours ? readReport(json).filter((i) => document?.from === undefined || i.level !== 'error') : [];
+  const added = [...withoutRepeats(document?.holds ?? [], items), ...items];
+  const merged = mergeReport(withoutRepeats(kept, added), stage, added, reached);
   writeFileSync(json, JSON.stringify(merged, null, 2) + '\n');
   writeFileSync(md, renderReportMd(merged, document === undefined ? held : relative(document.file)));
   return { json, md, items: merged };
+}
+
+/** Takes one stage's rows out of the report in dir when it names `file`: a finished run reports in its own folder, and its refusal reported here. */
+export function dropStage(dir: string, stage: string, file: string): void {
+  const { json, md } = reportPaths(dir);
+  const held = documentOf(md);
+  if (held === null || realOr(path.resolve(dir, held)) !== realOr(file)) return;
+  const kept = readReport(json).filter((i) => i.stage !== stage);
+  writeFileSync(json, JSON.stringify(kept, null, 2) + '\n');
+  writeFileSync(md, renderReportMd(kept, held));
+}
+
+/** A row's `<ir>` is the document the CLI holds and the library does not. Only the first: `aeb motion bake <ir> -o <ir>` with one path twice is what -o refuses. */
+export function namingIr(items: readonly ReportItem[], shown: string): ReportItem[] {
+  return items.map((i) => (i.message.includes('<ir>') ? { ...i, message: i.message.replace('<ir>', () => shown) } : i));
 }
 
 export interface BannerInput {

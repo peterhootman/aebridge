@@ -2,7 +2,7 @@
 // dist/aeb.cjs after esbuild, so every repository-relative file (package.json, dist/vendor,
 // src/figma/extract.plugin.js, probes/) is found by walking up from the module directory to the folder whose
 // package.json names this package.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -62,13 +62,24 @@ export function packageVersion(): string {
   return 'dev';
 }
 
+/** A path as the disk has it, symlinks followed and in the letter case it was made in, or as it stands when it does not exist yet. */
+export function realOr(p: string): string {
+  try {
+    return realpathSync.native(p);
+  } catch {
+    return p;
+  }
+}
+
 /**
  * Path relative to the working directory for messages, with forward slashes on every platform (Windows accepts them,
- * and the banners, docs and tests read the same everywhere); absolute, as the OS writes it, when it lies outside it.
+ * and the banners, docs and tests read the same everywhere); absolute, as the OS writes it, when it lies outside it. One that starts
+ * with a dash keeps ./, so a command that prints it pastes as a path and not as a flag.
  */
 export function display(p: string, cwd: string): string {
   const rel = path.relative(cwd, p);
   if (rel === '') return '.';
   if (rel.startsWith('..') || path.isAbsolute(rel)) return p;
-  return rel.split(path.sep).join('/');
+  const shown = rel.split(path.sep).join('/');
+  return shown.startsWith('-') ? `./${shown}` : shown;
 }

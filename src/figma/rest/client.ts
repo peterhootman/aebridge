@@ -14,6 +14,7 @@ import { FigmaError, item } from '../errors.ts';
 import { normalizeNodeIds, parseFigmaRef } from '../ids.ts';
 import { extFor, sniffMime } from '../image-info.ts';
 import { aebHome } from '../../shared/home.ts';
+import { fetchCommand, planCommand } from '../../shared/shell.ts';
 import { isSafeName, safeChild } from '../safe-path.ts';
 import { defaultFetch, effectiveProxy, get, makeDispatcher, proxyValuesOf, redact, type FetchLike, type HttpContext } from './http.ts';
 import { adoptLedger, loadLedger, month, parsePlanInfo, remainingTier1, restCap, restEntry, restKey, spend, updateLedger, type PlanInfo } from './ledger.ts';
@@ -138,7 +139,7 @@ export async function figmaFetch(optsIn: FetchOptions, deps: RestDeps = {}): Pro
   if (ids.length === 0) throw new FigmaError('FIGMA_NODE_ID_INVALID', 'no node ids: pass --nodes 12:34,56:78 (or a URL with node-id)');
   const token = readToken(env, home, report);
   if (!token && !optsIn.dryRun) {
-    throw new FigmaError('FIGMA_TOKEN', 'no Figma token: set FIGMA_TOKEN or write it to ~/.aeb/token (mode 600); scopes file_content:read, file_metadata:read, current_user:read. Without a token use the MCP dump (aeb figma mcp).');
+    throw new FigmaError('FIGMA_TOKEN', `no Figma token: set FIGMA_TOKEN or write it to ~/.aeb/token (mode 600); scopes file_content:read, file_metadata:read, current_user:read. Without a token use the MCP dump (${planCommand(fileKey, ids)}).`);
   }
   const http: HttpContext = {
     fetchImpl: deps.fetchImpl ?? (await defaultFetch()),
@@ -211,14 +212,18 @@ export async function figmaFetch(optsIn: FetchOptions, deps: RestDeps = {}): Pro
   const missing = batches.filter((b) => !existsSync(path.join(dir, nodesCacheName(b))));
   const remaining = remainingTier1(entry);
   if (optsIn.dryRun) {
-    report.push(item('info', 'FIGMA_DRY_RUN', `would spend ${missing.length} Tier 1 call(s) (${batches.length - missing.length} batch(es) cached), 1 Tier 3 /meta${optsIn.version ? ' (skipped: version pinned)' : ''}, and 1 Tier 2 images call when IMAGE paints exist; ${remaining === 'unknown' ? 'no monthly cap known' : `${remaining} Tier 1 call(s) left this month`}`, undefined, { batches: batches.map((b) => b.length), missing: missing.length }, 'fetch'));
+    const meta = optsIn.version ? '1 Tier 3 /meta (skipped: version pinned)' : token ? '1 Tier 3 /meta, already sent to read the version' : '1 Tier 3 /meta';
+    report.push(item('info', 'FIGMA_DRY_RUN', `would spend ${missing.length} Tier 1 call(s) (${batches.length - missing.length} batch(es) cached), ${meta}, and 1 Tier 2 images call when IMAGE paints exist; ${remaining === 'unknown' ? 'no monthly cap known' : `${remaining} Tier 1 call(s) left this month`}`, undefined, { batches: batches.map((b) => b.length), missing: missing.length }, 'fetch'));
+    if (optsIn.rasters) report.push(rastersDeferred(fileKey, ids));
     return { nodesPath: path.join(dir, nodesCacheName(ids)), version, spent, remaining };
   }
   if (missing.length > 0 && !optsIn.fetch) {
-    throw new FigmaError('BUDGET_BLOCKED', `${missing.length} nodes request(s) are not cached for version ${version}; fetching spends Tier 1 budget, so pass --fetch (or run aeb figma fetch)`);
+    throw new FigmaError('BUDGET_BLOCKED', `${missing.length} nodes request(s) are not cached for version ${version}; fetching spends Tier 1 budget, so pass --fetch (or run ${fetchCommand(fileKey, ids)})`);
   }
+  // aeb import figma takes neither --plan-info nor --seat, so the way out is the fetch by name, which is one command from either caller
+  const wayOut = `use the MCP dump (${planCommand(fileKey, ids)}), or if your seat allows more run ${fetchCommand(fileKey, ids)} --plan-info whoami.json`;
   if (remaining !== 'unknown' && missing.length > remaining) {
-    throw new FigmaError('BUDGET_BLOCKED', `this fetch needs ${missing.length} Tier 1 call(s) and ${remaining} remain this month (cap ${entry.cap}); use the MCP dump (aeb figma mcp) or pass --plan-info whoami.json`);
+    throw new FigmaError('BUDGET_BLOCKED', `this fetch needs ${missing.length} Tier 1 call(s) and ${remaining} remain this month (cap ${entry.cap}); ${wayOut}`);
   }
   mkdirSync(dir, { recursive: true });
   const responses: Record<string, unknown>[] = [];
@@ -233,7 +238,7 @@ export async function figmaFetch(optsIn: FetchOptions, deps: RestDeps = {}): Pro
     const res = await get(http, `${API}/v1/files/${encodeURIComponent(fileKey)}/nodes?${q.toString()}`, {
       tier: 1,
       beforeSend: () => {
-        spend(home, ledger, key, 1);
+        spend(home, ledger, key, 1, wayOut);
         spent.tier1++;
       },
       onRateLimit,
@@ -305,16 +310,17 @@ export async function figmaFetch(optsIn: FetchOptions, deps: RestDeps = {}): Pro
     result.imagesPath = imagesPath;
     result.imgDir = imgDir;
   }
-  if (optsIn.rasters) {
-    report.push(item('info', 'FIGMA_RASTERS_DEFERRED', '--rasters spends one GET /v1/images for the nodes an import flagged; run aeb import figma first, then fetch again with the ids it lists', undefined, undefined, 'fetch'));
-  }
+  if (optsIn.rasters) report.push(rastersDeferred(fileKey, ids));
   result.remaining = remainingTier1(ledger.rest[key] ?? entry);
   return result;
 }
 
+function rastersDeferred(fileKey: string, ids: readonly string[]): ReportItem {
+  return item('warn', 'FIGMA_RASTERS_DEFERRED', `--rasters is not built: nothing calls GET /v1/images, so this fetch changed nothing for it. A reference raster comes from an MCP dump planned with its ids: ${planCommand(fileKey, ids)} --raster-ids <ids>`, undefined, undefined, 'fetch');
+}
+
 function splitRequired(batch: string[], why: string): never {
   const plan = batch.map((id) => [id]);
-  throw new FigmaError('BUDGET_SPLIT_REQUIRED', `${why} for ${batch.length} id(s); not retried. Split into ${plan.length} request(s), each one Tier 1 call (ids from the MCP get_metadata outline or the cached response): ${plan.map((p) => p.join(',')).join(' | ')}`, [
-    item('error', 'BUDGET_SPLIT_REQUIRED', why, undefined, { split: plan }, 'fetch'),
-  ]);
+  const message = `${why} for ${batch.length} id(s); not retried. Split into ${plan.length} request(s), each one Tier 1 call (ids from the MCP get_metadata outline or the cached response): ${plan.map((p) => p.join(',')).join(' | ')}`;
+  throw new FigmaError('BUDGET_SPLIT_REQUIRED', message, [item('error', 'BUDGET_SPLIT_REQUIRED', message, undefined, { split: plan }, 'fetch')]);
 }

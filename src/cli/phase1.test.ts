@@ -257,7 +257,7 @@ test('aeb import figma: a REST nodes file, --dry-run, a missing cache and an MCP
   assert.ok(banner.counts.layers > 0 && banner.counts.texts > 0 && banner.counts.bytes > 0);
   assert.equal(banner.thresholds.layers, 500);
   assert.deepEqual(banner.over, []);
-  assert.ok(readItems(path.join(dir, 'report.json')).some((i) => i.code === 'IMPORT_DRY_RUN'));
+  assert.ok(readItems(path.join(dir, 'work', 'report.json')).some((i) => i.code === 'IMPORT_DRY_RUN'));
 
   const url = await run(['import', 'figma', 'https://www.figma.com/design/AbCdEfGhIjKlMnOp/x?node-id=1-2', '--json'], dir, env(dir));
   assert.equal(url.code, 1);
@@ -419,6 +419,8 @@ test('aeb evidence ingest compares AE frames with the preview frames of the same
   // a preview without that frame is reported, not failed
   const r2 = await run(['evidence', 'ingest', 'handoff/min-01', '--timeout', '0', '--preview', 'nowhere', '--json'], dir, env(dir));
   assert.ok(json<ReportItem[]>(r2.stdout).some((i) => i.code === 'EVIDENCE_PREVIEW_MISSING'));
+  const spaced = await run(['evidence', 'ingest', 'handoff/min-01', '--timeout', '0', '--preview', 'no where', '--json'], dir, env(dir));
+  assert.match(json<ReportItem[]>(spaced.stdout).find((i) => i.code === 'EVIDENCE_PREVIEW_MISSING')?.message ?? '', /render it with aeb render <ir> -o ".*no where" --frames 0$/);
   assert.ok(readdirSync(ev).includes('summary.md'));
 });
 

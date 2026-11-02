@@ -20,6 +20,7 @@ import { type CommandContext, type CommandResult, flag, readJson, resolvePath, s
 import { CLI_CODES, CliError, item } from './report.ts';
 import { display, repoRoot } from './paths.ts';
 import { aebHome } from '../shared/home.ts';
+import { flagArg, shellArg } from '../shared/shell.ts';
 
 type McpModule = typeof import('../figma/mcp.ts');
 type FigmaModule = typeof import('../figma/index.ts');
@@ -73,6 +74,9 @@ function failed(items: ReportItem[], reportDir: string | null, extra: Partial<Co
   return { items, payload: null, text: first ? `${first.code}: ${first.message}` : '', reportDir, exitCode: 1, ...extra };
 }
 
+/** Where a fetch that wrote no cache file reports. It has no document, and a working folder can be one's: its row is not about that (L-69). */
+const fetchReportDir = (ctx: CommandContext): string => path.join(ctx.io.cwd, '.aeb', 'fetch');
+
 /** The banner fields shared by the explicit ops and a fresh plan (the flags of section 5.4). */
 function bannerFlags(ctx: CommandContext, mcp: McpModule): Omit<import('../figma/mcp.ts').AebArgs, 'op' | 'fileKey' | 'planHash' | 'ids' | 'hash' | 'roots'> {
   if (flag(ctx, 'include-hidden') && flag(ctx, 'skip-hidden')) throw new CliError(CLI_CODES.usage, '--include-hidden and --skip-hidden contradict each other');
@@ -113,12 +117,16 @@ interface McpPayload {
 
 function stepText(ctx: CommandContext, p: McpPayload, dumpDir: string): { text: string; note: string } {
   const rel = (f: string): string => display(f, ctx.io.cwd);
+  // a walk holds these in its flags and nowhere on disk, so a step printed without them asks for another dump (L-98)
+  const fallback = str(ctx, 'fallback') === 'svg' ? ' --fallback svg' : '';
   if (p.op === 'complete') {
     const lost = p.lost && p.lost.length > 0 ? ` (${p.lost.length} node(s) too large to dump: ${p.lost.join(', ')}; MCP_DUMP_SPLIT in the import report)` : '';
-    return { text: `complete${lost}\nnext: aeb import figma ${rel(dumpDir)} --source mcp -o work/<name>.aeir.json`, note: '' };
+    return { text: `complete${lost}\nnext: aeb import figma ${shellArg(rel(dumpDir))} --source mcp -o work/<name>.aeir.json${fallback}`, note: '' };
   }
+  const planInfo = str(ctx, 'plan-info');
+  const walk = `${fallback}${flag(ctx, 'variables') ? ' --variables' : ''}${planInfo === undefined ? '' : ` ${flagArg('plan-info', planInfo)}`}`;
   const left = `${p.remaining.nodes.length} node request(s) and ${p.remaining.images.length} image(s) still to go, this one included`;
-  const note = `paste the text on stdout into use_figma, save the JSON reply verbatim as ${rel(p.save as string)} (or pass it to aeb figma mcp ${rel(dumpDir)} --record <reply.json>), run aeb figma ledger --mcp +1, then aeb figma mcp ${rel(dumpDir)} --next; ${left}`;
+  const note = `paste the text on stdout into use_figma, save the JSON reply verbatim as ${rel(p.save as string)} (or pass it to aeb figma mcp ${shellArg(rel(dumpDir))} --record <reply.json>${walk}), run aeb figma ledger --mcp +1, then aeb figma mcp ${shellArg(rel(dumpDir))} --next${walk}; ${left}`;
   return { text: p.text as string, note };
 }
 
@@ -196,7 +204,7 @@ export async function runFigmaMcp(ctx: CommandContext): Promise<CommandResult> {
     const errs = moduleErrorItems(err, stage);
     if (!errs) throw err;
     // a dump folder that is not there has no report: the working directory is nobody's dump, and the error prints either way
-    return failed([...items, ...errs], existsSync(dumpDir) ? dumpDir : null);
+    return failed([...items, ...errs], next && existsSync(dumpDir) ? dumpDir : null);
   }
   // section 9.1: the remaining calls of this dump against the seat's MCP budget, before any paste text is printed
   if (next && payload.op !== 'complete') {
@@ -209,7 +217,8 @@ export async function runFigmaMcp(ctx: CommandContext): Promise<CommandResult> {
   }
   const { text, note } = stepText(ctx, payload, dumpDir);
   if (note) ctx.io.stderr(`${note}\n`);
-  return { items, payload, text, reportDir: existsSync(dumpDir) ? dumpDir : null };
+  // only a walk of the folder has anything to report on it: an explicit op prints a paste text and reads nothing there
+  return { items, payload, text, reportDir: next && existsSync(dumpDir) ? dumpDir : null };
 }
 
 // ------------------------------------------------------------------------------------------------ ledger
@@ -347,14 +356,14 @@ export async function runFigmaFetch(ctx: CommandContext): Promise<CommandResult>
   } catch (err) {
     const errs = moduleErrorItems(err, stage);
     if (!errs) throw err;
-    return failed([...items.map((i) => ({ ...i, stage })), ...errs], ctx.io.cwd);
+    return failed([...items.map((i) => ({ ...i, stage })), ...errs], fetchReportDir(ctx));
   }
   const rel = (p: string): string => display(p, ctx.io.cwd);
   const lines = [
     `${opts.dryRun ? 'would write' : 'nodes'} ${rel(result.nodesPath)} (version ${result.version})`,
     `spent: tier 1 ${result.spent.tier1}, tier 2 ${result.spent.tier2}, tier 3 ${result.spent.tier3}; Tier 1 left this month: ${result.remaining}`,
   ];
-  if (!opts.dryRun) lines.push(`next: aeb import figma ${rel(result.nodesPath)} --source rest -o work/<name>.aeir.json`);
-  const reportDir = opts.dryRun ? ctx.io.cwd : path.dirname(result.nodesPath);
+  if (!opts.dryRun) lines.push(`next: aeb import figma ${shellArg(rel(result.nodesPath))} --source rest -o work/<name>.aeir.json`);
+  const reportDir = opts.dryRun ? fetchReportDir(ctx) : path.dirname(result.nodesPath);
   return { items: items.map((i) => ({ ...i, stage })), payload: result, text: lines.join('\n'), reportDir };
 }

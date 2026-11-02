@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { AeirProject, ReportItem } from '../../src/ir/types.ts';
+import type { AeirProject, Layer, ReportItem } from '../../src/ir/types.ts';
 import { ROOT, run, tempDir } from '../../src/cli/test-util.ts';
 import { EXAMPLE_JS, FIXTURE } from './api-util.ts';
 
@@ -87,7 +87,8 @@ test('aeb motion run prints every warn row on stdout, code and message, and --js
   const d = exampleDir();
   const r = await run(['motion', 'run', 'example.js', '--scene', 'scene.aeir.json', '-o', 'home.aeir.json'], d);
   assert.equal(r.code, 0, r.stderr);
-  const warns = readItems(path.join(d, 'report.json')).filter((i) => i.level === 'warn');
+  const held = readDoc(path.join(d, 'scene.aeir.json')).report.length;
+  const warns = readItems(path.join(d, 'report.json')).slice(held).filter((i) => i.level === 'warn');
   assert.ok(warns.length >= 4, JSON.stringify(warns.map((i) => i.code)));
   for (const w of warns) assert.ok(r.stdout.includes(`warn ${w.code}: ${w.message}`), w.message);
   assert.equal(r.stdout.match(/^warn PARENT_REBASE_ANIMATED: .*re-based at frame 18/gm)?.length, 4);
@@ -266,6 +267,57 @@ test('after aeb motion unbake: the build warns of the straight line, aeb motion 
   writeFileSync(path.join(d, 'touch.js'), "import { motion } from 'aeb/motion';\nexport default motion('Home', ({ sel }) => { sel('Hero').rotation.keys([[0, 0], [10, 5]]); });\n");
   assert.equal((await run(['motion', 'run', 'touch.js', '--scene', 'u.aeir.json', '-o', 't.aeir.json'], d)).code, 0);
   assert.equal(fab(readDoc(path.join(d, 't.aeir.json'))).keys.length, was.keys.length, 'the loop of 5.2 step 4: unbake, a script, and the rest bakes itself back');
+});
+
+/** A folder with the section 7 scene, Hero's static Position flagged separated and holding an expression (section 21 item 139). */
+function separatedExpression(): string {
+  const d = scratch();
+  const scene = readDoc(FIXTURE);
+  const hero = scene.comps[0]?.layers.find((l) => (l.figmaName ?? l.name) === 'Hero') as Layer;
+  hero.ae.dimensionsSeparated = true;
+  (hero.transform.position as { expression?: string }).expression = 'value + [10, 0]';
+  writeFileSync(path.join(d, 's.aeir.json'), JSON.stringify(scene));
+  return d;
+}
+
+test('aeb motion bake says a static Position flagged separated lost its expression, in the report and in the document it writes', async () => {
+  const d = separatedExpression();
+  const r = await run(['motion', 'bake', 's.aeir.json', '-o', 'b.aeir.json'], d);
+  assert.equal(r.code, 0, r.stderr);
+  const rows = readItems(path.join(d, 'report.json')).filter((i) => i.code === 'EXPRESSION_DROPPED');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]?.level, 'warn');
+  assert.equal(rows[0]?.stage, 'motion');
+  assert.match(rows[0]?.at ?? '', /^\/comps\/0\/layers\/\d+\/transform\/position\/expression$/);
+  assert.match(rows[0]?.message ?? '', /compiles to two 1D axes.*the document this bake writes does not hold it/);
+  assert.match(r.stderr, /1 warn/);
+  const baked = readFileSync(path.join(d, 'b.aeir.json'), 'utf8');
+  assert.ok(!JSON.stringify(JSON.parse(baked).comps).includes('value + [10, 0]'), 'the loss the row is about');
+  assert.equal(readDoc(path.join(d, 'b.aeir.json')).report.filter((i) => i.code === 'EXPRESSION_DROPPED').length, 1, 'and the document holds the row, as a run\'s does');
+});
+
+test('control: aeb motion unbake compiles nothing, so it keeps the expression and says nothing', async () => {
+  const d = separatedExpression();
+  const r = await run(['motion', 'unbake', 's.aeir.json', '-o', 'u.aeir.json'], d);
+  assert.equal(r.code, 0, r.stderr);
+  assert.ok(!readItems(path.join(d, 'report.json')).some((i) => i.code === 'EXPRESSION_DROPPED'));
+  assert.ok(JSON.stringify(readDoc(path.join(d, 'u.aeir.json')).comps).includes('value + [10, 0]'));
+});
+
+test('control: aeb motion bake on a joint Position with an expression, or a flagged one with none, has no row to write', async () => {
+  const d = separatedExpression();
+  const scene = readDoc(path.join(d, 's.aeir.json'));
+  const hero = scene.comps[0]?.layers.find((l) => (l.figmaName ?? l.name) === 'Hero') as Layer;
+  hero.ae.dimensionsSeparated = false;
+  writeFileSync(path.join(d, 'joint.aeir.json'), JSON.stringify(scene));
+  hero.ae.dimensionsSeparated = true;
+  delete (hero.transform.position as { expression?: string }).expression;
+  writeFileSync(path.join(d, 'none.aeir.json'), JSON.stringify(scene));
+  for (const name of ['joint', 'none']) {
+    assert.equal((await run(['motion', 'bake', `${name}.aeir.json`, '-o', `${name}.b.aeir.json`], d)).code, 0);
+    assert.ok(!readItems(path.join(d, 'report.json')).some((i) => i.code === 'EXPRESSION_DROPPED'), name);
+  }
+  assert.ok(JSON.stringify(readDoc(path.join(d, 'joint.b.aeir.json')).comps).includes('value + [10, 0]'), 'a joint Position takes the text');
 });
 
 test('a build that holds keys names the gate in its next line and in README-RUN; a cue at frame 0 is no warning', async () => {

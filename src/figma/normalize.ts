@@ -19,6 +19,7 @@ import { Ajv2020, type ValidateFunction } from 'ajv/dist/2020.js';
 import dumpSchema from './dump.schema.json' with { type: 'json' };
 import type { AebDump, AebImage, AebMotion, AebNodes, AebPlan, AebSplit, AebSvg, DumpNode, FigmaScene, ReportItem } from '../ir/types.ts';
 import { invert, multiply } from '../shared/matrix.ts';
+import { fetchCommand, shellArg } from '../shared/shell.ts';
 import type { Mat2x3 } from '../shared/types.ts';
 import { FigmaError, item } from './errors.ts';
 import { handlesFromTransform } from './gradient-handles.ts';
@@ -39,6 +40,12 @@ export interface NormalizeOptions {
   imgDir?: string;
   /** already-cached images by hash (default <dump dir>/../../images, section 9.2) */
   imageCacheDir?: string;
+  /** the dump folder as the person named it, for a command printed to paste (default the folder itself, `<dump-dir>` for in-memory replies) */
+  shownDir?: string;
+  /** the flags the printed walk has to keep, as typed: a dump finished without one of them loses what it asked for (L-99) */
+  shownFlags?: string;
+  /** fileKey was read off a folder that is not the fetch cache, so it is a guess and no printed command takes it (L-99) */
+  keyFromFolder?: boolean;
   /** proceed with an incomplete dump (MCP_DUMP_INCOMPLETE reported at level error instead of thrown) */
   allowIncomplete?: boolean;
   /** collects every report line normalize produces */
@@ -114,7 +121,10 @@ function normalizePath(p: string, opts: NormalizeOptions, report: ReportItem[]):
   if (inferred.fileKey === undefined) {
     const parts = path.resolve(dir).split(path.sep);
     const i = parts.lastIndexOf('figma');
-    if (i >= 0 && parts[i + 1] && /^[A-Za-z0-9]{8,128}$/.test(parts[i + 1] as string)) inferred.fileKey = parts[i + 1] as string;
+    if (i >= 0 && parts[i + 1] && /^[A-Za-z0-9]{8,128}$/.test(parts[i + 1] as string)) {
+      inferred.fileKey = parts[i + 1] as string;
+      inferred.keyFromFolder = parts[i - 1] !== 'cache' || parts[i - 2] !== '.aeb';
+    }
   }
   if (Array.isArray(value)) return normalizeDump(value, inferred, report, null);
   if (isRecord(value) && value['aebScene'] === 1) return renormalize(value as unknown as FigmaScene, inferred, report);
@@ -183,12 +193,13 @@ function normalizeRest(payload: Record<string, unknown>, opts: NormalizeOptions,
       computeMaskSets(node);
     });
   }
-  const images = resolveRestImages(imageRefs, opts, report);
+  const fetchIt = opts.fileKey !== undefined && opts.keyFromFolder !== true && nodeIds.length > 0 ? fetchCommand(opts.fileKey, nodeIds) : 'aeb figma fetch <key> --nodes <ids>';
+  const images = resolveRestImages(imageRefs, opts, fetchIt, report);
   const version = typeof payload['version'] === 'string' ? (payload['version'] as string) : typeof payload['lastModified'] === 'string' ? `lm:${payload['lastModified'] as string}` : `sha:${sha256Hex(JSON.stringify(payload)).slice(0, 16)}`;
   let fileKey = opts.fileKey;
   if (fileKey === undefined) {
     fileKey = 'local';
-    report.push(item('info', 'FIGMA_FILE_KEY_ASSUMED', 'the REST response carries no file key and none was given; the scene uses "local" (pass the key to keep identity markers useful)'));
+    report.push(item('info', 'FIGMA_FILE_KEY_ASSUMED', 'the REST response carries no file key and its path under .aeb/cache/figma/<key>/ names none; the scene uses "local", so the identity markers name no file'));
   }
   const scene: FigmaScene = {
     aebScene: 1,
@@ -203,7 +214,7 @@ function normalizeRest(payload: Record<string, unknown>, opts: NormalizeOptions,
   return scene;
 }
 
-function resolveRestImages(refs: Set<string>, opts: NormalizeOptions, report: ReportItem[]): Record<string, string> {
+function resolveRestImages(refs: Set<string>, opts: NormalizeOptions, fetchIt: string, report: ReportItem[]): Record<string, string> {
   const out: Record<string, string> = {};
   const dir = opts.baseDir;
   const imgDir = dir ? path.join(dir, 'img') : null;
@@ -218,7 +229,7 @@ function resolveRestImages(refs: Set<string>, opts: NormalizeOptions, report: Re
       out[ref] = path.join(imgDir, hit);
       continue;
     }
-    report.push(item('warn', 'ASSET_MISSING', `image ${ref} has no local file (fetch it with aeb figma fetch, which writes img/<ref>.<ext> beside the nodes file); a placeholder stands in`, undefined, { imageRef: ref }, 'import'));
+    report.push(item('warn', 'ASSET_MISSING', `image ${ref} has no local file (fetch it with ${fetchIt}, which writes img/<ref>.<ext> beside the nodes file); a placeholder stands in`, undefined, { imageRef: ref }, 'import'));
   }
   if (opts.images) for (const [k, v] of Object.entries(opts.images)) if (!(k in out)) out[k] = v;
   return out;
@@ -400,7 +411,8 @@ function normalizeDump(input: unknown[], opts: NormalizeOptions, report: ReportI
     missingHashes.push(hash);
   }
   if (missingIds.length > 0 || missingHashes.length > 0) {
-    const it = item('error', 'MCP_DUMP_INCOMPLETE', `the dump is incomplete: ${missingIds.length} node id(s) and ${missingHashes.length} image hash(es) have no reply; run aeb figma mcp --next until it prints complete`, undefined, { ids: missingIds, hashes: missingHashes });
+    const shownDump = opts.shownDir ?? dir;
+    const it = item('error', 'MCP_DUMP_INCOMPLETE', `the dump is incomplete: ${missingIds.length} node id(s) and ${missingHashes.length} image hash(es) have no reply; run aeb figma mcp ${shownDump === null ? '<dump-dir>' : shellArg(shownDump)} --next${opts.shownFlags ?? ''} until it prints complete`, undefined, { ids: missingIds, hashes: missingHashes });
     if (!opts.allowIncomplete) throw new FigmaError('MCP_DUMP_INCOMPLETE', it.message, [it]);
     report.push(it);
   }

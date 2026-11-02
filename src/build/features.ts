@@ -179,7 +179,7 @@ export function fontReport(doc: AeirProject): ReportItem[] {
     if (!f) continue;
     const label = `${f.family} ${f.style}${f.postScriptName ? ` (${f.postScriptName})` : ''}`;
     if (!f.resolved) {
-      out.push(item('info', 'FONT_SUBSTITUTED', `font ${label} was never resolved (run aeb fonts doctor); the runtime reports whether After Effects has it`, at, { data: { font: id } }));
+      out.push(item('info', 'FONT_SUBSTITUTED', `font ${label} was never resolved (run aeb fonts doctor <ir>); the runtime reports whether After Effects has it`, at, { data: { font: id } }));
     } else if (f.resolved.stage === 'unresolved') {
       out.push(item('warn', 'FONT_SUBSTITUTED', `font ${label} is not installed on this machine; After Effects substitutes it unless the face is installed there (the runtime keeps the PostScript name and reports the live status)`, at, { data: { font: id, candidates: f.resolved.candidates } }));
     }

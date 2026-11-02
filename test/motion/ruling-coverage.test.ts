@@ -40,6 +40,8 @@ test('L-12: a keyed group inside the source is read at the landing too', () => {
   const group = (d: AeirProject): ShapeGroup => ((d.comps[0] as Comp).layers.find((l) => l.name === 'Menu') as Extract<Layer, { kind: 'shape' }>).contents[0] as ShapeGroup;
   group(keyed).transform.position = { keys: [{ t: 0, v: [0, 0], easeOut: { x: 0, y: 0 } }, { t: 10, v: [50, 0], easeIn: { x: 1, y: 1 } }] };
   group(stat).transform.position = { k: [50, 0] };
+  // a scene that fails its own box check refuses before the script runs (L-89), and this Menu is no longer the one Figma boxed
+  delete (stat.comps[0] as Comp).layers.find((l) => l.name === 'Menu')?.origin?.figma?.absoluteBoundingBox;
   const end = (d: AeirProject): BezierPath => (group(d).items[0] as unknown as { path: { keys: { v: BezierPath }[] } }).path.keys.at(-1)?.v as BezierPath;
   const line = "sel('Menu').path(0).morphTo(sel('Close').path(0), { at: 0, dur: 10 });";
   assert.deepEqual(end(run(line, keyed)).v, end(run(line, stat)).v);

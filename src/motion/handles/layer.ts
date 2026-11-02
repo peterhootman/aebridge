@@ -16,7 +16,7 @@ import { morphPaths } from '../morph.ts';
 import type { MotionState } from '../types.ts';
 import { labelApi } from './boundary.ts';
 import { itemAt, listHandles, type ContentEntry, type ItemFamily } from './contents.ts';
-import { keyContext, noteLine, noteShared, propertyHandle, refusedHandle, reportOnce, settableHandle, type Target } from './property.ts';
+import { brief, holds, keyContext, noteLine, noteShared, propertyHandle, refusedHandle, reportOnce, settableHandle, type Target } from './property.ts';
 import { squircleTarget } from './squircle.ts';
 import { bezier, checkOptions, invalid, notAnimatable, num, show, vec2 } from './values.ts';
 
@@ -745,6 +745,29 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
     return x;
   };
 
+  /**
+   * A relative `from()` on an effect's opacity, judged where it lands (L-56). What the script wrote is a step, so a refusal is about the
+   * step (L-64): `fraction`'s "write 1" keeps its relative and lands past the end again, for ever, and its "write 0" passes as a flat
+   * track. It says the step, where that lands, and the step that lands on the end. A segment that ends on that end, on a target or on the
+   * rest, would have that step write a flat track, so it says so and names the step to the other end (L-67). A printed step has twelve
+   * digits where those still land inside.
+   */
+  const fractionStep = (flabel: string) => (rest: number, by: number, goal: () => number): number => {
+    const lands = rest + by;
+    if (lands >= 0 && lands <= 1) return lands;
+    const stepTo = (end: number): string => {
+      const exact = end - rest;
+      const short = Number(exact.toPrecision(12));
+      return `a step of ${show(rest + short >= 0 && rest + short <= 1 ? short : exact)} lands on ${end}`;
+    };
+    const [end, other] = lands > 1 ? [1, 0] : [0, 1];
+    // rounded onto the end it would read as landing there and past it in one sentence, so that one prints in full, as stepTo does
+    const full = Number(lands.toPrecision(12));
+    const landed = brief(lands) !== show(end) ? brief(lands) : show(full === end ? lands : full);
+    const head = lands > 1 ? `${flabel} runs from 0 to 1, not in percent as a layer's opacity does, so a step of ${show(by)} lands on ${landed}, past full strength` : `${flabel} runs from 0 to 1, so a step of ${show(by)} lands on ${landed}, below none at all`;
+    throw invalid(holds(end, goal()) ? `${head}; the segment ends on ${end}, so a step that lands there writes a flat track; ${stepTo(other)}` : `${head}; ${stepTo(end)}`);
+  };
+
   const effectHandles = (query: string): Record<string, PropertyHandle<unknown>> => {
     // its own name first; the default name then reaches an effect that was renamed, or never named
     let i = layer.effects.findIndex((e) => e.name === query || (e.kind === 'raw' && e.matchName === query));
@@ -773,7 +796,8 @@ export function layerHandle(state: MotionState, bound: Bound): LayerHandle {
       out[field] = propertyHandle<unknown>(state, () => {
         const flabel = `${label} ${field}`;
         const coerce = family === 'color' ? parseColor : family === 'vector' ? (v: unknown): Vec2 => vec2(v, flabel) : field === 'opacity' ? fraction(flabel) : (v: unknown): number => num(v, flabel);
-        return fieldTarget<unknown>(layer, effect, `/effects/${i}`, field, flabel, family, coerce);
+        const target = fieldTarget<unknown>(layer, effect, `/effects/${i}`, field, flabel, family, coerce);
+        return field === 'opacity' ? { ...target, step: fractionStep(flabel) } : target;
       });
     }
     return out;

@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { COMMANDS, GLOBAL_FLAGS, commandName, findCommand, groups, type CommandSpec, type FlagSpec } from './commands.ts';
 import type { CommandContext, CommandResult, FlagValues, Io } from './context.ts';
 import { REGISTRY } from './handlers.ts';
-import { CLI_CODES, CliError, banner, exitCodeFor, writeReport } from './report.ts';
+import { CLI_CODES, CliError, banner, dropStage, exitCodeFor, writeReport } from './report.ts';
 import { display, packageVersion } from './paths.ts';
 import type { ReportItem } from '../ir/index.ts';
 
@@ -91,7 +91,7 @@ export function globalHelp(): string {
   });
   lines.push(
     '',
-    'every command accepts --json and -h/--help, writes report.json and report.md beside its output (aeb ls, aeb validate, aeb diff and aeb ae clear-lock have none, so they write no report), and prints one banner line on stderr.',
+    'every command accepts --json and -h/--help, writes report.json and report.md beside its output (aeb ls, aeb validate, aeb diff, aeb ae clear-lock, aeb figma mcp without --next or --record or with --next on a folder that does not exist yet, and the not built aeb merge and aeb import figma-motion have none, so they write no report), and prints one banner line on stderr.',
     'docs/commands.md lists every flag; docs/report-codes.md explains every report code.',
   );
   return lines.join('\n') + '\n';
@@ -200,8 +200,9 @@ export async function main(argv: readonly string[], ioIn?: Io): Promise<number> 
   let reportShown: string | null = null;
   if (result.reportDir !== null) {
     try {
-      const written = writeReport(result.reportDir, spec.stage, result.items, result.document);
+      const written = writeReport(result.reportDir, spec.stage, result.items, result.document, result.reached);
       reportShown = display(written.md, io.cwd);
+      if (result.settles !== undefined && result.document !== undefined) dropStage(result.settles, spec.stage, result.document.file);
     } catch (err) {
       io.stderr(`aeb ${name}: could not write report.json beside the output: ${(err as Error).message}\n`);
     }

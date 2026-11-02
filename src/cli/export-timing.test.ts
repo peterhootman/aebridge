@@ -89,7 +89,11 @@ test('a launcher that failed says why in the message, which is what report.md an
 });
 
 test('the step after a launch: an exporter goes to the gate, a build to its evidence', () => {
-  assert.equal(nextStep('/h/x-01/aeb-export.jsx', '/h/x-01', '/h'), 'next: aeb motion verify x-01');
-  assert.equal(nextStep('/h/x-01/x.jsx', '/h/x-01', '/h'), 'next: aeb evidence ingest x-01');
-  assert.equal(nextStep('/h/state.jsx', '/h', '/h', false), null, 'a loose script has no evidence to ingest');
+  const home = tempDir('aeb-next-');
+  const bundle = path.join(home, 'x-01');
+  mkdirSync(bundle);
+  writeFileSync(path.join(bundle, 'manifest.json'), JSON.stringify({ name: 'x', entry: 'x.jsx' }));
+  assert.equal(nextStep(path.join(bundle, 'aeb-export.jsx'), bundle, home), 'next: aeb motion verify x-01');
+  assert.equal(nextStep(path.join(bundle, 'x.jsx'), bundle, home), 'next: aeb evidence ingest x-01');
+  assert.equal(nextStep(path.join(home, 'state.jsx'), home, home), null, 'a loose script has no evidence to ingest');
 });

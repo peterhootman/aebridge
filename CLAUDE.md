@@ -23,9 +23,14 @@ every warning the tools emit.
   The build scripts the spec names as `scripts/build-dist.ts`, `scripts/build-runtime.ts` and
   `scripts/build-extract.ts` are implemented as `scripts/*.mjs` (plain ESM, so they run on Node 22 without
   flags); `npm run build` runs all three.
-- Every CLI command writes `report.json` and `report.md` beside its output (`aeb ls`, `aeb validate`, `aeb diff` and
-  `aeb ae clear-lock` have no output folder and write none) and accepts `--json`; a new report code goes into `docs/report-codes.md` in the same change.
-  `report.md` names its document on its third line, and a command on another document starts both files fresh.
+- Every CLI command writes `report.json` and `report.md` beside its output (`aeb ls`, `aeb validate`, `aeb diff`,
+  `aeb ae clear-lock`, `aeb figma mcp` without `--next` or `--record` or with `--next` on a folder that does not exist yet, and the not built commands `aeb merge` and `aeb import figma-motion` write none) and accepts `--json`; a new report code goes into `docs/report-codes.md` in the same change.
+  A command with a document of its own names it on the third line of `report.md`: import, `fonts doctor`, `motion run`, `bake` and `unbake`, `render`,
+  `preview`, `verify` and `build ae` (the bundle's `aeb-report.md` and a refusal beside the IR), `aeb ae ingest -o` the IR it would write and
+  `aeb motion verify -o` to a folder outside its bundle that bundle. An import reports beside the IR it would have written on every path, with or without `-o`, failed, dry-run or finished, and one whose input is missing or, for `aeb import png`, is not a PNG exits 2 with no report. A failed or dry-run `aeb figma fetch` reports in `.aeb/fetch/`, which holds the last fetch that stopped short. A refused `aeb motion run`, `bake` or `unbake` names the document it read, so its rows survive the next command and a second attempt, and a report it leaves beside a `-o` that was never written stays until a run lands there.
+  A command on another document starts both files fresh: what an import or `aeb motion run` wrote to the IR stays in that IR's own `report`, and every other row of the report files leaves with the document and comes back by running that command again. A report with no document line is no document's, so the first command with a document starts it fresh. A finished import starts its own report fresh, a finished `aeb motion run`, `bake` or `unbake` writes the rows the output holds and this run's on every path, so the same command run twice gives one report, with the other stages of a report that still names the document it was made from on top, but for an error row, and a finished `aeb build ae` drops the build rows of the report beside its IR when that report names that IR. A row a new row repeats by code, at and message goes. A refusal from a command with a document keeps the rows of the
+  stages it did not reach (only the stages it got to and the stage of each new row lose theirs), and a command with no document of its own leaves the line where it stands.
+- A printed `aeb ...` command passes its paths and ids through `shellArg` (`src/shared/shell.ts`), so one holding a space or a shell metacharacter prints in double quotes, one holding `!` in single quotes, an empty one as `""` and a plain one as it stands, and `display` keeps `./` on a relative path that starts with a dash. A placeholder such as `<dump-dir>` stays outside it.
 - Never launch two After Effects scripts at once, never kill `osascript` to bound a run, never use
   `with override`, always parse a `.jsx` with the ES3 gate before launching it (a parse error pops a modal in
   AE that no script can suppress). `aeb ae run` does all of this; do not bypass it. When AE does not answer, the script may be
@@ -47,9 +52,10 @@ every warning the tools emit.
    `handoff/<name>-01/<name>.jsx` (or `aeb ae run` on a Mac with AE) and `aeb evidence ingest handoff/<name>-01
    --preview none --figma <png>`, whose exit status is the Phase 1 gate (without `--figma` the AE frame is not judged against Figma).
    A Figma frame with an entrance shows the design at its end, not at frame 0: add `--compare-frame last` to both of those. A failed
-   compare names that flag when keys have not come to rest on the frame it read.
-   REST (`aeb figma fetch`) needs `FIGMA_TOKEN` and spends a monthly Tier 1 budget that can be as low as
-   6 requests; `aeb figma ledger` shows it. Manual SVG or PNG exports go through `aeb import svg` / `png`.
+   compare names that flag when keys of the main comp have not come to rest on the frame it read.
+   REST (`aeb figma fetch`) needs `FIGMA_TOKEN` and Node 22.19, and spends a monthly Tier 1 budget that can be as low as
+   6 requests; `aeb figma ledger` shows it. `aeb figma fetch --rasters` is not built: a reference raster comes from an MCP dump planned with
+   `--raster-ids`, in a new folder. Manual SVG or PNG exports go through `aeb import svg` / `png`.
 2. **Claude animates in code.** `aeb ls <ir>` to see selectors, write `motion/<name>.ts` against the API in
    `docs/ARCHITECTURE.md` section 7, `aeb motion run`, `aeb render --every 5 --sheet --gif` and read
    `contact.png` together with `fidelity.md` (it lists what the preview cannot show), iterate, `aeb build ae`. A script runs
@@ -60,24 +66,30 @@ every warning the tools emit.
    `aeb ae run <bundle>/aeb-export.jsx` then `aeb motion verify <bundle>`: its exit status is the Phase 2 gate, and it
    fails when nothing was compared.
    `aeb evidence ingest` leaves what the run recorded in `EVIDENCE/run.decoded.json`. `parentTo` rebases where the chains come to
-   rest. A chain that starts on the design and leaves the comp needs no `{ at }`. One that starts on it and stays on the comp reads as a
-   move and lands at its end, so a small exit passes `{ at: 0 }`. One that never holds the design cannot say which you mean, so it refuses
-   and asks: `{ at: 0 }` keeps the design at frame 0 for an exit, the landing frame lands on it for an entrance.
+   rest. A chain that starts on the design and leaves the comp needs no `{ at }`. One that starts on it reads as a
+   move and lands at its end only while the layer is on the comp both ways, rebased at the chain's start and at its end; a move that would put it off the comp at frame 0 under the rebase at the end keeps the design at its start, and the warn says so, and so does a rebase that would carry a scale or a turn. A small exit that stays on the comp passes `{ at: 0 }`. One that never holds the design cannot say which you mean, so it refuses
+   and asks: `{ at: 0 }` for an exit, the landing frame for an entrance. An answer says it keeps or lands on the design only where the layer is on it at that frame, and otherwise how far off it would sit. It offers only a frame that
+   writes: where one cannot, it says why, and where neither can, the answer is `PARENT_REBASE_KEYED`, which names the way out (re-parent above the keys, or a
+   parent that only translates where the old chain does not turn or scale, and otherwise one carrying the same turn or scale). A shear on a named frame names the frames that can be written. A chain at no size on both frames keeps `MOTION_SCRIPT_INVALID`, a new chain names the layer that has none, and it offers a frame with a size where one of the chains' frames writes. A chain with no one landing asks for `{ at }`, names the frames that can be written where some cannot, and where none can the answer is `PARENT_REBASE_KEYED`, or for a chain at no size `MOTION_SCRIPT_INVALID` (L-70, L-92). A new chain that ends at no size names `{ at: 0 }` and says why the landing cannot be written, and one that starts at no size lands with no question where that keeps the layer on the comp. A landing between frames prints the first whole frame past it. After an earlier `parentTo` on the layer or on one above it, a default reads the layer and not the chains, on the chains' frames, its own keys and the frames earlier `parentTo` lines rebased on, against what the design holds on each frame, a layer keyed in the scene included. It lands on the last of those that holds the layer on its design and can be written, the last where the new chain is on its design too, which puts the box check back on. A new chain that stands still lands on the last that holds the layer, and one that moves and is on its design on none of them asks, with that frame as a third answer. On no such frame it asks. Where every frame holds the layer, or the old chain stands still with keys of the layer's own, one key counting, the new chain answers as on the ordinary path. On a second run over a first run's output nothing cut the layer loose, so the chains still speak. A default rebase away from the design, or any `{ at }`, carries what hangs from the layer, and those layers go free of
+   their Figma boxes where the box check would refuse them (`AABB_UNCHECKED`), on a chain placed by one key as on an animated one. A chain keyed below a default line, one key counting, gets a row where it moves the layer's anchor, and the row says to write the line below those keys only where that would write another rebase or ask. A scene that fails its own box check refuses before the script runs (`MOTION_LINT_FAILED`), naming the layer and `aeb validate` on the scene. To `parentTo`, a `duplicate` of a layer the script keyed stands on that layer's design place, whether its line
+   comes before those keys or after, though a copy made after them carries the keys.
    A per-character reveal is `text.opacity.set(0)` with `text.range.start` keyed 0 to 100.
    A time remap value stays within 0 and the nested
    comp's length (`IR_VALUE_RANGE`), because After Effects fails the layer on anything else, and the last frame with a picture is the
-   end less one. `aeb ae run` exits 1 with `RUN_NO_EVIDENCE` when a bundle or the exporter left no evidence, and
+   end less one. An ease that overshoots past the end keeps its keys in range and warns `PRECOMP_RUNS_OUT` at the frame it goes blank. `aeb ae run` exits 1 with `RUN_NO_EVIDENCE` when a bundle or the exporter left no evidence, and
    `EVIDENCE/stopped-<ms>-<why>.txt` says why in its name.
    `aeb motion verify` holds what After Effects plays to the curve the script asked for (the tier `played`). An export with no readings
    fails with `EASE_READINGS_MISSING`, and a bundle carries its own exporter, so the answer is `aeb build ae`, run the new bundle, then
    its `aeb-export.jsx`. Another project's comp in the viewer still exports, and `aeb motion verify` then names the two build ids.
    It also holds every expression by its text, keyed or static: a stray, changed, removed or disabled one fails, and what an expression
-   computes is the author's. An expression on Source Text is dropped with `EXPRESSION_DROPPED`, because the runtime writes none there.
-   To re-time an imported entrance use `.keys()`, which replaces the track. `from(v).to({ at, dur })` writes only its own segment, ends
+   computes is the author's. An expression on Source Text is dropped with `EXPRESSION_DROPPED`, because the runtime writes none there, and so is one on a static Position flagged
+   separated, whose two axes take no text.
+   To re-time an imported entrance use `.keys()`, which replaces the track. A `from()` that never reaches `.to()` refuses when the script ends, with its line. `from(v).to({ at, dur })` writes only its own segment, ends
    on what the track holds at its end, and leaves the keys around it, so one that starts after the entrance has landed plays it twice
    (`MOTION_FROM_JUMPS`).
    `font` in `comp.add.text` is a name such as `'Inter Semi Bold'`, and `aeb ls` ends with the ids. An effect's `opacity` runs from 0 to 1,
-   unlike every other opacity, and a value outside that refuses at the verb. A precomp's `duplicate` shares its comp (`PRECOMP_SHARED`), so
+   unlike every other opacity, and a value outside that refuses at the verb. A relative `from()` is a step, so its refusal gives the step that
+   lands on the end, which passes when pasted and animates: a segment that ends on that end, on a target or on the rest, gets the step to the other end. A precomp's `duplicate` shares its comp (`PRECOMP_SHARED`), so
    an edit inside one shows in all of them.
 3. **Round trip (Phase 3, not built yet).** Only the first step exists. The animator runs `aeb-export.jsx` from the
    newest handoff folder, and `aeb ae ingest` decodes the saved `.aep` to JSON beside it, then stops at exit 1 with
@@ -112,7 +124,8 @@ refuses instead.
 
 `npm run check` (typecheck, lint, ES3 gate, tests) then `npm run build` and confirm `git status` is clean
 for `dist/`, `runtime/dist/` and `src/figma/extract.plugin.js` (CI asserts byte-identical rebuilds). `bin/aeb.js` runs the committed
-`dist/aeb.cjs`, so a change under `src/` shows only after `npm run build`, or with `AEB_DEV=1`. For
+`dist/aeb.cjs`, so a change under `src/` shows only after `npm run build`, or with `AEB_DEV=1`. The table in `docs/ARCHITECTURE.md`
+section 5.4 is held to the generated rows by `src/cli/docs.test.ts`, so a changed command row is copied there by hand after `check-docs --write`. For
 AE-side changes, build the Phase 0 fixture (`test/fixtures/ir/phase0.aeir.json`) and run it through
 `test/fake-ae` and, on a Mac with AE, `aeb ae run` followed by `aeb evidence ingest`. For keyframe or exporter changes,
 also `aeb ae run <bundle>/aeb-export.jsx` and `aeb motion verify <bundle>` on the section 7 example and the ease matrix.

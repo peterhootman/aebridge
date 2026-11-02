@@ -129,8 +129,9 @@ class Planner {
     if (this.opts.stage === 'build') {
       // a document that skipped the import plan (or was edited since) is still held to the refuse budget (10.18)
       const refuse = (this.opts.layerBudget ?? { warn: 150, combine: 400, refuse: 1000 }).refuse;
+      const forced = this.opts.force || this.W.meta.layerBudgetForced === true;
       for (const comp of this.comps()) {
-        if (comp.layers.length > refuse && !this.opts.force) throw new PlanError('LAYER_BUDGET_REFUSED', `comp "${comp.name}" holds ${comp.layers.length} layers, above the refuse budget of ${refuse}; re-import with aeb import figma --force, or split the document`);
+        if (comp.layers.length > refuse && !forced) throw new PlanError('LAYER_BUDGET_REFUSED', `comp "${comp.name}" holds ${comp.layers.length} layers, above the refuse budget of ${refuse}; ${this.budgetWayOut()}`);
       }
       this.planCt();
       return;
@@ -359,13 +360,26 @@ class Planner {
     }
   }
 
+  /**
+   * What a build refused past the budget can do: only a Figma or SVG import takes --force, and it records a comp that import put past the
+   * budget and no other, so a script that added the layers has to take them out again (L-99).
+   */
+  budgetWayOut(): string {
+    let source = this.W.meta.source;
+    const scripted = source.kind === 'motion';
+    while (source.kind === 'motion' && source.from !== undefined) source = source.from;
+    const flag = source.kind === 'figma' || source.kind === 'svg';
+    if (scripted) return `split the document, or take layers out of the script${flag ? ' (re-import with --force takes a comp only where the import itself put it past the budget)' : ''}`;
+    return flag ? 'split the document, or re-import with --force' : 'split the document';
+  }
+
   planBudget(): void {
     const budget = this.opts.layerBudget ?? { warn: 150, combine: 400, refuse: 1000 };
     for (const comp of this.comps()) {
       // 10.18: the refusal is judged on what the import would build (after the no-paint skips and the `+` combines the
       // designer asked for), before the combine policy shrinks it, so a pathological file is refused rather than squeezed
       if (comp.layers.length > budget.refuse && !this.opts.force) {
-        throw new PlanError('LAYER_BUDGET_REFUSED', `comp "${comp.name}" would hold ${comp.layers.length} layers, above the refuse budget of ${budget.refuse}; import with aeb import figma --force, or split the import`);
+        throw new PlanError('LAYER_BUDGET_REFUSED', `comp "${comp.name}" would hold ${comp.layers.length} layers, above the refuse budget of ${budget.refuse}; split the import, or import with --force`);
       }
       if (comp.layers.length <= budget.combine) continue;
       for (const id of this.containersDeepestFirst(comp)) {

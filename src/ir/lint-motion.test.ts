@@ -164,6 +164,15 @@ test('a key value outside the AE range is refused at lint, as the build would: a
   assert.deepEqual(items.map((i) => i.at).sort(), [`/comps/0/layers/0/opacity/keys/1`, `/comps/0/layers/1/contents/0/items/${rootGroup(doc).items.length - 1}/width/keys/1`].sort());
 });
 
+test('a comp of no size is out of range, at width and height, 0 and below', () => {
+  for (const [side, value] of [['width', -1], ['height', 0]] as const) {
+    const doc = loadPhase0();
+    (doc.comps[0] as unknown as Record<string, number>)[side] = value;
+    assert.deepEqual(only(errors(doc), 'IR_VALUE_RANGE').map((i) => i.at), [`/comps/0/${side}`]);
+  }
+  assert.deepEqual(only(lint(loadPhase0()), 'IR_VALUE_RANGE'), [], 'control: 1 and up is a size');
+});
+
 test('values in other units than the row\'s range are not judged here: time remap frames, effect opacity, colors', () => {
   const doc = loadPhase0();
   (cardLayer(doc).effects as unknown[]).push({ kind: 'dropShadow', id: 'fx:1', name: 'Drop Shadow', enabled: true, color: { k: [0, 0, 0] }, opacity: keys<number>([0, 0], [10, 1]), direction: { k: 180 }, distance: { k: 4 }, softness: { k: 8 } });

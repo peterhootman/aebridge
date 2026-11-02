@@ -1,10 +1,11 @@
 // The lint AABB cross-check cases the Phase 1 preview integration found on correct Figma imports: Merge Paths (a SUBTRACT
 // cutter that reaches outside the base), a fixed text box carrying the 10.13 safety extension, baked geometry whose node
-// box is right (AABB_NODE_BOX), and a curved outline drawn inside a skewed node's box.
+// box is right (AABB_NODE_BOX), and a curved outline drawn inside the box Figma reports, turned or not (L-91, withdrawn).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { lint } from './lint.ts';
-import type { BezierPath, ReportItem, ShapeGroup, TextDocument, Vec2 } from './types.ts';
+import type { AeirProject, BezierPath, Layer, ReportItem, ShapeGroup, TextDocument, Vec2 } from './types.ts';
 import { bgLayer, loadPhase0, textLayer } from './test-util.ts';
 
 function only(items: ReportItem[], code: string): ReportItem[] {
@@ -80,3 +81,30 @@ test('a RECTANGLE whose rect item is shifted under a correct transform is AABB_M
   assert.equal(mm[0]?.level, 'error', JSON.stringify(only(lint(doc), 'AABB_NODE_BOX')));
   assert.ok(((mm[0]?.data as { delta: number }).delta ?? 0) >= 39.9);
 });
+
+const motionScene = (): AeirProject => JSON.parse(readFileSync(new URL('../../test/fixtures/ir/motion-example.aeir.json', import.meta.url), 'utf8')) as AeirProject;
+const layerOf = (doc: AeirProject, name: string): Layer => doc.comps.flatMap((c) => c.layers).find((l) => (l.figmaName ?? l.name) === name) as Layer;
+
+/** Fab, an ELLIPSE, at 40 percent and centred on its box: the outline lies inside the box, 16.8 px in on each side. */
+function shrunkFab(): AeirProject {
+  const doc = motionScene();
+  const fab = layerOf(doc, 'Fab');
+  fab.transform.scale = { k: [40, 40] };
+  fab.transform.position = { k: [335, 735] };
+  return doc;
+}
+
+test('L-91 withdrawn: a curved outline inside its box passes with nothing turned, since a vector with an open tail draws that on a real import, and a hand edit that shrinks one goes unseen', () => {
+  const items = lint(shrunkFab());
+  assert.deepEqual(only(items, 'AABB_MISMATCH'), []);
+  assert.match(only(items, 'AABB_NODE_BOX')[0]?.message ?? '', /the drawn outline lies inside Figma's box/);
+});
+
+test('control: under a turn the outline is inside the rotated box Figma reports, and the row stays', () => {
+  const doc = shrunkFab();
+  layerOf(doc, 'Fab').transform.rotation = { k: 45 };
+  const items = lint(doc);
+  assert.deepEqual(only(items, 'AABB_MISMATCH'), []);
+  assert.match(only(items, 'AABB_NODE_BOX')[0]?.message ?? '', /the drawn outline lies inside Figma's box/);
+});
+

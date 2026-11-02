@@ -1,6 +1,7 @@
-// runScript (section 4 motion row, 7.1 step 5), owner motion-api: load, bind the comp named by motion(name), run the callback
-// in the script's context, finishMotion, record meta.source. The input document is never mutated.
+// runScript (section 4 motion row, 7.1 step 5), owner motion-api: load, bind the comp named by motion(name), refuse a scene that fails its
+// own box check, run the callback in the script's context, finishMotion, record meta.source. The input document is never mutated.
 import path from 'node:path';
+import { lint } from '../ir/index.ts';
 import type { AeirProject, Comp, Layer, ReportItem, SourceInfo } from '../ir/types.ts';
 import { isGuide } from '../plan/model.ts';
 import { walkTracks } from '../shared/compile.ts';
@@ -58,6 +59,15 @@ function rerun(doc: AeirProject, script: string): ReportItem | null {
   return null;
 }
 
+/** A box the scene already fails is no box a script could be held to: it refuses here, before any line can hide it from the check (L-89). `<ir>` is the CLI's to fill in. */
+function refuseWrongBox(scene: AeirProject, report: ReportItem[]): void {
+  const wrong = lint(scene, 'ae').filter((i) => i.code === 'AABB_MISMATCH' && i.level === 'error');
+  const first = wrong[0];
+  if (first === undefined) return;
+  report.push(...wrong);
+  throw new MotionError('MOTION_LINT_FAILED', `${wrong.length} error(s) in the scene, before the script ran; first AABB_MISMATCH at ${first.at ?? '/'}: ${first.message}: run aeb validate <ir>`, { items: report });
+}
+
 /** `load` is for tests: the timeout and the strip seam of the loader. */
 export function runScript(file: string, doc: AeirProject, opts: RunOptions = {}, load: LoadOptions = {}): AeirProject {
   const work = structuredClone(doc);
@@ -72,12 +82,14 @@ export function runScript(file: string, doc: AeirProject, opts: RunOptions = {},
       throw new MotionError('MOTION_COMP_NOT_FOUND', `${path.basename(file)} animates comp ${JSON.stringify(loaded.script.name)}, and this document holds ${work.comps.map((c) => JSON.stringify(c.name)).join(', ')}`);
     }
     bound = comp;
+    refuseWrongBox(doc, report);
     const lines = new Map<string, number>();
     const again = rerun(doc, script);
     if (again !== null) report.push(again);
     const afterScript: (() => void)[] = [];
     const shownGuides = new Set<string>();
-    const state: MotionState = { doc: work, comp, report, options: opts, script, keyLines: { file, lines }, afterScript, scene: doc, added: new Map(), shownGuides };
+    const rebased = new Set<string>();
+    const state: MotionState = { doc: work, comp, report, options: opts, script, keyLines: { file, lines }, afterScript, scene: doc, added: new Map(), shownGuides, rebased, atFrames: new Map(), landed: new Map() };
     const api = createApi(state);
     try {
       loaded.runInContext(() => loaded.script.apply(work, api));
@@ -86,7 +98,7 @@ export function runScript(file: string, doc: AeirProject, opts: RunOptions = {},
     }
     for (const check of afterScript) check();
     keysPastEnd(work, comp, report, lines);
-    const finished = finishMotion(work, report, { noSeparate: opts.noSeparate === true });
+    const finished = finishMotion(work, report, { noSeparate: opts.noSeparate === true, rebased, scene: doc });
     reportGuides(finished, shownGuides, report);
     finished.meta.source = { kind: 'motion', script, base: doc.id, from: doc.meta.source };
     // what a caller gets for report.json: the scene's own report, then this run's, which already holds what the planner said

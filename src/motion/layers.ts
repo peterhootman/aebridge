@@ -286,6 +286,11 @@ function transformKeyedOrAnimated(layer: Layer): boolean {
   return transformTracks(layer).some(isAnimated);
 }
 
+/** Whether a transform track holds any key: one key places a layer for the whole comp, so it counts where isAnimated's two do not. */
+function holdsKeys(layer: Layer): boolean {
+  return transformTracks(layer).some(isKeyed);
+}
+
 /** The frames a layer's transform is keyed on that somebody chose: the inside of a baked run is samples, and a settling spring would read as a hold. */
 function transformAnchors(layer: Layer): number[] {
   const frames: number[] = [];
@@ -334,21 +339,33 @@ function isTranslation(m: Mat2x3): boolean {
   return Math.abs(m[0][0] - 1) < 1e-9 && Math.abs(m[1][1] - 1) < 1e-9 && Math.abs(m[0][1]) < 1e-9 && Math.abs(m[1][0]) < 1e-9;
 }
 
-function reparentOne(comp: Comp, layer: Layer, oldToNew: Mat2x3, parent: Layer | null, frame: number): void {
+/**
+ * Why this rebase cannot be written onto this layer, or null where it can: a keyed layer takes a translation and nothing else, and a static
+ * one anything but a shear. The turn or scale can be the old chain's, and a parent that only translates leaves that in the rebase, so the
+ * way out is one carrying the same (L-92). `others` are the frames a shear on a named frame can move to, tried by the caller.
+ */
+function rebaseRefusal(comp: Comp, layer: Layer, oldToNew: Mat2x3, frame: number, oldTop: Layer | null, others: number[] = []): string | null {
+  if (isTranslation(oldToNew)) return null;
+  const t = layer.transform;
+  const keyed = ('separated' in t.position ? isKeyed(t.position.x) || isKeyed(t.position.y) : isKeyed(t.position)) || isKeyed(t.rotation) || isKeyed(t.scale);
+  const parent = isTranslation(chainAt(comp, oldTop, frame)) ? 'a layer that only translates' : 'a layer carrying the same turn or scale';
+  if (keyed) return `"${layer.name}" has keyed position, rotation or scale, and the rebase turns or scales it: re-parent before keying, or parent to ${parent}`;
+  const { skew } = decompose(multiply(oldToNew, layerMatrix(layer, frame, comp.fps)));
+  if (Math.abs(skew) <= 1e-3) return null;
+  const out = others.length > 0 ? `frame ${frame} cannot be written, and ${others.map((f) => `{ at: ${f} }`).join(' or ')} can` : `parent to ${parent}`;
+  return `"${layer.name}": the rebase would shear it by ${skew} degrees, which a layer transform cannot hold: ${out}`;
+}
+
+function reparentOne(comp: Comp, layer: Layer, oldToNew: Mat2x3, parent: Layer | null, frame: number, oldTop: Layer | null, others: number[]): void {
+  const refusal = rebaseRefusal(comp, layer, oldToNew, frame, oldTop, others);
+  if (refusal !== null) throw new MotionError('PARENT_REBASE_KEYED', refusal, { at: layer.id });
   if (isTranslation(oldToNew)) {
     translateLayer(layer, [oldToNew[0][2], oldToNew[1][2]]);
   } else {
     const t = layer.transform;
-    const keyed = ('separated' in t.position ? isKeyed(t.position.x) || isKeyed(t.position.y) : isKeyed(t.position)) || isKeyed(t.rotation) || isKeyed(t.scale);
-    if (keyed) {
-      throw new MotionError('PARENT_REBASE_KEYED', `"${layer.name}" has keyed position, rotation or scale, and the new parent turns or scales it: re-parent before keying, or parent to a layer that only translates`, { at: layer.id });
-    }
     // a static transform recomposes: the point the anchor lands on is the new position, the matrix the new rotation and scale
     const m = multiply(oldToNew, layerMatrix(layer, frame, comp.fps));
     const d = decompose(m);
-    if (Math.abs(d.skew) > 1e-3) {
-      throw new MotionError('PARENT_REBASE_KEYED', `"${layer.name}": the new parent would shear it by ${d.skew} degrees, which a layer transform cannot hold`, { at: layer.id });
-    }
     const local = sampleTrack(t.anchor, frame, comp.fps);
     const pos = t.position;
     const before: Vec2 = 'separated' in pos ? [(pos.x as { k: number }).k, (pos.y as { k: number }).k] : (pos as { k: Vec2 }).k;
@@ -369,16 +386,23 @@ function rebaseOffset(comp: Comp, layer: Layer, oldChain: Layer | null, newChain
   return Math.round(Math.hypot(lands[0] - held[0], lands[1] - held[1]) * 10) / 10;
 }
 
-/** Comp space from the local space of `top` where the design has it: the scene's own chain, or a layer as the script added it. null: keyed in the scene too, or never in it. */
-function designChain(state: MotionState, comp: Comp, top: Layer | null): Mat2x3 | null {
+/** A layer as the design has it: the scene's own, or as the script added it. */
+function designRecord(state: MotionState, comp: Comp, id: string): Layer | undefined {
+  return state.scene?.comps.find((c) => c.id === comp.id)?.layers.find((l) => l.id === id) ?? state.added?.get(id);
+}
+
+/**
+ * Comp space from the local space of `top` where the design has it: the scene's own chain, or a layer as the script added it. null: keyed in
+ * the scene too, or never in it. With `at`, what the design holds on that frame, so a chain keyed in the scene has an answer there.
+ */
+function designChain(state: MotionState, comp: Comp, top: Layer | null, at?: number): Mat2x3 | null {
   let m = identity();
-  const scene = state.scene?.comps.find((c) => c.id === comp.id);
   const seen = new Set<string>();
   for (let id = top?.id; id !== undefined; ) {
-    const held: Layer | undefined = scene?.layers.find((l) => l.id === id) ?? state.added?.get(id);
-    if (held === undefined || seen.has(id) || transformKeyedOrAnimated(held)) return null;
+    const held = designRecord(state, comp, id);
+    if (held === undefined || seen.has(id) || (at === undefined && transformKeyedOrAnimated(held))) return null;
     seen.add(id);
-    m = multiply(layerMatrix(held, 0, comp.fps), m);
+    m = multiply(layerMatrix(held, at ?? 0, comp.fps), m);
     id = held.parent;
   }
   return m;
@@ -399,22 +423,35 @@ interface Landing {
   waits?: number;
   /** The design's place can be read, and at no frame are the chains there. Unset when nothing says where it is. */
   never?: boolean;
+  /** Where the chains end, when the layer was read on the design at a frame they have left (L-71): `frame` is the layer's, and a warn still says how far the chains go. */
+  ends?: number | null;
+  /** The layer was read and no frame holds it as asked: the words for that, in place of what the chains do (L-71). */
+  where?: string;
+  /** The last frame that holds the layer and can be written, where the new chain moves and is off its design on each such frame: an answer, and no landing (L-82). */
+  keeps?: number;
+}
+
+/** The frames that can be a landing: frame 0, the keys of the chains somebody chose, and any `more` a caller reads, clamped to the comp. */
+function chainFrames(comp: Comp, moving: Layer[], more: number[] = []): number[] {
+  const clamp = (f: number): number => Math.max(0, Math.min(f, comp.durationFrames));
+  return [...new Set([0, ...moving.flatMap(transformAnchors), ...more].map(clamp))].sort((a, b) => a - b);
 }
 
 /**
  * Where the chains come to rest (L-23). The last key is the answer only while the chains end there: an entrance plus an exit ends
  * off the comp, and a layer rebased on that frame stays there. So the frames are read as stretches: the design's place wins where the
  * chains reach it and leave again; with no such place, one last stop is the landing and two are a question only `at` can answer.
+ * `layerHolds` is landingOfLayer's: set, the layer was read, so what the old chain holds says nothing and only the new one is asked (L-71).
  */
-function landingOf(state: MotionState, comp: Comp, oldTop: Layer | null, newTop: Layer | null, moving: Layer[]): Landing {
-  const clamp = (f: number): number => Math.max(0, Math.min(f, comp.durationFrames));
-  const frames = [...new Set([0, ...moving.flatMap(transformAnchors).map(clamp)])].sort((a, b) => a - b);
+function landingOf(state: MotionState, comp: Comp, oldTop: Layer | null, newTop: Layer | null, moving: Layer[], layerHolds?: boolean): Landing {
+  const frames = chainFrames(comp, moving);
   const oldDesign = designChain(state, comp, oldTop);
   const newDesign = designChain(state, comp, newTop);
   const places = frames.map((f) => [chainAt(comp, oldTop, f), chainAt(comp, newTop, f)] as const);
   const same = (i: number, j: number): boolean => nearly((places[i] as readonly [Mat2x3, Mat2x3])[0], (places[j] as readonly [Mat2x3, Mat2x3])[0]) && nearly((places[i] as readonly [Mat2x3, Mat2x3])[1], (places[j] as readonly [Mat2x3, Mat2x3])[1]);
   const atDesign = (i: number): boolean => {
     const [a, b] = places[i] as readonly [Mat2x3, Mat2x3];
+    if (layerHolds !== undefined) return layerHolds && (newDesign === null || nearly(b, newDesign));
     return (oldDesign !== null || newDesign !== null) && (oldDesign === null || nearly(a, oldDesign)) && (newDesign === null || nearly(b, newDesign));
   };
   /** The first frame of the stretch frame i rests in. */
@@ -436,13 +473,65 @@ function landingOf(state: MotionState, comp: Comp, oldTop: Layer | null, newTop:
   }
   // no frame holds the design, or nothing says where it is, so only the shape can speak: a chain that moved, held and moved again has
   // no one landing, and when the design can be read one that moved once is still a question for the script (L-54)
-  const never = oldDesign !== null || newDesign !== null ? { never: true } : {};
+  const never = oldDesign !== null || newDesign !== null || layerHolds !== undefined ? { never: true } : {};
   let moved = 0;
   while (moved < last && same(moved, moved + 1)) moved++;
   const held: number[] = [];
   for (let i = moved + 1; i < end; i++) if (same(i, i + 1) && stopOf(i) === i) held.push(frames[i] as number);
   if (held.length > 0) return { frame: null, design: false, stops: [...held, frames[end] as number] };
   return { frame: frames[end] as number, design: false, stops: [], ...never, ...(moved > 0 && moved < end ? { waits: frames[moved] as number } : {}) };
+}
+
+/**
+ * Whether an earlier line cut the tie between the layer's place and the chains': it was left off the design, or it or a layer above it no
+ * longer hangs where the scene has it. With no such line a chain on its design holds the layer on its, so landingOf can read the chains.
+ */
+function cutLoose(state: MotionState, comp: Comp, layer: Layer): boolean {
+  if (state.rebased?.has(layer.id)) return true;
+  return [layer, ...ancestors(comp, layer)].some((l) => {
+    const held = designRecord(state, comp, l.id);
+    return held !== undefined && held.parent !== l.parent;
+  });
+}
+
+/** Comp space from the layer's own space at a frame, under the chain it hangs from now. */
+function layerPlace(comp: Comp, layer: Layer, oldTop: Layer | null, f: number): Mat2x3 {
+  return multiply(chainAt(comp, oldTop, f), layerMatrix(layer, f, comp.fps));
+}
+
+/** Whether a chain moves over the comp: a chain placed by one key stands in one place. */
+function chainMoves(comp: Comp, top: Layer | null): boolean {
+  return top !== null && [top, ...ancestors(comp, top)].some(transformKeyedOrAnimated);
+}
+
+/**
+ * Where a layer lands once `cutLoose` says the chains cannot tell (L-71): the layer is read under the old chain against what its design holds
+ * on each frame (L-85), at the frames landingOf reads and those that can hold it by another's doing, its own keys and an earlier `{ at }`
+ * (L-83). Those it holds and a rebase can be written on win, the last of them, and the last where the new chain is on its design too, since a
+ * rebase on the far end of a new parent that leaves plays the exit backwards. A new chain that moves and is on its design on none of them
+ * leaves the frame that holds the layer one answer and no landing, so L-54's question runs and names it (L-82). On none, nothing holds it,
+ * so L-54's question and the outside-the-comp refusal run. On every one the frame is no choice of the old chain's, and neither is it under
+ * an old chain that stands still with keys of the layer's own to read, one key counting (L-84), so the new chain says, as on the ordinary
+ * path. null: the layer was never in the design, so the chains are all there is.
+ */
+function landingOfLayer(state: MotionState, comp: Comp, layer: Layer, oldTop: Layer | null, newTop: Layer | null, moving: Layer[], blocked: (f: number) => string | null): Landing | null {
+  if (designChain(state, comp, layer, 0) === null) return null;
+  const named = [layer, ...ancestors(comp, layer)].flatMap((l) => state.atFrames?.get(l.id) ?? []);
+  const frames = chainFrames(comp, moving, [...transformAnchors(layer), ...named]);
+  const on = frames.filter((f) => nearly(layerPlace(comp, layer, oldTop, f), designChain(state, comp, layer, f) as Mat2x3));
+  if (on.length === frames.length || (!chainMoves(comp, oldTop) && (on.length > 0 || holdsKeys(layer)))) return landingOf(state, comp, oldTop, newTop, moving, true);
+  const shape = landingOf(state, comp, oldTop, newTop, moving, false);
+  const writes = on.filter((f) => blocked(f) === null);
+  const written = writes.length === on.length ? '' : 'that can be written ';
+  if (writes.length === 0) return { ...shape, where: `${written}does it sit where the scene holds it` };
+  const newDesign = designChain(state, comp, newTop);
+  const both = newDesign === null ? writes : writes.filter((f) => nearly(chainAt(comp, newTop, f), newDesign));
+  if (both.length === 0 && chainMoves(comp, newTop)) {
+    // a Lottie key sits between frames, and an answer is an { at }, which takes none of those
+    const keeps = writes.filter(Number.isInteger).at(-1);
+    return { ...shape, ...(keeps === undefined ? {} : { keeps }), where: `${written}do it and the new parent both sit where the scene holds them` };
+  }
+  return { frame: (both.length > 0 ? both : writes).at(-1) as number, design: true, stops: [], ends: shape.frame };
 }
 
 /** Whether a layer draws anything inside the comp at a frame. A layer with no box to read answers yes: nothing here can say otherwise. */
@@ -460,12 +549,16 @@ function insideComp(state: MotionState, comp: Comp, layer: Layer, frame: number)
  * insideComp for a layer rebased at frame `at`, read at frame `f`: the box under the old chain, carried by what that rebase does to it
  * there. `insideComp` alone reads the chain the layer hangs from now, so it never sees a new parent's keys. A null has no box, and its
  * children go where it goes, so it reads as the point it sits on, the comp's edges counting as inside. A chain with no size at either
- * frame answers yes.
+ * frame answers yes, but for a frame only the old chain has no size on: the layer is leaving that chain, so it is read where the rebase holds it
+ * and carried by the new one (L-99). `written` is the rebase a line already wrote, for a reading at the script's end: the layer hangs from
+ * the new chain by then, so that rebase comes off the box before this one goes on.
  */
-function insideRebased(state: MotionState, comp: Comp, layer: Layer, oldTop: Layer | null, newTop: Layer | null, at: number, f: number): boolean {
+function insideRebased(state: MotionState, comp: Comp, layer: Layer, oldTop: Layer | null, newTop: Layer | null, at: number, f: number, written?: Mat2x3): boolean {
   try {
-    const b = bounds(state.doc, comp.id, layer.id, { space: 'comp', at: f });
-    const carry = multiply(chainAt(comp, newTop, f), multiply(invert(chainAt(comp, newTop, at)), multiply(chainAt(comp, oldTop, at), invert(chainAt(comp, oldTop, f)))));
+    const from = written === undefined && singular(chainAt(comp, oldTop, f)) && !singular(chainAt(comp, oldTop, at)) ? at : f;
+    const b = bounds(state.doc, comp.id, layer.id, { space: 'comp', at: from });
+    const under = written === undefined ? invert(chainAt(comp, oldTop, from)) : multiply(invert(written), invert(chainAt(comp, newTop, f)));
+    const carry = multiply(chainAt(comp, newTop, f), multiply(invert(chainAt(comp, newTop, at)), multiply(chainAt(comp, oldTop, at), under)));
     const corners = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map((p) => apply(carry, p as Vec2));
     const xs = corners.map((p) => p[0]);
     const ys = corners.map((p) => p[1]);
@@ -485,6 +578,19 @@ function flewIn(state: MotionState, comp: Comp, layer: Layer, start: number, end
   return !on(start) && on(end);
 }
 
+/**
+ * The chains left where the design has them and stayed gone, from `start` to `end`. A move keeps the layer with them; an exit must not take
+ * it off the comp, and a scale or a turn must not stay on it from frame 0. Which one it is shows in the layer as each rebase would leave
+ * it, on the frames that matter: a new parent that leaves carries the layer off the comp through the rebase at the design, and through the
+ * rebase at its far end it starts off the comp and flies in, the exit played backwards. True keeps the design at the start.
+ */
+function keepsStart(state: MotionState, comp: Comp, layer: Layer, oldTop: Layer | null, newTop: Layer | null, moving: Layer[], start: number, end: number, written?: Mat2x3): boolean {
+  const inside = (at: number, f: number): boolean => insideRebased(state, comp, layer, oldTop, newTop, at, f, written);
+  const arrives = inside(end, end) && !inside(start, end) && moving.some((l) => flewIn(state, comp, l, start, end));
+  const stays = inside(end, end) && inside(end, start) && inside(start, end);
+  return !arrives && (!stays || !sameShape(comp, oldTop, newTop, end, start));
+}
+
 /** What a rebase on a frame multiplies the layer by. A new chain that scaled to nothing cannot be inverted, so this throws; an old one comes back singular. */
 function rebaseOn(comp: Comp, oldTop: Layer | null, newTop: Layer | null, f: number): Mat2x3 {
   return multiply(invert(chainAt(comp, newTop, f)), chainAt(comp, oldTop, f));
@@ -495,11 +601,45 @@ function singular(m: Mat2x3): boolean {
   return Math.abs(m[0][0] * m[1][1] - m[0][1] * m[1][0]) < 1e-9;
 }
 
+/** The layer of a chain that has no size on a frame, or the chain's top where only their product has none. */
+function noSizeIn(comp: Comp, top: Layer | null, f: number): string {
+  return ([top, ...ancestors(comp, top)].find((l) => l !== null && singular(layerMatrix(l, f, comp.fps))) ?? top)?.name ?? '';
+}
+
+/**
+ * Why no rebase can be written on a frame, or null where one can: what a paste of that frame would run into, a chain at no size on
+ * either side and then reparentOne's refusals, for the layer and for each matte that goes with it. A refusal offers no frame this answers
+ * for (L-62). Frame 0 and the landing are the only frames a refusal names, and an integer at that, since toFrames takes no other.
+ */
+function noRebase(comp: Comp, moving: Layer[], oldTop: Layer | null, newTop: Layer | null, f: number): string | null {
+  let m: Mat2x3;
+  try {
+    m = rebaseOn(comp, oldTop, newTop, f);
+  } catch {
+    return `"${noSizeIn(comp, newTop, f)}" has zero scale at frame ${f}`;
+  }
+  if (singular(m)) return `the old parent chain has zero scale at frame ${f}`;
+  for (const l of moving) {
+    const refusal = rebaseRefusal(comp, l, m, f, oldTop);
+    if (refusal !== null) return refusal;
+  }
+  return null;
+}
+
 /** Whether two frames are two answers: a rebase can be written on each, and they do not write the same thing. A chain at no size on either side, old or new, leaves its frame no answer (L-54). */
 function twoRebases(comp: Comp, oldTop: Layer | null, newTop: Layer | null, a: number, b: number): boolean {
   try {
     const [p, q] = [rebaseOn(comp, oldTop, newTop, a), rebaseOn(comp, oldTop, newTop, b)];
     return !singular(p) && !singular(q) && !nearly(p, q);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the old chain and the new one both have a size on a frame, so a rebase there has a matrix to write or to refuse. */
+function hasSize(comp: Comp, oldTop: Layer | null, newTop: Layer | null, f: number): boolean {
+  try {
+    return !singular(rebaseOn(comp, oldTop, newTop, f));
   } catch {
     return false;
   }
@@ -518,7 +658,7 @@ function sameShape(comp: Comp, oldTop: Layer | null, newTop: Layer | null, a: nu
 
 const roundTo = (v: number, d: number): number => Math.round(v * d) / d;
 
-/** What a rebase carries for the whole comp that the chains do not hold at frame 0: an offset in px does not describe a scale or a turn. */
+/** What a rebase carries for the whole comp that the chains do not hold at frame 0: an offset in px does not describe a scale or a turn. The figures are the rebase's, which goes on top of what the layer holds, and an earlier rebase can have cancelled them there. */
 function carried(oldToNew: Mat2x3, atZero: Mat2x3 | null): string {
   if (isTranslation(oldToNew) || atZero === null) return '';
   const was = decompose(atZero);
@@ -527,7 +667,25 @@ function carried(oldToNew: Mat2x3, atZero: Mat2x3 | null): string {
   const turned = Math.abs(now.rotation - was.rotation) > 1e-3;
   if (!scaled && !turned) return '';
   const what = [scaled ? `a scale of ${now.scale.map((v) => roundTo(v, 100)).join(', ')} percent` : '', turned ? `a turn of ${roundTo(now.rotation, 100)} degrees` : ''].filter((w) => w !== '').join(' and ');
-  return ` It keeps ${what} on every frame, where the chains at frame 0 read ${was.scale.map((v) => roundTo(v, 100)).join(', ')} percent and ${roundTo(was.rotation, 100)} degrees: pass { at } to rebase on another frame.`;
+  return ` On top of the layer's own, the rebase keeps ${what} on every frame, where the chains at frame 0 read ${was.scale.map((v) => roundTo(v, 100)).join(', ')} percent and ${roundTo(was.rotation, 100)} degrees: pass { at } to rebase on another frame.`;
+}
+
+/** How far a frame's rebase would hold the layer from its design, in words, the anchor's distance and any turn or scale; '' on the design (L-73). */
+function offDesign(comp: Comp, layer: Layer, oldTop: Layer | null, design: Mat2x3, f: number): string {
+  const place = layerPlace(comp, layer, oldTop, f);
+  if (nearly(place, design)) return '';
+  const anchor = sampleTrack(layer.transform.anchor, f, comp.fps);
+  const [a, b] = [apply(place, anchor), apply(design, anchor)];
+  const px = roundTo(Math.hypot(a[0] - b[0], a[1] - b[1]), 10);
+  const [was, now] = [decompose(design), decompose(place)];
+  const turn = roundTo(((now.rotation - was.rotation + 540) % 360) - 180, 100);
+  const size = now.scale.map((v, i) => roundTo((v / (was.scale[i] as number)) * 100, 100));
+  const scaled = size.some((v) => Number.isFinite(v) && v !== 100);
+  return [
+    px > 0 ? `${px} px from the design` : '',
+    turn === 0 ? '' : `turned ${turn} degrees${px > 0 ? '' : ' from the design'}`,
+    scaled ? `at ${size[0] === size[1] ? size[0] : size.join(', ')} percent of the design's scale` : '',
+  ].filter((w) => w !== '').join(', ');
 }
 
 /**
@@ -541,54 +699,98 @@ export function reparent(state: MotionState, layer: Layer, parent: Layer | null,
   if (parent === layer || (parent !== null && ancestors(comp, parent).includes(layer))) throw invalid(`"${layer.name}": parenting to "${parent?.name}" would make a loop`);
   const oldParent = layer.parent === undefined ? null : (comp.layers.find((l) => l.id === layer.parent) ?? null);
   if (oldParent === parent) return;
+  // a layer that leaves a moved one keeps the place it was carried to, so nothing above it will say so any more (L-68)
+  if (ancestors(comp, layer).some((l) => state.rebased?.has(l.id))) state.rebased?.add(layer.id);
   const chains = [...(oldParent === null ? [] : [oldParent, ...ancestors(comp, oldParent)]), ...(parent === null ? [] : [parent, ...ancestors(comp, parent)])];
   const animated = chains.filter(transformKeyedOrAnimated);
   const clamp = (f: number): number => Math.max(0, Math.min(f, comp.durationFrames));
-  const landing = landingOf(state, comp, oldParent, parent, animated);
-  // the chains left where the design has them and stayed gone. A move keeps the layer with them; an exit must not take it off the
-  // comp, and a scale or a turn must not stay on it from frame 0. Which one it is shows in the layer as each rebase would leave it,
-  // on the frames that matter: a new parent that leaves carries the layer off the comp through the rebase at the design, and
-  // through the rebase at its far end it starts off the comp and flies in, the exit played backwards
-  const chainEnd = landing.frame;
-  if (at === undefined && landing.departed !== undefined) {
-    const end = landing.frame as number, start = landing.departed;
-    const arrives = insideRebased(state, comp, layer, oldParent, parent, end, end) && !insideRebased(state, comp, layer, oldParent, parent, start, end) && animated.some((l) => flewIn(state, comp, l, start, end));
-    const stays = insideRebased(state, comp, layer, oldParent, parent, end, end) && insideRebased(state, comp, layer, oldParent, parent, end, start) && insideRebased(state, comp, layer, oldParent, parent, start, end);
-    if (!arrives && (!stays || !sameShape(comp, oldParent, parent, end, start))) {
-      landing.frame = start;
-      landing.design = true;
-    }
+  // a matte helper shares its primary's parent (decisions row Importer helper layers), so it goes along
+  const mattes = helpersOf(comp, layer.id).filter((h) => isMatteRole(h) && h.parent === layer.parent);
+  const blocked = (f: number): string | null => noRebase(comp, [layer, ...mattes], oldParent, parent, clamp(f));
+  // an earlier line can have left the layer anywhere, so where the chains sit says nothing about it, and the layer itself is read (L-71)
+  const loose = at === undefined && cutLoose(state, comp, layer);
+  const read = loose ? landingOfLayer(state, comp, layer, oldParent, parent, animated, blocked) : null;
+  // read before the chains are, since an exit read below takes `design` too, and that layer leaves its design with the chain (L-87)
+  const readsOn = read?.design === true;
+  const landing = read ?? landingOf(state, comp, oldParent, parent, animated);
+  const chainEnd = landing.ends === undefined ? landing.frame : landing.ends;
+  if (at === undefined && landing.departed !== undefined && keepsStart(state, comp, layer, oldParent, parent, animated, landing.departed, landing.frame as number)) {
+    landing.frame = landing.departed;
+    landing.design = true;
   }
+  // a frame that holds the layer and is no landing is still an answer, and a refusal names it (L-82)
+  const kept = landing.keeps === undefined ? '' : ` (frame ${landing.keeps} keeps the design)`;
   if (at === undefined && landing.frame === null) {
-    throw invalid(`"${layer.name}": the parent chains stop on frames ${landing.stops.join(' and ')} and none of those is where the scene holds them, so no frame is clearly the landing: pass parentTo(handle, { at })`);
+    // no one landing, so { at } is the answer where a frame can take it (L-70). Frame 0 and each stop are tried as a paste would run them,
+    // and with none to pass, the refusal below speaks: from a frame with a size, or it would send the script to another { at } that refuses
+    const tried = [...new Set([0, ...landing.stops.map(Math.ceil), ...(landing.keeps === undefined ? [] : [landing.keeps])])];
+    const writes = tried.filter((f) => blocked(f) === null);
+    if (writes.length > 0) {
+      const [first, ...others] = writes;
+      const pass = writes.length === tried.length ? 'parentTo(handle, { at })' : `parentTo(handle, { at: ${first} })${others.map((f) => ` or { at: ${f} }`).join('')}, which can be written`;
+      const nowhere = landing.where === undefined ? 'none of those is where the scene holds them' : `on none of those ${landing.where}`;
+      throw invalid(`"${layer.name}": the parent chains stop on frames ${landing.stops.join(' and ')} and ${nowhere}, so no frame is clearly the landing: pass ${pass}${kept}`);
+    }
+    landing.frame = tried.filter((f) => hasSize(comp, oldParent, parent, clamp(f))).pop() ?? (tried.at(-1) as number);
   }
   if (at === undefined && !landing.design) {
     const end = landing.frame as number;
     const here = insideComp(state, comp, layer, 0);
-    const frames = [0, end, ...animated.flatMap(transformAnchors).map(clamp)];
+    const keyed = [0, end, ...animated.flatMap(transformAnchors).map(clamp)];
+    // a frame the new chain has no size on shows nothing, so it is no frame the layer is inside on (L-86, L-99). A landing with none is no rebase, and the refusal below says so
+    const frames = hasSize(comp, oldParent, parent, end) ? keyed.filter((f) => !singular(chainAt(comp, parent, f))) : keyed;
+    // a Lottie key sits between frames, and an { at } takes none of those: the first whole frame past it, where the chains rest too
+    const landsOn = Math.ceil(end);
     if (here && !frames.some((f) => insideRebased(state, comp, layer, oldParent, parent, end, f))) {
-      throw invalid(`"${layer.name}": re-based at frame ${end}, where the parent chains end, it would sit outside the comp on every frame, and at frame 0 it is inside: pass parentTo(handle, { at: 0 }) to rebase where it starts, or name the frame`);
+      const why = blocked(0);
+      // read as insideRebased reads it: insideComp's yes on a null, or on a chain at no size, is a gate's and no sentence's
+      const inside = !singular(chainAt(comp, oldParent, 0)) && insideRebased(state, comp, layer, null, null, 0, 0) ? ', and at frame 0 it is inside' : '';
+      const off = `"${layer.name}": re-based at frame ${end}, where the parent chains end, it would sit outside the comp on every frame the chains key${inside}`;
+      if (why === null) throw invalid(`${off}: pass parentTo(handle, { at: 0 }) to rebase where it starts, or name the frame${kept}`);
+      if (blocked(landsOn) === null) throw invalid(`${off}. A rebase cannot be written at frame 0: ${why}. Name another frame with parentTo(handle, { at })${kept}`);
     }
     // the chains move and the design is on no frame of them. Frame 0 reads as an exit and the end as an entrance, on the same keys, so a
     // default picks one of two animations with nothing to pick by (L-54). Where nothing says where the design is, only a wait that leaves
     // the layer off the comp is a question (L-30). Two frames that write one rebase are no question, and neither is a frame with no rebase,
-    // since the refusal would offer a frame that refuses when pasted: each branch of this keeps the refusal below it
-    const asks = twoRebases(comp, oldParent, parent, 0, end) && (landing.never === true || (here && landing.waits !== undefined && !insideRebased(state, comp, layer, oldParent, parent, end, 0)));
+    // so each of those keeps the refusal below it. An answer has to write (L-62): with one, that is the one named, and with none there is
+    // nothing to ask, so reparentOne's own refusal below says what to do instead. A new chain that ends at no size leaves frame 0 that one
+    // answer (L-74); one that starts at no size leaves the landing, which needs no asking, and that is how a null scaling up from 0 enters.
+    // A frame that holds the layer is a third answer, wherever the other two write one rebase (L-82)
+    const vanishes = landing.never === true && singular(chainAt(comp, parent, end)) && (landing.keeps !== undefined || hasSize(comp, oldParent, parent, 0));
+    const twoAnswers = [0, landing.keeps ?? 0].some((f) => twoRebases(comp, oldParent, parent, f, end));
+    const asks = vanishes || (twoAnswers && (landing.never === true || (here && landing.waits !== undefined && !insideRebased(state, comp, layer, oldParent, parent, end, 0))));
     if (asks) {
       const moves = landing.waits === undefined ? `move to frame ${end}` : `hold still to frame ${landing.waits} and then move once, to frame ${end}`;
-      throw invalid(`"${layer.name}": the parent chains ${moves}, and on no frame are they where the scene holds them, so nothing says whether this is an exit or an entrance: pass parentTo(handle, { at: 0 }) to keep the design at frame 0, for an exit, or parentTo(handle, { at: ${end} }) to land on the design at frame ${end}, for an entrance`);
+      const question = `"${layer.name}": the parent chains ${moves}, and on no frame they stop on ${landing.where ?? 'are they where the scene holds them'}, so nothing says whether this is an exit or an entrance`;
+      // a rebase holds the layer where the old chain has it on that frame, so an answer says design only where that is the design, on the layer as it stands, keys of its own included (L-73, L-92)
+      const holds = (f: number, onIt: string): string => {
+        const design = designChain(state, comp, layer, f);
+        const off = design === null ? '' : offDesign(comp, layer, oldParent, design, f);
+        return off === '' ? onIt : `to keep it where ${oldParent === null ? 'it stands' : 'the old chain has it'} at frame ${f}, ${off}`;
+      };
+      const exit = `parentTo(handle, { at: 0 }) ${holds(0, 'to keep the design at frame 0')}, for an exit`;
+      const entrance = `parentTo(handle, { at: ${landsOn} }) ${holds(landsOn, `to land on the design at frame ${landsOn}`)}, for an entrance`;
+      const third = landing.keeps === undefined || landing.keeps === 0 || landing.keeps === landsOn ? [] : [`parentTo(handle, { at: ${landing.keeps} }) to keep the design at frame ${landing.keeps}`];
+      const [fromZero, fromEnd] = [blocked(0), blocked(landsOn)];
+      const answers = [...(fromZero === null ? [exit] : []), ...(fromEnd === null ? [entrance] : []), ...third];
+      const shut = [[0, fromZero] as const, [landsOn, fromEnd] as const].flatMap(([f, why]) => (why === null ? [] : [` Frame ${f} cannot be: ${why}`]));
+      if (answers.length > 0) throw invalid(`${question}${answers.length === 1 && shut.length > 0 ? ', and only one answer can be written' : ''}: pass ${answers.join(', or ')}${shut.length > 0 ? `.${shut.join('.')}` : ''}`);
     }
   }
   const frame = at === undefined ? (landing.frame as number) : clamp(at);
+  // the way out of a chain at no size, on either side, where a frame of the chains can take it (L-92)
+  const wayOut = chainFrames(comp, animated).some((f) => blocked(f) === null) ? ': pass parentTo(handle, { at }) with a frame where it has a size' : '';
   let oldToNew: Mat2x3;
   try {
     oldToNew = multiply(invert(chainAt(comp, parent, frame)), chainAt(comp, oldParent, frame));
   } catch {
-    throw invalid(`"${layer.name}": "${parent?.name}" has zero scale at frame ${frame}, so nothing can be re-based onto it`);
+    throw invalid(`"${layer.name}": at frame ${frame} "${noSizeIn(comp, parent, frame)}" in the new parent chain has zero scale, so nothing can be re-based onto it there${wayOut}`);
   }
   if (singular(oldToNew)) {
-    throw invalid(`"${layer.name}": at frame ${frame} the old parent chain has zero scale, so a rebase there would keep it at no size on every frame: pass parentTo(handle, { at }) with a frame where it has a size`);
+    throw invalid(`"${layer.name}": at frame ${frame} the old parent chain has zero scale, so a rebase there would keep it at no size on every frame${wayOut}`);
   }
+  // what the line says and frees waits for reparentOne: a line it refuses wrote nothing, and a script can catch that and go on (L-99)
+  let said: ReturnType<typeof motionItem> | null = null;
   if (animated.length > 0) {
     const last = animated.reduce((a, b) => (Math.max(...transformAnchors(b)) > Math.max(...transformAnchors(a)) ? b : a));
     const offset = rebaseOffset(comp, layer, oldParent, parent, oldToNew, 0);
@@ -600,42 +802,82 @@ export function reparent(state: MotionState, layer: Layer, parent: Layer | null,
       atZero = null;
     }
     const message = `"${layer.name}": re-based at frame ${frame} while "${last.name}" in the parent chains is animated, so at frame 0 it sits ${offset} px from where the old chain held it, and it follows only its new parent.${note}${carried(oldToNew, atZero)}`;
-    state.report.push(motionItem('warn', 'PARENT_REBASE_ANIMATED', message, layer.id, { at: frame, landing: chainEnd, offset }));
-    // at the design's place the layer sits in its Figma box, so the box check stays on and can still refuse a wrong rebase
-    if (at !== undefined || !landing.design) freeFromFigmaBox(layer);
+    said = motionItem('warn', 'PARENT_REBASE_ANIMATED', message, layer.id, { at: frame, landing: chainEnd, offset });
   }
-  // a matte helper shares its primary's parent (decisions row Importer helper layers), so it goes along
-  const mattes = helpersOf(comp, layer.id).filter((h) => isMatteRole(h) && h.parent === layer.parent);
-  reparentOne(comp, layer, oldToNew, parent, frame);
-  for (const m of mattes) reparentOne(comp, m, oldToNew, parent, frame);
-  if (at !== undefined) return;
-  // read as the chains stand at this line (L-10), so one keyed further down moves the landing and has to say so
+  // at the design's place the layer sits in its Figma box, so the box check stays on and can still refuse a wrong rebase. A chain placed by
+  // one key carries the layer as an animated one does, with nothing to call animated, and there it is the layer that says where it stands
+  // (L-84). A design keyed in the scene holds a place on each frame and the box only one, so a layer read back onto it is in no box (L-85)
+  const movingDesign = read !== null && designChain(state, comp, layer) === null;
+  const design = designChain(state, comp, layer, frame);
+  const left = movingDesign || (animated.length > 0 ? !landing.design : design === null || !nearly(layerPlace(comp, layer, oldParent, frame), design));
+  // a shear is one frame's, so a named frame that cannot hold one says which can, in whole frames, since { at } takes no other (L-92, L-99)
+  const others = at === undefined ? [] : [...new Set(chainFrames(comp, animated).map(Math.ceil))].filter((f) => f !== frame && blocked(f) === null);
+  const was = structuredClone(layer.transform);
+  reparentOne(comp, layer, oldToNew, parent, frame, oldParent, others);
+  for (const m of mattes) reparentOne(comp, m, oldToNew, parent, frame, oldParent, others);
+  if (said !== null) state.report.push(said);
+  if (chains.some(holdsKeys) && (at !== undefined || left)) freeFromFigmaBox(state, layer);
+  if (read !== null && landing.design && !movingDesign) backOnFigmaBox(state, comp, layer);
   const before = chainKeys(chains);
+  // a line that read the layer onto its design ends the checks above it for as long as the chains it read stand (L-87)
+  if (readsOn) state.landed?.set(layer.id, () => chainKeys(chains) === before);
+  state.atFrames?.set(layer.id, [...(state.atFrames.get(layer.id) ?? []), frame]);
+  if (at !== undefined) return;
+  const above = state.landed?.get(layer.id);
+  // read as the chains stand at this line (L-10), so one keyed further down moves the landing and has to say so
   state.afterScript?.push(() => {
-    if (chainKeys(chains) === before) return;
+    const later = state.landed?.get(layer.id);
+    if ((later !== above && later?.() === true) || chainKeys(chains) === before) return;
     const moved = chains.filter(transformKeyedOrAnimated);
     const now = landingOf(state, comp, oldParent, parent, moved);
     const f = now.frame ?? clamp(Math.max(0, ...moved.flatMap(transformAnchors)));
-    const point = apply(layerMatrix(layer, f, comp.fps), sampleTrack(layer.transform.anchor, f, comp.fps));
+    // a later line took the layer from under this one, so this line's rebase is not what the layer holds, and it has none left to move (L-88)
+    const stands = (layer.parent ?? null) === (parent?.id ?? null);
+    const point = apply(stands ? layerMatrix(layer, f, comp.fps) : multiply(oldToNew, layerMatrix({ ...layer, transform: was }, f, comp.fps)), sampleTrack(layer.transform.anchor, f, comp.fps));
     const lands = apply(chainAt(comp, parent, f), point);
     const held = apply(chainAt(comp, oldParent, f), apply(invert(oldToNew), point));
     const off = Math.round(Math.hypot(lands[0] - held[0], lands[1] - held[1]) * 10) / 10;
     if (off < 0.05) return;
-    const message = `"${layer.name}": re-based at frame ${frame} as the parent chains stood at that line, and they were keyed further down: at frame ${f}, where they land now, it sits ${off} px from the old chain. Write parentTo below those keys`;
+    // one that stands moves only if the rebase below the keys differs and can be written
+    if (stands && now.departed !== undefined && keepsStart(state, comp, layer, oldParent, parent, moved, now.departed, now.frame as number, oldToNew)) now.frame = now.departed;
+    const writes = now.frame === null || blocked(now.frame) === null;
+    const below = stands && writes && !writesAgain(comp, oldParent, parent, now.frame, oldToNew) ? '. Write parentTo below those keys' : '';
+    const message = `"${layer.name}": re-based at frame ${frame} as the parent chains stood at that line, and they were keyed further down: at frame ${f}, where they land now, it sits ${off} px from the old chain${below}`;
     state.report.push(motionItem('warn', 'PARENT_REBASE_ANIMATED', message, layer.id, { at: frame, landing: f, offset: off }));
-    freeFromFigmaBox(layer);
+    freeFromFigmaBox(state, layer);
   });
+}
+
+/** Whether a rebase on `frame`, the chains as they stand, is the one a line wrote. No frame, or a chain at no size there, is no such rebase. */
+function writesAgain(comp: Comp, oldTop: Layer | null, newTop: Layer | null, frame: number | null, written: Mat2x3): boolean {
+  if (frame === null) return false;
+  try {
+    return nearly(rebaseOn(comp, oldTop, newTop, frame), written);
+  } catch {
+    return false;
+  }
 }
 
 /** What the chains' keys are at a moment of the script, to tell whether a later line changed them. */
 function chainKeys(chains: Layer[]): string {
-  return JSON.stringify(chains.map((l) => transformTracks(l).map((t) => (isAnimated(t) && 'keys' in t ? t.keys.map((k) => [k.t, k.v]) : null))));
+  return JSON.stringify(chains.map((l) => transformTracks(l).map((t) => (isKeyed(t) ? t.keys.map((k) => [k.t, k.v]) : null))));
 }
 
-/** A layer rebased anywhere but the design's place sits where that chain lands, which is no longer where Figma's box says (L-10). */
-function freeFromFigmaBox(layer: Layer): void {
+/**
+ * A layer rebased anywhere but the design's place sits where that chain lands, which is no longer where Figma's box says (L-10). What
+ * hangs from it went with it, and finishMotion frees those of them the box check would refuse (L-68). An added layer has no box to free.
+ */
+function freeFromFigmaBox(state: MotionState, layer: Layer): void {
   const figma = layer.origin?.figma;
   if (figma !== undefined) figma.boxRebased = true;
+  state.rebased?.add(layer.id);
+}
+
+/** A layer read back on its design is in its Figma box again, so the box check reads it, unless the scene's own layer came free of it (L-71). */
+function backOnFigmaBox(state: MotionState, comp: Comp, layer: Layer): void {
+  if (designRecord(state, comp, layer.id)?.origin?.figma?.boxRebased === true) return;
+  delete layer.origin?.figma?.boxRebased;
+  state.rebased?.delete(layer.id);
 }
 
 export function moveLayer(moving: Bound, anchor: Bound, where: 'above' | 'below'): void {
@@ -674,7 +916,16 @@ export function duplicateLayer(state: MotionState, bound: Bound, name: unknown):
     comp.layers.splice(comp.layers.indexOf(h), 0, c);
   }
   comp.layers.splice(comp.layers.indexOf(layer), 0, copy);
-  // a copy has a design place as an added layer does: where it was made, which is what parentTo reads a chain through it against (L-54)
-  state.added?.set(id, structuredClone(copy));
+  // a copy has a design place as an added layer does, and it is its source's, whatever keys the source holds by this line: a record of
+  // the copy would hold those keys, read as "nothing says", and let one line of order flip an exit into an entrance (L-54, L-63). A source
+  // keyed in the scene gives a record with keys, so a copy of one stays unreadable, as L-54 rules
+  const source = state.scene?.comps.find((c) => c.id === comp.id)?.layers.find((l) => l.id === layer.id) ?? state.added?.get(layer.id);
+  const record = structuredClone(copy);
+  if (source !== undefined) {
+    record.transform = structuredClone(source.transform);
+    if (source.parent === undefined) delete record.parent;
+    else record.parent = source.parent;
+  }
+  state.added?.set(id, record);
   return layerHandle(state, { comp, layer: copy });
 }

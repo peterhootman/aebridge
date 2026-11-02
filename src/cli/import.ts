@@ -17,6 +17,7 @@ import { existsSync, realpathSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import os from 'node:os';
 import path from 'node:path';
 import type { AeirProject, FigmaScene, ReportItem } from '../ir/index.ts';
+import { fetchCommand, flagArg, planCommand, shellArg } from '../shared/shell.ts';
 import { type CommandContext, type CommandResult, flag, resolvePath, str } from './context.ts';
 import { assetDirFor, durationFlag, fpsFlag, irOutPath, pixelScaleFlag, relativizeAssets, writeIr } from './files.ts';
 import { fetchOptions, homeDir } from './figma.ts';
@@ -40,15 +41,16 @@ function moduleError(err: unknown, stage: string): ReportItem[] | null {
   return [...own, item('error', e.code, stage, e.message ?? e.code)];
 }
 
-function failure(items: ReportItem[], reportDir: string, out?: string): CommandResult {
+/** A failed import reports where a finished one would, beside the IR it would have written, and owns only the stages it got to (L-69, L-75). */
+function failure(items: ReportItem[], out: string, reached: readonly string[]): CommandResult {
   const first = items.find((i) => i.level === 'error');
-  return { items, payload: null, text: first ? `${first.code}: ${first.message}` : 'import failed', reportDir, ...(out === undefined ? {} : { document: { file: out } }), exitCode: 1 };
+  return { items, payload: null, text: first ? `${first.code}: ${first.message}` : 'import failed', reportDir: path.dirname(out), document: { file: out }, reached, exitCode: 1 };
 }
 
 /** Report codes after which the document is not a usable import: it is written under a .failed name, never as `out`. */
 const IMPORT_FATAL = new Set(['PLAN_FAILED', 'FIGMA_TOO_DEEP']);
 
-function done(ctx: CommandContext, doc: AeirProject, out: string, extra: ReportItem[] = [], degraded: string[] = []): CommandResult {
+function done(ctx: CommandContext, doc: AeirProject, out: string, extra: ReportItem[] = []): CommandResult {
   const fatal = [...doc.report, ...extra].find((i) => i.level === 'error' && IMPORT_FATAL.has(i.code));
   if (fatal) {
     // never leave an unplanned document where validate and build would pick it up (they would accept it)
@@ -56,7 +58,7 @@ function done(ctx: CommandContext, doc: AeirProject, out: string, extra: ReportI
     relativizeAssets(doc, failedOut);
     writeIr(failedOut, doc);
     const items = [...doc.report, ...extra];
-    return { items, payload: null, text: `${fatal.code}: ${fatal.message}\nthe unplanned document was written to ${display(failedOut, ctx.io.cwd)} for inspection only; ${display(out, ctx.io.cwd)} was not written`, reportDir: path.dirname(out), document: { file: out }, exitCode: 1 };
+    return { items, payload: null, text: `${fatal.code}: ${fatal.message}\nthe unplanned document was written to ${display(failedOut, ctx.io.cwd)} for inspection only; ${display(out, ctx.io.cwd)} was not written`, reportDir: path.dirname(out), document: { file: out }, reached: ['figma', 'import', 'plan'], exitCode: 1 };
   }
   relativizeAssets(doc, out);
   writeIr(out, doc);
@@ -65,9 +67,9 @@ function done(ctx: CommandContext, doc: AeirProject, out: string, extra: ReportI
   const rel = (p: string): string => display(p, ctx.io.cwd);
   const text = [
     `wrote ${rel(out)}: ${doc.comps.length} comp(s), ${layers} layer(s), ${doc.assets.length} asset(s), ${doc.fonts.length} font(s)`,
-    `next: aeb fonts doctor ${rel(out)} && aeb validate ${rel(out)} && aeb render ${rel(out)} -o preview/ --frames 0`,
+    `next: aeb fonts doctor ${shellArg(rel(out))} && aeb validate ${shellArg(rel(out))} && aeb render ${shellArg(rel(out))} -o preview/ --frames 0`,
   ].join('\n');
-  return { items, payload: doc, text, reportDir: path.dirname(out), document: { file: out }, degraded };
+  return { items, payload: doc, text, reportDir: path.dirname(out), document: { file: out, rewritten: true } };
 }
 
 function unsupported(stage: string, flagName: string, why: string): ReportItem {
@@ -157,8 +159,9 @@ function payloadBytes(input: string): number {
     .reduce((n, f) => n + statSync(path.join(input, f)).size, 0);
 }
 
-function dryRunResult(ctx: CommandContext, scene: FigmaScene, input: string, normItems: ReportItem[]): CommandResult {
-  const stage = ctx.spec.stage;
+function dryRunResult(ctx: CommandContext, scene: FigmaScene, input: string, normItems: ReportItem[], out: string): CommandResult {
+  // a dry run stops at the figma stage, so every row of it files there and the rows of a document it did not touch stay (L-95)
+  const stage = 'figma';
   const counts = sceneCounts(scene, payloadBytes(input));
   const items: ReportItem[] = [...normItems];
   const over: string[] = [];
@@ -172,10 +175,22 @@ function dryRunResult(ctx: CommandContext, scene: FigmaScene, input: string, nor
   const line = `scene ${scene.fileKey} (${scene.access}, version ${scene.version}): ${counts.layers} nodes, ${counts.texts} text, ${counts.vectors} vector, ${counts.images} image(s), depth ${counts.depth}, ${(counts.bytes / 1024).toFixed(0)} KB`;
   items.push(item('info', 'IMPORT_DRY_RUN', stage, `--dry-run: ${line}; no IR written`, { data: { counts, thresholds: PAYLOAD_THRESHOLDS } }));
   const payload = { scene: { fileKey: scene.fileKey, version: scene.version, access: scene.access, roots: scene.nodes.map((n) => (n as { id?: string }).id) }, counts, thresholds: PAYLOAD_THRESHOLDS, over };
-  // no IR is written: the report goes where the IR would have gone (-o), else the working directory, never into the input's folder
-  const outArg = str(ctx, 'out');
-  const reportDir = outArg !== undefined ? path.dirname(resolvePath(ctx, outArg)) : ctx.io.cwd;
-  return { items, payload, text: `${line}${over.length > 0 ? `\nabove the payload thresholds: ${over.join(', ')}` : ''}`, reportDir };
+  return { items: items.map((i) => ({ ...i, stage })), payload, text: `${line}${over.length > 0 ? `\nabove the payload thresholds: ${over.join(', ')}` : ''}`, reportDir: path.dirname(out), document: { file: out }, reached: [stage] };
+}
+
+/** The rows of the flags this build takes and does nothing with, on a finished import and a dry run alike. */
+function flagRows(ctx: CommandContext, scene: FigmaScene): ReportItem[] {
+  const stage = ctx.spec.stage;
+  const rows: ReportItem[] = [];
+  if (flag(ctx, 'outline-missing')) rows.push(unsupported(stage, 'outline-missing', 'outlining text whose font is missing is not implemented by src/figma in this build (FONT_SUBSTITUTED lists the faces)'));
+  // a plan holds its raster ids, and the replies saved under another plan are stale, so the folder this hint names is a new one. A scene with no key is 'local', the stand-in normalize gives it, which a plan would stamp as if it were one
+  const roots = scene.nodes.map((n) => (n as { id?: string }).id).join(',');
+  if (flag(ctx, 'rasters')) rows.push(unsupported(stage, 'rasters', `reference rasters are named when a dump is planned, in a new folder, since a saved reply belongs to its plan: aeb figma mcp <new-dump-dir> --op plan --file-key ${scene.fileKey === 'local' ? '<key>' : shellArg(scene.fileKey)} --roots ${roots === '' ? '<ids>' : shellArg(roots)} --raster-ids <ids>, with the ids of the nodes to raster; the import reads whatever the dump holds`));
+  if (str(ctx, 'fallback') === 'svg') {
+    if (scene.access !== 'mcp') rows.push(unsupported(stage, 'fallback svg', 'a REST response carries no SVG exports; the svg op is part of the MCP dump (aeb figma mcp <dump-dir> --next --fallback svg)'));
+    else if (!scene.svgs || Object.keys(scene.svgs).length === 0) rows.push(item('info', 'SVG_IMPORT_FALLBACK', stage, 'the dump holds no svg replies (every node was buildable, or the dump was taken without --fallback svg)'));
+  }
+  return rows;
 }
 
 /** aeb import figma <nodes.json|url|dir> --source rest|mcp -o <ir> ... */
@@ -203,13 +218,15 @@ export async function runImportFigma(ctx: CommandContext): Promise<CommandResult
     try {
       ref = fig.parseFigmaRef(arg);
     } catch (err) {
-      return failure(moduleError(err, stage) ?? [item('error', CLI_CODES.inputUnreadable, stage, String(err))], ctx.io.cwd);
+      const out = irOutPath(ctx, arg);
+      return failure(moduleError(err, stage) ?? [item('error', CLI_CODES.inputUnreadable, stage, String(err))], out, []);
     }
     if (ref.nodeIds.length === 0) throw new CliError(CLI_CODES.usage, `${arg} names no node (add ?node-id=12-34 to the URL)`);
     const cached = cachedNodes(ctx.io.cwd, ref.fileKey, ref.nodeIds, fig);
+    const nodesOut = irOutPath(ctx, fig.nodesCacheName(ref.nodeIds));
     if (cached) input = cached;
     else if (!flag(ctx, 'fetch')) {
-      return failure([item('error', 'BUDGET_BLOCKED', stage, `no cached nodes response for ${ref.fileKey} ${ref.nodeIds.join(',')} under .aeb/cache/figma/; fetching spends Tier 1 budget, so run aeb figma fetch or pass --fetch (or use the MCP dump, aeb figma mcp)`)], ctx.io.cwd);
+      return failure([item('error', 'BUDGET_BLOCKED', stage, `no cached nodes response for ${ref.fileKey} ${ref.nodeIds.join(',')} under .aeb/cache/figma/; fetching spends Tier 1 budget, so run ${fetchCommand(ref.fileKey, ref.nodeIds)} or pass --fetch (or use the MCP dump, ${planCommand(ref.fileKey, ref.nodeIds)})`)], nodesOut, []);
     } else {
       try {
         const fetchItems: ReportItem[] = [];
@@ -218,7 +235,7 @@ export async function runImportFigma(ctx: CommandContext): Promise<CommandResult
         pre.push(...fetchItems);
         input = res.nodesPath;
       } catch (err) {
-        return failure(moduleError(err, stage) ?? [item('error', CLI_CODES.failed, stage, (err as Error).message)], ctx.io.cwd);
+        return failure(moduleError(err, stage) ?? [item('error', CLI_CODES.failed, stage, (err as Error).message)], nodesOut, []);
       }
     }
   } else {
@@ -233,25 +250,26 @@ export async function runImportFigma(ctx: CommandContext): Promise<CommandResult
   let scene: FigmaScene;
   const normItems: ReportItem[] = [];
   const dumpDir = statSync(input).isDirectory();
+  const out = irOutPath(ctx, dumpDir ? `${path.basename(input)}.json` : input);
   // (a dry run writes nothing: its images go to a temporary folder that is removed afterwards)
   const dry = flag(ctx, 'dry-run');
-  const imgDir = !dumpDir ? undefined : dry ? mkdtempSync(path.join(os.tmpdir(), 'aeb-mcp-img-')) : assetDirFor(irOutPath(ctx, `${path.basename(input)}.json`));
+  const imgDir = !dumpDir ? undefined : dry ? mkdtempSync(path.join(os.tmpdir(), 'aeb-mcp-img-')) : assetDirFor(out);
   try {
-    scene = fig.normalize(input, { report: normItems, ...(imgDir ? { imgDir } : {}) });
+    scene = fig.normalize(input, { report: normItems, ...(dumpDir ? { shownDir: display(input, ctx.io.cwd) } : {}), ...(fallbackArg === 'svg' ? { shownFlags: ' --fallback svg' } : {}), ...(imgDir ? { imgDir } : {}) });
   } catch (err) {
     const errs = moduleError(err, stage);
     if (!errs) throw err;
-    const outArg = str(ctx, 'out');
-    return failure([...pre, ...errs], outArg !== undefined ? path.dirname(resolvePath(ctx, outArg)) : ctx.io.cwd);
+    return failure([...pre, ...errs], out, ['figma']);
   } finally {
     if (dry && imgDir) rmSync(imgDir, { recursive: true, force: true });
   }
   if (source !== undefined && scene.access !== source) {
     pre.push(item('warn', 'IMPORT_SOURCE_MISMATCH', stage, `--source ${source} was given but ${display(input, ctx.io.cwd)} is a ${scene.access === 'mcp' ? 'MCP dump' : 'REST response'}; it was imported as one`));
   }
-  if (flag(ctx, 'dry-run')) return dryRunResult(ctx, scene, input, [...pre, ...normItems]);
+  // a flag marked not built warns on a dry run too, which is the run meant to show what the real one would say
+  const extra: ReportItem[] = [...pre, ...flagRows(ctx, scene)];
+  if (dry) return dryRunResult(ctx, scene, input, [...extra, ...normItems, ...(flag(ctx, 'hard-wrap') ? [item('warn', 'HARD_WRAP_SKIPPED', stage, '--hard-wrap needs the composed line breaks, which this importer does not compute yet; the text wraps in AE, and the flag changed nothing')] : [])], out);
 
-  const out = irOutPath(ctx, scene.access === 'mcp' && statSync(input).isDirectory() ? `${path.basename(input)}.json` : input);
   const opts: Partial<import('../figma/index.ts').FigmaImportOptions> = {
     pixelScale,
     fps,
@@ -269,19 +287,15 @@ export async function runImportFigma(ctx: CommandContext): Promise<CommandResult
     noBoxSafety: flag(ctx, 'no-box-safety'),
     assetDir: assetDirFor(out),
     motionMap: fig.DEFAULT_MOTION_MAP,
+    rerun: `aeb import figma ${shellArg(arg.startsWith('-') ? `./${arg}` : arg)} -o ${shellArg(display(out, ctx.io.cwd))}${otherFlags(ctx)} --force`,
   };
   if (flag(ctx, 'no-reference')) opts.reference = '';
-  const extra: ReportItem[] = [...pre];
-  if (flag(ctx, 'outline-missing')) extra.push(unsupported(stage, 'outline-missing', 'outlining text whose font is missing is not implemented by src/figma in this build (FONT_SUBSTITUTED lists the faces)'));
-  if (flag(ctx, 'rasters')) extra.push(unsupported(stage, 'rasters', 'reference rasters are requested at dump time (aeb figma mcp --raster-ids ids, or aeb figma fetch --rasters); the import reads whatever the dump holds'));
   const deps = await figmaDeps();
   if (fallbackArg === 'svg') {
-    // 9.2: nodes of a type the importer cannot build come in as their SVG_STRING export (aeb figma mcp --next --fallback svg)
+    // 9.2: nodes of a type the importer cannot build come in as their SVG_STRING export (aeb figma mcp <dump-dir> --next --fallback svg)
     opts.fallback = 'svg';
     const svg = await import('../svg/index.ts');
     deps.importSvg = (text, o) => svg.importSvg(text, { ...svg.SVG_DEFAULTS, ...(o.name ? { name: o.name } : {}), ...(o.pixelScale ? { pixelScale: o.pixelScale } : {}) });
-    if (scene.access !== 'mcp') extra.push(unsupported(stage, 'fallback svg', 'a REST response carries no SVG exports; the svg op is part of the MCP dump (aeb figma mcp --next --fallback svg)'));
-    else if (!scene.svgs || Object.keys(scene.svgs).length === 0) extra.push(item('info', 'SVG_IMPORT_FALLBACK', stage, 'the dump holds no svg replies (every node was buildable, or the dump was taken without --fallback svg)'));
   }
   let doc: AeirProject;
   try {
@@ -289,10 +303,16 @@ export async function runImportFigma(ctx: CommandContext): Promise<CommandResult
   } catch (err) {
     const errs = moduleError(err, stage);
     if (!errs) throw err;
-    return failure([...normItems.filter((i) => !i.level.startsWith('info')), ...extra, ...errs], path.dirname(out), out);
+    return failure([...normItems.filter((i) => !i.level.startsWith('info')), ...extra, ...errs], out, ['figma', 'import']);
   }
   copyImagesIntoAssets(doc, assetDirFor(out));
   return done(ctx, doc, out, extra);
+}
+
+/** The flags this run was given, as they would be typed: a command printed for a second run imports what the first would have (L-81). */
+function otherFlags(ctx: CommandContext): string {
+  const printed = Object.entries(ctx.values).filter(([name, v]) => v !== undefined && v !== false && name !== 'out' && name !== 'force' && name !== 'json');
+  return printed.map(([name, v]) => (v === true ? ` --${name}` : ` ${flagArg(name, String(v))}`)).join('');
 }
 
 /**
@@ -359,7 +379,7 @@ export async function runImportSvg(ctx: CommandContext): Promise<CommandResult> 
   } catch (err) {
     const errs = moduleError(err, ctx.spec.stage);
     if (!errs) throw err;
-    return failure(errs, path.dirname(out), out);
+    return failure(errs, out, ['svg']);
   }
   return done(ctx, doc, out);
 }
@@ -404,7 +424,7 @@ export async function runImportPng(ctx: CommandContext): Promise<CommandResult> 
   } catch (err) {
     const errs = moduleError(err, ctx.spec.stage);
     if (!errs) throw err;
-    return failure(errs, path.dirname(out), out);
+    return failure(errs, out, ['svg']);
   }
   doc.meta.source = { kind: 'svg', file, sha256: createHash('sha256').update(bytes).digest('hex') };
   doc.meta.generator = `${doc.meta.generator} (aeb import png)`;
@@ -456,7 +476,7 @@ export async function runImportLottie(ctx: CommandContext): Promise<CommandResul
   } catch (err) {
     const errs = moduleError(err, ctx.spec.stage);
     if (!errs) throw err;
-    return failure(errs, path.dirname(out), out);
+    return failure(errs, out, ['lottie']);
   }
   const { doc, files } = res;
   const assetDir = assetDirFor(out);

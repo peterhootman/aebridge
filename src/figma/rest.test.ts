@@ -103,6 +103,44 @@ test('a fetch spends /me and /meta (Tier 3) and one Tier 1 nodes call, counted i
   assert.ok(!calls2.some((c) => c.url.includes('/nodes?') || c.url.endsWith('/v1/me')));
 });
 
+test('--rasters is not built: it requests no image, says so as a warn, and its advice does not send the reader round again', async () => {
+  const { home, cwd } = dirs();
+  const calls: Call[] = [];
+  const report: ReportItem[] = [];
+  await figmaFetch(opts({ rasters: true }), { fetchImpl: figma(calls), home, cwd, env: env(home), report });
+  assert.ok(!calls.some((c) => /\/v1\/images\//.test(c.url)), calls.map((c) => c.url).join(' '));
+  const row = report.find((i) => i.code === 'FIGMA_RASTERS_DEFERRED');
+  assert.equal(row?.level, 'warn');
+  assert.match(row?.message ?? '', /^--rasters is not built: nothing calls GET \/v1\/images, so this fetch changed nothing for it\. A reference raster comes from an MCP dump planned with its ids: aeb figma mcp <dump-dir> --op plan --file-key \S+ --roots 1:2 --raster-ids <ids>$/);
+  assert.doesNotMatch(row?.message ?? '', /fetch again|aeb figma fetch/);
+});
+
+test('--rasters on a URL names the key and the roots the URL gave, not the URL: the hint is pasted as it stands', async () => {
+  const { home, cwd } = dirs();
+  const report: ReportItem[] = [];
+  await figmaFetch(opts({ fileKey: `https://www.figma.com/design/${KEY}/x?node-id=1-2`, nodeIds: [], rasters: true }), { fetchImpl: figma([]), home, cwd, env: env(home), report });
+  const message = report.find((i) => i.code === 'FIGMA_RASTERS_DEFERRED')?.message ?? '';
+  assert.ok(message.endsWith(`--file-key ${KEY} --roots 1:2 --raster-ids <ids>`), message);
+  assert.doesNotMatch(message, /https?:/);
+});
+
+test('--rasters with nodes both in a URL and in --nodes prints them all, and a bare key prints as it came', async () => {
+  const { home, cwd } = dirs();
+  const report: ReportItem[] = [];
+  await figmaFetch(opts({ fileKey: `https://www.figma.com/design/${KEY}/x?node-id=1-2`, nodeIds: ['3:4'], rasters: true }), { fetchImpl: figma([]), home, cwd, env: env(home), report });
+  assert.match(report.find((i) => i.code === 'FIGMA_RASTERS_DEFERRED')?.message ?? '', /--roots 1:2,3:4 --raster-ids <ids>$/);
+  const bare: ReportItem[] = [];
+  await figmaFetch(opts({ rasters: true }), { fetchImpl: figma([]), home, cwd, env: env(home), report: bare });
+  assert.ok((bare.find((i) => i.code === 'FIGMA_RASTERS_DEFERRED')?.message ?? '').endsWith(`--file-key ${KEY} --roots 1:2 --raster-ids <ids>`));
+});
+
+test('--rasters keeps an instance id one word: a semicolon would end the printed command', async () => {
+  const { home, cwd } = dirs();
+  const report: ReportItem[] = [];
+  await figmaFetch(opts({ nodeIds: ['I1:2;3:4'], rasters: true }), { fetchImpl: figma([]), home, cwd, env: env(home), report });
+  assert.ok((report.find((i) => i.code === 'FIGMA_RASTERS_DEFERRED')?.message ?? '').endsWith(`--file-key ${KEY} --roots "I1:2;3:4" --raster-ids <ids>`), JSON.stringify(report));
+});
+
 test('--version pins the cache and skips /meta', async () => {
   const { home, cwd } = dirs();
   const calls: Call[] = [];
@@ -134,6 +172,42 @@ test('the monthly Tier 1 cap (6) refuses with BUDGET_BLOCKED before anything is 
   assert.equal(paid.spent.tier1, 1);
 });
 
+test('L-98: BUDGET_BLOCKED names the fetch by name with --plan-info and the real key and ids, since aeb import figma takes neither --plan-info nor --seat', async () => {
+  const { home, cwd } = dirs();
+  for (let i = 0; i < 6; i++) await figmaFetch(opts({ nodeIds: [`1:${i + 10}`] }), { fetchImpl: figma([]), home, cwd, env: env(home) });
+  const blocked = async (): Promise<string> => {
+    try {
+      await figmaFetch(opts({ nodeIds: ['1:99'] }), { fetchImpl: figma([]), home, cwd, env: env(home) });
+    } catch (e) {
+      if (e instanceof FigmaError && e.code === 'BUDGET_BLOCKED') return e.message;
+      throw e;
+    }
+    throw new Error('it fetched');
+  };
+  const message = await blocked();
+  assert.ok(message.includes(`aeb figma fetch ${KEY} --nodes 1:99 --plan-info whoami.json`), message);
+  assert.ok(message.includes(`aeb figma mcp <dump-dir> --op plan --file-key ${KEY} --roots 1:99`), message);
+  assert.doesNotMatch(message, /--seat|or pass --plan-info/);
+});
+
+test('L-98: the same way out where the ledger itself refuses, past a count another process spent while this one read /meta', async () => {
+  const { home, cwd } = dirs();
+  await figmaFetch(opts({ nodeIds: ['1:10'] }), { fetchImpl: figma([]), home, cwd, env: env(home) });
+  const spent = (): void => {
+    const file = path.join(home, '.aeb', 'figma-ledger.json');
+    const ledger = JSON.parse(readFileSync(file, 'utf8')) as { rest: Record<string, { tier1: number }> };
+    for (const entry of Object.values(ledger.rest)) entry.tier1 = 6;
+    writeFileSync(file, JSON.stringify(ledger));
+  };
+  const late = figma([], [{ match: '/meta', respond: () => (spent(), res(200, { file: { version: '777', name: 'file' } })) }]);
+  await assert.rejects(figmaFetch(opts({ nodeIds: ['1:99'] }), { fetchImpl: late, home, cwd, env: env(home) }), (e: unknown) => {
+    assert.ok(e instanceof FigmaError && e.code === 'BUDGET_BLOCKED', String(e));
+    assert.ok(e.message.startsWith('the monthly Tier 1 budget is spent (6 of 6)'), e.message);
+    assert.ok(e.message.includes(`aeb figma fetch ${KEY} --nodes 1:99 --plan-info whoami.json`), e.message);
+    return true;
+  });
+});
+
 test('a cache miss without --fetch is BUDGET_BLOCKED; --dry-run spends nothing', async () => {
   const { home, cwd } = dirs();
   await assert.rejects(figmaFetch(opts({ fetch: false }), { fetchImpl: figma([]), home, cwd, env: env(home) }), (e: unknown) => e instanceof FigmaError && e.code === 'BUDGET_BLOCKED');
@@ -143,6 +217,23 @@ test('a cache miss without --fetch is BUDGET_BLOCKED; --dry-run spends nothing',
   assert.equal(r.spent.tier1, 0);
   assert.ok(report.some((i) => i.code === 'FIGMA_DRY_RUN'));
   assert.ok(!calls.some((c) => c.url.includes('/nodes?')));
+});
+
+test('a dry run with a token sends the /meta version check and says it did; a pinned version sends nothing, and --rasters warns on either', async () => {
+  const { home, cwd } = dirs();
+  const calls: Call[] = [];
+  const report: ReportItem[] = [];
+  const r = await figmaFetch(opts({ dryRun: true, rasters: true }), { fetchImpl: figma(calls), home, cwd, env: env(home), report });
+  assert.deepEqual(calls.map((c) => new URL(c.url).pathname.split('/').pop()), ['meta']);
+  assert.equal(r.spent.tier3, 1);
+  assert.match(report.find((i) => i.code === 'FIGMA_DRY_RUN')?.message ?? '', /1 Tier 3 \/meta, already sent to read the version/);
+  assert.ok(report.some((i) => i.code === 'FIGMA_RASTERS_DEFERRED'));
+  const pinned: Call[] = [];
+  const rows: ReportItem[] = [];
+  await figmaFetch(opts({ dryRun: true, version: '7' }), { fetchImpl: figma(pinned), home, cwd, env: env(home), report: rows });
+  assert.deepEqual(pinned, []);
+  assert.match(rows.find((i) => i.code === 'FIGMA_DRY_RUN')?.message ?? '', /1 Tier 3 \/meta \(skipped: version pinned\)/);
+  assert.ok(!rows.some((i) => i.code === 'FIGMA_RASTERS_DEFERRED'), 'control: no flag, no row');
 });
 
 test('429 with Retry-After on a Tier 3 call is retried (counted twice); Tier 1 of type low is not retried', async () => {
@@ -168,6 +259,8 @@ test('400 Request too large and 504 are not retried: BUDGET_SPLIT_REQUIRED with 
   await assert.rejects(figmaFetch(opts({ nodeIds: ['1:2', '1:3'] }), { fetchImpl: figma(calls, script), home, cwd, env: env(home) }), (e: unknown) => {
     assert.ok(e instanceof FigmaError && e.code === 'BUDGET_SPLIT_REQUIRED');
     assert.deepEqual((e.items[0]?.data as { split: string[][] }).split, [['1:2'], ['1:3']]);
+    assert.equal(e.items[0]?.message, e.message, 'the CLI prints the item, so the item carries the plan');
+    assert.match(e.items[0]?.message ?? '', /Request too large for 2 id\(s\); not retried\. Split into 2 request\(s\).*: 1:2 \| 1:3$/);
     return true;
   });
   assert.equal(calls.filter((c) => c.url.includes('/nodes?')).length, 1);
@@ -301,10 +394,12 @@ test('proxy settings: scheme-less values get http://, NO_PROXY applies, HTTP_PRO
   const err = Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('unable to get local issuer certificate'), { code: 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY' }) });
   assert.deepEqual(errorChain(err).map((c) => c.code ?? ''), ['', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY']);
   assert.match(caExportHelp('darwin'), /security find-certificate/);
+  assert.match(caExportHelp('darwin'), /^mkdir -p ~\/\.aeb && security /, 'L-98: > fails on a machine that has not made the folder');
+  assert.match(caExportHelp('linux'), /^mkdir -p ~\/\.aeb && cat /);
   assert.match(caExportHelp('win32'), /certmgr|certutil/);
   const { home, cwd } = dirs();
   const tlsFail: FetchLike = async () => {
     throw err;
   };
-  await assert.rejects(figmaFetch(opts(), { fetchImpl: tlsFail, home, cwd, env: env(home) }), (e: unknown) => e instanceof FigmaError && e.code === 'FIGMA_TLS_UNTRUSTED' && /--ca-file/.test(e.message));
+  await assert.rejects(figmaFetch(opts(), { fetchImpl: tlsFail, home, cwd, env: env(home) }), (e: unknown) => e instanceof FigmaError && e.code === 'FIGMA_TLS_UNTRUSTED' && /--ca-file/.test(e.message) && /Node's own --use-system-ca/.test(e.message) && !/Run with --use-system-ca/.test(e.message));
 });

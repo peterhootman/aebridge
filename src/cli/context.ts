@@ -34,6 +34,10 @@ export interface CommandResult {
   reportDir: string | null;
   /** The document this report is about, when the folder may hold others: a report on another one starts fresh. */
   document?: ReportDocument;
+  /** A refusal's, a dry run's or a bake's: the stages it got to, its own among them where it did, so the rows of the others stay (mergeReport). */
+  reached?: readonly string[];
+  /** A finished run's that reports in a folder of its own: the folder a refusal of it reported in, which loses that stage's rows (dropStage). */
+  settles?: string;
   /** Steps this run could not perform; they go into the banner. */
   degraded?: string[];
   /** Overrides the exit status derived from the items. */

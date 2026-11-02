@@ -3,7 +3,7 @@
 // (parse gate, one script at a time, the lock file, never kill osascript) live in run().
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { clearLaunchLock, evidenceFiles, LaunchError, probe, probeIngestAll, readBundleManifest, run, stoppedFiles, type RunResult } from '../ae/index.ts';
+import { clearLaunchLock, evidenceFiles, LaunchError, owedEvidence, probe, probeIngestAll, run, stepAfter, stoppedFiles, type RunResult } from '../ae/index.ts';
 import type { ReportItem } from '../ir/index.ts';
 import { type CommandContext, type CommandResult, flag, numberFlag, resolvePath, str } from './context.ts';
 import { exportTimingLine } from './evidence.ts';
@@ -50,23 +50,12 @@ export function runProblems(result: Pick<RunResult, 'exit' | 'ms' | 'path' | 'st
   return [];
 }
 
-/** The step after a launch that worked: an exporter's run goes to the gate, a build's to its evidence. A loose script has neither. */
-export function nextStep(script: string, reportDir: string, cwd: string, bundle = true): string | null {
-  if (!bundle) return null;
-  return `next: aeb ${path.basename(script) === 'aeb-export.jsx' ? 'motion verify' : 'evidence ingest'} ${display(reportDir, cwd)}`;
-}
+export { owedEvidence };
 
-/**
- * What a launch of this script has to leave. A loose script owes nothing, and neither does a build made with --no-evidence-aep, which
- * asked for none.
- */
-export function owedEvidence(script: string): 'run' | 'export' | null {
-  const manifest = readBundleManifest(path.dirname(script))?.manifest;
-  if (!manifest) return null;
-  const name = path.basename(script);
-  if (name === 'aeb-export.jsx') return 'export';
-  if (name !== (manifest.entry ?? `${manifest.name}.jsx`)) return null;
-  return manifest.options?.evidenceAep === false ? null : 'run';
+/** The line after a launch that worked, where the script owes a step. */
+export function nextStep(script: string, reportDir: string, cwd: string): string | null {
+  const step = stepAfter(script, display(reportDir, cwd));
+  return step === null ? null : `next: ${step}`;
 }
 
 /** The files a run could report through, with their mtimes, taken just before a launch: what differs afterwards is what the launch left. */
@@ -154,7 +143,7 @@ export async function runAeRun(ctx: CommandContext): Promise<CommandResult> {
   const lines = [`ran ${display(result.script, ctx.io.cwd)} via ${result.path}${result.app.name ? ` (${result.app.name}, ${result.app.by})` : ''}: exit ${result.exit} after ${result.ms} ms${split}`];
   if (spent) lines.push(spent.line);
   if (result.status) lines.push(result.status);
-  const next = nextStep(result.script, reportDir, ctx.io.cwd, existsSync(path.join(reportDir, 'manifest.json')));
+  const next = nextStep(result.script, reportDir, ctx.io.cwd);
   if (!ok) lines.push(`the run did not complete: ${items[0]?.message ?? 'see the report'}`);
   else if (next !== null) lines.push(next);
   return {

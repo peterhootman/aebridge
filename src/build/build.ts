@@ -6,7 +6,7 @@
 // rasterize or frameFootage decision without its asset, is BUILD_PLAN_DRIFT; without a planner PLAN_SKIPPED is a
 // warning), lint the compiled document, check the calibration the document needs on the target (conservative-mode skips
 // are reported, and refused under --strict-probes), predict substituted fonts and unreachable comps, apply the
-// expression policy of section 15 to the build copy only (Snapshot.doc keeps every expression), read, hash and size the
+// expression policy of section 15 to the build copy only (Snapshot.doc keeps what it drops), read, hash and size the
 // image assets (one bundle file per content hash), toBuildDoc, refuse a value outside AE's range and a keyed track the run
 // could not write as it stands (keyIssues), generate one .ffx per distinct stop list and paint kind,
 // chunk, write the manifest literal, the exporter config and the entry, copy the runtime from runtime/dist (refused with
@@ -22,7 +22,7 @@ import { ulid } from 'ulid';
 import type { AeirProject, BuildDoc, BuildResult, GradientStops, PlanOptions, ReportItem, Snapshot } from '../ir/types.ts';
 import { lint, validate } from '../ir/index.ts';
 import { compileAe } from '../shared/index.ts';
-import { curvesLost, holdsKeys, walkTracks } from '../shared/compile.ts';
+import { curvesLost, expressionsLost, holdsKeys, walkTracks } from '../shared/compile.ts';
 import { trackInfoOf } from '../ae/track-info.ts';
 import { buildRates, get as calibrationGet, targets as calibrationTargets, targetKey } from '../calibration.ts';
 import { astGate, resolveIncludes, type GateResult } from './ast-gate.ts';
@@ -316,7 +316,7 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
 
   // ---- validate the input
   const invalid = validate(doc, STAGE);
-  if (invalid.length && !opts.force) throw new BuildError('IR_INVALID', `the document does not match the IR schema (${invalid.length} problem(s)); run aeb validate`, invalid);
+  if (invalid.length && !opts.force) throw new BuildError('IR_INVALID', `the document does not match the IR schema (${invalid.length} problem(s)); run aeb validate <ir>`, invalid);
   report.push(...invalid);
 
   // ---- an import that never reached its plan (10.18 refusal, applyPlan threw): the stage-build planner only re-checks
@@ -324,7 +324,7 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   const planFailed = doc.report.some((r) => r.code === 'PLAN_FAILED' && r.level === 'error');
   const unplannedFigma = figmaSource(doc.meta.source) !== null && doc.plan.length === 0 && doc.comps.some((c) => c.layers.some((l) => l.role === 'group' && l.origin?.figma !== undefined));
   if ((planFailed || unplannedFigma) && !opts.force) {
-    throw new BuildError('BUILD_UNPLANNED', `the document ${planFailed ? 'carries PLAN_FAILED from its import' : 'is a Figma import whose containers were never planned (doc.plan is empty)'}: re-import it (aeb import figma; past the layer budget, aeb import figma --force) or split the frame into smaller imports. aeb build ae has no --force: only an API caller (BuildOptions.force) builds an unplanned document as it is`);
+    throw new BuildError('BUILD_UNPLANNED', `the document ${planFailed ? 'carries PLAN_FAILED from its import' : 'is a Figma import whose containers were never planned (doc.plan is empty)'}: re-import it (aeb import figma <input>; past the layer budget, aeb import figma <input> --force) or split the frame into smaller imports. aeb build ae has no --force: only an API caller (BuildOptions.force) builds an unplanned document as it is`);
   }
   if (planFailed || unplannedFigma) report.push(item('warn', 'BUILD_UNPLANNED', 'built with BuildOptions.force (API only) although the import never reached its plan: clip precomps, bg layers and the layer budget were not applied'));
 
@@ -339,7 +339,8 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   // ---- compile, plan, compile
   const compileOpts = { kindOf: trackInfoOf };
   let work = compileAe(doc, compileOpts);
-  for (const l of curvesLost(doc, work)) report.push(item('warn', 'POSITION_CURVE_LOST', `"${l.name}": an overshoot or a per-dimension ease moved its Position to separate dimensions, which hold no spatial tangents, so its curve is straight on every segment; run it through aeb motion run, which bakes that segment instead`, l.id));
+  for (const at of expressionsLost(doc, work)) report.push(item('warn', 'EXPRESSION_DROPPED', 'a static Position flagged separated compiles to two 1D axes, and an expression written for one joint property does not go onto them; the IR keeps it, the build snapshot does not, and it is not built', at));
+  for (const l of curvesLost(doc, work)) report.push(item('warn', 'POSITION_CURVE_LOST', `"${l.name}": an overshoot or a per-dimension ease moved its Position to separate dimensions, which hold no spatial tangents, so its curve is straight on every segment; run it through aeb motion run <script> --scene <ir> -o <ir>, which bakes that segment instead`, l.id));
   const planner = opts.planner === null ? null : (opts.planner ?? loadPlanner());
   if (planner) {
     const planned = planAtBuild(work, planner, { force: opts.force ?? false, ...(opts.components ? { components: opts.components } : {}) });
@@ -350,7 +351,7 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   }
   const lintItems = lint(work, 'ae', { stage: STAGE });
   const lintErrors = lintItems.filter((r) => r.level === 'error');
-  if (lintErrors.length && !opts.force) throw new BuildError('IR_INVALID', `lint found ${lintErrors.length} error(s); run aeb validate`, lintItems);
+  if (lintErrors.length && !opts.force) throw new BuildError('IR_INVALID', `lint found ${lintErrors.length} error(s); run aeb validate <ir>`, lintItems);
   report.push(...lintItems.filter((r) => r.level !== 'info'));
 
   // ---- conservative mode (6.7), fonts, comps
@@ -361,7 +362,7 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   report.push(...cal.report, ...fontReport(work), ...compReport(work));
   work.meta.buildId = buildId;
   work.meta.aeTarget = aeTarget as NonNullable<AeirProject['meta']['aeTarget']>;
-  // The expression policy edits a copy: Snapshot.doc (the merge base) keeps every expression the IR had.
+  // The expression policy edits a copy: Snapshot.doc (the merge base) keeps every expression the compile left (expressionsLost above).
   const emit = structuredClone(work);
   report.push(...expressionPolicy(emit, opts.allowExpressions === true));
 

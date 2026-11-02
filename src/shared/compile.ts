@@ -143,6 +143,23 @@ export function curvesLost(before: AeirProject, after: AeirProject): Layer[] {
   return lost;
 }
 
+/**
+ * The expressions a compile left behind, as pointers: the rule above turns a static Position flagged separated into two axes, and they
+ * take no text. Written for one joint property, an expression there would return an array on a 1D axis, which is an error on After Effects
+ * that nothing here has read, so the rule does not carry it as it does on a keyed track. An empty text is no expression (L-58).
+ */
+export function expressionsLost(before: AeirProject, after: AeirProject): string[] {
+  const lost: string[] = [];
+  after.comps.forEach((comp, c) => {
+    comp.layers.forEach((layer, l) => {
+      const was = before.comps[c]?.layers[l]?.transform.position;
+      if (was === undefined || 'separated' in was || 'keys' in was || !was.expression || !('separated' in layer.transform.position)) return;
+      lost.push(`/comps/${c}/layers/${l}/transform/position/expression`);
+    });
+  });
+  return lost;
+}
+
 function pad(v: number[] | undefined, dims: number): number[] {
   const out: number[] = [];
   for (let i = 0; i < dims; i += 1) out.push(v?.[i] ?? 0);

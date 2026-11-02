@@ -5,7 +5,9 @@ import path from 'node:path';
 import { aboveVersion, qualifyPointer, toMatchPath } from '../ae/index.ts';
 import { lint, validate, escapePointer, type AeirProject, type Layer, type ReportItem } from '../ir/index.ts';
 import { type CommandContext, type CommandResult, readJson, resolvePath, flag, str } from './context.ts';
-import { CLI_CODES, CliError } from './report.ts';
+import { shellArg } from '../shared/shell.ts';
+import { display } from './paths.ts';
+import { CLI_CODES, CliError, namingIr } from './report.ts';
 
 export const AE_VERSION_ABOVE_TARGET = 'AE_VERSION_ABOVE_TARGET';
 
@@ -84,9 +86,10 @@ export function runValidate(ctx: CommandContext): CommandResult {
   const doc = readJson(file, 'validate');
   const items: ReportItem[] = validate(doc, 'validate');
   const degraded: string[] = [];
+  const shown = shellArg(display(file, ctx.io.cwd));
   const schemaOk = !items.some((i) => i.level === 'error');
   if (schemaOk) {
-    items.push(...lint(doc as AeirProject, flag(ctx, 'lottie-safe') ? 'lottie-safe' : 'ae', { stage: 'validate' }));
+    items.push(...namingIr(lint(doc as AeirProject, flag(ctx, 'lottie-safe') ? 'lottie-safe' : 'ae', { stage: 'validate' }), shown));
     const target = str(ctx, 'target-ae');
     if (target !== undefined) {
       if (!/^\d+(\.\d+)?$/.test(target)) throw new CliError(CLI_CODES.usage, `--target-ae expects a version like 24.0, got ${JSON.stringify(target)}`);

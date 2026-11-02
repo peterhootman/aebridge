@@ -1646,3 +1646,9 @@ Where After Effects was left, 14:22: `work/last/guard.sh`, `aeb ae run <scratchp
 | 6, the gates can fail | 8,637 of 8,856, 219 by rule, 0 unexplained; 80 of 80; 32 of 32; 350 of 352; 48,396 of 48,396 past tolerance; 23,844 of 23,844 readings; 33,788 of 33,788 stray expressions; 20 of 20 changed or removed. On real AE a wrong curve exits 1 with 0 failures in the 1,534 stored comparisons and 4 played rows, and on stretched layers with bit, handle and exact at 0 failures and 226 played rows |
 | 8, last build and check | exit 0, 2090 tests, 2089 pass, 0 fail, 1 skipped; same fingerprint |
 
+
+## What moved after the last run
+
+Everything from the eighth review on, L-62 to L-99 and section 21 items 133 to 180, moved what the tools refuse, say and report, and how the box check reads a scene. `runtime/` and `dist/runtime` did not move: `diff -r` against 573705b prints nothing, so no script that runs in After Effects changed. The section 7 example, reveal and UI Card entrance write the same IR, byte for byte, 397,802, 101,885 and 721,800 bytes, the ease matrix builds its 797 cells, and `aeb motion verify` prints the same lines on the six bundles of the last run. So the numbers above still stand for what After Effects does. The live run of the final commit is below.
+
+The last two reads of that work ran on frozen copies, with no After Effects and no network. Eight readers took 66,553 and 15,500 generated scripts, 22,000 runs on planted boxes, 5,678 script and scene pairs against the baseline, about 177 report commands and about 190 claims taken literally, and found 7 blockers and 17 majors, which L-82 to L-98 answer. Three readers then took 123,608 generated scripts on three trees, 700 fuzzed report commands and about 130 claims, and found 1 blocker and 4 majors, which L-99 answers. That blocker was L-91, a repair of the first read, which is withdrawn.
