@@ -88,12 +88,19 @@ test('a launcher that failed says why in the message, which is what report.md an
   assert.doesNotMatch(only?.message ?? '', /more/);
 });
 
-test('the step after a launch: an exporter goes to the gate, a build to its evidence', () => {
+test('the step after a launch: a build goes to its evidence, and an exporter to the gate or to the ingest, since nothing here can tell an edited bundle', () => {
   const home = tempDir('aeb-next-');
   const bundle = path.join(home, 'x-01');
   mkdirSync(bundle);
   writeFileSync(path.join(bundle, 'manifest.json'), JSON.stringify({ name: 'x', entry: 'x.jsx' }));
-  assert.equal(nextStep(path.join(bundle, 'aeb-export.jsx'), bundle, home), 'next: aeb motion verify x-01');
+  mkdirSync(path.join(bundle, 'EVIDENCE'));
+  assert.equal(nextStep(path.join(bundle, 'aeb-export.jsx'), bundle, home), 'next, on a bundle nobody touched: aeb motion verify x-01\nnext, on a bundle a human edited: aeb ae ingest x-01/EVIDENCE/export-<nn>.aep -o work/x.ae.aeir.json');
+  writeFileSync(path.join(bundle, 'EVIDENCE', 'export-02.aep'), '');
+  writeFileSync(path.join(bundle, 'EVIDENCE', 'export-09.1.aep'), '');
+  writeFileSync(path.join(bundle, 'EVIDENCE', 'export-09.2.aep'), '');
+  assert.equal(nextStep(path.join(bundle, 'aeb-export.jsx'), bundle, home), 'next, on a bundle nobody touched: aeb motion verify x-01\nnext, on a bundle a human edited: aeb ae ingest x-01/EVIDENCE/export-09.1.aep -o work/x.ae.aeir.json', 'the newest, by its first part, as the ingest takes it');
+  writeFileSync(path.join(bundle, 'EVIDENCE', 'export-10.json'), '{}');
+  assert.match(nextStep(path.join(bundle, 'aeb-export.jsx'), bundle, home) as string, /aeb ae ingest x-01\/EVIDENCE\/export-10\.json -o /, 'the file channel\'s, when it is newer');
   assert.equal(nextStep(path.join(bundle, 'x.jsx'), bundle, home), 'next: aeb evidence ingest x-01');
   assert.equal(nextStep(path.join(home, 'state.jsx'), home, home), null, 'a loose script has no evidence to ingest');
 });

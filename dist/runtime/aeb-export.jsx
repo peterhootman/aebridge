@@ -347,8 +347,9 @@ AEB.X.readConfig = function (ctx, dir) {
 //
 // Roots (P3-8): every comp whose 'aeb' comp marker carries the config's buildId, wherever the viewer is, so a precomp left open
 // exports the whole build; the active comp only when none does; every comp with an 'aeb' marker when the config names no build and
-// no comp is active. A queue reaches every comp a precomp layer references, once each, and ExportDoc.roots says where it started: a comp
-// nothing walked says nothing about its layers. Two passes (P3-23): the first collects every comp and layer and who keeps each token, since
+// no comp is active. A queue reaches every comp a precomp layer references, once each, and ExportDoc.roots says where it started and rootsBy how
+// it found them: after a walk by marker a built comp it did not reach is gone from the project, and after the active comp stood in that says
+// nothing about its layers. Two passes (P3-23): the first collects every comp and layer and who keeps each token, since
 // AE copies a comment with a layer or a comp and leaves the original its id, so a copy always holds the higher one. Within one token
 // the lowest id keeps it and every other is minted aeb:ae:<ulid>, written back and exported with copyOf; a precompose gives moved layers
 // new ids and no copies, so their tokens stand. Identity (section 11.2): a token is a first comment line matching
@@ -464,6 +465,7 @@ AEB.X.markedComps = function (cfg) {
 
 AEB.X.roots = function (ctx, cfg) {
   var roots = cfg.buildId ? AEB.X.markedComps(cfg) : [], active = null;
+  ctx.rootsBy = 'marker';
   if (roots.length) {
     return roots;
   }
@@ -473,6 +475,7 @@ AEB.X.roots = function (ctx, cfg) {
     active = null;
   }
   if (active && AEB.X.isComp(active)) {
+    ctx.rootsBy = 'active';
     return [active];
   }
   roots = AEB.X.markedComps(cfg);
@@ -1831,6 +1834,7 @@ AEB.X.main = function () {
       scope: 'full',
       channel: ctx.channel,
       roots: [],
+      rootsBy: ctx.rootsBy,
       comps: [],
       filtered: ctx.filtered
     };

@@ -10,7 +10,7 @@ import type { AeirProject, ReportItem } from '../ir/index.ts';
 import { applyPlan, planIsolation } from '../plan/index.ts';
 import { holdsKeys } from '../shared/compile.ts';
 import { shellArg } from '../shared/shell.ts';
-import { type CommandContext, type CommandResult, flag, readJson, resolvePath, str } from './context.ts';
+import { type CommandContext, type CommandResult, flag, oneOf, readJson, resolvePath, str } from './context.ts';
 import { CLI_CODES, CliError, item, namingIr } from './report.ts';
 import { assetRootFor, frameList } from './files.ts';
 import { display } from './paths.ts';
@@ -27,13 +27,6 @@ export function nextHandoffDir(cwd: string, name: string): string {
     }
   }
   return path.join(root, `${name}-${String(max + 1).padStart(2, '0')}`);
-}
-
-function oneOf<T extends string>(ctx: CommandContext, name: string, allowed: readonly T[]): T | undefined {
-  const v = str(ctx, name);
-  if (v === undefined) return undefined;
-  if (!(allowed as readonly string[]).includes(v)) throw new CliError(CLI_CODES.usage, `--${name} expects ${allowed.join(', ')}, got ${JSON.stringify(v)}`);
-  return v as T;
 }
 
 export function buildOptions(ctx: CommandContext, doc: AeirProject): BuildOptions {

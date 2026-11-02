@@ -50,7 +50,7 @@ import { aebHome } from '../shared/home.ts';
 import type { ReportItem } from '../ir/types.ts';
 import { formatProblems, gateScript, gateText, type GateProblem, type GateWarning } from './gate.ts';
 import { astGate, gateKind } from '../build/ast-gate.ts';
-import { readBundleManifest, stepAfter } from './evidence.ts';
+import { readBundleManifest, stepsAfter } from './evidence.ts';
 
 export const AE_BUNDLE_ID = 'com.adobe.AfterEffects.application';
 export const DEFAULT_TIMEOUT_S = 3600;
@@ -892,10 +892,10 @@ export async function run(entry: string, opts: RunOptions = {}): Promise<RunResu
         keepLock = true;
         const timedOutAt = new Date().toISOString();
         updateLock(lockFile, { ...info, osascriptPid: null, aeStillRunning: true, timedOutAt });
-        const after = stepAfter(script, path.dirname(script));
+        const after = stepsAfter(script, path.dirname(script));
         throw new LaunchError(
           'LAUNCH_TIMEOUT',
-          `After Effects did not answer in ${ms} ms (with timeout of ${timeout} seconds): ${path.basename(script)} may be running, or may never have started, so look for a modal in AE. The lock is kept so no second script can be sent. ${after === null ? 'Wait for it to finish' : `Wait for its evidence, then ${after}`}; run aeb ae clear-lock only once AE sits idle with no script running`,
+          `After Effects did not answer in ${ms} ms (with timeout of ${timeout} seconds): ${path.basename(script)} may be running, or may never have started, so look for a modal in AE. The lock is kept so no second script can be sent. ${after.length === 0 ? 'Wait for it to finish' : `Wait for its evidence, then ${after.join(', or on a bundle a human edited ')}`}; run aeb ae clear-lock only once AE sits idle with no script running`,
           { exit: r.code, ms, timeout, stderr: r.stderr.slice(0, 2000), lockFile, timedOutAt },
         );
       }

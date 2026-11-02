@@ -94,6 +94,7 @@ AEB.X.main = function () {
       scope: 'full',
       channel: ctx.channel,
       roots: [],
+      rootsBy: ctx.rootsBy,
       comps: [],
       filtered: ctx.filtered
     };

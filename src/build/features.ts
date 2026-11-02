@@ -2,7 +2,9 @@
 // isolation planner's decisions at build time, the calibration a document needs on its target (conservative mode),
 // fonts that did not resolve on the builder's machine, comps nothing reaches, and the pixel size of footage files.
 import type { AeirProject, Comp, Layer, PlanDecision, PlanOptions, ReportItem } from '../ir/types.ts';
+import { trackInfoOf } from '../ae/track-info.ts';
 import { get as calibrationGet } from '../calibration.ts';
+import { compileAe } from '../shared/compile.ts';
 import { BuildError } from './errors.ts';
 import { styleCommandMeasured, targetMeasured } from './expected.ts';
 import { styleName } from './leaves.ts';
@@ -33,6 +35,12 @@ function missingAsset(d: PlanDecision, doc: AeirProject): string | null {
   if (d.kind === 'rasterize' && !has(d.params.assetId)) return 'rasterize needs params.assetId (rasterizePaint runs at import, two-phase protocol of 3.2)';
   if (d.kind === 'frameFootage' && !has(d.params.asset)) return 'frameFootage needs params.asset (the frame raster is made at import, 10.22)';
   return null;
+}
+
+/** A compiled document after the stage-build plan, compiled again where the plan did anything: what a build holds, and so what an ancestor is (P3-3). */
+export function planOver(work: AeirProject, planner: Planner, opts: { force: boolean; components?: PlanOptions['components'] }): { doc: AeirProject; report: ReportItem[] } {
+  const planned = planAtBuild(work, planner, opts);
+  return { doc: planned.applied.length ? compileAe(planned.doc, { kindOf: trackInfoOf }) : work, report: planned.report };
 }
 
 /**

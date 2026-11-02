@@ -1,7 +1,7 @@
 // Each tolerance against the reading that earned it (P3-5, L-53), one number each side of the line.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { align, atDefault, floatStep, keysThatDiffer, sameBackground, sameNumber, sameValue, timeRule } from '../../src/roundtrip/index.ts';
+import { align, atDefault, floatStep, irKeysThatDiffer, keysThatDiffer, sameBackground, sameIr, sameNumber, sameValue, timeRule } from '../../src/roundtrip/index.ts';
 import { rawTypeInfo } from '../../src/shared/kinds.ts';
 import type { Keyframe } from '../../src/ir/types.ts';
 
@@ -82,4 +82,32 @@ test('P3-9: pairing goes by matchName and name, and a fill a human added shifts 
   assert.deepEqual([gone.pairs, gone.removed], [[[1, 0]], [0]]);
   const repeated = align([{ mn: 'X' }, { mn: 'X' }], [{ mn: 'X' }]);
   assert.deepEqual([repeated.pairs, repeated.removed], [[[0, 0]], [1]]);
+});
+
+test('sameIr: float32 on numbers, the path, text and stop rules on what says it is one, and an absent flag reads false', () => {
+  assert.equal(sameIr(33.3, 33.29999923706055), true);
+  assert.equal(sameIr(33.3, 33.31), false);
+  assert.equal(sameIr([1, 2], [1, 2.5]), false);
+  assert.equal(sameIr([1, 2], [1, 2, 3]), false);
+  assert.equal(sameIr({ closed: true, v: [[0.335, 0]], i: [[0, 0]], o: [[0, 0]] }, { closed: true, v: [[0.33500671, 0]], i: [[0, 0]], o: [[0, 0]] }), true, 'PATH_NOISE');
+  assert.equal(sameIr({ closed: true, v: [[1, 0]], i: [[0, 0]], o: [[0, 0]] }, { closed: true, v: [[1.1, 0]], i: [[0, 0]], o: [[0, 0]] }), false);
+  const stops = (r: number): unknown => ({ color: [{ pos: 0, mid: 0.5, rgb: [r, 0, 0] }], alpha: [{ pos: 0, mid: 0.5, a: 1 }] });
+  assert.equal(sameIr(stops(0.5), stops(0.50000001)), true, 'STOP_NOISE');
+  assert.equal(sameIr(stops(0.5), stops(0.51)), false);
+  assert.equal(sameIr({ text: 'a', size: 12, fill: [0.086275, 0, 0] }, { text: 'a', size: 12, fill: [0.08627999573946, 0, 0] }), true, 'TEXT_FILL_NOISE');
+  assert.equal(sameIr({ text: 'a', size: 12 }, { text: 'b', size: 12 }), false);
+  assert.equal(sameIr(undefined, false), true);
+  assert.equal(sameIr(undefined, true), false);
+  assert.equal(sameIr({ source: 'a', type: 'ALPHA' }, { source: 'a', type: 'LUMA' }), false);
+});
+
+test('irKeysThatDiffer: the export\'s rule in seconds, and handles where a key has no ae block', () => {
+  const info = { kind: 'oneD', arity: 1 } as const;
+  const place = { fps: 30, stretch: 100, startTime: 0 };
+  const key = (t: number, v: number, extra = {}): Keyframe<unknown> => ({ t, v, ...extra });
+  assert.deepEqual(irKeysThatDiffer([key(0, 0), key(0.6, 90)], [key(0, 0), key(0.6, 90)], info, place), []);
+  assert.deepEqual(irKeysThatDiffer([key(0, 0), key(0.6, 90)], [key(0, 0), key(0.60005, 90)], info, place), [], '1e-4 s');
+  assert.deepEqual(irKeysThatDiffer([key(0, 0), key(0.6, 90)], [key(0, 0), key(0.8, 90)], info, place), [1]);
+  assert.deepEqual(irKeysThatDiffer([key(0, 0), key(0.6, 90)], [key(0, 1), key(0.6, 90)], info, place), [0]);
+  assert.deepEqual(irKeysThatDiffer([key(0, 0, { easeOut: { x: 0.3, y: 0 } }), key(0.6, 90)], [key(0, 0, { easeOut: { x: 0.5, y: 0 } }), key(0.6, 90)], info, place), [0]);
 });

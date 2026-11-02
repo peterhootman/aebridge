@@ -49,6 +49,7 @@ test('aeb ae ingest types an export: -o is a document it writes whole, and --jso
   const twice = await run(['ae', 'ingest', exportFile(b), '-o', 'work/home.ae.aeir.json'], cwd);
   assert.equal(twice.code, 0);
   assert.match(twice.stdout, /0 human change\(s\), 0 layer\(s\) added, 0 deleted, 0 moved, against build 01JBSESSI0N000000000000000/);
+  assert.match(twice.stdout, /^next: aeb merge --ae work\/home\.ae\.aeir\.json --next <ir> -o work\/home\.merged\.aeir\.json$/m);
   assert.equal(report(path.join(cwd, 'work')).filter((i) => i.code === 'HUMAN_CHANGES').length, 1, 'rewritten: the second run replaces the first');
 });
 
@@ -124,15 +125,67 @@ test('BUILD_ID_MISMATCH: a snapshot of another build is not read; BUILD_ID_INVAL
   assert.deepEqual(codes(path.join(cwd, 'work')), ['BUILD_ID_INVALID']);
 });
 
-test('EXPORT_PARTIAL refuses an export that did not walk a comp of the build, and writes no document', async () => {
+test('EXPORT_PARTIAL refuses only an export that stood on the active comp, or does not say, and writes no document', async () => {
   const cwd = tempDir();
   const b = bundled(cwd);
   const spinner = b.exported.comps.find((c) => c.name === 'Home') as ExportDoc['comps'][number];
-  const partial: ExportDoc = { ...b.exported, roots: b.exported.roots?.filter((id) => id !== spinner.id) as string[], comps: b.exported.comps.filter((c) => c.id !== spinner.id) };
+  const partial: ExportDoc = { ...b.exported, roots: b.exported.roots?.filter((id) => id !== spinner.id) as string[], comps: b.exported.comps.filter((c) => c.id !== spinner.id), rootsBy: 'active' };
   const r = await run(['ae', 'ingest', exportFile(b, partial), '-o', 'work/x.aeir.json'], cwd);
   assert.equal(r.code, 1);
   assert.deepEqual(codes(path.join(cwd, 'work')), ['EXPORT_PARTIAL']);
   assert.equal(existsSync(path.join(cwd, 'work', 'x.aeir.json')), false);
+  const { rootsBy: _rootsBy, ...older } = partial;
+  assert.equal((await run(['ae', 'ingest', exportFile(b, older as ExportDoc), '-o', 'work/x.aeir.json'], cwd)).code, 1, 'an export older than the field says neither');
+  assert.deepEqual(codes(path.join(cwd, 'work')), ['EXPORT_PARTIAL']);
+});
+
+test('P3-8: a built comp missing from an export walked by marker is gone from the project: no refusal, its layers deleted, and a row', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  const spinner = b.exported.comps.find((c) => c.name === 'Spinner') as ExportDoc['comps'][number];
+  const home = b.exported.comps.find((c) => c.name === 'Home') as ExportDoc['comps'][number];
+  const gone: ExportDoc = { ...b.exported, rootsBy: 'marker', roots: b.exported.roots?.filter((id) => id !== spinner.id) as string[], comps: b.exported.comps.filter((c) => c.id !== spinner.id).map((c) => (c === home ? { ...c, layers: c.layers.filter((l) => l.source?.comp !== spinner.id) } : c)) };
+  const r = await run(['ae', 'ingest', exportFile(b, gone), '-o', 'work/x.aeir.json'], cwd);
+  assert.equal(r.code, 0, r.stderr);
+  const doc = JSON.parse(readFileSync(path.join(cwd, 'work', 'x.aeir.json'), 'utf8')) as AeirProject;
+  assert.equal(doc.comps.some((c) => c.id === spinner.id), false, 'the comp is gone from the document too');
+  const row = report(path.join(cwd, 'work')).find((i) => i.code === 'HUMAN_COMP_DELETED');
+  assert.equal(row?.at, spinner.id);
+  assert.ok(report(path.join(cwd, 'work')).filter((i) => i.code === 'HUMAN_LAYER_DELETED').map((i) => i.at).includes(spinner.layers[0]?.identity.token.slice(4)), 'its layers read as deleted');
+  const merged = await run(['merge', '--ae', 'work/x.aeir.json', '-o', 'work/m.aeir.json', '--json'], cwd);
+  assert.equal(merged.code, 0, merged.stderr);
+  const m = JSON.parse(merged.stdout) as AeirProject;
+  for (const l of spinner.layers) assert.ok(m.merge?.deletedLayers.includes(l.identity.token.slice(4)), l.identity.name);
+  assert.equal(m.merge?.changed[spinner.id]?.result, 'ae', 'the comp stays gone');
+});
+
+test('control, P3-8: an export walked by marker that holds every comp reads nothing', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  assert.equal(b.exported.rootsBy, 'marker');
+  const r = await run(['ae', 'ingest', exportFile(b), '-o', 'work/x.aeir.json'], cwd);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(report(path.join(cwd, 'work')).filter((i) => i.code === 'HUMAN_COMP_DELETED').length, 0);
+});
+
+test('P3-16: the layers the last merge disabled read as kept at ingest: no human row and no low confidence', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  const home = b.exported.comps.find((c) => c.name === 'Home') as ExportDoc['comps'][number];
+  const strays = home.layers[0] as ExportDoc['comps'][number]['layers'][number];
+  const held: ExportDoc = { ...b.exported, comps: b.exported.comps.map((c) => (c === home ? { ...c, layers: [{ ...strays, identity: { ...strays.identity, token: 'aeb:fig:99:9', name: 'Removed' } }, ...c.layers] } : c)) };
+  const file = path.join(cwd, '.aeb', 'builds', BUILD_ID, 'snapshot.json');
+  const snapshot = JSON.parse(readFileSync(file, 'utf8')) as { doc: AeirProject };
+  const noisy = await run(['ae', 'ingest', exportFile(b, held), '-o', 'work/before.aeir.json'], cwd);
+  assert.equal(noisy.code, 0, noisy.stderr);
+  assert.ok(report(path.join(cwd, 'work')).some((i) => i.code === 'IDENTITY_LOW_CONFIDENCE'), 'control: unlisted, it reads as a stranger');
+  snapshot.doc.merge = { base: 'B0', aeSha256: '', changed: {}, humanLayers: [], deletedLayers: [], removedLayers: ['fig:99:9'] };
+  writeFileSync(file, JSON.stringify(snapshot));
+  writeFileSync(path.join(b.dir, 'snapshot.json'), JSON.stringify(snapshot));
+  assert.equal((await run(['ae', 'ingest', exportFile(b, held), '-o', 'work/x.aeir.json'], cwd)).code, 0);
+  assert.deepEqual(report(path.join(cwd, 'work')).filter((i) => ['IDENTITY_LOW_CONFIDENCE', 'HUMAN_LAYER_ADDED'].includes(i.code)), []);
+  const doc = JSON.parse(readFileSync(path.join(cwd, 'work', 'x.aeir.json'), 'utf8')) as AeirProject;
+  assert.ok(doc.comps.flatMap((c) => c.layers).some((l) => l.id === 'fig:99:9'), 'it stands in AE, so it stands in the document');
 });
 
 test('an export the schema refuses is refused here, and -o may not be the export itself', async () => {

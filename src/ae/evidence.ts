@@ -253,10 +253,29 @@ export function owedEvidence(script: string): 'run' | 'export' | null {
   return manifest.options?.evidenceAep === false ? null : 'run';
 }
 
-/** The command after a launch of this script: an exporter's run goes to the gate and a build's to its evidence. What owes neither has none. */
-export function stepAfter(script: string, shown: string): string | null {
+/** The newest export-<nn> of a bundle by file name, or null. */
+function newestExportName(evidenceDir: string): string | null {
+  if (!existsSync(evidenceDir)) return null;
+  const seq = (f: string): number => Number(/^export-(\d+)/.exec(f)?.[1]);
+  const aep = evidenceAepGroups(evidenceDir).filter((g) => g.kind === 'export').pop();
+  const json = readdirSync(evidenceDir).filter((f) => /^export-\d{2,}\.json$/.test(f)).sort((a, b) => seq(a) - seq(b)).pop();
+  const first = aep === undefined ? undefined : path.basename(aep.parts[0] as string);
+  if (json !== undefined && (first === undefined || seq(json) > seq(first))) return json;
+  return first ?? null;
+}
+
+/**
+ * The commands after a launch of this script, in the order a reader tries them: a build's run goes to its evidence, and an exporter's to the gate for a
+ * bundle nobody touched and to aeb ae ingest for one a human edited, since nothing at that point can tell the two apart. What owes neither has none.
+ */
+export function stepsAfter(script: string, shown: string): string[] {
   const owed = owedEvidence(script);
-  return owed === null ? null : `aeb ${owed === 'export' ? 'motion verify' : 'evidence ingest'} ${shellArg(shown)}`;
+  if (owed === null) return [];
+  if (owed === 'run') return [`aeb evidence ingest ${shellArg(shown)}`];
+  const name = newestExportName(path.join(path.dirname(script), 'EVIDENCE'));
+  const file = name === null ? `${shellArg(`${shown}/EVIDENCE`)}/export-<nn>.aep` : shellArg(`${shown}/EVIDENCE/${name}`);
+  const stem = readBundleManifest(path.dirname(script))?.manifest.name ?? path.basename(path.dirname(script));
+  return [`aeb motion verify ${shellArg(shown)}`, `aeb ae ingest ${file} -o ${shellArg(`work/${stem}.ae.aeir.json`)}`];
 }
 
 export function readBundleManifest(bundleDir: string): { manifest: NodeManifest; file: string } | null {

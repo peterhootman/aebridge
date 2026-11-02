@@ -302,9 +302,10 @@ test('aeb ae run prints its next line with a bundle as one word, for the gate an
   cpSync(EXAMPLE, path.join(dir, 'y.aeir.json'));
   assert.equal((await run(['build', 'ae', 'y.aeir.json', '-o', 'hand off/y-01'], dir, env(dir))).code, 0);
   const bundle = path.join(dir, 'hand off', 'y-01');
-  const gate = nextStep(path.join(bundle, 'aeb-export.jsx'), bundle, dir) as string;
-  assert.equal(gate, 'next: aeb motion verify "hand off/y-01"');
-  const pasted = await run(shellWords(gate.slice('next: '.length)).slice(1), dir, env(dir));
+  const [gate, edited] = (nextStep(path.join(bundle, 'aeb-export.jsx'), bundle, dir) as string).split('\n') as [string, string];
+  assert.equal(gate, 'next, on a bundle nobody touched: aeb motion verify "hand off/y-01"');
+  assert.equal(edited, 'next, on a bundle a human edited: aeb ae ingest "hand off/y-01/EVIDENCE"/export-<nn>.aep -o work/y.ae.aeir.json', 'no export yet, so the number is a placeholder, outside the quotes');
+  const pasted = await run(shellWords(gate.slice(gate.indexOf('aeb '))).slice(1), dir, env(dir));
   assert.equal(pasted.code, 1, `a bundle with no export yet, not CLI_USAGE: ${pasted.stderr}`);
   assert.match(pasted.stdout + pasted.stderr, /EXPORT_MISSING|no export-<nn>/);
   const evidence = nextStep(path.join(bundle, 'y.jsx'), bundle, dir) as string;
@@ -323,7 +324,7 @@ test('a build made with --no-evidence-aep prints no aeb evidence ingest: it owes
   assert.ok(built.stdout.includes('or aeb ae run noev-01\n'), built.stdout);
   assert.doesNotMatch(built.stdout, /aeb evidence ingest/);
   assert.equal(nextStep(path.join(dir, 'noev-01', 'noev.jsx'), path.join(dir, 'noev-01'), dir), null);
-  assert.equal(nextStep(path.join(dir, 'noev-01', 'aeb-export.jsx'), path.join(dir, 'noev-01'), dir), 'next: aeb motion verify noev-01', 'control: the exporter still owes its gate');
+  assert.equal(nextStep(path.join(dir, 'noev-01', 'aeb-export.jsx'), path.join(dir, 'noev-01'), dir), 'next, on a bundle nobody touched: aeb motion verify noev-01\nnext, on a bundle a human edited: aeb ae ingest noev-01/EVIDENCE/export-<nn>.aep -o work/noev.ae.aeir.json', 'control: the exporter still owes its gate');
 });
 
 test('BUDGET_BLOCKED prints the two ways to those nodes filled in, and both parse when pasted', { skip: UNDICI_SKIP }, async () => {
@@ -717,13 +718,13 @@ test('the preamble says what a mark means, for a flag and for a row, and which c
   const doc = renderCommandsDoc();
   assert.doesNotMatch(doc, /does nothing yet/);
   assert.match(doc, /A row marked not built refuses the command, so its `--json` column gives the error envelope\. A flag marked not built either warns and changes nothing \(.*\) or refuses the command \(.*\)\./);
-  assert.match(doc, /`aeb ae clear-lock`, `aeb figma mcp` without `--next` or `--record` or with `--next` on a folder that does not exist yet, and the not built commands `aeb merge` and `aeb import figma-motion` have no output and write no report/);
-  assert.match(globalHelp(), /aeb ae clear-lock, aeb figma mcp without --next or --record or with --next on a folder that does not exist yet, and the not built aeb merge and aeb import figma-motion have none, so they write no report/);
+  assert.match(doc, /`aeb ae clear-lock`, `aeb figma mcp` without `--next` or `--record` or with `--next` on a folder that does not exist yet, and the not built command `aeb import figma-motion` have no output and write no report/);
+  assert.match(globalHelp(), /aeb ae clear-lock, aeb figma mcp without --next or --record or with --next on a folder that does not exist yet, and the not built aeb import figma-motion have none, so they write no report/);
 });
 
 test('a not built row\'s --json is what --json prints', async () => {
   const dir = tempDir();
-  const r = await run(['merge', '--json'], dir, env(dir));
+  const r = await run(['import', 'figma-motion', 'motion.json', '--json'], dir, env(dir));
   assert.equal(r.code, 2);
   assert.equal((JSON.parse(r.stdout) as { error: { code: string } }).error.code, 'NOT_IMPLEMENTED');
   assert.deepEqual(readdirSync(dir), []);

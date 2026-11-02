@@ -1962,7 +1962,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 1, layers 3, properties 49, keys 2, new tokens 0, channel folders, 188 ms (read 67, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/faded-panned-crop.aep\r#aeb-crc32 f54b5...(248 chars)",
+    "aebridge export 0.1.0\rcomps 1, layers 3, properties 49, keys 2, new tokens 0, channel folders, 188 ms (read 67, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/faded-panned-crop.aep\r#aeb-crc32 e03d3...(248 chars)",
     {
      "multiline": true,
      "readonly": true,

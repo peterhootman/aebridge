@@ -55,6 +55,14 @@ export function str(ctx: CommandContext, name: string): string | undefined {
   return typeof v === 'string' ? v : undefined;
 }
 
+/** A string flag that takes one of a few words; throws CLI_USAGE on any other. */
+export function oneOf<T extends string>(ctx: CommandContext, name: string, allowed: readonly T[]): T | undefined {
+  const v = str(ctx, name);
+  if (v === undefined) return undefined;
+  if (!(allowed as readonly string[]).includes(v)) throw new CliError(CLI_CODES.usage, `--${name} expects ${allowed.join(', ')}, got ${JSON.stringify(v)}`);
+  return v as T;
+}
+
 export function flag(ctx: CommandContext, name: string): boolean {
   return ctx.values[name] === true;
 }

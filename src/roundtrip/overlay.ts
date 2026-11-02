@@ -6,8 +6,8 @@
 //
 // The join is doc-wide, not per comp (P3-7): a layer that moved comp through a precompose is that layer, in its new comp. A layer's times are
 // read on its own terms (P3-10): a layer slid in AE is one change to startTime, and its keys and markers go with it unchanged. A layer counts as
-// deleted only when its comp was walked (P3-8), and one a run failed to build was never in AE. What the typed model cannot hold is counted, and
-// a human's lands in `extra` with a row (P3-9): not typed is not lost.
+// deleted only when its comp was walked, or the export went looking by marker and the comp was not there (P3-8), and one a run failed to build was
+// never in AE. What the typed model cannot hold is counted, and a human's lands in `extra` with a row (P3-9): not typed is not lost.
 import { lookup, type MatchRow } from '../ae/matchnames.ts';
 import type { PaintStops } from '../ae/rifx.ts';
 import { keysReversed, pointSpeedTrip, trackSpeedUnit } from '../ae/track-info.ts';
@@ -20,7 +20,7 @@ import { walkTracks } from '../shared/compile.ts';
 import { rawTypeInfo } from '../shared/kinds.ts';
 import { align } from './align.ts';
 import { fromNative, keysFromNative, textFromNative, toFrames, type InverseContext } from './inverse.ts';
-import { atDefault, keysThatDiffer, type KeyPlace, sameBackground, sameNumber, sameValue, STOP_NOISE, textFieldsThatDiffer, timeRule } from './tolerance.ts';
+import { atDefault, keysThatDiffer, type KeyPlace, sameBackground, sameNumber, sameStops, sameValue, textFieldsThatDiffer, timeRule } from './tolerance.ts';
 
 export interface OverlayChange {
   id: string; // the layer's or comp's id
@@ -51,7 +51,7 @@ export interface ReadExportResult {
   added: { id: string; comp: string; copyOf?: string }[]; // layers nothing in the ancestor holds
   deleted: string[]; // ids in a walked comp and nowhere in the export
   moved: { id: string; from: string; to: string }[];
-  missingRoots: string[]; // comps of the expected export the walk did not start from, or reach
+  missingRoots: string[]; // comps of the expected export a walk from the active comp did not start from or reach, which say nothing (P3-8)
   uncompared: OverlayUncompared[];
   counts: OverlayCounts;
   items: ReportItem[];
@@ -59,6 +59,7 @@ export interface ReadExportResult {
 
 export interface ReadExportOptions {
   failed?: ReadonlySet<string>; // tokens the run could not build (run.json): the snapshot lists them, AE never had them
+  kept?: ReadonlySet<string>; // ids the last merge disabled (merge.removedLayers): they stand in AE and in no ancestor, and are no human's
 }
 
 const STAGE = 'ae';
@@ -155,10 +156,12 @@ class Overlay {
   readonly expected: ExportDoc;
   readonly gradients: Record<string, PaintStops[]>;
   readonly failed: ReadonlySet<string>;
+  readonly kept: ReadonlySet<string>;
   readonly changes: OverlayChange[] = [];
   readonly added: ReadExportResult['added'] = [];
   readonly deleted: string[] = [];
   readonly moved: ReadExportResult['moved'] = [];
+  readonly shifted: Record<string, Record<string, string[]>> = {};
   readonly uncompared: OverlayUncompared[] = [];
   readonly items: ReportItem[] = [];
   readonly counts: OverlayCounts = { layers: 0, leaves: 0, keys: 0, defaults: 0, notTyped: 0, filtered: 0 };
@@ -176,6 +179,7 @@ class Overlay {
     this.actual = actual;
     this.gradients = gradients;
     this.failed = opts.failed ?? new Set();
+    this.kept = opts.kept ?? new Set();
     const target = ancestor.meta.aeTarget ?? '26.5';
     const os = /^win/i.test(actual.app.os) ? 'win' : 'mac';
     this.scale = scaleFor(target, os);
@@ -251,6 +255,9 @@ class Overlay {
 
   afterWalk(wanted: Map<string, { comp: ExportComp; layer: ExportLayer }>, seen: Set<string>): void {
     const walked = new Set(this.actual.comps.map((c) => c.id));
+    // the exporter looks for the build's comps across the project, so one it did not find is gone from it (P3-8). Only a stand-in says nothing
+    const gone = this.actual.rootsBy === 'marker' ? this.expected.comps.filter((c) => !walked.has(c.id)) : [];
+    for (const c of gone) walked.add(c.id);
     for (const [token, { comp, layer }] of wanted) {
       if (seen.has(token)) continue;
       const id = this.idOf(token);
@@ -265,6 +272,11 @@ class Overlay {
       } else {
         this.uncompared.push({ id, pointer: '', reason: `its comp ${comp.id} was not walked, which says nothing about it` });
       }
+    }
+    for (const c of gone) {
+      this.change(c.id, '', [], 'comp');
+      this.items.push(item('info', 'HUMAN_COMP_DELETED', `comp "${c.name}" is gone from the project: the export looked for the build's comps by their marker and did not find it, so its ${c.layers.length} layer(s) read as deleted, but for any that moved out of it`, c.id));
+      this.doc.comps = this.doc.comps.filter((x) => x.id !== c.id);
     }
   }
 
@@ -432,6 +444,8 @@ class Overlay {
     const frames = (t: number): number => toFrames(af.startTime + ((t / fps - ef.startTime) * af.stretch) / ef.stretch, fps);
     const before = { ...layer, stretch: ef.stretch } as Layer;
     layer.startTime = toFrames(af.startTime, fps);
+    layer.inPoint = toFrames(af.inPoint, fps);
+    layer.outPoint = toFrames(af.outPoint, fps);
     if (af.stretch === 100) delete layer.stretch;
     else layer.stretch = af.stretch;
     if (keysReversed(ef.stretch) !== keysReversed(af.stretch)) return; // a reversal rewrites every key, and the walk reads them whole
@@ -510,6 +524,7 @@ class Overlay {
       if (sep(ec)) continue;
       const eNext = [...ePath, indexed ? `${ec.mn}:${e.children.indexOf(ec) + 1 - markerShift(e)}` : ec.mn];
       const aNext = [...aPath, indexed ? `${ac.mn}:${a.children.indexOf(ac) + 1 - markerShift(a)}` : ac.mn];
+      if (eNext.at(-1) !== aNext.at(-1)) (this.shifted[w.id] ??= {})[eNext.join('/')] = aNext;
       if (isGroup(ec) && isGroup(ac)) {
         this.compareGroup(ec, ac, eNext, aNext, w);
         this.walkGroup(ec, ac, eNext, aNext, w);
@@ -634,7 +649,10 @@ class Overlay {
       held.value.k = textFromNative(a.value as Record<string, unknown>, this.ctx(w.fps), held.value.k as TextDocument, fields);
       return;
     }
-    held.parent[held.key] = this.animated(row, a, held.value, pointer, w);
+    const value = this.animated(row, a, held.value, pointer, w);
+    // an expression AE no longer holds is gone from the document too: `animated` keeps only one a build never sent
+    if (expressionMoved && a.expression === undefined && isAnimated(value)) delete value.expression;
+    held.parent[held.key] = value;
   }
 
   /** A leaf as the IR holds it, from what AE holds. A changed track starts over: no provenance survives it, and the owner says whose it is (P3-4). */
@@ -736,9 +754,11 @@ class Overlay {
     const id = this.idOf(a.identity.token);
     const known = id.startsWith('ae:');
     const copyOf = a.identity.copyOf;
-    if (!known) this.items.push(item('warn', 'IDENTITY_LOW_CONFIDENCE', `"${a.identity.name}" carries ${a.identity.token}, which no layer of the ancestor holds: another project's paste, or a layer of an earlier build. It is read as a human's`, id));
-    this.items.push(item('info', 'HUMAN_LAYER_ADDED', `"${a.identity.name}" is a human's, in comp ${ac.id}${copyOf !== undefined ? `, a copy of ${copyOf}` : ''}`, id, { comp: ac.id, ...(copyOf !== undefined ? { copyOf } : {}) }));
-    this.added.push({ id, comp: comp.id, ...(copyOf !== undefined ? { copyOf } : {}) });
+    if (!this.kept.has(id)) {
+      if (!known) this.items.push(item('warn', 'IDENTITY_LOW_CONFIDENCE', `"${a.identity.name}" carries ${a.identity.token}, which no layer of the ancestor holds: another project's paste, or a layer of an earlier build. It is read as a human's`, id));
+      this.items.push(item('info', 'HUMAN_LAYER_ADDED', `"${a.identity.name}" is a human's, in comp ${ac.id}${copyOf !== undefined ? `, a copy of ${copyOf}` : ''}`, id, { comp: ac.id, ...(copyOf !== undefined ? { copyOf } : {}) }));
+      this.added.push({ id, comp: comp.id, ...(copyOf !== undefined ? { copyOf } : {}) });
+    }
     const layer = this.typedLayer(a, id, fps, ac);
     this.byId.set(id, { layer, comp });
     return layer;
@@ -945,27 +965,12 @@ function sameComment(a: string, b: string): boolean {
   return norm(a) === norm(b);
 }
 
-function sameStops(a: GradientStops, b: GradientStops): boolean {
-  const near = (x: number, y: number): boolean => Math.abs(x - y) <= STOP_NOISE;
-  return (
-    a.color.length === b.color.length &&
-    a.alpha.length === b.alpha.length &&
-    a.color.every((s, i) => {
-      const o = b.color[i] as GradientStops['color'][number];
-      return near(s.pos, o.pos) && near(s.mid, o.mid) && s.rgb.every((c, n) => near(c, o.rgb[n] as number));
-    }) &&
-    a.alpha.every((s, i) => {
-      const o = b.alpha[i] as GradientStops['alpha'][number];
-      return near(s.pos, o.pos) && near(s.mid, o.mid) && near(s.a, o.a);
-    })
-  );
-}
-
-function sourceOf(ancestor: AeirProject, actual: ExportDoc): SourceInfo {
+function sourceOf(ancestor: AeirProject, actual: ExportDoc, shifted: Record<string, Record<string, string[]>>): SourceInfo {
   const started = actual.timing?.startedAt;
   const source: SourceInfo = { kind: 'ae', appVersion: actual.app.version, exportedAt: started !== undefined ? new Date(started).toISOString() : '', from: ancestor.meta.source };
   const base = actual.buildId ?? ancestor.meta.buildId;
   if (base !== undefined) source.base = base;
+  if (Object.keys(shifted).length > 0) source.shifted = shifted;
   return source;
 }
 
@@ -976,9 +981,9 @@ function sourceOf(ancestor: AeirProject, actual: ExportDoc): SourceInfo {
 export function readExport(ancestor: AeirProject, expected: ExportDoc, actual: ExportDoc, gradients: Record<string, PaintStops[]> = {}, opts: ReadExportOptions = {}): ReadExportResult {
   const o = new Overlay(ancestor, expected, actual, gradients, opts);
   o.run();
-  o.doc.meta.source = sourceOf(ancestor, actual);
+  o.doc.meta.source = sourceOf(ancestor, actual, o.shifted);
   const rooted = new Set([...(actual.roots ?? []), ...actual.comps.map((c) => c.id)]);
-  const missingRoots = (expected.roots ?? expected.comps.map((c) => c.id)).filter((id) => !rooted.has(id));
+  const missingRoots = actual.rootsBy === 'marker' ? [] : (expected.roots ?? expected.comps.map((c) => c.id)).filter((id) => !rooted.has(id));
   const filtered = actual.filtered ?? {};
   const { modified = 0, ...left } = filtered;
   o.counts.filtered += Object.values(left).reduce((n, x) => n + x, 0);

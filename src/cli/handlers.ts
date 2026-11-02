@@ -11,6 +11,7 @@ import { extractorPresent, runFigmaFetch, runFigmaLedger, runFigmaMcp } from './
 import { runFontsDoctor } from './fonts.ts';
 import { runImportFigma, runImportLottie, runImportPng, runImportSvg } from './import.ts';
 import { runLs } from './ls.ts';
+import { runMerge } from './merge.ts';
 import { newestRun, runMotionBake, runMotionRun, runMotionUnbake, runMotionVerify } from './motion.ts';
 import { CLI_CODES, CliError } from './report.ts';
 import { runPreview, runRender, runVerify } from './render.ts';
@@ -42,7 +43,7 @@ export const REGISTRY: Readonly<Record<string, Registration>> = {
   'figma ledger': ready(runFigmaLedger, 'available (src/figma ledger, ~/.aeb/figma-ledger.json)'),
   'figma mcp': ready(runFigmaMcp, 'available (src/figma/mcp.ts: mcpScript, nextStep, recordReply over src/figma/extract.plugin.js)', extractorPresent),
   'import figma': ready(runImportFigma, 'available (src/figma normalize and importFigma; --outline-missing, --rasters and --hard-wrap report FLAG_NOT_SUPPORTED or HARD_WRAP_SKIPPED, and --fallback svg works on MCP dumps only)'),
-  'import figma-motion': missing('importMotion (src/figma)', 'Phase 3'),
+  'import figma-motion': missing('keyframes, which a saved get_motion_context dump does not hold: it is CSS and motion.dev snippets (test/fixtures/figma/README.md)', 'cut from Phase 3 by P3-20'),
   'import svg': ready(runImportSvg, 'available (src/svg importSvg)'),
   'import lottie': ready(runImportLottie, 'available (src/lottie importLottieWithFiles)'),
   'import png': ready(runImportPng, 'available (one footage layer plus the reference plate, through src/svg importSvg)'),
@@ -61,7 +62,7 @@ export const REGISTRY: Readonly<Record<string, Registration>> = {
   'ae clear-lock': ready(runAeClearLock, 'available (src/ae clearLaunchLock: launches nothing)'),
   'ae ingest': ready((ctx) => runAeIngest(ctx, newestRun), 'available (src/roundtrip: the .aep folder channel through src/ae/rifx.ts, JSON or pasted pages, typed by readExport)'),
   'evidence ingest': ready(runEvidenceIngest, 'available (src/ae readEvidence, frames compared with the preview through src/render compare)'),
-  merge: missing('merge (src/roundtrip)', 'Phase 3'),
+  merge: ready(runMerge, 'available (src/roundtrip merge over the snapshot of the ae document\'s build; --keyed add is refused, P3-20)'),
   diff: ready(runDiff),
   'probe run': ready(runProbeRun, 'available on a Mac with After Effects (src/ae probe)'),
   'probe ingest': ready(runProbeIngest, 'available (src/ae probe ingest: cross-checks calibration.json and matchnames.json against the committed results)'),

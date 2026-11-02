@@ -283,6 +283,9 @@
             },
             "from": {
               "$ref": "#/$defs/SourceInfo"
+            },
+            "shifted": {
+              "$ref": "#/$defs/Record%3Cstring%2CRecord%3Cstring%2Cstring%5B%5D%3E%3E"
             }
           },
           "required": [
@@ -317,6 +320,21 @@
           "additionalProperties": false
         }
       ]
+    },
+    "Record<string,Record<string,string[]>>": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Record%3Cstring%2Cstring%5B%5D%3E"
+      }
+    },
+    "Record<string,string[]>": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
     },
     "Folder": {
       "type": "object",
@@ -6533,6 +6551,12 @@
           "items": {
             "type": "string"
           }
+        },
+        "removedLayers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -6540,7 +6564,8 @@
         "aeSha256",
         "changed",
         "humanLayers",
-        "deletedLayers"
+        "deletedLayers",
+        "removedLayers"
       ],
       "additionalProperties": false
     },
@@ -6574,7 +6599,22 @@
             "type": "string"
           }
         },
-        "other": {}
+        "other": {},
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "comp": {
+          "type": "string"
+        },
+        "after": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       },
       "required": [
         "ae",

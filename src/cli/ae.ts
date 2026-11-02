@@ -3,7 +3,7 @@
 // (parse gate, one script at a time, the lock file, never kill osascript) live in run().
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { clearLaunchLock, evidenceFiles, LaunchError, owedEvidence, probe, probeIngestAll, run, stepAfter, stoppedFiles, type RunResult } from '../ae/index.ts';
+import { clearLaunchLock, evidenceFiles, LaunchError, owedEvidence, probe, probeIngestAll, run, stepsAfter, stoppedFiles, type RunResult } from '../ae/index.ts';
 import type { ReportItem } from '../ir/index.ts';
 import { type CommandContext, type CommandResult, flag, numberFlag, resolvePath, str } from './context.ts';
 import { exportTimingLine } from './evidence.ts';
@@ -52,10 +52,11 @@ export function runProblems(result: Pick<RunResult, 'exit' | 'ms' | 'path' | 'st
 
 export { owedEvidence };
 
-/** The line after a launch that worked, where the script owes a step. */
+/** The line after a launch that worked, where the script owes a step, and the two after an exporter, which nothing here can choose between. */
 export function nextStep(script: string, reportDir: string, cwd: string): string | null {
-  const step = stepAfter(script, display(reportDir, cwd));
-  return step === null ? null : `next: ${step}`;
+  const [first, edited] = stepsAfter(script, display(reportDir, cwd));
+  if (first === undefined) return null;
+  return edited === undefined ? `next: ${first}` : `next, on a bundle nobody touched: ${first}\nnext, on a bundle a human edited: ${edited}`;
 }
 
 /** The files a run could report through, with their mtimes, taken just before a launch: what differs afterwards is what the launch left. */

@@ -1,7 +1,7 @@
 // What counts as a change (P3-5, amending 11.3): the measured noise of an export, never 11.3's table. Every rule below names what earned it
 // (L-53): the control (test/roundtrip/control.test.ts) reads 0 of these on the bundles of the last exit, and each is moved past and inside in
 // test/roundtrip/mutation.test.ts. The numbers come from src/motion/check.ts and src/motion/played.ts, which hold a build to the same export.
-import type { AeEase, AeKeyData, Keyframe } from '../ir/types.ts';
+import type { AeEase, AeKeyData, GradientStops, Keyframe } from '../ir/types.ts';
 import { derivedNoise, eqAeNumber, lengthShare } from '../motion/check.ts';
 import { type KeyPlace, timeSlack } from '../motion/played.ts';
 import type { TrackInfo } from '../shared/index.ts';
@@ -189,6 +189,62 @@ export function keysThatDiffer(type: string, want: Keyframe<unknown>[], got: Key
     if (timeMoved || !sameValue(type, g.v, w.v) || (w.ae !== undefined && aeBlockChanged(want, got, k, info, place, speedUnit, trip))) out.push(k);
   }
   return out;
+}
+
+/** Gradient stops, on the one reading of each side: a blob's eight decimals against the six a build wrote. */
+export function sameStops(a: GradientStops, b: GradientStops): boolean {
+  const near = (x: number, y: number): boolean => Math.abs(x - y) <= STOP_NOISE;
+  return (
+    a.color.length === b.color.length &&
+    a.alpha.length === b.alpha.length &&
+    a.color.every((s, i) => {
+      const o = b.color[i] as GradientStops['color'][number];
+      return near(s.pos, o.pos) && near(s.mid, o.mid) && s.rgb.every((c, n) => near(c, o.rgb[n] as number));
+    }) &&
+    a.alpha.every((s, i) => {
+      const o = b.alpha[i] as GradientStops['alpha'][number];
+      return near(s.pos, o.pos) && near(s.mid, o.mid) && near(s.a, o.a);
+    })
+  );
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * Two values of one leaf in IR units, where the merge compares a document with the ancestor (P3-2, P3-5). An IR value says what it is by its own
+ * fields, so the rules are those above: a path, a text document, stops, and float32 on every other number. An absent flag reads false, as a
+ * build leaves one (a document may hold `ae.solo` false or not at all).
+ */
+export function sameIr(a: unknown, b: unknown): boolean {
+  if (a === undefined || b === undefined) return (a ?? false) === (b ?? false);
+  if (isObject(a) && isObject(b)) {
+    if (Array.isArray(b['v'])) return samePath(a, b);
+    if (typeof b['text'] === 'string') return sameValue('TextDocument', a, b) && sameValue('TextDocument', b, a); // a field reads from the expected side alone
+    if (Array.isArray(b['color']) && Array.isArray(b['alpha'])) return sameStops(a as unknown as GradientStops, b as unknown as GradientStops);
+    return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => sameIr(a[k], b[k]));
+  }
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => sameIr(x, b[i]));
+  return typeof a === 'number' && typeof b === 'number' ? sameNumber(a, b) : a === b;
+}
+
+/** A key's handles, where a key has no `ae` block to say the same: a document that never met a compile, and nothing the noise of AE can reach. */
+function sameHandles(a: Keyframe<unknown>, b: Keyframe<unknown>): boolean {
+  return sameIr(a.easeIn, b.easeIn) && sameIr(a.easeOut, b.easeOut) && sameIr(a.hold, b.hold);
+}
+
+/**
+ * The ordinals of the keys that moved between two IR lists of one length, both in the comp's order, times in seconds on the layer's place and
+ * speeds in the IR's units, which is why the unit is 1. Everything else is the export's rule (keysThatDiffer): a merge reads the same noise.
+ */
+export function irKeysThatDiffer(want: Keyframe<unknown>[], got: Keyframe<unknown>[], info: TrackInfo, place: KeyPlace): number[] {
+  const sample = want[0]?.v ?? got[0]?.v;
+  const type = isObject(sample) ? (Array.isArray(sample['v']) ? 'Shape' : typeof sample['text'] === 'string' ? 'TextDocument' : 'Custom') : 'plain';
+  const moved = new Set(keysThatDiffer(type, want, got, info, place, 1, null));
+  want.forEach((w, k) => {
+    const g = got[k];
+    if (g !== undefined && w.ae === undefined && !sameHandles(w, g)) moved.add(k);
+  });
+  return [...moved].sort((x, y) => x - y);
 }
 
 /** What a leaf no build writes reads where the default column of matchnames.json has nothing: an inner shadow's, on 6 of 6 of UI Card's exports. */

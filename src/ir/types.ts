@@ -49,8 +49,11 @@ export interface MergeInfo {
   aeSha256: string; // sha256 of the ae document (work/<name>.ae.aeir.json) as ingested
   // JSON pointer (layer-relative pointers prefixed by the layer id) -> who changed it and which value the merged document holds
   changed: Record<string, MergeChange>;
-  humanLayers: string[]; // ae: ids present in the export
+  humanLayers: string[]; // layers a human added: in the ae document and not in the ancestor
   deletedLayers: string[]; // ids the human deleted; never re-added by an update build
+  // layers kept and disabled because next no longer holds them (NODE_REMOVED, and a planner helper that went): they stay in AE and in no later
+  // ancestor, so the next round reads them through this list as kept and not as human-added
+  removedLayers: string[];
 }
 
 // 'perKey' = a per-key merged list that differs from ae's readback
@@ -59,7 +62,10 @@ export interface MergeChange {
   next: boolean;
   result: 'ae' | 'next' | 'base' | 'perKey';
   path?: string[]; // the live AE path as exported (P3-9), so an op addresses what AE holds without reading the ae document
-  other?: unknown; // the losing side's full value behind a conflict marker (P3-18)
+  other?: unknown; // the losing side's full value behind a conflict marker (P3-18), or what next asked and nothing can write (P3-15)
+  keys?: number[]; // on a track: the ordinals that moved, in the ancestor's order
+  comp?: string; // on a new layer: the comp it goes into
+  after?: string | null; // on a new layer: the id of the layer it goes directly below, null at the top of the stack
 }
 
 /** @discriminator kind */
@@ -82,9 +88,10 @@ export type SourceInfo =
   | { kind: 'svg'; file: string; sha256: string }
   | { kind: 'lottie'; file: string; sha256: string; generator?: string }
   // base: the buildId of the snapshot readExport resolved from ExportDoc.buildId (aeb merge defaults --base to it);
-  // after a merge, base and next name the merge's inputs; from: the ancestor's source (P3-4), so a merged document keeps its fileKey,
-  // version and renderBounds
-  | { kind: 'ae'; appVersion: string; project?: string; exportedAt: string; base?: string; next?: string; from?: SourceInfo }
+  // after a merge, base and next name the merge's inputs, next relative to the merged document's folder; from: the ancestor's source (P3-4), so a
+  // merged document keeps its fileKey, version and renderBounds; shifted, on an ae document: by layer id, where a human's item moved a group of
+  // the build, the expected match path joined by '/' to the live one (P3-9), since the document's pointers are the build's
+  | { kind: 'ae'; appVersion: string; project?: string; exportedAt: string; base?: string; next?: string; from?: SourceInfo; shifted?: Record<string, Record<string, string[]>> }
   // from: the scene's own source, kept through a motion pass (P2-22: build reads fileKey and version from it, the compare renderBounds)
   | { kind: 'motion'; script: string; base: string; from?: SourceInfo };
 
@@ -230,7 +237,7 @@ export type Animated<T> =
       // what unbake took off the track, so bake rebuilds identical keys (P2-24); any later key write drops it
       unbaked?: BakeInfo;
       expression?: string;
-      // 'human' is set by merge when ae keys differ from base; the motion API refuses to rewrite it without { force: true }
+      // 'human' is set by the overlay and by merge when ae keys differ from the ancestor; the motion API refuses to rewrite it without { force: true }
       owner?: 'import' | 'motion' | 'human';
     };
 
@@ -1290,8 +1297,11 @@ export interface ExportDoc {
   scope: 'full' | 'delta';
   channel: 'file' | 'folders' | 'pages';
   // the comps the walk started from, by id: every comp whose aeb marker holds the build's id, wherever the viewer is, or the active comp
-  // when none does (P3-8). A comp in no walk says nothing about its layers. Absent on an export older than this field
+  // when none does (P3-8). Absent on an export older than this field
   roots?: string[];
+  // how the walk found them. 'marker': across the project, so a built comp it did not walk is gone from the project. 'active': the active comp stood
+  // in, and a comp it did not walk says nothing about its layers. Absent on an export older than this field, which says neither
+  rootsBy?: 'marker' | 'active';
   comps: ExportComp[];
   // what the exporter's filters left out, as counts by filter (P3-24); absent on an export older than this field
   filtered?: Record<string, number>;

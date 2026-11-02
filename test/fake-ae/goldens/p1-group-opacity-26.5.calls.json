@@ -2762,7 +2762,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 2, layers 5, properties 93, keys 0, new tokens 0, channel folders, 237 ms (read 111, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/group-opacity.aep\r#aeb-crc32 b1f7bfd8...(246 chars)",
+    "aebridge export 0.1.0\rcomps 2, layers 5, properties 93, keys 0, new tokens 0, channel folders, 237 ms (read 111, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/group-opacity.aep\r#aeb-crc32 ba1540bc...(246 chars)",
     {
      "multiline": true,
      "readonly": true,

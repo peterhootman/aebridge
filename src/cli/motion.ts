@@ -51,7 +51,7 @@ function inBundle(outDir: string, bundle: string): boolean {
  * it, with more to say than this command can.
  * Returns the folder the files went to, or null when nothing was copied.
  */
-function followAssets(doc: AeirProject, fromFile: string, toFile: string, cwd: string): string | null {
+export function followAssets(doc: AeirProject, fromFile: string, toFile: string, cwd: string): string | null {
   if (path.dirname(fromFile) === path.dirname(toFile)) return null;
   const root = assetRootFor(doc, fromFile, cwd);
   const dir = path.dirname(toFile);

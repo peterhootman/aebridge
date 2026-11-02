@@ -59,6 +59,13 @@
             "type": "string"
           }
         },
+        "rootsBy": {
+          "type": "string",
+          "enum": [
+            "marker",
+            "active"
+          ]
+        },
         "comps": {
           "type": "array",
           "items": {

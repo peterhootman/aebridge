@@ -507,7 +507,7 @@ test('LAUNCH_TIMEOUT names the step nextStep would: the gate for an exporter, th
   writeFileSync(path.join(bundle, 'lib', 'aeb-stringify.jsx'), 'var a = 1;\n');
   writeFileSync(path.join(bundle, 'lib', 'aeb-evidence.jsx'), 'var b = 1;\n');
   writeFileSync(path.join(bundle, 'aeb-export.config.jsx'), 'var AEB_EXPORT = { "scope": "full" };\n');
-  assert.ok((await said(bundle, 'aeb-export.jsx')).includes(`Wait for its evidence, then aeb motion verify ${shellArg(bundle)}; run aeb ae clear-lock`));
+  assert.ok((await said(bundle, 'aeb-export.jsx')).includes(`Wait for its evidence, then aeb motion verify ${shellArg(bundle)}, or on a bundle a human edited aeb ae ingest ${shellArg(`${bundle}/EVIDENCE`)}/export-<nn>.aep -o work/home.ae.aeir.json; run aeb ae clear-lock`));
   assert.ok((await said(bundle, 'home.jsx')).includes(`Wait for its evidence, then aeb evidence ingest ${shellArg(bundle)}; run aeb ae clear-lock`));
   const loose = await said(tmp(), 'loose.jsx');
   assert.ok(loose.includes('Wait for it to finish; run aeb ae clear-lock'), loose);

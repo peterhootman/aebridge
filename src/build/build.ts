@@ -32,7 +32,7 @@ import { lineSeparatorCount } from './escape.ts';
 import { BuildError } from './errors.ts';
 import { expectedExport, keyIssues, valueRangeIssues, fingerprints } from './expected.ts';
 import { findPlaceholders, genFfx } from './ffx.ts';
-import { calibrationCheck, compReport, fontReport, imageSize, planAtBuild, type Planner } from './features.ts';
+import { calibrationCheck, compReport, fontReport, imageSize, planOver, type Planner } from './features.ts';
 import {
   calibrationEntries,
   ENTRY_LIBS,
@@ -303,6 +303,8 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   if (opts.update !== undefined) {
     throw new BuildError('UPDATE_UNSUPPORTED', `update builds (--update ${opts.update}) arrive in Phase 3 (section 11.4); updatePlan is still a stub`);
   }
+  // P3-16: what the IR cannot hold is in After Effects and nowhere else, so a fresh build of this document would lose it
+  if (doc.merge !== undefined) throw new BuildError('MERGED_NEEDS_UPDATE', 'this document came from aeb merge, and it builds only with --update: a new project would drop the human\'s work the IR cannot hold');
   const report: ReportItem[] = [];
   const outDir = path.resolve(opts.out);
   if (!opts.overwrite && !isEmptyDir(outDir)) throw new BuildError('BUILD_DIR_NOT_EMPTY', `${outDir} is not empty; pick a new handoff folder (handoff/<name>-<nn+1>)`);
@@ -343,9 +345,9 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   for (const l of curvesLost(doc, work)) report.push(item('warn', 'POSITION_CURVE_LOST', `"${l.name}": an overshoot or a per-dimension ease moved its Position to separate dimensions, which hold no spatial tangents, so its curve is straight on every segment; run it through aeb motion run <script> --scene <ir> -o <ir>, which bakes that segment instead`, l.id));
   const planner = opts.planner === null ? null : (opts.planner ?? loadPlanner());
   if (planner) {
-    const planned = planAtBuild(work, planner, { force: opts.force ?? false, ...(opts.components ? { components: opts.components } : {}) });
+    const planned = planOver(work, planner, { force: opts.force ?? false, ...(opts.components ? { components: opts.components } : {}) });
     report.push(...planned.report);
-    if (planned.applied.length) work = compileAe(planned.doc, compileOpts);
+    work = planned.doc;
   } else {
     report.push(item('warn', 'PLAN_SKIPPED', 'src/plan is not available, so planIsolation (stage build) did not run: CT and isolation are not re-checked and the document is emitted as imported'));
   }

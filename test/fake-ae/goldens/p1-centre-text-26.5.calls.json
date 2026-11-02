@@ -1828,7 +1828,7 @@
    "member": "channel-folders",
    "value": {
     "channel": "export",
-    "folders": 37
+    "folders": 38
    }
   },
   {
@@ -1898,7 +1898,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 1, layers 3, properties 34, keys 0, new tokens 0, channel folders, 173 ms (read 55, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/centre-text.aep\r#aeb-crc32 92a5952c 71...(242 chars)",
+    "aebridge export 0.1.0\rcomps 1, layers 3, properties 34, keys 0, new tokens 0, channel folders, 173 ms (read 55, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/centre-text.aep\r#aeb-crc32 7b5be353 72...(242 chars)",
     {
      "multiline": true,
      "readonly": true,

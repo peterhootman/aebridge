@@ -66,6 +66,44 @@ test('a human effect shifts nothing after it: paired by matchName, it lands in e
   assert.deepEqual(validate(r.doc, 'ae'), []);
 });
 
+test('an expression a human took off is gone from the ae document, where a nudge on its track would have kept it', () => {
+  const e = entry('final-expr-03');
+  const l = allLayers(e.expected).find((x) => JSON.stringify(x.props).includes('"expression"')) as ExportLayer;
+  const leaf = (props: PropertyGroup): RawProperty => {
+    const stack: (PropertyGroup | RawProperty)[] = [props];
+    while (stack.length) {
+      const n = stack.pop() as PropertyGroup | RawProperty;
+      if ('children' in n) stack.push(...n.children);
+      else if (n.expression !== undefined) return n;
+    }
+    throw new Error('no expression');
+  };
+  const live = leaf(layerNamed(e, l.identity.name).props);
+  delete live.expression;
+  const r = read(e);
+  assert.deepEqual(r.changes.map((c) => c.id), [idOf(l)]);
+  assert.equal(r.changes[0]?.path.at(-1), live.mn);
+  const held = r.changes[0]?.pointer as string;
+  const was = held.split('/').slice(1).reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], irLayer(r, idOf(l)));
+  assert.equal((was as { expression?: string }).expression, undefined);
+});
+
+test('P3-9: where a human\'s item moved a group, the ae document says where it stands now, for a merge to name', () => {
+  const e = entry('final-tile-eased-03');
+  const l = allLayers(e.export).find((x) => group(x, 'ADBE Effect Parade')?.children.length) as ExportLayer;
+  const fx = group(l, 'ADBE Effect Parade');
+  const first = fx.children[0] as PropertyGroup;
+  fx.children.unshift({ mn: 'ADBE Gaussian Blur 2', name: 'Human blur', enabled: true, children: [{ mn: 'ADBE Gaussian Blur 2-0001', type: 'OneD', value: 7 }] });
+  const r = read(e);
+  const source = r.doc.meta.source;
+  assert.deepEqual(source.kind === 'ae' ? source.shifted : null, { [idOf(l)]: { [`ADBE Effect Parade/${first.mn}:1`]: ['ADBE Effect Parade', `${first.mn}:2`] } });
+});
+
+test('control, P3-9: an untouched export moves no group', () => {
+  const source = read(entry('final-tile-eased-03')).doc.meta.source;
+  assert.equal(source.kind === 'ae' ? source.shifted : 'not ae', undefined);
+});
+
 test('on a layer with no effect, mask or style of its own, what a human adds is an item at any value, default or not', () => {
   const e = entry('motion-example-80');
   const l = layerNamed(e, 'Hero');

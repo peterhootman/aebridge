@@ -139,7 +139,7 @@ test('P3-8: a precomp left open still exports the whole build, and an export of 
     assert.ok(e.comps.some((c) => c.id === 'fig:12:1'), 'the main comp, with the new one in the viewer');
     assert.deepEqual(r.deleted, []);
     assert.deepEqual(r.missingRoots, []);
-    const partial: ExportDoc = { ...e, roots: [made(e)], comps: e.comps.filter((c) => c.id === made(e)) };
+    const partial: ExportDoc = { ...e, rootsBy: 'active', roots: [made(e)], comps: e.comps.filter((c) => c.id === made(e)) };
     const cut = readExport(run.snapshot.doc, run.expected, partial);
     assert.ok(cut.missingRoots.includes('fig:12:1'));
     assert.deepEqual(cut.deleted, [], 'a comp nothing walked says nothing about its layers');
@@ -150,14 +150,37 @@ test('P3-8: a precomp left open still exports the whole build, and an export of 
   }
 });
 
-test('P3-10: a slide is one change to startTime, its keys and markers go with it and its provenance with them', () => {
+test('P3-8, real comp deletion on the fake: the export finds the rest by marker, and the deleted comp is the human\'s, not a refusal', () => {
+  withRun((run) => {
+    run.session.edit(`var i, j, spinner = null, home = null;
+      for (i = 1; i <= app.project.numItems; i++) {
+        if (app.project.item(i) instanceof CompItem) {
+          if (app.project.item(i).name === 'Spinner') { spinner = app.project.item(i); }
+          if (app.project.item(i).name === 'Home') { home = app.project.item(i); }
+        }
+      }
+      for (j = home.numLayers; j > 0; j--) { if (home.layer(j).source === spinner) { home.layer(j).remove(); } }
+      spinner.remove();`);
+    const { r, e } = read(run);
+    assert.equal(e.rootsBy, 'marker');
+    assert.deepEqual(r.missingRoots, []);
+    assert.ok(r.items.some((i) => i.code === 'HUMAN_COMP_DELETED'));
+    assert.ok(r.deleted.includes('fig:I12:60;12:63'), 'a layer of the comp');
+    assert.ok(r.deleted.includes('fig:12:60'), 'and the precomp layer that showed it, which went with it');
+    assert.equal(r.doc.comps.some((c) => c.name === 'Spinner'), false);
+    assert.deepEqual(validate(r.doc, 'ae').filter((i) => i.level === 'error'), []);
+  });
+});
+
+test('P3-10: a slide is one change to startTime, its keys, markers and in and out points go with it and its provenance with them', () => {
   withRun((run) => {
     edit(run, { slide: { token: 'aeb:fig:12:34', by: 0.5 } });
     const { r } = read(run);
     assert.deepEqual(pointers(r), ['fig:12:34/startTime']);
     const was = layerOf(run.snapshot.doc, 'fig:12:34'), now = layerOf(r.doc, 'fig:12:34');
     assert.equal(now.startTime, was.startTime + 15);
-    assert.equal(now.inPoint, was.inPoint);
+    assert.equal(now.inPoint, was.inPoint + 15, 'in and out are comp frames (3.1), and AE moved them');
+    assert.equal(now.outPoint, was.outPoint + 15);
     const keys = (l: Layer): number[] => (l.transform.scale as { keys: { t: number }[] }).keys.map((k) => k.t);
     assert.deepEqual(keys(now), keys(was).map((t) => t + 15));
     assert.equal((now.transform.scale as { baked?: unknown }).baked, undefined, 'what `baked` says of the old frames goes');

@@ -41,12 +41,14 @@ test('P3-8: the roots are the build\'s comps wherever the viewer is, and every c
     const e = s.export(dir).export;
     assert.equal(e.buildId, '01JBEXP0RTER00000000000000');
     assert.equal(e.roots?.length, e.comps.length, 'every comp the build made');
+    assert.equal(e.rootsBy, 'marker');
     s.edit(`var i; for (i = 1; i <= app.project.numItems; i++) { if (app.project.item(i) instanceof CompItem) { var m = app.project.item(i).markerProperty; m.removeKey(1); } }
       var other = app.project.items.addComp('Other', 100, 100, 1, 2, 30); other.openInViewer();`);
     const fallback = s.export(dir).export;
     assert.deepEqual(fallback.comps.map((c) => c.name), ['Other'], 'nothing holds the id, so the active comp');
     assert.equal(fallback.buildId, null);
     assert.equal(fallback.roots?.length, 1);
+    assert.equal(fallback.rootsBy, 'active', 'and it says so, which is all that tells this from a comp a human deleted');
   });
 });
 

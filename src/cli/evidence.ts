@@ -9,8 +9,8 @@
 // section 6.8 (reassembled through src/ae/rifx.ts; payloads above runtime.evidenceMaxBytes are split across
 // part files of one sequence number, export-01.1.aep, export-01.2.aep, walked together), a JSON file, or pasted
 // pages, and types it through roundtrip.readExport onto the snapshot of the build it came from. With -o the document is
-// rewritten whole (P3-19). It refuses what it cannot tie to a build, and an export that did not walk every root (P3-8), since a comp nothing
-// walked would read as a human's deletion.
+// rewritten whole (P3-19). It refuses what it cannot tie to a build, and an export that fell back to the active comp and missed a root (P3-8), since
+// a comp that walk never looked for would read as a human's deletion. An export walked by marker looked across the project: what it missed is gone.
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { readBundleManifest, readEvidence, RifxError, type EvidenceOptions } from '../ae/index.ts';
@@ -18,6 +18,7 @@ import { findExpected, findSnapshot } from '../ae/evidence.ts';
 import type { PaintStops } from '../ae/rifx.ts';
 import { validate, validateContract, type AeirProject, type ExportDoc, type ExportTiming, type ReportItem, type RunJson, type Snapshot } from '../ir/index.ts';
 import { PageError, readAepChannel, readExport, readPages, type ChannelRead } from '../roundtrip/index.ts';
+import { shellArg } from '../shared/shell.ts';
 import { type CommandContext, type CommandResult, flag, numberFlag, resolvePath, str } from './context.ts';
 import { writeIr } from './files.ts';
 import { CLI_CODES, CliError, item } from './report.ts';
@@ -90,7 +91,7 @@ function isExportDoc(v: unknown): v is ExportDoc {
 /** What the build wrote into a comp marker, which came from a project file before it joins a path (P3-19). */
 const BUILD_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
-interface Base {
+export interface Base {
   snapshot: Snapshot;
   expected: ExportDoc;
   file: string;
@@ -105,18 +106,14 @@ function bundleOf(input: string): string {
   return path.basename(dir) === 'EVIDENCE' ? path.dirname(dir) : dir;
 }
 
-/** The snapshot and expected export of the build an export came from: --build <dir>, or findSnapshot's search, the bundle's own snapshot.json first (P3-3). */
-function findBase(ctx: CommandContext, doc: ExportDoc, input: string, stage: string): Base | ReportItem {
-  const explicit = str(ctx, 'build');
-  const id = doc.buildId;
-  if (id !== null && !BUILD_ID.test(id)) return refusal('BUILD_ID_INVALID', stage, `the export names build ${JSON.stringify(id)}, which is no build id, so it joins no path`, { buildId: id });
-  if (explicit === undefined && id === null) return refusal('SNAPSHOT_MISSING', stage, 'the export names no build (its comps hold no aeb marker) and --build was not given, so nothing says which snapshot to read: export a comp of the build, or pass --build <dir>');
-  const bundle = explicit !== undefined ? resolvePath(ctx, explicit) : bundleOf(input);
+/** The snapshot and expected export of a build: findSnapshot's search from a folder, the bundle's own snapshot.json first (P3-3). `hint` says what to do when there is none. */
+export function loadBase(ctx: CommandContext, id: string | null, bundle: string, stage: string, hint: string): Base | ReportItem {
+  if (id !== null && !BUILD_ID.test(id)) return refusal('BUILD_ID_INVALID', stage, `the document names build ${JSON.stringify(id)}, which is no build id, so it joins no path`, { buildId: id });
   const roots = { searchRoots: [bundle, path.dirname(bundle), path.dirname(path.dirname(bundle)), ctx.io.cwd] };
   const manifest = readBundleManifest(bundle)?.manifest ?? null;
   const expectedFile = findExpected(bundle, id, manifest, roots);
   const snapshotFile = findSnapshot(bundle, id, manifest, expectedFile, roots);
-  if (expectedFile === null || snapshotFile === null) return refusal('SNAPSHOT_MISSING', stage, `no snapshot.json and expected.export.json for build ${id ?? 'null'} under ${display(bundle, ctx.io.cwd)} or its .aeb folder: keep the bundle whole, or pass --build <dir>`, { buildId: id });
+  if (expectedFile === null || snapshotFile === null) return refusal('SNAPSHOT_MISSING', stage, `no snapshot.json and expected.export.json for build ${id ?? 'null'} under ${display(bundle, ctx.io.cwd)} or its .aeb folder: ${hint}`, { buildId: id });
   let snapshot: Snapshot, expected: ExportDoc;
   try {
     snapshot = JSON.parse(readFileSync(snapshotFile, 'utf8')) as Snapshot;
@@ -124,8 +121,15 @@ function findBase(ctx: CommandContext, doc: ExportDoc, input: string, stage: str
   } catch (err) {
     return refusal('SNAPSHOT_MISSING', stage, `the snapshot at ${display(snapshotFile, ctx.io.cwd)} is not readable JSON: ${(err as Error).message}`);
   }
-  if (id !== null && snapshot.buildId !== id) return refusal('BUILD_ID_MISMATCH', stage, `${display(snapshotFile, ctx.io.cwd)} is build ${snapshot.buildId} and the export came from build ${id}`, { snapshot: snapshot.buildId, export: id });
+  if (id !== null && snapshot.buildId !== id) return refusal('BUILD_ID_MISMATCH', stage, `${display(snapshotFile, ctx.io.cwd)} is build ${snapshot.buildId} and the document came from build ${id}`, { snapshot: snapshot.buildId, export: id });
   return { snapshot, expected, file: snapshotFile, bundle };
+}
+
+/** The base of an export: --build <dir>, or where the export sits. */
+function findBase(ctx: CommandContext, doc: ExportDoc, input: string, stage: string): Base | ReportItem {
+  const explicit = str(ctx, 'build');
+  if (explicit === undefined && doc.buildId === null) return refusal('SNAPSHOT_MISSING', stage, 'the export names no build (its comps hold no aeb marker) and --build was not given, so nothing says which snapshot to read: export a comp of the build, or pass --build <dir>');
+  return loadBase(ctx, doc.buildId, explicit !== undefined ? resolvePath(ctx, explicit) : bundleOf(input), stage, 'keep the bundle whole, or pass --build <dir>');
 }
 
 /** The tokens the run could not build: the snapshot lists them and AE never had them, so they are no deletions (P3-8). */
@@ -215,10 +219,10 @@ export function runAeIngest(ctx: CommandContext, newestRun: (bundle: string) => 
   }
   items.push(item('info', 'EVIDENCE_CHANNEL', stage, `snapshot ${display(base.file, ctx.io.cwd)}`, { data: { snapshot: base.file } }));
   const ancestor: AeirProject = base.snapshot.ancestor ?? base.snapshot.doc;
-  const read = readExport(ancestor, base.expected, doc, gradients, { failed: failedTokens(base.bundle, newestRun) });
+  const read = readExport(ancestor, base.expected, doc, gradients, { failed: failedTokens(base.bundle, newestRun), kept: new Set(base.snapshot.doc.merge?.removedLayers) });
   if (read.missingRoots.length > 0) {
     const missing = read.missingRoots.join(', ');
-    items.push(item('error', 'EXPORT_PARTIAL', stage, `the export did not walk comp(s) ${missing} of build ${base.snapshot.buildId}: a comp nothing walked says nothing about its layers, and reading them as deleted would be permanent. Run aeb-export.jsx from the bundle of this build, with the project that holds them open`, { data: { missing: read.missingRoots } }));
+    items.push(item('error', 'EXPORT_PARTIAL', stage, `the export stood on the active comp and did not walk comp(s) ${missing} of build ${base.snapshot.buildId}: a walk that never looked for a comp says nothing about its layers, and reading them as deleted would be permanent. Run aeb-export.jsx from the bundle of this build, with the project that holds them open`, { data: { missing: read.missingRoots } }));
     return refused();
   }
   items.push(...read.items, ...validate(read.doc, stage));
@@ -227,5 +231,6 @@ export function runAeIngest(ctx: CommandContext, newestRun: (bundle: string) => 
     written.push(out);
   }
   const summary = `${read.changes.length} human change(s), ${read.added.length} layer(s) added, ${read.deleted.length} deleted, ${read.moved.length} moved, against build ${base.snapshot.buildId}: ${read.counts.leaves} leaves and ${read.counts.keys} keys compared on ${read.counts.layers} layers, ${read.counts.notTyped} not typed, ${read.uncompared.length} not compared`;
-  return { items, payload: read.doc, text: [...lines(), summary].join('\n'), reportDir: outDir, ...(out === null ? {} : { document: { file: out, rewritten: true } }) };
+  const next = out === null ? [] : [`next: aeb merge --ae ${shellArg(display(out, ctx.io.cwd))} --next <ir> -o ${shellArg(display(path.join(path.dirname(out), `${path.basename(out).replace(/(\.ae)?\.aeir\.json$/i, '')}.merged.aeir.json`), ctx.io.cwd))}`];
+  return { items, payload: read.doc, text: [...lines(), summary, ...next].join('\n'), reportDir: outDir, ...(out === null ? {} : { document: { file: out, rewritten: true } }) };
 }
