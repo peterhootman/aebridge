@@ -1,0 +1,1964 @@
+{
+ "probe": "p44_atomic",
+ "app_version": "26.5x89",
+ "a_marker": {
+  "A1_setValueAtTime": {
+   "before": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-one",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "after": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-two",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "reopened": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-two",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ]
+  },
+  "A2_setValueAtKey": {
+   "before": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-one",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "after": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-two",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "reopened": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-two",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ]
+  },
+  "A3_setValueAtTime_noflag": {
+   "before": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-one",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "after": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": false,
+     "params": {
+      "buildId": "build-two",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "reopened": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": false,
+     "params": {
+      "buildId": "build-two",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ]
+  },
+  "A4_read_modify_write": {
+   "before": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-one",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "after": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-two",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "reopened": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-two",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ]
+  },
+  "A5_region": {
+   "before": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0.5,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-one",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "after": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0.5,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-two",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "reopened": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0.5,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-two",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ]
+  },
+  "A6_two_markers": {
+   "before": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-one",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    },
+    {
+     "t": 0.4,
+     "comment": "needs-human: x",
+     "duration": 0,
+     "label": 0,
+     "prot": false,
+     "params": {}
+    }
+   ],
+   "after": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-two",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    },
+    {
+     "t": 0.4,
+     "comment": "needs-human: x",
+     "duration": 0,
+     "label": 0,
+     "prot": false,
+     "params": {}
+    }
+   ],
+   "reopened": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-two",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    },
+    {
+     "t": 0.4,
+     "comment": "needs-human: x",
+     "duration": 0,
+     "label": 0,
+     "prot": false,
+     "params": {}
+    }
+   ]
+  },
+  "A7_setValueAtKey_noflag": {
+   "before": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": true,
+     "params": {
+      "buildId": "build-one",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "after": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": false,
+     "params": {
+      "buildId": "build-two",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "reopened": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "duration": 0,
+     "label": 0,
+     "prot": false,
+     "params": {
+      "buildId": "build-two",
+      "nodeId": "1:1",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ]
+  },
+  "A1": "ok",
+  "A2": "ok",
+  "A3": "ok",
+  "A4": "ok",
+  "A5": "ok",
+  "A6": "ok",
+  "A7": "ok"
+ },
+ "b_save_copy": {
+  "opened": {
+   "file": "p44_orig.aep",
+   "dirty": false,
+   "numItems": 7,
+   "active": null
+  },
+  "after_edit": {
+   "file": "p44_orig.aep",
+   "dirty": true,
+   "numItems": 7,
+   "active": null
+  },
+  "save_copy": "ok",
+  "after_copy": {
+   "file": "p44_copy.aep",
+   "dirty": false,
+   "numItems": 7,
+   "active": null
+  },
+  "copy_exists": true,
+  "copy_length": 376971,
+  "save_back": "ok",
+  "after_back": {
+   "file": "p44_orig.aep",
+   "dirty": false,
+   "numItems": 7,
+   "active": null
+  },
+  "orig_length": 377622,
+  "after_folder": {
+   "file": "p44_orig.aep",
+   "dirty": true,
+   "numItems": 8,
+   "active": null
+  },
+  "save_copy2": "ok",
+  "after_remove": {
+   "file": "p44_copy.aep",
+   "dirty": true,
+   "numItems": 7,
+   "active": null
+  },
+  "save_back2": "ok",
+  "after_back2": {
+   "file": "p44_orig.aep",
+   "dirty": false,
+   "numItems": 7,
+   "active": null
+  },
+  "copy_has_channel": true,
+  "orig_has_channel": false,
+  "after_reopen": {
+   "file": "p44_orig.aep",
+   "dirty": false,
+   "numItems": 7,
+   "active": null
+  }
+ },
+ "c_rollback": {
+  "saved": {
+   "numLayers": 1,
+   "comment": "aeb:fig:1:9\rnote",
+   "opacity": 60,
+   "numKeys": 2,
+   "k1": [
+    0.5,
+    10,
+    70,
+    40
+   ],
+   "k2": [
+    1.5,
+    50
+   ],
+   "mid": 35.0835312754966
+  },
+  "saved_state": {
+   "file": "p44_orig.aep",
+   "dirty": false,
+   "numItems": 8,
+   "active": "C_main"
+  },
+  "changed": {
+   "numLayers": 2,
+   "comment": "aeb:fig:1:9\rnote",
+   "opacity": 11,
+   "numKeys": 2,
+   "k1": [
+    0.5,
+    99,
+    70,
+    40
+   ],
+   "k2": [
+    1.5,
+    50
+   ],
+   "mid": 94.6646740594698
+  },
+  "changed_state": {
+   "file": "p44_orig.aep",
+   "dirty": true,
+   "numItems": 10,
+   "active": "C_main"
+  },
+  "close": "ok",
+  "close_ms": 6,
+  "after_close_script_alive": true,
+  "after_close_state": {
+   "file": null,
+   "dirty": false,
+   "numItems": 0,
+   "active": null
+  },
+  "after_close_app_project": "project object",
+  "held_reference": "ERR ReferenceError: Object is invalid",
+  "open": "ok",
+  "open_ms": 54,
+  "reopened": {
+   "numLayers": 1,
+   "comment": "aeb:fig:1:9\rnote",
+   "opacity": 60,
+   "numKeys": 2,
+   "k1": [
+    0.5,
+    10,
+    70,
+    40
+   ],
+   "k2": [
+    1.5,
+    50
+   ],
+   "mid": 35.0835312754966
+  },
+  "reopened_state": {
+   "file": "p44_orig.aep",
+   "dirty": false,
+   "numItems": 8,
+   "active": "C_main"
+  },
+  "ingroup_changed": {
+   "numLayers": 2,
+   "comment": "aeb:fig:1:9\rnote",
+   "opacity": 11,
+   "numKeys": 2,
+   "k1": [
+    0.5,
+    99,
+    70,
+    40
+   ],
+   "k2": [
+    1.5,
+    50
+   ],
+   "mid": 94.6646740594698
+  },
+  "ingroup_close": "ok",
+  "ingroup_ms": 80,
+  "ingroup_end": "ok",
+  "ingroup_reopened": {
+   "numLayers": 1,
+   "comment": "aeb:fig:1:9\rnote",
+   "opacity": 60,
+   "numKeys": 2,
+   "k1": [
+    0.5,
+    10,
+    70,
+    40
+   ],
+   "k2": [
+    1.5,
+    50
+   ],
+   "mid": 35.0835312754966
+  },
+  "ingroup_state": {
+   "file": "p44_orig.aep",
+   "dirty": false,
+   "numItems": 8,
+   "active": "C_main"
+  }
+ },
+ "d_dirty": {
+  "d00_after_open": false,
+  "d01_after_reads": false,
+  "d02_after_comp_time": false,
+  "d03_after_openInViewer": false,
+  "d04_after_select": false,
+  "d05_after_deselect": false,
+  "d06_after_save": false,
+  "d07_after_comment_write": true,
+  "d08_after_save": false,
+  "d09_after_same_comment": true,
+  "d10_after_save": false,
+  "d11_after_comp_comment": true,
+  "d12_after_save": false,
+  "d13_after_addFolder": true,
+  "d14_after_remove": true,
+  "d15_after_save": false,
+  "d16_after_reopen": false,
+  "d17_after_marker": true,
+  "d18_after_save": false,
+  "sum": 18
+ },
+ "e_locked": {
+  "active": "C_main",
+  "locked_read": true,
+  "locked_write": "ERR Error: After Effects error: Can not set attribute “comment” on Layer “E_locked” because the Layer is locked.",
+  "locked_after": {
+   "comment": "aeb:fig:1:7",
+   "locked": true
+  },
+  "locked_marker": "ok",
+  "locked_marker_count": 1,
+  "far_write": "ok",
+  "far_after": "aeb:ae:minted-far",
+  "far_comp_comment": "aeb:ae:minted-comp",
+  "far_marker": 1,
+  "reopened": {
+   "locked": "aeb:fig:1:7",
+   "far": "aeb:ae:minted-far",
+   "comp": "aeb:ae:minted-comp"
+  }
+ },
+ "f_undo": {
+  "before": [
+   [
+    0.5,
+    10,
+    70
+   ],
+   [
+    1.5,
+    50,
+    0
+   ]
+  ],
+  "state_before": {
+   "file": "p44_orig.aep",
+   "dirty": false,
+   "numItems": 9,
+   "active": "C_main"
+  },
+  "after_group": [
+   [
+    0.2,
+    1,
+    5
+   ],
+   [
+    0.8,
+    2,
+    1.66666666666667
+   ],
+   [
+    1.4,
+    3,
+    0
+   ]
+  ],
+  "state_group": {
+   "file": "p44_orig.aep",
+   "dirty": true,
+   "numItems": 9,
+   "active": "C_main"
+  },
+  "undo": "ok",
+  "after_undo": [
+   [
+    0.5,
+    10,
+    70
+   ],
+   [
+    1.5,
+    50,
+    0
+   ]
+  ],
+  "state_undo": {
+   "file": "p44_orig.aep",
+   "dirty": true,
+   "numItems": 9,
+   "active": "C_main"
+  },
+  "after_undo_refetched": [
+   [
+    0.5,
+    10,
+    70
+   ],
+   [
+    1.5,
+    50,
+    0
+   ]
+  ],
+  "two_groups": [
+   [
+    0.5,
+    77,
+    70
+   ],
+   [
+    1.5,
+    88,
+    0
+   ]
+  ],
+  "two_groups_one_undo": [
+   [
+    0.5,
+    77,
+    70
+   ],
+   [
+    1.5,
+    50,
+    0
+   ]
+  ],
+  "two_groups_two_undos": [
+   [
+    0.5,
+    10,
+    70
+   ],
+   [
+    1.5,
+    50,
+    0
+   ]
+  ]
+ },
+ "g_hand": {
+  "rows": 2438,
+  "save_ms": 27,
+  "close_open_ms": 79,
+  "state": {
+   "file": "p44_noise_hand.aep",
+   "dirty": false,
+   "numItems": 10,
+   "active": "C_main"
+  },
+  "first_trip": {
+   "lists": [
+    17,
+    17
+   ],
+   "rows": 2438,
+   "mismatched": 0,
+   "fields": {
+    "comp_duration": {
+     "n": 10,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "comp_rate": {
+     "n": 10,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "comp_bg": {
+     "n": 30,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "text": {
+     "n": 53,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "numKeys": {
+     "n": 23,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "keyTime": {
+     "n": 49,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "marker_duration": {
+     "n": 18,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "layer_id": {
+     "n": 7,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "startTime": {
+     "n": 7,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "stretch": {
+     "n": 7,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "inPoint": {
+     "n": 7,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "outPoint": {
+     "n": 7,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "static": {
+     "n": 1756,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "keyValue": {
+     "n": 78,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "interp": {
+     "n": 38,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "speed": {
+     "n": 108,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "influence": {
+     "n": 108,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "flag": {
+     "n": 50,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "tangent": {
+     "n": 72,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    }
+   }
+  },
+  "second_trip": {
+   "lists": [
+    17,
+    17
+   ],
+   "rows": 2438,
+   "mismatched": 0,
+   "fields": {
+    "comp_duration": {
+     "n": 10,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "comp_rate": {
+     "n": 10,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "comp_bg": {
+     "n": 30,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "text": {
+     "n": 53,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "numKeys": {
+     "n": 23,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "keyTime": {
+     "n": 49,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "marker_duration": {
+     "n": 18,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "layer_id": {
+     "n": 7,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "startTime": {
+     "n": 7,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "stretch": {
+     "n": 7,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "inPoint": {
+     "n": 7,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "outPoint": {
+     "n": 7,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "static": {
+     "n": 1756,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "keyValue": {
+     "n": 78,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "interp": {
+     "n": 38,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "speed": {
+     "n": 108,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "influence": {
+     "n": 108,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "flag": {
+     "n": 50,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    },
+    "tangent": {
+     "n": 72,
+     "differ": 0,
+     "max": 0,
+     "where": null,
+     "a": null,
+     "b": null
+    }
+   }
+  }
+ },
+ "g_real_motion_example": {
+  "open_ms": 98,
+  "opened": {
+   "file": "motion-example.aep",
+   "dirty": false,
+   "numItems": 13,
+   "active": "Home"
+  },
+  "noise": {
+   "rows": 8889,
+   "save_ms": 33,
+   "close_open_ms": 101,
+   "state": {
+    "file": "p44_noise_motion_example.aep",
+    "dirty": false,
+    "numItems": 13,
+    "active": "Home"
+   },
+   "first_trip": {
+    "lists": [
+     27,
+     27
+    ],
+    "rows": 8889,
+    "mismatched": 0,
+    "fields": {
+     "comp_duration": {
+      "n": 4,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "comp_rate": {
+      "n": 4,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "comp_bg": {
+      "n": 12,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "text": {
+      "n": 96,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "numKeys": {
+      "n": 46,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "keyTime": {
+      "n": 204,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "marker_duration": {
+      "n": 33,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "layer_id": {
+      "n": 23,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "startTime": {
+      "n": 23,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "stretch": {
+      "n": 23,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "inPoint": {
+      "n": 23,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "outPoint": {
+      "n": 23,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "static": {
+      "n": 5506,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "shape": {
+      "n": 216,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "flag": {
+      "n": 200,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "interp": {
+      "n": 171,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "speed": {
+      "n": 830,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "influence": {
+      "n": 830,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "keyValue": {
+      "n": 469,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "tangent": {
+      "n": 150,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "text_size": {
+      "n": 3,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     }
+    }
+   },
+   "second_trip": {
+    "lists": [
+     27,
+     27
+    ],
+    "rows": 8889,
+    "mismatched": 0,
+    "fields": {
+     "comp_duration": {
+      "n": 4,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "comp_rate": {
+      "n": 4,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "comp_bg": {
+      "n": 12,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "text": {
+      "n": 96,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "numKeys": {
+      "n": 46,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "keyTime": {
+      "n": 204,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "marker_duration": {
+      "n": 33,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "layer_id": {
+      "n": 23,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "startTime": {
+      "n": 23,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "stretch": {
+      "n": 23,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "inPoint": {
+      "n": 23,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "outPoint": {
+      "n": 23,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "static": {
+      "n": 5506,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "shape": {
+      "n": 216,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "flag": {
+      "n": 200,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "interp": {
+      "n": 171,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "speed": {
+      "n": 830,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "influence": {
+      "n": 830,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "keyValue": {
+      "n": 469,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "tangent": {
+      "n": 150,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "text_size": {
+      "n": 3,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     }
+    }
+   }
+  },
+  "before_copy_ms": 40,
+  "save_back_ms": 34,
+  "after_back": {
+   "file": "p44_noise_motion_example.aep",
+   "dirty": false,
+   "numItems": 13,
+   "active": null
+  },
+  "rollback_ms": 100
+ },
+ "g_real_ui_card": {
+  "open_ms": 135,
+  "opened": {
+   "file": "ui-card.aep",
+   "dirty": true,
+   "numItems": 23,
+   "active": "UI Card"
+  },
+  "noise": {
+   "rows": 19452,
+   "save_ms": 55,
+   "close_open_ms": 173,
+   "state": {
+    "file": "p44_noise_ui_card.aep",
+    "dirty": false,
+    "numItems": 23,
+    "active": "UI Card"
+   },
+   "first_trip": {
+    "lists": [
+     80,
+     80
+    ],
+    "rows": 19452,
+    "mismatched": 0,
+    "fields": {
+     "comp_duration": {
+      "n": 15,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "comp_rate": {
+      "n": 15,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "comp_bg": {
+      "n": 45,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "text": {
+      "n": 272,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "numKeys": {
+      "n": 119,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "keyTime": {
+      "n": 288,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "marker_duration": {
+      "n": 86,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "layer_id": {
+      "n": 65,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "startTime": {
+      "n": 65,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "stretch": {
+      "n": 65,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "inPoint": {
+      "n": 65,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "outPoint": {
+      "n": 65,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "static": {
+      "n": 14526,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "text_size": {
+      "n": 20,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "keyValue": {
+      "n": 495,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "interp": {
+      "n": 202,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "speed": {
+      "n": 922,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "influence": {
+      "n": 922,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "flag": {
+      "n": 228,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "shape": {
+      "n": 900,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "tangent": {
+      "n": 72,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     }
+    }
+   },
+   "second_trip": {
+    "lists": [
+     80,
+     80
+    ],
+    "rows": 19452,
+    "mismatched": 0,
+    "fields": {
+     "comp_duration": {
+      "n": 15,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "comp_rate": {
+      "n": 15,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "comp_bg": {
+      "n": 45,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "text": {
+      "n": 272,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "numKeys": {
+      "n": 119,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "keyTime": {
+      "n": 288,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "marker_duration": {
+      "n": 86,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "layer_id": {
+      "n": 65,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "startTime": {
+      "n": 65,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "stretch": {
+      "n": 65,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "inPoint": {
+      "n": 65,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "outPoint": {
+      "n": 65,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "static": {
+      "n": 14526,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "text_size": {
+      "n": 20,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "keyValue": {
+      "n": 495,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "interp": {
+      "n": 202,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "speed": {
+      "n": 922,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "influence": {
+      "n": 922,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "flag": {
+      "n": 228,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "shape": {
+      "n": 900,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     },
+     "tangent": {
+      "n": 72,
+      "differ": 0,
+      "max": 0,
+      "where": null,
+      "a": null,
+      "b": null
+     }
+    }
+   }
+  },
+  "before_copy_ms": 56,
+  "save_back_ms": 51,
+  "after_back": {
+   "file": "p44_noise_ui_card.aep",
+   "dirty": false,
+   "numItems": 23,
+   "active": null
+  },
+  "rollback_ms": 167
+ },
+ "h_open_motion-example.aep": {
+  "first": {
+   "file": "motion-example.aep",
+   "dirty": false,
+   "numItems": 13,
+   "active": "Home"
+  },
+  "second": {
+   "file": "motion-example.aep",
+   "dirty": false,
+   "numItems": 13,
+   "active": "Home"
+  },
+  "saved": {
+   "file": "p44_h_motion-example.aep",
+   "dirty": false,
+   "numItems": 13,
+   "active": null
+  },
+  "resaved_reopened": {
+   "file": "p44_h_motion-example.aep",
+   "dirty": false,
+   "numItems": 13,
+   "active": "Home"
+  }
+ },
+ "h_open_ui-card.aep": {
+  "first": {
+   "file": "ui-card.aep",
+   "dirty": true,
+   "numItems": 23,
+   "active": "UI Card"
+  },
+  "second": {
+   "file": "ui-card.aep",
+   "dirty": true,
+   "numItems": 23,
+   "active": "UI Card"
+  },
+  "saved": {
+   "file": "p44_h_ui-card.aep",
+   "dirty": false,
+   "numItems": 23,
+   "active": null
+  },
+  "resaved_reopened": {
+   "file": "p44_h_ui-card.aep",
+   "dirty": false,
+   "numItems": 23,
+   "active": "UI Card"
+  }
+ },
+ "h_open_reveal.aep": {
+  "first": {
+   "file": "reveal.aep",
+   "dirty": false,
+   "numItems": 8,
+   "active": "Home"
+  },
+  "second": {
+   "file": "reveal.aep",
+   "dirty": false,
+   "numItems": 8,
+   "active": "Home"
+  },
+  "saved": {
+   "file": "p44_h_reveal.aep",
+   "dirty": false,
+   "numItems": 8,
+   "active": null
+  },
+  "resaved_reopened": {
+   "file": "p44_h_reveal.aep",
+   "dirty": false,
+   "numItems": 8,
+   "active": "Home"
+  }
+ },
+ "h_open_ui-card-run-01.aep": {
+  "first": {
+   "file": "ui-card-run-01.aep",
+   "dirty": true,
+   "numItems": 79,
+   "active": "UI Card"
+  },
+  "second": {
+   "file": "ui-card-run-01.aep",
+   "dirty": true,
+   "numItems": 79,
+   "active": "UI Card"
+  },
+  "saved": {
+   "file": "p44_h_ui-card-run-01.aep",
+   "dirty": false,
+   "numItems": 79,
+   "active": null
+  },
+  "resaved_reopened": {
+   "file": "p44_h_ui-card-run-01.aep",
+   "dirty": false,
+   "numItems": 79,
+   "active": "UI Card"
+  }
+ },
+ "h_open_ui-card-export-01.aep": {
+  "first": {
+   "file": "ui-card-export-01.aep",
+   "dirty": true,
+   "numItems": 1949,
+   "active": "UI Card"
+  },
+  "second": {
+   "file": "ui-card-export-01.aep",
+   "dirty": true,
+   "numItems": 1949,
+   "active": "UI Card"
+  },
+  "saved": {
+   "file": "p44_h_ui-card-export-01.aep",
+   "dirty": false,
+   "numItems": 1949,
+   "active": null
+  },
+  "resaved_reopened": {
+   "file": "p44_h_ui-card-export-01.aep",
+   "dirty": false,
+   "numItems": 1949,
+   "active": "UI Card"
+  }
+ },
+ "h_footage_lone": {
+  "state": {
+   "file": "ui-card.aep",
+   "dirty": true,
+   "numItems": 23,
+   "active": "UI Card"
+  },
+  "footage": [
+   {
+    "name": "0367b8718f6d02c568e02405454fab5fad4bda50.png",
+    "missing": false,
+    "file": "/Users/peterhootman/Apps_Claude/aebridge/handoff/ui-card-80/assets/img_5c5e144bbb3a722d.png",
+    "solid": false
+   },
+   {
+    "name": "Adjustment Layer 160x71",
+    "missing": false,
+    "file": null,
+    "solid": true
+   }
+  ]
+ },
+ "h_footage_bundle_copy": {
+  "state": {
+   "file": "ui-card.aep",
+   "dirty": true,
+   "numItems": 23,
+   "active": "UI Card"
+  },
+  "footage": [
+   {
+    "name": "0367b8718f6d02c568e02405454fab5fad4bda50.png",
+    "missing": false,
+    "file": "/private/tmp/claude-501/-Users-peterhootman-Apps-Claude/bb083605-d31a-4837-97f6-ba48c5dc828a/scratchpad/p3probe/noise/bundle/ui-card-80/assets/img_5c5e144bbb3a722d.png",
+    "solid": false
+   },
+   {
+    "name": "Adjustment Layer 160x71",
+    "missing": false,
+    "file": null,
+    "solid": true
+   }
+  ]
+ },
+ "elapsed_ms": 7838,
+ "png_files_at_end": {}
+}

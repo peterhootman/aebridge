@@ -580,6 +580,126 @@ So AE holds this speed as a fraction of the source's height, and a layer with no
 
 p38 read a real bundle afterwards: `handoff/lc-tile-curve-01`, outExpo on Tile Center on a shape, a text, a solid and a precomp layer and a LINEAR control, `valueAtTime` at each of 31 frames against the IR's cubic, worst 0.002 px, on all five.
 
+## 20. Round trip (p41 to p46, 2026-11-02)
+
+Run 2026-11-02 through `aeb probe run`, one script at a time, AE 26.5x89 in the background, on AC with the display held on, the write preference off, no modal. Results are in `probes/results/26.5-mac/`: `p41_identity.json`, `p42_keys.json`, `p43_stretched.json`, `p44_atomic.json`, `p45_gradient.json`, `p45_gradient.gradients.json`, `p46_stack.json`. p41 to p44 ran again as cases were added, and the numbers here are from the last run of each. Each section's question comes from `docs/dev-notes/phase3-contracts.md` section 5. Where a row names a rule, the played rows fit it; nothing is taken from a stored number alone. The projects each script saved are beside the results and gitignored.
+
+### p41, identity
+
+Comp 640x360, 7.5 s, 24 fps, nine shape layers, top to bottom: `OUT_top`, `S1_keyed`, `S2_stretched` (stretch 200, startTime 0.5), `OUT_parent`, `S3_parentOut` (parent `OUT_parent`), `S4_parentIn` (parent `S1_keyed`), `S5_matteSrc`, `OUT_consumer` (matted by S5), `OUT_bg`. Selection 2, 3, 5, 6, 7. Each of the seven with a token holds comment `aeb:fig:1:<n>` plus a second line, a protected `aeb` marker with nodeId, fileKey and url written as `AEB.markerValue` writes it, and three keys on Position.
+
+| Question | Result | Evidence | Confidence |
+|---|---|---|---|
+| `precompose(indices, name, true)`, a moved layer | Comment, markers (time, `protectedRegion`, every parameter), keys, eases, `startTime`, `stretch`, in and out point all stay. **`Layer.id` changes**: 20, 19, 17, 16, 15 read 31, 30, 28, 27, 26. S2 keeps start 0.5, stretch 200, its marker at 0.5 and an out point of 15.5, past the new comp's end | `true_before`, `true_new` | measured |
+| The new comp | **It takes the old comp's comment and comp markers verbatim**: `aeb:fig:1:true_main` and its note, and the `aeb` marker with the old comp's parameters, on a new item id. Size, pixel aspect, duration and rate are the old comp's, for one layer or five | `true_new`, `single_true_new`, `notviewer_new` | measured |
+| What stays behind | One layer at the topmost selected index, comment empty, no marker, new id, startTime 0, stretch 100, 0 to 7.5. `comp.time` and `app.project.activeItem` do not move, with the comp in front or another | `true_old`, `true_active_after`, `notviewer_active_after`, `time_comp_time_after` | measured |
+| Parent outside the selection | Parent gone, every key shifted by one constant, the parent's value at time 0 (or at its first key, the two hold the same here) and not at the playhead: [-70,0] [100,40] [123,100] read [130,100] [300,140] [323,200], the same with the playhead at 1.5, where the parent reads [300,140]. Speeds and influences unchanged. The parent's motion is lost | `true_new`, `time_new` | measured |
+| Parent inside | Kept, pointing at the moved parent's new id, values unchanged | `true_new` | measured |
+| Matte source moved, consumer outside | **The consumer reads `hasTrackMatte` false, `trackMatteLayer` null and `trackMatteType` still ALPHA.** The source in the new comp reads `isTrackMatte` false and `enabled` false, so it is off and draws nothing | `true_old`, `true_new` | measured |
+| Consumer moved, matte outside | **AE copies the matte into the new comp**: same comment and marker, id 301, and the consumer reads it. The original stays in the old comp, id 290, `isTrackMatte` false, `enabled` false. One token on two layers, with nobody having copied anything | `cross_old`, `cross_new` | measured |
+| `moveAllAttributes` false | Refused on a shape layer, all five kinds, and on text: `After Effects error: layer does not have a source.` Nothing is made and the comp is unchanged. On a solid the same layer, id 261, keeps comment, marker, keys, startTime and stretch with its source swapped for a new comp of the source's size (200x100) at the old comp's rate and duration; inside it a new layer with an empty comment | `false_call_*`, `false_old_solid_text`, `false_new_solid` | measured |
+| `layer.duplicate()` | A new layer directly above, named `<name> 2`, new id, the same comment and marker with parameters, the same keys and timing. The original keeps its id. A copy of a child has the same parent, a copy of a consumer the same matte, a copy of a matte source reads `isTrackMatte` false and `enabled` false | `dup_after` | measured |
+| `layer.copyToComp(other)` | Returns undefined, the copy is layer 1 of the target, new id, same comment, marker, keys and timing. A parent is dropped with the same jump as a precompose. A consumer's copy reads ALPHA, `hasTrackMatte` false, no source | `copy_into_after` | measured |
+| `comp.duplicate()` | New item id, name `<name> 2`, the same comment and `aeb` marker, every layer a new id with its comment and marker, parents and mattes remapped inside the copy | `compdup_source`, `compdup_copy` | measured |
+| After a real save, close and open | 23 comps, 6,536 fields compared, 2 differ, both `posValue` of `time_new`, a value read at a playhead the reopen reset. Every `Layer.id`, item id, comment, marker, parent and matte reads the same. `dirty` false | `reopened` | measured |
+
+`runtime/src/export/20-walk.jsx` keys its matte on `trackMatteType` and, with no `trackMatteLayer`, takes the layer above as the source, so the consumer in the matte row above exports a matte on a layer that has nothing to do with it. `run.json` and the export's `identity` already carry `layerId`.
+
+### p42, keys
+
+Comp 400x300, 4 s, 30 fps. A track of 3 keys at 0, 1 and 2 s on Position, Rotation, Opacity, Scale and a Bezier path, three ways: eased with known speeds, temporal auto-Bezier on all three, and LINEAR as `setValuesAtTimes` left them.
+
+| Question | Result | Evidence | Confidence |
+|---|---|---|---|
+| `removeKey(2)`, neighbours | Eased neighbours stay to the bit on all five families. Auto-Bezier neighbours are derived again: Rotation 30 and 60 read 45 and 45. LINEAR neighbours read the new chord | `nb_*`, `s1_after_remove` | measured |
+| `addKey(1.25)` between eased keys | **It splits the curve and rewrites the neighbours**: key 1 out influence 40 reads 46.6871494367119, key 3 in 60 reads 43.2821264082202, speeds unchanged, and the new key takes AE's own eases, 40.68 and 25.14 on the two sides, with the same speed both sides. The value is what the curve held at that time. The same two numbers on Position, Rotation, Opacity and Scale: it is a split of the time graph | `s2_after_add` | measured |
+| An auto-Bezier neighbour under `addKey` | **The flag goes**: `keyTemporalAutoBezier` true reads false on both neighbours, speeds kept, influences 16.02 and 17.74 where they read 16.67 | `nb_*_auto` | measured |
+| `addKey` on a path | Neighbours untouched, auto included. Between eased keys the new key reads BEZIER, 1 at 16.667, continuous | `nb_Path_*` | measured |
+| `setValueAtTime` and `setValuesAtTimes` at a new time | The same split as `addKey` (25 reads 35.09, 60 reads 51.93) | `into_*_valueAtTime`, `into_*_valuesAtTimes` | measured |
+| A write at a time that holds a key | Value replaced, eases and flags kept, by `setValueAtTime`, by `setValuesAtTimes` of one key and of every key | `into_*_valueAtKeyTime`, `into_*_valuesAtKeyTime`, `into_*_valuesAtAllKeyTimes` | measured |
+| Value and eases restored by hand on the new key | Holds, but the neighbours keep the influences the split gave them, and auto-Bezier does not come back to them | `s4_restored` | measured |
+| What a property holds after its last key goes | **The value of the key removed last**, at any playhead: highest first leaves key 1's value, lowest first the last key's, 13 of 13 rows, playhead at 0, 1 and 3, on Rotation, Position and a path. Not the value at the playhead. `isTimeVarying` false | `clear_*` | measured |
+| A keyed Rotation under `value + 10`, cleared and rewritten with eases | `expression`, `expressionEnabled` and `expressionError` read the same at every step, and post-expression is pre-expression plus 10 at all 7 samples. A disabled expression stays disabled through the same steps | `expr_enabled`, `expr_disabled` | measured |
+| One-sided LINEAR after eases | `setInterpolationTypeAtKey(2, LINEAR, BEZIER)` and `(BEZIER, LINEAR)` read as set. The BEZIER side keeps its ease, the LINEAR side reads the chord at 16.667, and going back to BEZIER brings the held ease back, bit for bit, on all five families | `one_*` | measured |
+| What it plays | The same as BEZIER with the chord's speed at 16.667 on that side: 0 difference at 6 samples on all five, read on the in side. Reasserted through the ease it reads BEZIER on both sides, and `setInterpolationTypeAtKey(k, LINEAR, BEZIER)` after that returns it to one-sided with the BEZIER side's ease kept and 0 difference. Only (LINEAR, LINEAR) discards an ease | `reasserted_through_ease`, `reasserted_then_type` | measured |
+| The one-sided call on a key that was LINEAR | The BEZIER side reads speed 0 at **influence 0**, which `new KeyframeEase` refuses, and plays LINEAR. An ease afterwards makes both sides BEZIER, as `ease-linear-to-bezier` says | `on_linear_key`, `then_ease` | measured |
+
+### p43, stretched
+
+Rotation keyed from 10 to 100 between comp seconds 1 and 2, out speed 156.2 at influence 40, in speed 45 at 70, on a layer already shifted and stretched, read by `valueAtTime` at 31 points. Beside it a twin written at layer time before the stretch with the same numbers, as a build writes, and a third with L-40's number. "Fits" is the worst difference from the cubic those speeds draw, taken as units per comp second, each multiplied by the factor shown. Fitted in Node, on AE's played rows.
+
+| Stretch, start | `keyTime` of 1 and 2 | LINEAR reads (chord 90) | Written after, fits | Written before with the same number, worst difference | Written after with speed x S/100, from the asked curve |
+|---|---|---|---|---|---|
+| 100, 0.4 | 1, 2 | 90 | x1, 6.8e-14 | 0 | 6.8e-14 |
+| 200, 0.4 | 1, 2 | 180 | x0.5, 7.1e-14 | 0 | 6.8e-14 |
+| 50, 0.4 | 1, 2 | 45 | x2, 6.4e-14 | 0 | 6.8e-14 |
+| 133, 0.4 | 1.0000137, 1.9999958 | 119.70 | x0.7519, 0.0042 | 0 | 0.0045 |
+| -100, 3.4 | **key 1 reads 1.9999922, key 2 reads 0.9999922** | -90 | sides swapped: x-1, 4.4e-13 | see below | 7.8e-14 |
+| -200, 3.4 | key 1 1.9999844, key 2 0.9999844 | -180 | sides swapped: x-0.5, 4.8e-13 | see below | 7.8e-14 |
+| -50, 3.4 | key 1 1.9999961, key 2 0.9999961 | -45 | sides swapped: x-2, 4.8e-13 | see below | 7.8e-14 |
+
+**Time.** `setValuesAtTimes`, `addKey`, `setValueAtTime` and a marker all speak composition time on a live shifted, stretched layer, and `keyTime` agrees: exact at 200 and 50, and on 133 the key lands on a tick of the layer's own time, 31 of 31 keys kept, worst 2.57e-5 s. P3-12's 18 and 30 are what this writes.
+
+**Unit.** A speed written after the stretch is held and played per second of the layer's own time, the same as one written before it: stored back unchanged, and 0 difference from the twin at all 31 points. So L-40's unit holds after the stretch too: **stored speed = comp speed x stretch / 100**. Taken as comp units it is 10.98 degrees off a 90 degree move at 200, 21.96 at 50, 5.45 at 133. Written with L-40's number it draws the asked curve. On the other families, at 200 and 50: Position, Scale, Opacity and Fill Color all behave the same (0 from the twin, 0 from the unstretched reference with L-40's number, 9.07 px, 5.17, 8.05 and 0.051 off without it at 200). **SHAPE does not**: its stored number plays the same at any stretch, 0 from the reference, and L-40's number there is 8.88 px off.
+
+**Negative stretch**, which L-40 left unread. Key order follows layer time, so `keyTime` descends with the index and key 1 is the comp's last. A layer side is the other comp side: the comp's out speed at its first key is written as the in side of the higher index. And the sign flips: comp speed = stored speed x 100 / stretch with the stretch signed, so a positive number there draws the curve backwards, reading -12.2 and 109.0 at two of the points at -50. Written with sides swapped and speed x S/100, it is 7.8e-14 from the asked curve at all three. Eases written on the naive sides land past the end keys, read speed 0, and draw 27.4 degrees off at all three. The twin written before, on the layer's own sides with the numbers negated, fits the same factors within 0.05 to 0.11, which is the shift below. Key times written read 7.8e-6 s early at -100, 1.56e-5 at -200 and 3.9e-6 at -50. A layer given a negative stretch after its keys moves them by 0.01 frame times |S| / 100 (3.3e-4 s at -100), and its in point reads 3.39966666666667 for a start of 3.4.
+
+At stretch 133, `stretch` reads 133.000004291534 and a `startTime` written 0.4 reads 0.40000489512201.
+
+### p44, atomic
+
+Everything on projects in the staging folder. The real projects were copies of `handoff/motion-example-81/motion-example.aep` and `handoff/ui-card-80/ui-card.aep`, opened from the scratchpad and saved to staging.
+
+| Question | Result | Evidence | Confidence |
+|---|---|---|---|
+| Rewriting a protected comp marker | `setValueAtTime` at its time and `setValueAtKey(1)` both replace it in place: one marker, or two where there were two, the new parameters, after reopen too. **A new `MarkerValue` with no `protectedRegion` clears the flag**, read false after reopen. Read, `setParameters`, `setValueAtKey` keeps the flag (A4) | `a_marker` A1 to A7 | measured |
+| `project.save` to a copy and back, preference off | **`app.project.file` follows the last save**: the copy after the first, the original after the second, `dirty` false after each. A folder added before the copy's save and removed after is in the copy and not in the original, as `saveChannel` relies on | `b_save_copy` | measured |
+| Close without saving, open | A changed value and an added layer are both gone, and everything read before the edit reads the same. Close 6 ms and open 54 ms on a small project; the two together 100 ms on motion-example and 167 ms on UI Card, where the before copy took 56 ms and the save back 51 ms. **The script keeps running.** Between the two `app.project` is an empty project, no file, `dirty` false. A held reference throws `ReferenceError: Object is invalid` | `c_rollback`, `g_real_*` | measured |
+| The same inside an open undo group | The same, and `app.endUndoGroup()` after the reopen is quiet | `c_rollback` `ingroup_*` | measured |
+| `project.dirty` | False after reads, `comp.time`, `openInViewer`, selecting and deselecting. True after a comment write, **after writing the same comment back**, a comp comment, a marker, and a folder added and removed. False after a save, and after a reopen | `d_dirty` | measured |
+| A project that opens dirty | **`ui-card.aep`, its `run-01.aep` and `export-01.aep` read `dirty` true the moment they open, every open, with nothing touched**, from a lone copy or from a copy of the whole bundle. motion-example and reveal read false. Saved once and reopened, all read false. The noise rows below find no value that moved. The cause is not read; the UI Card family is the only one here holding footage | `h_open_*`, `h_footage_*` | measured; cause unknown |
+| `layer.comment` on a locked layer | `After Effects error: Can not set attribute "comment" on Layer "E_locked" because the Layer is locked.` with the comment unchanged. A marker on the same locked layer is accepted. The exporter's unlock, write, lock is the right path | `e_locked` | measured |
+| A comment on a layer in a comp not in the viewer | Works, comp comment and comp marker too, after reopen | `e_locked` | measured |
+| Undo, for completeness | `app.executeCommand(16)` after a closed undo group restores the keys, speeds included, with a held reference still valid; one command undoes one group; `dirty` stays true | `f_undo` | measured |
+
+**Noise.** Every number under every layer, compared with `===` before and after a save, close and open, and again after a second trip: comp settings, comment, Layer.id, timing, static values, key times, values, speeds, influences, tangents, paths, flags.
+
+| Project | Rows | Save | Close and open | Fields that differ, first trip | Second trip | Largest difference |
+|---:|---:|---:|---:|---:|---:|---:|
+| Hand-made, 29.97 fps, stretch 100, 200, 50 and 133, off-grid times, float32 values, one-ulp influences | 2,438 | 27 ms | 79 ms | 0 | 0 | 0 |
+| motion-example, real build | 8,889 | 33 ms | 101 ms | 0 | 0 | 0 |
+| UI Card, real build | 19,452 | 55 ms | 173 ms | 0 | 0 | 0 |
+
+So a saved, reopened project reads bit for bit what it read before: 0 of 30,779 rows on each trip, largest difference 0.
+
+### p45, gradient
+
+One comp, 12 shape layers, presets from `data/*.ffx`, each with stops of its own colour. Saved once, added to, saved again, and read with `src/ae/rifx.ts` `walkRifx` and `readGradients` by a Node script in the scratchpad. "Paint" is a `tdmn` of `ADBE Vector Graphic - G-Fill` or `G-Stroke`.
+
+| Question | Result | Evidence | Confidence |
+|---|---|---|---|
+| Two presets in turn on one G-Fill | One stream, one `prop.map` blob, the last preset's stops, 2 then 7 stops and 7 then 2, nothing left of the first. The same preset twice: the same | `L_two_a2_a7`, `L_two_a7_a2`, `L_two_same` | measured |
+| G-Fill and G-Stroke on one layer, both orders | Streams in the order the paints stand, whichever was applied first | `L_fill_stroke`, `L_stroke_fill`, `L_applied_backwards` | measured |
+| Two G-Fills in nested groups, both orders, and in sibling groups | Streams in depth-first walk order, the exporter's: 21 streams on 12 layers, 21 in walk order | `L_nested`, `L_nested_rev`, `L_siblings` | measured |
+| A paint added above one that exists | The new paint's stream comes first and the old one's keeps its stops. A paint moved with `moveTo` takes its stream along | `L_above`, `L_above_stroke`, `L_fill_stroke` in `p45_s2.aep` | measured |
+| A paint that never got a preset | **It has a paint `tdmn` and no Grad Colors stream at all**, so the stream ordinal is not the paint ordinal: three paints, a2, untouched, b2, give streams 0 and 1, and the third paint is `indexInLayer` 1. The paint `tdmn`s are in walk order, and each stream follows its paint | `L_three` | measured |
+| `cmta` with a second line and non-ASCII | Kept exactly as UTF-8, `\r` and `\n` alike, `café`, CJK and an astral emoji included, on shape, solid and text layers, and read the same through `layer.comment` after reopen. An empty comment has no `cmta`. A comp's comment is a `cmta` whose parent is `Item`, not `Layr` | `p45_s1.aep`, `p45_s2.aep`, `comments_reopened` | measured |
+| RIFX order within one comp | Layers in stack order, top first. A layer named by its source (a solid) has an empty name chunk, which is another reason a map keyed by name cannot hold | `p45_s1.aep` | measured |
+
+### p46, stack
+
+| Question | Result | Evidence | Confidence |
+|---|---|---|---|
+| `moveBefore`, `moveAfter`, `moveToBeginning`, `moveToEnd` with a parent and a matte across | Parent and `trackMatteLayer` follow the layer through every move, a consumer above its matte, a matte below it, a child above its parent, a parent below its child, and a new layer added on top; `hasTrackMatte`, `isTrackMatte` and `enabled` do not move. The same after reopen | `moves`, `reopened_moves` | measured |
+| A LayerIndex param across a move | Set Matte's source follows the layer: the param reads the source's new index after every move, a new layer, a rename and a duplicate of the user, and after reopen | `layer_index`, `reopened_setmatte` | measured |
+| What a locked layer refuses | `Can not set attribute "<name>" on Layer "L" because the Layer is locked.`: **comment, name, startTime, stretch, inPoint, parent, and `setParentWithJump`** (which says attribute "parent"). `Can not call method "<name>" ...`: **moveAfter, moveBefore, moveToBeginning of it** | `locked` | measured |
+| What a locked layer does not refuse | **setValue, setValueAtTime, setValuesAtTimes, setValueAtKey, removeKey, addKey, setTemporalEaseAtKey, setInterpolationTypeAtKey, expression, enabled, label, shy, a marker, addProperty on effects and on Contents, setTrackMatte.** All took effect with no error. A neighbour moved against it, and a child parented to it | `locked` | measured |
+| `setParentWithJump` against the setter | The setter keeps the layer in place and rewrites its values: Position [100,150] reads [-123.2,186.6], Scale 200, Rotation -30, world [100,150]. `setParentWithJump` keeps the values and the layer jumps to [205.8,190.0]. Both undo with null. No argument throws `requires 1 parameter`. On a keyed child the setter shifts every key by the parent's value at the playhead, speeds and influences unchanged | `parents` | measured |
+| `boxTextSize` on an existing box | Takes through `setValue` on the TextDocument, and a held document with no `setValue` changes nothing. [200,100] to [400,200] to [120,300]: lines 3, 3, 8. **`boxTextPos` stays [-100,-50]**, so the top left stays and the box does not recentre; Position and Anchor do not move. Writing `boxTextPos` is accepted and ignored. Per key: `setValueAtTime` holds a size a key. On point text `Text document not of Box document type.` | `box` | measured |
+| A long marker param | 1 KB, 64 KB and 1 MB: `getParameters` reads the same string, length and last characters, in memory and after save and reopen. 19 ms to write 1 MB. Quotes, backslash, `\r`, `\n` and non-ASCII survive. A marker comment and a layer comment take 1 MB too. The file grows by what it holds: 3.97 MB, saved in 47 ms | `long_param`, `reopened` | measured |
+
+Implications for the bridge: `docs/dev-notes/phase3-contracts.md` section 2, "What the probes measured". The fake does not model these yet, so they stand as `pending` rows in `test/fake-ae/traps.json` until it does (P3-21). Not measured: what `docs/dev-notes/phase3-contracts.md` calls a real key drag or the Gradient Editor; Layer.id across a project import; an effect's Point param or Time Remap written on a live stretched layer (L-38 and L-40 together); a negative stretch on any property but Rotation; why the UI Card family opens dirty.
+
 ## Launcher requirement learned the hard way (applies to every probe and to the bridge CLI)
 
 - `DoScriptFile` AppleEvents are queued by AE. Killing `osascript` (shell timeout, or the default 120 s AppleEvent timeout `-1712`) does NOT stop the AE script; it keeps running with the "Executing Script <name>.jsx..." progress dialog blocking the UI (the dialog's time counter does not refresh while the engine is busy; its Cancel button works).

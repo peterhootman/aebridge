@@ -1,0 +1,1453 @@
+{
+ "probe": "p46_stack",
+ "app_version": "26.5x89",
+ "moves": {
+  "s0": [
+   {
+    "i": 1,
+    "name": "T",
+    "id": 18,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 2,
+    "name": "A_parent",
+    "id": 17,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 3,
+    "name": "B_child",
+    "id": 16,
+    "parent": "A_parent#2",
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 4,
+    "name": "C_matte",
+    "id": 15,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": true,
+    "type": "NO_TRACK_MATTE",
+    "enabled": false
+   },
+   {
+    "i": 5,
+    "name": "D_consumer",
+    "id": 14,
+    "parent": null,
+    "matte": "C_matte#4",
+    "hasTM": true,
+    "isTM": false,
+    "type": "ALPHA",
+    "enabled": true
+   },
+   {
+    "i": 6,
+    "name": "E",
+    "id": 13,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   }
+  ],
+  "a_call": "ok",
+  "a_consumer_above_all": [
+   {
+    "i": 1,
+    "name": "D_consumer",
+    "id": 14,
+    "parent": null,
+    "matte": "C_matte#5",
+    "hasTM": true,
+    "isTM": false,
+    "type": "ALPHA",
+    "enabled": true
+   },
+   {
+    "i": 2,
+    "name": "T",
+    "id": 18,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 3,
+    "name": "A_parent",
+    "id": 17,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 4,
+    "name": "B_child",
+    "id": 16,
+    "parent": "A_parent#3",
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 5,
+    "name": "C_matte",
+    "id": 15,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": true,
+    "type": "NO_TRACK_MATTE",
+    "enabled": false
+   },
+   {
+    "i": 6,
+    "name": "E",
+    "id": 13,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   }
+  ],
+  "b_call": "ok",
+  "b_matte_to_bottom": [
+   {
+    "i": 1,
+    "name": "D_consumer",
+    "id": 14,
+    "parent": null,
+    "matte": "C_matte#6",
+    "hasTM": true,
+    "isTM": false,
+    "type": "ALPHA",
+    "enabled": true
+   },
+   {
+    "i": 2,
+    "name": "T",
+    "id": 18,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 3,
+    "name": "A_parent",
+    "id": 17,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 4,
+    "name": "B_child",
+    "id": 16,
+    "parent": "A_parent#3",
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 5,
+    "name": "E",
+    "id": 13,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 6,
+    "name": "C_matte",
+    "id": 15,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": true,
+    "type": "NO_TRACK_MATTE",
+    "enabled": false
+   }
+  ],
+  "c_call": "ok",
+  "c_child_above_parent": [
+   {
+    "i": 1,
+    "name": "D_consumer",
+    "id": 14,
+    "parent": null,
+    "matte": "C_matte#6",
+    "hasTM": true,
+    "isTM": false,
+    "type": "ALPHA",
+    "enabled": true
+   },
+   {
+    "i": 2,
+    "name": "B_child",
+    "id": 16,
+    "parent": "A_parent#4",
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 3,
+    "name": "T",
+    "id": 18,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 4,
+    "name": "A_parent",
+    "id": 17,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 5,
+    "name": "E",
+    "id": 13,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 6,
+    "name": "C_matte",
+    "id": 15,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": true,
+    "type": "NO_TRACK_MATTE",
+    "enabled": false
+   }
+  ],
+  "d_call": "ok",
+  "d_parent_to_bottom": [
+   {
+    "i": 1,
+    "name": "D_consumer",
+    "id": 14,
+    "parent": null,
+    "matte": "C_matte#5",
+    "hasTM": true,
+    "isTM": false,
+    "type": "ALPHA",
+    "enabled": true
+   },
+   {
+    "i": 2,
+    "name": "B_child",
+    "id": 16,
+    "parent": "A_parent#6",
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 3,
+    "name": "T",
+    "id": 18,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 4,
+    "name": "E",
+    "id": 13,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 5,
+    "name": "C_matte",
+    "id": 15,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": true,
+    "type": "NO_TRACK_MATTE",
+    "enabled": false
+   },
+   {
+    "i": 6,
+    "name": "A_parent",
+    "id": 17,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   }
+  ],
+  "e_call": "ok",
+  "e_matte_to_top": [
+   {
+    "i": 1,
+    "name": "C_matte",
+    "id": 15,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": true,
+    "type": "NO_TRACK_MATTE",
+    "enabled": false
+   },
+   {
+    "i": 2,
+    "name": "D_consumer",
+    "id": 14,
+    "parent": null,
+    "matte": "C_matte#1",
+    "hasTM": true,
+    "isTM": false,
+    "type": "ALPHA",
+    "enabled": true
+   },
+   {
+    "i": 3,
+    "name": "B_child",
+    "id": 16,
+    "parent": "A_parent#6",
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 4,
+    "name": "T",
+    "id": 18,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 5,
+    "name": "E",
+    "id": 13,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 6,
+    "name": "A_parent",
+    "id": 17,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   }
+  ],
+  "f_call": "ok",
+  "f_consumer_to_end": [
+   {
+    "i": 1,
+    "name": "C_matte",
+    "id": 15,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": true,
+    "type": "NO_TRACK_MATTE",
+    "enabled": false
+   },
+   {
+    "i": 2,
+    "name": "B_child",
+    "id": 16,
+    "parent": "A_parent#5",
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 3,
+    "name": "T",
+    "id": 18,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 4,
+    "name": "E",
+    "id": 13,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 5,
+    "name": "A_parent",
+    "id": 17,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 6,
+    "name": "D_consumer",
+    "id": 14,
+    "parent": null,
+    "matte": "C_matte#1",
+    "hasTM": true,
+    "isTM": false,
+    "type": "ALPHA",
+    "enabled": true
+   }
+  ],
+  "g_new_layer_call": "ok",
+  "g_new_layer_on_top": [
+   {
+    "i": 1,
+    "name": "ADDED_TOP",
+    "id": 19,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 2,
+    "name": "C_matte",
+    "id": 15,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": true,
+    "type": "NO_TRACK_MATTE",
+    "enabled": false
+   },
+   {
+    "i": 3,
+    "name": "B_child",
+    "id": 16,
+    "parent": "A_parent#6",
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 4,
+    "name": "T",
+    "id": 18,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 5,
+    "name": "E",
+    "id": 13,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 6,
+    "name": "A_parent",
+    "id": 17,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 7,
+    "name": "D_consumer",
+    "id": 14,
+    "parent": null,
+    "matte": "C_matte#2",
+    "hasTM": true,
+    "isTM": false,
+    "type": "ALPHA",
+    "enabled": true
+   }
+  ],
+  "h_new_moved": "ok",
+  "h_new_moved_to_bottom": [
+   {
+    "i": 1,
+    "name": "C_matte",
+    "id": 15,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": true,
+    "type": "NO_TRACK_MATTE",
+    "enabled": false
+   },
+   {
+    "i": 2,
+    "name": "B_child",
+    "id": 16,
+    "parent": "A_parent#5",
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 3,
+    "name": "T",
+    "id": 18,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 4,
+    "name": "E",
+    "id": 13,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 5,
+    "name": "A_parent",
+    "id": 17,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 6,
+    "name": "D_consumer",
+    "id": 14,
+    "parent": null,
+    "matte": "C_matte#1",
+    "hasTM": true,
+    "isTM": false,
+    "type": "ALPHA",
+    "enabled": true
+   },
+   {
+    "i": 7,
+    "name": "ADDED_TOP",
+    "id": 19,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   }
+  ]
+ },
+ "layer_index": {
+  "type": "LAYER_INDEX",
+  "default_value": 2,
+  "s0": {
+   "value": 4,
+   "source_index": 4,
+   "user_index": 2,
+   "stack": [
+    "top",
+    "user",
+    "middle",
+    "source",
+    "bottom"
+   ]
+  },
+  "a": {
+   "value": 1,
+   "source_index": 1,
+   "user_index": 3,
+   "stack": [
+    "source",
+    "top",
+    "user",
+    "middle",
+    "bottom"
+   ]
+  },
+  "b": {
+   "value": 2,
+   "source_index": 2,
+   "user_index": 1,
+   "stack": [
+    "user",
+    "source",
+    "top",
+    "middle",
+    "bottom"
+   ]
+  },
+  "c": {
+   "value": 5,
+   "source_index": 5,
+   "user_index": 1,
+   "stack": [
+    "user",
+    "top",
+    "middle",
+    "bottom",
+    "source"
+   ]
+  },
+  "d_new_layer": {
+   "value": 6,
+   "source_index": 6,
+   "user_index": 2,
+   "stack": [
+    "added",
+    "user",
+    "top",
+    "middle",
+    "bottom",
+    "source"
+   ]
+  },
+  "e_rename": {
+   "value": 6,
+   "source_index": 6,
+   "user_index": 2,
+   "stack": [
+    "added",
+    "user",
+    "top",
+    "middle",
+    "bottom",
+    "renamed"
+   ]
+  },
+  "f_dup_source": {
+   "value": 7,
+   "source_index": 7,
+   "user_index": 2,
+   "stack": [
+    "added",
+    "user",
+    "top",
+    "middle",
+    "bottom",
+    "renamed 2"
+   ]
+  },
+  "g_dup_user": {
+   "dup_value": 8,
+   "dup_index": 2,
+   "read": {
+    "value": 8,
+    "source_index": 8,
+    "user_index": 3,
+    "stack": [
+     "added",
+     "user 2",
+     "user",
+     "top",
+     "middle",
+     "bottom"
+    ]
+   }
+  }
+ },
+ "locked": {
+  "locked_reads": true,
+  "setValue": {
+   "call": "ok",
+   "reads": 40
+  },
+  "setValueAtTime": {
+   "call": "ok",
+   "reads": 1
+  },
+  "setValuesAtTimes": {
+   "call": "ok",
+   "reads": 4
+  },
+  "setValueAtKey": {
+   "call": "ok",
+   "reads": 5
+  },
+  "removeKey": {
+   "call": "ok",
+   "reads": 3
+  },
+  "addKey": {
+   "call": "ok",
+   "reads": 4
+  },
+  "setTemporalEaseAtKey": {
+   "call": "ok",
+   "reads": 10
+  },
+  "setInterpolationTypeAtKey": {
+   "call": "ok",
+   "reads": "HOLD"
+  },
+  "expression": {
+   "call": "ok",
+   "reads": "value"
+  },
+  "comment": {
+   "call": "ERR Error: After Effects error: Can not set attribute “comment” on Layer “L” because the Layer is locked.",
+   "reads": "aeb:fig:46:1"
+  },
+  "name": {
+   "call": "ERR Error: After Effects error: Can not set attribute “name” on Layer “L” because the Layer is locked.",
+   "reads": "L"
+  },
+  "enabled": {
+   "call": "ok",
+   "reads": false
+  },
+  "label": {
+   "call": "ok",
+   "reads": 5
+  },
+  "shy": {
+   "call": "ok",
+   "reads": true
+  },
+  "startTime": {
+   "call": "ERR Error: After Effects error: Can not set attribute “startTime” on Layer “L” because the Layer is locked.",
+   "reads": 0
+  },
+  "stretch": {
+   "call": "ERR Error: After Effects error: Can not set attribute “stretch” on Layer “L” because the Layer is locked.",
+   "reads": 100
+  },
+  "inPoint": {
+   "call": "ERR Error: After Effects error: Can not set attribute “inPoint” on Layer “L” because the Layer is locked.",
+   "reads": 0
+  },
+  "parent": {
+   "call": "ERR Error: After Effects error: Can not set attribute “parent” on Layer “L” because the Layer is locked.",
+   "reads": null
+  },
+  "setParentWithJump": {
+   "call": "ERR Error: After Effects error: Can not set attribute “parent” on Layer “L” because the Layer is locked.",
+   "reads": null
+  },
+  "marker": {
+   "call": "ok",
+   "reads": 1
+  },
+  "addProperty_effect": {
+   "call": "ok",
+   "reads": 1
+  },
+  "addProperty_paint": {
+   "call": "ok",
+   "reads": 3
+  },
+  "setTrackMatte": {
+   "call": "ok",
+   "reads": true
+  },
+  "moveAfter_of_it": {
+   "call": "ERR Error: After Effects error: Can not call method “moveAfter” on Layer “L” because the Layer is locked.",
+   "reads": 3
+  },
+  "moveBefore_of_it": {
+   "call": "ERR Error: After Effects error: Can not call method “moveBefore” on Layer “L” because the Layer is locked.",
+   "reads": 3
+  },
+  "moveToBeginning_of_it": {
+   "call": "ERR Error: After Effects error: Can not call method “moveToBeginning” on Layer “L” because the Layer is locked.",
+   "reads": 3
+  },
+  "moveAfter_of_neighbour_against_it": {
+   "call": "ok",
+   "reads": [
+    3,
+    2
+   ]
+  },
+  "moveBefore_of_neighbour_against_it": {
+   "call": "ok",
+   "reads": [
+    2,
+    3
+   ]
+  },
+  "child_parented_to_it": {
+   "call": "ok",
+   "reads": "L"
+  },
+  "remove_never_run": {
+   "call": "not attempted: remove is not an op",
+   "reads": 4
+  },
+  "locked_after": true,
+  "stack": [
+   {
+    "i": 1,
+    "name": "parent",
+    "id": 55,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   },
+   {
+    "i": 2,
+    "name": "neighbour",
+    "id": 54,
+    "parent": "L#3",
+    "matte": null,
+    "hasTM": false,
+    "isTM": true,
+    "type": "NO_TRACK_MATTE",
+    "enabled": false
+   },
+   {
+    "i": 3,
+    "name": "L",
+    "id": 53,
+    "parent": null,
+    "matte": "neighbour#2",
+    "hasTM": true,
+    "isTM": false,
+    "type": "ALPHA",
+    "enabled": false
+   },
+   {
+    "i": 4,
+    "name": "bottom",
+    "id": 52,
+    "parent": null,
+    "matte": null,
+    "hasTM": false,
+    "isTM": false,
+    "type": "NO_TRACK_MATTE",
+    "enabled": true
+   }
+  ],
+  "values_after": {
+   "rotKeys": 4,
+   "rotValues": [
+    5,
+    90
+   ],
+   "opacity": 40,
+   "comment": "aeb:fig:46:1",
+   "name": "L",
+   "enabled": false,
+   "startTime": 0,
+   "stretch": 100
+  },
+  "unlocked_write": "aeb:fig:46:1\rafter"
+ },
+ "parents": {
+  "setter_before": {
+   "value": [
+    100,
+    150,
+    0
+   ],
+   "world": [
+    100,
+    150,
+    0
+   ],
+   "scale": [
+    100,
+    100,
+    100
+   ],
+   "rot": 0
+  },
+  "setter_call": "ok",
+  "setter_after": {
+   "value": [
+    -123.205080756888,
+    186.602540378444,
+    0
+   ],
+   "world": [
+    100,
+    150,
+    0
+   ],
+   "scale": [
+    200,
+    200,
+    100
+   ],
+   "rot": -30,
+   "parent": "P_setter"
+  },
+  "setter_null_call": "ok",
+  "setter_null": {
+   "value": [
+    100,
+    150,
+    0
+   ],
+   "world": [
+    100,
+    150,
+    0
+   ],
+   "scale": [
+    100,
+    100,
+    100
+   ],
+   "rot": 7.69728332519924e-16
+  },
+  "jump_before": {
+   "value": [
+    100,
+    150,
+    0
+   ],
+   "world": [
+    100,
+    150,
+    0
+   ]
+  },
+  "jump_call": "ok",
+  "jump_after": {
+   "value": [
+    100,
+    150,
+    0
+   ],
+   "world": [
+    205.801270189222,
+    189.951905283833,
+    0
+   ],
+   "scale": [
+    100,
+    100,
+    100
+   ],
+   "rot": 0,
+   "parent": "P_jump"
+  },
+  "jump_null_call": "ok",
+  "jump_null": {
+   "value": [
+    100,
+    150,
+    0
+   ],
+   "world": [
+    100,
+    150,
+    0
+   ]
+  },
+  "jump_noarg_call": "ERR Error: After Effects error: Unable to call “setParentWithJump” because the call requires 1 parameter.",
+  "keyed_parent_at_cti": [
+   250.000777353815,
+   150.000777353815,
+   0
+  ],
+  "keyed_setter_call": "ok",
+  "keyed_after": {
+   "k": [
+    [
+     -150.000777353815,
+     -0.00077735381549,
+     0
+    ],
+    [
+     -140.000777353815,
+     9.99922264618451,
+     0
+    ],
+    [
+     -130.000777353815,
+     19.9992226461845,
+     0
+    ]
+   ],
+   "speed": 30,
+   "influence": 40
+  }
+ },
+ "box": {
+  "s0": {
+   "boxText": true,
+   "pointText": false,
+   "boxTextSize": [
+    200,
+    100
+   ],
+   "boxTextPos": [
+    -100,
+    -50
+   ],
+   "baselineLocs": [
+    -100,
+    -28.7002563476562,
+    20.6899948120117,
+    -28.7002563476562,
+    -100,
+    7.29974365234375,
+    26.2399978637695,
+    7.29974365234375,
+    -100,
+    43.2997436523438,
+    87.3499908447266,
+    43.2997436523438
+   ],
+   "lines": 3,
+   "size": 30,
+   "text": 67
+  },
+  "a_no_setValue": {
+   "boxText": true,
+   "pointText": false,
+   "boxTextSize": [
+    200,
+    100
+   ],
+   "boxTextPos": [
+    -100,
+    -50
+   ],
+   "baselineLocs": [
+    -100,
+    -28.7002563476562,
+    20.6899948120117,
+    -28.7002563476562,
+    -100,
+    7.29974365234375,
+    26.2399978637695,
+    7.29974365234375,
+    -100,
+    43.2997436523438,
+    87.3499908447266,
+    43.2997436523438
+   ],
+   "lines": 3,
+   "size": 30,
+   "text": 67
+  },
+  "b_call": "ok",
+  "b_grown": {
+   "boxText": true,
+   "pointText": false,
+   "boxTextSize": [
+    400,
+    200
+   ],
+   "boxTextPos": [
+    -100,
+    -50
+   ],
+   "baselineLocs": [
+    -100,
+    -28.7002563476562,
+    299.029998779297,
+    -28.7002563476562,
+    -100,
+    7.29974365234375,
+    293.989990234375,
+    7.29974365234375,
+    -100,
+    43.2997436523438,
+    -28.5699996948242,
+    43.2997436523438
+   ],
+   "lines": 3,
+   "size": 30,
+   "text": 67
+  },
+  "c_call": "ok",
+  "c_narrow": {
+   "boxText": true,
+   "pointText": false,
+   "boxTextSize": [
+    120,
+    300
+   ],
+   "boxTextPos": [
+    -100,
+    -50
+   ],
+   "baselineLocs": [
+    -100,
+    -28.7002563476562,
+    -53.620002746582,
+    -28.7002563476562,
+    -100,
+    7.29974365234375,
+    -32.0500030517578,
+    7.29974365234375,
+    -100,
+    43.2997436523438,
+    -18.4300003051758,
+    43.2997436523438,
+    -100,
+    79.2997436523438,
+    -61.6900024414062,
+    79.2997436523438,
+    -100,
+    115.299743652344,
+    -22.2100067138672,
+    115.299743652344,
+    -100,
+    151.299743652344,
+    3.19999694824219,
+    151.299743652344,
+    -100,
+    187.299743652344,
+    5.75,
+    187.299743652344,
+    -100,
+    223.299743652344,
+    -51.9700012207031,
+    223.299743652344
+   ],
+   "lines": 8,
+   "size": 30,
+   "text": 67
+  },
+  "d_pos_call": "ok",
+  "d_pos_written": {
+   "boxText": true,
+   "pointText": false,
+   "boxTextSize": [
+    120,
+    300
+   ],
+   "boxTextPos": [
+    -100,
+    -50
+   ],
+   "baselineLocs": [
+    -100,
+    -28.7002563476562,
+    -53.620002746582,
+    -28.7002563476562,
+    -100,
+    7.29974365234375,
+    -32.0500030517578,
+    7.29974365234375,
+    -100,
+    43.2997436523438,
+    -18.4300003051758,
+    43.2997436523438,
+    -100,
+    79.2997436523438,
+    -61.6900024414062,
+    79.2997436523438,
+    -100,
+    115.299743652344,
+    -22.2100067138672,
+    115.299743652344,
+    -100,
+    151.299743652344,
+    3.19999694824219,
+    151.299743652344,
+    -100,
+    187.299743652344,
+    5.75,
+    187.299743652344,
+    -100,
+    223.299743652344,
+    -51.9700012207031,
+    223.299743652344
+   ],
+   "lines": 8,
+   "size": 30,
+   "text": 67
+  },
+  "position_value": [
+   400,
+   300,
+   0
+  ],
+  "anchor_value": [
+   0,
+   0,
+   0
+  ],
+  "e_keyed_call": 2,
+  "e_keyed": [
+   [
+    120,
+    300
+   ],
+   [
+    300,
+    100
+   ]
+  ],
+  "point_call": "ERR Error: After Effects error: Text document not of Box document type.",
+  "point_after": {
+   "boxText": false,
+   "size": "ERR Error: After Effects error: Text document not of Box document type."
+  }
+ },
+ "long_param": {
+  "param_1024": {
+   "call": "ok",
+   "write_ms": 0,
+   "read_ms": 0,
+   "length": 1024,
+   "same": true
+  },
+  "param_65536": {
+   "call": "ok",
+   "write_ms": 3,
+   "read_ms": 0,
+   "length": 65536,
+   "same": true
+  },
+  "param_1048576": {
+   "call": "ok",
+   "write_ms": 19,
+   "read_ms": 1,
+   "length": 1048576,
+   "same": true
+  },
+  "quotes_call": "ok",
+  "comment_64k_call": 65536,
+  "comment_1m_call": 1048576,
+  "layer_comment_64k": 65536,
+  "layer_comment_1m": 1048576,
+  "dirty": true
+ },
+ "save": 3967433,
+ "save_ms": 47,
+ "close_open": "ok",
+ "close_open_ms": 84,
+ "reopened": {
+  "numKeys": 4,
+  "key1": {
+   "t": 0.1,
+   "comment": "aeb conflict: /a/1024",
+   "other_length": 1024,
+   "other_end": "END",
+   "a": null,
+   "b": null
+  },
+  "key2": {
+   "t": 0.2,
+   "comment": "aeb conflict: /a/65536",
+   "other_length": 65536,
+   "other_end": "END",
+   "a": null,
+   "b": null
+  },
+  "key3": {
+   "t": 0.3,
+   "comment": "aeb conflict: /a/1048576",
+   "other_length": 1048576,
+   "other_end": "END",
+   "a": null,
+   "b": null
+  },
+  "key4": {
+   "t": 0.5,
+   "comment": "q",
+   "other_length": null,
+   "other_end": null,
+   "a": "with \"quotes\" and \\ and \rreturn and \nnewline",
+   "b": "é日😀"
+  },
+  "comp_marker_lengths": [
+   65536,
+   1048576
+  ],
+  "layer_comment": 1048576
+ },
+ "reopened_moves": [
+  {
+   "i": 1,
+   "name": "C_matte",
+   "id": 15,
+   "parent": null,
+   "matte": null,
+   "hasTM": false,
+   "isTM": true,
+   "type": "NO_TRACK_MATTE",
+   "enabled": false
+  },
+  {
+   "i": 2,
+   "name": "B_child",
+   "id": 16,
+   "parent": "A_parent#5",
+   "matte": null,
+   "hasTM": false,
+   "isTM": false,
+   "type": "NO_TRACK_MATTE",
+   "enabled": true
+  },
+  {
+   "i": 3,
+   "name": "T",
+   "id": 18,
+   "parent": null,
+   "matte": null,
+   "hasTM": false,
+   "isTM": false,
+   "type": "NO_TRACK_MATTE",
+   "enabled": true
+  },
+  {
+   "i": 4,
+   "name": "E",
+   "id": 13,
+   "parent": null,
+   "matte": null,
+   "hasTM": false,
+   "isTM": false,
+   "type": "NO_TRACK_MATTE",
+   "enabled": true
+  },
+  {
+   "i": 5,
+   "name": "A_parent",
+   "id": 17,
+   "parent": null,
+   "matte": null,
+   "hasTM": false,
+   "isTM": false,
+   "type": "NO_TRACK_MATTE",
+   "enabled": true
+  },
+  {
+   "i": 6,
+   "name": "D_consumer",
+   "id": 14,
+   "parent": null,
+   "matte": "C_matte#1",
+   "hasTM": true,
+   "isTM": false,
+   "type": "ALPHA",
+   "enabled": true
+  },
+  {
+   "i": 7,
+   "name": "ADDED_TOP",
+   "id": 19,
+   "parent": null,
+   "matte": null,
+   "hasTM": false,
+   "isTM": false,
+   "type": "NO_TRACK_MATTE",
+   "enabled": true
+  }
+ ],
+ "reopened_setmatte": {
+  "value": 8,
+  "renamed_index": 8
+ },
+ "cleanup": "ok",
+ "elapsed_ms": 908,
+ "png_files_at_end": {}
+}

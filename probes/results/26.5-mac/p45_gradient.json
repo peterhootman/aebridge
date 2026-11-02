@@ -1,0 +1,748 @@
+{
+ "probe": "p45_gradient",
+ "app_version": "26.5x89",
+ "calls_s1": {
+  "two_a2_a7": [
+   {
+    "path": "1",
+    "idx": 2,
+    "ffx": "a2.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   },
+   {
+    "path": "1",
+    "idx": 2,
+    "ffx": "a7.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   }
+  ],
+  "two_a7_a2": [
+   {
+    "path": "1",
+    "idx": 2,
+    "ffx": "a7.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   },
+   {
+    "path": "1",
+    "idx": 2,
+    "ffx": "a2.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   }
+  ],
+  "two_same": [
+   {
+    "path": "1",
+    "idx": 2,
+    "ffx": "b2.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   },
+   {
+    "path": "1",
+    "idx": 2,
+    "ffx": "b2.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   }
+  ],
+  "fill_stroke": [
+   {
+    "path": "1",
+    "idx": 2,
+    "ffx": "b2.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   },
+   {
+    "path": "1",
+    "idx": 3,
+    "ffx": "d2.ffx",
+    "mn": "ADBE Vector Graphic - G-Stroke",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   }
+  ],
+  "stroke_fill": [
+   {
+    "path": "1",
+    "idx": 2,
+    "ffx": "d7.ffx",
+    "mn": "ADBE Vector Graphic - G-Stroke",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   },
+   {
+    "path": "1",
+    "idx": 3,
+    "ffx": "b7.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   }
+  ],
+  "applied_backwards": [
+   {
+    "path": "1",
+    "idx": 3,
+    "ffx": "c2.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   },
+   {
+    "path": "1",
+    "idx": 2,
+    "ffx": "c7.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   }
+  ],
+  "nested": [
+   {
+    "path": "1.1",
+    "idx": 2,
+    "ffx": "c2.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   },
+   {
+    "path": "1",
+    "idx": 3,
+    "ffx": "c7.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   }
+  ],
+  "nested_rev": [
+   {
+    "path": "1",
+    "idx": 2,
+    "ffx": "a2.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   },
+   {
+    "path": "1.3",
+    "idx": 2,
+    "ffx": "a7.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   }
+  ],
+  "siblings": [
+   {
+    "path": "2",
+    "idx": 2,
+    "ffx": "b2.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   },
+   {
+    "path": "1",
+    "idx": 2,
+    "ffx": "a2.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   }
+  ],
+  "three": [
+   {
+    "path": "1",
+    "idx": 2,
+    "ffx": "a2.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   },
+   {
+    "path": "1",
+    "idx": 4,
+    "ffx": "b2.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   }
+  ],
+  "above": [
+   {
+    "path": "1",
+    "idx": 2,
+    "ffx": "a7.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   }
+  ],
+  "above_stroke": [
+   {
+    "path": "1",
+    "idx": 2,
+    "ffx": "b7.ffx",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "selected": 1,
+    "apply": "ok",
+    "layers_added": 0
+   }
+  ]
+ },
+ "walk_s1": {
+  "two_a2_a7": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "two_a7_a2": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "two_same": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "fill_stroke": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Stroke",
+    "name": "Gradient Stroke 1"
+   }
+  ],
+  "stroke_fill": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Stroke",
+    "name": "Gradient Stroke 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "applied_backwards": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 2"
+   }
+  ],
+  "nested": [
+   {
+    "path": "/1:Group 1/2:Contents/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "nested_rev": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "siblings": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   },
+   {
+    "path": "/2:Group 2/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "three": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 2"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/4",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 3"
+   }
+  ],
+  "above": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "above_stroke": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ]
+ },
+ "stack_s1": [
+  {
+   "index": "C_text",
+   "id": 32
+  },
+  {
+   "index": "C_solid",
+   "id": 31
+  },
+  {
+   "index": "C_empty",
+   "id": 28
+  },
+  {
+   "index": "C_lf",
+   "id": 27
+  },
+  {
+   "index": "C_nonascii",
+   "id": 26
+  },
+  {
+   "index": "C_second_line",
+   "id": 25
+  },
+  {
+   "index": "L_above_stroke",
+   "id": 24
+  },
+  {
+   "index": "L_above",
+   "id": 23
+  },
+  {
+   "index": "L_three",
+   "id": 22
+  },
+  {
+   "index": "L_siblings",
+   "id": 21
+  },
+  {
+   "index": "L_nested_rev",
+   "id": 20
+  },
+  {
+   "index": "L_nested",
+   "id": 19
+  },
+  {
+   "index": "L_applied_backwards",
+   "id": 18
+  },
+  {
+   "index": "L_stroke_fill",
+   "id": 17
+  },
+  {
+   "index": "L_fill_stroke",
+   "id": 16
+  },
+  {
+   "index": "L_two_same",
+   "id": 15
+  },
+  {
+   "index": "L_two_a7_a2",
+   "id": 14
+  },
+  {
+   "index": "L_two_a2_a7",
+   "id": 13
+  }
+ ],
+ "save_s1": "ok",
+ "calls_s2": {
+  "above_move": "ok",
+  "above": {
+   "path": "1",
+   "idx": 2,
+   "ffx": "a2.ffx",
+   "mn": "ADBE Vector Graphic - G-Fill",
+   "selected": 1,
+   "apply": "ok",
+   "layers_added": 0
+  },
+  "above_stroke_move": "ok",
+  "above_stroke": {
+   "path": "1",
+   "idx": 2,
+   "ffx": "d2.ffx",
+   "mn": "ADBE Vector Graphic - G-Stroke",
+   "selected": 1,
+   "apply": "ok",
+   "layers_added": 0
+  },
+  "fill_stroke_move": "ok"
+ },
+ "walk_s2": {
+  "two_a2_a7": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "two_a7_a2": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "two_same": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "fill_stroke": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Stroke",
+    "name": "Gradient Stroke 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "stroke_fill": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Stroke",
+    "name": "Gradient Stroke 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "applied_backwards": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 2"
+   }
+  ],
+  "nested": [
+   {
+    "path": "/1:Group 1/2:Contents/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "nested_rev": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "siblings": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   },
+   {
+    "path": "/2:Group 2/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "three": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 2"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/4",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 3"
+   }
+  ],
+  "above": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 2"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "above_stroke": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Stroke",
+    "name": "Gradient Stroke 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ]
+ },
+ "save_s2": "ok",
+ "comments_reopened": {
+  "comp": "aeb:fig:45:0\rcomp café",
+  "C_text": "aeb:fig:45:25\rtext",
+  "C_solid": "aeb:fig:45:24\rsolid",
+  "C_empty": "",
+  "C_lf": "aeb:fig:45:22\nlf line",
+  "C_nonascii": "aeb:fig:45:21\rcafé 日本 😀",
+  "C_second_line": "aeb:fig:45:20\rsecond line",
+  "L_above_stroke": "aeb:fig:45:12",
+  "L_above": "aeb:fig:45:11",
+  "L_three": "aeb:fig:45:10",
+  "L_siblings": "aeb:fig:45:9",
+  "L_nested_rev": "aeb:fig:45:8",
+  "L_nested": "aeb:fig:45:7",
+  "L_applied_backwards": "aeb:fig:45:6",
+  "L_stroke_fill": "aeb:fig:45:5",
+  "L_fill_stroke": "aeb:fig:45:4",
+  "L_two_same": "aeb:fig:45:3",
+  "L_two_a7_a2": "aeb:fig:45:2",
+  "L_two_a2_a7": "aeb:fig:45:1"
+ },
+ "walk_reopened": {
+  "L_above_stroke": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Stroke",
+    "name": "Gradient Stroke 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "L_above": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 2"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "L_three": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 2"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/4",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 3"
+   }
+  ],
+  "L_siblings": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   },
+   {
+    "path": "/2:Group 2/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "L_nested_rev": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "L_nested": [
+   {
+    "path": "/1:Group 1/2:Contents/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "L_applied_backwards": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 2"
+   }
+  ],
+  "L_stroke_fill": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Stroke",
+    "name": "Gradient Stroke 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "L_fill_stroke": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Stroke",
+    "name": "Gradient Stroke 1"
+   },
+   {
+    "path": "/1:Group 1/2:Contents/3",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "L_two_same": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "L_two_a7_a2": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ],
+  "L_two_a2_a7": [
+   {
+    "path": "/1:Group 1/2:Contents/2",
+    "mn": "ADBE Vector Graphic - G-Fill",
+    "name": "Gradient Fill 1"
+   }
+  ]
+ },
+ "elapsed_ms": 1052,
+ "png_files_at_end": {}
+}
