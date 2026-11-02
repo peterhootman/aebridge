@@ -1652,3 +1652,18 @@ Where After Effects was left, 14:22: `work/last/guard.sh`, `aeb ae run <scratchp
 Everything from the eighth review on, L-62 to L-99 and section 21 items 133 to 180, moved what the tools refuse, say and report, and how the box check reads a scene. `runtime/` and `dist/runtime` did not move: `diff -r` against 573705b prints nothing, so no script that runs in After Effects changed. The section 7 example, reveal and UI Card entrance write the same IR, byte for byte, 397,802, 101,885 and 721,800 bytes, the ease matrix builds its 797 cells, and `aeb motion verify` prints the same lines on the six bundles of the last run. So the numbers above still stand for what After Effects does. The live run of the final commit is below.
 
 The last two reads of that work ran on frozen copies, with no After Effects and no network. Eight readers took 66,553 and 15,500 generated scripts, 22,000 runs on planted boxes, 5,678 script and scene pairs against the baseline, about 177 report commands and about 190 claims taken literally, and found 7 blockers and 17 majors, which L-82 to L-98 answer. Three readers then took 123,608 generated scripts on three trees, 700 fuzzed report commands and about 130 claims, and found 1 blocker and 4 majors, which L-99 answers. That blocker was L-91, a repair of the first read, which is withdrawn.
+
+### The final commit on real After Effects
+
+Commit 26dd544, pushed, then cloned into a new folder with no `npm install`, code fingerprint `b392e148fe0c3aba`, on Node 25.9.0 and After Effects 26.5x89, 2026-11-02, 01:23 to 01:26, with the screen locked and the display held on. `aeb doctor` exit 0. A state script answered in 398 ms, so a locked screen with the display on stalls nothing.
+
+| Step | Section 7 example | Ease matrix |
+|---|---|---|
+| `aeb motion run` | exit 0, IR sha `4b272420d229b9f8`, the sha of the last fresh clone | the committed fixture |
+| `aeb build ae` | exit 0 | exit 0 |
+| `aeb ae run` | exit 0 after 3.7 s | exit 0 after 65.3 s |
+| `aeb evidence ingest --preview none` | exit 0 | exit 0 |
+| `aeb ae run aeb-export.jsx` | exit 0 after 2.3 s | exit 0 after 99.8 s |
+| `aeb motion verify` | exit 0: 19 tracks, 171 keys, 4,753 comparisons (190 bit, 16 handle, 1,976 readback, 1,947 exact, 624 played), 1 skipped; played 151 of 151 segments, 453 readings, 0 not judged | exit 0: 820 tracks, 8,237 keys, 161,300 comparisons (12,556 bit, 1,572 handle, 49,303 readback, 67,567 exact, 30,302 played), 164 skipped; played 7,356 of 7,356 segments, 22,068 readings, 0 not judged |
+
+`npm run check` on that tree: exit 0, 2,379 tests, 2,378 pass, 0 fail, 1 skipped. Two builds compare byte-identical. `diff -r` of `runtime/` and `dist/runtime` against 573705b prints nothing.
