@@ -38,13 +38,14 @@ export class FakeSession {
 
   /** A script of the caller's, as `aeb ae run` runs a loose .jsx. Returns its value, and throws what the script threw. */
   edit(text: string, label = 'human'): unknown {
+    this.fake._vfs.mkdir('/fake-ae-session'); // the folder a script stands in, where a saved result lands beside it
     const out = this.fake.run({ file: `/fake-ae-session/${label}.jsx`, text, label });
     if (out.error !== null) throw new FakeAeError('EDIT_FAILED', out.error, { calls: this.fake.log });
     return out.value;
   }
 
-  /** The bundle's aeb-export.jsx on the project as it stands, and the export it saved. */
-  export(bundleDir: string): SessionExport {
+  /** The bundle's aeb-export.jsx on the project as it stands, and the export it saved. `file` reads what the file channel wrote, for a bundle whose config names it and a session with the write preference on: no folders and no save, so no gradient streams either, which is what a test that reads hundreds of exports can afford. */
+  export(bundleDir: string, how: { file?: boolean } = {}): SessionExport {
     const { real, virtual } = this.enter(bundleDir);
     const exporter = resolveExporter(real);
     const opts: Parameters<FakeAe['run']>[0] = { file: `${virtual}/aeb-export.jsx`, label: 'export' };
@@ -52,7 +53,14 @@ export class FakeSession {
     if (existsSync(path.join(real, 'aeb-export.config.jsx'))) opts.injectAfter = { file: 'aeb-export.config.jsx', text: FULL_OVERRIDE };
     else opts.prelude = FULL_PRELUDE;
     this.fake.run(opts);
-    return this.newestExport(virtual);
+    return how.file === true ? this.newestFile(virtual) : this.newestExport(virtual);
+  }
+
+  private newestFile(virtual: string): SessionExport {
+    const files = this.fake._vfs.files().filter((f) => f.path.startsWith(`${virtual}/`) && /^export-\d{2,}\.json$/.test(virtualBase(f.path)));
+    const last = files.sort((a, b) => (virtualBase(a.path) < virtualBase(b.path) ? -1 : 1)).at(-1);
+    if (!last) throw new FakeAeError('EXPORT_MISSING', `the exporter wrote no export-<nn>.json under ${virtual}`, { calls: this.fake.log });
+    return { export: JSON.parse(last.data.toString('utf8')) as ExportDoc, chunks: [], file: last.path };
   }
 
   private newestExport(virtual: string): SessionExport {

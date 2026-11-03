@@ -34,7 +34,7 @@
 //   PRECOMP_RUNS_OUT      a precomp layer that runs past the end of its comp, so the frames after it are blank (warn)
 //   AABB_UNCHECKED        a Figma-sourced layer whose box or whose Figma box could not be compared (info)
 //   AABB_MISMATCH         the comp-space box differs from origin.figma.absoluteBoundingBox: warn above 0.05 px, error above 0.5 px
-//   IR_EMITTER_MARK       an identity token line (^aeb:(fig|cl|ae|svg|lt):) at the head of a layer, comp or folder comment, or a frame-0
+//   IR_EMITTER_MARK       an identity token line (TOKEN_HEAD of ids.ts) at the head of a layer, comp or folder comment, or a frame-0
 //                         marker whose comment is 'aeb': both are emitter-only (section 11.2), toBuildDoc writes them
 
 import type {
@@ -58,6 +58,7 @@ import { lookup } from '../ae/matchnames.ts';
 import { qualifyPointer, toMatchPath } from '../ae/typed-map.ts';
 import { sampleTrack } from '../shared/bounds.ts';
 import { defaultArity, type ArityResolver } from './arity.ts';
+import { TOKEN_HEAD } from './ids.ts';
 import { escapePointer } from './walk.ts';
 import enums from './enums.json' with { type: 'json' };
 
@@ -111,6 +112,7 @@ class Linter {
   readonly stage: string;
   readonly arity: ArityResolver;
   readonly profile: LintProfile;
+  fromAe = false; // the document came back from After Effects
 
   constructor(profile: LintProfile, opts: LintOptions) {
     this.profile = profile;
@@ -218,6 +220,7 @@ class Linter {
     const footageById = new Map(doc.footage.map((f) => [f.id, f]));
     const compById = new Map(doc.comps.map((c) => [c.id, c]));
     const fontIds = new Set(doc.fonts.map((f) => f.id));
+    this.fromAe = doc.meta.source.kind === 'ae';
     doc.comps.forEach((comp, i) => this.checkComp(doc, comp, `/comps/${i}`, { footageIds, footageById, compById, fontIds }));
   }
 
@@ -251,13 +254,15 @@ class Linter {
       if (layer.matte !== undefined) {
         needLayer('matte/source', layer.matte.source, 'matte source');
         const matteIndex = indexById.get(layer.matte.source);
-        if (matteIndex !== undefined && layer.matte.source !== layer.id && matteIndex >= j) {
+        // AE takes a matte at any place in the stack since 23.0, and a document read back from it says where a human put one (P3-16)
+        if (matteIndex !== undefined && layer.matte.source !== layer.id && matteIndex >= j && !this.fromAe) {
           this.report('error', 'IR_MATTE_ORDER', `${lp}/matte/source`, `${name}: its matte "${layer.matte.source}" must sit above it in the stack`);
         }
       }
       if (layer.kind === 'footage' && layer.crop?.matteLayer !== undefined) needLayer('crop/matteLayer', layer.crop.matteLayer, 'crop matte');
       layer.effects.forEach((effect, k) => {
-        if (effect.kind === 'setMatte') needLayer(`effects/${k}/source`, effect.source, 'Set Matte source');
+        // AE points a Set Matte at its own layer when the layer it read is deleted (kitchen fixture, real AE): that is what it holds, and nothing to refuse (P3-36)
+        if (effect.kind === 'setMatte' && !(this.fromAe && effect.source === layer.id)) needLayer(`effects/${k}/source`, effect.source, 'Set Matte source');
       });
       if ((layer.kind === 'footage' || layer.kind === 'solid' || layer.kind === 'adjustment') && !refs.footageIds.has(layer.footage)) {
         this.report('error', 'IR_DANGLING_REF', `${lp}/footage`, `${name} names a missing footage "${layer.footage}"`);
@@ -305,7 +310,7 @@ class Linter {
     }
 
     this.checkMaskModes(layer, lp);
-    if (layer.extra !== undefined) layer.extra.forEach((group, i) => this.checkGroupOrder(group, `${lp}/extra/${i}`));
+    if (layer.extra !== undefined && !this.fromAe) layer.extra.forEach((group, i) => this.checkGroupOrder(group, `${lp}/extra/${i}`));
 
     // Every animated property of the typed model, by layer-relative pointer.
     this.scanAnimated(layer, '', (value, rel) => this.checkProperty(layer, lp, rel, value, fontIds, comp));
@@ -380,7 +385,8 @@ class Linter {
         for (const side of ['easeIn', 'easeOut'] as const) {
           const list = key.ae[side];
           list.forEach((ease, e) => {
-            if (!(ease.influence >= 0.1 && ease.influence <= 100)) {
+            // AE itself reads 0 on a side a human made BEZIER on a LINEAR key (p42 on_linear_key), so what it holds is no refusal on a document read back from it
+            if (!(ease.influence >= 0.1 && ease.influence <= 100) && !(this.fromAe && ease.influence === 0)) {
               this.report('error', 'IR_INFLUENCE_RANGE', `${kp}/ae/${side}/${e}/influence`, `${name}: influence ${ease.influence} is outside [0.1, 100]`);
             }
           });
@@ -393,7 +399,7 @@ class Linter {
         this.checkPath(key.v, `${kp}/v`);
         const n = key.v.v.length;
         if (vertexCount === undefined) vertexCount = n;
-        else if (n !== vertexCount) {
+        else if (n !== vertexCount && !this.fromAe) {
           this.report('error', 'IR_PATH_VERTEX_COUNT', `${kp}/v`, `${name}: path key ${i} has ${n} vertices, key 0 has ${vertexCount} (equalize with the morph helper)`);
         }
       }
@@ -463,7 +469,7 @@ class Linter {
     if (path.v.length !== path.i.length || path.v.length !== path.o.length) {
       this.report('error', 'IR_PATH_LENGTHS', pointer, `path has ${path.v.length} vertices, ${path.i.length} in-tangents and ${path.o.length} out-tangents`);
     }
-    if (path.v.length < 2) this.report('error', 'IR_PATH_TOO_SHORT', pointer, `path has ${path.v.length} vertex(es); two is the minimum`);
+    if (path.v.length < 2 && !this.fromAe) this.report('error', 'IR_PATH_TOO_SHORT', pointer, `path has ${path.v.length} vertex(es); two is the minimum`);
   }
 
   checkTextDocument(doc: TextDocument, pointer: string, name: string, fontIds: Set<string>): void {
@@ -588,6 +594,7 @@ class Linter {
    * past its comp, so the last frame with a picture is one before the end (L-35). A curve can get there with no key on it (L-66).
    */
   checkRemapEnd(comp: Comp, layer: PrecompLayer, nested: Comp, lp: string): void {
+    if (this.fromAe) return; // AE keeps a key past a comp a human shortened, and reads it clamped (p50, P3-38): that is its value and no refusal
     const remap = layer.timeRemap as Animated<number>;
     const end = nested.durationFrames;
     const keys = 'keys' in remap ? remap.keys : [{ t: layer.inPoint, v: remap.k }];
@@ -996,8 +1003,6 @@ function localRect(layer: Layer, refs: { footageById: Map<string, AeirProject['f
  * Lints a document that already passed validate(). `profile` 'lottie-safe' adds the losses the Lottie projection cannot carry;
  * the projection's own scan (lottie.fidelity) adds the backend-specific ones.
  */
-const TOKEN_HEAD = /^aeb:(fig|cl|ae|svg|lt):/;
-
 // Section 11.2: identity tokens and both aeb markers are emitter-only; the IR's comments and markers never contain them.
 function checkEmitterMarks(linter: Linter, doc: AeirProject): void {
   const comment = (c: unknown, at: string): void => {

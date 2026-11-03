@@ -129,6 +129,9 @@ export function mapLine(f: Flattened, line: number): { file: string; line: numbe
  * fake records it as a finding, with the other soft findings (non-ASCII bytes, escaped U+2028/U+2029, a
  * `console` reference) for the caller to record as violations.
  */
+const parsedClean = new Set<string>(); // a text that parsed both ways: one exporter runs hundreds of times in a test, and a parse is most of what that costs
+const instrumented = new Map<string, { text: string; findings: GateFinding[] }>();
+
 export function gate(f: Flattened, readRaw: (v: string) => Buffer | null): GateFinding[] {
   const findings: GateFinding[] = [];
   for (const file of new Set(f.files)) {
@@ -145,6 +148,7 @@ export function gate(f: Flattened, readRaw: (v: string) => Buffer | null): GateF
     const esc = /\\u202[89]/i.exec(text);
     if (esc) findings.push({ code: 'U2028_ESCAPED', file, line: text.slice(0, esc.index).split('\n').length, detail: 'escaped U+2028/U+2029 (whether ExtendScript parses it was never measured)' });
     const src = stripDirectives(text.replace(/\r\n?/g, '\n'));
+    if (parsedClean.has(src)) continue;
     try {
       parse(src, { ecmaVersion: 3, allowReserved: true, sourceType: 'script' });
     } catch (e) {
@@ -153,6 +157,7 @@ export function gate(f: Flattened, readRaw: (v: string) => Buffer | null): GateF
     }
     try {
       parse(src, { ecmaVersion: 3, allowReserved: 'never', sourceType: 'script' });
+      parsedClean.add(src);
     } catch (e) {
       const err = e as SyntaxError & { loc?: { line: number; column: number } };
       findings.push({ code: 'RESERVED_WORD_PROPERTY', file, line: err.loc?.line ?? 0, detail: `the ES3 gate (allowReserved 'never') refuses it: ${err.message}` });
@@ -172,6 +177,15 @@ interface AnyNode extends Node {
  * `console` identifier references the gate forbids.
  */
 export function instrument(f: Flattened): { text: string; findings: GateFinding[] } {
+  const key = `${f.files.join('\n')}\n${f.text}`;
+  const known = instrumented.get(key);
+  if (known !== undefined) return known;
+  const made = instrumentNew(f);
+  if (made.findings.length === 0) instrumented.set(key, made);
+  return made;
+}
+
+function instrumentNew(f: Flattened): { text: string; findings: GateFinding[] } {
   let ast: AnyNode;
   try {
     ast = parse(f.text, { ecmaVersion: 3, allowReserved: true, sourceType: 'script', locations: true }) as unknown as AnyNode;

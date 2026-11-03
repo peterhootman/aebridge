@@ -351,14 +351,14 @@ test('exporter: reads back footage, solids, precomps, mattes, Set Matte tokens, 
   const before = ae.saves.length;
   ae.runFile(`${b.dir}/aeb-export.jsx`);
   const doc = JSON.parse(decodeChannel(ae.saves[before]!.folders, 'export')) as AnyRec;
-  assert.deepEqual(doc['comps'].map((c: AnyRec) => c['id']), ['fig:1:1', 'fig:1:70c']);
+  assert.deepEqual(doc['comps'].map((c: AnyRec) => c['id']), ['fig:1:1', 'fig:1:71']);
   const layers = doc['comps'][0]['layers'] as AnyRec[];
   const by = (t: string) => layers.find((l) => l['identity']['token'] === t)!;
   assert.deepEqual(by('aeb:fig:1:40')['source'], { kind: 'footage', name: 'hero.png', width: 400, height: 300 });
   assert.deepEqual(by('aeb:fig:1:40')['flags']['matte'], { source: 'aeb:fig:1:41', type: 'ALPHA' });
   assert.deepEqual(by('aeb:fig:1:50')['source'], { kind: 'solid', color: [0.2, 0.4, 0.6], width: 100, height: 50 });
   assert.equal(by('aeb:fig:1:51')['source']['kind'], 'adjustment');
-  assert.deepEqual(by('aeb:fig:1:70')['source'], { kind: 'precomp', comp: 'fig:1:70c' });
+  assert.deepEqual(by('aeb:fig:1:70')['source'], { kind: 'precomp', comp: 'fig:1:71' });
   assert.equal(by('aeb:fig:1:80')['source']['kind'], 'null');
   assert.equal(by('aeb:fig:1:60')['flags']['parent'], 'aeb:fig:1:81');
   const props = by('aeb:fig:1:60')['props'];

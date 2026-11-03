@@ -1,0 +1,5469 @@
+{
+ "probe": "p52_ids",
+ "app_version": "26.5x89",
+ "reuse_layer": {
+  "comp_id": 1,
+  "first_ids": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ],
+  "high": 18,
+  "after_delete_id": 19,
+  "after_delete_second": 20,
+  "list_1": [
+   {
+    "i": 1,
+    "name": "after_delete2",
+    "id": 20,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 2,
+    "name": "after_delete",
+    "id": 19,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 3,
+    "name": "L4",
+    "id": 17,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 4,
+    "name": "L3",
+    "id": 16,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 5,
+    "name": "L2",
+    "id": 15,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 6,
+    "name": "L1",
+    "id": 14,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 7,
+    "name": "L0",
+    "id": 13,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   }
+  ],
+  "removed": [
+   20,
+   19,
+   17
+  ],
+  "list_2": [
+   {
+    "i": 1,
+    "name": "L3",
+    "id": 16,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 2,
+    "name": "L2",
+    "id": 15,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 3,
+    "name": "L1",
+    "id": 14,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 4,
+    "name": "L0",
+    "id": 13,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   }
+  ],
+  "save": "ok",
+  "reopen": "ok",
+  "list_3": [
+   {
+    "i": 1,
+    "name": "L3",
+    "id": 16,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 2,
+    "name": "L2",
+    "id": 15,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 3,
+    "name": "L1",
+    "id": 14,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 4,
+    "name": "L0",
+    "id": 13,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   }
+  ],
+  "after_reopen_id": 21,
+  "after_reopen_second": 22,
+  "after_reopen_comp_id": 23,
+  "after_reopen_next_layer": 35
+ },
+ "reuse_comp": {
+  "ids": [
+   1,
+   13,
+   25
+  ],
+  "after_delete": 37,
+  "next": 49,
+  "save": "ok",
+  "reopen": "ok",
+  "items_after_reopen": [
+   {
+    "name": "a",
+    "id": 1,
+    "comment": "",
+    "folder": "Root id 0",
+    "compMarkers": [],
+    "numLayers": 0,
+    "layers": []
+   },
+   {
+    "name": "b",
+    "id": 13,
+    "comment": "",
+    "folder": "Root id 0",
+    "compMarkers": [],
+    "numLayers": 0,
+    "layers": []
+   }
+  ],
+  "after_reopen": 61,
+  "after_reopen_next": 73
+ },
+ "A_before": [
+  {
+   "name": "A_main",
+   "id": 13,
+   "comment": "aeb:fig:9:main\rnote",
+   "folder": "Root id 0",
+   "compMarkers": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "protectedRegion": true,
+     "params": {
+      "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=9:main",
+      "nodeId": "9:main",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "numLayers": 6,
+   "layers": [
+    {
+     "i": 1,
+     "name": "A_solid",
+     "id": 33,
+     "comment": "",
+     "isNameSet": false,
+     "markers": [],
+     "source": "A_solid id 32",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": []
+    },
+    {
+     "i": 2,
+     "name": "A_nested",
+     "id": 30,
+     "comment": "aeb:fig:1:5\rnote",
+     "isNameSet": false,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:5",
+        "nodeId": "1:5",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "A_nested id 1",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        105,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 3,
+     "name": "A_consumer",
+     "id": 29,
+     "comment": "aeb:fig:1:4\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:4",
+        "nodeId": "1:4",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "A_matte id 28",
+     "posKeys": [
+      [
+       0.5,
+       [
+        104,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 4,
+     "name": "A_matte",
+     "id": 28,
+     "comment": "aeb:fig:1:3\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:3",
+        "nodeId": "1:3",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        103,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 5,
+     "name": "A_parent",
+     "id": 27,
+     "comment": "aeb:fig:1:2\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:2",
+        "nodeId": "1:2",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        102,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 6,
+     "name": "A_child",
+     "id": 26,
+     "comment": "aeb:fig:1:1\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:1",
+        "nodeId": "1:1",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "A_parent id 27",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        -1,
+        0,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        198,
+        40,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "A_nested",
+   "id": 1,
+   "comment": "aeb:fig:9:nested\rnote",
+   "folder": "Root id 0",
+   "compMarkers": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "protectedRegion": true,
+     "params": {
+      "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=9:nested",
+      "nodeId": "9:nested",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "numLayers": 1,
+   "layers": [
+    {
+     "i": 1,
+     "name": "A_inner",
+     "id": 25,
+     "comment": "aeb:fig:1:10\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:10",
+        "nodeId": "1:10",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        110,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Solids",
+   "id": 31,
+   "type": "Folder",
+   "folder": "Root"
+  },
+  {
+   "name": "A_solid",
+   "id": 32,
+   "type": "Footage",
+   "folder": "Solids"
+  }
+ ],
+ "A_save": "ok",
+ "B_before": [
+  {
+   "name": "B_main",
+   "id": 13,
+   "comment": "aeb:fig:8:main",
+   "folder": "Root id 0",
+   "compMarkers": [],
+   "numLayers": 5,
+   "layers": [
+    {
+     "i": 1,
+     "name": "B_nested",
+     "id": 30,
+     "comment": "",
+     "isNameSet": false,
+     "markers": [],
+     "source": "B_nested id 1",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": []
+    },
+    {
+     "i": 2,
+     "name": "B_3",
+     "id": 29,
+     "comment": "aeb:fig:1:84\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:84",
+        "nodeId": "1:84",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        184,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 3,
+     "name": "B_2",
+     "id": 28,
+     "comment": "aeb:fig:1:83\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:83",
+        "nodeId": "1:83",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        183,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 4,
+     "name": "B_1",
+     "id": 27,
+     "comment": "aeb:fig:1:82\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:82",
+        "nodeId": "1:82",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        182,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 5,
+     "name": "B_0",
+     "id": 26,
+     "comment": "aeb:fig:1:81\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:81",
+        "nodeId": "1:81",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        181,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "B_nested",
+   "id": 1,
+   "comment": "aeb:fig:8:nested",
+   "folder": "Root id 0",
+   "compMarkers": [],
+   "numLayers": 1,
+   "layers": [
+    {
+     "i": 1,
+     "name": "B_inner",
+     "id": 25,
+     "comment": "aeb:fig:1:80\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:80",
+        "nodeId": "1:80",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        180,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "import_1": {
+  "canImportAs": true,
+  "set": "ok",
+  "call": "p52_a.aep id 31 Folder"
+ },
+ "B_after_import_1": [
+  {
+   "name": "B_main",
+   "id": 13,
+   "comment": "aeb:fig:8:main",
+   "folder": "Root id 0",
+   "compMarkers": [],
+   "numLayers": 5,
+   "layers": [
+    {
+     "i": 1,
+     "name": "B_nested",
+     "id": 30,
+     "comment": "",
+     "isNameSet": false,
+     "markers": [],
+     "source": "B_nested id 1",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": []
+    },
+    {
+     "i": 2,
+     "name": "B_3",
+     "id": 29,
+     "comment": "aeb:fig:1:84\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:84",
+        "nodeId": "1:84",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        184,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 3,
+     "name": "B_2",
+     "id": 28,
+     "comment": "aeb:fig:1:83\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:83",
+        "nodeId": "1:83",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        183,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 4,
+     "name": "B_1",
+     "id": 27,
+     "comment": "aeb:fig:1:82\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:82",
+        "nodeId": "1:82",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        182,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 5,
+     "name": "B_0",
+     "id": 26,
+     "comment": "aeb:fig:1:81\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:81",
+        "nodeId": "1:81",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        181,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "B_nested",
+   "id": 1,
+   "comment": "aeb:fig:8:nested",
+   "folder": "Root id 0",
+   "compMarkers": [],
+   "numLayers": 1,
+   "layers": [
+    {
+     "i": 1,
+     "name": "B_inner",
+     "id": 25,
+     "comment": "aeb:fig:1:80\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:80",
+        "nodeId": "1:80",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        180,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p52_a.aep",
+   "id": 31,
+   "type": "Folder",
+   "folder": "Root"
+  },
+  {
+   "name": "A_main",
+   "id": 33,
+   "comment": "aeb:fig:9:main\rnote",
+   "folder": "p52_a.aep id 31",
+   "compMarkers": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "protectedRegion": true,
+     "params": {
+      "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=9:main",
+      "nodeId": "9:main",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "numLayers": 6,
+   "layers": [
+    {
+     "i": 1,
+     "name": "A_solid",
+     "id": 34,
+     "comment": "",
+     "isNameSet": false,
+     "markers": [],
+     "source": "A_solid id 65",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": []
+    },
+    {
+     "i": 2,
+     "name": "A_nested",
+     "id": 35,
+     "comment": "aeb:fig:1:5\rnote",
+     "isNameSet": false,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:5",
+        "nodeId": "1:5",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "A_nested id 51",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        105,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 3,
+     "name": "A_consumer",
+     "id": 36,
+     "comment": "aeb:fig:1:4\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:4",
+        "nodeId": "1:4",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "A_matte id 37",
+     "posKeys": [
+      [
+       0.5,
+       [
+        104,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 4,
+     "name": "A_matte",
+     "id": 37,
+     "comment": "aeb:fig:1:3\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:3",
+        "nodeId": "1:3",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        103,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 5,
+     "name": "A_parent",
+     "id": 38,
+     "comment": "aeb:fig:1:2\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:2",
+        "nodeId": "1:2",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        102,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 6,
+     "name": "A_child",
+     "id": 39,
+     "comment": "aeb:fig:1:1\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:1",
+        "nodeId": "1:1",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "A_parent id 38",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        -1,
+        0,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        198,
+        40,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "A_nested",
+   "id": 51,
+   "comment": "aeb:fig:9:nested\rnote",
+   "folder": "p52_a.aep id 31",
+   "compMarkers": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "protectedRegion": true,
+     "params": {
+      "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=9:nested",
+      "nodeId": "9:nested",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "numLayers": 1,
+   "layers": [
+    {
+     "i": 1,
+     "name": "A_inner",
+     "id": 52,
+     "comment": "aeb:fig:1:10\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:10",
+        "nodeId": "1:10",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        110,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Solids",
+   "id": 64,
+   "type": "Folder",
+   "folder": "p52_a.aep"
+  },
+  {
+   "name": "A_solid",
+   "id": 65,
+   "type": "Footage",
+   "folder": "Solids"
+  }
+ ],
+ "import_2": {
+  "canImportAs": true,
+  "set": "ok",
+  "call": "p52_a.aep id 66 Folder"
+ },
+ "B_after_import_2": [
+  {
+   "name": "B_main",
+   "id": 13,
+   "comment": "aeb:fig:8:main",
+   "folder": "Root id 0",
+   "compMarkers": [],
+   "numLayers": 5,
+   "layers": [
+    {
+     "i": 1,
+     "name": "B_nested",
+     "id": 30,
+     "comment": "",
+     "isNameSet": false,
+     "markers": [],
+     "source": "B_nested id 1",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": []
+    },
+    {
+     "i": 2,
+     "name": "B_3",
+     "id": 29,
+     "comment": "aeb:fig:1:84\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:84",
+        "nodeId": "1:84",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        184,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 3,
+     "name": "B_2",
+     "id": 28,
+     "comment": "aeb:fig:1:83\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:83",
+        "nodeId": "1:83",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        183,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 4,
+     "name": "B_1",
+     "id": 27,
+     "comment": "aeb:fig:1:82\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:82",
+        "nodeId": "1:82",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        182,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 5,
+     "name": "B_0",
+     "id": 26,
+     "comment": "aeb:fig:1:81\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:81",
+        "nodeId": "1:81",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        181,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "B_nested",
+   "id": 1,
+   "comment": "aeb:fig:8:nested",
+   "folder": "Root id 0",
+   "compMarkers": [],
+   "numLayers": 1,
+   "layers": [
+    {
+     "i": 1,
+     "name": "B_inner",
+     "id": 25,
+     "comment": "aeb:fig:1:80\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:80",
+        "nodeId": "1:80",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        180,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p52_a.aep",
+   "id": 31,
+   "type": "Folder",
+   "folder": "Root"
+  },
+  {
+   "name": "A_main",
+   "id": 33,
+   "comment": "aeb:fig:9:main\rnote",
+   "folder": "p52_a.aep id 31",
+   "compMarkers": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "protectedRegion": true,
+     "params": {
+      "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=9:main",
+      "nodeId": "9:main",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "numLayers": 6,
+   "layers": [
+    {
+     "i": 1,
+     "name": "A_solid",
+     "id": 34,
+     "comment": "",
+     "isNameSet": false,
+     "markers": [],
+     "source": "A_solid id 65",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": []
+    },
+    {
+     "i": 2,
+     "name": "A_nested",
+     "id": 35,
+     "comment": "aeb:fig:1:5\rnote",
+     "isNameSet": false,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:5",
+        "nodeId": "1:5",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "A_nested id 51",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        105,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 3,
+     "name": "A_consumer",
+     "id": 36,
+     "comment": "aeb:fig:1:4\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:4",
+        "nodeId": "1:4",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "A_matte id 37",
+     "posKeys": [
+      [
+       0.5,
+       [
+        104,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 4,
+     "name": "A_matte",
+     "id": 37,
+     "comment": "aeb:fig:1:3\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:3",
+        "nodeId": "1:3",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        103,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 5,
+     "name": "A_parent",
+     "id": 38,
+     "comment": "aeb:fig:1:2\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:2",
+        "nodeId": "1:2",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        102,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 6,
+     "name": "A_child",
+     "id": 39,
+     "comment": "aeb:fig:1:1\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:1",
+        "nodeId": "1:1",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "A_parent id 38",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        -1,
+        0,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        198,
+        40,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "A_nested",
+   "id": 51,
+   "comment": "aeb:fig:9:nested\rnote",
+   "folder": "p52_a.aep id 31",
+   "compMarkers": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "protectedRegion": true,
+     "params": {
+      "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=9:nested",
+      "nodeId": "9:nested",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "numLayers": 1,
+   "layers": [
+    {
+     "i": 1,
+     "name": "A_inner",
+     "id": 52,
+     "comment": "aeb:fig:1:10\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:10",
+        "nodeId": "1:10",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        110,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Solids",
+   "id": 64,
+   "type": "Folder",
+   "folder": "p52_a.aep"
+  },
+  {
+   "name": "A_solid",
+   "id": 65,
+   "type": "Footage",
+   "folder": "Solids"
+  },
+  {
+   "name": "p52_a.aep",
+   "id": 66,
+   "type": "Folder",
+   "folder": "Root"
+  },
+  {
+   "name": "A_main",
+   "id": 67,
+   "comment": "aeb:fig:9:main\rnote",
+   "folder": "p52_a.aep id 66",
+   "compMarkers": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "protectedRegion": true,
+     "params": {
+      "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=9:main",
+      "nodeId": "9:main",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "numLayers": 6,
+   "layers": [
+    {
+     "i": 1,
+     "name": "A_solid",
+     "id": 68,
+     "comment": "",
+     "isNameSet": false,
+     "markers": [],
+     "source": "A_solid id 99",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": []
+    },
+    {
+     "i": 2,
+     "name": "A_nested",
+     "id": 69,
+     "comment": "aeb:fig:1:5\rnote",
+     "isNameSet": false,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:5",
+        "nodeId": "1:5",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "A_nested id 85",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        105,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 3,
+     "name": "A_consumer",
+     "id": 70,
+     "comment": "aeb:fig:1:4\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:4",
+        "nodeId": "1:4",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "A_matte id 71",
+     "posKeys": [
+      [
+       0.5,
+       [
+        104,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 4,
+     "name": "A_matte",
+     "id": 71,
+     "comment": "aeb:fig:1:3\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:3",
+        "nodeId": "1:3",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        103,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 5,
+     "name": "A_parent",
+     "id": 72,
+     "comment": "aeb:fig:1:2\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:2",
+        "nodeId": "1:2",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        102,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 6,
+     "name": "A_child",
+     "id": 73,
+     "comment": "aeb:fig:1:1\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:1",
+        "nodeId": "1:1",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "A_parent id 72",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        -1,
+        0,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        198,
+        40,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "A_nested",
+   "id": 85,
+   "comment": "aeb:fig:9:nested\rnote",
+   "folder": "p52_a.aep id 66",
+   "compMarkers": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "protectedRegion": true,
+     "params": {
+      "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=9:nested",
+      "nodeId": "9:nested",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "numLayers": 1,
+   "layers": [
+    {
+     "i": 1,
+     "name": "A_inner",
+     "id": 86,
+     "comment": "aeb:fig:1:10\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:10",
+        "nodeId": "1:10",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        110,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Solids",
+   "id": 98,
+   "type": "Folder",
+   "folder": "p52_a.aep"
+  },
+  {
+   "name": "A_solid",
+   "id": 99,
+   "type": "Footage",
+   "folder": "Solids"
+  }
+ ],
+ "B_next_id": 100,
+ "B_save": "ok",
+ "B_reopen": "ok",
+ "B_after_reopen": [
+  {
+   "name": "B_main",
+   "id": 13,
+   "comment": "aeb:fig:8:main",
+   "folder": "Root id 0",
+   "compMarkers": [],
+   "numLayers": 6,
+   "layers": [
+    {
+     "i": 1,
+     "name": "B_new",
+     "id": 100,
+     "comment": "",
+     "isNameSet": true,
+     "markers": [],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": []
+    },
+    {
+     "i": 2,
+     "name": "B_nested",
+     "id": 30,
+     "comment": "",
+     "isNameSet": false,
+     "markers": [],
+     "source": "B_nested id 1",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": []
+    },
+    {
+     "i": 3,
+     "name": "B_3",
+     "id": 29,
+     "comment": "aeb:fig:1:84\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:84",
+        "nodeId": "1:84",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        184,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 4,
+     "name": "B_2",
+     "id": 28,
+     "comment": "aeb:fig:1:83\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:83",
+        "nodeId": "1:83",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        183,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 5,
+     "name": "B_1",
+     "id": 27,
+     "comment": "aeb:fig:1:82\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:82",
+        "nodeId": "1:82",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        182,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 6,
+     "name": "B_0",
+     "id": 26,
+     "comment": "aeb:fig:1:81\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:81",
+        "nodeId": "1:81",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        181,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "B_nested",
+   "id": 1,
+   "comment": "aeb:fig:8:nested",
+   "folder": "Root id 0",
+   "compMarkers": [],
+   "numLayers": 1,
+   "layers": [
+    {
+     "i": 1,
+     "name": "B_inner",
+     "id": 25,
+     "comment": "aeb:fig:1:80\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:80",
+        "nodeId": "1:80",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        180,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "p52_a.aep",
+   "id": 31,
+   "type": "Folder",
+   "folder": "Root"
+  },
+  {
+   "name": "A_main",
+   "id": 33,
+   "comment": "aeb:fig:9:main\rnote",
+   "folder": "p52_a.aep id 31",
+   "compMarkers": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "protectedRegion": true,
+     "params": {
+      "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=9:main",
+      "nodeId": "9:main",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "numLayers": 6,
+   "layers": [
+    {
+     "i": 1,
+     "name": "A_solid",
+     "id": 34,
+     "comment": "",
+     "isNameSet": false,
+     "markers": [],
+     "source": "A_solid id 65",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": []
+    },
+    {
+     "i": 2,
+     "name": "A_nested",
+     "id": 35,
+     "comment": "aeb:fig:1:5\rnote",
+     "isNameSet": false,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:5",
+        "nodeId": "1:5",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "A_nested id 51",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        105,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 3,
+     "name": "A_consumer",
+     "id": 36,
+     "comment": "aeb:fig:1:4\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:4",
+        "nodeId": "1:4",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "A_matte id 37",
+     "posKeys": [
+      [
+       0.5,
+       [
+        104,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 4,
+     "name": "A_matte",
+     "id": 37,
+     "comment": "aeb:fig:1:3\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:3",
+        "nodeId": "1:3",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        103,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 5,
+     "name": "A_parent",
+     "id": 38,
+     "comment": "aeb:fig:1:2\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:2",
+        "nodeId": "1:2",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        102,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 6,
+     "name": "A_child",
+     "id": 39,
+     "comment": "aeb:fig:1:1\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:1",
+        "nodeId": "1:1",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "A_parent id 38",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        -1,
+        0,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        198,
+        40,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "A_nested",
+   "id": 51,
+   "comment": "aeb:fig:9:nested\rnote",
+   "folder": "p52_a.aep id 31",
+   "compMarkers": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "protectedRegion": true,
+     "params": {
+      "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=9:nested",
+      "nodeId": "9:nested",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "numLayers": 1,
+   "layers": [
+    {
+     "i": 1,
+     "name": "A_inner",
+     "id": 52,
+     "comment": "aeb:fig:1:10\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:10",
+        "nodeId": "1:10",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        110,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Solids",
+   "id": 64,
+   "type": "Folder",
+   "folder": "p52_a.aep"
+  },
+  {
+   "name": "A_solid",
+   "id": 65,
+   "type": "Footage",
+   "folder": "Solids"
+  },
+  {
+   "name": "p52_a.aep",
+   "id": 66,
+   "type": "Folder",
+   "folder": "Root"
+  },
+  {
+   "name": "A_main",
+   "id": 67,
+   "comment": "aeb:fig:9:main\rnote",
+   "folder": "p52_a.aep id 66",
+   "compMarkers": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "protectedRegion": true,
+     "params": {
+      "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=9:main",
+      "nodeId": "9:main",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "numLayers": 6,
+   "layers": [
+    {
+     "i": 1,
+     "name": "A_solid",
+     "id": 68,
+     "comment": "",
+     "isNameSet": false,
+     "markers": [],
+     "source": "A_solid id 99",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": []
+    },
+    {
+     "i": 2,
+     "name": "A_nested",
+     "id": 69,
+     "comment": "aeb:fig:1:5\rnote",
+     "isNameSet": false,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:5",
+        "nodeId": "1:5",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "A_nested id 85",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        105,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 3,
+     "name": "A_consumer",
+     "id": 70,
+     "comment": "aeb:fig:1:4\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:4",
+        "nodeId": "1:4",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "A_matte id 71",
+     "posKeys": [
+      [
+       0.5,
+       [
+        104,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 4,
+     "name": "A_matte",
+     "id": 71,
+     "comment": "aeb:fig:1:3\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:3",
+        "nodeId": "1:3",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        103,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 5,
+     "name": "A_parent",
+     "id": 72,
+     "comment": "aeb:fig:1:2\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:2",
+        "nodeId": "1:2",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        102,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 6,
+     "name": "A_child",
+     "id": 73,
+     "comment": "aeb:fig:1:1\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:1",
+        "nodeId": "1:1",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "A_parent id 72",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        -1,
+        0,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        198,
+        40,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "A_nested",
+   "id": 85,
+   "comment": "aeb:fig:9:nested\rnote",
+   "folder": "p52_a.aep id 66",
+   "compMarkers": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "protectedRegion": true,
+     "params": {
+      "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=9:nested",
+      "nodeId": "9:nested",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "numLayers": 1,
+   "layers": [
+    {
+     "i": 1,
+     "name": "A_inner",
+     "id": 86,
+     "comment": "aeb:fig:1:10\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:10",
+        "nodeId": "1:10",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        110,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Solids",
+   "id": 98,
+   "type": "Folder",
+   "folder": "p52_a.aep"
+  },
+  {
+   "name": "A_solid",
+   "id": 99,
+   "type": "Footage",
+   "folder": "Solids"
+  }
+ ],
+ "empty_import": {
+  "canImportAs": true,
+  "set": "ok",
+  "call": "p52_a.aep id 1 Folder"
+ },
+ "empty_after_import": [
+  {
+   "name": "p52_a.aep",
+   "id": 1,
+   "type": "Folder",
+   "folder": "Root"
+  },
+  {
+   "name": "A_main",
+   "id": 3,
+   "comment": "aeb:fig:9:main\rnote",
+   "folder": "p52_a.aep id 1",
+   "compMarkers": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "protectedRegion": true,
+     "params": {
+      "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=9:main",
+      "nodeId": "9:main",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "numLayers": 6,
+   "layers": [
+    {
+     "i": 1,
+     "name": "A_solid",
+     "id": 4,
+     "comment": "",
+     "isNameSet": false,
+     "markers": [],
+     "source": "A_solid id 35",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": []
+    },
+    {
+     "i": 2,
+     "name": "A_nested",
+     "id": 5,
+     "comment": "aeb:fig:1:5\rnote",
+     "isNameSet": false,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:5",
+        "nodeId": "1:5",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "A_nested id 21",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        105,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 3,
+     "name": "A_consumer",
+     "id": 6,
+     "comment": "aeb:fig:1:4\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:4",
+        "nodeId": "1:4",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "A_matte id 7",
+     "posKeys": [
+      [
+       0.5,
+       [
+        104,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 4,
+     "name": "A_matte",
+     "id": 7,
+     "comment": "aeb:fig:1:3\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:3",
+        "nodeId": "1:3",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        103,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 5,
+     "name": "A_parent",
+     "id": 8,
+     "comment": "aeb:fig:1:2\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:2",
+        "nodeId": "1:2",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        102,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 6,
+     "name": "A_child",
+     "id": 9,
+     "comment": "aeb:fig:1:1\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:1",
+        "nodeId": "1:1",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "A_parent id 8",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        -1,
+        0,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        198,
+        40,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "A_nested",
+   "id": 21,
+   "comment": "aeb:fig:9:nested\rnote",
+   "folder": "p52_a.aep id 1",
+   "compMarkers": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "protectedRegion": true,
+     "params": {
+      "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=9:nested",
+      "nodeId": "9:nested",
+      "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+     }
+    }
+   ],
+   "numLayers": 1,
+   "layers": [
+    {
+     "i": 1,
+     "name": "A_inner",
+     "id": 22,
+     "comment": "aeb:fig:1:10\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:10",
+        "nodeId": "1:10",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "none",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        110,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Solids",
+   "id": 34,
+   "type": "Folder",
+   "folder": "p52_a.aep"
+  },
+  {
+   "name": "A_solid",
+   "id": 35,
+   "type": "Footage",
+   "folder": "Solids"
+  }
+ ],
+ "empty_next_id": 36,
+ "replace_source": {
+  "before": {
+   "name": "rs_host",
+   "id": 25,
+   "comment": "",
+   "folder": "Root id 0",
+   "compMarkers": [],
+   "numLayers": 4,
+   "layers": [
+    {
+     "i": 1,
+     "name": "solid_rs",
+     "id": 42,
+     "comment": "aeb:fig:1:4\rnote",
+     "isNameSet": false,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:4",
+        "nodeId": "1:4",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "solid_rs id 41",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        104,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 2,
+     "name": "remap",
+     "id": 39,
+     "comment": "aeb:fig:1:3\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:3",
+        "nodeId": "1:3",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "rs_a id 1",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        103,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 3,
+     "name": "named",
+     "id": 38,
+     "comment": "aeb:fig:1:2\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:2",
+        "nodeId": "1:2",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "rs_a id 1",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        102,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 4,
+     "name": "rs_a",
+     "id": 37,
+     "comment": "aeb:fig:1:1\rnote",
+     "isNameSet": false,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:1",
+        "nodeId": "1:1",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "rs_a id 1",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        101,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  "remap_before": {
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     2,
+     2
+    ]
+   ],
+   "enabled": true,
+   "inPoint": 0,
+   "outPoint": 2,
+   "source": "rs_a"
+  },
+  "timing_before": [
+   [
+    "solid_rs",
+    0,
+    4,
+    0
+   ],
+   [
+    "remap",
+    0,
+    2,
+    0
+   ],
+   [
+    "named",
+    0,
+    2,
+    0
+   ],
+   [
+    "rs_a",
+    0,
+    2,
+    0
+   ]
+  ],
+  "calls": [
+   "rs_b returned undefined",
+   "named returned undefined",
+   "remap returned undefined",
+   "rs_b returned undefined"
+  ],
+  "after": {
+   "name": "rs_host",
+   "id": 25,
+   "comment": "",
+   "folder": "Root id 0",
+   "compMarkers": [],
+   "numLayers": 4,
+   "layers": [
+    {
+     "i": 1,
+     "name": "rs_b",
+     "id": 42,
+     "comment": "aeb:fig:1:4\rnote",
+     "isNameSet": false,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:4",
+        "nodeId": "1:4",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "rs_b id 13",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        104,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 2,
+     "name": "remap",
+     "id": 39,
+     "comment": "aeb:fig:1:3\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:3",
+        "nodeId": "1:3",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "rs_b id 13",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        103,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 3,
+     "name": "named",
+     "id": 38,
+     "comment": "aeb:fig:1:2\rnote",
+     "isNameSet": true,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:2",
+        "nodeId": "1:2",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "rs_b id 13",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        102,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    },
+    {
+     "i": 4,
+     "name": "rs_b",
+     "id": 37,
+     "comment": "aeb:fig:1:1\rnote",
+     "isNameSet": false,
+     "markers": [
+      {
+       "t": 0,
+       "comment": "aeb",
+       "protectedRegion": true,
+       "params": {
+        "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:1",
+        "nodeId": "1:1",
+        "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+       }
+      }
+     ],
+     "source": "rs_b id 13",
+     "parent": "none",
+     "matte": "none",
+     "posKeys": [
+      [
+       0.5,
+       [
+        101,
+        100,
+        0
+       ]
+      ],
+      [
+       1.5,
+       [
+        300,
+        140,
+        0
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  "remap_after": {
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     2,
+     2
+    ]
+   ],
+   "enabled": true,
+   "inPoint": 0,
+   "outPoint": 2,
+   "source": "rs_b"
+  },
+  "timing_after": [
+   [
+    "rs_b",
+    0,
+    3,
+    0
+   ],
+   [
+    "remap",
+    0,
+    2,
+    0
+   ],
+   [
+    "named",
+    0,
+    2,
+    0
+   ],
+   [
+    "rs_b",
+    0,
+    2,
+    0
+   ]
+  ]
+ },
+ "dup_names": {
+  "precomp": {
+   "first": {
+    "name": "src_comp",
+    "isNameSet": false,
+    "isNameFromSource": true,
+    "id": 25
+   },
+   "dup": {
+    "name": "src_comp",
+    "isNameSet": false,
+    "isNameFromSource": true,
+    "id": 26,
+    "comment": "",
+    "source": "src_comp"
+   },
+   "dup2": {
+    "name": "src_comp",
+    "isNameSet": false,
+    "id": 27
+   }
+  },
+  "solid": {
+   "first": {
+    "name": "plain_solid",
+    "isNameSet": false,
+    "isNameFromSource": true,
+    "id": 30
+   },
+   "dup": {
+    "name": "plain_solid",
+    "isNameSet": false,
+    "isNameFromSource": true,
+    "id": 31,
+    "comment": "",
+    "source": "plain_solid"
+   },
+   "dup2": {
+    "name": "plain_solid",
+    "isNameSet": false,
+    "id": 32
+   }
+  },
+  "footage_solid_item": {
+   "first": {
+    "name": "plain_solid",
+    "isNameSet": false,
+    "isNameFromSource": true,
+    "id": 33
+   },
+   "dup": {
+    "name": "plain_solid",
+    "isNameSet": false,
+    "isNameFromSource": true,
+    "id": 34,
+    "comment": "",
+    "source": "plain_solid"
+   },
+   "dup2": {
+    "name": "plain_solid",
+    "isNameSet": false,
+    "id": 35
+   }
+  },
+  "svg": "test.svg",
+  "footage_file": {
+   "first": {
+    "name": "test.svg",
+    "isNameSet": false,
+    "isNameFromSource": true,
+    "id": 37
+   },
+   "dup": {
+    "name": "test.svg",
+    "isNameSet": false,
+    "isNameFromSource": true,
+    "id": 38,
+    "comment": "",
+    "source": "test.svg"
+   },
+   "dup2": {
+    "name": "test.svg",
+    "isNameSet": false,
+    "id": 39
+   }
+  },
+  "null": {
+   "first": {
+    "name": "Null 1",
+    "isNameSet": false,
+    "isNameFromSource": true,
+    "id": 41
+   },
+   "dup": {
+    "name": "Null 1",
+    "isNameSet": false,
+    "isNameFromSource": true,
+    "id": 42,
+    "comment": "",
+    "source": "Null 1"
+   },
+   "dup2": {
+    "name": "Null 1",
+    "isNameSet": false,
+    "id": 43
+   }
+  },
+  "camera_default_name": {
+   "first": {
+    "name": "Camera 1",
+    "isNameSet": true,
+    "isNameFromSource": "undefined",
+    "id": 44
+   },
+   "dup": {
+    "name": "Camera 2",
+    "isNameSet": true,
+    "isNameFromSource": null,
+    "id": 45,
+    "comment": "",
+    "source": "none"
+   },
+   "dup2": {
+    "name": "Camera 3",
+    "isNameSet": true,
+    "id": 46
+   }
+  },
+  "camera_other_name": {
+   "first": {
+    "name": "cam",
+    "isNameSet": true,
+    "isNameFromSource": "undefined",
+    "id": 47
+   },
+   "dup": {
+    "name": "cam 2",
+    "isNameSet": true,
+    "isNameFromSource": null,
+    "id": 48,
+    "comment": "",
+    "source": "none"
+   },
+   "dup2": {
+    "name": "cam 3",
+    "isNameSet": true,
+    "id": 49
+   }
+  },
+  "light": {
+   "first": {
+    "name": "Light 1",
+    "isNameSet": true,
+    "isNameFromSource": "undefined",
+    "id": 50
+   },
+   "dup": {
+    "name": "Light 2",
+    "isNameSet": true,
+    "isNameFromSource": null,
+    "id": 51,
+    "comment": "",
+    "source": "none"
+   },
+   "dup2": {
+    "name": "Light 3",
+    "isNameSet": true,
+    "id": 52
+   }
+  },
+  "shape": {
+   "first": {
+    "name": "Shape Layer 1",
+    "isNameSet": true,
+    "isNameFromSource": false,
+    "id": 53
+   },
+   "dup": {
+    "name": "Shape Layer 2",
+    "isNameSet": true,
+    "isNameFromSource": false,
+    "id": 54,
+    "comment": "",
+    "source": "none"
+   },
+   "dup2": {
+    "name": "Shape Layer 3",
+    "isNameSet": true,
+    "id": 55
+   }
+  },
+  "text": {
+   "first": {
+    "name": "words",
+    "isNameSet": true,
+    "isNameFromSource": false,
+    "id": 56
+   },
+   "dup": {
+    "name": "words 2",
+    "isNameSet": true,
+    "isNameFromSource": false,
+    "id": 57,
+    "comment": "",
+    "source": "none"
+   },
+   "dup2": {
+    "name": "words 3",
+    "isNameSet": true,
+    "id": 58
+   }
+  },
+  "named_precomp": {
+   "first": {
+    "name": "given",
+    "isNameSet": true,
+    "isNameFromSource": false,
+    "id": 59
+   },
+   "dup": {
+    "name": "given 2",
+    "isNameSet": true,
+    "isNameFromSource": false,
+    "id": 60,
+    "comment": "",
+    "source": "src_comp"
+   },
+   "dup2": {
+    "name": "given 3",
+    "isNameSet": true,
+    "id": 61
+   }
+  },
+  "name_cleared": {
+   "first": {
+    "name": "src_comp",
+    "isNameSet": false,
+    "isNameFromSource": true,
+    "id": 62
+   },
+   "dup": {
+    "name": "src_comp",
+    "isNameSet": false,
+    "isNameFromSource": true,
+    "id": 63,
+    "comment": "",
+    "source": "src_comp"
+   },
+   "dup2": {
+    "name": "src_comp",
+    "isNameSet": false,
+    "id": 64
+   }
+  },
+  "comp_duplicate": [
+   {
+    "name": "src_comp 2",
+    "id": 65
+   },
+   {
+    "name": "src_comp 3",
+    "id": 77
+   },
+   {
+    "name": "src_comp 4",
+    "id": 89
+   }
+  ],
+  "layers": [
+   {
+    "i": 1,
+    "name": "src_comp",
+    "id": 63,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 2,
+    "name": "src_comp",
+    "id": 64,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 3,
+    "name": "src_comp",
+    "id": 62,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 4,
+    "name": "given 2",
+    "id": 60,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 5,
+    "name": "given 3",
+    "id": 61,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 6,
+    "name": "given",
+    "id": 59,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 7,
+    "name": "words 2",
+    "id": 57,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 8,
+    "name": "words 3",
+    "id": 58,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 9,
+    "name": "words",
+    "id": 56,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 10,
+    "name": "Shape Layer 2",
+    "id": 54,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 11,
+    "name": "Shape Layer 3",
+    "id": 55,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 12,
+    "name": "Shape Layer 1",
+    "id": 53,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 13,
+    "name": "Light 2",
+    "id": 51,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 14,
+    "name": "Light 3",
+    "id": 52,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 15,
+    "name": "Light 1",
+    "id": 50,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 16,
+    "name": "cam 2",
+    "id": 48,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 17,
+    "name": "cam 3",
+    "id": 49,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 18,
+    "name": "cam",
+    "id": 47,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 19,
+    "name": "Camera 2",
+    "id": 45,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 20,
+    "name": "Camera 3",
+    "id": 46,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 21,
+    "name": "Camera 1",
+    "id": 44,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 22,
+    "name": "Null 1",
+    "id": 42,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 23,
+    "name": "Null 1",
+    "id": 43,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 24,
+    "name": "Null 1",
+    "id": 41,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 25,
+    "name": "test.svg",
+    "id": 38,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 26,
+    "name": "test.svg",
+    "id": 39,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 27,
+    "name": "test.svg",
+    "id": 37,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 28,
+    "name": "plain_solid",
+    "id": 34,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 29,
+    "name": "plain_solid",
+    "id": 35,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 30,
+    "name": "plain_solid",
+    "id": 33,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 31,
+    "name": "plain_solid",
+    "id": 31,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 32,
+    "name": "plain_solid",
+    "id": 32,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 33,
+    "name": "plain_solid",
+    "id": 30,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 34,
+    "name": "src_comp",
+    "id": 26,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 35,
+    "name": "src_comp",
+    "id": 27,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 36,
+    "name": "src_comp",
+    "id": 25,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": false,
+    "parent": "none",
+    "posKeys": 0
+   }
+  ]
+ },
+ "menu_ids": {
+  "Copy": 19,
+  "Cut": 18,
+  "Paste": 20,
+  "Clear": 21,
+  "Undo": 2371,
+  "Duplicate": 2080,
+  "Copy with Relative Expressions": 0,
+  "Select All": 23
+ },
+ "paste": {
+  "active": "paste_src",
+  "viewer": "7612 active true",
+  "before": [
+   {
+    "i": 1,
+    "name": "cut_other_comp",
+    "id": 29,
+    "comment": "aeb:fig:1:4\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 2,
+    "name": "cutme",
+    "id": 27,
+    "comment": "aeb:fig:1:2\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 3,
+    "name": "other",
+    "id": 26,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 4,
+    "name": "orig",
+    "id": 25,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   }
+  ],
+  "selected": 1,
+  "copy": 19,
+  "paste": 20,
+  "after_same_comp": [
+   {
+    "i": 1,
+    "name": "cut_other_comp",
+    "id": 29,
+    "comment": "aeb:fig:1:4\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 2,
+    "name": "cutme",
+    "id": 27,
+    "comment": "aeb:fig:1:2\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 3,
+    "name": "other",
+    "id": 26,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 4,
+    "name": "orig 2",
+    "id": 31,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 5,
+    "name": "orig",
+    "id": 25,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   }
+  ],
+  "selected_after": "orig 2 id 31",
+  "active_q": "paste_dst",
+  "paste_other": 20,
+  "after_other_comp": [
+   {
+    "i": 1,
+    "name": "orig",
+    "id": 32,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 2,
+    "name": "bg",
+    "id": 28,
+    "comment": "aeb:fig:1:3\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   }
+  ],
+  "cut_id": 27,
+  "cut": 18,
+  "after_cut": [
+   {
+    "i": 1,
+    "name": "cut_other_comp",
+    "id": 29,
+    "comment": "aeb:fig:1:4\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 2,
+    "name": "other",
+    "id": 26,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 3,
+    "name": "orig 2",
+    "id": 31,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 4,
+    "name": "orig",
+    "id": 25,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   }
+  ],
+  "paste_after_cut": 20,
+  "after_cut_paste": [
+   {
+    "i": 1,
+    "name": "cutme",
+    "id": 34,
+    "comment": "aeb:fig:1:2\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 2,
+    "name": "cut_other_comp",
+    "id": 29,
+    "comment": "aeb:fig:1:4\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 3,
+    "name": "other",
+    "id": 26,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 4,
+    "name": "orig 2",
+    "id": 31,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 5,
+    "name": "orig",
+    "id": 25,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   }
+  ],
+  "cut2_id": 29,
+  "cut2": 18,
+  "after_cut2": [
+   {
+    "i": 1,
+    "name": "cutme",
+    "id": 34,
+    "comment": "aeb:fig:1:2\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 2,
+    "name": "other",
+    "id": 26,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 3,
+    "name": "orig 2",
+    "id": 31,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 4,
+    "name": "orig",
+    "id": 25,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   }
+  ],
+  "paste_cut2": 20,
+  "after_cut2_paste": [
+   {
+    "i": 1,
+    "name": "cut_other_comp",
+    "id": 36,
+    "comment": "aeb:fig:1:4\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 2,
+    "name": "orig",
+    "id": 32,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 3,
+    "name": "bg",
+    "id": 28,
+    "comment": "aeb:fig:1:3\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   }
+  ],
+  "other_id": 26,
+  "copy3": 19,
+  "paste3": 20,
+  "after_copy_delete_paste": [
+   {
+    "i": 1,
+    "name": "other",
+    "id": 38,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 2,
+    "name": "cutme",
+    "id": 34,
+    "comment": "aeb:fig:1:2\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 3,
+    "name": "orig 2",
+    "id": 31,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 4,
+    "name": "orig",
+    "id": 25,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   }
+  ],
+  "victim_id": 39,
+  "after_remove": [
+   {
+    "i": 1,
+    "name": "other",
+    "id": 38,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 2,
+    "name": "cutme",
+    "id": 34,
+    "comment": "aeb:fig:1:2\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 3,
+    "name": "orig 2",
+    "id": 31,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 4,
+    "name": "orig",
+    "id": 25,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   }
+  ],
+  "undo_16": 16,
+  "after_undo": [
+   {
+    "i": 1,
+    "name": "victim",
+    "id": 39,
+    "comment": "aeb:fig:1:5\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 2,
+    "name": "other",
+    "id": 38,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 3,
+    "name": "cutme",
+    "id": 34,
+    "comment": "aeb:fig:1:2\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 4,
+    "name": "orig 2",
+    "id": 31,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 5,
+    "name": "orig",
+    "id": 25,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   }
+  ],
+  "undo_by_name_id": 2371,
+  "selected_two": 2,
+  "copy4": 19,
+  "paste4": 20,
+  "after_pair": [
+   {
+    "i": 1,
+    "name": "kid 2",
+    "id": 64,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": 63,
+    "posKeys": 0
+   },
+   {
+    "i": 2,
+    "name": "mum 2",
+    "id": 63,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 3,
+    "name": "mum",
+    "id": 41,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 4,
+    "name": "kid",
+    "id": 40,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": 41,
+    "posKeys": 0
+   },
+   {
+    "i": 5,
+    "name": "victim",
+    "id": 39,
+    "comment": "aeb:fig:1:5\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 6,
+    "name": "other",
+    "id": 38,
+    "comment": "",
+    "markers": 0,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 0
+   },
+   {
+    "i": 7,
+    "name": "cutme",
+    "id": 34,
+    "comment": "aeb:fig:1:2\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 8,
+    "name": "orig 2",
+    "id": 31,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   },
+   {
+    "i": 9,
+    "name": "orig",
+    "id": 25,
+    "comment": "aeb:fig:1:1\rnote",
+    "markers": 1,
+    "isNameSet": true,
+    "parent": "none",
+    "posKeys": 2
+   }
+  ]
+ },
+ "reduce_one": {
+  "before": [
+   {
+    "name": "R_main",
+    "id": 13,
+    "comment": "",
+    "folder": "Root id 0",
+    "compMarkers": [],
+    "numLayers": 2,
+    "layers": [
+     {
+      "i": 1,
+      "name": "R_top",
+      "id": 51,
+      "comment": "aeb:fig:1:3\rnote",
+      "isNameSet": true,
+      "markers": [
+       {
+        "t": 0,
+        "comment": "aeb",
+        "protectedRegion": true,
+        "params": {
+         "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:3",
+         "nodeId": "1:3",
+         "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+        }
+       }
+      ],
+      "source": "none",
+      "parent": "none",
+      "matte": "none",
+      "posKeys": [
+       [
+        0.5,
+        [
+         103,
+         100,
+         0
+        ]
+       ],
+       [
+        1.5,
+        [
+         300,
+         140,
+         0
+        ]
+       ]
+      ]
+     },
+     {
+      "i": 2,
+      "name": "R_nested",
+      "id": 50,
+      "comment": "aeb:fig:1:2\rnote",
+      "isNameSet": false,
+      "markers": [
+       {
+        "t": 0,
+        "comment": "aeb",
+        "protectedRegion": true,
+        "params": {
+         "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:2",
+         "nodeId": "1:2",
+         "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+        }
+       }
+      ],
+      "source": "R_nested id 1",
+      "parent": "none",
+      "matte": "none",
+      "posKeys": [
+       [
+        0.5,
+        [
+         102,
+         100,
+         0
+        ]
+       ],
+       [
+        1.5,
+        [
+         300,
+         140,
+         0
+        ]
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "R_nested",
+    "id": 1,
+    "comment": "",
+    "folder": "Root id 0",
+    "compMarkers": [],
+    "numLayers": 1,
+    "layers": [
+     {
+      "i": 1,
+      "name": "R_inner",
+      "id": 49,
+      "comment": "aeb:fig:1:1\rnote",
+      "isNameSet": true,
+      "markers": [
+       {
+        "t": 0,
+        "comment": "aeb",
+        "protectedRegion": true,
+        "params": {
+         "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:1",
+         "nodeId": "1:1",
+         "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+        }
+       }
+      ],
+      "source": "none",
+      "parent": "none",
+      "matte": "none",
+      "posKeys": [
+       [
+        0.5,
+        [
+         101,
+         100,
+         0
+        ]
+       ],
+       [
+        1.5,
+        [
+         300,
+         140,
+         0
+        ]
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "R_other",
+    "id": 25,
+    "comment": "",
+    "folder": "Root id 0",
+    "compMarkers": [],
+    "numLayers": 1,
+    "layers": [
+     {
+      "i": 1,
+      "name": "R_o",
+      "id": 52,
+      "comment": "aeb:fig:1:4\rnote",
+      "isNameSet": true,
+      "markers": [
+       {
+        "t": 0,
+        "comment": "aeb",
+        "protectedRegion": true,
+        "params": {
+         "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:4",
+         "nodeId": "1:4",
+         "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+        }
+       }
+      ],
+      "source": "none",
+      "parent": "none",
+      "matte": "none",
+      "posKeys": [
+       [
+        0.5,
+        [
+         104,
+         100,
+         0
+        ]
+       ],
+       [
+        1.5,
+        [
+         300,
+         140,
+         0
+        ]
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "R_unused",
+    "id": 37,
+    "comment": "",
+    "folder": "Root id 0",
+    "compMarkers": [],
+    "numLayers": 1,
+    "layers": [
+     {
+      "i": 1,
+      "name": "R_solid",
+      "id": 55,
+      "comment": "",
+      "isNameSet": false,
+      "markers": [],
+      "source": "R_solid id 54",
+      "parent": "none",
+      "matte": "none",
+      "posKeys": []
+     }
+    ]
+   },
+   {
+    "name": "Solids",
+    "id": 53,
+    "type": "Folder",
+    "folder": "Root"
+   },
+   {
+    "name": "R_solid",
+    "id": 54,
+    "type": "Footage",
+    "folder": "Solids"
+   }
+  ],
+  "call": 4,
+  "after": [
+   {
+    "name": "R_main",
+    "id": 13,
+    "comment": "",
+    "folder": "Root id 0",
+    "compMarkers": [],
+    "numLayers": 2,
+    "layers": [
+     {
+      "i": 1,
+      "name": "R_top",
+      "id": 51,
+      "comment": "aeb:fig:1:3\rnote",
+      "isNameSet": true,
+      "markers": [
+       {
+        "t": 0,
+        "comment": "aeb",
+        "protectedRegion": true,
+        "params": {
+         "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:3",
+         "nodeId": "1:3",
+         "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+        }
+       }
+      ],
+      "source": "none",
+      "parent": "none",
+      "matte": "none",
+      "posKeys": [
+       [
+        0.5,
+        [
+         103,
+         100,
+         0
+        ]
+       ],
+       [
+        1.5,
+        [
+         300,
+         140,
+         0
+        ]
+       ]
+      ]
+     },
+     {
+      "i": 2,
+      "name": "R_nested",
+      "id": 50,
+      "comment": "aeb:fig:1:2\rnote",
+      "isNameSet": false,
+      "markers": [
+       {
+        "t": 0,
+        "comment": "aeb",
+        "protectedRegion": true,
+        "params": {
+         "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:2",
+         "nodeId": "1:2",
+         "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+        }
+       }
+      ],
+      "source": "R_nested id 1",
+      "parent": "none",
+      "matte": "none",
+      "posKeys": [
+       [
+        0.5,
+        [
+         102,
+         100,
+         0
+        ]
+       ],
+       [
+        1.5,
+        [
+         300,
+         140,
+         0
+        ]
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "R_nested",
+    "id": 1,
+    "comment": "",
+    "folder": "Root id 0",
+    "compMarkers": [],
+    "numLayers": 1,
+    "layers": [
+     {
+      "i": 1,
+      "name": "R_inner",
+      "id": 49,
+      "comment": "aeb:fig:1:1\rnote",
+      "isNameSet": true,
+      "markers": [
+       {
+        "t": 0,
+        "comment": "aeb",
+        "protectedRegion": true,
+        "params": {
+         "url": "https://www.figma.com/design/CJPPf3LE3pSL703NxzaEV0?node-id=1:1",
+         "nodeId": "1:1",
+         "fileKey": "CJPPf3LE3pSL703NxzaEV0"
+        }
+       }
+      ],
+      "source": "none",
+      "parent": "none",
+      "matte": "none",
+      "posKeys": [
+       [
+        0.5,
+        [
+         101,
+         100,
+         0
+        ]
+       ],
+       [
+        1.5,
+        [
+         300,
+         140,
+         0
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "reduce_two": {
+  "before": [
+   {
+    "name": "S_a",
+    "id": 1,
+    "comment": "",
+    "folder": "Root id 0",
+    "compMarkers": [],
+    "numLayers": 1,
+    "layers": [
+     {
+      "i": 1,
+      "name": "a",
+      "id": 37,
+      "comment": "",
+      "isNameSet": true,
+      "markers": [],
+      "source": "none",
+      "parent": "none",
+      "matte": "none",
+      "posKeys": []
+     }
+    ]
+   },
+   {
+    "name": "S_b",
+    "id": 13,
+    "comment": "",
+    "folder": "Root id 0",
+    "compMarkers": [],
+    "numLayers": 1,
+    "layers": [
+     {
+      "i": 1,
+      "name": "b",
+      "id": 38,
+      "comment": "",
+      "isNameSet": true,
+      "markers": [],
+      "source": "none",
+      "parent": "none",
+      "matte": "none",
+      "posKeys": []
+     }
+    ]
+   },
+   {
+    "name": "S_c",
+    "id": 25,
+    "comment": "",
+    "folder": "Root id 0",
+    "compMarkers": [],
+    "numLayers": 1,
+    "layers": [
+     {
+      "i": 1,
+      "name": "c",
+      "id": 39,
+      "comment": "",
+      "isNameSet": true,
+      "markers": [],
+      "source": "none",
+      "parent": "none",
+      "matte": "none",
+      "posKeys": []
+     }
+    ]
+   }
+  ],
+  "call": 1,
+  "after": [
+   {
+    "name": "S_a",
+    "id": 1,
+    "comment": "",
+    "folder": "Root id 0",
+    "compMarkers": [],
+    "numLayers": 1,
+    "layers": [
+     {
+      "i": 1,
+      "name": "a",
+      "id": 37,
+      "comment": "",
+      "isNameSet": true,
+      "markers": [],
+      "source": "none",
+      "parent": "none",
+      "matte": "none",
+      "posKeys": []
+     }
+    ]
+   },
+   {
+    "name": "S_b",
+    "id": 13,
+    "comment": "",
+    "folder": "Root id 0",
+    "compMarkers": [],
+    "numLayers": 1,
+    "layers": [
+     {
+      "i": 1,
+      "name": "b",
+      "id": 38,
+      "comment": "",
+      "isNameSet": true,
+      "markers": [],
+      "source": "none",
+      "parent": "none",
+      "matte": "none",
+      "posKeys": []
+     }
+    ]
+   }
+  ],
+  "next_id": 40
+ },
+ "elapsed_ms": 1250,
+ "png_files_at_end": {}
+}

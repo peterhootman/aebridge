@@ -1,0 +1,338 @@
+{
+ "probe": "p48_style_off",
+ "app_version": "26.5x89",
+ "menu_ids": {
+  "removeAll": 2072,
+  "showAll": 3743
+ },
+ "never": {
+  "top": {
+   "enabled": false,
+   "canSetEnabled": false,
+   "isModified": false,
+   "numProperties": 11
+  },
+  "group": {
+   "enabled": false,
+   "canSetEnabled": false,
+   "active": false,
+   "elided": false,
+   "isModified": false,
+   "numProperties": 10,
+   "name": "Drop Shadow"
+  },
+  "distance": {
+   "value": 5,
+   "active": true,
+   "enabled": true,
+   "isModified": false,
+   "canSetExpression": true,
+   "canVaryOverTime": true,
+   "setValue": null
+  }
+ },
+ "apply_on": "ok",
+ "apply_off": "ok",
+ "apply_gone": "ok",
+ "apply_gone2": "ok",
+ "on": {
+  "top": {
+   "enabled": true,
+   "canSetEnabled": true,
+   "isModified": true,
+   "numProperties": 11
+  },
+  "group": {
+   "enabled": true,
+   "canSetEnabled": true,
+   "active": true,
+   "elided": false,
+   "isModified": true,
+   "numProperties": 10,
+   "name": "Drop Shadow"
+  },
+  "distance": {
+   "value": 33,
+   "active": true,
+   "enabled": true,
+   "isModified": true,
+   "canSetExpression": true,
+   "canVaryOverTime": true,
+   "setValue": null
+  }
+ },
+ "off_write": "ok",
+ "off": {
+  "top": {
+   "enabled": true,
+   "canSetEnabled": true,
+   "isModified": true,
+   "numProperties": 11
+  },
+  "group": {
+   "enabled": false,
+   "canSetEnabled": true,
+   "active": false,
+   "elided": false,
+   "isModified": true,
+   "numProperties": 10,
+   "name": "Drop Shadow"
+  },
+  "distance": {
+   "value": 33,
+   "active": true,
+   "enabled": true,
+   "isModified": true,
+   "canSetExpression": true,
+   "canVaryOverTime": true,
+   "setValue": null
+  }
+ },
+ "off_write_true": "ok",
+ "off_on_again": {
+  "top": {
+   "enabled": true,
+   "canSetEnabled": true,
+   "isModified": true,
+   "numProperties": 11
+  },
+  "group": {
+   "enabled": true,
+   "canSetEnabled": true,
+   "active": true,
+   "elided": false,
+   "isModified": true,
+   "numProperties": 10,
+   "name": "Drop Shadow"
+  },
+  "distance": {
+   "value": 33,
+   "active": true,
+   "enabled": true,
+   "isModified": true,
+   "canSetExpression": true,
+   "canVaryOverTime": true,
+   "setValue": null
+  }
+ },
+ "off_write_again": "ok",
+ "gone_remove": "ERR Error: After Effects error: Can not “remove” this property, because parent is not an INDEXED_GROUP (i.e., parentProperty.propertyType != PropertyType.INDEXED_GROUP).",
+ "gone": {
+  "top": {
+   "enabled": true,
+   "canSetEnabled": true,
+   "isModified": true,
+   "numProperties": 11
+  },
+  "group": {
+   "enabled": true,
+   "canSetEnabled": true,
+   "active": true,
+   "elided": false,
+   "isModified": true,
+   "numProperties": 10,
+   "name": "Drop Shadow"
+  },
+  "distance": {
+   "value": 33,
+   "active": true,
+   "enabled": true,
+   "isModified": true,
+   "canSetExpression": true,
+   "canVaryOverTime": true,
+   "setValue": null
+  }
+ },
+ "gone2_command": 2072,
+ "gone2": {
+  "top": {
+   "enabled": true,
+   "canSetEnabled": true,
+   "isModified": true,
+   "numProperties": 11
+  },
+  "group": {
+   "enabled": true,
+   "canSetEnabled": true,
+   "active": true,
+   "elided": false,
+   "isModified": true,
+   "numProperties": 10,
+   "name": "Drop Shadow"
+  },
+  "distance": {
+   "value": 33,
+   "active": true,
+   "enabled": true,
+   "isModified": true,
+   "canSetExpression": true,
+   "canVaryOverTime": true,
+   "setValue": null
+  }
+ },
+ "top_write": "ok",
+ "on_top_off": {
+  "top": {
+   "enabled": false,
+   "canSetEnabled": true,
+   "isModified": true,
+   "numProperties": 11
+  },
+  "group": {
+   "enabled": true,
+   "canSetEnabled": true,
+   "active": true,
+   "elided": false,
+   "isModified": true,
+   "numProperties": 10,
+   "name": "Drop Shadow"
+  },
+  "distance": {
+   "value": 33,
+   "active": true,
+   "enabled": true,
+   "isModified": true,
+   "canSetExpression": true,
+   "canVaryOverTime": true,
+   "setValue": null
+  }
+ },
+ "write_in_off": 44,
+ "write_in_never": "ERR Error: After Effects error: Can not “set value” with this property, because the property or a parent property is hidden.",
+ "save": "ok",
+ "close_open": "ok",
+ "reopened": {
+  "gone2": {
+   "top": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "isModified": true,
+    "numProperties": 11
+   },
+   "group": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "elided": false,
+    "isModified": true,
+    "numProperties": 10,
+    "name": "Drop Shadow"
+   },
+   "distance": {
+    "value": 33,
+    "active": true,
+    "enabled": true,
+    "isModified": true,
+    "canSetExpression": true,
+    "canVaryOverTime": true,
+    "setValue": null
+   }
+  },
+  "gone": {
+   "top": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "isModified": true,
+    "numProperties": 11
+   },
+   "group": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "elided": false,
+    "isModified": true,
+    "numProperties": 10,
+    "name": "Drop Shadow"
+   },
+   "distance": {
+    "value": 33,
+    "active": true,
+    "enabled": true,
+    "isModified": true,
+    "canSetExpression": true,
+    "canVaryOverTime": true,
+    "setValue": null
+   }
+  },
+  "off": {
+   "top": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "isModified": true,
+    "numProperties": 11
+   },
+   "group": {
+    "enabled": false,
+    "canSetEnabled": true,
+    "active": false,
+    "elided": false,
+    "isModified": true,
+    "numProperties": 10,
+    "name": "Drop Shadow"
+   },
+   "distance": {
+    "value": 44,
+    "active": true,
+    "enabled": true,
+    "isModified": true,
+    "canSetExpression": true,
+    "canVaryOverTime": true,
+    "setValue": null
+   }
+  },
+  "on": {
+   "top": {
+    "enabled": false,
+    "canSetEnabled": true,
+    "isModified": true,
+    "numProperties": 11
+   },
+   "group": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "elided": false,
+    "isModified": true,
+    "numProperties": 10,
+    "name": "Drop Shadow"
+   },
+   "distance": {
+    "value": 33,
+    "active": true,
+    "enabled": true,
+    "isModified": true,
+    "canSetExpression": true,
+    "canVaryOverTime": true,
+    "setValue": null
+   }
+  },
+  "never": {
+   "top": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "isModified": false,
+    "numProperties": 11
+   },
+   "group": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "elided": false,
+    "isModified": false,
+    "numProperties": 10,
+    "name": "Drop Shadow"
+   },
+   "distance": {
+    "value": 5,
+    "active": true,
+    "enabled": true,
+    "isModified": false,
+    "canSetExpression": true,
+    "canVaryOverTime": true,
+    "setValue": null
+   }
+  }
+ },
+ "elapsed_ms": 590,
+ "png_files_at_end": {}
+}

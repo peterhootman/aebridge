@@ -12,7 +12,7 @@ import { compileAe } from '../../src/shared/compile.ts';
 import type { AeirProject, Comp, Keyframe, Layer, Transform } from '../../src/ir/types.ts';
 import { checkEases, channelPrecision } from '../../src/motion/check.ts';
 import { cubicAt, timeSlack } from '../../src/motion/played.ts';
-import { keysFromNative, type InverseContext } from '../../src/roundtrip/index.ts';
+import { keysFromNative, readExport, type InverseContext } from '../../src/roundtrip/index.ts';
 import { buildAndRun } from '../fake-ae/test-helpers.ts';
 
 const P43 = JSON.parse(readFileSync(path.resolve(import.meta.dirname, '..', '..', 'probes', 'results', '26.5-mac', 'p43_stretched.json'), 'utf8')) as Record<string, { timing: { stretch: number }; eased: { t: number; v: number; inT: string; outT: string; inE: { speed: number; influence: number }[]; outE: { speed: number; influence: number }[] }[]; played: number[] }>;
@@ -107,5 +107,57 @@ test('the old build on a reversed layer fails the gate: the keys in the comp\'s 
     assert.equal(checkEases({ snapshot: b.snapshot, expected: b.expected, actual: channelPrecision(wrong) }).pass, false);
   } finally {
     b.cleanup();
+  }
+});
+
+/** A reversed layer with one family keyed, through the build's own path. */
+function family(stretch: number, write: (layer: Layer) => void): AeirProject {
+  const doc = reversed(stretch);
+  const layer = (doc.comps[0] as Comp).layers.find((l) => l.stretch === stretch) as Layer;
+  (layer.transform as Transform).rotation = { k: 0 };
+  write(layer);
+  return doc;
+}
+
+const EASED = { easeOut: { x: 0.4, y: 0.1 }, easeIn: { x: 0.7, y: 0.9 } };
+
+test('P3-33: a reversed Position and a reversed color hold a magnitude, on both paths, since AE clamps a negative speed there to 0', () => {
+  const layer = { kind: 'shape', stretch: -50, effects: [], contents: [{ kind: 'group', items: [{ kind: 'fill' }] }] } as unknown as Layer;
+  assert.equal(trackSpeedUnit('/transform/position', layer, 300), 2);
+  assert.equal(trackSpeedUnit('/contents/0/items/0/color', layer, 300), 2);
+  assert.equal(trackSpeedUnit('/transform/rotation', layer, 300), -2, 'a number AE holds with a sign stays signed');
+  for (const stretch of [-100, -200, -50]) {
+    const doc = family(stretch, (l) => {
+      (l.transform as unknown as { position: unknown }).position = { keys: [{ t: 30, v: [100, 100], ...EASED }, { t: 45, v: [150, 110], ...EASED }, { t: 60, v: [300, 200], ...EASED }] };
+      const paint = ((l as Extract<Layer, { kind: 'shape' }>).contents[0] as { items: { kind: string; color?: unknown }[] }).items.find((i) => i.kind === 'fill' || i.kind === 'stroke') as { color: unknown };
+      paint.color = { keys: [{ t: 30, v: [0, 0, 1], ...EASED }, { t: 45, v: [1, 0, 0], ...EASED }, { t: 60, v: [0, 1, 0], ...EASED }] };
+    });
+    const b = buildAndRun(doc);
+    try {
+      const r = checkEases({ snapshot: b.snapshot, expected: b.expected, actual: channelPrecision(b.run.export) });
+      assert.deepEqual(r.failures.slice(0, 3), [], `stretch ${stretch}`);
+      assert.equal(b.run.calls.traps['spatial-negative-speed'] ?? 0, 0, 'no negative speed reached AE');
+      assert.equal(b.run.calls.traps['negative-speed-clamped'] ?? 0, 0);
+      const read = readExport(b.snapshot.doc, b.expected, b.run.export);
+      assert.deepEqual(read.changes, [], 'an untouched bundle reads no human change');
+    } finally {
+      b.cleanup();
+    }
+  }
+});
+
+test('P3-33: the gate\'s derived slack takes the size of the unit, so a track that passes at 100 passes reversed', () => {
+  const dense = (stretch: number): AeirProject => family(stretch, (l) => {
+    const keys = [];
+    for (let t = 30; t <= 60; t++) keys.push({ t, v: 200000 + (t - 30) * 0.31 + ((t * 7) % 5) * 0.01 });
+    (l.transform as Transform).rotation = { keys };
+  });
+  for (const stretch of [100, -100]) {
+    const b = buildAndRun(dense(stretch));
+    try {
+      assert.deepEqual(checkEases({ snapshot: b.snapshot, expected: b.expected, actual: channelPrecision(b.run.export) }).failures.slice(0, 2), [], `stretch ${stretch}`);
+    } finally {
+      b.cleanup();
+    }
   }
 });

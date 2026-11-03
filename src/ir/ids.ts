@@ -2,11 +2,12 @@
 //
 //   fig:<nodeId>          Figma-imported layers; instance-qualified ids (I12:3;4:5) kept intact
 //   cl:<ulid>             Claude-created layers (newId('cl'))
-//   ae:<ulid>             human-added layers, minted by the exporter, never Layer.id on a build
+//   ae:<ulid>             human layers and comps: derived from their AE id in Node (aeLayerId, aeCompId), since the exporter writes nothing (P3-28)
 //   svg:<uuid5>           uuid5 of the element's xpath under SVG_ID_NAMESPACE
 //   lt:<compIndex>:<ind>  Lottie: the comp's index in the assets list (0 for the root) then the layer ind
 //
-// Identity tokens are the same ids with an `aeb:` prefix (section 10.5): the first comment line of a layer in AE.
+// Identity tokens are the same ids with an `aeb:` prefix (section 10.5): the first comment line of a layer in AE as a build writes it. A human may type
+// around one, so a token is read as the first text of a comment that holds to this grammar, and what stands around it is the human's note (P3-28).
 
 import { createHash } from 'node:crypto';
 import { ulid } from 'ulid';
@@ -21,7 +22,7 @@ const FIGMA_NODE_RE = /^I?\d+:\d+(;\d+:\d+)*$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const LOTTIE_RE = /^\d+:\d+$/;
 
-/** 'cl:' + ulid() by default; the exporter calls newId('ae'). */
+/** 'cl:' + ulid() by default. */
 export function newId(prefix: 'cl' | 'ae' = 'cl'): string {
   return prefix + ':' + ulid();
 }
@@ -92,4 +93,42 @@ export function fromToken(token: string): string | null {
   if (!token.startsWith('aeb:')) return null;
   const id = token.slice(4);
   return isValidId(id) ? id : null;
+}
+
+// The grammar above as a token in running text, after a line start or white space, with a Lottie comp's lt:comp:<ref>, the one id of a comp that is no layer's. AEB.X.TOKEN_RE in
+// runtime/src/export/00-prelude.jsx is this one, and a test holds them equal.
+const TOKEN_ID = String.raw`aeb:(fig:I?\d+:\d+(;\d+:\d+)*|(cl|ae):[0-9A-HJKMNP-TV-Z]{26}|svg:[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|lt:(\d+:\d+|comp:\S+))`;
+const TOKEN_TEXT = new RegExp(String.raw`(^|\s)(${TOKEN_ID})`);
+
+export const TOKEN_SOURCE = TOKEN_TEXT.source;
+
+/** A line that opens with a token, which the emitter writes and nothing else may. AEB.TOKEN_RE in runtime/src/builder/00-prelude.jsx is this one. A line that opens like one and does not hold to the grammar is a human's note (P3-36). */
+export const TOKEN_HEAD = new RegExp(`^${TOKEN_ID}`);
+
+/** The identity token a comment holds, wherever a note left it, or null. */
+export function commentToken(comment: string): string | null {
+  return TOKEN_TEXT.exec(comment.replace(/\r\n|\r/g, '\n').split('\n').find((line) => TOKEN_TEXT.test(line)) ?? '')?.[2] ?? null;
+}
+
+/** A human's note with any token out of it: a build writes the first line, and the IR holds no token (11.2). */
+export function noteOf(comment: string): string {
+  return comment
+    .split(/\r\n|\r|\n/)
+    .map((line) => {
+      let out = line;
+      for (let m = TOKEN_TEXT.exec(out); m !== null; m = TOKEN_TEXT.exec(out)) out = `${out.slice(0, m.index)}${m[1] as string}${out.slice(m.index + m[0].length)}`;
+      return out === line ? line : out.trim();
+    })
+    .filter((line, i, all) => line !== '' || all.length === 1 || i > 0)
+    .join('\r');
+}
+
+/** The id of a human layer, from its Layer.id: never in an ancestor (P3-2), so nothing needs it to persist in the project, and the digits read back as that id (P3-28). */
+export function aeLayerId(layerId: number): string {
+  return `ae:A${String(layerId).padStart(25, '0')}`;
+}
+
+/** The id of a human comp, from its CompItem.id, in a namespace of its own. */
+export function aeCompId(itemId: number): string {
+  return `ae:C${String(itemId).padStart(25, '0')}`;
 }

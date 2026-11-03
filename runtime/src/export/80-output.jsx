@@ -280,7 +280,7 @@ AEB.X.report = function (ctx, json) {
   var lines = [], i;
   lines.push('aebridge export ' + AEB.X.VERSION + (ctx.fatal ? ' STOPPED: ' + ctx.fatal : ''));
   lines.push('comps ' + ctx.compCount + ', layers ' + ctx.layerCount + ', properties ' + ctx.propCount + ', keys ' + ctx.keyCount +
-    ', new tokens ' + ctx.minted + ', channel ' + ctx.channel + ', ' + Math.round(AEB.X.clock() - ctx.clock0) + ' ms (read ' + Math.round(ctx.timing.walkMs) +
+    ', channel ' + ctx.channel + ', ' + Math.round(AEB.X.clock() - ctx.clock0) + ' ms (read ' + Math.round(ctx.timing.walkMs) +
     ', serialize ' + Math.round(ctx.timing.stringifyMs) + ')');
   for (i = 0; i < ctx.notes.length; i++) {
     lines.push(ctx.notes[i]);

@@ -1,16 +1,18 @@
 // 20-walk (exporter): which comps, their settings and markers, and every layer's identity and flags.
 //
-// Roots (P3-8): every comp whose 'aeb' comp marker carries the config's buildId, wherever the viewer is, so a precomp left open
-// exports the whole build; the active comp only when none does; every comp with an 'aeb' marker when the config names no build and
-// no comp is active. A queue reaches every comp a precomp layer references, once each, and ExportDoc.roots says where it started and rootsBy how
-// it found them: after a walk by marker a built comp it did not reach is gone from the project, and after the active comp stood in that says
-// nothing about its layers. Two passes (P3-23): the first collects every comp and layer and who keeps each token, since
-// AE copies a comment with a layer or a comp and leaves the original its id, so a copy always holds the higher one. Within one token
-// the lowest id keeps it and every other is minted aeb:ae:<ulid>, written back and exported with copyOf; a precompose gives moved layers
-// new ids and no copies, so their tokens stand. Identity (section 11.2): a token is a first comment line matching
-// ^aeb:(fig|cl|ae|svg|lt):; a layer or comp without one gets aeb:ae:<ulid> written as its new first comment line, so the next export and
-// the update build see the same token. Parent and matte references are written as tokens, so every layer of a comp is tokenized
-// before any layer is read. Times are seconds (AE-native).
+// Roots (P3-8, P3-31, P3-35): every comp whose 'aeb' comp marker carries the config's buildId, wherever the viewer is, so a precomp left open exports the
+// whole build, and a comp with no 'aeb' marker whose comment holds one of the config's root tokens, so a cleared marker does not read as a deleted comp. A
+// marker names its build, so one naming another is no root whatever the comment says; the tokens are the same across builds of one document. The active
+// comp stands in only when no comp is a root, with a note that names the build the project does hold, and its marker's id goes out, which Node refuses
+// (BUILD_ID_MISMATCH); with no active comp the export stops with NO_COMP, in the same words; every comp with an 'aeb' marker when the config names no build
+// and no comp is active. A queue reaches every comp a precomp layer references, once each, and ExportDoc.roots says where it started and rootsBy how it
+// found them: after a walk across the project a built comp it did not reach is gone or not walked, which ExportDoc.projectComps tells apart, and after the
+// active comp stood in that says nothing about its layers.
+// Identity (P3-28): the exporter decides nothing and writes nothing to a layer or a comp. A token is the first text in a comment that holds to the id
+// grammar, wherever a human's note left it (11.2), and what stands around it is the note. Every holder of a token goes out with its Layer.id, every comp
+// with its CompItem.id, and a layer or comp with no token as it stands, with token or id ''. Node decides who is who (src/roundtrip/identity.ts). So a
+// reference (parent, matte, a LayerIndex param) names a token only where that token names one layer of the comp, and otherwise reads layer:<Layer.id>, and
+// a comp reference reads comp:<CompItem.id> on the same terms. Times are seconds (AE-native).
 // Layer markers are the 'ADBE Marker' leaf of the props tree (type Custom, the marker list as its value, times
 // in seconds), the form src/build/expected.ts writes. Beyond the ExportLayer contract each layer carries
 // `source` (kind, and the comp id for precomps), which readExport needs to tell layer kinds apart.
@@ -81,6 +83,7 @@ AEB.X.readMarkers = function (prop) {
     } catch (e4) {
       // pre-16.1
     }
+    AEB.X.differing(mv, AEB.X.ATTRS.marker, rec);
     out.push(rec);
   }
   return out;
@@ -102,20 +105,63 @@ AEB.X.aebMarker = function (comp) {
   return null;
 };
 
-// The comps whose 'aeb' marker holds the config's buildId, or any 'aeb' marker when the config names none.
+// A comp of this build: its marker holds the config's id, or any id when the config names none, or it has no marker and its comment holds a root token of
+// the config (P3-35): a marker says which build a comp is, and a comment says it only where no marker does.
+AEB.X.isBuilt = function (item, cfg) {
+  var params = AEB.X.aebMarker(item), tokens = cfg.rootTokens || [], held, i;
+  if (params) {
+    return !cfg.buildId || params.buildId === cfg.buildId;
+  }
+  held = AEB.X.splitComment(AEB.X.commentOf(item)).token;
+  for (i = 0; i < tokens.length; i++) {
+    if (tokens[i] === held) {
+      return true;
+    }
+  }
+  return false;
+};
+
 AEB.X.markedComps = function (cfg) {
-  var out = [], i, item, params;
+  var out = [], i, item;
   for (i = 1; i <= app.project.numItems; i++) {
     item = app.project.item(i);
-    if (!AEB.X.isComp(item)) {
-      continue;
-    }
-    params = AEB.X.aebMarker(item);
-    if (params && (!cfg.buildId || params.buildId === cfg.buildId)) {
+    if (AEB.X.isComp(item) && AEB.X.isBuilt(item, cfg)) {
       out.push(item);
     }
   }
   return out;
+};
+
+// The build ids the project's comps hold, for the sentence that says this is another build's project.
+AEB.X.heldBuilds = function () {
+  var seen = {}, out = [], i, item, params;
+  for (i = 1; i <= app.project.numItems; i++) {
+    item = app.project.item(i);
+    params = AEB.X.isComp(item) ? AEB.X.aebMarker(item) : null;
+    if (params && params.buildId && !AEB.X.has(seen, params.buildId)) {
+      seen[params.buildId] = true;
+      out.push(params.buildId);
+    }
+  }
+  return out;
+};
+
+// Every comp in the project, walked or not: what tells a comp the walk did not reach from one that is gone (P3-34).
+AEB.X.projectComps = function () {
+  var out = [], i, item;
+  for (i = 1; i <= app.project.numItems; i++) {
+    item = app.project.item(i);
+    if (AEB.X.isComp(item)) {
+      out.push({ itemId: item.id, name: String(item.name) });
+    }
+  }
+  return out;
+};
+
+// What the project holds, in a sentence, for an exporter that found no comp of its own build.
+AEB.X.holdsText = function () {
+  var held = AEB.X.heldBuilds();
+  return 'this project holds ' + (held.length ? 'build ' + held.join(', ') : 'no build');
 };
 
 AEB.X.roots = function (ctx, cfg) {
@@ -131,18 +177,34 @@ AEB.X.roots = function (ctx, cfg) {
   }
   if (active && AEB.X.isComp(active)) {
     ctx.rootsBy = 'active';
+    if (cfg.buildId) {
+      ctx.notes.push('no comp holds build ' + cfg.buildId + ', so the active comp ' + active.name + ' stands in, and ' + AEB.X.holdsText() + ': open the project of build ' + cfg.buildId + ' for an export aeb ae ingest can read');
+    }
     return [active];
   }
   roots = AEB.X.markedComps(cfg);
   if (!roots.length) {
-    throw new Error('NO_COMP: select the comp to export (or open it in the viewer) and run the exporter again');
+    throw new Error(cfg.buildId ? 'NO_COMP: no comp holds build ' + cfg.buildId + ' and ' + AEB.X.holdsText() + ': open the project of build ' + cfg.buildId + ' and run its exporter again' : 'NO_COMP: select the comp to export (or open it in the viewer) and run the exporter again');
   }
   return roots;
 };
 
+// The token of a comment, or '', and the human's lines around it: what stood beside the token on its line stays as a line of the note.
 AEB.X.splitComment = function (c) {
-  var lines = String(c || '').split(/\r\n|\r|\n/), first = lines[0], rest = lines.slice(1);
-  return { first: first, rest: rest.join('\r') };
+  var lines = String(c || '').split(/\r\n|\r|\n/), token = '', i, m, rest;
+  for (i = 0; i < lines.length && !token; i++) {
+    m = AEB.X.TOKEN_RE.exec(lines[i]);
+    if (m) {
+      token = m[2];
+      rest = (lines[i].substring(0, m.index) + m[1] + lines[i].substring(m.index + m[0].length)).replace(/^\s+|\s+$/g, '');
+      if (rest) {
+        lines[i] = rest;
+      } else {
+        lines.splice(i, 1);
+      }
+    }
+  }
+  return { token: token, comment: lines.join('\r') };
 };
 
 AEB.X.commentOf = function (item) {
@@ -153,17 +215,9 @@ AEB.X.commentOf = function (item) {
   }
 };
 
-// A token goes to the lowest id that holds it.
-AEB.X.claim = function (claims, comment, id) {
-  var first = AEB.X.splitComment(comment).first;
-  if (AEB.X.TOKEN_RE.test(first) && (!AEB.X.has(claims, first) || id < claims[first])) {
-    claims[first] = id;
-  }
-};
-
-// The first pass: every comp the roots reach, each once, and who keeps each token. Comps and layers claim apart, as a comp's token is no layer's.
-AEB.X.survey = function (ctx, roots) {
-  var queue = roots.slice(0), seen = {}, comps = [], claims = { comps: {}, layers: {} }, comp, i, layer, src;
+// Every comp the roots reach, each once.
+AEB.X.reach = function (roots) {
+  var queue = roots.slice(0), seen = {}, comps = [], comp, i, src;
   while (queue.length) {
     comp = queue.shift();
     if (AEB.X.has(seen, String(comp.id))) {
@@ -171,12 +225,9 @@ AEB.X.survey = function (ctx, roots) {
     }
     seen[String(comp.id)] = true;
     comps.push(comp);
-    AEB.X.claim(claims.comps, AEB.X.commentOf(comp), comp.id);
     for (i = 1; i <= comp.numLayers; i++) {
-      layer = comp.layer(i);
-      AEB.X.claim(claims.layers, AEB.X.commentOf(layer), AEB.X.layerId(layer));
       try {
-        src = layer.source;
+        src = comp.layer(i).source;
         if (src && AEB.X.isComp(src)) {
           queue.push(src);
         }
@@ -185,53 +236,28 @@ AEB.X.survey = function (ctx, roots) {
       }
     }
   }
-  return { comps: comps, claims: claims };
+  return comps;
 };
 
-// A comment with a new token on top, the rest kept. A locked layer refuses a comment and nothing else stops it (p44).
-AEB.X.mint = function (ctx, item, rest, what) {
-  var token = 'aeb:ae:' + AEB.X.ulid(), wasLocked = false;
-  try {
-    wasLocked = what === 'layer' && item.locked === true;
-    if (wasLocked) {
-      item.locked = false;
-    }
-    item.comment = rest.length ? token + '\r' + rest : token;
-    if (wasLocked) {
-      item.locked = true;
-    }
-    ctx.minted++;
-  } catch (e) {
-    ctx.notes.push('could not write a token into ' + item.name + ': ' + AEB.X.errText(e));
-  }
-  return token;
-};
-
-// The token of one layer or comp: its own, or a new one where it has none or another holds its by the lower id.
-AEB.X.tokenize = function (ctx, item, claims, id, what) {
-  var c = AEB.X.commentOf(item), parts = AEB.X.splitComment(c), held = AEB.X.TOKEN_RE.test(parts.first), rec;
-  if (held && claims[parts.first] === id) {
-    return { token: parts.first, comment: parts.rest };
-  }
-  rec = { token: AEB.X.mint(ctx, item, held ? parts.rest : c, what), comment: held ? parts.rest : c };
-  if (held) {
-    rec.copyOf = parts.first;
-  }
-  return rec;
-};
-
-// Comps go first, since a layer's source names its comp by this id.
-AEB.X.compIdentities = function (ctx, comps, claims) {
-  var i, rec, id = {};
+// Comps go first, since a layer's source names its comp.
+AEB.X.compIdentities = function (ctx, comps) {
+  var held = {}, out = {}, i, rec, key;
   for (i = 0; i < comps.length; i++) {
-    rec = AEB.X.tokenize(ctx, comps[i], claims, comps[i].id, 'comp');
-    id[String(comps[i].id)] = { id: rec.token.substring(4), comment: rec.comment, copyOf: rec.copyOf ? rec.copyOf.substring(4) : null };
+    rec = AEB.X.splitComment(AEB.X.commentOf(comps[i]));
+    key = rec.token.substring(4);
+    held[key] = AEB.X.has(held, key) ? held[key] + 1 : 1;
+    out[String(comps[i].id)] = { id: key, comment: rec.comment };
   }
-  ctx.compIds = id;
+  for (i = 0; i < comps.length; i++) {
+    rec = out[String(comps[i].id)];
+    rec.ref = rec.id && held[rec.id] === 1 ? rec.id : 'comp:' + comps[i].id;
+  }
+  ctx.compIds = out;
 };
 
 AEB.X.compId = function (ctx, comp) {
-  return ctx.compIds[String(comp.id)].id;
+  var rec = ctx.compIds[String(comp.id)];
+  return rec ? rec.ref : 'comp:' + comp.id;
 };
 
 // A solid source: instanceof SolidSource where the class is reachable, else a source with a color (only solids
@@ -302,7 +328,7 @@ AEB.X.flags = function (ctx, layer, tokens) {
   try { f.locked = layer.locked === true; } catch (e4) { f.locked = false; }
   try { f.solo = layer.solo === true; } catch (e5) { f.solo = false; }
   try { f.label = layer.label; } catch (e6) { f.label = 0; }
-  try { f.blend = AEB.X.enumName('BlendingMode', layer.blendingMode); } catch (e7) { f.blend = 'NORMAL'; }
+  try { f.blend = AEB.X.enumName('BlendingMode', layer.blendingMode) || 'NORMAL'; } catch (e7) { f.blend = 'NORMAL'; }
   try { f.parent = layer.parent ? (tokens[layer.parent.index] || null) : null; } catch (e8) { f.parent = null; }
   try { f.inPoint = layer.inPoint; f.outPoint = layer.outPoint; f.startTime = layer.startTime; } catch (e9) { f.inPoint = 0; }
   try { f.stretch = layer.stretch; } catch (e10) { f.stretch = 100; }
@@ -330,7 +356,7 @@ AEB.X.flags = function (ctx, layer, tokens) {
   } catch (e14) {
     f.matte = null;
   }
-  return f;
+  return AEB.X.differing(layer, AEB.X.ATTRS.layer, f);
 };
 
 AEB.X.settings = function (comp) {
@@ -338,51 +364,53 @@ AEB.X.settings = function (comp) {
   try { s.bgColor = AEB.X.copy(comp.bgColor); } catch (e1) { s.bgColor = [0, 0, 0]; }
   try { s.workArea = [comp.workAreaStart, comp.workAreaStart + comp.workAreaDuration]; } catch (e2) { s.workArea = [0, comp.duration]; }
   try { s.hideShyLayers = comp.hideShyLayers === true; } catch (e3) { s.hideShyLayers = false; }
-  return s;
+  return AEB.X.differing(comp, AEB.X.ATTRS.comp, s);
 };
 
 // One comp's record, with no layers yet.
 AEB.X.compRecord = function (ctx, comp) {
-  var ident = ctx.compIds[String(comp.id)], rec = { id: ident.id, name: String(comp.name), comment: ident.comment, label: 0, settings: AEB.X.settings(comp), markers: AEB.X.readMarkers(comp.markerProperty), layers: [] };
+  var ident = ctx.compIds[String(comp.id)], rec = { id: ident.id, itemId: comp.id, name: String(comp.name), comment: ident.comment, label: 0, settings: AEB.X.settings(comp), markers: AEB.X.readMarkers(comp.markerProperty), layers: [] };
   try {
     rec.label = comp.label;
   } catch (e) {
     rec.label = 0;
   }
-  if (ident.copyOf) {
-    rec.copyOf = ident.copyOf;
-  }
   return rec;
 };
 
-// The second pass: every comp the survey found. Returns ExportDoc.comps.
-AEB.X.walkComps = function (ctx, comps, claims) {
-  var out = [], c, comp, i, layer, tokens, ids, rec, exp, t0, t1, ms, timing = ctx.timing;
+// Every layer's token and note, and what a reference to it reads: its token where that names one layer of the comp, its Layer.id otherwise.
+AEB.X.layerIdentities = function (comp) {
+  var held = {}, ids = [], refs = [], i, rec;
+  for (i = 1; i <= comp.numLayers; i++) {
+    rec = AEB.X.splitComment(AEB.X.commentOf(comp.layer(i)));
+    ids[i] = rec;
+    held[rec.token] = AEB.X.has(held, rec.token) ? held[rec.token] + 1 : 1;
+  }
+  for (i = 1; i <= comp.numLayers; i++) {
+    refs[i] = ids[i].token && held[ids[i].token] === 1 ? ids[i].token : 'layer:' + AEB.X.layerId(comp.layer(i));
+  }
+  return { ids: ids, refs: refs };
+};
+
+// Every comp the walk reached. Returns ExportDoc.comps.
+AEB.X.walkComps = function (ctx, comps) {
+  var out = [], c, comp, i, layer, who, rec, exp, t0, t1, ms, timing = ctx.timing;
   for (c = 0; c < comps.length; c++) {
     comp = comps[c];
     rec = AEB.X.compRecord(ctx, comp);
-    tokens = [];
-    ids = [];
-    for (i = 1; i <= comp.numLayers; i++) {
-      layer = comp.layer(i);
-      ids[i] = AEB.X.tokenize(ctx, layer, claims, AEB.X.layerId(layer), 'layer');
-      tokens[i] = ids[i].token;
-    }
-    ctx.currentTokens = tokens;
+    who = AEB.X.layerIdentities(comp);
+    ctx.currentTokens = who.refs;
     for (i = 1; i <= comp.numLayers; i++) {
       t0 = AEB.X.clock();
       layer = comp.layer(i);
       ctx.step = 'layer ' + comp.name + ' / ' + layer.name;
       AEB.X.progress(ctx, 'Reading layer ' + i + ' of ' + comp.numLayers + ' in ' + comp.name);
       exp = {
-        identity: { token: ids[i].token, layerId: AEB.X.layerId(layer), name: String(layer.name), comment: ids[i].comment },
-        flags: AEB.X.flags(ctx, layer, tokens),
+        identity: { token: who.ids[i].token, layerId: AEB.X.layerId(layer), name: String(layer.name), comment: who.ids[i].comment },
+        flags: AEB.X.flags(ctx, layer, who.refs),
         props: AEB.X.readProps(ctx, layer),
         source: AEB.X.layerSource(ctx, layer)
       };
-      if (ids[i].copyOf) {
-        exp.identity.copyOf = ids[i].copyOf;
-      }
       t1 = AEB.X.clock();
       ms = t1 - t0;
       if (!timing.slowLayer || ms > timing.slowLayer.ms) {

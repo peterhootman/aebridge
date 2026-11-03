@@ -275,7 +275,7 @@ test('exporter: ExportDoc of the Phase 0 build through the folder channel', () =
   assert.equal(text['ae']['composedLineCount'], 1);
   // layer markers are the 'ADBE Marker' leaf, seconds
   const markers = comp['layers'][0]['props']['children'][0];
-  assert.deepEqual(markers, { mn: 'ADBE Marker', type: 'Custom', value: [{ t: 0, comment: 'aeb', params: { nodeId: '1:4', fileKey: 'PHASE0FIXTURE', url: '' }, protected: true }] });
+  assert.deepEqual(markers, { mn: 'ADBE Marker', type: 'Custom', value: [{ t: 0, comment: 'aeb', params: { id: 'fig:1:4', nodeId: '1:4', fileKey: 'PHASE0FIXTURE', url: '' }, protected: true }] });
   assert.equal(comp['layers'][0]['props']['enabled'], true);
   assert.equal(doc['app']['engine'], 'ExtendScript');
   // a second export takes the next number
@@ -283,15 +283,15 @@ test('exporter: ExportDoc of the Phase 0 build through the folder channel', () =
   assert.ok(ae.saves.some((x) => x.path === `${b.dir}/EVIDENCE/export-02.aep`));
 });
 
-test('exporter: a layer without a token gets aeb:ae:<ulid> written into its comment', () => {
+test('exporter: a layer without a token goes out as it stands, and nothing is written to it (P3-28)', () => {
   const { ae, b } = build();
   const comp = ae.comps()[0]!;
   comp.layerList[1]!.comment = 'a note by the animator';
   ae.runFile(`${b.dir}/aeb-export.jsx`);
-  assert.match(comp.layerList[1]!.comment, /^aeb:ae:[0-9A-HJKMNP-TV-Z]{26}\ra note by the animator$/);
+  assert.equal(comp.layerList[1]!.comment, 'a note by the animator');
   const doc = JSON.parse(decodeChannel(ae.saves[ae.saves.length - 2]!.folders, 'export')) as AnyRec;
   const ident = doc['comps'][0]['layers'][1]['identity'];
-  assert.match(ident['token'], /^aeb:ae:/);
+  assert.equal(ident['token'], '');
   assert.equal(ident['comment'], 'a note by the animator');
 });
 

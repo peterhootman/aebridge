@@ -286,6 +286,28 @@
             },
             "shifted": {
               "$ref": "#/$defs/Record%3Cstring%2CRecord%3Cstring%2Cstring%5B%5D%3E%3E"
+            },
+            "ids": {
+              "$ref": "#/$defs/IdMap"
+            },
+            "notHeld": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "pointer": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "pointer"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [
@@ -334,6 +356,28 @@
         "items": {
           "type": "string"
         }
+      }
+    },
+    "IdMap": {
+      "type": "object",
+      "properties": {
+        "layers": {
+          "$ref": "#/$defs/Record%3Cstring%2Cnumber%3E"
+        },
+        "comps": {
+          "$ref": "#/$defs/Record%3Cstring%2Cnumber%3E"
+        }
+      },
+      "required": [
+        "layers",
+        "comps"
+      ],
+      "additionalProperties": false
+    },
+    "Record<string,number>": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
       }
     },
     "Folder": {
@@ -884,6 +928,12 @@
         },
         "origin": {
           "$ref": "#/$defs/Origin"
+        },
+        "extra": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PropertyGroup"
+          }
         }
       },
       "required": [
@@ -2668,6 +2718,15 @@
         },
         "locked": {
           "type": "boolean"
+        },
+        "rotoBezier": {
+          "type": "boolean"
+        },
+        "maskFeatherFalloff": {
+          "type": "string"
+        },
+        "maskMotionBlur": {
+          "type": "string"
         }
       },
       "additionalProperties": false
@@ -2703,6 +2762,9 @@
           }
         },
         "expression": {
+          "type": "string"
+        },
+        "expressionOff": {
           "type": "string"
         },
         "played": {

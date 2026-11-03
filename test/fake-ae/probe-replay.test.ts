@@ -5,7 +5,7 @@
 // (numbers within 1e-3 relative, Helvetica text metrics within 0.05 px).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { readAepBuffer, readGradients, walkRifx } from '../../src/ae/rifx.ts';
 import { FakeAe } from './host.ts';
@@ -59,6 +59,11 @@ const KNOWN: Record<string, [RegExp, string][]> = {
   p18_channel: [
     [/\.ramp\./, 'wall-clock timings and saved file sizes'],
   ],
+  p41_identity: [
+    [/\.id$|\.source$|\.sourceId$|\.firstLayerSource$/, 'ids differ in value, which no test reads: their order within a comp is compared in its own test below'],
+    [/\.dirty_after_(save|open)$/, 'project.dirty reads true on the fake at all times (dirty-reads-and-writes, pending)'],
+    [/\.active_after_open$|\.reopened\.time_new\.layers\.0\.posValue\.[01]$/, 'what a reopen leaves in the viewer and where it puts the playhead are not modeled, and no test reads either'],
+  ],
   p19_outer_side: [
     [/\.threeD\.after_new_last\.key3_out\.[01]\.|\.twoD\.after_new_last\.key3_out\.0\./, 'a new last key turned the dropped speeds of all but the last dimension to 0 on TwoD and ThreeD: unexplained, and the bridge writes all keys at once'],
     [/\.\w+\.after_new_last\.key4_in\./, 'a new key after an eased last key reads its in side oddly (the old last key\'s in ease on spatial and COLOR, speed 0 elsewhere): unexplained, and the bridge writes all keys at once'],
@@ -76,7 +81,7 @@ function replay(probe: string): { got: Record<string, unknown>; want: Record<str
   const aep = fake._vfs.files().find((f) => f.path.endsWith(`/${probe}.aep`));
   assert.ok(aep, `${probe} saved no project`);
   const got = JSON.parse(readAepBuffer(aep.data).chunks[probe] as string) as Record<string, unknown>;
-  const want = JSON.parse(readFileSync(path.join(PROBES, 'results', `${probe}.json`), 'utf8')) as Record<string, unknown>;
+  const want = JSON.parse(readFileSync(existsSync(path.join(PROBES, 'results', `${probe}.json`)) ? path.join(PROBES, 'results', `${probe}.json`) : path.join(REPO, 'probes', 'results', '26.5-mac', `${probe}.json`), 'utf8')) as Record<string, unknown>;
   return { got, want, fake };
 }
 
@@ -101,7 +106,9 @@ function compare(probe: string, got: unknown, want: unknown): string[] {
       for (const k of Object.keys(b as object)) walk((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${p}.${k}`);
       return;
     }
-    if (JSON.stringify(a) !== JSON.stringify(b)) diffs.push(`${p}: fake ${JSON.stringify(a)?.slice(0, 160)}, AE ${JSON.stringify(b)?.slice(0, 160)}`);
+    // p41 prints a layer as `name#index id n`, and an id is another run's number: their order has its own test
+    const text = (x: unknown): string | undefined => (probe === 'p41_identity' ? JSON.stringify(x)?.replace(/ id \d+/g, ' id N') : JSON.stringify(x));
+    if (text(a) !== text(b)) diffs.push(`${p}: fake ${JSON.stringify(a)?.slice(0, 160)}, AE ${JSON.stringify(b)?.slice(0, 160)}`);
   };
   walk(got, want, probe);
   return diffs;
@@ -113,6 +120,12 @@ for (const probe of Object.keys(KNOWN)) {
     assert.deepEqual(compare(probe, got, want), []);
   });
 }
+
+test('p41: ids stand in the same order as on AE, the one thing identity leans on, comp by comp', () => {
+  const { got, want } = replay('p41_identity');
+  const order = (rec: unknown): string[] => [...((rec as { layers?: { name: string; id: number }[] } | undefined)?.layers ?? [])].sort((a, b) => a.id - b.id).map((l) => l.name);
+  for (const key of ['true_new', 'notviewer_new', 'single_true_new', 'cross_new', 'dup_after', 'compdup_copy']) assert.deepEqual(order(got[key]), order(want[key]), key);
+});
 
 test('Tracking Amount is px between characters at any size, and doc tracking 1/1000 em (p17 d_tracking, the numbers animatorReach rests on)', () => {
   const t = (JSON.parse(readFileSync(path.join(PROBES, 'results', 'p17_precision.json'), 'utf8')) as Record<string, Record<string, { width: number }>>)['d_tracking'] as Record<string, { width: number }>;

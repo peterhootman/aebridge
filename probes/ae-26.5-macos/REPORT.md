@@ -695,10 +695,257 @@ One comp, 12 shape layers, presets from `data/*.ffx`, each with stops of its own
 | What a locked layer refuses | `Can not set attribute "<name>" on Layer "L" because the Layer is locked.`: **comment, name, startTime, stretch, inPoint, parent, and `setParentWithJump`** (which says attribute "parent"). `Can not call method "<name>" ...`: **moveAfter, moveBefore, moveToBeginning of it** | `locked` | measured |
 | What a locked layer does not refuse | **setValue, setValueAtTime, setValuesAtTimes, setValueAtKey, removeKey, addKey, setTemporalEaseAtKey, setInterpolationTypeAtKey, expression, enabled, label, shy, a marker, addProperty on effects and on Contents, setTrackMatte.** All took effect with no error. A neighbour moved against it, and a child parented to it | `locked` | measured |
 | `setParentWithJump` against the setter | The setter keeps the layer in place and rewrites its values: Position [100,150] reads [-123.2,186.6], Scale 200, Rotation -30, world [100,150]. `setParentWithJump` keeps the values and the layer jumps to [205.8,190.0]. Both undo with null. No argument throws `requires 1 parameter`. On a keyed child the setter shifts every key by the parent's value at the playhead, speeds and influences unchanged | `parents` | measured |
-| `boxTextSize` on an existing box | Takes through `setValue` on the TextDocument, and a held document with no `setValue` changes nothing. [200,100] to [400,200] to [120,300]: lines 3, 3, 8. **`boxTextPos` stays [-100,-50]**, so the top left stays and the box does not recentre; Position and Anchor do not move. Writing `boxTextPos` is accepted and ignored. Per key: `setValueAtTime` holds a size a key. On point text `Text document not of Box document type.` | `box` | measured |
+| `boxTextSize` on an existing box | Takes through `setValue` on the TextDocument, and a held document with no `setValue` changes nothing. [200,100] to [400,200] to [120,300]: lines 3, 3, 8. **`boxTextPos` stays [-100,-50]**, so the top left stays and the box does not recentre; Position and Anchor do not move. Writing `boxTextPos` is accepted and ignored at [0,0], the one value tried here (section 22 reads the rest). Per key: `setValueAtTime` holds a size a key. On point text `Text document not of Box document type.` | `box` | measured |
 | A long marker param | 1 KB, 64 KB and 1 MB: `getParameters` reads the same string, length and last characters, in memory and after save and reopen. 19 ms to write 1 MB. Quotes, backslash, `\r`, `\n` and non-ASCII survive. A marker comment and a layer comment take 1 MB too. The file grows by what it holds: 3.97 MB, saved in 47 ms | `long_param`, `reopened` | measured |
 
 Implications for the bridge: `docs/dev-notes/phase3-contracts.md` section 2, "What the probes measured". The fake does not model these yet, so they stand as `pending` rows in `test/fake-ae/traps.json` until it does (P3-21). Not measured: what `docs/dev-notes/phase3-contracts.md` calls a real key drag or the Gradient Editor; Layer.id across a project import; an effect's Point param or Time Remap written on a live stretched layer (L-38 and L-40 together); a negative stretch on any property but Rotation; why the UI Card family opens dirty.
+
+## 21. Reversed tracks and a style switched off (p47_reversed, p48_style_off, 2026-11-02)
+
+Run through `aeb probe run`, one script each, AE 26.5 on macOS. Results in `probes/results/26.5-mac/`.
+
+### p47, reversed
+
+A keyed Position, a keyed Fill Color and a control Rotation on a layer at -100, -200 and -50, written with the speed in each candidate unit, after the stretch and before it, each held to a twin at stretch 100 at nine points. `T0` 3.4, keys at 1 s and 2 s, out speed 156.2 at influence 40, in speed 45 at 70.
+
+| Question | Result | Evidence | Confidence |
+|---|---|---|---|
+| What unit a spatial or COLOR speed takes on a reversed layer | **A size: stored = comp speed x \|S\| / 100.** Written so after the stretch, 0 played error at all nine points, on all three stretches, Position and Fill alike | `position_*_after_magnitude`, `fill_*_after_magnitude` | measured |
+| What a negative speed does there | Stored 0, on every side: 20.98 px off on Position and 0.06 on Fill, whatever the stretch | `*_after_signed` | measured |
+| The control | Rotation takes the signed unit, as p43 read: 0 error signed, 43.65 degrees off as a size | `rotation_*_after_*` | measured |
+| Written before the stretch | The same, plus the 0.01 frame x \|S\| / 100 the keys move early (p43): 0.128 px, 0.256 and 0.064 | `*_before_*` | measured |
+| Tangents on a reversed layer | Go with their sides: a comp out tangent is the layer's in tangent, key index 2 | `position_*_after_magnitude` keys | measured |
+| What a reversal of keys that stand does | Every stored speed stays, on all three families, the list now descending in comp time, and it plays the mirror to within the early shift | `*_reversal` | measured |
+| One key reversed | Lands at `start - (t - oldStart)` less the early shift, its interpolation as it was | `*_one_key` | measured |
+
+Through the build's own path, on real AE: Position, Rotation and Stroke Color on one layer at -200 (`handoff/rt15-neg-01`) pass `aeb motion verify`, 312 comparisons, played 7 of 7 segments, 21 readings, and `aeb ae ingest` reads 0 human changes.
+
+### p48, style off
+
+| Question | Result | Evidence | Confidence |
+|---|---|---|---|
+| A style never applied | `enabled` false, `canSetEnabled` false, `isModified` false, and a write in it throws `...the property or a parent property is hidden.` | `never`, `write_in_never` | measured |
+| A style applied and switched off | `enabled` false, **`canSetEnabled` true**, `isModified` true, `active` false, its values kept, and it takes writes | `off`, `write_in_off` | measured |
+| On again | `enabled = true` writes on an applied style | `off_on_again` | measured |
+| The Layer Styles group | `enabled = false` writes, and leaves each style's own `enabled` true; `canSetEnabled` true on a layer with a style | `on_top_off` | measured |
+| Across a reopen | All of the above read the same | `reopened` | measured |
+| What a removed style leaves | Not read: `remove()` throws `Can not "remove" this property, because parent is not an INDEXED_GROUP`, and Remove All (2072) changed nothing on a solid. A human's delete in the UI is unmeasured | `gone_remove`, `gone2` | not measured |
+
+Implications for the bridge: `docs/dev-notes/phase3-contracts.md`, P3-33 and the paragraph after it.
+
+## 22. What the read side stands on (p49 to p55, p53b, 2026-11-02)
+
+Run through `aeb probe run`, one script at a time, AE 26.5 on macOS, in the background, on AC with the display held on, the write preference off, no modal. Results are in `probes/results/26.5-mac/`, the projects each script saved beside them and gitignored. p49, p51 and p52 ran again as cases were added, and the numbers here are from the last run of each. p53b is apart from p53 because it tries a command id by guess. A row's "reopened" is a real save, close and open. Numbers that need it are printed to 17 digits from the bits, as `AEB.exactText` does.
+
+### p49, attrs
+
+One of each kind on a 400x300 comp: camera, spot, parallel, ambient and point light, null, solid, adjustment solid, shape, point text, box text, precomp, `test.svg` as footage. The 13 kinds read the same after reopen, 0 of 494 rows differ.
+
+| Question | Result | Evidence | Confidence |
+|---|---|---|---|
+| `blendingMode` on a camera and on each light | **Reads undefined, typeof `undefined`, no throw**, on all five. A write does not throw and reads back 5220 on the same object, an expando on the wrapper: after reopen it reads undefined again | `layers`, `blendingMode_write_on_camera_and_lights`, `reopened_kinds` | measured |
+| What else is undefined on a camera and a light | threeDLayer, threeDPerChar, quality, samplingQuality, frameBlending, frameBlendingType, preserveTransparency, effectsActive, motionBlur, guideLayer, audioActive, audioEnabled, timeRemapEnabled, hasAudio, isTrackMatte, hasTrackMatte, trackMatteType, collapseTransformation, canSetCollapseTransformation, canSetTimeRemapEnabled, isNameFromSource | `layers` | measured |
+| What does read on a camera and a light | autoOrient `CAMERA_OR_POINT_OF_INTEREST`, adjustmentLayer false, environmentLayer false, hasVideo false, nullLayer false, shy, solo and locked false, stretch 100, enabled true, comment empty, isNameSet true. `lightType` reads on a light and throws everywhere else: `Unable to access lightType because layer is not a LightLayer.` `cameraOption` is a PropertyGroup on a camera, `lightOption` on a light, undefined everywhere else | `layers` | measured |
+| Defaults on an AV layer (null, solid, adjustment, shape, text, precomp, footage) | blendingMode NORMAL, threeDLayer false, threeDPerChar false, autoOrient `NO_AUTO_ORIENT`, quality BEST, samplingQuality BILINEAR, frameBlending false, frameBlendingType `NO_FRAME_BLEND`, preserveTransparency false, effectsActive true, motionBlur false, guideLayer false, environmentLayer false, audioActive false, audioEnabled true, timeRemapEnabled false, hasVideo true, hasAudio false, isTrackMatte false, hasTrackMatte false, trackMatteType `NO_TRACK_MATTE`, shy, solo and locked false, stretch 100 | `layers` | measured |
+| What differs by kind | collapseTransformation true on shape and text, false on the rest; canSetCollapseTransformation false on shape and text, true on the rest; **canSetTimeRemapEnabled true only on a precomp**, false on a solid, a null and the SVG; isNameSet false on null, solid, adjustment, precomp and footage, true on camera, light, shape and text | `layers` | measured |
+| `label` at its default | **Differs by kind**: camera 4, light 6, null, solid, adjustment and text 1, shape 8, precomp 15, footage 5, new comp 15 | `layers`, `comp_defaults` | measured |
+| Top-level groups | Camera: Marker, Transform, Camera Options. Light: Marker, Transform, Light Options, so **no Layer Styles, Effects or Masks group**. AV: 15 groups. Shape 11, text 10, each with Layer Styles, Effects, Masks | `top_groups` | measured |
+
+| CompItem member | Default on a new comp | Write | Result |
+|---|---|---|---|
+| motionBlur, frameBlending, preserveNestedFrameRate, preserveNestedResolution, hideShyLayers | false | true | takes, holds after reopen |
+| pixelAspect | 1 | 1.5 | takes, holds |
+| shutterAngle, shutterPhase | 180, 0 | 90, -45 | takes, holds |
+| displayStartTime, displayStartFrame | 0, 0 | 10, then 77 | **one setting**: 10 s reads frame 300, and frame 77 reads 2.5666 s, 2.56923590256924 s at 29.97 |
+| dropFrame | false, at 30 and 29.97 | true | takes on both, holds |
+| resolutionFactor | [1,1] | [2,2] | takes, holds |
+| renderer, renderers | `ADBE Advanced 3d`; `ADBE Advanced 3d`, `ADBE Calder`, `ADBE Ernst` | `ADBE Calder`; [] | renderer takes, holds; renderers throws `It is a readOnly attribute.` |
+| motionBlurSamplesPerFrame, motionBlurAdaptiveSampleLimit | 16, 128 | 32, 256 | takes, holds |
+| label, comment | 15, empty | 5, text | takes, holds |
+| draft3d | false | true | **Accepted with no error and reads false**, after reopen too |
+| time | 0 | 1.5 | takes, holds |
+
+| Mask attribute | Default | A write |
+|---|---|---|
+| rotoBezier | false | takes; vertices and tangents stay as written |
+| maskFeatherFalloff | `FFO_SMOOTH` | takes |
+| maskMotionBlur | `SAME_AS_LAYER` | takes |
+| color | **cycles**: three masks on one layer read [0.910,0.573,0.051], [0.498,0.271,0.165], [0.957,0.427,0.839] | takes |
+| inverted | false | takes |
+| maskMode | ADD | takes |
+| locked | false | takes |
+
+All hold after reopen. A new mask holds the layer's rectangle, [0,0], [0,200], [300,200], [300,0], closed, Feather [0,0], Opacity 100, Expansion 0, named `Mask 1`. Adding a mask invalidates a reference held to an earlier one (`ReferenceError: Object is invalid`, seen in the first run, line 180).
+
+| MarkerValue member | Default | A write, read back from a layer and a comp marker, and after reopen |
+|---|---|---|
+| chapter, cuePointName, url, frameTarget, comment | empty strings | survives |
+| eventCuePoint | **true** | survives |
+| label | 0 | survives |
+| protectedRegion | false | survives |
+| duration | 0 | survives |
+| getParameters | {} | survives, every value a string: `b: 2` reads `"2"` |
+
+The six-argument constructor sets comment, chapter, url, frameTarget, cuePointName and params. `new MarkerValue("plain")` written to a layer or a comp reads every default above.
+
+| Question | Result | Evidence | Confidence |
+|---|---|---|---|
+| Members of a TextDocument | 61 on point and box alike, methods `characterRange`, `composedLineCharacterIndexesAt`, `composedLineRange`, `paragraphCharacterIndexesAt`, `paragraphRange`, `resetCharStyle`, `resetParagraphStyle`. On point text every `box*` member but `boxText` throws `Text document not of Box document type.` `strokeColor` throws with no stroke on | `text_reflect_*`, `text_values_*` | measured |
+| Takes through `setValue`, point and box alike | fauxBold, fauxItalic, horizontalScale (1 is 100%), verticalScale, firstLineIndent, startIndent, endIndent, spaceBefore, spaceAfter, baselineShift, tsume, leading, autoLeading, ligature, kerning, digitSet, direction, also fontCapsOption, fontBaselineOption, autoKernType, leadingType, lineJoinType, baselineDirection, lineOrientation, fontSize, fillColor, applyStroke, strokeWidth, strokeOverFill, applyFill, autoHyphenate, everyLineComposer, hangingRoman, noBreak, font, text | `text_writes_point`, `text_writes_box` | measured |
+| Refuses | **superscript, subscript, allCaps, smallCaps throw `It is a readOnly attribute.`** They are written through `fontBaselineOption` (`FONT_FAUXED_SUPERSCRIPT`, `FONT_FAUXED_SUBSCRIPT`) and `fontCapsOption` (`FONT_ALL_CAPS`, `FONT_SMALL_CAPS`), and each read then follows, true. composerEngine: `LATIN_CJK_ENGINE cannot be set, use UNIVERSAL_TYPE_ENGINE`. boxOverflow is read-only. strokeColor assigned with no stroke on is dropped with no error | `text_writes_*` | measured |
+| Writes that move another member | leading turns autoLeading false. **autoLeading false alone leaves leading 0.00999999977648.** kerning turns autoKernType from `METRIC_KERN` to `NO_AUTO_KERN`. fontSize moves an auto leading (43.2 to 57.6). applyStroke makes strokeColor readable, [0,0,0]. boxAutoFitPolicy rewrites boxTextSize ([300,200] to [300,25.6]). RTL direction makes composedLineCount 2 and baselineLocs hold 3.4e38 | `text_writes_*` `changed` | measured |
+| `boxTextPos` | **Takes, and the text moves**: [10,10], [-100,-50], [-150,0], [0.5,0.5] read as written and `sourceRectAtTime` follows. Only **[0,0] reads unchanged**, which was the one value p46 tried | `box_pos_cases` | measured |
+| `setValue` of a document as read | **The default fill moves once**: 0.92156898975372 to 0.92156994342804 on all three, 2^-20, then 0 changes on four more trips. A fill or stroke written reads as float32, [0.20000000298023, ...], and 0 changes over three trips | `noop_setvalue` | measured |
+| What a default is here | MyriadPro-Regular, 36, leading 43.2 auto, fill 235/255: the app's Character panel state at this run, not a constant of AE | `text_values_point` | inferred |
+| Per-run read | **`characterRange(a, b)` exposes per-run values**, 50 members. On AAABBB with the second run written: first and second range read their own value, a range over both reads **undefined**, and the document reads the first character. Held after reopen | `two_read`, `reopened_two` | measured |
+| Per-run members | fauxBold, fauxItalic, horizontalScale, verticalScale, baselineShift, tsume, leading, autoLeading, ligature, kerning, digitSet, fontCapsOption, fontBaselineOption, autoKernType, tracking, fontSize, fillColor, font, applyFill, applyStroke, strokeWidth, strokeOverFill, lineJoinType, baselineDirection, noBreak: written on one run, the other keeps its value | `run_writes` | measured |
+| Whole-paragraph members | firstLineIndent, startIndent, endIndent, spaceBefore, spaceAfter, direction, justification, leadingType, autoHyphenate, everyLineComposer, hangingRoman: a write through a range takes on both runs | `run_writes` | measured |
+| What undefined means on a range | Not always a mix: leading and kerning read undefined on a range with no number written, autoKernType on an untouched run beside a written one, strokeColor and lineOrientation on any range | `run_reflect`, `run_writes` | measured |
+
+Implications for the bridge: `AEB.X.nameOf` returns `String(value)`, so `flags.blend` is the string `undefined` on a camera or a light today, and `20-walk.jsx`'s `try` does not catch that, since nothing throws. A leaf held to an AE default needs the default by kind where it differs by kind (`label`, `collapseTransformation`). A mask's `color` has no constant default to be held to. `AEB.X.RUN_FIELDS` reads 4 of the 25 per-run members, so a human's bold on one run reaches no field. A script cannot write `draft3d`, so an op on it would do nothing with no error. p46's row and the sentence in `docs/dev-notes/phase3-contracts.md` that `boxTextPos` writes are ignored rest on [0,0] alone. A text op that writes back a document as read changes `fillColor` by 2^-20 on a layer with AE's default fill.
+
+### p50, remap
+
+| Nested comp | Duration | Keys AE writes (time, value) | Duration less last value | Layer outPoint |
+|---|---:|---|---:|---:|
+| 96 at 30 | 3.2000000000000002 | (0, 0), (3.2000000000000002, 3.2000000000000002) | 0 | 3.2000000000000002 |
+| 7 at 24 | 0.29166666666666669 | (0, 0), (0.29166666666666669, 0.29166666666666669) | 0 | 0.29166666666666669 |
+| 1001 at 29.97 | 33.400066733400067 | at the same rate (33.400066733400067, 33.400066733400067); **in a 30 fps host the time reads 33.400065104166664**, 1.63e-6 early, value as before | 0 | 33.400066733400067 |
+| 100 at 60 | 1.6666666666666667 | (0, 0), (1.6666666666666667, 1.6666666666666667) | 0 | 1.6666666666666667 |
+
+Both keys LINEAR. `hasMin` and `hasMax` read true on the property, `minValue` 0 and `maxValue` the nested duration, before Time Remapping is on too. A comp asked for at 30000/1001 reads `frameRate` 29.97003173828125 and `frameDuration` 0.033366700033366697, which is 1/29.97, so 1001 frames read 33.400066733400067 and not the 33.400033 asked.
+
+| Question | Result | Evidence | Confidence |
+|---|---|---|---|
+| The last key's value | **The whole duration, to the bit, on all four, not the duration less a frame.** `valueAtTime` at the last key, at the outPoint and past it read the same | `enable_*` | measured |
+| Shorten the nested comp from 96 to 15 frames, under keys at 1 s = 2.5 s and 3.2 s = 3.2 s | **Times kept, every read clamps to the new duration**: (1, 0.5), (3.2, 0.5), `keyValue` and `valueAtTime` alike, `maxValue` 0.5. The remapped layer's outPoint stays 3.2. A control with no remap reads outPoint 0.5 | `short_after` | measured |
+| The same after reopen | Identical | `short_reopened` | measured |
+| Lengthen it back, after that reopen | **The stored values were kept**: (1, 2.5), (3.2, 3.2000000000000002) to the bit, and the control's outPoint reads 3.2 again. So the clamp is on the read, and the file holds the old values | `short_lengthened_again` | measured for the reads, inferred for the file |
+| Lengthen a nested comp past the last key, 30 to 96 frames | Keys do not move, (1, 1) stays last, `maxValue` 3.2, outPoint stays 1 on the remapped layer and on the control | `long_after`, `long_reopened` | measured |
+| A remap value past the duration, or negative | **Thrown**: `Unable to call "setValueAtTime" because of parameter 2. Value 5 out of range 0 to 3.2.` The same from `setValueAtKey` and `setValuesAtTimes` | `past_value_*`, `past_valuesAtTimes` | measured |
+| What a refused write leaves | **A new key at that time, with the value the curve already held**: `setValueAtTime(1, 5)` throws and leaves (1, 1), `setValuesAtTimes([0.5, 1.5], [7, -2])` leaves (0.5, 0.5) and nothing at 1.5, and both are in the file after reopen. `setValueAtKey` on a key that stands leaves it as it was | `past_value_new_time`, `past_value_negative`, `past_valuesAtTimes`, `past_reopened` | measured |
+| A key past the comp's duration in time | Accepted: `setValueAtTime(10, 1)` makes a third key at 10 with value 1, the layer's outPoint stays 3.2, `valueAtTime(10)` reads 1 and at the outPoint 3.2. Duration less last value then reads 2.2 | `past_time` | measured |
+
+Implications for the bridge: a human who shortens a nested comp changes the read of every key above the new length with no key touched, and lengthening it restores them, so an export taken between reads a `keyValue` the file does not hold. `maxValue` reads the nested duration, so keys at it can be read as possibly clamped. A refused remap write leaves a key, so a build or an update that catches the throw and goes on has changed the track. `IR_VALUE_RANGE` stands on the throw. A remap key on a host at another rate lands on the host's tick and its value does not.
+
+### p51, paths
+
+| Question | Result | Evidence | Confidence |
+|---|---|---|---|
+| A path never written | Shape path: 0 vertices, `closed` false. Mask path: the layer's rectangle, 4 vertices, closed | `s_never_written`, `m_never_written` | measured |
+| 1 vertex, closed and open | Accepted on both, read back as written, the same after reopen | `s_n1_*`, `m_n1_*`, `sf_*`, `mf_*`, `reopened_static` | measured |
+| 2 vertices, closed and open | Accepted on both, the same after reopen | `s_n2_*`, `m_n2_*` | measured |
+| 0 vertices | **`s.vertices = []` throws** `Unable to set "vertices". Value array does not have at least 1 element(s).` before any `setValue`. **`new Shape()` holds 0 vertices, closed true, and `setValue` takes it on both**, so does a value read from a path never written: 4 vertices read 0, the same after reopen | `s_n0_*`, `new_shape`, `*_empty_new`, `*_empty_from_shape_fresh` | measured |
+| A key with 12 vertices and a key with 13, shape and mask | **Taken as they are, 12 and 13 read back, by `setValueAtTime` and `setValuesAtTimes`**, open or closed, tangents or none, the same after reopen. A third key at 12 holds 12 | `*_key_12_13*`, `reopened_keyed` | measured |
+| What `valueAtTime` reads between them | **The higher count, at every time strictly between**, and each key's own count on the key: 12 then 13 reads 13 from 0.25 to 2, 13 then 12 reads 13 to 0.75 and 12 from 1. AE adds the vertex itself | `s_12_13_at_half`, `m_12_13_at_half` | measured |
+| A key closed and a key open | Both kept. Between them it reads the first key's flag, the second from its own time | `*_key_closed_open` | measured |
+| **Where the counts are not kept** | Key 2 rewrites key 1: **1 then 2 turns key 1 into 2 vertices, the one point twice; 2 then 1 turns key 1 into 1 vertex; 12 then `new Shape()` turns key 1 into 0 vertices, the 12 gone.** 1 then 1, 1 then 3, 2 then 3, 3 then 4 and 1 then 13 keep both. Shape and mask alike, the same after reopen | `*_pair_*`, `*_empty_key` | measured |
+| A key of another count copied in | `setValueAtTime` of a 5-vertex key on a track of 8 at a new time is taken: 8, 5, 8, neighbours untouched, reading 8 between. At a key's own time it replaces it, 8, 5, 5. Mask into shape and shape into mask are taken | `paste_shape`, `paste_mask`, `paste_cross` | measured |
+| Mask noise | A mask vertex written 240 reads **240.000030517578** on every write, where a shape path reads 240, 2^-15. Others read within 3.1e-5 of the shape path | every `m_*`, `*_at_half` | measured |
+
+Implications for the bridge: AE holds a path's count per key, so a per-key merge of paths is not bound to one count. A write to a keyed path with 0, 1 or 2 vertices can rewrite the key before it, so a `setPath` op on such a path is not a write to one key. Between keys of two counts `valueAtTime` reads a vertex neither key holds, so a played read of such a track is AE's alone. A mask path read against a written one differs by 3e-5 with nobody having touched it.
+
+### p52, ids
+
+| Question | Result | Evidence | Confidence |
+|---|---|---|---|
+| The counter | One counter for items and layers. **A comp takes 12 ids**, a layer, folder or footage item 1: comps 1, 13, 25, 37, 49, and layers from 13 in a project with one comp | `reuse_layer`, `reuse_comp` | measured |
+| An id after a delete | **Never reused**: 18 deleted, the next are 19 and 20. 20, 19 and 17 deleted, saved, closed, opened: the next are 21 and 22. So the counter is in the project | `reuse_layer` | measured |
+| A comp's id after a delete | The same: 25 deleted, then 37 and 49. 49 and 37 deleted, reopened: 61 and 73 | `reuse_comp` | measured |
+| `importFile` of a project into one whose ids collide | `canImportAs` true, returns a Folder named for the file. **Every comp, layer, folder and footage id is new**: A_main 13 reads 33, A_nested 1 reads 51, layers 33, 30, 29, 28, 27, 26 read 34 to 39 top down, so their order reverses. They continue from B's counter, and collide with nothing in B. B's own ids do not move | `A_before`, `B_after_import_1` | measured |
+| What survives an import | Comments, comp comments, comp and layer markers with `protectedRegion` and every parameter, keys, parent and matte, each remapped to the new ids | `B_after_import_1` | measured |
+| A second import | Another whole copy, ids 67 to 99, the same comments and markers: one token on two layers with no copy made inside the project. After reopen 0 of 12 items differ | `B_after_import_2`, `B_after_reopen` | measured |
+| Import into an empty project | Ids restart from that project's counter, 3, 4, 5 to 9, 21, 22, none A's own | `empty_after_import` | measured |
+| A's recorded ids after an import | **In B they name other layers**: id 30, A's precomp layer, is B's own precomp layer there | `A_before`, `B_after_import_1` | measured |
+| `reduceProject` | Returns the number removed, 4 and 1. Ids of what stays do not move, the counter runs on, 40. Solids of an unused comp go. No dialog | `reduce_one`, `reduce_two` | measured |
+| Edit Copy and Paste by `executeCommand`, AE in the background, the comp in the viewer, the layer selected | **Both work**: Copy 19, Paste 20. Same comp: `orig 2`, new id 31, directly above, same comment and marker with parameters and keys, and it comes in selected | `paste` | measured |
+| Paste into another comp | With that comp in the viewer: `orig`, new id 32, **not numbered**, same comment and marker | `paste` | measured |
+| Cut then Paste, Cut 18 | **The id does not come back**: 27 reads 34, 29 reads 36 in another comp, comment and marker kept. Copy, delete the original, Paste the same: 26 reads 38 | `paste` | measured |
+| Undo of a delete | `executeCommand(16)` brings the layer back with its own id, 39, comment, marker and keys | `paste` `after_undo` | measured |
+| `findMenuCommandId("Undo")` | **Returns 2371, not 16.** Running it restored nothing, and a 16 after it restored nothing either | `menu_ids`, an earlier run | measured |
+| A child and its parent pasted together | Both new ids, the copy's parent is the copy, `kid 2` under `mum 2` | `paste` `after_pair` | measured |
+| A duplicate's name, name never set | **Not numbered where the name comes from the source**: precomp, solid, footage (solid item and file) and null, `isNameSet` false on the copy too, and a layer named then cleared with `name = ""`. **Numbered where the name is the layer's own**: `Camera 1` reads `Camera 2` and 3, `cam` reads `cam 2`, `Light 2`, `Shape Layer 2`, `words 2`, `given 2` | `dup_names` | measured |
+| `comp.duplicate` | Numbered: `src_comp 2`, `src_comp 3`, and a copy of the copy `src_comp 4` | `dup_names` | measured |
+| `replaceSource(other, false)` | Returns undefined. Comment, marker, keys and id all kept. A name never set follows the new source, a name set stays. Remap keys stay at (0, 0), (2, 2) on a 3 s source, outPoint 2. A solid's layer takes the new source's duration, out 4 reads 3 | `replace_source` | measured |
+
+Implications for the bridge: P3-28's first step, the `Layer.id` on record, joins a layer only in the project it was built in, since a project imported into another reads new ids and the old numbers can sit on another layer, with the tokens and markers verbatim. An id never comes back inside a project, so an id on record that is gone is gone, but for an undo. `Layer.id` changes on a cut and paste, as on a precompose, with the token held by one layer, so the token stands there. Two imports hold one token on layers no copy made, which is what the name and leaf steps of P3-28 see with no original among them. The step that keeps a name before the count finds nothing on a copy of a precomp, solid, footage or null layer, where both read the same name. A human layer's `ae:` id derived from its AE id changes on an import.
+
+### p53, styles
+
+Each style applied through its command on its own solid, and all of them on one: 97 leaves, and 110 rows with the groups. **On a solid, with all nine on, on a shape layer and on text, the same list and the same values**, 0 differ. Every leaf reads `enabled` true, `canSetEnabled` false, `isModified` false, `active` true, unapplied too, and the values of a style never applied are the same as applied. These are the defaults a build's unwritten leaves are held to. OneD unless marked.
+
+| Style | Group, command | Leaves | Defaults, matchName after the slash |
+|---|---|---:|---|
+| Drop Shadow | `dropShadow/enabled`, 9000 | 10 | `mode2` 5, `color` [0,0,0,1] (COLOR), `opacity` 75, `useGlobalAngle` 0, `localLightingAngle` 120, `distance` 5, `chokeMatte` 0, `blur` 5, `noise` 0, `layerConceals` 1 |
+| Inner Shadow | `innerShadow/enabled`, 9001 | 9 | `mode2` 5, `color` [0,0,0,1] (COLOR), `opacity` 75, `useGlobalAngle` 0, `localLightingAngle` 120, `distance` 5, `chokeMatte` 0, `blur` 5, `noise` 0 |
+| Outer Glow | `outerGlow/enabled`, 9002 | 12 | `mode2` 11, `opacity` 75, `noise` 0, `AEColorChoice` 1, `color` [1,1,0.74509803921569,1] (COLOR), `gradient` not readable (NO_VALUE), `gradientSmoothness` 100, `glowTechnique` 1, `chokeMatte` 0, `blur` 5, `inputRange` 50, `shadingNoise` 0 |
+| Inner Glow | `innerGlow/enabled`, 9003 | 13 | `mode2` 11, `opacity` 75, `noise` 0, `AEColorChoice` 1, `color` [1,1,0.74509803921569,1] (COLOR), `gradient` not readable (NO_VALUE), `gradientSmoothness` 100, `glowTechnique` 1, `innerGlowSource` 1, `chokeMatte` 0, `blur` 5, `inputRange` 50, `shadingNoise` 0 |
+| Bevel and Emboss | `bevelEmboss/enabled`, 9004 | 15 | `bevelStyle` 2, `bevelTechnique` 1, `strengthRatio` 100, `bevelDirection` 1, `blur` 5, `softness` 0, `useGlobalAngle` 0, `localLightingAngle` 120, `localLightingAltitude` 30, `highlightMode` 11, `highlightColor` [1,1,1,1] (COLOR), `highlightOpacity` 75, `shadowMode` 5, `shadowColor` [0,0,0,1] (COLOR), `shadowOpacity` 75 |
+| Satin | `chromeFX/enabled`, 9005 | 7 | `mode2` 5, `color` [0,0,0,1] (COLOR), `opacity` 50, `localLightingAngle` 19, `distance` 11, `blur` 14, `invert` 1 |
+| Color Overlay | `solidFill/enabled`, 9006 | 3 | `mode2` 1, `color` [1,0,0,1] (COLOR), `opacity` 100 |
+| Gradient Overlay | `gradientFill/enabled`, 9007 | 10 | `mode2` 1, `opacity` 100, `gradient` not readable (NO_VALUE), `gradientSmoothness` 100, `angle` 90, `type` 1, `reverse` 0, `align` 1, `scale` 100, `offset` [0,0] (TwoD spatial) |
+| Stroke | `frameFX/enabled`, 9008 | 5 | `mode2` 1, `color` [1,0,0,1] (COLOR), `size` 3, `opacity` 100, `style` 1 |
+| Pattern Overlay | `patternFill/enabled`, no command | 5 | `mode2` 1, `opacity` 100, `align` 1, `scale` 100, `phase` [0,0] (TwoD spatial) (read unapplied) |
+| Blending Options | `ADBE Blend Options Group`, on with the first style | 8 | `Global Angle2` 120, `Global Altitude2` 30, `Layer Fill Opacity2` 100, `R Channel Blend` 1, `G Channel Blend` 1, `B Channel Blend` 1, `Blend Interior` 0, `Blend Ranges` 1 |
+
+| Question | Result | Evidence | Confidence |
+|---|---|---|---|
+| Three leaves with no value | `gradient` on Outer Glow, Inner Glow and Gradient Overlay is `NO_VALUE`: `value` throws `Can not get or set a value from this property ...`, so a default for it is not a script's to read | `style_*` | measured |
+| A style applied and untouched | `enabled` true, `canSetEnabled` true, `isModified` **false**, on the group and on Layer Styles above it. Blending Options reads `enabled` true, `canSetEnabled` false | `style_*`, p53b `default_cleared` | measured |
+| A style never applied | Layer Styles, Blending Options and each group read `enabled` false, `canSetEnabled` false, `isModified` false, `active` false. Pattern Overlay has no command and reads only so | `never_tree` | measured |
+| Delete one style: the group selected (`prop.selected = true`), Edit Clear (21) | **Works**, comp in the viewer, layer selected or not (selecting the group selects the layer). The layer stays. The group reads `enabled` false, `canSetEnabled` false, `active` false, **`isModified` true and its values kept**, distance 33. Its sibling is untouched. A write in it throws `...the property or a parent property is hidden.`, and `enabled = true` throws `...because canSetEnabled is false.` | `clear_with_layer`, `clear_group_only`, p53b `again` | measured |
+| The same on a style at its defaults | Reads as a style never applied: `isModified` false. Only the Layer Styles group above it differs, `enabled` true and `canSetEnabled` true | p53b `default_cleared` | measured |
+| A deleted style applied again | **Comes back with what it held**: distance 33, color [1,0,0,1] | p53b `again` | measured |
+| A style off, then deleted | Reads as deleted | p53b `off_then_cleared` | measured |
+| Edit Clear on the Layer Styles group | Every style goes: group and Layer Styles read `enabled` false, `canSetEnabled` false, `isModified` true, values kept | `clear_top` | measured |
+| Remove All | `findMenuCommandId("Remove All")` gives 2072, which is **Effect, Remove All**: nothing happens, the styles stay, as p48 read. **Layer, Layer Styles, Remove All is 3744**, the id after Show All (3743), Convert to Editable Styles is 3740, Layer Styles 3739. Layer selected, viewer active: every style goes and **every value goes back to its default**, distance 33 reads 5. All of it reads as never applied, `isModified` false, Blending Options included | `menu_ids`, `remove_all_by_name`, p53b `remove_all` | measured; 3744 found by neighbour and by its effect |
+| Across a reopen | All of the above read the same | `reopened`, p53b `reopened` | measured |
+
+A human's Delete key is not run here: Edit Clear from a script on a group the script selected is as near as a script gets.
+
+Implications for the bridge: what `AEB.X` keeps today, `enabled || canSetEnabled`, leaves out a style cleared, a style removed and a style never applied alike, which is P3-29's absent style, and it is right on all three reads. A cleared style keeps values no leaf reports as live, so a read of its values finds them unchanged, and only `enabled` and `canSetEnabled` say it went. An update that applies a style a human cleared brings back the old values, where one a human removed comes back at AE's defaults. `gradient` is the one leaf a script cannot hold to a default.
+
+### p54, rate
+
+A comp at 30 fps, layers at stretch 100, 200, 50, 133, -100 and -200, keys at 1, 1.2345, 46/30 and 67/30 s on Position and Rotation with eases, layer and comp markers on and off the frame grid, a nested comp under a remap with keys, a precomp, a control comp. Then `comp.frameRate` to 60, 24, 29.97 and 30, each read in full, then reopen.
+
+| Question | Result | Evidence | Confidence |
+|---|---|---|---|
+| Does AE keep seconds | **Yes, to a tick.** No key or marker snaps to the new frame grid: at 24 a key at 46/30 s sits on frame 36.7998. Each time lands on a tick of the new rate, p33's S: 1.5333333333333334 reads 1.5333251953125 at 24 and 1.5333249916583249 at 29.97 | `to_24`, `to_2997` | measured |
+| 30 to 60 | **Nothing moves**, every time to the bit: 60 shares 30's ticks | `to_60` | measured |
+| How far a time moves | To the nearest tick of the new rate: worst 1.63e-5 s at 24, 0.40 of a tick, and 2.07e-5 s at 29.97, 0.50 of a tick, across all six stretches | `to_*` | measured |
+| 30 to 60 to 24 to 29.97 and back to 30 | **Not exact**: 1 stays, 46/30 returns, 1.2345052083333334 reads 1.23447265625 and 67/30 reads 2.23330078125, one tick of 30 (3.26e-5 s) early, on stretch 100 and 200. Stretch -100 and 133 return to the bit. The same after reopen | `back_to_30`, `reopened` | measured |
+| A key's value | **Moved on one layer**: at stretch 50, Rotation 30 read 30.000834259673006 and Position [140,120,0] read [140.00011405433034,120.00011405433037,0] at 29.97, and back at 30 those returned and the next key read 60.000651045470718 and [200.00008396524026,180.00001399420671,0], its time 1.5333170572916666. Every other layer's values stayed to the bit. Cause not read | `to_2997`, `back_to_30` | measured; cause unknown |
+| Speeds and influences | Stored numbers unchanged on every eased key at every rate. On LINEAR keys the chord is derived again, so remap speed -6.0979 reads -6.0982 at 24 and -6.0988 back at 30 | `to_*` | measured |
+| Layer timing | **startTime, inPoint, outPoint and stretch do not move**, on every layer, off the new grid included, s133's 0.50001223780502724 and s-100's in point 8.9996666666666663 | `to_*` | measured |
+| Layer markers | Move with the keys, on ticks | `to_*` | measured |
+| Comp markers | The same: 1.2345052083333334 reads 1.2344970703125 at 24 and 1.2344726562499999 back at 30 | `to_*` | measured |
+| Comp fields | **These do snap to the new frames, upward**: 10 s at 29.97 reads 10.01001001001001, 300 frames, the work area 20 and 200 frames, the playhead 46/30 s reads frame 37 at 24, 1.5416666666666667. Back at 30 all three read their first values | `to_*` | measured |
+| A nested comp under the remap | **Untouched**: its rate, duration, keys, markers and layers read the same at every step, and so does the control comp. Remap values do not move, remap key times move as any key does, 1.2345052083333334 reads 1.2344970703125, and a last key at time 3.2000000000000002 reads 3.1999918619791665 at 24 with its value still 3.2000000000000002 | `to_*`, `nested` | measured |
+| A precomp with no remap | Its layer timing does not move | `to_*` | measured |
+| Across a reopen | The same as `back_to_30` to the bit | `reopened` | measured |
+
+A rate changed through the Composition Settings dialog is not run here; `comp.frameRate` is.
+
+Implications for the bridge: AE holds seconds and the IR holds frames, so a human's change of rate moves every frame number of that comp with no key touched, and leaves keys off whole frames of the new rate. The comp's duration, work area and playhead are the exception, whole frames of the new rate, and layer timing is the other, seconds that did not move. A time read after a rate change differs from the same key before it by up to half a tick of the new rate, and a key's value on a stretched layer by 8e-4, with no human on the key.
+
+### p55, comp delete
+
+| Question | Result | Evidence | Confidence |
+|---|---|---|---|
+| `comp.remove()` on a comp a layer uses | Returns undefined, no refusal, no dialog. **The layer goes with it**: `host` 6 layers read 5, comment, marker and id gone from the project, and the rest keep their ids. A held reference throws `ReferenceError: Object is invalid` | `one_after`, `one_held_layer` | measured |
+| What pointed at that layer | **A child**: parent none, keys and values kept to the number, so it moves on screen by what the parent gave it (inferred). **A matte consumer**: `hasTrackMatte` false, `trackMatteLayer` null, `trackMatteType` still ALPHA. **A Set Matte param**: 4 reads 1, which on that layer is its own index. **An expression by name**: the text stays, `expressionEnabled` reads true, `expressionError` reads `Expression disabled. Error at line 1 ...layer named 'inner' is missing...`, and Position falls back to the static value | `one_after` | measured |
+| Is anything left pointing at nothing | Those three, the matte type, the param and the expression. No layer is left with no source. The same after reopen | `reopened` | measured |
+| Used by two comps, twice in one | All three layers go: `h1` 3 reads 1, `h2` 2 reads 1 | `two_after` | measured |
+| The middle of a chain, a in b in c | c's layer goes, and a stays, unused | `chain_after` | measured |
+| Undo of the delete | `executeCommand(16)`: the comp back with id 112, the layer with id 136, its comment and marker | `undo_restored` | measured |
+| A solid's item removed through `layer.source.remove()` | The layer goes the same way. The Solids folder stays, empty | `solid_after` | measured |
+
+Implications for the bridge: a human's delete of a nested comp deletes every layer that used it in comps P3-8 walks, so they read as layer deletions beside `HUMAN_COMP_DELETED`, with no dangling layer to report. The consumer of such a layer stands in the state P3-24 keys on. A child keeps its keys and loses its parent's motion, which reads as one change to its parent field. An expression that named the layer reads `expressionEnabled` true with an error, so its text alone does not say it is off.
+
+### Not measured
+
+A real Delete key or a drag in the UI; the Composition Settings dialog; a layer with audio; what the bytes of an `.aep` hold for a clamped remap key, beyond reading them back; a remap on a live stretched layer (L-38 and L-40 together, still open from section 20); why a key's value moved at stretch 50; a rate of 59.94 or 23.976; copy and paste with AE frontmost, or with the Timeline panel focused; a `pasteFrom` on a character range; a Character panel state other than this machine's.
 
 ## Launcher requirement learned the hard way (applies to every probe and to the bridge CLI)
 

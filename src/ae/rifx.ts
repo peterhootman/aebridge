@@ -11,12 +11,14 @@
 // The walker and the extraction are ports of the probe suite's extract.mjs (probes/ae-26.5-macos), which
 // reassembled every probe result and read 23 gradient blobs back from p02; nothing here is re-derived.
 import { readFileSync } from 'node:fs';
+import { commentToken } from '../ir/ids.ts';
 import type { GradientStops, RGB } from '../ir/types.ts';
 
 export type { GradientStops, RGB };
 
 export type RifxErrorCode =
   | 'RIFX_BAD_MAGIC'
+  | 'RIFX_TRUNCATED'
   | 'EVIDENCE_CHUNK_UNPARSABLE'
   | 'EVIDENCE_END_MISSING'
   | 'EVIDENCE_CHUNK_MISSING'
@@ -56,6 +58,13 @@ export function rifxForm(buf: Buffer): string {
     throw new RifxError('RIFX_BAD_MAGIC', 'not a RIFX file (After Effects writes big-endian RIFX)');
   }
   return buf.toString('latin1', 8, 12);
+}
+
+/** A save cut short keeps the evidence channel, which a save puts first, and loses the layers: the file's own header says how long it is. */
+export function assertWhole(buf: Buffer, file: string): void {
+  rifxForm(buf);
+  const declared = 8 + buf.readUInt32BE(4);
+  if (buf.length < declared) throw new RifxError('RIFX_TRUNCATED', `${file} holds ${buf.length} bytes and its header says ${declared}: the file was cut short, so what it says of its layers cannot be read. Copy it again, or run the exporter again`, { bytes: buf.length, declared });
 }
 
 /**
@@ -207,6 +216,8 @@ const GRAD_COLORS = 'ADBE Vector Grad Colors';
 export interface GradientBlob {
   /** The enclosing layer's name, or null when the stream sits outside a layer (a .ffx preset). */
   layer: string | null;
+  /** The name of the comp that holds it, or null where nothing does. */
+  comp: string | null;
   /** Index of the Grad Colors property within its layer, document order, 0 for the first stream. */
   indexInLayer: number;
   /** Index of the paint within its layer, walk order, 0 for the first gradient paint, stream or no stream; -1 outside a paint. */
@@ -238,8 +249,16 @@ export function readGradients(chunks: RifxChunk[]): GradientBlob[] {
   let perLayer = 0;
   let paint = -1;
   let layerOrdinal = -1;
+  let item: string | null = null; // the name of the Item that holds what follows: a comp, for a layer
+  let named = true;
   for (let i = 0; i < chunks.length; i++) {
     const c = chunks[i] as RifxChunk;
+    if (c.id === 'LIST' && c.listType === 'Item') named = false;
+    if (c.id === 'Utf8' && c.parent === 'Item' && !named) {
+      item = chunkText(c);
+      named = true;
+      continue;
+    }
     if (c.id === 'LIST' && c.listType === 'Layr') {
       lastLayer = null;
       inLayer = true;
@@ -294,7 +313,7 @@ export function readGradients(chunks: RifxChunk[]): GradientBlob[] {
         }
       }
     }
-    const read: GradientBlob = { layer: lastLayer, indexInLayer: perLayer++, paint, comment: null, layerOrdinal: inLayer ? layerOrdinal : -1, offset: c.offset, keyed: keyCount > 0, keyCount, stops: null };
+    const read: GradientBlob = { layer: lastLayer, comp: item, indexInLayer: perLayer++, paint, comment: null, layerOrdinal: inLayer ? layerOrdinal : -1, offset: c.offset, keyed: keyCount > 0, keyCount, stops: null };
     try {
       if (blob !== null) read.stops = parsePropMap(blob);
     } catch (err) {
@@ -313,19 +332,22 @@ export interface PaintStops {
   keyed: boolean;
   stops: GradientStops | null;
   error?: string;
+  /** Which layer of the file, its name and the name of the comp that holds it (P3-40): a copy keeps the token and a note takes it away, so these tell one holder's streams from another's. Absent on a corpus entry older than them. */
+  layer?: number;
+  comp?: string;
+  name?: string;
 }
 
-const TOKEN_LINE = /^aeb:(fig|cl|ae|svg|lt):/;
-
-/** Every stream of a project by the identity token on its layer's comment, in paint order (P3-17). Streams on a layer with no token are left out: nothing in an export can name them. */
+/** Every stream of a project by the identity token on its layer's comment, in paint order (P3-17), and under '' those of a layer with no token, which its comp and name can still join. */
 export function paintsByToken(chunks: RifxChunk[]): Record<string, PaintStops[]> {
   const out: Record<string, PaintStops[]> = {};
   for (const g of readGradients(chunks)) {
-    const token = (g.comment ?? '').split(/\r\n|\r|\n/)[0] as string;
-    if (!TOKEN_LINE.test(token)) continue;
-    const paint: PaintStops = { paint: g.paint, keyed: g.keyed, stops: g.stops };
+    if (g.layerOrdinal < 0) continue;
+    const paint: PaintStops = { paint: g.paint, keyed: g.keyed, stops: g.stops, layer: g.layerOrdinal };
+    if (g.comp !== null) paint.comp = g.comp;
+    if (g.layer !== null) paint.name = g.layer;
     if (g.error !== undefined) paint.error = g.error;
-    (out[token] ??= []).push(paint);
+    (out[commentToken(g.comment ?? '') ?? ''] ??= []).push(paint);
   }
   return out;
 }

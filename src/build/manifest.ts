@@ -145,6 +145,7 @@ export interface ExportConfig {
   full: boolean;
   channel: 'file' | 'folders' | 'pages';
   groupAttrs: boolean; // the Mask Atom attributes go out with the export (P3-17)
+  rootTokens: string[]; // the identity tokens of the build's comps: a comp whose comment holds one is a root, whatever its marker says (P3-31)
 }
 
 /** `aeb-export.config.jsx`: var AEB_EXPORT = {...}; #included by the exporter (section 6.1). */

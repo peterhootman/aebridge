@@ -28,6 +28,7 @@
   "position-hidden-when-joined": 1,
   "layer-duplicate-identity": 1,
   "separate-discards-eases": 1,
+  "ids-never-reused": 1,
   "addboxtext-two-args": 1,
   "box-text-centred": 4,
   "newline-reads-cr": 1,
@@ -1678,6 +1679,14 @@
    "target": "layer#5/ADBE Transform Group/ADBE Position",
    "member": "dimensionsSeparated",
    "value": false
+  },
+  {
+   "run": "build",
+   "kind": "trap",
+   "target": "layer#5",
+   "member": "ids-never-reused",
+   "value": "the id of a deleted layer never comes back, but for an undo",
+   "trap": "ids-never-reused"
   },
   {
    "run": "build",

@@ -2597,7 +2597,7 @@
             0,
             0
            ],
-           "strokeWidth": 0,
+           "strokeWidth": 1,
            "applyFill": true,
            "applyStroke": false,
            "justification": "LEFT_JUSTIFY",
@@ -3420,7 +3420,7 @@
             0,
             0
            ],
-           "strokeWidth": 0,
+           "strokeWidth": 1,
            "applyFill": true,
            "applyStroke": false,
            "justification": "CENTER_JUSTIFY",

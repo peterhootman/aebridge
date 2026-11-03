@@ -102,7 +102,7 @@ function contains(actual: unknown, expected: unknown, kind: 'time' | 'color' | '
  * A keyed leaf: `contains`, with the speeds AE derives from its float32 values allowed that noise (ruling L-4, derivedNoise). Only a
  * key's speed moves by it, and only where the plain tolerance failed, so a literal ease is as tight as ever in practice.
  */
-function containsKeys(actual: unknown, expected: { t: number; v: unknown; ae?: AeKeyData }[], kind: 'time' | 'color' | 'ease' | 'path' | 'scalar', diffs: string[], stretch = 100): void {
+function containsKeys(actual: unknown, expected: { t: number; v: unknown; ae?: AeKeyData }[], kind: 'time' | 'color' | 'ease' | 'path' | 'scalar', diffs: string[], stretch = 100, fps?: number): void {
   const found: string[] = [];
   contains(actual, expected, kind, 'keys', found);
   const noiseKind = kind === 'color' ? 'color' : Array.isArray(expected[0]?.v) && (expected[0]?.v as unknown[]).length === 3 ? 'spatial' : 'oneD';
@@ -116,13 +116,26 @@ function containsKeys(actual: unknown, expected: { t: number; v: unknown; ae?: A
       if ((m[2] === 'In' ? key?.ae?.interpIn : key?.ae?.interpOut) !== 'BEZIER' || Math.abs(a - b) <= 1e-3 * Math.max(1, Math.abs(b)) + derivedNoise(noiseKind, expected, Number(m[1]))) continue;
     }
     // a key's time on the layer's own ticks (L-47)
-    const t = /^keys\[\d+\]\.t: (-?[\d.e+-]+) vs (-?[\d.e+-]+)$/.exec(line);
-    if (t && Math.abs(Number(t[1]) - Number(t[2])) <= timeSlack(stretch)) continue;
+    const t = /^keys\[(\d+)\]\.t: (-?[\d.e+-]+) vs (-?[\d.e+-]+)$/.exec(line);
+    // a key's time on the layer's own ticks (L-47), and 0.01 frame early on a reversed one (p43). A roving key's time AE assigns (6.5 step 8) stays a row: the callers say it by name
+    if (t && Math.abs(Number(t[2]) - Number(t[3])) <= timeSlack(stretch, fps)) continue;
     diffs.push(line);
   }
 }
 
 const RUNTIME_NOTE = /^(needs-human:|AEB FAILED AT)/;
+
+/** A layer's markers in time order on both sides: a reversed layer lists them against the comp, last first, and its times stand 0.01 frame early (p43, the kitchen fixture on real AE). */
+function markersAgree(actual: unknown, expected: { t: number }[], stretch: number, fps: number, diffs: string[]): void {
+  const byTime = (l: { t: number }[]): { t: number }[] => [...l].sort((x, y) => x.t - y.t);
+  const found: string[] = [];
+  contains(Array.isArray(actual) ? byTime(actual as { t: number }[]) : actual, byTime(expected), 'scalar', 'value', found);
+  for (const line of found) {
+    const t = /^value\[\d+\]\.t: (-?[\d.e+-]+) vs (-?[\d.e+-]+)$/.exec(line);
+    if (t && Math.abs(Number(t[1]) - Number(t[2])) <= timeSlack(stretch, fps)) continue;
+    diffs.push(line);
+  }
+}
 
 function containsText(actual: unknown, expected: Record<string, unknown>, at: string, diffs: string[]): void {
   if (actual === null || typeof actual !== 'object') {
@@ -130,6 +143,12 @@ function containsText(actual: unknown, expected: Record<string, unknown>, at: st
     return;
   }
   const { runs: _er, ...rest } = expected;
+  // a box AE fits to its text keeps the width alone (lc-remap-03, and the kitchen fixture on real AE)
+  const box = rest['box'] as { autoFit?: string; size?: number[] } | undefined;
+  if (box?.autoFit === 'HEIGHT' && Array.isArray(box.size)) {
+    const got = (actual as { box?: { size?: number[] } }).box?.size;
+    rest['box'] = { ...box, size: [box.size[0], got?.[1] ?? box.size[1]] };
+  }
   contains(actual, rest, 'scalar', at, diffs);
   if (!Array.isArray(expected['runs'])) return;
   const text = String(expected['text'] ?? '');
@@ -246,7 +265,10 @@ export function compareExports(actual: ExportDoc, expected: ExportDoc): ExportDi
             contains(got, rest, kind, `keys[${i}]`, ld2);
             if (v !== null && typeof v === 'object') containsText(got?.v, v as Record<string, unknown>, `keys[${i}].v`, ld2);
           });
-        } else if (leaf.keys !== undefined) containsKeys(a.leaf.keys, leaf.keys, kind, ld2, al.flags.stretch);
+        } else if (leaf.keys !== undefined) containsKeys(a.leaf.keys, leaf.keys, kind, ld2, al.flags.stretch, ac.settings.fps);
+        else if (leaf.mn === 'ADBE Marker' && Array.isArray(leaf.value)) markersAgree(a.leaf.value, leaf.value as { t: number }[], al.flags.stretch, ac.settings.fps, ld2);
+        // AE holds no static Time Remapping: a build parks one key on the value it wrote (AEB.writeTimeRemap, the kitchen fixture on real AE)
+        else if (leaf.value !== undefined && leaf.mn === 'ADBE Time Remapping' && a.leaf.keys?.length === 1) contains(a.leaf.keys[0]?.v, leaf.value, kind, 'value', ld2);
         else if (leaf.value !== undefined) contains(a.leaf.value, leaf.value, kind, 'value', ld2);
         if (leaf.expression !== undefined && a.leaf.expression !== leaf.expression) ld2.push(`expression ${JSON.stringify(a.leaf.expression)} vs ${JSON.stringify(leaf.expression)}`);
         for (const m of ld2) out.push({ ...base, why: m });

@@ -996,6 +996,39 @@ test('precompose with moveAllAttributes: moved layers keep comment, marker and k
   assert.equal(v.active, true, 'activeItem does not move');
 });
 
+test('precompose-parent-left: a child left behind when its parent moves in loses it, and every key takes the parent\'s value', () => {
+  const { value } = snippet(`${PEOPLE}
+    pos(inner).setValuesAtTimes([0, 1], [[30, 0, 0], [190, 40, 0]]);
+    comp.layers.precompose([kid.index], 'Moved', true);
+    ({ parent: inner.parent, keys: [pos(inner).keyValue(1), pos(inner).keyValue(2)] })`);
+  // the parent reads [130, 100] once it left its own, and that is what the child takes (p41 reads [30,0] to [140,100] with a parent at [110,100])
+  assert.deepEqual(value, { parent: null, keys: [[160, 100, 0], [320, 140, 0]] });
+});
+
+test('precompose-comp-time: the new comp stands where the old one does', () => {
+  const { value } = snippet(`${PEOPLE}
+    comp.time = 1.5;
+    var sub = comp.layers.precompose([kid.index], 'Moved', true);
+    ({ time: sub.time, held: comp.time })`);
+  assert.deepEqual(value, { time: 1.5, held: 1.5 });
+});
+
+test('locked-comment: a locked layer refuses a comment, in AE\'s words, and what it held stands', () => {
+  const { value } = snippet(`${PEOPLE}
+    kid.locked = true;
+    var refused = T(function () { kid.comment = 'x'; });
+    ({ refused: refused, kept: kid.comment })`);
+  assert.deepEqual(value, { refused: `ERR Error: ${AE}Can not set attribute “comment” on Layer “kid” because the Layer is locked.`, kept: 'aeb:fig:1:7\rnote' });
+});
+
+test('precompose: new ids go out in the order of the old ones, whatever the stack (p41 true_new)', () => {
+  const { value } = snippet(`${PEOPLE}
+    var copy = kid.duplicate();
+    var sub = comp.layers.precompose([copy.index, kid.index], 'Both', true);
+    ({ above: sub.layer(1).name, below: sub.layer(2).name, ordered: sub.layer(2).id < sub.layer(1).id })`);
+  assert.deepEqual(value, { above: 'kid 2', below: 'kid', ordered: true });
+});
+
 test('precompose and mattes: a moved source leaves its consumer at ALPHA with no source; a moved consumer takes a copy of its matte along', () => {
   const source = snippet(`${PEOPLE}
     var sub = comp.layers.precompose([source.index], 'S', true);
@@ -1038,6 +1071,37 @@ test('layer-duplicate-identity, copy-to-comp-identity, comp-duplicate-identity: 
     near = c.layer(kid.index);
     ({ name: c.name, comment: c.comment, marker: c.markerProperty.keyValue(1).getParameters().buildId, parent: near.parent === c.layer(parent.index), matte: c.layer(consumer.index).trackMatteLayer === c.layer(source.index), higher: near.id > ids.kid, kept: near.comment })`);
   assert.deepEqual(whole.value, { name: 'C 2', comment: 'aeb:fig:1:1\rthe comp', marker: 'B', parent: true, matte: true, higher: true, kept: 'aeb:fig:1:7\rnote' });
+});
+
+test('style-off-can-set: a style switched off reads canSetEnabled true, one never applied false, and the exporter sends the first (p48)', () => {
+  const { value } = snippet(`${SETUP}
+    comp.openInViewer();
+    function S(l) { return l.property('ADBE Layer Styles').property('dropShadow/enabled'); }
+    var never = comp.layers.addShape(), off = comp.layers.addShape();
+    off.selected = true; never.selected = false;
+    app.executeCommand(9000);
+    S(off).enabled = false;
+    ({ never: [S(never).enabled, S(never).canSetEnabled], off: [S(off).enabled, S(off).canSetEnabled] })`);
+  assert.deepEqual(value, { never: [false, false], off: [false, true] });
+});
+
+test('negative-stretch-size: a reversed Position or color plays its speed as a size, the same curve as a twin at stretch 100 (p47)', () => {
+  const { value } = snippet(`${SETUP}
+    function P(l) { return l.property('ADBE Transform Group').property('ADBE Position'); }
+    var twin = comp.layers.addShape(), back = comp.layers.addShape(), S = -200, out = [], i;
+    P(twin).setValuesAtTimes([1, 2], [[100, 100, 0], [300, 200, 0]]);
+    P(twin).setTemporalEaseAtKey(1, [E(0, 33)], [E(156.2, 40)]);
+    P(twin).setTemporalEaseAtKey(2, [E(45, 70)], [E(0, 33)]);
+    P(back).setValuesAtTimes([0.7, 1.2], [[300, 200, 0], [100, 100, 0]]);
+    P(back).setTemporalEaseAtKey(2, [E(156.2 * 2, 40)], [E(0, 33)]);
+    P(back).setTemporalEaseAtKey(1, [E(0, 33)], [E(45 * 2, 70)]);
+    back.stretch = S; back.startTime = 3.4;
+    for (i = 0; i <= 4; i++) { out.push(P(back).valueAtTime(1 + i / 4, false)[0] - P(twin).valueAtTime(1 + i / 4, false)[0]); }
+    ({ out: out, first: P(back).keyTime(1) })`);
+  const v = value as { out: number[]; first: number };
+  assert.ok(v.first > 1.9, 'key 1 is the comp\'s last');
+  // the keys a stretch finds move early by 0.01 frame x |S| / 100, which is the whole of it (p47: 0.26 px at -200)
+  for (const d of v.out) assert.ok(Math.abs(d) < 0.5, String(d));
 });
 
 test('negative-stretch-keys, negative-stretch-shift: key 1 is the comp\'s last, the speed is signed and the keys move early by 0.01 frame x |S| / 100', () => {
@@ -1094,6 +1158,117 @@ test('collapse-reads-true, bg-color-8-bit: what a build wrote is not what these 
   assert.deepEqual(v.bg.map((c) => Math.round(c * 255)), [247, 128, 0]);
   assert.equal(v.bg[0], 247 / 255);
   assert.deepEqual([v.shape, v.solid], [true, false]);
+});
+
+test('camera-light-members: a camera or a light reads undefined for what it does not have, with no throw', () => {
+  const { value } = snippet(`${SETUP}
+    var cam = comp.layers.addCamera('C', [50, 50]), light = comp.layers.addLight('L', [50, 50]), out = [];
+    ({ blend: [typeof cam.blendingMode, typeof light.blendingMode], flags: [typeof cam.threeDLayer, typeof cam.quality, typeof cam.hasTrackMatte, typeof light.effectsActive], orient: [cam.autoOrient, light.autoOrient], label: [cam.label, light.label] })`);
+  assert.deepEqual(value, { blend: ['undefined', 'undefined'], flags: ['undefined', 'undefined', 'undefined', 'undefined'], orient: [4214, 4214], label: [4, 6] });
+});
+
+test('attr-defaults, range-reads-undefined-unmixed, text-flags-read-only: what p49 read at AE\'s default, and how a range reads', () => {
+  const { value } = snippet(`${SETUP}
+    var t = comp.layers.addText('AAABBB'), p = t.property('ADBE Text Properties').property('ADBE Text Document'), d = p.value, thrown = '';
+    try { d.allCaps = true; } catch (e) { thrown = e.message; }
+    d.characterRange(3, 6).kerning = 50;
+    var whole = d.characterRange(0, 6), a = d.characterRange(0, 3), b = d.characterRange(3, 6);
+    comp.renderer = 'ADBE Advanced 3d';
+    ({ phase: comp.shutterPhase, renderer: comp.renderer, scale: d.horizontalScale, over: d.strokeOverFill, thrown: thrown, leading: typeof a.leading, kern: [typeof a.kerning, b.kerning], auto: [typeof a.autoKernType, b.autoKernType, typeof whole.autoKernType], cue: new MarkerValue('x').eventCuePoint })`);
+  assert.deepEqual(value, { phase: 0, renderer: 'ADBE Advanced 3d', scale: 1, over: true, thrown: 'After Effects error: Unable to set “allCaps”. It is a readOnly attribute.', leading: 'undefined', kern: ['undefined', 50], auto: ['undefined', 11412, 'undefined'], cue: true });
+});
+
+test('ids-never-reused, copy-name-unnumbered: a deleted id stays gone, and only a layer\'s own name is numbered', () => {
+  const { value } = snippet(`${SETUP}
+    var s = comp.layers.addSolid([1, 0, 0], 'plain', 10, 10, 1), id = s.id, d = s.duplicate(), t = comp.layers.addText('w'), n = t.duplicate(), n2 = t.duplicate();
+    d.remove();
+    var next = comp.layers.addSolid([0, 1, 0], 'other', 10, 10, 1);
+    ({ fresh: next.id > id + 1, solid: s.name, copies: [n.name, n2.name] })`);
+  const v = value as { fresh: boolean; solid: string; copies: string[] };
+  assert.equal(v.fresh, true);
+  assert.deepEqual(v.copies, ['w 2', 'w 3']);
+});
+
+test('paste-new-id: copy and cut go to a new id, the comment and marker stay, a name the comp holds is numbered and one it does not is kept', () => {
+  const { value } = snippet(`${SETUP}
+    var other = app.project.items.addComp('Other', 100, 100, 1, 2, 30), l = comp.layers.addShape(), id;
+    l.name = 'orig'; l.comment = 'aeb:fig:1:1'; id = l.id; comp.openInViewer();
+    app.executeCommand(2004); l.selected = true; app.executeCommand(19); app.executeCommand(20);
+    var same = comp.selectedLayers[0];
+    other.openInViewer(); app.executeCommand(20);
+    var there = other.layer(1);
+    comp.openInViewer(); app.executeCommand(2004); l.selected = true; app.executeCommand(18); app.executeCommand(20);
+    var cut = comp.selectedLayers[0];
+    ({ same: [same.name, same.comment, same.id !== id], there: [there.name, there.comment], cut: [cut.name, cut.comment, cut.id !== id && cut.id !== same.id] })`);
+  assert.deepEqual(value, { same: ['orig 2', 'aeb:fig:1:1', true], there: ['orig', 'aeb:fig:1:1'], cut: ['orig', 'aeb:fig:1:1', true] });
+});
+
+test('comp-remove-takes-layers: a comp goes with every layer that showed it, and a child keeps its keys and loses its parent', () => {
+  const { value } = snippet(`${SETUP}
+    var inner = app.project.items.addComp('Inner', 100, 100, 1, 2, 30), a = comp.layers.add(inner), kid = comp.layers.addNull();
+    kid.parent = a;
+    var before = comp.numLayers;
+    inner.remove();
+    ({ layers: before - comp.numLayers, parent: kid.parent === null })`);
+  assert.deepEqual(value, { layers: 1, parent: true });
+});
+
+test('project-import-renumbers: every id new and taken from this project, comments and markers verbatim, and a second import a second copy', () => {
+  const out = realToVirtual(path.join(REPO, 'tmp-fake-ae-never-written'));
+  const { value, fake } = snippetWith(`${SETUP}
+      var inner = app.project.items.addComp('Inner', 100, 100, 1, 2, 30), lay = comp.layers.add(inner);
+      inner.comment = 'aeb:fig:1:3'; lay.comment = 'aeb:fig:1:4';
+      var before = [inner.id, comp.id];
+      app.project.save(new File(${JSON.stringify(out)} + '/a.aep'));
+      var o = new ImportOptions(new File(${JSON.stringify(out)} + '/a.aep'));
+      o.importAs = ImportAsType.PROJECT;
+      var folder = app.project.importFile(o);
+      app.project.importFile(o);
+      var i, held = [], n = 0;
+      for (i = 1; i <= app.project.numItems; i++) { if (app.project.item(i) instanceof CompItem && app.project.item(i).name === 'Inner') { held.push(app.project.item(i)); } }
+      for (i = 1; i <= app.project.numItems; i++) { if (app.project.item(i) instanceof CompItem && app.project.item(i).name === 'C') { n += app.project.item(i).layer(1).source === held[0] ? 1 : 0; } }
+      ({ folder: folder.name, tokens: [held[0].comment, held[1].comment, held[2].comment], ids: [held[0].id, held[1].id, held[2].id], first: before[0], shown: n })`, (f) => f._vfs.mkdir(out));
+  for (const id of Object.keys(fake.log.traps)) hit.add(id);
+  const v = value as { folder: string; tokens: string[]; ids: number[]; first: number; shown: number };
+  assert.equal(v.folder, 'a.aep');
+  assert.deepEqual(v.tokens, ['aeb:fig:1:3', 'aeb:fig:1:3', 'aeb:fig:1:3']);
+  assert.equal(new Set(v.ids).size, 3);
+  assert.ok((v.ids[1] as number) > v.first && (v.ids[2] as number) > (v.ids[1] as number), 'new ids, from this project\'s counter');
+  assert.equal(v.shown, 1, 'each copy shows its own comp');
+});
+
+test('rate-keeps-seconds: seconds on the nearest tick, comp fields up to whole frames, layer timing unmoved, and back at the first rate the comp fields return', () => {
+  const { value } = snippet(`${SETUP}
+    shape.startTime = 0.5;
+    var p = shape.property('ADBE Transform Group').property('ADBE Rotate Z');
+    p.setValueAtTime(46 / 30, 10); p.setValueAtTime(1.2345052083333334, 20);
+    comp.duration = 10; comp.workAreaStart = 2 / 3; comp.workAreaDuration = 20 / 3; comp.time = 46 / 30;
+    var at = function () { return { rate: comp.frameRate, duration: comp.duration, start: comp.workAreaStart, area: comp.workAreaDuration, time: comp.time, key: p.keyTime(2), key1: p.keyTime(1), layer: shape.startTime }; };
+    comp.frameRate = 24; var a24 = at(); comp.frameRate = 29.97; var a2997 = at(); comp.frameRate = 30; var a30 = at();
+    ({ a24: a24, a2997: a2997, a30: a30 })`);
+  const v = value as Record<string, { rate: number; duration: number; start: number; area: number; time: number; key: number; key1: number; layer: number }>;
+  assert.equal(v['a24']?.key, 1.5333251953125, 'p54 to_24');
+  assert.equal(v['a24']?.time, 1.5416666666666667, 'p54: 46/30 s reads frame 37');
+  assert.equal(v['a2997']?.duration, 300 / 29.97, 'p54: 10 s reads 300 frames');
+  assert.equal(v['a30']?.duration, 10, 'and back');
+  assert.ok(Math.abs((v['a30']?.key1 as number) - 1.23447265625) <= 3.3e-5, 'p54 back_to_30, within a tick');
+  assert.equal(v['a24']?.layer, 0.5, 'a layer\'s start does not move');
+});
+
+test('remap-read-clamps: a read clamps to the nested duration, the time stands, and lengthening brings the stored value back', () => {
+  const { value } = snippet(`${SETUP}
+    var nested = app.project.items.addComp('N', 100, 100, 1, 3.2, 30);
+    var l = comp.layers.add(nested); l.timeRemapEnabled = true;
+    var p = l.property('ADBE Time Remapping'); p.setValueAtTime(1, 2.5);
+    var enabled = p.keyValue(3);
+    nested.duration = 0.5;
+    var short = [p.keyValue(2), p.keyValue(3), p.keyTime(2)];
+    nested.duration = 3.2;
+    ({ enabled: enabled, short: short, back: p.keyValue(2) })`);
+  const v = value as { enabled: number; short: number[]; back: number };
+  assert.equal(v.enabled, 3.2, 'p50: a remap end key reads exact, and duration less last value is 0');
+  assert.deepEqual(v.short, [0.5, 0.5, 1]);
+  assert.equal(v.back, 2.5);
 });
 
 test('every trap in traps.json was exercised above, and traps.json lists exactly the ids the fake raises', () => {

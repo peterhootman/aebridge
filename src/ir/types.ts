@@ -90,8 +90,10 @@ export type SourceInfo =
   // base: the buildId of the snapshot readExport resolved from ExportDoc.buildId (aeb merge defaults --base to it);
   // after a merge, base and next name the merge's inputs, next relative to the merged document's folder; from: the ancestor's source (P3-4), so a
   // merged document keeps its fileKey, version and renderBounds; shifted, on an ae document: by layer id, where a human's item moved a group of
-  // the build, the expected match path joined by '/' to the live one (P3-9), since the document's pointers are the build's
-  | { kind: 'ae'; appVersion: string; project?: string; exportedAt: string; base?: string; next?: string; from?: SourceInfo; shifted?: Record<string, Record<string, string[]>> }
+  // the build, the expected match path joined by '/' to the live one (P3-9), since the document's pointers are the build's; ids: the Layer.id and CompItem.id
+  // the export read for every id, which is what an op addresses (P3-28); notHeld: what the second read found the document does not hold, by id and
+  // pointer, which AE keeps and a merge must not write over (P3-30)
+  | { kind: 'ae'; appVersion: string; project?: string; exportedAt: string; base?: string; next?: string; from?: SourceInfo; shifted?: Record<string, Record<string, string[]>>; ids?: IdMap; notHeld?: { id: string; pointer: string }[] }
   // from: the scene's own source, kept through a motion pass (P2-22: build reads fileKey and version from it, the compare renderBounds)
   | { kind: 'motion'; script: string; base: string; from?: SourceInfo };
 
@@ -145,6 +147,7 @@ export interface Comp {
   layers: Layer[];
   markers: Marker[];
   origin?: Origin;
+  extra?: PropertyGroup[]; // a comp's settings and markers the IR has no field for, as a human left them (P3-39): AE keeps them, and an update leaves them alone
 }
 
 /** @discriminator kind */
@@ -687,6 +690,10 @@ export interface MaskAttrs {
   maskMode?: string; // the MaskMode enum name, the IR's Mask.mode
   inverted?: boolean;
   locked?: boolean;
+  // these three only where they differ from AE's default (src/ae/export-defaults.ts, P3-39)
+  rotoBezier?: boolean;
+  maskFeatherFalloff?: string;
+  maskMotionBlur?: string;
 }
 
 export interface RawProperty {
@@ -707,6 +714,7 @@ export interface RawProperty {
   value?: unknown;
   keys?: Keyframe<unknown>[];
   expression?: string;
+  expressionOff?: string; // exports only: an expression a human switched off, which plays nothing and stands in the project (P3-39)
   played?: PlayedReadings; // exports only: what AE plays between the keys, read by the exporter (L-39)
 }
 
@@ -1259,6 +1267,16 @@ export interface Snapshot {
   ancestor?: AeirProject;
   build: BuildDoc;
   fingerprints: Record<string, Record<string, string>>;
+  // an update's: the AE ids of what stands, carried forward from the ae document (P3-28), since that update's run records only what it made
+  ids?: IdMap;
+  // the bundle, relative to the folder that holds .aeb, so a snapshot found there reaches the run beside it (P3-28)
+  bundle?: string;
+}
+
+// What AE holds an id under, by IR id: Layer.id and CompItem.id. Identity lives in Node, and these are what it decides by (P3-28).
+export interface IdMap {
+  layers: Record<string, number>;
+  comps: Record<string, number>;
 }
 
 // what the chunks hold (section 6.3): the IR after compileAe, with origin, report, authored, baked, easeIn, easeOut, to, ti,
@@ -1296,13 +1314,16 @@ export interface ExportDoc {
   buildId: string | null;
   scope: 'full' | 'delta';
   channel: 'file' | 'folders' | 'pages';
-  // the comps the walk started from, by id: every comp whose aeb marker holds the build's id, wherever the viewer is, or the active comp
-  // when none does (P3-8). Absent on an export older than this field
+  // the comps the walk started from, by comp reference (ExportComp.id, or comp:<CompItem.id> where that id names no one comp): every comp whose aeb
+  // marker holds the build's id or whose comment holds a root token of the config, wherever the viewer is, or the active comp when none does (P3-8,
+  // P3-31). Absent on an export older than this field
   roots?: string[];
-  // how the walk found them. 'marker': across the project, so a built comp it did not walk is gone from the project. 'active': the active comp stood
-  // in, and a comp it did not walk says nothing about its layers. Absent on an export older than this field, which says neither
+  // how the walk found them. 'marker': across the project, by marker or root token, so a built comp it did not walk is gone from the project, or stands in projectComps. 'active':
+  // the active comp stood in, and a comp it did not walk says nothing about its layers. Absent on an export older than this field, which says neither
   rootsBy?: 'marker' | 'active';
   comps: ExportComp[];
+  // every CompItem in the project, walked or not, which tells a comp the walk did not reach from one that is gone (P3-34); absent on an export older than this field
+  projectComps?: { itemId: number; name: string }[];
   // what the exporter's filters left out, as counts by filter (P3-24); absent on an export older than this field
   filtered?: Record<string, number>;
   // where the export's time went, in milliseconds; absent on an export older than this field
@@ -1310,11 +1331,12 @@ export interface ExportDoc {
 }
 
 export interface ExportComp {
-  id: string; // the token of the comp comment less 'aeb:'
+  id: string; // the token of the comp comment less 'aeb:'; '' on an export where the comment holds none. Node decides who is who (P3-28)
+  itemId?: number; // CompItem.id; absent on an export older than this field, and on an expected export
   name: string;
-  comment?: string; // the comment's lines below the token; absent on an export older than this field
+  comment?: string; // the comment around the token; absent on an export older than this field
   label?: number; // absent on an export older than this field
-  copyOf?: string; // the id this comp's comment held when a comp with a lower CompItem.id kept it (P3-23)
+  copyOf?: string; // what the first exporter wrote (P3-23), as on a layer: real exports hold it, and nothing reads it (P3-35)
   settings: ExportSettings;
   markers: ExportMarker[];
   layers: ExportLayer[];
@@ -1337,6 +1359,12 @@ export interface ExportMarker {
   label?: number;
   params?: Record<string, string>;
   protected?: boolean;
+  // the rest only where they differ from AE's default (src/ae/export-defaults.ts, P3-39); eventCuePoint goes out only as false
+  chapter?: string;
+  cuePointName?: string;
+  eventCuePoint?: boolean;
+  url?: string;
+  frameTarget?: string;
 }
 
 // seconds
@@ -1348,16 +1376,31 @@ export interface ExportSettings {
   bgColor: RGB;
   workArea: [number, number];
   hideShyLayers: boolean;
+  // AE's own names, each only where it differs from AE's default (src/ae/export-defaults.ts, P3-39); absent on an export older than these fields too
+  motionBlur?: boolean;
+  frameBlending?: boolean;
+  pixelAspect?: number;
+  shutterAngle?: number;
+  shutterPhase?: number;
+  displayStartTime?: number;
+  dropFrame?: boolean;
+  resolutionFactor?: number[];
+  preserveNestedFrameRate?: boolean;
+  preserveNestedResolution?: boolean;
+  renderer?: string;
+  motionBlurSamplesPerFrame?: number;
+  motionBlurAdaptiveSampleLimit?: number;
 }
 
 // RawProperty values and keys in an ExportDoc are AE-native: times in seconds (Keyframe.t holds keyTime, fractional), arrays as AE
 // reports them (three position elements, four color channels), raw ease numbers in the ae block, LayerIndex and MaskIndex values
 // as tokens or mask names. readExport converts to IR units; the IR never holds AE units.
 export interface ExportLayer {
-  // token: the first comment line matching ^aeb:(fig|cl|ae|svg|lt): (the exporter mints aeb:ae:<ulid> when none); comment: the remaining lines;
-  // copyOf: the token a layer with a lower Layer.id kept, where this one held it too and was minted (P3-23)
+  // token: the first text of the comment that holds to the id grammar, or '' where there is none; comment: what a human wrote around it. The exporter
+  // decides nothing and writes nothing, so a token may have two holders, each with its Layer.id, and Node decides (P3-28). copyOf is what the first exporter
+  // wrote (P3-23): real exports hold it, and nothing reads it (P3-35)
   identity: { token: string; layerId: number; name: string; comment: string; copyOf?: string };
-  // seconds; parent and matte.source are tokens (the walker resolves Layer references to tokens; a layer without a token gets one first)
+  // seconds; parent and matte.source are references: the layer's token where that names one layer of the comp, and otherwise layer:<Layer.id>
   flags: {
     enabled: boolean;
     shy: boolean;
@@ -1375,8 +1418,19 @@ export interface ExportLayer {
     collapse: boolean;
     motionBlur: boolean;
     dimensionsSeparated: boolean;
+    // AE's own names, each only where it differs from AE's default (src/ae/export-defaults.ts, P3-39), and never where it reads undefined on this kind of layer (p49)
+    threeDLayer?: boolean;
+    threeDPerChar?: boolean;
+    autoOrient?: string;
+    quality?: string;
+    samplingQuality?: string;
+    frameBlendingType?: string;
+    preserveTransparency?: boolean;
+    effectsActive?: boolean;
+    audioEnabled?: boolean;
+    timeRemapEnabled?: boolean;
   };
-  // what the layer is made from, so readExport can tell layer kinds apart: comp is the precomp's comp id; color, width and height
+  // what the layer is made from, so readExport can tell layer kinds apart: comp is the precomp's comp reference (ExportDoc.roots); color, width and height
   // describe a solid or adjustment source, name, width and height a footage source; error when the source could not be read
   source?: {
     kind: 'shape' | 'text' | 'null' | 'solid' | 'adjustment' | 'precomp' | 'footage' | 'camera' | 'light' | 'other';
@@ -1570,6 +1624,8 @@ export interface RunJson {
   buildId: string;
   calibration: string; // the AEB_MANIFEST.calibration key used ('26.5-mac' or 'default')
   chunks: { file: string; ms: number; sha8?: string }[]; // sha8 from AEB_MANIFEST, printed per chunk (6.1)
+  // CompItem.id by the comp's identity token (P3-28); absent on a run older than this field
+  comps?: Record<string, number>;
   // keyed by identity token; rovingTimes: matchPath -> AE-assigned keyTime per roving key
   layers: Record<
     string,

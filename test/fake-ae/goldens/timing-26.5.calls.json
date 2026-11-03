@@ -76,7 +76,7 @@
    "channels": []
   }
  ],
- "maxDepthSeen": 12,
+ "maxDepthSeen": 13,
  "entries": [
   {
    "run": "build",
@@ -740,6 +740,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "cl:01JBG7QZ7V3M2X9K4N5P6R8SBG",
      "nodeId": "",
      "fileKey": "PHASE0FIXTURE",
      "url": ""
@@ -768,6 +769,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "cl:01JBG7QZ7V3M2X9K4N5P6R8SBG",
        "nodeId": "",
        "fileKey": "PHASE0FIXTURE",
        "url": ""
@@ -1407,6 +1409,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "fig:1:3",
      "nodeId": "1:3",
      "fileKey": "PHASE0FIXTURE",
      "url": ""
@@ -1435,6 +1438,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "fig:1:3",
        "nodeId": "1:3",
        "fileKey": "PHASE0FIXTURE",
        "url": ""
@@ -1707,6 +1711,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "fig:1:4",
      "nodeId": "1:4",
      "fileKey": "PHASE0FIXTURE",
      "url": ""
@@ -1735,6 +1740,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "fig:1:4",
        "nodeId": "1:4",
        "fileKey": "PHASE0FIXTURE",
        "url": ""
@@ -1978,7 +1984,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge 0.1.0 build 01JBTIMING0FAKEAE000000000\rlayers 3, built 3, failed 0, skipped 0, text 1, substituted fonts 0\rpresets 0, preset failures 0, 75 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference o...(1934 chars)",
+    "aebridge 0.1.0 build 01JBTIMING0FAKEAE000000000\rlayers 3, built 3, failed 0, skipped 0, text 1, substituted fonts 0\rpresets 0, preset failures 0, 75 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference o...(1960 chars)",
     {
      "multiline": true,
      "readonly": true,
@@ -2212,7 +2218,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 1, layers 3, properties 79, keys 5, new tokens 0, channel folders, 217 ms (read 96, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/phase0.aep\r#aeb-crc32 57800826 11603",
+    "aebridge export 0.1.0\rcomps 1, layers 3, properties 79, keys 5, channel folders, 230 ms (read 106, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/phase0.aep\r#aeb-crc32 486890bf 11728",
     {
      "multiline": true,
      "readonly": true,

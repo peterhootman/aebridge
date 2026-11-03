@@ -8,12 +8,15 @@
 //   spaceBefore (24.0+), box { size, vAlign, firstBaselineFromTop, autoFit } for box text (vAlign and the pin on
 //   24.6+), and runs (24.3+, [] when the text has one style).
 // Everything AE reports beyond the IR goes into `ae`: autoLeading, composedLineCount, baselineLocs, boxTextPos,
-// pointText, the enum names (justification, fontCapsOption, boxVerticalAlignment, boxAutoFitPolicy) and the
-// fontObject facts (postScriptName, familyName, styleName, isSubstitute). Every read is guarded: box-only
-// members throw on point text and some attributes throw when unset.
+// pointText, the enum names (justification, fontCapsOption, boxVerticalAlignment, boxAutoFitPolicy), the
+// fontObject facts (postScriptName, familyName, styleName, isSubstitute) and, where one differs from AE's default, the
+// members of AEB.X.ATTRS.text. Every read is guarded: box-only members throw on point text and some attributes throw when unset.
 // Runs: a CharacterRange reads a mixed attribute as undefined, so ranges are split in halves (explicit stack,
 // left half first) until each range is uniform or one character long, then neighbours with equal styles are
-// merged. A range may not span the final carriage return, so the scan stops before it.
+// merged. A range may not span the final carriage return, so the scan stops before it. All 25 members of a range go through this (P3-39): the four of
+// RUN_FIELDS on every run, and those of AEB.X.ATTRS.run where they differ from AE's default. Leading and kerning read undefined with no mix (p49), so they
+// do not split a range, and a written number is found through autoLeading and autoKernType, which it moves. strokeColor reads undefined on every range and
+// is not read.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.X.RUN_FIELDS = [['font', 'font'], ['fontSize', 'size'], ['fillColor', 'fill'], ['tracking', 'tracking']];
@@ -74,6 +77,7 @@ AEB.X.textOut = function (ctx, td) {
   } catch (e) {
     // unreadable
   }
+  AEB.X.differing(td, AEB.X.ATTRS.text, ae);
   ae.autoLeading = AEB.X.member(td, 'autoLeading');
   ae.pointText = AEB.X.member(td, 'pointText');
   ae.composedLineCount = AEB.X.member(td, 'composedLineCount');
@@ -149,8 +153,19 @@ AEB.X.textOut = function (ctx, td) {
   return o;
 };
 
-// The style of a character range, and whether any attribute reads as mixed (undefined).
-AEB.X.rangeStyle = function (cr) {
+// The rows of the table this version has, which is what the document reads: a member it lacks reads undefined on every range, which says nothing of a mix.
+AEB.X.runRows = function (td) {
+  var rows = AEB.X.ATTRS.run, out = [], i;
+  for (i = 0; i < rows.length; i++) {
+    if (rows[i][1] === null || AEB.X.attr(td, rows[i]) !== undefined) {
+      out.push(rows[i]);
+    }
+  }
+  return out;
+};
+
+// The style of a character range, and whether any attribute reads as mixed (undefined): all the run's fields, what differs from AE's default among those of the table.
+AEB.X.rangeStyle = function (cr, rows) {
   var st = { mixed: false, values: {} }, i, v;
   for (i = 0; i < AEB.X.RUN_FIELDS.length; i++) {
     v = AEB.X.member(cr, AEB.X.RUN_FIELDS[i][0]);
@@ -160,20 +175,27 @@ AEB.X.rangeStyle = function (cr) {
       st.values[AEB.X.RUN_FIELDS[i][1]] = v;
     }
   }
+  for (i = 0; i < rows.length; i++) {
+    v = AEB.X.attr(cr, rows[i]);
+    if (v === undefined) {
+      st.mixed = st.mixed || rows[i][1] !== null;
+    } else if (!AEB.X.sameAttr(v, rows[i][1])) {
+      st.values[rows[i][0]] = v;
+    }
+  }
   return st;
 };
 
+// Two styles are one where every field either holds is the same.
 AEB.X.sameStyle = function (a, b) {
-  var i, name, x, y;
-  for (i = 0; i < AEB.X.RUN_FIELDS.length; i++) {
-    name = AEB.X.RUN_FIELDS[i][1];
-    x = a[name];
-    y = b[name];
-    if (AEB.X.isArray(x) && AEB.X.isArray(y)) {
-      if (x.join(',') !== y.join(',')) {
-        return false;
-      }
-    } else if (x !== y) {
+  var k;
+  for (k in a) {
+    if (AEB.X.has(a, k) && !AEB.X.sameAttr(a[k], b[k])) {
+      return false;
+    }
+  }
+  for (k in b) {
+    if (AEB.X.has(b, k) && !AEB.X.has(a, k)) {
       return false;
     }
   }
@@ -182,7 +204,7 @@ AEB.X.sameStyle = function (a, b) {
 
 // Returns the runs ([] when the whole text has one style).
 AEB.X.textRuns = function (ctx, td) {
-  var text = String(td.text), end = text.length, stack, runs = [], merged = [], r, st, mid, guard = 0, i, k, last, out = [];
+  var text = String(td.text), end = text.length, stack, runs = [], merged = [], rows = AEB.X.runRows(td), r, st, mid, guard = 0, i, k, last, out = [];
   if (end && text.charAt(end - 1) === '\r') {
     end--;
   }
@@ -193,7 +215,7 @@ AEB.X.textRuns = function (ctx, td) {
   while (stack.length && guard < AEB.X.RUN_SCAN_LIMIT) {
     guard++;
     r = stack.pop();
-    st = AEB.X.rangeStyle(td['characterRange'](r[0], r[1]));
+    st = AEB.X.rangeStyle(td['characterRange'](r[0], r[1]), rows);
     if (st.mixed && r[1] - r[0] > 1) {
       mid = Math.floor((r[0] + r[1]) / 2);
       stack.push([mid, r[1]]);

@@ -1189,6 +1189,191 @@ var init_typed_map = __esm({
   }
 });
 
+// node_modules/ulid/dist/node/index.js
+function randomChar(prng) {
+  const randomPosition = Math.floor(prng() * ENCODING_LEN) % ENCODING_LEN;
+  return ENCODING.charAt(randomPosition);
+}
+function detectPRNG(root) {
+  const rootLookup = detectRoot();
+  const globalCrypto = rootLookup && (rootLookup.crypto || rootLookup.msCrypto) || (typeof import_node_crypto2.default !== "undefined" ? import_node_crypto2.default : null);
+  if (typeof globalCrypto?.getRandomValues === "function") {
+    return () => {
+      const buffer = new Uint8Array(1);
+      globalCrypto.getRandomValues(buffer);
+      return buffer[0] / 256;
+    };
+  } else if (typeof globalCrypto?.randomBytes === "function") {
+    return () => globalCrypto.randomBytes(1).readUInt8() / 256;
+  } else if (import_node_crypto2.default?.randomBytes) {
+    return () => import_node_crypto2.default.randomBytes(1).readUInt8() / 256;
+  }
+  throw new ULIDError(ULIDErrorCode.PRNGDetectFailure, "Failed to find a reliable PRNG");
+}
+function detectRoot() {
+  if (inWebWorker())
+    return self;
+  if (typeof window !== "undefined") {
+    return window;
+  }
+  if (typeof global !== "undefined") {
+    return global;
+  }
+  if (typeof globalThis !== "undefined") {
+    return globalThis;
+  }
+  return null;
+}
+function encodeRandom(len2, prng) {
+  let str4 = "";
+  for (; len2 > 0; len2--) {
+    str4 = randomChar(prng) + str4;
+  }
+  return str4;
+}
+function encodeTime(now, len2 = TIME_LEN) {
+  if (isNaN(now)) {
+    throw new ULIDError(ULIDErrorCode.EncodeTimeValueMalformed, `Time must be a number: ${now}`);
+  } else if (now > TIME_MAX) {
+    throw new ULIDError(ULIDErrorCode.EncodeTimeSizeExceeded, `Cannot encode a time larger than ${TIME_MAX}: ${now}`);
+  } else if (now < 0) {
+    throw new ULIDError(ULIDErrorCode.EncodeTimeNegative, `Time must be positive: ${now}`);
+  } else if (Number.isInteger(now) === false) {
+    throw new ULIDError(ULIDErrorCode.EncodeTimeValueMalformed, `Time must be an integer: ${now}`);
+  }
+  let mod, str4 = "";
+  for (let currentLen = len2; currentLen > 0; currentLen--) {
+    mod = now % ENCODING_LEN;
+    str4 = ENCODING.charAt(mod) + str4;
+    now = (now - mod) / ENCODING_LEN;
+  }
+  return str4;
+}
+function inWebWorker() {
+  return typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope;
+}
+function ulid(seedTime, prng) {
+  const currentPRNG = prng || detectPRNG();
+  const seed = !seedTime || isNaN(seedTime) ? Date.now() : seedTime;
+  return encodeTime(seed, TIME_LEN) + encodeRandom(RANDOM_LEN, currentPRNG);
+}
+var import_node_crypto2, ENCODING, ENCODING_LEN, RANDOM_LEN, TIME_LEN, TIME_MAX, ULIDErrorCode, ULIDError;
+var init_node = __esm({
+  "node_modules/ulid/dist/node/index.js"() {
+    import_node_crypto2 = __toESM(require("node:crypto"), 1);
+    ENCODING = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    ENCODING_LEN = 32;
+    RANDOM_LEN = 16;
+    TIME_LEN = 10;
+    TIME_MAX = 281474976710655;
+    (function(ULIDErrorCode2) {
+      ULIDErrorCode2["Base32IncorrectEncoding"] = "B32_ENC_INVALID";
+      ULIDErrorCode2["DecodeTimeInvalidCharacter"] = "DEC_TIME_CHAR";
+      ULIDErrorCode2["DecodeTimeValueMalformed"] = "DEC_TIME_MALFORMED";
+      ULIDErrorCode2["EncodeTimeNegative"] = "ENC_TIME_NEG";
+      ULIDErrorCode2["EncodeTimeSizeExceeded"] = "ENC_TIME_SIZE_EXCEED";
+      ULIDErrorCode2["EncodeTimeValueMalformed"] = "ENC_TIME_MALFORMED";
+      ULIDErrorCode2["PRNGDetectFailure"] = "PRNG_DETECT";
+      ULIDErrorCode2["ULIDInvalid"] = "ULID_INVALID";
+      ULIDErrorCode2["Unexpected"] = "UNEXPECTED";
+      ULIDErrorCode2["UUIDInvalid"] = "UUID_INVALID";
+    })(ULIDErrorCode || (ULIDErrorCode = {}));
+    ULIDError = class extends Error {
+      constructor(errorCode, message) {
+        super(`${message} (${errorCode})`);
+        this.name = "ULIDError";
+        this.code = errorCode;
+      }
+    };
+  }
+});
+
+// src/ir/ids.ts
+function newId(prefix = "cl") {
+  return prefix + ":" + ulid();
+}
+function uuid5(name, namespace = SVG_ID_NAMESPACE) {
+  const ns = namespace.replace(/-/g, "");
+  if (!/^[0-9a-f]{32}$/i.test(ns)) throw new Error(`uuid5: namespace is not a uuid: ${namespace}`);
+  const hash = (0, import_node_crypto3.createHash)("sha1");
+  hash.update(Buffer.from(ns, "hex"));
+  hash.update(Buffer.from(name, "utf8"));
+  const bytes = hash.digest().subarray(0, 16);
+  bytes[6] = bytes[6] & 15 | 80;
+  bytes[8] = bytes[8] & 63 | 128;
+  const hex3 = bytes.toString("hex");
+  return `${hex3.slice(0, 8)}-${hex3.slice(8, 12)}-${hex3.slice(12, 16)}-${hex3.slice(16, 20)}-${hex3.slice(20)}`;
+}
+function svgId(xpath) {
+  return "svg:" + uuid5(xpath);
+}
+function lottieId(compIndex2, ind) {
+  return `lt:${compIndex2}:${ind}`;
+}
+function isFigId(id) {
+  return id.startsWith("fig:") && FIGMA_NODE_RE.test(id.slice(4));
+}
+function isClId(id) {
+  return id.startsWith("cl:") && ULID_RE.test(id.slice(3));
+}
+function isAeId(id) {
+  return id.startsWith("ae:") && ULID_RE.test(id.slice(3));
+}
+function isSvgId(id) {
+  return id.startsWith("svg:") && UUID_RE.test(id.slice(4));
+}
+function isLottieId(id) {
+  return id.startsWith("lt:") && LOTTIE_RE.test(id.slice(3));
+}
+function idPrefix(id) {
+  if (isFigId(id)) return "fig";
+  if (isClId(id)) return "cl";
+  if (isAeId(id)) return "ae";
+  if (isSvgId(id)) return "svg";
+  if (isLottieId(id)) return "lt";
+  return null;
+}
+function isValidId(id) {
+  return idPrefix(id) !== null;
+}
+function toToken(id) {
+  if (!isValidId(id)) throw new Error(`toToken: not a layer id: ${id}`);
+  return "aeb:" + id;
+}
+function commentToken(comment) {
+  return TOKEN_TEXT.exec(comment.replace(/\r\n|\r/g, "\n").split("\n").find((line) => TOKEN_TEXT.test(line)) ?? "")?.[2] ?? null;
+}
+function noteOf(comment) {
+  return comment.split(/\r\n|\r|\n/).map((line) => {
+    let out2 = line;
+    for (let m = TOKEN_TEXT.exec(out2); m !== null; m = TOKEN_TEXT.exec(out2)) out2 = `${out2.slice(0, m.index)}${m[1]}${out2.slice(m.index + m[0].length)}`;
+    return out2 === line ? line : out2.trim();
+  }).filter((line, i2, all) => line !== "" || all.length === 1 || i2 > 0).join("\r");
+}
+function aeLayerId(layerId) {
+  return `ae:A${String(layerId).padStart(25, "0")}`;
+}
+function aeCompId(itemId) {
+  return `ae:C${String(itemId).padStart(25, "0")}`;
+}
+var import_node_crypto3, SVG_ID_NAMESPACE, ULID_RE, FIGMA_NODE_RE, UUID_RE, LOTTIE_RE, TOKEN_ID, TOKEN_TEXT, TOKEN_SOURCE, TOKEN_HEAD;
+var init_ids2 = __esm({
+  "src/ir/ids.ts"() {
+    "use strict";
+    import_node_crypto3 = require("node:crypto");
+    init_node();
+    SVG_ID_NAMESPACE = "7c3a9f2e-5b1d-4e8a-9c6f-2d4b8e1a7f35";
+    ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/;
+    FIGMA_NODE_RE = /^I?\d+:\d+(;\d+:\d+)*$/;
+    UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    LOTTIE_RE = /^\d+:\d+$/;
+    TOKEN_ID = String.raw`aeb:(fig:I?\d+:\d+(;\d+:\d+)*|(cl|ae):[0-9A-HJKMNP-TV-Z]{26}|svg:[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|lt:(\d+:\d+|comp:\S+))`;
+    TOKEN_TEXT = new RegExp(String.raw`(^|\s)(${TOKEN_ID})`);
+    TOKEN_SOURCE = TOKEN_TEXT.source;
+    TOKEN_HEAD = new RegExp(`^${TOKEN_ID}`);
+  }
+});
+
 // src/shared/home.ts
 function aebHome(env = process.env, platform = process.platform) {
   const own2 = env["AEB_HOME"];
@@ -1243,8 +1428,8 @@ var require_code = __commonJS({
       emptyStr() {
         if (this._items.length > 1)
           return false;
-        const item13 = this._items[0];
-        return item13 === "" || item13 === '""';
+        const item14 = this._items[0];
+        return item14 === "" || item14 === '""';
       }
       get str() {
         var _a;
@@ -2233,8 +2418,8 @@ var require_util = __commonJS({
     var code_1 = require_code();
     function toHash(arr) {
       const hash = {};
-      for (const item13 of arr)
-        hash[item13] = true;
+      for (const item14 of arr)
+        hash[item14] = true;
       return hash;
     }
     exports2.toHash = toHash;
@@ -6573,19 +6758,19 @@ var require_uniqueItems = __commonJS({
           return itemTypes.length > 0 && !itemTypes.some((t) => t === "object" || t === "array");
         }
         function loopN(i2, j) {
-          const item13 = gen.name("item");
-          const wrongType = (0, dataType_1.checkDataTypes)(itemTypes, item13, it.opts.strictNumbers, dataType_1.DataType.Wrong);
+          const item14 = gen.name("item");
+          const wrongType = (0, dataType_1.checkDataTypes)(itemTypes, item14, it.opts.strictNumbers, dataType_1.DataType.Wrong);
           const indices = gen.const("indices", (0, codegen_1._)`{}`);
           gen.for((0, codegen_1._)`;${i2}--;`, () => {
-            gen.let(item13, (0, codegen_1._)`${data2}[${i2}]`);
+            gen.let(item14, (0, codegen_1._)`${data2}[${i2}]`);
             gen.if(wrongType, (0, codegen_1._)`continue`);
             if (itemTypes.length > 1)
-              gen.if((0, codegen_1._)`typeof ${item13} == "string"`, (0, codegen_1._)`${item13} += "_"`);
-            gen.if((0, codegen_1._)`typeof ${indices}[${item13}] == "number"`, () => {
-              gen.assign(j, (0, codegen_1._)`${indices}[${item13}]`);
+              gen.if((0, codegen_1._)`typeof ${item14} == "string"`, (0, codegen_1._)`${item14} += "_"`);
+            gen.if((0, codegen_1._)`typeof ${indices}[${item14}] == "number"`, () => {
+              gen.assign(j, (0, codegen_1._)`${indices}[${item14}]`);
               cxt.error();
               gen.assign(valid, false).break();
-            }).code((0, codegen_1._)`${indices}[${item13}] = ${i2}`);
+            }).code((0, codegen_1._)`${indices}[${item14}] = ${i2}`);
           });
         }
         function loopN2(i2, j) {
@@ -8976,6 +9161,28 @@ var init_schema = __esm({
                 },
                 shifted: {
                   $ref: "#/$defs/Record%3Cstring%2CRecord%3Cstring%2Cstring%5B%5D%3E%3E"
+                },
+                ids: {
+                  $ref: "#/$defs/IdMap"
+                },
+                notHeld: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      id: {
+                        type: "string"
+                      },
+                      pointer: {
+                        type: "string"
+                      }
+                    },
+                    required: [
+                      "id",
+                      "pointer"
+                    ],
+                    additionalProperties: false
+                  }
                 }
               },
               required: [
@@ -9024,6 +9231,28 @@ var init_schema = __esm({
             items: {
               type: "string"
             }
+          }
+        },
+        IdMap: {
+          type: "object",
+          properties: {
+            layers: {
+              $ref: "#/$defs/Record%3Cstring%2Cnumber%3E"
+            },
+            comps: {
+              $ref: "#/$defs/Record%3Cstring%2Cnumber%3E"
+            }
+          },
+          required: [
+            "layers",
+            "comps"
+          ],
+          additionalProperties: false
+        },
+        "Record<string,number>": {
+          type: "object",
+          additionalProperties: {
+            type: "number"
           }
         },
         Folder: {
@@ -9574,6 +9803,12 @@ var init_schema = __esm({
             },
             origin: {
               $ref: "#/$defs/Origin"
+            },
+            extra: {
+              type: "array",
+              items: {
+                $ref: "#/$defs/PropertyGroup"
+              }
             }
           },
           required: [
@@ -11358,6 +11593,15 @@ var init_schema = __esm({
             },
             locked: {
               type: "boolean"
+            },
+            rotoBezier: {
+              type: "boolean"
+            },
+            maskFeatherFalloff: {
+              type: "string"
+            },
+            maskMotionBlur: {
+              type: "string"
             }
           },
           additionalProperties: false
@@ -11393,6 +11637,9 @@ var init_schema = __esm({
               }
             },
             expression: {
+              type: "string"
+            },
+            expressionOff: {
               type: "string"
             },
             played: {
@@ -15454,6 +15701,25 @@ var init_export_schema = __esm({
                 $ref: "#/$defs/ExportComp"
               }
             },
+            projectComps: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  itemId: {
+                    type: "number"
+                  },
+                  name: {
+                    type: "string"
+                  }
+                },
+                required: [
+                  "itemId",
+                  "name"
+                ],
+                additionalProperties: false
+              }
+            },
             filtered: {
               $ref: "#/$defs/Record%3Cstring%2Cnumber%3E"
             },
@@ -15476,6 +15742,9 @@ var init_export_schema = __esm({
           properties: {
             id: {
               type: "string"
+            },
+            itemId: {
+              type: "number"
             },
             name: {
               type: "string"
@@ -15542,6 +15811,48 @@ var init_export_schema = __esm({
             },
             hideShyLayers: {
               type: "boolean"
+            },
+            motionBlur: {
+              type: "boolean"
+            },
+            frameBlending: {
+              type: "boolean"
+            },
+            pixelAspect: {
+              type: "number"
+            },
+            shutterAngle: {
+              type: "number"
+            },
+            shutterPhase: {
+              type: "number"
+            },
+            displayStartTime: {
+              type: "number"
+            },
+            dropFrame: {
+              type: "boolean"
+            },
+            resolutionFactor: {
+              type: "array",
+              items: {
+                type: "number"
+              }
+            },
+            preserveNestedFrameRate: {
+              type: "boolean"
+            },
+            preserveNestedResolution: {
+              type: "boolean"
+            },
+            renderer: {
+              type: "string"
+            },
+            motionBlurSamplesPerFrame: {
+              type: "number"
+            },
+            motionBlurAdaptiveSampleLimit: {
+              type: "number"
             }
           },
           required: [
@@ -15583,6 +15894,21 @@ var init_export_schema = __esm({
             },
             protected: {
               type: "boolean"
+            },
+            chapter: {
+              type: "string"
+            },
+            cuePointName: {
+              type: "string"
+            },
+            eventCuePoint: {
+              type: "boolean"
+            },
+            url: {
+              type: "string"
+            },
+            frameTarget: {
+              type: "string"
             }
           },
           required: [
@@ -15699,6 +16025,36 @@ var init_export_schema = __esm({
                   type: "boolean"
                 },
                 dimensionsSeparated: {
+                  type: "boolean"
+                },
+                threeDLayer: {
+                  type: "boolean"
+                },
+                threeDPerChar: {
+                  type: "boolean"
+                },
+                autoOrient: {
+                  type: "string"
+                },
+                quality: {
+                  type: "string"
+                },
+                samplingQuality: {
+                  type: "string"
+                },
+                frameBlendingType: {
+                  type: "string"
+                },
+                preserveTransparency: {
+                  type: "boolean"
+                },
+                effectsActive: {
+                  type: "boolean"
+                },
+                audioEnabled: {
+                  type: "boolean"
+                },
+                timeRemapEnabled: {
                   type: "boolean"
                 }
               },
@@ -15824,6 +16180,15 @@ var init_export_schema = __esm({
             },
             locked: {
               type: "boolean"
+            },
+            rotoBezier: {
+              type: "boolean"
+            },
+            maskFeatherFalloff: {
+              type: "string"
+            },
+            maskMotionBlur: {
+              type: "string"
             }
           },
           additionalProperties: false
@@ -15859,6 +16224,9 @@ var init_export_schema = __esm({
               }
             },
             expression: {
+              type: "string"
+            },
+            expressionOff: {
               type: "string"
             },
             played: {
@@ -16204,8 +16572,11 @@ var init_run_schema = __esm({
                 additionalProperties: false
               }
             },
+            comps: {
+              $ref: "#/$defs/Record%3Cstring%2Cnumber%3E"
+            },
             layers: {
-              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-70534-71821-src_ir_types.ts-70514-71825-src_ir_types.ts-70362-71826-src_ir_types.ts-69880-73469-src_ir_types.ts-0-81205%3E"
+              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-73959-75246-src_ir_types.ts-73939-75250-src_ir_types.ts-73838-75251-src_ir_types.ts-73178-76894-src_ir_types.ts-0-84630%3E"
             },
             warnings: {
               type: "array",
@@ -16519,7 +16890,13 @@ var init_run_schema = __esm({
           ],
           additionalProperties: false
         },
-        "Record<string,structure-src_ir_types.ts-70534-71821-src_ir_types.ts-70514-71825-src_ir_types.ts-70362-71826-src_ir_types.ts-69880-73469-src_ir_types.ts-0-81205>": {
+        "Record<string,number>": {
+          type: "object",
+          additionalProperties: {
+            type: "number"
+          }
+        },
+        "Record<string,structure-src_ir_types.ts-73959-75246-src_ir_types.ts-73939-75250-src_ir_types.ts-73838-75251-src_ir_types.ts-73178-76894-src_ir_types.ts-0-84630>": {
           type: "object",
           additionalProperties: {
             type: "object",
@@ -16949,7 +17326,7 @@ function canonical(v) {
   return `{${Object.keys(o).sort().map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`).join(",")}}`;
 }
 function tableDigest() {
-  return (0, import_node_crypto3.createHash)("sha256").update(canonical(CALIBRATION)).digest("hex");
+  return (0, import_node_crypto5.createHash)("sha256").update(canonical(CALIBRATION)).digest("hex");
 }
 function calibrationRef(assumed) {
   return { file: CALIBRATION_FILE, sha256: tableDigest(), assumed: [...new Set(assumed)].sort() };
@@ -16970,11 +17347,11 @@ function buildRates(aeTarget = "26.5", os8 = "mac") {
     msPerPayloadMB: n("runtime.msPerPayloadMB", 1500)
   };
 }
-var import_node_crypto3, CALIBRATION, CALIBRATION_FILE, names, CalibrationError;
+var import_node_crypto5, CALIBRATION, CALIBRATION_FILE, names, CalibrationError;
 var init_calibration2 = __esm({
   "src/calibration.ts"() {
     "use strict";
-    import_node_crypto3 = require("node:crypto");
+    import_node_crypto5 = require("node:crypto");
     init_calibration();
     CALIBRATION = calibration_default;
     CALIBRATION_FILE = "calibration.json";
@@ -17501,9 +17878,9 @@ function groupMatrix(t, frame, fps) {
 }
 function strokeHalf(items, frame, fps) {
   let w2 = 0;
-  for (const item13 of items) {
-    if ((item13.kind === "stroke" || item13.kind === "gradientStroke") && item13.enabled !== false) {
-      w2 = Math.max(w2, Math.abs(sampleTrack(item13.width, frame, fps)));
+  for (const item14 of items) {
+    if ((item14.kind === "stroke" || item14.kind === "gradientStroke") && item14.enabled !== false) {
+      w2 = Math.max(w2, Math.abs(sampleTrack(item14.width, frame, fps)));
     }
   }
   return w2 / 2;
@@ -17511,29 +17888,29 @@ function strokeHalf(items, frame, fps) {
 function itemsExtent(items, m, inheritedHalf, frame, fps) {
   const half = Math.max(inheritedHalf, strokeHalf(items, frame, fps));
   let e = null;
-  for (const item13 of items) {
-    if (item13.enabled === false) continue;
-    switch (item13.kind) {
+  for (const item14 of items) {
+    if (item14.enabled === false) continue;
+    switch (item14.kind) {
       case "group": {
-        const gm = multiply(m, groupMatrix(item13.transform, frame, fps));
-        e = unionExtent(e, itemsExtent(item13.items, gm, half, frame, fps));
+        const gm = multiply(m, groupMatrix(item14.transform, frame, fps));
+        e = unionExtent(e, itemsExtent(item14.items, gm, half, frame, fps));
         break;
       }
       case "path":
-        e = unionExtent(e, padExtent(pathExtent(samplePath(item13.path, frame, fps), m), half));
+        e = unionExtent(e, padExtent(pathExtent(samplePath(item14.path, frame, fps), m), half));
         break;
       case "rect":
       case "ellipse": {
-        const c = sampleTrack(item13.position, frame, fps);
-        const s = sampleTrack(item13.size, frame, fps);
+        const c = sampleTrack(item14.position, frame, fps);
+        const s = sampleTrack(item14.size, frame, fps);
         const hw = Math.abs(s[0]) / 2, hh = Math.abs(s[1]) / 2;
         const corners = [[c[0] - hw, c[1] - hh], [c[0] + hw, c[1] - hh], [c[0] + hw, c[1] + hh], [c[0] - hw, c[1] + hh]];
         e = unionExtent(e, padExtent(extentOfPoints(corners, m), half));
         break;
       }
       case "polystar": {
-        const c = sampleTrack(item13.position, frame, fps);
-        const r = Math.abs(sampleTrack(item13.outerRadius, frame, fps));
+        const c = sampleTrack(item14.position, frame, fps);
+        const r = Math.abs(sampleTrack(item14.outerRadius, frame, fps));
         const corners = [[c[0] - r, c[1] - r], [c[0] + r, c[1] - r], [c[0] + r, c[1] + r], [c[0] - r, c[1] + r]];
         e = unionExtent(e, padExtent(extentOfPoints(corners, m), half));
         break;
@@ -18057,27 +18434,27 @@ function pathRect(path47) {
 }
 function itemsRect(items) {
   let rects = [];
-  for (const item13 of items) {
-    if (!item13.enabled) continue;
-    switch (item13.kind) {
+  for (const item14 of items) {
+    if (!item14.enabled) continue;
+    switch (item14.kind) {
       case "group": {
-        const inner = itemsRect(item13.items);
+        const inner = itemsRect(item14.items);
         if (inner === null) continue;
-        const m = transformMatrix(item13.transform);
+        const m = transformMatrix(item14.transform);
         if (m === null) return null;
         rects.push(transformRect(inner, m));
         break;
       }
       case "path": {
-        const p = staticValue(item13.path);
+        const p = staticValue(item14.path);
         if (p === void 0) return null;
         rects.push(pathRect(p));
         break;
       }
       case "rect":
       case "ellipse": {
-        const size = staticValue(item13.size);
-        const position = staticValue(item13.position);
+        const size = staticValue(item14.size);
+        const position = staticValue(item14.position);
         if (size === void 0 || position === void 0) return null;
         rects.push({ x0: position[0] - size[0] / 2, y0: position[1] - size[1] / 2, x1: position[0] + size[0] / 2, y1: position[1] + size[1] / 2 });
         break;
@@ -18085,8 +18462,8 @@ function itemsRect(items) {
       case "merge": {
         const present = rects.filter((r) => r !== null);
         if (present.length === 0) break;
-        if (item13.mode === 3) rects = [present[0]];
-        else if (item13.mode === 4) {
+        if (item14.mode === 3) rects = [present[0]];
+        else if (item14.mode === 4) {
           const x0 = Math.max(...present.map((r) => r.x0));
           const y0 = Math.max(...present.map((r) => r.y0));
           const x1 = Math.min(...present.map((r) => r.x1));
@@ -18197,29 +18574,29 @@ function transformPathLint(path47, m) {
 function itemsHull(items, m) {
   let rects = [];
   const K = 0.5522847498;
-  for (const item13 of items) {
-    if (!item13.enabled) continue;
-    switch (item13.kind) {
+  for (const item14 of items) {
+    if (!item14.enabled) continue;
+    switch (item14.kind) {
       case "group": {
-        const g = transformMatrix(item13.transform);
+        const g = transformMatrix(item14.transform);
         if (g === null) return null;
-        const inner = itemsHull(item13.items, multiplyMat(m, g));
+        const inner = itemsHull(item14.items, multiplyMat(m, g));
         if (inner === null) {
-          if (item13.items.some((x) => x.enabled && ["path", "rect", "ellipse", "group", "polystar", "trim", "offset", "roundCorners", "repeater"].includes(x.kind))) return null;
+          if (item14.items.some((x) => x.enabled && ["path", "rect", "ellipse", "group", "polystar", "trim", "offset", "roundCorners", "repeater"].includes(x.kind))) return null;
           continue;
         }
         rects.push(inner);
         break;
       }
       case "path": {
-        const p = staticValue(item13.path);
+        const p = staticValue(item14.path);
         if (p === void 0) return null;
         rects.push(pathRect(transformPathLint(p, m)));
         break;
       }
       case "rect": {
-        const size = staticValue(item13.size);
-        const position = staticValue(item13.position);
+        const size = staticValue(item14.size);
+        const position = staticValue(item14.position);
         if (size === void 0 || position === void 0) return null;
         const [cx, cy] = position;
         const hw = size[0] / 2;
@@ -18228,8 +18605,8 @@ function itemsHull(items, m) {
         break;
       }
       case "ellipse": {
-        const size = staticValue(item13.size);
-        const position = staticValue(item13.position);
+        const size = staticValue(item14.size);
+        const position = staticValue(item14.position);
         if (size === void 0 || position === void 0) return null;
         const [cx, cy] = position;
         const rx = size[0] / 2;
@@ -18246,8 +18623,8 @@ function itemsHull(items, m) {
       case "merge": {
         const present2 = rects.filter((r) => r !== null);
         if (present2.length === 0) break;
-        if (item13.mode === 3) rects = [present2[0]];
-        else if (item13.mode === 4) return null;
+        if (item14.mode === 3) rects = [present2[0]];
+        else if (item14.mode === 4) return null;
         else rects = [unionRects(present2)];
         break;
       }
@@ -18289,7 +18666,7 @@ function anchorChain(doc, compId, seen) {
   if (hm === null) return null;
   return { matrix: mul(up.matrix, hm), root: up.root };
 }
-var SCAN_STOP, AABB_WARN_PX, AABB_ERROR_PX, Linter, TOKEN_HEAD;
+var SCAN_STOP, AABB_WARN_PX, AABB_ERROR_PX, Linter;
 var init_lint = __esm({
   "src/ir/lint.ts"() {
     "use strict";
@@ -18297,6 +18674,7 @@ var init_lint = __esm({
     init_typed_map();
     init_bounds();
     init_arity();
+    init_ids2();
     init_walk();
     init_enums();
     SCAN_STOP = /* @__PURE__ */ new Set(["origin", "extra", "ae", "authored", "baked", "place", "crop", "createdBy", "matte", "squircle", "stops", "markers", "styles", "keys", "k"]);
@@ -18307,15 +18685,17 @@ var init_lint = __esm({
       stage;
       arity;
       profile;
+      fromAe = false;
+      // the document came back from After Effects
       constructor(profile, opts) {
         this.profile = profile;
         this.stage = opts.stage ?? "validate";
         this.arity = opts.arity ?? defaultArity;
       }
       report(level, code2, at2, message, data2) {
-        const item13 = { level, code: code2, stage: this.stage, at: at2, message };
-        if (data2 !== void 0) item13.data = data2;
-        this.items.push(item13);
+        const item14 = { level, code: code2, stage: this.stage, at: at2, message };
+        if (data2 !== void 0) item14.data = data2;
+        this.items.push(item14);
       }
       // ----------------------------------------------------------------------------------------------- whole-document scans
       checkNumbers(doc) {
@@ -18404,6 +18784,7 @@ var init_lint = __esm({
         const footageById = new Map(doc.footage.map((f) => [f.id, f]));
         const compById = new Map(doc.comps.map((c) => [c.id, c]));
         const fontIds = new Set(doc.fonts.map((f) => f.id));
+        this.fromAe = doc.meta.source.kind === "ae";
         doc.comps.forEach((comp, i2) => this.checkComp(doc, comp, `/comps/${i2}`, { footageIds, footageById, compById, fontIds }));
       }
       // ----------------------------------------------------------------------------------------------- per comp
@@ -18429,13 +18810,13 @@ var init_lint = __esm({
           if (layer2.matte !== void 0) {
             needLayer("matte/source", layer2.matte.source, "matte source");
             const matteIndex = indexById.get(layer2.matte.source);
-            if (matteIndex !== void 0 && layer2.matte.source !== layer2.id && matteIndex >= j) {
+            if (matteIndex !== void 0 && layer2.matte.source !== layer2.id && matteIndex >= j && !this.fromAe) {
               this.report("error", "IR_MATTE_ORDER", `${lp}/matte/source`, `${name}: its matte "${layer2.matte.source}" must sit above it in the stack`);
             }
           }
           if (layer2.kind === "footage" && layer2.crop?.matteLayer !== void 0) needLayer("crop/matteLayer", layer2.crop.matteLayer, "crop matte");
           layer2.effects.forEach((effect, k) => {
-            if (effect.kind === "setMatte") needLayer(`effects/${k}/source`, effect.source, "Set Matte source");
+            if (effect.kind === "setMatte" && !(this.fromAe && effect.source === layer2.id)) needLayer(`effects/${k}/source`, effect.source, "Set Matte source");
           });
           if ((layer2.kind === "footage" || layer2.kind === "solid" || layer2.kind === "adjustment") && !refs.footageIds.has(layer2.footage)) {
             this.report("error", "IR_DANGLING_REF", `${lp}/footage`, `${name} names a missing footage "${layer2.footage}"`);
@@ -18474,15 +18855,15 @@ var init_lint = __esm({
           this.report("warn", "OPACITY_INERT", `${lp}/opacity`, `${name}: this ${layer2.kind === "null" ? "null" : "guide"} draws nothing, so its opacity keys fade nothing; opacity on a group handle isolates it unless isolate(false) said not to`);
         }
         this.checkMaskModes(layer2, lp);
-        if (layer2.extra !== void 0) layer2.extra.forEach((group4, i2) => this.checkGroupOrder(group4, `${lp}/extra/${i2}`));
+        if (layer2.extra !== void 0 && !this.fromAe) layer2.extra.forEach((group4, i2) => this.checkGroupOrder(group4, `${lp}/extra/${i2}`));
         this.scanAnimated(layer2, "", (value, rel) => this.checkProperty(layer2, lp, rel, value, fontIds, comp));
         if (layer2.kind === "footage" && layer2.crop?.maskPath !== void 0) this.checkPath(layer2.crop.maskPath, `${lp}/crop/maskPath`);
         if (layer2.kind === "shape") this.scanSquircles(layer2.contents, `${lp}/contents`);
         if (this.profile === "lottie-safe") this.checkLottieSafe(layer2, lp);
       }
       scanSquircles(items, pointer) {
-        items.forEach((item13, i2) => {
-          if (item13.kind === "group") this.scanSquircles(item13.items, `${pointer}/${i2}/items`);
+        items.forEach((item14, i2) => {
+          if (item14.kind === "group") this.scanSquircles(item14.items, `${pointer}/${i2}/items`);
         });
       }
       scanAnimated(node, rel, cb, depth = 0) {
@@ -18541,7 +18922,7 @@ var init_lint = __esm({
             for (const side of ["easeIn", "easeOut"]) {
               const list5 = key.ae[side];
               list5.forEach((ease2, e) => {
-                if (!(ease2.influence >= 0.1 && ease2.influence <= 100)) {
+                if (!(ease2.influence >= 0.1 && ease2.influence <= 100) && !(this.fromAe && ease2.influence === 0)) {
                   this.report("error", "IR_INFLUENCE_RANGE", `${kp}/ae/${side}/${e}/influence`, `${name}: influence ${ease2.influence} is outside [0.1, 100]`);
                 }
               });
@@ -18554,7 +18935,7 @@ var init_lint = __esm({
             this.checkPath(key.v, `${kp}/v`);
             const n = key.v.v.length;
             if (vertexCount === void 0) vertexCount = n;
-            else if (n !== vertexCount) {
+            else if (n !== vertexCount && !this.fromAe) {
               this.report("error", "IR_PATH_VERTEX_COUNT", `${kp}/v`, `${name}: path key ${i2} has ${n} vertices, key 0 has ${vertexCount} (equalize with the morph helper)`);
             }
           }
@@ -18618,7 +18999,7 @@ var init_lint = __esm({
         if (path47.v.length !== path47.i.length || path47.v.length !== path47.o.length) {
           this.report("error", "IR_PATH_LENGTHS", pointer, `path has ${path47.v.length} vertices, ${path47.i.length} in-tangents and ${path47.o.length} out-tangents`);
         }
-        if (path47.v.length < 2) this.report("error", "IR_PATH_TOO_SHORT", pointer, `path has ${path47.v.length} vertex(es); two is the minimum`);
+        if (path47.v.length < 2 && !this.fromAe) this.report("error", "IR_PATH_TOO_SHORT", pointer, `path has ${path47.v.length} vertex(es); two is the minimum`);
       }
       checkTextDocument(doc, pointer, name, fontIds) {
         if (!fontIds.has(doc.font)) this.report("error", "IR_DANGLING_REF", `${pointer}/font`, `${name} names a missing font "${doc.font}"`);
@@ -18684,9 +19065,9 @@ var init_lint = __esm({
         });
         if (layer2.kind === "shape") {
           const scanItems = (items, pointer) => {
-            items.forEach((item13, i2) => {
-              if (item13.blend !== void 0 && lottieBlend.get(item13.blend) === null) loss(`${pointer}/${i2}/blend`, `item blend mode ${item13.blend} has no Lottie bm`);
-              if (item13.kind === "group") scanItems(item13.items, `${pointer}/${i2}/items`);
+            items.forEach((item14, i2) => {
+              if (item14.blend !== void 0 && lottieBlend.get(item14.blend) === null) loss(`${pointer}/${i2}/blend`, `item blend mode ${item14.blend} has no Lottie bm`);
+              if (item14.kind === "group") scanItems(item14.items, `${pointer}/${i2}/items`);
             });
           };
           scanItems(layer2.contents, `${lp}/contents`);
@@ -18732,6 +19113,7 @@ var init_lint = __esm({
        * past its comp, so the last frame with a picture is one before the end (L-35). A curve can get there with no key on it (L-66).
        */
       checkRemapEnd(comp, layer2, nested, lp) {
+        if (this.fromAe) return;
         const remap2 = layer2.timeRemap;
         const end = nested.durationFrames;
         const keys = "keys" in remap2 ? remap2.keys : [{ t: layer2.inPoint, v: remap2.k }];
@@ -18841,172 +19223,6 @@ var init_lint = __esm({
         }
       }
     };
-    TOKEN_HEAD = /^aeb:(fig|cl|ae|svg|lt):/;
-  }
-});
-
-// node_modules/ulid/dist/node/index.js
-function randomChar(prng) {
-  const randomPosition = Math.floor(prng() * ENCODING_LEN) % ENCODING_LEN;
-  return ENCODING.charAt(randomPosition);
-}
-function detectPRNG(root) {
-  const rootLookup = detectRoot();
-  const globalCrypto = rootLookup && (rootLookup.crypto || rootLookup.msCrypto) || (typeof import_node_crypto4.default !== "undefined" ? import_node_crypto4.default : null);
-  if (typeof globalCrypto?.getRandomValues === "function") {
-    return () => {
-      const buffer = new Uint8Array(1);
-      globalCrypto.getRandomValues(buffer);
-      return buffer[0] / 256;
-    };
-  } else if (typeof globalCrypto?.randomBytes === "function") {
-    return () => globalCrypto.randomBytes(1).readUInt8() / 256;
-  } else if (import_node_crypto4.default?.randomBytes) {
-    return () => import_node_crypto4.default.randomBytes(1).readUInt8() / 256;
-  }
-  throw new ULIDError(ULIDErrorCode.PRNGDetectFailure, "Failed to find a reliable PRNG");
-}
-function detectRoot() {
-  if (inWebWorker())
-    return self;
-  if (typeof window !== "undefined") {
-    return window;
-  }
-  if (typeof global !== "undefined") {
-    return global;
-  }
-  if (typeof globalThis !== "undefined") {
-    return globalThis;
-  }
-  return null;
-}
-function encodeRandom(len2, prng) {
-  let str4 = "";
-  for (; len2 > 0; len2--) {
-    str4 = randomChar(prng) + str4;
-  }
-  return str4;
-}
-function encodeTime(now, len2 = TIME_LEN) {
-  if (isNaN(now)) {
-    throw new ULIDError(ULIDErrorCode.EncodeTimeValueMalformed, `Time must be a number: ${now}`);
-  } else if (now > TIME_MAX) {
-    throw new ULIDError(ULIDErrorCode.EncodeTimeSizeExceeded, `Cannot encode a time larger than ${TIME_MAX}: ${now}`);
-  } else if (now < 0) {
-    throw new ULIDError(ULIDErrorCode.EncodeTimeNegative, `Time must be positive: ${now}`);
-  } else if (Number.isInteger(now) === false) {
-    throw new ULIDError(ULIDErrorCode.EncodeTimeValueMalformed, `Time must be an integer: ${now}`);
-  }
-  let mod, str4 = "";
-  for (let currentLen = len2; currentLen > 0; currentLen--) {
-    mod = now % ENCODING_LEN;
-    str4 = ENCODING.charAt(mod) + str4;
-    now = (now - mod) / ENCODING_LEN;
-  }
-  return str4;
-}
-function inWebWorker() {
-  return typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope;
-}
-function ulid(seedTime, prng) {
-  const currentPRNG = prng || detectPRNG();
-  const seed = !seedTime || isNaN(seedTime) ? Date.now() : seedTime;
-  return encodeTime(seed, TIME_LEN) + encodeRandom(RANDOM_LEN, currentPRNG);
-}
-var import_node_crypto4, ENCODING, ENCODING_LEN, RANDOM_LEN, TIME_LEN, TIME_MAX, ULIDErrorCode, ULIDError;
-var init_node = __esm({
-  "node_modules/ulid/dist/node/index.js"() {
-    import_node_crypto4 = __toESM(require("node:crypto"), 1);
-    ENCODING = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-    ENCODING_LEN = 32;
-    RANDOM_LEN = 16;
-    TIME_LEN = 10;
-    TIME_MAX = 281474976710655;
-    (function(ULIDErrorCode2) {
-      ULIDErrorCode2["Base32IncorrectEncoding"] = "B32_ENC_INVALID";
-      ULIDErrorCode2["DecodeTimeInvalidCharacter"] = "DEC_TIME_CHAR";
-      ULIDErrorCode2["DecodeTimeValueMalformed"] = "DEC_TIME_MALFORMED";
-      ULIDErrorCode2["EncodeTimeNegative"] = "ENC_TIME_NEG";
-      ULIDErrorCode2["EncodeTimeSizeExceeded"] = "ENC_TIME_SIZE_EXCEED";
-      ULIDErrorCode2["EncodeTimeValueMalformed"] = "ENC_TIME_MALFORMED";
-      ULIDErrorCode2["PRNGDetectFailure"] = "PRNG_DETECT";
-      ULIDErrorCode2["ULIDInvalid"] = "ULID_INVALID";
-      ULIDErrorCode2["Unexpected"] = "UNEXPECTED";
-      ULIDErrorCode2["UUIDInvalid"] = "UUID_INVALID";
-    })(ULIDErrorCode || (ULIDErrorCode = {}));
-    ULIDError = class extends Error {
-      constructor(errorCode, message) {
-        super(`${message} (${errorCode})`);
-        this.name = "ULIDError";
-        this.code = errorCode;
-      }
-    };
-  }
-});
-
-// src/ir/ids.ts
-function newId(prefix = "cl") {
-  return prefix + ":" + ulid();
-}
-function uuid5(name, namespace = SVG_ID_NAMESPACE) {
-  const ns = namespace.replace(/-/g, "");
-  if (!/^[0-9a-f]{32}$/i.test(ns)) throw new Error(`uuid5: namespace is not a uuid: ${namespace}`);
-  const hash = (0, import_node_crypto5.createHash)("sha1");
-  hash.update(Buffer.from(ns, "hex"));
-  hash.update(Buffer.from(name, "utf8"));
-  const bytes = hash.digest().subarray(0, 16);
-  bytes[6] = bytes[6] & 15 | 80;
-  bytes[8] = bytes[8] & 63 | 128;
-  const hex3 = bytes.toString("hex");
-  return `${hex3.slice(0, 8)}-${hex3.slice(8, 12)}-${hex3.slice(12, 16)}-${hex3.slice(16, 20)}-${hex3.slice(20)}`;
-}
-function svgId(xpath) {
-  return "svg:" + uuid5(xpath);
-}
-function lottieId(compIndex2, ind) {
-  return `lt:${compIndex2}:${ind}`;
-}
-function isFigId(id) {
-  return id.startsWith("fig:") && FIGMA_NODE_RE.test(id.slice(4));
-}
-function isClId(id) {
-  return id.startsWith("cl:") && ULID_RE.test(id.slice(3));
-}
-function isAeId(id) {
-  return id.startsWith("ae:") && ULID_RE.test(id.slice(3));
-}
-function isSvgId(id) {
-  return id.startsWith("svg:") && UUID_RE.test(id.slice(4));
-}
-function isLottieId(id) {
-  return id.startsWith("lt:") && LOTTIE_RE.test(id.slice(3));
-}
-function idPrefix(id) {
-  if (isFigId(id)) return "fig";
-  if (isClId(id)) return "cl";
-  if (isAeId(id)) return "ae";
-  if (isSvgId(id)) return "svg";
-  if (isLottieId(id)) return "lt";
-  return null;
-}
-function isValidId(id) {
-  return idPrefix(id) !== null;
-}
-function toToken(id) {
-  if (!isValidId(id)) throw new Error(`toToken: not a layer id: ${id}`);
-  return "aeb:" + id;
-}
-var import_node_crypto5, SVG_ID_NAMESPACE, ULID_RE, FIGMA_NODE_RE, UUID_RE, LOTTIE_RE;
-var init_ids2 = __esm({
-  "src/ir/ids.ts"() {
-    "use strict";
-    import_node_crypto5 = require("node:crypto");
-    init_node();
-    SVG_ID_NAMESPACE = "7c3a9f2e-5b1d-4e8a-9c6f-2d4b8e1a7f35";
-    ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/;
-    FIGMA_NODE_RE = /^I?\d+:\d+(;\d+:\d+)*$/;
-    UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-    LOTTIE_RE = /^\d+:\d+$/;
   }
 });
 
@@ -19054,21 +19270,21 @@ function diffInto(a, b, pointer, out2) {
 }
 function diffById(a, b, pointer, out2) {
   const bIndex = /* @__PURE__ */ new Map();
-  b.forEach((item13, i2) => {
-    if (!bIndex.has(item13.id)) bIndex.set(item13.id, i2);
+  b.forEach((item14, i2) => {
+    if (!bIndex.has(item14.id)) bIndex.set(item14.id, i2);
   });
   const seen = /* @__PURE__ */ new Set();
-  a.forEach((item13, i2) => {
-    const j = bIndex.get(item13.id);
-    if (j === void 0 || seen.has(item13.id)) {
-      out2.push({ pointer: `${pointer}/${i2}`, kind: "removed", before: item13, tolerance: "exact" });
+  a.forEach((item14, i2) => {
+    const j = bIndex.get(item14.id);
+    if (j === void 0 || seen.has(item14.id)) {
+      out2.push({ pointer: `${pointer}/${i2}`, kind: "removed", before: item14, tolerance: "exact" });
       return;
     }
-    seen.add(item13.id);
-    diffInto(item13, b[j], `${pointer}/${i2}`, out2);
+    seen.add(item14.id);
+    diffInto(item14, b[j], `${pointer}/${i2}`, out2);
   });
-  b.forEach((item13, j) => {
-    if (!seen.has(item13.id)) out2.push({ pointer: `${pointer}/${j}`, kind: "added", after: item13, tolerance: "exact" });
+  b.forEach((item14, j) => {
+    if (!seen.has(item14.id)) out2.push({ pointer: `${pointer}/${j}`, kind: "added", after: item14, tolerance: "exact" });
   });
 }
 function diff(a, b) {
@@ -19539,6 +19755,593 @@ var init_util = __esm({
   }
 });
 
+// src/shared/spring.ts
+function components(v) {
+  return Array.isArray(v) ? v : [v];
+}
+function springScalar(mass, stiffness, damping, from, to, v0, t) {
+  if (t <= 0) return from;
+  const m = mass > 0 ? mass : 1;
+  const k = stiffness;
+  const c = damping;
+  if (!(k > 0)) {
+    if (c > 0) return from + v0 * m / c * (1 - Math.exp(-(c / m) * t));
+    return from + v0 * t;
+  }
+  const w2 = Math.sqrt(k / m);
+  const zeta = c / (2 * Math.sqrt(k * m));
+  const A = from - to;
+  if (Math.abs(zeta - 1) < CRITICAL_EPS) {
+    return to + (A + (v0 + w2 * A) * t) * Math.exp(-w2 * t);
+  }
+  if (zeta < 1) {
+    const wd = w2 * Math.sqrt(1 - zeta * zeta);
+    const B = (v0 + zeta * w2 * A) / wd;
+    return to + Math.exp(-zeta * w2 * t) * (A * Math.cos(wd * t) + B * Math.sin(wd * t));
+  }
+  const s = Math.sqrt(zeta * zeta - 1);
+  const r1 = -w2 * (zeta - s);
+  const r2 = -w2 * (zeta + s);
+  const C2 = (v0 - r1 * A) / (r2 - r1);
+  const C1 = A - C2;
+  return to + C1 * Math.exp(r1 * t) + C2 * Math.exp(r2 * t);
+}
+function springSample(params, t) {
+  const mass = params.mass ?? 1;
+  const from = components(params.from);
+  const to = components(params.to);
+  const vel = params.velocity === void 0 ? [] : components(params.velocity);
+  const n = Math.max(from.length, to.length);
+  const out2 = [];
+  for (let i2 = 0; i2 < n; i2 += 1) {
+    const f = from[i2] ?? from[0] ?? 0;
+    const g = to[i2] ?? to[0] ?? 0;
+    const v0 = vel[i2] ?? vel[0] ?? 0;
+    out2.push(springScalar(mass, params.stiffness, params.damping, f, g, v0, t));
+  }
+  return Array.isArray(params.to) ? out2 : out2[0] ?? 0;
+}
+function springSettle(params, fps, maxFrames = 1e4) {
+  const from = components(params.from);
+  const to = components(params.to);
+  const n = Math.max(from.length, to.length);
+  let span = 0;
+  for (let i2 = 0; i2 < n; i2 += 1) span = Math.max(span, Math.abs((to[i2] ?? to[0] ?? 0) - (from[i2] ?? from[0] ?? 0)));
+  if (span === 0) return { frame: 0, settled: "threshold" };
+  const tol = 1e-3 * span;
+  const limit = Math.max(0, Math.floor(maxFrames));
+  const at2 = (f) => components(springSample(params, f / fps));
+  const ok = (cur, prev2) => {
+    for (let i2 = 0; i2 < n; i2 += 1) {
+      const x = cur[i2] ?? 0;
+      if (Math.abs(x - (to[i2] ?? to[0] ?? 0)) > tol) return false;
+      if (Math.abs(x - (prev2[i2] ?? 0)) > tol) return false;
+    }
+    return true;
+  };
+  let prev = at2(0);
+  let run2 = 0;
+  for (let f = 1; f <= limit + 2; f += 1) {
+    const cur = at2(f);
+    if (ok(cur, prev)) {
+      run2 += 1;
+      if (run2 === 3) {
+        const s = f - 2;
+        if (s <= limit) return { frame: s, settled: "threshold" };
+        break;
+      }
+    } else {
+      run2 = 0;
+    }
+    prev = cur;
+  }
+  return { frame: limit, settled: "compEnd" };
+}
+var CRITICAL_EPS;
+var init_spring = __esm({
+  "src/shared/spring.ts"() {
+    "use strict";
+    CRITICAL_EPS = 1e-9;
+  }
+});
+
+// src/shared/squircle.ts
+function cornerParams(r, s, budget, opts) {
+  if (!(r > 0)) return { a: 0, b: 0, c: 0, d: 0, p: 0, L: 0, r: 0, s, arc: 90 };
+  let p = (1 + s) * r;
+  let sEff = s;
+  if (opts.ramp === "martinrgb") {
+    const quarter = opts.shortSide / 4;
+    if (r > quarter) sEff = Math.max(0, s * (1 - (r - quarter) / quarter));
+    p = Math.min(opts.shortSide / 2, p);
+  } else if (!opts.preserveSmoothing) {
+    const maxS = budget / r - 1;
+    sEff = Math.min(s, maxS);
+    p = Math.min(p, budget);
+  }
+  const arc = 90 * (1 - sEff);
+  const L = Math.sin(arc / 2 * DEG2) * r * Math.SQRT2;
+  const angleAlpha = (90 - arc) / 2;
+  const p3ToP4 = r * Math.tan(angleAlpha / 2 * DEG2);
+  const angleBeta = 45 * sEff;
+  const c = p3ToP4 * Math.cos(angleBeta * DEG2);
+  const d = c * Math.tan(angleBeta * DEG2);
+  let b = (p - L - c - d) / 3;
+  let a = 2 * b;
+  if (opts.ramp === "figma-squircle" && opts.preserveSmoothing && p > budget) {
+    const p1ToP3Max = budget - d - L - c;
+    const minA = p1ToP3Max / 6;
+    const maxB = p1ToP3Max - minA;
+    b = Math.min(b, maxB);
+    a = p1ToP3Max - b;
+    p = Math.min(p, budget);
+  }
+  return { a, b, c, d, p, L, r, s: sEff, arc };
+}
+function distributeBudgets(radii2, w2, h) {
+  const names3 = ["tl", "tr", "bl", "br"];
+  const radius = { tl: radii2[0], tr: radii2[1], br: radii2[2], bl: radii2[3] };
+  const budget = { tl: -1, tr: -1, bl: -1, br: -1 };
+  const adjacents = {
+    tl: [{ corner: "tr", side: "top" }, { corner: "bl", side: "left" }],
+    tr: [{ corner: "tl", side: "top" }, { corner: "br", side: "right" }],
+    bl: [{ corner: "br", side: "bottom" }, { corner: "tl", side: "left" }],
+    br: [{ corner: "bl", side: "bottom" }, { corner: "tr", side: "right" }]
+  };
+  const order = names3.slice().sort((x, y) => radius[y] - radius[x]);
+  for (const corner of order) {
+    const r = radius[corner];
+    let best = Infinity;
+    for (const adj of adjacents[corner]) {
+      const adjRadius = radius[adj.corner];
+      let share;
+      if (r === 0 && adjRadius === 0) {
+        share = 0;
+      } else {
+        const adjBudget = budget[adj.corner];
+        const side = adj.side === "top" || adj.side === "bottom" ? w2 : h;
+        share = adjBudget >= 0 ? side - adjBudget : r / (r + adjRadius) * side;
+      }
+      best = Math.min(best, share);
+    }
+    budget[corner] = best;
+    radius[corner] = Math.min(r, best);
+  }
+  return {
+    tl: { radius: radius.tl, budget: budget.tl },
+    tr: { radius: radius.tr, budget: budget.tr },
+    br: { radius: radius.br, budget: budget.br },
+    bl: { radius: radius.bl, budget: budget.bl }
+  };
+}
+function frames(w2, h) {
+  return {
+    tl: { C: [0, 0], u: [0, -1], n: [1, 0] },
+    tr: { C: [w2, 0], u: [1, 0], n: [0, 1] },
+    br: { C: [w2, h], u: [0, 1], n: [-1, 0] },
+    bl: { C: [0, h], u: [-1, 0], n: [0, -1] }
+  };
+}
+function lin(C, u2, n, ku, kn) {
+  return [C[0] + ku * u2[0] + kn * n[0], C[1] + ku * u2[1] + kn * n[1]];
+}
+function vec(u2, n, ku, kn) {
+  return [ku * u2[0] + kn * n[0], ku * u2[1] + kn * n[1]];
+}
+function clean(v) {
+  return [Object.is(v[0], -0) ? 0 : v[0], Object.is(v[1], -0) ? 0 : v[1]];
+}
+function squirclePath(w2, h, radii2, smoothing, opts = {}) {
+  const ramp = opts.cornerBudget ?? "figma-squircle";
+  const preserve = opts.preserveSmoothing === true;
+  const keep = opts.keepDegenerate === true;
+  const s = Math.max(0, Math.min(1, smoothing));
+  const shortSide = Math.min(w2, h);
+  const names3 = ["tl", "tr", "br", "bl"];
+  const equal = radii2.every((r) => r === radii2[0]);
+  let perCorner;
+  if (equal || ramp === "martinrgb") {
+    const budget = shortSide / 2;
+    const one2 = (r) => ({ radius: Math.max(0, Math.min(r, budget)), budget });
+    perCorner = { tl: one2(radii2[0]), tr: one2(radii2[1]), br: one2(radii2[2]), bl: one2(radii2[3]) };
+  } else {
+    perCorner = distributeBudgets([Math.max(0, radii2[0]), Math.max(0, radii2[1]), Math.max(0, radii2[2]), Math.max(0, radii2[3])], w2, h);
+  }
+  const fr = frames(w2, h);
+  const v = [], i2 = [], o = [];
+  const corners = [];
+  for (const name of names3) {
+    const { radius, budget } = perCorner[name];
+    const cp = cornerParams(radius, s, budget, { preserveSmoothing: preserve, ramp, shortSide });
+    const { C, u: u2, n } = fr[name];
+    const { a, b, c, d, p, L, r, arc } = cp;
+    const k = 4 / 3 * Math.tan(arc * DEG2 / 4);
+    const th = 45 * cp.s * DEG2;
+    const kr = k * r;
+    v.push(lin(C, u2, n, -p, 0));
+    i2.push([0, 0]);
+    o.push(vec(u2, n, a, 0));
+    v.push(lin(C, u2, n, -p + a + b + c, d));
+    i2.push(vec(u2, n, -c, -d));
+    o.push(vec(u2, n, kr * Math.cos(th), kr * Math.sin(th)));
+    v.push(lin(C, u2, n, -p + a + b + c + L, d + L));
+    i2.push(vec(u2, n, -kr * Math.sin(th), -kr * Math.cos(th)));
+    o.push(vec(u2, n, d, c));
+    v.push(lin(C, u2, n, 0, p));
+    i2.push(vec(u2, n, 0, -a));
+    o.push([0, 0]);
+    corners.push({ corner: name, p, s: cp.s, a, b, c, d, L });
+  }
+  const path47 = { closed: true, v: v.map(clean), i: i2.map(clean), o: o.map(clean), corners };
+  return keep ? path47 : dedupe(path47);
+}
+function isZero(t) {
+  return Math.abs(t[0]) < 1e-9 && Math.abs(t[1]) < 1e-9;
+}
+function same(a, b) {
+  return Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+}
+function dedupe(path47) {
+  const v = path47.v.slice(), i2 = path47.i.slice(), o = path47.o.slice();
+  let changed = true;
+  while (changed && v.length > 1) {
+    changed = false;
+    for (let j = 0; j < v.length; j += 1) {
+      const next = (j + 1) % v.length;
+      const vj = v[j], vn = v[next], oj = o[j], inx = i2[next];
+      if (!(same(vj, vn) && isZero(oj) && isZero(inx))) continue;
+      if (next === 0) {
+        i2[0] = i2[j];
+        v.pop();
+        i2.pop();
+        o.pop();
+      } else {
+        o[j] = o[next];
+        v.splice(next, 1);
+        i2.splice(next, 1);
+        o.splice(next, 1);
+      }
+      changed = true;
+      break;
+    }
+  }
+  return { closed: true, v, i: i2, o, corners: path47.corners };
+}
+var DEG2;
+var init_squircle = __esm({
+  "src/shared/squircle.ts"() {
+    "use strict";
+    DEG2 = Math.PI / 180;
+  }
+});
+
+// src/shared/merge-paths.ts
+function flattenPath(p) {
+  const n = p.v.length;
+  const pts = [];
+  if (n === 0) return pts;
+  pts.push([p.v[0][0], p.v[0][1]]);
+  const segs = p.closed ? n : n - 1;
+  for (let k = 0; k < segs; k++) {
+    const p0 = p.v[k];
+    const p3 = p.v[(k + 1) % n];
+    const o = p.o[k] ?? [0, 0];
+    const i2 = p.i[(k + 1) % n] ?? [0, 0];
+    const curved = o[0] !== 0 || o[1] !== 0 || i2[0] !== 0 || i2[1] !== 0;
+    if (!curved) {
+      pts.push([p3[0], p3[1]]);
+      continue;
+    }
+    const c1 = [p0[0] + o[0], p0[1] + o[1]];
+    const c2 = [p3[0] + i2[0], p3[1] + i2[1]];
+    for (let s = 1; s <= STEPS2; s++) {
+      const t = s / STEPS2;
+      const u2 = 1 - t;
+      pts.push([u2 ** 3 * p0[0] + 3 * u2 * u2 * t * c1[0] + 3 * u2 * t * t * c2[0] + t ** 3 * p3[0], u2 ** 3 * p0[1] + 3 * u2 * u2 * t * c1[1] + 3 * u2 * t * t * c2[1] + t ** 3 * p3[1]]);
+    }
+  }
+  const last = pts[pts.length - 1];
+  if (pts.length > 1 && last[0] === pts[0][0] && last[1] === pts[0][1]) pts.pop();
+  return pts;
+}
+function signedArea(poly) {
+  let a = 0;
+  for (let k = 0; k < poly.length; k++) {
+    const [x1, y1] = poly[k];
+    const [x2, y2] = poly[(k + 1) % poly.length];
+    a += x1 * y2 - x2 * y1;
+  }
+  return a;
+}
+function cross(a, b, c) {
+  return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+}
+function hasCrossings(polys) {
+  const edges = [];
+  polys.forEach((poly, pi) => poly.forEach((a, idx) => edges.push({ a, b: poly[(idx + 1) % poly.length], poly: pi, idx, count: poly.length })));
+  for (let i2 = 0; i2 < edges.length; i2++) {
+    const e = edges[i2];
+    for (let j = i2 + 1; j < edges.length; j++) {
+      const f = edges[j];
+      if (e.poly === f.poly && (Math.abs(e.idx - f.idx) === 1 || Math.abs(e.idx - f.idx) === e.count - 1)) continue;
+      if (Math.max(e.a[0], e.b[0]) < Math.min(f.a[0], f.b[0]) || Math.max(f.a[0], f.b[0]) < Math.min(e.a[0], e.b[0])) continue;
+      if (Math.max(e.a[1], e.b[1]) < Math.min(f.a[1], f.b[1]) || Math.max(f.a[1], f.b[1]) < Math.min(e.a[1], e.b[1])) continue;
+      const ab1 = cross(e.a, e.b, f.a);
+      const ab2 = cross(e.a, e.b, f.b);
+      const ba1 = cross(f.a, f.b, e.a);
+      const ba2 = cross(f.a, f.b, e.b);
+      if (ab1 * ab2 < 0 && ba1 * ba2 < 0) return true;
+    }
+  }
+  return false;
+}
+function windingNumber(poly, p) {
+  let w2 = 0;
+  for (let k = 0; k < poly.length; k++) {
+    const a = poly[k];
+    const b = poly[(k + 1) % poly.length];
+    if (a[1] <= p[1] && b[1] > p[1] && cross(a, b, p) > 0) w2++;
+    if (a[1] > p[1] && b[1] <= p[1] && cross(a, b, p) < 0) w2--;
+  }
+  return w2;
+}
+function reversePath(p) {
+  const n = p.v.length;
+  if (n < 2) return { closed: p.closed, v: p.v.map((q) => [q[0], q[1]]), i: p.i.map((q) => [q[0], q[1]]), o: p.o.map((q) => [q[0], q[1]]) };
+  const order = Array.from({ length: n }, (_, k) => n - 1 - k);
+  return {
+    closed: p.closed,
+    v: order.map((k) => [p.v[k][0], p.v[k][1]]),
+    i: order.map((k) => [(p.o[k] ?? [0, 0])[0], (p.o[k] ?? [0, 0])[1]]),
+    o: order.map((k) => [(p.i[k] ?? [0, 0])[0], (p.i[k] ?? [0, 0])[1]])
+  };
+}
+function mergePathShapesDetail(paths) {
+  if (paths.length === 0) return { paths, merged: false, reason: "empty" };
+  if (paths.some((p) => !p.closed)) return { paths, merged: false, reason: "open-path" };
+  const polys = paths.map(flattenPath);
+  if (polys.reduce((n, p) => n + p.length, 0) > MERGE_MAX_POINTS) return { paths, merged: false, reason: "too-many-points" };
+  const areas = polys.map(signedArea);
+  if (areas.every((a) => a === 0)) return { paths, merged: false, reason: "no-area" };
+  if (hasCrossings(polys)) return { paths, merged: false, reason: "crossing" };
+  const out2 = paths.map((p, k) => {
+    const area = areas[k];
+    const probe2 = polys[k]?.[0];
+    if (area === 0 || probe2 === void 0) return p;
+    const depth = polys.filter((other, j) => j !== k && windingNumber(other, probe2) !== 0).length;
+    const want = depth % 2 === 0 ? 1 : -1;
+    return Math.sign(area) === want ? p : reversePath(p);
+  });
+  return { paths: out2, merged: true };
+}
+function mergePathShapes(paths) {
+  return mergePathShapesDetail(paths).paths;
+}
+var MERGE_MAX_POINTS, STEPS2;
+var init_merge_paths = __esm({
+  "src/shared/merge-paths.ts"() {
+    "use strict";
+    MERGE_MAX_POINTS = 2e3;
+    STEPS2 = 8;
+  }
+});
+
+// src/shared/bgblur.ts
+function legacyBlurSigma(blurriness) {
+  return blurriness > 0 ? 0.381 * blurriness + 0.48 : 0;
+}
+function backgroundBlurMargin(blurriness) {
+  return blurriness > 0 ? Math.ceil(3 * legacyBlurSigma(blurriness)) : 0;
+}
+function backgroundBlurEffect(blurriness, name = "Background Blur") {
+  return {
+    kind: "raw",
+    matchName: LEGACY_GAUSSIAN_BLUR,
+    name,
+    params: [
+      { matchName: `${LEGACY_GAUSSIAN_BLUR}-0001`, value: { k: blurriness } },
+      { matchName: `${LEGACY_GAUSSIAN_BLUR}-0002`, value: { k: 1 } }
+    ]
+  };
+}
+var LEGACY_GAUSSIAN_BLUR;
+var init_bgblur = __esm({
+  "src/shared/bgblur.ts"() {
+    "use strict";
+    LEGACY_GAUSSIAN_BLUR = "ADBE Gaussian Blur";
+  }
+});
+
+// src/shared/index.ts
+var shared_exports = {};
+__export(shared_exports, {
+  LEGACY_GAUSSIAN_BLUR: () => LEGACY_GAUSSIAN_BLUR,
+  MERGE_MAX_POINTS: () => MERGE_MAX_POINTS,
+  aeToHandles: () => aeToHandles,
+  aebHome: () => aebHome,
+  backgroundBlurEffect: () => backgroundBlurEffect,
+  backgroundBlurMargin: () => backgroundBlurMargin,
+  bounds: () => bounds,
+  compileAe: () => compileAe,
+  cubicLength: () => cubicLength,
+  decompose: () => decompose,
+  fromComp: () => fromComp,
+  handlesToAe: () => handlesToAe,
+  layerMatrix: () => layerMatrix,
+  legacyBlurSigma: () => legacyBlurSigma,
+  mergePathShapes: () => mergePathShapes,
+  mergePathShapesDetail: () => mergePathShapesDetail,
+  round3: () => round3,
+  springSample: () => springSample,
+  springSettle: () => springSettle,
+  squirclePath: () => squirclePath,
+  toComp: () => toComp
+});
+var init_shared = __esm({
+  "src/shared/index.ts"() {
+    "use strict";
+    init_ease();
+    init_compile();
+    init_cubic();
+    init_matrix();
+    init_spring();
+    init_bounds();
+    init_squircle();
+    init_home();
+    init_merge_paths();
+    init_bgblur();
+  }
+});
+
+// src/build/report.ts
+function predict(build, payloadBytes2, rates) {
+  let shape2 = 0;
+  let text = 0;
+  let other = 0;
+  for (const c of build.comps) {
+    for (const l of c.layers) {
+      if (l.kind === "shape") shape2++;
+      else if (l.kind === "text") text++;
+      else other++;
+    }
+  }
+  const presetUses = countPresetUses(build);
+  const ms = (shape2 + other) * rates.msPerShapeLayer + text * rates.msPerTextLayer + presetUses * rates.msPerPreset + payloadBytes2 / (1024 * 1024) * rates.msPerPayloadMB;
+  return { shapeLayers: shape2, textLayers: text, otherLayers: other, presets: presetUses, payloadBytes: payloadBytes2, ms: Math.round(ms), rates };
+}
+function countPresetUses(build) {
+  let n = 0;
+  const stack = build.comps.slice();
+  while (stack.length) {
+    const x = stack.pop();
+    if (!x || typeof x !== "object") continue;
+    if (Array.isArray(x)) {
+      for (const y of x) stack.push(y);
+      continue;
+    }
+    const o = x;
+    if ((o["kind"] === "gradientFill" || o["kind"] === "gradientStroke") && typeof o["preset"] === "string") n++;
+    for (const k of Object.keys(o)) if (k !== "ae" && k !== "params") stack.push(o[k]);
+  }
+  return n;
+}
+function cell(s) {
+  return s.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+}
+function compRows(build, plan = []) {
+  const main2 = build.comps[0];
+  const reasons = (ids) => {
+    const hit = plan.filter((d) => ids.includes(d.target)).map((d) => `${d.kind} (${d.reason})`);
+    return [...new Set(hit)].join(", ");
+  };
+  const users = /* @__PURE__ */ new Map();
+  for (const c of build.comps) {
+    for (const l of c.layers) {
+      if (l.kind !== "precomp") continue;
+      const list5 = users.get(l.comp) ?? [];
+      list5.push({ comp: c, name: l.name, id: l.id, ct: l.ae.collapse === true });
+      users.set(l.comp, list5);
+    }
+  }
+  const out2 = ["| Comp | Size | Layers | Used by | CT | Reason |", "|---|---|---|---|---|---|"];
+  for (const c of build.comps) {
+    const used = users.get(c.id) ?? [];
+    const size = `${c.width}x${c.height} @ ${c.fps} fps, ${c.durationFrames} frames`;
+    if (c === main2) {
+      out2.push(`| ${cell(c.name)} | ${size} | ${c.layers.length} | main comp | | |`);
+      continue;
+    }
+    if (!used.length) {
+      out2.push(`| ${cell(c.name)} | ${size} | ${c.layers.length} | nothing (not exported back) | | ${cell(reasons([c.id]))} |`);
+      continue;
+    }
+    for (const u2 of used) {
+      out2.push(`| ${cell(c.name)} | ${size} | ${c.layers.length} | ${cell(u2.name)} in ${cell(u2.comp.name)} | ${u2.ct ? "on" : "off"} | ${cell(reasons([u2.id, c.id]))} |`);
+    }
+  }
+  return out2;
+}
+function reportMd(r) {
+  const m = r.manifest;
+  const p = r.prediction;
+  const out2 = [];
+  out2.push(`# Build ${m.name} (${m.buildId})`, "");
+  out2.push(`- Mode: ${m.mode}; AE target ${m.aeTarget}; calibration entry \`${r.calibrationEntry}\` (${r.calibrationMeasured ? "measured" : "default values, conservative mode"})`);
+  out2.push(`- Comps: ${r.build.comps.length}; layers: ${p.shapeLayers} shape, ${p.textLayers} text, ${p.otherLayers} other`);
+  out2.push(`- Payload: ${p.payloadBytes} bytes in ${m.chunks.length} chunk(s); presets: ${m.presets.length} file(s) used ${p.presets} time(s); assets: ${m.assets.length}`);
+  out2.push(
+    `- Predicted build time: about ${(p.ms / 1e3).toFixed(1)} s (${p.rates.msPerShapeLayer} ms per shape or other layer, ${p.rates.msPerTextLayer} ms per text layer, ${p.rates.msPerPreset} ms per preset, ${p.rates.msPerPayloadMB} ms per MB of payload; the conservative figures with the comp open in the viewer)`
+  );
+  out2.push(`- Snapshot: \`${r.snapshotDir}\` (${r.fingerprintCount} property fingerprints${r.skippedProps ? `; ${r.skippedProps} typed field(s) without an AE property were not emitted` : ""})`);
+  out2.push("", "## Comps", "", ...compRows(r.build, r.plan ?? []));
+  out2.push("", "## Chunks", "", "| File | Bytes | sha8 |", "|---|---|---|");
+  for (const c of m.chunks) out2.push(`| ${c.file} | ${c.bytes} | ${c.sha8} |`);
+  if (m.presets.length) {
+    out2.push("", "## Gradient presets", "", "| File | Kind |", "|---|---|");
+    for (const pr of m.presets) out2.push(`| ${pr.file} | ${pr.kind} |`);
+  }
+  if (m.assets.length) {
+    out2.push("", "## Assets", "", "| File | Bytes | Size | Alpha | Export scale |", "|---|---|---|---|---|");
+    for (const a of m.assets) {
+      const scales = [...new Set(r.build.assets.filter((x) => x.path === a.file).map((x) => x.exportScale ?? 1))].join(", ");
+      out2.push(`| ${a.file} | ${a.bytes} | ${a.w}x${a.h} | ${a.alpha} | ${scales || "1"} |`);
+    }
+  }
+  const human = r.report.filter((it) => it.level === "needs-human");
+  if (human.length) {
+    out2.push("", `## Needs a human (predicted for AE ${m.aeTarget})`, "");
+    for (const it of human) out2.push(`- ${it.code}: ${it.message.replace(/\r?\n/g, " ")}`);
+  }
+  out2.push("", "## Report", "");
+  if (!r.report.length) out2.push("Nothing to report.");
+  else {
+    out2.push("| Level | Code | At | Message |", "|---|---|---|---|");
+    for (const it of r.report) out2.push(`| ${it.level} | ${it.code} | ${cell(it.at ?? "")} | ${cell(it.message)} |`);
+  }
+  out2.push("");
+  return out2.join("\n");
+}
+function seconds(frame, fps) {
+  return (frame / fps).toFixed(3);
+}
+function readmeRun(opts) {
+  const lines = [
+    `aebridge build ${opts.buildId} (${opts.name})`,
+    "",
+    "HOW TO RUN",
+    `1. Open After Effects ${opts.aeTarget} or newer. No preference changes are needed.`,
+    `2. Choose File > Scripts > Run Script File... and pick ${opts.name}.jsx in this folder.`,
+    "3. Keep every file in this folder together: the script reads lib/, presets/, assets/ and the data files beside it.",
+    "4. Wait for the report palette. Run one script at a time; starting a second script while one runs blocks After Effects.",
+    `5. The working project is saved as ${opts.name}.aep in this folder.`,
+    "",
+    "EVIDENCE",
+    `The script saves these frames of the comp "${opts.compName}" into EVIDENCE/ by itself:`,
+    ...opts.frames.map((f) => `  frame ${f} at ${seconds(f, opts.fps)} s -> EVIDENCE/frame-${f}.png`),
+    "If a listed file is missing afterwards, open the comp, move the time indicator to the listed time, choose",
+    "Composition > Save Frame As > File..., and save a PNG under the listed name. A render-queue item limited to these",
+    "frames is added for you when the automatic save failed.",
+    opts.evidenceAep ? "The run also saves EVIDENCE/run-<nn>.aep. These evidence copies can contain the whole project; build with --no-evidence-aep where that matters." : 'This build was made with --no-evidence-aep: no evidence project is saved. With the preference "Allow Scripts to Write Files and Access Network" off (the usual case) that means no machine-readable run.json either: copy the report palette text if you need it. Only the frames are saved.',
+    "",
+    ...opts.keyed === true ? [
+      "THE EASE GATE",
+      "This build holds keys. After the script has run, run aeb-export.jsx from this folder, then, where aebridge is installed,",
+      "aeb motion verify <this folder>: its exit status says whether every ease came back as it was built.",
+      ""
+    ] : [],
+    "ROUND TRIP",
+    "After editing in After Effects, run aeb-export.jsx from the NEWEST handoff folder of this project (it names the build",
+    "it belongs to), then, where aebridge is installed, aeb ae ingest EVIDENCE/export-<nn>.aep.",
+    ""
+  ];
+  return lines.join("\n");
+}
+var init_report = __esm({
+  "src/build/report.ts"() {
+    "use strict";
+  }
+});
+
 // src/plan/geometry.ts
 function mul2(m, n) {
   return [
@@ -19653,7 +20456,7 @@ function pathBounds(paths) {
   let x1 = -Infinity;
   let y1 = -Infinity;
   for (const p of paths) {
-    for (const q of flatten2(p)) {
+    for (const q of flatten3(p)) {
       x0 = Math.min(x0, q[0]);
       y0 = Math.min(y0, q[1]);
       x1 = Math.max(x1, q[0]);
@@ -19683,24 +20486,24 @@ function groupMatrix2(g) {
   }
   return { m, keyed };
 }
-function isPaint(item13) {
-  return item13.kind === "fill" || item13.kind === "gradientFill" || item13.kind === "stroke" || item13.kind === "gradientStroke";
+function isPaint(item14) {
+  return item14.kind === "fill" || item14.kind === "gradientFill" || item14.kind === "stroke" || item14.kind === "gradientStroke";
 }
 function strokeGeometry(contents) {
   const out2 = { subpaths: [], fillRule: 1, open: false, complex: false, staticOnly: false };
   const visit = (items, m, keyed, collect2) => {
     const here = collect2 || items.some((it) => it.enabled !== false && (it.kind === "stroke" || it.kind === "gradientStroke"));
-    for (const item13 of items) {
-      if (item13.enabled === false) continue;
-      if (item13.kind === "group") {
-        const gm = groupMatrix2(item13);
-        visit(item13.items, mul2(m, gm.m), keyed || gm.keyed, here);
+    for (const item14 of items) {
+      if (item14.enabled === false) continue;
+      if (item14.kind === "group") {
+        const gm = groupMatrix2(item14);
+        visit(item14.items, mul2(m, gm.m), keyed || gm.keyed, here);
         continue;
       }
       if (!here) continue;
-      if (COMPLEX.has(item13.kind)) out2.complex = true;
-      if ((item13.kind === "fill" || item13.kind === "gradientFill") && item13.fillRule === 2) out2.fillRule = 2;
-      collectPath(item13, m, keyed, out2);
+      if (COMPLEX.has(item14.kind)) out2.complex = true;
+      if ((item14.kind === "fill" || item14.kind === "gradientFill") && item14.fillRule === 2) out2.fillRule = 2;
+      collectPath(item14, m, keyed, out2);
     }
   };
   visit(contents, IDENTITY, false, false);
@@ -19709,43 +20512,43 @@ function strokeGeometry(contents) {
 function allGeometry(contents) {
   const out2 = { subpaths: [], fillRule: 1, open: false, complex: false, staticOnly: false };
   const visit = (items, m, keyed) => {
-    for (const item13 of items) {
-      if (item13.enabled === false) continue;
-      if (item13.kind === "group") {
-        const gm = groupMatrix2(item13);
-        visit(item13.items, mul2(m, gm.m), keyed || gm.keyed);
+    for (const item14 of items) {
+      if (item14.enabled === false) continue;
+      if (item14.kind === "group") {
+        const gm = groupMatrix2(item14);
+        visit(item14.items, mul2(m, gm.m), keyed || gm.keyed);
         continue;
       }
-      if (COMPLEX.has(item13.kind)) out2.complex = true;
-      if ((item13.kind === "fill" || item13.kind === "gradientFill") && item13.fillRule === 2) out2.fillRule = 2;
-      collectPath(item13, m, keyed, out2);
+      if (COMPLEX.has(item14.kind)) out2.complex = true;
+      if ((item14.kind === "fill" || item14.kind === "gradientFill") && item14.fillRule === 2) out2.fillRule = 2;
+      collectPath(item14, m, keyed, out2);
     }
   };
   visit(contents, IDENTITY, false);
   return out2;
 }
-function collectPath(item13, m, keyed, out2) {
-  if (item13.kind === "path") {
-    const first = firstValue(item13.path);
+function collectPath(item14, m, keyed, out2) {
+  if (item14.kind === "path") {
+    const first = firstValue(item14.path);
     if (!first.closed) out2.open = true;
-    if (keyed && isKeyed2(item13.path)) out2.staticOnly = true;
-    const track = keyed ? { k: transformPath(first, m) } : mapAnimated(item13.path, (p) => transformPath(p, m));
-    if (keyed) out2.staticOnly = out2.staticOnly || isKeyed2(item13.path);
+    if (keyed && isKeyed2(item14.path)) out2.staticOnly = true;
+    const track = keyed ? { k: transformPath(first, m) } : mapAnimated(item14.path, (p) => transformPath(p, m));
+    if (keyed) out2.staticOnly = out2.staticOnly || isKeyed2(item14.path);
     out2.subpaths.push({ track, path: transformPath(first, m) });
-  } else if (item13.kind === "rect") {
-    if (isKeyed2(item13.size) || isKeyed2(item13.position) || isKeyed2(item13.roundness) || keyed) out2.staticOnly = true;
-    const p = transformPath(rectPath(firstValue(item13.position), firstValue(item13.size), firstValue(item13.roundness)), m);
+  } else if (item14.kind === "rect") {
+    if (isKeyed2(item14.size) || isKeyed2(item14.position) || isKeyed2(item14.roundness) || keyed) out2.staticOnly = true;
+    const p = transformPath(rectPath(firstValue(item14.position), firstValue(item14.size), firstValue(item14.roundness)), m);
     out2.subpaths.push({ track: { k: p }, path: p });
-  } else if (item13.kind === "ellipse") {
-    if (isKeyed2(item13.size) || isKeyed2(item13.position) || keyed) out2.staticOnly = true;
-    const p = transformPath(ellipsePath(firstValue(item13.position), firstValue(item13.size)), m);
+  } else if (item14.kind === "ellipse") {
+    if (isKeyed2(item14.size) || isKeyed2(item14.position) || keyed) out2.staticOnly = true;
+    const p = transformPath(ellipsePath(firstValue(item14.position), firstValue(item14.size)), m);
     out2.subpaths.push({ track: { k: p }, path: p });
   }
 }
 function hasPaintItems(contents) {
   return contents.some((it) => it.enabled !== false && (isPaint(it) || it.kind === "group" && hasPaintItems(it.items)));
 }
-function flatten2(path47, samples = 12) {
+function flatten3(path47, samples = 12) {
   const n = path47.v.length;
   const pts = [];
   const push = (p) => {
@@ -19784,7 +20587,7 @@ function flatten2(path47, samples = 12) {
   }
   return pts;
 }
-function signedArea(poly) {
+function signedArea2(poly) {
   let s = 0;
   for (let k = 0; k < poly.length; k++) {
     const a = poly[k];
@@ -19871,7 +20674,7 @@ function nesting(polys) {
     for (let a = 0; a < n; a++) if (contains[a][b] && (best === -1 || depth[a] > depth[best])) best = a;
     return best;
   });
-  const winding = polys.map((p) => signedArea(p) >= 0 ? 1 : -1);
+  const winding = polys.map((p) => signedArea2(p) >= 0 ? 1 : -1);
   return { depth, parent, winding };
 }
 function filledInside(k, nest, rule) {
@@ -19897,8 +20700,8 @@ function analyse(subpaths) {
   const usable = [];
   const polys = [];
   subpaths.forEach((s, k) => {
-    const poly = flatten2(s.path);
-    if (poly.length >= 3 && Math.abs(signedArea(poly)) > 1e-9) {
+    const poly = flatten3(s.path);
+    if (poly.length >= 3 && Math.abs(signedArea2(poly)) > 1e-9) {
       usable.push(k);
       polys.push(poly);
     }
@@ -20041,29 +20844,29 @@ function uniqueName(comp, name) {
     if (!used.has(candidate)) return candidate;
   }
 }
-function rawPaintType(item13) {
-  const paint = item13.origin?.figma?.paint;
+function rawPaintType(item14) {
+  const paint = item14.origin?.figma?.paint;
   if (paint === null || typeof paint !== "object") return void 0;
   const type = paint.type;
   return typeof type === "string" ? type : void 0;
 }
-function isImagePaint(item13) {
-  return (item13.kind === "fill" || item13.kind === "gradientFill") && rawPaintType(item13) === "IMAGE";
+function isImagePaint(item14) {
+  return (item14.kind === "fill" || item14.kind === "gradientFill") && rawPaintType(item14) === "IMAGE";
 }
-function needsRaster(item13) {
-  if (item13.kind !== "fill" && item13.kind !== "gradientFill") return false;
-  const type = rawPaintType(item13);
+function needsRaster(item14) {
+  if (item14.kind !== "fill" && item14.kind !== "gradientFill") return false;
+  const type = rawPaintType(item14);
   if (type === "GRADIENT_ANGULAR" || type === "GRADIENT_DIAMOND") return true;
-  return item13.kind === "gradientFill" && (item13.stops.color.length > 16 || item13.stops.alpha.length > 16);
+  return item14.kind === "gradientFill" && (item14.stops.color.length > 16 || item14.stops.alpha.length > 16);
 }
 function paintsOf(contents) {
   const out2 = { fills: [], strokes: [] };
   const visit = (items) => {
-    for (const item13 of items) {
-      if (item13.enabled === false) continue;
-      if (item13.kind === "group") visit(item13.items);
-      else if (item13.kind === "fill" || item13.kind === "gradientFill") out2.fills.push(item13);
-      else if (item13.kind === "stroke" || item13.kind === "gradientStroke") out2.strokes.push(item13);
+    for (const item14 of items) {
+      if (item14.enabled === false) continue;
+      if (item14.kind === "group") visit(item14.items);
+      else if (item14.kind === "fill" || item14.kind === "gradientFill") out2.fills.push(item14);
+      else if (item14.kind === "stroke" || item14.kind === "gradientStroke") out2.strokes.push(item14);
     }
   };
   visit(contents);
@@ -20078,10 +20881,10 @@ function opaqueNormal(fill2) {
 }
 function removeItems(items, drop) {
   const out2 = [];
-  for (const item13 of items) {
-    if (drop(item13)) continue;
-    if (item13.kind === "group") out2.push({ ...item13, items: removeItems(item13.items, drop) });
-    else out2.push(item13);
+  for (const item14 of items) {
+    if (drop(item14)) continue;
+    if (item14.kind === "group") out2.push({ ...item14, items: removeItems(item14.items, drop) });
+    else out2.push(item14);
   }
   return out2;
 }
@@ -20881,8 +21684,8 @@ var init_Array = __esm({
           size += this.length.size();
           ctx = { parent: ctx, pointerSize: 0 };
         }
-        for (let item13 of array) {
-          size += this.type.size(item13, ctx);
+        for (let item14 of array) {
+          size += this.type.size(item14, ctx);
         }
         if (ctx && includePointers && this.length instanceof NumberT) {
           size += ctx.pointerSize;
@@ -20900,8 +21703,8 @@ var init_Array = __esm({
           ctx.pointerOffset = stream.pos + this.size(array, ctx, false);
           this.length.encode(stream, array.length);
         }
-        for (let item13 of array) {
-          this.type.encode(stream, item13, ctx);
+        for (let item14 of array) {
+          this.type.encode(stream, item14, ctx);
         }
         if (this.length instanceof NumberT) {
           let i2 = 0;
@@ -148407,7 +149210,7 @@ var require_decode = __commonJS({
           var insert_length;
           var copy_length;
           var distance_code;
-          var distance;
+          var distance2;
           var context;
           var j;
           var copy_dst;
@@ -148505,8 +149308,8 @@ var require_decode = __commonJS({
               distance_code = num_direct_distance_codes + (offset2 + br.readBits(nbits) << distance_postfix_bits) + postfix;
             }
           }
-          distance = TranslateShortCodes(distance_code, dist_rb, dist_rb_idx);
-          if (distance < 0) {
+          distance2 = TranslateShortCodes(distance_code, dist_rb, dist_rb_idx);
+          if (distance2 < 0) {
             throw new Error("[BrotliDecompress] invalid distance");
           }
           if (pos < max_backward_distance && max_distance !== max_backward_distance) {
@@ -148515,10 +149318,10 @@ var require_decode = __commonJS({
             max_distance = max_backward_distance;
           }
           copy_dst = pos & ringbuffer_mask;
-          if (distance > max_distance) {
+          if (distance2 > max_distance) {
             if (copy_length >= BrotliDictionary.minDictionaryWordLength && copy_length <= BrotliDictionary.maxDictionaryWordLength) {
               var offset2 = BrotliDictionary.offsetsByLength[copy_length];
-              var word_id = distance - max_distance - 1;
+              var word_id = distance2 - max_distance - 1;
               var shift2 = BrotliDictionary.sizeBitsByLength[copy_length];
               var mask2 = (1 << shift2) - 1;
               var word_idx = word_id & mask2;
@@ -148535,21 +149338,21 @@ var require_decode = __commonJS({
                     ringbuffer[_x] = ringbuffer[ringbuffer_end + _x];
                 }
               } else {
-                throw new Error("Invalid backward reference. pos: " + pos + " distance: " + distance + " len: " + copy_length + " bytes left: " + meta_block_remaining_len);
+                throw new Error("Invalid backward reference. pos: " + pos + " distance: " + distance2 + " len: " + copy_length + " bytes left: " + meta_block_remaining_len);
               }
             } else {
-              throw new Error("Invalid backward reference. pos: " + pos + " distance: " + distance + " len: " + copy_length + " bytes left: " + meta_block_remaining_len);
+              throw new Error("Invalid backward reference. pos: " + pos + " distance: " + distance2 + " len: " + copy_length + " bytes left: " + meta_block_remaining_len);
             }
           } else {
             if (distance_code > 0) {
-              dist_rb[dist_rb_idx & 3] = distance;
+              dist_rb[dist_rb_idx & 3] = distance2;
               ++dist_rb_idx;
             }
             if (copy_length > meta_block_remaining_len) {
-              throw new Error("Invalid backward reference. pos: " + pos + " distance: " + distance + " len: " + copy_length + " bytes left: " + meta_block_remaining_len);
+              throw new Error("Invalid backward reference. pos: " + pos + " distance: " + distance2 + " len: " + copy_length + " bytes left: " + meta_block_remaining_len);
             }
             for (j = 0; j < copy_length; ++j) {
-              ringbuffer[pos & ringbuffer_mask] = ringbuffer[pos - distance & ringbuffer_mask];
+              ringbuffer[pos & ringbuffer_mask] = ringbuffer[pos - distance2 & ringbuffer_mask];
               if ((pos & ringbuffer_mask) === ringbuffer_mask) {
                 output.write(ringbuffer, ringbuffer_size);
               }
@@ -150509,8 +151312,8 @@ var init_module2 = __esm({
         let type = this.type || new BufferT();
         let offset2 = 1;
         for (let i2 = 0; i2 < arr.length; i2++) {
-          let item13 = arr[i2];
-          offset2 += type.size(item13, parent);
+          let item14 = arr[i2];
+          offset2 += type.size(item14, parent);
         }
         let offsetType;
         if (offset2 <= 255) offsetType = uint8;
@@ -150528,8 +151331,8 @@ var init_module2 = __esm({
         let type = this.type || new BufferT();
         let sizes = [];
         let offset2 = 1;
-        for (let item13 of arr) {
-          let s = type.size(item13, parent);
+        for (let item14 of arr) {
+          let s = type.size(item14, parent);
           sizes.push(s);
           offset2 += s;
         }
@@ -150546,7 +151349,7 @@ var init_module2 = __esm({
           offset2 += size;
           offsetType.encode(stream, offset2);
         }
-        for (let item13 of arr) type.encode(stream, item13, parent);
+        for (let item14 of arr) type.encode(stream, item14, parent);
         return;
       }
       constructor(type) {
@@ -160910,7 +161713,7 @@ function fontDirs(opts = {}) {
     out2.push({ dir, source, recursive, dotfiles });
   };
   if (platform === "darwin") {
-    const p = import_node_path12.default.posix;
+    const p = import_node_path13.default.posix;
     add3("/System/Library/Fonts", "system");
     add3("/Library/Fonts", "system");
     if (home) add3(p.join(home, "Library/Fonts"), "user");
@@ -160919,7 +161722,7 @@ function fontDirs(opts = {}) {
     for (const asset of macAssetFontDirs()) add3(asset, "system");
     if (home) add3(p.join(home, "Library/Application Support/Adobe/CoreSync/plugins/livetype/.r"), "adobe-fonts", false, true);
   } else if (platform === "win32") {
-    const w2 = import_node_path12.default.win32;
+    const w2 = import_node_path13.default.win32;
     const windir = env.WINDIR ?? env.SystemRoot ?? "C:\\Windows";
     add3(w2.join(windir, "Fonts"), "system");
     if (env.LOCALAPPDATA) add3(w2.join(env.LOCALAPPDATA, "Microsoft", "Windows", "Fonts"), "user");
@@ -160932,7 +161735,7 @@ function fontDirs(opts = {}) {
       add3(w2.join(env.APPDATA, "Adobe", "CoreSync", "plugins", "livetype", ".r"), "adobe-fonts", false, true);
     }
   } else {
-    const p = import_node_path12.default.posix;
+    const p = import_node_path13.default.posix;
     add3("/usr/share/fonts", "system");
     add3("/usr/local/share/fonts", "system");
     if (home) {
@@ -160945,8 +161748,8 @@ function fontDirs(opts = {}) {
 function macAssetFontDirs() {
   const root = "/System/Library/AssetsV2";
   try {
-    if (!(0, import_node_fs11.existsSync)(root)) return [];
-    return (0, import_node_fs11.readdirSync)(root).filter((n) => n.startsWith("com_apple_MobileAsset_Font")).sort().map((n) => import_node_path12.default.posix.join(root, n));
+    if (!(0, import_node_fs12.existsSync)(root)) return [];
+    return (0, import_node_fs12.readdirSync)(root).filter((n) => n.startsWith("com_apple_MobileAsset_Font")).sort().map((n) => import_node_path13.default.posix.join(root, n));
   } catch {
     return [];
   }
@@ -160976,13 +161779,13 @@ function parseRegistryOutput(text) {
 function defaultRun(cmd, args) {
   return (0, import_node_child_process3.execFileSync)(cmd, args, { encoding: "utf8", timeout: 15e3, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
 }
-var import_node_child_process3, import_node_fs11, import_node_path12, PS_SCRIPT;
+var import_node_child_process3, import_node_fs12, import_node_path13, PS_SCRIPT;
 var init_dirs = __esm({
   "src/fonts/dirs.ts"() {
     "use strict";
     import_node_child_process3 = require("node:child_process");
-    import_node_fs11 = require("node:fs");
-    import_node_path12 = __toESM(require("node:path"), 1);
+    import_node_fs12 = require("node:fs");
+    import_node_path13 = __toESM(require("node:path"), 1);
     PS_SCRIPT = [
       "$p = 'HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts'",
       "if (Test-Path $p) { (Get-ItemProperty -Path $p).PSObject.Properties | Where-Object { $_.Name -notlike 'PS*' } | ForEach-Object { ([int[]][char[]][string]$_.Value) -join ',' } }"
@@ -161007,20 +161810,20 @@ function readAt(fd, buf, offset2, length) {
   if (length <= 0 || offset2 < 0 || offset2 + length > buf.length) return;
   let done2 = 0;
   while (done2 < length) {
-    const n = (0, import_node_fs12.readSync)(fd, buf, offset2 + done2, length - done2, offset2 + done2);
+    const n = (0, import_node_fs13.readSync)(fd, buf, offset2 + done2, length - done2, offset2 + done2);
     if (n <= 0) break;
     done2 += n;
   }
 }
 function readForIndex(file, size, fullBelow = 2 * 1024 * 1024) {
-  const fd = (0, import_node_fs12.openSync)(file, "r");
+  const fd = (0, import_node_fs13.openSync)(file, "r");
   try {
     const head = Buffer.alloc(Math.min(12, size));
     readAt(fd, head, 0, head.length);
     const format = sniffFormat(head, file);
     if (format !== "ttf" && format !== "otf" && format !== "ttc" || size < fullBelow) {
-      (0, import_node_fs12.closeSync)(fd);
-      return { bytes: (0, import_node_fs12.readFileSync)(file), format, sparse: false };
+      (0, import_node_fs13.closeSync)(fd);
+      return { bytes: (0, import_node_fs13.readFileSync)(file), format, sparse: false };
     }
     const buf = Buffer.alloc(size);
     head.copy(buf, 0);
@@ -161048,11 +161851,11 @@ function readForIndex(file, size, fullBelow = 2 * 1024 * 1024) {
         readAt(fd, buf, tOff, tLen);
       }
     }
-    (0, import_node_fs12.closeSync)(fd);
+    (0, import_node_fs13.closeSync)(fd);
     return { bytes: buf, format, sparse: true };
   } catch (e) {
     try {
-      (0, import_node_fs12.closeSync)(fd);
+      (0, import_node_fs13.closeSync)(fd);
     } catch {
     }
     throw e;
@@ -161123,11 +161926,11 @@ function extractFace(bytes, faceIndex) {
   });
   return out2;
 }
-var import_node_fs12, TAG_TRUE, TAG_OTTO, TAG_TTCF, TAG_WOFF, TAG_WOF2, INDEX_TABLES;
+var import_node_fs13, TAG_TRUE, TAG_OTTO, TAG_TTCF, TAG_WOFF, TAG_WOF2, INDEX_TABLES;
 var init_sfnt = __esm({
   "src/fonts/sfnt.ts"() {
     "use strict";
-    import_node_fs12 = require("node:fs");
+    import_node_fs13 = require("node:fs");
     TAG_TRUE = 1953658213;
     TAG_OTTO = 1330926671;
     TAG_TTCF = 1953784678;
@@ -161433,12 +162236,12 @@ function describeFaces(bytes, file, format, source) {
   return out2;
 }
 function defaultCacheFile() {
-  return process.env.AEB_FONT_INDEX || import_node_path13.default.join(aebHome(), ".aeb", "font-index.json");
+  return process.env.AEB_FONT_INDEX || import_node_path14.default.join(aebHome(), ".aeb", "font-index.json");
 }
 function loadCache(file) {
   if (!file) return { version: CACHE_VERSION, files: {} };
   try {
-    const parsed = JSON.parse((0, import_node_fs13.readFileSync)(file, "utf8"));
+    const parsed = JSON.parse((0, import_node_fs14.readFileSync)(file, "utf8"));
     if (parsed && parsed.version === CACHE_VERSION && parsed.files && typeof parsed.files === "object") return parsed;
   } catch {
   }
@@ -161447,10 +162250,10 @@ function loadCache(file) {
 function saveCache(file, cache) {
   if (!file) return;
   try {
-    (0, import_node_fs13.mkdirSync)(import_node_path13.default.dirname(file), { recursive: true });
+    (0, import_node_fs14.mkdirSync)(import_node_path14.default.dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
-    (0, import_node_fs13.writeFileSync)(tmp, JSON.stringify(cache));
-    (0, import_node_fs13.renameSync)(tmp, file);
+    (0, import_node_fs14.writeFileSync)(tmp, JSON.stringify(cache));
+    (0, import_node_fs14.renameSync)(tmp, file);
   } catch {
   }
 }
@@ -161464,7 +162267,7 @@ function listFonts(d, maxDepth2, seenDirs) {
     const { dir, depth } = stack.pop();
     let real;
     try {
-      real = (0, import_node_fs13.realpathSync)(dir);
+      real = (0, import_node_fs14.realpathSync)(dir);
     } catch {
       continue;
     }
@@ -161472,16 +162275,16 @@ function listFonts(d, maxDepth2, seenDirs) {
     seenDirs.add(real);
     let names3;
     try {
-      names3 = (0, import_node_fs13.readdirSync)(dir);
+      names3 = (0, import_node_fs14.readdirSync)(dir);
     } catch {
       continue;
     }
     for (const n of names3.sort()) {
       if (n.startsWith(".") && !d.dotfiles) continue;
-      const p = import_node_path13.default.join(dir, n);
+      const p = import_node_path14.default.join(dir, n);
       let st;
       try {
-        st = (0, import_node_fs13.statSync)(p);
+        st = (0, import_node_fs14.statSync)(p);
       } catch {
         continue;
       }
@@ -161506,7 +162309,7 @@ function buildIndex(opts = {}) {
   const pushFile = (p, source) => {
     let real;
     try {
-      real = (0, import_node_fs13.realpathSync)(p);
+      real = (0, import_node_fs14.realpathSync)(p);
     } catch {
       return;
     }
@@ -161515,13 +162318,13 @@ function buildIndex(opts = {}) {
     files.push({ file: real, source });
   };
   for (const d of dirs) {
-    if (!(0, import_node_fs13.existsSync)(d.dir)) continue;
+    if (!(0, import_node_fs14.existsSync)(d.dir)) continue;
     for (const f of listFonts(d, maxDepth2, seenDirs)) pushFile(f, d.source);
   }
   let registry = [];
   if (typeof opts.registry === "function") registry = opts.registry();
   else if (opts.registry ?? platform === "win32") registry = platform === "win32" ? windowsRegistryFonts() : [];
-  for (const f of registry) if ((0, import_node_fs13.existsSync)(f)) pushFile(f, "registry");
+  for (const f of registry) if ((0, import_node_fs14.existsSync)(f)) pushFile(f, "registry");
   for (const f of opts.files ?? []) pushFile(f, "custom");
   const faces = [];
   const errors = [];
@@ -161530,7 +162333,7 @@ function buildIndex(opts = {}) {
   for (const { file, source } of files) {
     let st;
     try {
-      st = (0, import_node_fs13.statSync)(file);
+      st = (0, import_node_fs14.statSync)(file);
     } catch (e) {
       errors.push({ file, error: e.message });
       continue;
@@ -161561,7 +162364,7 @@ function buildIndex(opts = {}) {
   return {
     faces,
     scannedAt: (/* @__PURE__ */ new Date()).toISOString(),
-    dirs: dirs.filter((d) => (0, import_node_fs13.existsSync)(d.dir)).map((d) => d.dir),
+    dirs: dirs.filter((d) => (0, import_node_fs14.existsSync)(d.dir)).map((d) => d.dir),
     errors,
     stats: { files: files.length, parsed, cached: cached4, ms: Date.now() - t0 }
   };
@@ -161573,12 +162376,12 @@ function defaultIndex() {
 function resetDefaultIndex() {
   memo = null;
 }
-var import_node_fs13, import_node_path13, FONT_EXT, CACHE_VERSION, NAME_KEYS, memo;
+var import_node_fs14, import_node_path14, FONT_EXT, CACHE_VERSION, NAME_KEYS, memo;
 var init_scan = __esm({
   "src/fonts/scan.ts"() {
     "use strict";
-    import_node_fs13 = require("node:fs");
-    import_node_path13 = __toESM(require("node:path"), 1);
+    import_node_fs14 = require("node:fs");
+    import_node_path14 = __toESM(require("node:path"), 1);
     init_home();
     init_module2();
     init_dirs();
@@ -161618,11 +162421,11 @@ var init_scan = __esm({
 // src/fonts/metrics.ts
 function parse4(source) {
   if (typeof source !== "string") return facesOf($d636bc798e7178db$export$185802fd694ee1f5(source));
-  const st = (0, import_node_fs14.statSync)(source);
+  const st = (0, import_node_fs15.statSync)(source);
   const key = `${source}|${st.mtimeMs}|${st.size}`;
   const hit = parsedCache.get(source);
   if (hit && hit.key === key) return hit.faces;
-  const faces = facesOf($d636bc798e7178db$export$185802fd694ee1f5((0, import_node_fs14.readFileSync)(source)));
+  const faces = facesOf($d636bc798e7178db$export$185802fd694ee1f5((0, import_node_fs15.readFileSync)(source)));
   if (parsedCache.size >= PARSED_LIMIT) parsedCache.delete(parsedCache.keys().next().value);
   parsedCache.set(source, { key, faces });
   return faces;
@@ -161686,7 +162489,7 @@ function glyphYMax(font, cp) {
   }
 }
 function metrics(file, face = 0) {
-  const st = (0, import_node_fs14.statSync)(file);
+  const st = (0, import_node_fs15.statSync)(file);
   const cacheKey = `${file}|${st.mtimeMs}|${st.size}|${face}`;
   const hit = metricsCache.get(cacheKey);
   if (hit) return hit;
@@ -161802,11 +162605,11 @@ function aeFirstBaseline(font, size) {
   if (hit.substitute) out2.substitute = hit.substitute;
   return out2;
 }
-var import_node_fs14, parsedCache, PARSED_LIMIT, metricsCache, aeCache;
+var import_node_fs15, parsedCache, PARSED_LIMIT, metricsCache, aeCache;
 var init_metrics = __esm({
   "src/fonts/metrics.ts"() {
     "use strict";
-    import_node_fs14 = require("node:fs");
+    import_node_fs15 = require("node:fs");
     init_module2();
     init_scan();
     init_names();
@@ -161818,34 +162621,34 @@ var init_metrics = __esm({
 });
 
 // src/fonts/vendor.ts
-function moduleDir2() {
+function moduleDir3() {
   if (typeof __dirname === "string" && __dirname.length > 0) return __dirname;
-  const meta = import_meta3;
-  if (typeof meta.url === "string" && meta.url.startsWith("file:")) return import_node_path14.default.dirname((0, import_node_url2.fileURLToPath)(meta.url));
+  const meta = import_meta4;
+  if (typeof meta.url === "string" && meta.url.startsWith("file:")) return import_node_path15.default.dirname((0, import_node_url3.fileURLToPath)(meta.url));
   return null;
 }
 function vendorFontCandidates() {
   const out2 = [];
   const push = (p) => {
-    const r = import_node_path14.default.resolve(p);
+    const r = import_node_path15.default.resolve(p);
     if (!out2.includes(r)) out2.push(r);
   };
   const env = process.env.AEB_FONTS_VENDOR_DIR;
   if (env === "none") return out2;
   if (env) push(env);
-  const here = moduleDir2();
+  const here = moduleDir3();
   if (here) {
-    if (import_node_path14.default.basename(here) === "fonts" && import_node_path14.default.basename(import_node_path14.default.dirname(here)) === "src") push(import_node_path14.default.join(here, "..", "..", "fonts", "vendor"));
+    if (import_node_path15.default.basename(here) === "fonts" && import_node_path15.default.basename(import_node_path15.default.dirname(here)) === "src") push(import_node_path15.default.join(here, "..", "..", "fonts", "vendor"));
     else {
-      push(import_node_path14.default.join(here, "fonts", "vendor"));
-      push(import_node_path14.default.join(here, "..", "fonts", "vendor"));
+      push(import_node_path15.default.join(here, "fonts", "vendor"));
+      push(import_node_path15.default.join(here, "..", "fonts", "vendor"));
     }
   }
   return out2;
 }
 function vendorFontDir() {
   for (const dir of vendorFontCandidates()) {
-    if ((0, import_node_fs15.existsSync)(import_node_path14.default.join(dir, "inter")) && (0, import_node_fs15.existsSync)(import_node_path14.default.join(dir, "roboto"))) return dir;
+    if ((0, import_node_fs16.existsSync)(import_node_path15.default.join(dir, "inter")) && (0, import_node_fs16.existsSync)(import_node_path15.default.join(dir, "roboto"))) return dir;
   }
   return null;
 }
@@ -161859,15 +162662,15 @@ function vendoredIndex() {
   vendorIndex = buildIndex({ dirs: [{ dir, source: "custom", recursive: true, dotfiles: false }], cacheFile: null, registry: false });
   return vendorIndex;
 }
-var import_node_fs15, import_node_path14, import_node_url2, import_meta3, vendorIndex;
+var import_node_fs16, import_node_path15, import_node_url3, import_meta4, vendorIndex;
 var init_vendor = __esm({
   "src/fonts/vendor.ts"() {
     "use strict";
-    import_node_fs15 = require("node:fs");
-    import_node_path14 = __toESM(require("node:path"), 1);
-    import_node_url2 = require("node:url");
+    import_node_fs16 = require("node:fs");
+    import_node_path15 = __toESM(require("node:path"), 1);
+    import_node_url3 = require("node:url");
     init_scan();
-    import_meta3 = {};
+    import_meta4 = {};
     vendorIndex = null;
   }
 });
@@ -162069,7 +162872,7 @@ function matchDetail(input, index = defaultIndex()) {
 function existsSyncCached(file) {
   let v = existsMemo.get(file);
   if (v === void 0) {
-    v = (0, import_node_fs16.existsSync)(file);
+    v = (0, import_node_fs17.existsSync)(file);
     existsMemo.set(file, v);
   }
   return v;
@@ -162116,11 +162919,11 @@ function fallback(style) {
 function fallbackFace(style) {
   return fallbackDetail(toQuery(style)).fallback ?? null;
 }
-var import_node_fs16, WEIGHT_NAMES, existsMemo, VENDORED_REFERENCE_METRICS;
+var import_node_fs17, WEIGHT_NAMES, existsMemo, VENDORED_REFERENCE_METRICS;
 var init_match = __esm({
   "src/fonts/match.ts"() {
     "use strict";
-    import_node_fs16 = require("node:fs");
+    import_node_fs17 = require("node:fs");
     init_scan();
     init_metrics();
     init_names();
@@ -162405,7 +163208,7 @@ var init_baseline = __esm({
 });
 
 // src/fonts/doctor.ts
-function item6(level, code2, message, extra = {}) {
+function item9(level, code2, message, extra = {}) {
   return { level, code: code2, stage: "fonts", message, ...extra };
 }
 function usage(doc) {
@@ -162451,9 +163254,9 @@ function doctor(doc, run2, opts = {}) {
     let resolved = f.resolved;
     let detail = null;
     let note2 = "";
-    if (resolved && !(0, import_node_fs17.existsSync)(resolved.file)) {
+    if (resolved && !(0, import_node_fs18.existsSync)(resolved.file)) {
       out2.push(
-        item6("warn", "FONT_FILE_MISSING", `${label(f)}: the IR resolved it to ${resolved.file}, which is not on this machine; matched again here`, {
+        item9("warn", "FONT_FILE_MISSING", `${label(f)}: the IR resolved it to ${resolved.file}, which is not on this machine; matched again here`, {
           at: at2,
           fallback: "Re-run the import on this machine, or install the font",
           data: { id: f.id, file: resolved.file, psName: resolved.psName }
@@ -162470,7 +163273,7 @@ function doctor(doc, run2, opts = {}) {
         const now = refMetrics(metrics(resolved.file, resolved.faceIndex));
         if (!sameMetrics(now, resolved.metrics)) {
           out2.push(
-            item6("warn", "FONT_METRICS_CHANGED", `${label(f)}: ${import_node_path15.default.basename(resolved.file)} has different vertical metrics than when the IR was made; baselines were predicted with the old ones`, {
+            item9("warn", "FONT_METRICS_CHANGED", `${label(f)}: ${import_node_path16.default.basename(resolved.file)} has different vertical metrics than when the IR was made; baselines were predicted with the old ones`, {
               at: at2,
               fallback: "Re-run the import so the baselines are predicted from the installed file",
               data: { id: f.id, ir: resolved.metrics, file: now }
@@ -162486,7 +163289,7 @@ function doctor(doc, run2, opts = {}) {
       const fb = detail?.fallback ?? safeFallbackFace(f);
       const known = knownBuild(f.family);
       out2.push(
-        item6("warn", "FONT_SUBSTITUTED", `${label(f)} is not installed on this machine${note2}; After Effects will substitute it unless it has one of ${resolved.candidates.join(", ")}; the preview draws ${fb ? `${fb.psName} (${import_node_path15.default.basename(fb.file)})` : "the vendored fallback"}`, {
+        item9("warn", "FONT_SUBSTITUTED", `${label(f)} is not installed on this machine${note2}; After Effects will substitute it unless it has one of ${resolved.candidates.join(", ")}; the preview draws ${fb ? `${fb.psName} (${import_node_path16.default.basename(fb.file)})` : "the vendored fallback"}`, {
           at: at2,
           fallback: known ? `${buildFix(known)}${fb ? ` (or the vendored copy: ${fb.file})` : ""} on the machine that runs After Effects, or accept the substitute` : fb ? `Install ${label(f)} (for ${f.family === "Roboto" ? `the vendored copy: ${fb.file}` : "example from Adobe Fonts"}) on the machine that runs After Effects, or accept the substitute` : "Install the font on the machine that runs After Effects",
           evidence: "verified",
@@ -162495,11 +163298,11 @@ function doctor(doc, run2, opts = {}) {
       );
       return;
     }
-    out2.push(item6("info", "FONT_RESOLVED", `${label(f)} -> ${resolved.psName} (${import_node_path15.default.basename(resolved.file)}${resolved.faceIndex ? ` face ${resolved.faceIndex}` : ""}), stage ${resolved.stage}${note2}`, { at: at2, data: base2 }));
+    out2.push(item9("info", "FONT_RESOLVED", `${label(f)} -> ${resolved.psName} (${import_node_path16.default.basename(resolved.file)}${resolved.faceIndex ? ` face ${resolved.faceIndex}` : ""}), stage ${resolved.stage}${note2}`, { at: at2, data: base2 }));
     if (detail?.approximate) {
       const a = detail.approximate;
       out2.push(
-        item6("warn", "FONT_MATCH_APPROXIMATE", `${label(f)}: no exact face installed; using ${resolved.psName} (weight ${a.weight}${a.italic !== f.italic ? `, ${a.italic ? "italic" : "upright"}` : ""}${a.remainder ? `, ${a.remainder}` : ""}) instead`, {
+        item9("warn", "FONT_MATCH_APPROXIMATE", `${label(f)}: no exact face installed; using ${resolved.psName} (weight ${a.weight}${a.italic !== f.italic ? `, ${a.italic ? "italic" : "upright"}` : ""}${a.remainder ? `, ${a.remainder}` : ""}) instead`, {
           at: at2,
           fallback: `Install ${label(f)} for an exact match`,
           data: { ...base2, approximate: a, requestedWeight: f.weight, requestedItalic: f.italic }
@@ -162508,7 +163311,7 @@ function doctor(doc, run2, opts = {}) {
     }
     if (resolved.stage === "variable") {
       out2.push(
-        item6("info", "FONT_VARIABLE_INSTANCE", `${label(f)} resolves to an instance of the variable font ${import_node_path15.default.basename(resolved.file)}; After Effects mints it from ${resolved.candidates.join(", ")}`, {
+        item9("info", "FONT_VARIABLE_INSTANCE", `${label(f)} resolves to an instance of the variable font ${import_node_path16.default.basename(resolved.file)}; After Effects mints it from ${resolved.candidates.join(", ")}`, {
           at: at2,
           data: { ...base2, instance: detail?.instance }
         })
@@ -162524,7 +163327,7 @@ function doctor(doc, run2, opts = {}) {
         const ids = [f.id];
         builds.set(key, ids);
         out2.push(
-          item6("warn", "FONT_BUILD_MISMATCH", `${f.family} resolves to ${import_node_path15.default.basename(resolved.file)}, version ${mismatch.installed}, which is not the build Figma uses, so After Effects will lay text out differently from Figma. ${mismatch.fix}`, {
+          item9("warn", "FONT_BUILD_MISMATCH", `${f.family} resolves to ${import_node_path16.default.basename(resolved.file)}, version ${mismatch.installed}, which is not the build Figma uses, so After Effects will lay text out differently from Figma. ${mismatch.fix}`, {
             at: at2,
             fallback: `${mismatch.fix}, remove the ${mismatch.installed} faces, restart After Effects and import again`,
             data: { family: mismatch.family, build: mismatch.build, release: mismatch.release, releaseUrl: mismatch.releaseUrl, measurement: mismatch.measurement, installed: mismatch.installed, version: version2, file: resolved.file, fonts: ids }
@@ -162561,7 +163364,7 @@ function reconcile(out2, fonts, resolved, run2) {
     if (font.status === "substitute" || font.status === "missing" || font.isSubstitute) {
       reported.add(font.name);
       out2.push(
-        item6("warn", "FONT_SUBSTITUTED", `After Effects ${font.status === "missing" ? "did not find" : "substituted"} ${font.name} on layer ${layerId}${r && r.stage !== "unresolved" ? " although this machine has the file (the build ran on another machine, or AE has not loaded it)" : ""}`, {
+        item9("warn", "FONT_SUBSTITUTED", `After Effects ${font.status === "missing" ? "did not find" : "substituted"} ${font.name} on layer ${layerId}${r && r.stage !== "unresolved" ? " although this machine has the file (the build ran on another machine, or AE has not loaded it)" : ""}`, {
           at: layerId,
           fallback: "Install the font on the machine that runs After Effects, then rebuild",
           evidence: "measured",
@@ -162570,7 +163373,7 @@ function reconcile(out2, fonts, resolved, run2) {
       );
     } else if (font.status === "found" && r && r.stage === "unresolved") {
       out2.push(
-        item6("info", "FONT_FOUND_IN_AE", `After Effects found ${font.chosen ?? font.name} on layer ${layerId}, which this machine's index did not; the preview drew the fallback, so AE and the preview differ`, {
+        item9("info", "FONT_FOUND_IN_AE", `After Effects found ${font.chosen ?? font.name} on layer ${layerId}, which this machine's index did not; the preview drew the fallback, so AE and the preview differ`, {
           at: layerId,
           data: { token, name: font.name, chosen: font.chosen, fontId: ref3?.id }
         })
@@ -162578,26 +163381,26 @@ function reconcile(out2, fonts, resolved, run2) {
     } else if (font.status === "unknown") unknown++;
   }
   if (unknown) {
-    out2.push(item6("info", "FONT_STATUS_UNKNOWN", `${unknown} text layer(s) ran on an After Effects below 24.0, which reports no font status; check the fonts by eye`, { data: { layers: unknown, version: run2.app?.version } }));
+    out2.push(item9("info", "FONT_STATUS_UNKNOWN", `${unknown} text layer(s) ran on an After Effects below 24.0, which reports no font status; check the fonts by eye`, { data: { layers: unknown, version: run2.app?.version } }));
   }
   for (const name of run2.fontsProject?.missingOrSubstituted ?? []) {
     if (reported.has(name)) continue;
     reported.add(name);
     const ref3 = fontFor(fonts, resolved, name);
     out2.push(
-      item6("warn", "FONT_SUBSTITUTED", `After Effects lists ${name} as missing or substituted in the project`, {
+      item9("warn", "FONT_SUBSTITUTED", `After Effects lists ${name} as missing or substituted in the project`, {
         evidence: "measured",
         data: { name, fontId: ref3?.id, source: "project" }
       })
     );
   }
 }
-var import_node_fs17, import_node_path15;
+var import_node_fs18, import_node_path16;
 var init_doctor = __esm({
   "src/fonts/doctor.ts"() {
     "use strict";
-    import_node_fs17 = require("node:fs");
-    import_node_path15 = __toESM(require("node:path"), 1);
+    import_node_fs18 = require("node:fs");
+    import_node_path16 = __toESM(require("node:path"), 1);
     init_ink();
     init_known_builds();
     init_match();
@@ -162608,7 +163411,7 @@ var init_doctor = __esm({
 
 // src/fonts/render.ts
 function bytesOfFace(file, faceIndex) {
-  const all = (0, import_node_fs18.readFileSync)(file);
+  const all = (0, import_node_fs19.readFileSync)(file);
   const fmt2 = sniffFormat(all.subarray(0, 4), file);
   if (fmt2 === "ttc") return extractFace(all, faceIndex);
   return new Uint8Array(all.buffer, all.byteOffset, all.byteLength);
@@ -162620,7 +163423,7 @@ function psOf2(v) {
 }
 function renderFont(ref3, opts = {}) {
   let resolved = ref3.resolved ?? match(ref3, opts.index);
-  if (!(0, import_node_fs18.existsSync)(resolved.file)) {
+  if (!(0, import_node_fs19.existsSync)(resolved.file)) {
     opts.report?.push({
       level: "warn",
       code: "FONT_FILE_MISSING",
@@ -162673,7 +163476,7 @@ function renderFonts(doc, opts = {}) {
 }
 function ref2(f, opts) {
   const resolved = f.resolved ?? match(f, opts.index);
-  if (!(0, import_node_fs18.existsSync)(resolved.file) && !(0, import_node_fs18.existsSync)(fallback(f).file)) {
+  if (!(0, import_node_fs19.existsSync)(resolved.file) && !(0, import_node_fs19.existsSync)(fallback(f).file)) {
     opts.report?.push({
       level: "warn",
       code: "FONT_FALLBACK_MISSING",
@@ -162686,11 +163489,11 @@ function ref2(f, opts) {
   }
   return renderFont(f, opts);
 }
-var import_node_fs18;
+var import_node_fs19;
 var init_render = __esm({
   "src/fonts/render.ts"() {
     "use strict";
-    import_node_fs18 = require("node:fs");
+    import_node_fs19 = require("node:fs");
     init_match();
     init_metrics();
     init_sfnt();
@@ -162766,444 +163569,6 @@ var init_fonts = __esm({
     init_render();
     init_sfnt();
     init_vendor();
-  }
-});
-
-// src/shared/spring.ts
-function components(v) {
-  return Array.isArray(v) ? v : [v];
-}
-function springScalar(mass, stiffness, damping, from, to, v0, t) {
-  if (t <= 0) return from;
-  const m = mass > 0 ? mass : 1;
-  const k = stiffness;
-  const c = damping;
-  if (!(k > 0)) {
-    if (c > 0) return from + v0 * m / c * (1 - Math.exp(-(c / m) * t));
-    return from + v0 * t;
-  }
-  const w2 = Math.sqrt(k / m);
-  const zeta = c / (2 * Math.sqrt(k * m));
-  const A = from - to;
-  if (Math.abs(zeta - 1) < CRITICAL_EPS) {
-    return to + (A + (v0 + w2 * A) * t) * Math.exp(-w2 * t);
-  }
-  if (zeta < 1) {
-    const wd = w2 * Math.sqrt(1 - zeta * zeta);
-    const B = (v0 + zeta * w2 * A) / wd;
-    return to + Math.exp(-zeta * w2 * t) * (A * Math.cos(wd * t) + B * Math.sin(wd * t));
-  }
-  const s = Math.sqrt(zeta * zeta - 1);
-  const r1 = -w2 * (zeta - s);
-  const r2 = -w2 * (zeta + s);
-  const C2 = (v0 - r1 * A) / (r2 - r1);
-  const C1 = A - C2;
-  return to + C1 * Math.exp(r1 * t) + C2 * Math.exp(r2 * t);
-}
-function springSample(params, t) {
-  const mass = params.mass ?? 1;
-  const from = components(params.from);
-  const to = components(params.to);
-  const vel = params.velocity === void 0 ? [] : components(params.velocity);
-  const n = Math.max(from.length, to.length);
-  const out2 = [];
-  for (let i2 = 0; i2 < n; i2 += 1) {
-    const f = from[i2] ?? from[0] ?? 0;
-    const g = to[i2] ?? to[0] ?? 0;
-    const v0 = vel[i2] ?? vel[0] ?? 0;
-    out2.push(springScalar(mass, params.stiffness, params.damping, f, g, v0, t));
-  }
-  return Array.isArray(params.to) ? out2 : out2[0] ?? 0;
-}
-function springSettle(params, fps, maxFrames = 1e4) {
-  const from = components(params.from);
-  const to = components(params.to);
-  const n = Math.max(from.length, to.length);
-  let span = 0;
-  for (let i2 = 0; i2 < n; i2 += 1) span = Math.max(span, Math.abs((to[i2] ?? to[0] ?? 0) - (from[i2] ?? from[0] ?? 0)));
-  if (span === 0) return { frame: 0, settled: "threshold" };
-  const tol = 1e-3 * span;
-  const limit = Math.max(0, Math.floor(maxFrames));
-  const at2 = (f) => components(springSample(params, f / fps));
-  const ok = (cur, prev2) => {
-    for (let i2 = 0; i2 < n; i2 += 1) {
-      const x = cur[i2] ?? 0;
-      if (Math.abs(x - (to[i2] ?? to[0] ?? 0)) > tol) return false;
-      if (Math.abs(x - (prev2[i2] ?? 0)) > tol) return false;
-    }
-    return true;
-  };
-  let prev = at2(0);
-  let run2 = 0;
-  for (let f = 1; f <= limit + 2; f += 1) {
-    const cur = at2(f);
-    if (ok(cur, prev)) {
-      run2 += 1;
-      if (run2 === 3) {
-        const s = f - 2;
-        if (s <= limit) return { frame: s, settled: "threshold" };
-        break;
-      }
-    } else {
-      run2 = 0;
-    }
-    prev = cur;
-  }
-  return { frame: limit, settled: "compEnd" };
-}
-var CRITICAL_EPS;
-var init_spring = __esm({
-  "src/shared/spring.ts"() {
-    "use strict";
-    CRITICAL_EPS = 1e-9;
-  }
-});
-
-// src/shared/squircle.ts
-function cornerParams(r, s, budget, opts) {
-  if (!(r > 0)) return { a: 0, b: 0, c: 0, d: 0, p: 0, L: 0, r: 0, s, arc: 90 };
-  let p = (1 + s) * r;
-  let sEff = s;
-  if (opts.ramp === "martinrgb") {
-    const quarter = opts.shortSide / 4;
-    if (r > quarter) sEff = Math.max(0, s * (1 - (r - quarter) / quarter));
-    p = Math.min(opts.shortSide / 2, p);
-  } else if (!opts.preserveSmoothing) {
-    const maxS = budget / r - 1;
-    sEff = Math.min(s, maxS);
-    p = Math.min(p, budget);
-  }
-  const arc = 90 * (1 - sEff);
-  const L = Math.sin(arc / 2 * DEG2) * r * Math.SQRT2;
-  const angleAlpha = (90 - arc) / 2;
-  const p3ToP4 = r * Math.tan(angleAlpha / 2 * DEG2);
-  const angleBeta = 45 * sEff;
-  const c = p3ToP4 * Math.cos(angleBeta * DEG2);
-  const d = c * Math.tan(angleBeta * DEG2);
-  let b = (p - L - c - d) / 3;
-  let a = 2 * b;
-  if (opts.ramp === "figma-squircle" && opts.preserveSmoothing && p > budget) {
-    const p1ToP3Max = budget - d - L - c;
-    const minA = p1ToP3Max / 6;
-    const maxB = p1ToP3Max - minA;
-    b = Math.min(b, maxB);
-    a = p1ToP3Max - b;
-    p = Math.min(p, budget);
-  }
-  return { a, b, c, d, p, L, r, s: sEff, arc };
-}
-function distributeBudgets(radii2, w2, h) {
-  const names3 = ["tl", "tr", "bl", "br"];
-  const radius = { tl: radii2[0], tr: radii2[1], br: radii2[2], bl: radii2[3] };
-  const budget = { tl: -1, tr: -1, bl: -1, br: -1 };
-  const adjacents = {
-    tl: [{ corner: "tr", side: "top" }, { corner: "bl", side: "left" }],
-    tr: [{ corner: "tl", side: "top" }, { corner: "br", side: "right" }],
-    bl: [{ corner: "br", side: "bottom" }, { corner: "tl", side: "left" }],
-    br: [{ corner: "bl", side: "bottom" }, { corner: "tr", side: "right" }]
-  };
-  const order = names3.slice().sort((x, y) => radius[y] - radius[x]);
-  for (const corner of order) {
-    const r = radius[corner];
-    let best = Infinity;
-    for (const adj of adjacents[corner]) {
-      const adjRadius = radius[adj.corner];
-      let share;
-      if (r === 0 && adjRadius === 0) {
-        share = 0;
-      } else {
-        const adjBudget = budget[adj.corner];
-        const side = adj.side === "top" || adj.side === "bottom" ? w2 : h;
-        share = adjBudget >= 0 ? side - adjBudget : r / (r + adjRadius) * side;
-      }
-      best = Math.min(best, share);
-    }
-    budget[corner] = best;
-    radius[corner] = Math.min(r, best);
-  }
-  return {
-    tl: { radius: radius.tl, budget: budget.tl },
-    tr: { radius: radius.tr, budget: budget.tr },
-    br: { radius: radius.br, budget: budget.br },
-    bl: { radius: radius.bl, budget: budget.bl }
-  };
-}
-function frames(w2, h) {
-  return {
-    tl: { C: [0, 0], u: [0, -1], n: [1, 0] },
-    tr: { C: [w2, 0], u: [1, 0], n: [0, 1] },
-    br: { C: [w2, h], u: [0, 1], n: [-1, 0] },
-    bl: { C: [0, h], u: [-1, 0], n: [0, -1] }
-  };
-}
-function lin(C, u2, n, ku, kn) {
-  return [C[0] + ku * u2[0] + kn * n[0], C[1] + ku * u2[1] + kn * n[1]];
-}
-function vec(u2, n, ku, kn) {
-  return [ku * u2[0] + kn * n[0], ku * u2[1] + kn * n[1]];
-}
-function clean(v) {
-  return [Object.is(v[0], -0) ? 0 : v[0], Object.is(v[1], -0) ? 0 : v[1]];
-}
-function squirclePath(w2, h, radii2, smoothing, opts = {}) {
-  const ramp = opts.cornerBudget ?? "figma-squircle";
-  const preserve = opts.preserveSmoothing === true;
-  const keep = opts.keepDegenerate === true;
-  const s = Math.max(0, Math.min(1, smoothing));
-  const shortSide = Math.min(w2, h);
-  const names3 = ["tl", "tr", "br", "bl"];
-  const equal = radii2.every((r) => r === radii2[0]);
-  let perCorner;
-  if (equal || ramp === "martinrgb") {
-    const budget = shortSide / 2;
-    const one2 = (r) => ({ radius: Math.max(0, Math.min(r, budget)), budget });
-    perCorner = { tl: one2(radii2[0]), tr: one2(radii2[1]), br: one2(radii2[2]), bl: one2(radii2[3]) };
-  } else {
-    perCorner = distributeBudgets([Math.max(0, radii2[0]), Math.max(0, radii2[1]), Math.max(0, radii2[2]), Math.max(0, radii2[3])], w2, h);
-  }
-  const fr = frames(w2, h);
-  const v = [], i2 = [], o = [];
-  const corners = [];
-  for (const name of names3) {
-    const { radius, budget } = perCorner[name];
-    const cp = cornerParams(radius, s, budget, { preserveSmoothing: preserve, ramp, shortSide });
-    const { C, u: u2, n } = fr[name];
-    const { a, b, c, d, p, L, r, arc } = cp;
-    const k = 4 / 3 * Math.tan(arc * DEG2 / 4);
-    const th = 45 * cp.s * DEG2;
-    const kr = k * r;
-    v.push(lin(C, u2, n, -p, 0));
-    i2.push([0, 0]);
-    o.push(vec(u2, n, a, 0));
-    v.push(lin(C, u2, n, -p + a + b + c, d));
-    i2.push(vec(u2, n, -c, -d));
-    o.push(vec(u2, n, kr * Math.cos(th), kr * Math.sin(th)));
-    v.push(lin(C, u2, n, -p + a + b + c + L, d + L));
-    i2.push(vec(u2, n, -kr * Math.sin(th), -kr * Math.cos(th)));
-    o.push(vec(u2, n, d, c));
-    v.push(lin(C, u2, n, 0, p));
-    i2.push(vec(u2, n, 0, -a));
-    o.push([0, 0]);
-    corners.push({ corner: name, p, s: cp.s, a, b, c, d, L });
-  }
-  const path47 = { closed: true, v: v.map(clean), i: i2.map(clean), o: o.map(clean), corners };
-  return keep ? path47 : dedupe(path47);
-}
-function isZero(t) {
-  return Math.abs(t[0]) < 1e-9 && Math.abs(t[1]) < 1e-9;
-}
-function same(a, b) {
-  return Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
-}
-function dedupe(path47) {
-  const v = path47.v.slice(), i2 = path47.i.slice(), o = path47.o.slice();
-  let changed = true;
-  while (changed && v.length > 1) {
-    changed = false;
-    for (let j = 0; j < v.length; j += 1) {
-      const next = (j + 1) % v.length;
-      const vj = v[j], vn = v[next], oj = o[j], inx = i2[next];
-      if (!(same(vj, vn) && isZero(oj) && isZero(inx))) continue;
-      if (next === 0) {
-        i2[0] = i2[j];
-        v.pop();
-        i2.pop();
-        o.pop();
-      } else {
-        o[j] = o[next];
-        v.splice(next, 1);
-        i2.splice(next, 1);
-        o.splice(next, 1);
-      }
-      changed = true;
-      break;
-    }
-  }
-  return { closed: true, v, i: i2, o, corners: path47.corners };
-}
-var DEG2;
-var init_squircle = __esm({
-  "src/shared/squircle.ts"() {
-    "use strict";
-    DEG2 = Math.PI / 180;
-  }
-});
-
-// src/shared/merge-paths.ts
-function flattenPath(p) {
-  const n = p.v.length;
-  const pts = [];
-  if (n === 0) return pts;
-  pts.push([p.v[0][0], p.v[0][1]]);
-  const segs = p.closed ? n : n - 1;
-  for (let k = 0; k < segs; k++) {
-    const p0 = p.v[k];
-    const p3 = p.v[(k + 1) % n];
-    const o = p.o[k] ?? [0, 0];
-    const i2 = p.i[(k + 1) % n] ?? [0, 0];
-    const curved = o[0] !== 0 || o[1] !== 0 || i2[0] !== 0 || i2[1] !== 0;
-    if (!curved) {
-      pts.push([p3[0], p3[1]]);
-      continue;
-    }
-    const c1 = [p0[0] + o[0], p0[1] + o[1]];
-    const c2 = [p3[0] + i2[0], p3[1] + i2[1]];
-    for (let s = 1; s <= STEPS2; s++) {
-      const t = s / STEPS2;
-      const u2 = 1 - t;
-      pts.push([u2 ** 3 * p0[0] + 3 * u2 * u2 * t * c1[0] + 3 * u2 * t * t * c2[0] + t ** 3 * p3[0], u2 ** 3 * p0[1] + 3 * u2 * u2 * t * c1[1] + 3 * u2 * t * t * c2[1] + t ** 3 * p3[1]]);
-    }
-  }
-  const last = pts[pts.length - 1];
-  if (pts.length > 1 && last[0] === pts[0][0] && last[1] === pts[0][1]) pts.pop();
-  return pts;
-}
-function signedArea2(poly) {
-  let a = 0;
-  for (let k = 0; k < poly.length; k++) {
-    const [x1, y1] = poly[k];
-    const [x2, y2] = poly[(k + 1) % poly.length];
-    a += x1 * y2 - x2 * y1;
-  }
-  return a;
-}
-function cross(a, b, c) {
-  return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-}
-function hasCrossings(polys) {
-  const edges = [];
-  polys.forEach((poly, pi) => poly.forEach((a, idx) => edges.push({ a, b: poly[(idx + 1) % poly.length], poly: pi, idx, count: poly.length })));
-  for (let i2 = 0; i2 < edges.length; i2++) {
-    const e = edges[i2];
-    for (let j = i2 + 1; j < edges.length; j++) {
-      const f = edges[j];
-      if (e.poly === f.poly && (Math.abs(e.idx - f.idx) === 1 || Math.abs(e.idx - f.idx) === e.count - 1)) continue;
-      if (Math.max(e.a[0], e.b[0]) < Math.min(f.a[0], f.b[0]) || Math.max(f.a[0], f.b[0]) < Math.min(e.a[0], e.b[0])) continue;
-      if (Math.max(e.a[1], e.b[1]) < Math.min(f.a[1], f.b[1]) || Math.max(f.a[1], f.b[1]) < Math.min(e.a[1], e.b[1])) continue;
-      const ab1 = cross(e.a, e.b, f.a);
-      const ab2 = cross(e.a, e.b, f.b);
-      const ba1 = cross(f.a, f.b, e.a);
-      const ba2 = cross(f.a, f.b, e.b);
-      if (ab1 * ab2 < 0 && ba1 * ba2 < 0) return true;
-    }
-  }
-  return false;
-}
-function windingNumber(poly, p) {
-  let w2 = 0;
-  for (let k = 0; k < poly.length; k++) {
-    const a = poly[k];
-    const b = poly[(k + 1) % poly.length];
-    if (a[1] <= p[1] && b[1] > p[1] && cross(a, b, p) > 0) w2++;
-    if (a[1] > p[1] && b[1] <= p[1] && cross(a, b, p) < 0) w2--;
-  }
-  return w2;
-}
-function reversePath(p) {
-  const n = p.v.length;
-  if (n < 2) return { closed: p.closed, v: p.v.map((q) => [q[0], q[1]]), i: p.i.map((q) => [q[0], q[1]]), o: p.o.map((q) => [q[0], q[1]]) };
-  const order = Array.from({ length: n }, (_, k) => n - 1 - k);
-  return {
-    closed: p.closed,
-    v: order.map((k) => [p.v[k][0], p.v[k][1]]),
-    i: order.map((k) => [(p.o[k] ?? [0, 0])[0], (p.o[k] ?? [0, 0])[1]]),
-    o: order.map((k) => [(p.i[k] ?? [0, 0])[0], (p.i[k] ?? [0, 0])[1]])
-  };
-}
-function mergePathShapesDetail(paths) {
-  if (paths.length === 0) return { paths, merged: false, reason: "empty" };
-  if (paths.some((p) => !p.closed)) return { paths, merged: false, reason: "open-path" };
-  const polys = paths.map(flattenPath);
-  if (polys.reduce((n, p) => n + p.length, 0) > MERGE_MAX_POINTS) return { paths, merged: false, reason: "too-many-points" };
-  const areas = polys.map(signedArea2);
-  if (areas.every((a) => a === 0)) return { paths, merged: false, reason: "no-area" };
-  if (hasCrossings(polys)) return { paths, merged: false, reason: "crossing" };
-  const out2 = paths.map((p, k) => {
-    const area = areas[k];
-    const probe2 = polys[k]?.[0];
-    if (area === 0 || probe2 === void 0) return p;
-    const depth = polys.filter((other, j) => j !== k && windingNumber(other, probe2) !== 0).length;
-    const want = depth % 2 === 0 ? 1 : -1;
-    return Math.sign(area) === want ? p : reversePath(p);
-  });
-  return { paths: out2, merged: true };
-}
-function mergePathShapes(paths) {
-  return mergePathShapesDetail(paths).paths;
-}
-var MERGE_MAX_POINTS, STEPS2;
-var init_merge_paths = __esm({
-  "src/shared/merge-paths.ts"() {
-    "use strict";
-    MERGE_MAX_POINTS = 2e3;
-    STEPS2 = 8;
-  }
-});
-
-// src/shared/bgblur.ts
-function legacyBlurSigma(blurriness) {
-  return blurriness > 0 ? 0.381 * blurriness + 0.48 : 0;
-}
-function backgroundBlurMargin(blurriness) {
-  return blurriness > 0 ? Math.ceil(3 * legacyBlurSigma(blurriness)) : 0;
-}
-function backgroundBlurEffect(blurriness, name = "Background Blur") {
-  return {
-    kind: "raw",
-    matchName: LEGACY_GAUSSIAN_BLUR,
-    name,
-    params: [
-      { matchName: `${LEGACY_GAUSSIAN_BLUR}-0001`, value: { k: blurriness } },
-      { matchName: `${LEGACY_GAUSSIAN_BLUR}-0002`, value: { k: 1 } }
-    ]
-  };
-}
-var LEGACY_GAUSSIAN_BLUR;
-var init_bgblur = __esm({
-  "src/shared/bgblur.ts"() {
-    "use strict";
-    LEGACY_GAUSSIAN_BLUR = "ADBE Gaussian Blur";
-  }
-});
-
-// src/shared/index.ts
-var shared_exports = {};
-__export(shared_exports, {
-  LEGACY_GAUSSIAN_BLUR: () => LEGACY_GAUSSIAN_BLUR,
-  MERGE_MAX_POINTS: () => MERGE_MAX_POINTS,
-  aeToHandles: () => aeToHandles,
-  aebHome: () => aebHome,
-  backgroundBlurEffect: () => backgroundBlurEffect,
-  backgroundBlurMargin: () => backgroundBlurMargin,
-  bounds: () => bounds,
-  compileAe: () => compileAe,
-  cubicLength: () => cubicLength,
-  decompose: () => decompose,
-  fromComp: () => fromComp,
-  handlesToAe: () => handlesToAe,
-  layerMatrix: () => layerMatrix,
-  legacyBlurSigma: () => legacyBlurSigma,
-  mergePathShapes: () => mergePathShapes,
-  mergePathShapesDetail: () => mergePathShapesDetail,
-  round3: () => round3,
-  springSample: () => springSample,
-  springSettle: () => springSettle,
-  squirclePath: () => squirclePath,
-  toComp: () => toComp
-});
-var init_shared = __esm({
-  "src/shared/index.ts"() {
-    "use strict";
-    init_ease();
-    init_compile();
-    init_cubic();
-    init_matrix();
-    init_spring();
-    init_bounds();
-    init_squircle();
-    init_home();
-    init_merge_paths();
-    init_bgblur();
   }
 });
 
@@ -163594,14 +163959,14 @@ var init_tables = __esm({
 });
 
 // src/lottie/report.ts
-function item7(level, code2, stage, message, at2, data2) {
+function item10(level, code2, stage, message, at2, data2) {
   const out2 = { level, code: code2, stage, message };
   if (at2 !== void 0) out2.at = at2;
   if (data2 !== void 0) out2.data = data2;
   return out2;
 }
 var BACKEND_CANNOT_SHOW, LottieError;
-var init_report = __esm({
+var init_report2 = __esm({
   "src/lottie/report.ts"() {
     "use strict";
     BACKEND_CANNOT_SHOW = "BACKEND_CANNOT_SHOW";
@@ -163699,7 +164064,7 @@ function importLottieWithFiles(json2, opts = {}) {
   };
   ctx.comps.push(mainComp);
   mainComp.layers = convertLayers(ctx, root["layers"], 0, "/layers", mainComp);
-  if (root["ddd"] === 1) ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, "the animation is flagged 3D (ddd 1); layers import as 2D", "/ddd", { feature: "3d" }));
+  if (root["ddd"] === 1) ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, "the animation is flagged 3D (ddd 1); layers import as 2D", "/ddd", { feature: "3d" }));
   const doc = {
     aeir: 1,
     id: opts.id ?? newId("cl"),
@@ -163732,7 +164097,7 @@ function reportSeparatedCurves(ctx, before, after) {
       if (!now || !("separated" in now) || "separated" in pos || !("keys" in pos)) return;
       const curved = pos.keys.some((k) => k.to && (k.to[0] !== 0 || k.to[1] !== 0) || k.ti && (k.ti[0] !== 0 || k.ti[1] !== 0));
       if (!curved) return;
-      ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `layer "${layer2.name}" eases its curved position path with overshooting or per-dimension handles; After Effects needs separated dimensions for that, so the path's spatial curve is dropped`, layer2.id, { feature: "spatialCurve" }));
+      ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `layer "${layer2.name}" eases its curved position path with overshooting or per-dimension handles; After Effects needs separated dimensions for that, so the path's spatial curve is dropped`, layer2.id, { feature: "spatialCurve" }));
     });
   });
 }
@@ -163779,15 +164144,15 @@ function convertCompAsset(ctx, refId, size, at2) {
   if (done2) return done2;
   const entry = ctx.compAssets.get(refId);
   if (!entry) {
-    ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `precomp layer references asset "${refId}", which is not a composition in assets`, at2, { feature: "missingAsset", refId }));
+    ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `precomp layer references asset "${refId}", which is not a composition in assets`, at2, { feature: "missingAsset", refId }));
     return void 0;
   }
   if (ctx.converting.has(refId)) {
-    ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `precomp "${refId}" contains itself; the inner reference becomes a null layer`, at2, { feature: "precompCycle", refId }));
+    ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `precomp "${refId}" contains itself; the inner reference becomes a null layer`, at2, { feature: "precompCycle", refId }));
     return void 0;
   }
   ctx.converting.add(refId);
-  const id = `lt:comp:${refId}`;
+  const id = `lt:comp:${refId.replace(/[\s%]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`;
   ctx.compIdByAsset.set(refId, id);
   const asset = entry.asset;
   const comp = {
@@ -163807,7 +164172,7 @@ function convertCompAsset(ctx, refId, size, at2) {
   comp.layers = convertLayers(ctx, asset["layers"], entry.index, `/assets/${entry.index - 1}/layers`, comp);
   comp.durationFrames = Math.max(num3(ctx.root["op"], 0), ...comp.layers.map((l) => l.outPoint));
   if (comp.fps !== ctx.fr) {
-    ctx.report.push(item7("info", "LOTTIE_IMPORT_REPAIRED", STAGE3, `precomp "${comp.name}" declares ${comp.fps} fps; lottie-web plays every comp at the root ${ctx.fr} fps`, `/assets/${entry.index - 1}/fr`));
+    ctx.report.push(item10("info", "LOTTIE_IMPORT_REPAIRED", STAGE7, `precomp "${comp.name}" declares ${comp.fps} fps; lottie-web plays every comp at the root ${ctx.fr} fps`, `/assets/${entry.index - 1}/fr`));
   }
   ctx.converting.delete(refId);
   return id;
@@ -163821,7 +164186,7 @@ function convertLayers(ctx, rawLayers, compIndex2, base2, comp) {
     let ind = isRecord4(l) && typeof l["ind"] === "number" && Number.isInteger(l["ind"]) && l["ind"] >= 0 ? l["ind"] : NaN;
     if (!Number.isFinite(ind) || used.has(ind)) {
       const fresh = ++maxInd;
-      ctx.report.push(item7("warn", "LOTTIE_IMPORT_REPAIRED", STAGE3, `layer ${i2} of ${base2} has ${Number.isFinite(ind) ? `a duplicate ind ${ind}` : "no ind"}; it is ind ${fresh} in the IR`, `${base2}/${i2}`));
+      ctx.report.push(item10("warn", "LOTTIE_IMPORT_REPAIRED", STAGE7, `layer ${i2} of ${base2} has ${Number.isFinite(ind) ? `a duplicate ind ${ind}` : "no ind"}; it is ind ${fresh} in the IR`, `${base2}/${i2}`));
       ind = fresh;
     }
     used.add(ind);
@@ -163839,7 +164204,7 @@ function convertLayers(ctx, rawLayers, compIndex2, base2, comp) {
     if (typeof raw["parent"] === "number") {
       const parentId = idByInd.get(raw["parent"]);
       if (parentId && parentId !== layer2.id) layer2.parent = parentId;
-      else ctx.report.push(item7("warn", "LOTTIE_IMPORT_REPAIRED", STAGE3, `layer "${layer2.name}" names parent ind ${raw["parent"]}, which is not in its comp; it is unparented`, `${at2}/parent`));
+      else ctx.report.push(item10("warn", "LOTTIE_IMPORT_REPAIRED", STAGE7, `layer "${layer2.name}" names parent ind ${raw["parent"]}, which is not in its comp; it is unparented`, `${at2}/parent`));
     }
     pending.push({ raw, layer: layer2, index: pending.length, ind });
   });
@@ -163847,14 +164212,14 @@ function convertLayers(ctx, rawLayers, compIndex2, base2, comp) {
   for (const p of pending) {
     const type = matteTypeOf(p.raw["tt"]);
     if (p.raw["tt"] !== void 0 && p.raw["tt"] !== 0 && !type) {
-      ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `layer "${p.layer.name}" has an unknown matte type tt ${String(p.raw["tt"])}`, `${base2}`, { feature: "matteType" }));
+      ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `layer "${p.layer.name}" has an unknown matte type tt ${String(p.raw["tt"])}`, `${base2}`, { feature: "matteType" }));
     }
     if (!type) continue;
     let source;
     if (typeof p.raw["tp"] === "number") source = pending.find((q) => q.ind === p.raw["tp"]);
     else source = pending[p.index - 1];
     if (!source || source.index >= p.index) {
-      ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `layer "${p.layer.name}" has a track matte that is ${source ? "below it" : "missing"}; the matte is dropped`, p.layer.id, { feature: "matteOrder" }));
+      ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `layer "${p.layer.name}" has a track matte that is ${source ? "below it" : "missing"}; the matte is dropped`, p.layer.id, { feature: "matteOrder" }));
       continue;
     }
     p.layer.matte = { source: source.layer.id, type };
@@ -163866,7 +164231,7 @@ function convertLayers(ctx, rawLayers, compIndex2, base2, comp) {
     p.layer.ae.label = labelFor("matte");
     if (!usedSources.has(p.layer.id)) {
       p.layer.ae.enabled = false;
-      ctx.report.push(item7("info", "LOTTIE_IMPORT_REPAIRED", STAGE3, `matte layer "${p.layer.name}" (td) has no consumer; lottie-web never draws it, so it is disabled`, p.layer.id));
+      ctx.report.push(item10("info", "LOTTIE_IMPORT_REPAIRED", STAGE7, `matte layer "${p.layer.name}" (td) has no consumer; lottie-web never draws it, so it is disabled`, p.layer.id));
     }
   }
   return pending.map((p) => p.layer);
@@ -163874,7 +164239,7 @@ function convertLayers(ctx, rawLayers, compIndex2, base2, comp) {
 function baseFields(ctx, raw, id, ind, at2) {
   const name = str3(raw["nm"], `Layer ${ind}`);
   const blend = blendOf(raw["bm"]);
-  if (blend === void 0) ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `layer "${name}" has an unknown blend mode bm ${String(raw["bm"])}; NORMAL is used`, `${at2}/bm`, { feature: "blend" }));
+  if (blend === void 0) ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `layer "${name}" has an unknown blend mode bm ${String(raw["bm"])}; NORMAL is used`, `${at2}/bm`, { feature: "blend" }));
   const ae = { label: 0, shy: false, guide: false, locked: false, enabled: raw["hd"] !== true };
   const base2 = {
     id,
@@ -163899,8 +164264,8 @@ function baseFields(ctx, raw, id, ind, at2) {
   base2.masks = readMasks(ctx, raw, id, at2);
   base2.effects = readEffects(ctx, raw, name, at2);
   base2.styles = readStyles(ctx, raw, name, at2);
-  if (raw["ao"] === 1) ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `layer "${name}" auto-orients along its path (ao); the IR has no auto-orient switch`, `${at2}/ao`, { feature: "autoOrient" }));
-  if (raw["ddd"] === 1) ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `layer "${name}" is 3D; it imports as a 2D layer (z and x/y rotation dropped)`, `${at2}/ddd`, { feature: "3d" }));
+  if (raw["ao"] === 1) ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `layer "${name}" auto-orients along its path (ao); the IR has no auto-orient switch`, `${at2}/ao`, { feature: "autoOrient" }));
+  if (raw["ddd"] === 1) ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `layer "${name}" is 3D; it imports as a 2D layer (z and x/y rotation dropped)`, `${at2}/ddd`, { feature: "3d" }));
   return base2;
 }
 function convertLayer(ctx, raw, id, ind, at2, comp) {
@@ -163938,7 +164303,7 @@ function convertLayer(ctx, raw, id, ind, at2, comp) {
     case 1: {
       base2.ae.label = labelFor("footage");
       if (!/^#?([0-9a-f]{3}|[0-9a-f]{6})/i.test(typeof raw["sc"] === "string" ? raw["sc"].trim() : "")) {
-        ctx.report.push(item7("warn", "LOTTIE_IMPORT_REPAIRED", STAGE3, `solid layer "${base2.name}" has no readable colour (sc ${JSON.stringify(raw["sc"])}); it imports as a null`, `${at2}/sc`));
+        ctx.report.push(item10("warn", "LOTTIE_IMPORT_REPAIRED", STAGE7, `solid layer "${base2.name}" has no readable colour (sc ${JSON.stringify(raw["sc"])}); it imports as a null`, `${at2}/sc`));
         return { ...base2, kind: "null" };
       }
       const color2 = hexColor(raw["sc"]);
@@ -163948,7 +164313,7 @@ function convertLayer(ctx, raw, id, ind, at2, comp) {
     }
     default: {
       const kind = ty === 13 ? "camera" : ty === 6 ? "audio" : ty === 15 ? "data" : `type ${String(ty)}`;
-      ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `layer "${base2.name}" is a ${kind} layer; it imports as a null so its children keep their parent`, at2, { feature: `layer:${kind}` }));
+      ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `layer "${base2.name}" is a ${kind} layer; it imports as a null so its children keep their parent`, at2, { feature: `layer:${kind}` }));
       return { ...base2, kind: "null" };
     }
   }
@@ -163983,12 +164348,12 @@ function mapAnimated2(a, f) {
 function prop(ctx, raw, at2, kind, decode3, fallback2) {
   const a = fromLottieProp(raw, { kind, decode: decode3, fallback: fallback2 }, rctx(ctx, at2));
   if (a.expression !== void 0) {
-    ctx.report.push(item7("info", "EXPRESSION_KEPT", STAGE3, `the expression at ${at2} is kept in the IR; builds emit it only with --allow-expressions from a motion or ae source`, at2));
+    ctx.report.push(item10("info", "EXPRESSION_KEPT", STAGE7, `the expression at ${at2} is kept in the IR; builds emit it only with --allow-expressions from a motion or ae source`, at2));
   }
   return a;
 }
 function staticOf(ctx, a, at2, what) {
-  if (isKeyed4(a)) ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `${what} at ${at2} is animated; the IR field is static, so the first key's value is used`, at2, { feature: "staticField" }));
+  if (isKeyed4(a)) ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `${what} at ${at2} is animated; the IR field is static, so the first key's value is used`, at2, { feature: "staticField" }));
   return firstValue2(a);
 }
 function zOf(raw) {
@@ -164009,10 +164374,10 @@ function readTransform(ctx, raw, base2, at2) {
   if (isRecord4(p) && (p["s"] === true || p["s"] === 1) && !("k" in p)) {
     t.position = { separated: true, x: scalar2(ctx, p["x"], `${at2}/ks/p/x`, 0), y: scalar2(ctx, p["y"], `${at2}/ks/p/y`, 0) };
     base2.ae.dimensionsSeparated = true;
-    if (zOf(p["z"]) !== 0) ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `layer "${base2.name}" has a z position; it is dropped`, `${at2}/ks/p/z`, { feature: "3d" }));
+    if (zOf(p["z"]) !== 0) ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `layer "${base2.name}" has a z position; it is dropped`, `${at2}/ks/p/z`, { feature: "3d" }));
   } else {
     t.position = vec22(ctx, p, `${at2}/ks/p`, "spatial", [0, 0]);
-    if (zOf(p) !== 0) ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `layer "${base2.name}" has a z position; it is dropped`, `${at2}/ks/p`, { feature: "3d" }));
+    if (zOf(p) !== 0) ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `layer "${base2.name}" has a z position; it is dropped`, `${at2}/ks/p`, { feature: "3d" }));
   }
   base2.transform = t;
   base2.opacity = scalar2(ctx, ks["o"], `${at2}/ks/o`, 100);
@@ -164022,7 +164387,7 @@ function readTransform(ctx, raw, base2, at2) {
     const a = scalar2(ctx, v, `${at2}/ks/${key}`, 0);
     const nonZero = isKeyed4(a) ? a.keys.some((k) => k.v !== 0) : a.k !== 0 && key !== "or";
     const orNonZero = key === "or" && Array.isArray(v["k"]) && v["k"].some((n) => typeof n === "number" && n !== 0);
-    if (nonZero || orNonZero) ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `layer "${base2.name}" has a ${key} transform; AE layers have no layer skew or 3D rotation in the IR, so it is dropped`, `${at2}/ks/${key}`, { feature: `transform:${key}` }));
+    if (nonZero || orNonZero) ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `layer "${base2.name}" has a ${key} transform; AE layers have no layer skew or 3D rotation in the IR, so it is dropped`, `${at2}/ks/${key}`, { feature: `transform:${key}` }));
   }
 }
 function readMasks(ctx, raw, layerId, at2) {
@@ -164032,7 +164397,7 @@ function readMasks(ctx, raw, layerId, at2) {
     if (!isRecord4(m)) return;
     const mat = `${at2}/masksProperties/${i2}`;
     const mode = maskModeOf(m["mode"]);
-    if (!mode) ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `mask ${i2} has an unknown mode ${String(m["mode"])}; ADD is used`, `${mat}/mode`, { feature: "maskMode" }));
+    if (!mode) ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `mask ${i2} has an unknown mode ${String(m["mode"])}; ADD is used`, `${mat}/mode`, { feature: "maskMode" }));
     const empty2 = { closed: true, v: [[0, 0], [0, 0]], i: [[0, 0], [0, 0]], o: [[0, 0], [0, 0]] };
     out2.push({
       id: `${layerId}#mask${i2}`,
@@ -164061,7 +164426,7 @@ function readEffects(ctx, raw, layerName, at2) {
     const name = str3(e["nm"], "");
     const mn = typeof e["mn"] === "string" ? e["mn"] : void 0;
     if (e["en"] === 0) {
-      ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `effect "${name}" on layer "${layerName}" is disabled; disabled effects are not carried`, eat2, { feature: "disabledEffect", matchName: mn }));
+      ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `effect "${name}" on layer "${layerName}" is disabled; disabled effects are not carried`, eat2, { feature: "disabledEffect", matchName: mn }));
       return;
     }
     const v = (j, sub2) => effectValue(e, j) ?? sub2;
@@ -164109,7 +164474,7 @@ function readEffects(ctx, raw, layerName, at2) {
       });
       out2.push({ kind: "raw", matchName: mn, ...named(name), params });
     } else {
-      ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `effect "${name}" (ty ${String(ty)}) on layer "${layerName}" has no matchName and no typed IR kind; it is dropped`, eat2, { feature: `effect:${String(ty)}` }));
+      ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `effect "${name}" (ty ${String(ty)}) on layer "${layerName}" has no matchName and no typed IR kind; it is dropped`, eat2, { feature: `effect:${String(ty)}` }));
     }
   });
   return out2;
@@ -164127,7 +164492,7 @@ function readStyles(ctx, raw, layerName, at2) {
     const extra = blend && blend !== "NORMAL" ? { blend } : {};
     if (s["ty"] === 1) out2.push({ kind: "dropShadow", ...common, spread: val("ch", 0), ...extra });
     else if (s["ty"] === 2) out2.push({ kind: "innerShadow", ...common, choke: val("ch", 0), ...extra });
-    else ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `layer style ty ${String(s["ty"])} on layer "${layerName}" has no IR kind (drop and inner shadow only); it is dropped`, sat, { feature: `style:${String(s["ty"])}` }));
+    else ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `layer style ty ${String(s["ty"])} on layer "${layerName}" has no IR kind (drop and inner shadow only); it is dropped`, sat, { feature: `style:${String(s["ty"])}` }));
   });
   return out2;
 }
@@ -164136,7 +164501,7 @@ function itemBase(ctx, s, layerId, path47, fallbackName, at2) {
   if (s["bm"] !== void 0 && s["bm"] !== 0) {
     const b = blendOf(s["bm"]);
     if (b) out2.blend = b;
-    else ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `shape item "${out2.name}" has an unknown blend mode`, `${at2}/bm`, { feature: "blend" }));
+    else ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `shape item "${out2.name}" has an unknown blend mode`, `${at2}/bm`, { feature: "blend" }));
   }
   return out2;
 }
@@ -164183,7 +164548,7 @@ function gradientStops(ctx, g, at2) {
   if (isRecord4(kprop)) {
     const k = kprop["k"];
     if (isKeyedRaw(k)) {
-      ctx.report.push(item7("loss", "GRADIENT_ANIM_REJECTED", STAGE3, `animated gradient colors at ${at2} are not carried in v1 (ADBE Vector Grad Colors is NO_VALUE for setValue); the first key's stops are used`, at2));
+      ctx.report.push(item10("loss", "GRADIENT_ANIM_REJECTED", STAGE7, `animated gradient colors at ${at2} are not carried in v1 (ADBE Vector Grad Colors is NO_VALUE for setValue); the first key's stops are used`, at2));
       const s0 = k[0]?.s;
       flat2 = Array.isArray(s0) ? s0.map((n) => num3(n, 0)) : [];
     } else if (Array.isArray(k)) {
@@ -164214,7 +164579,7 @@ function miter(ctx, s, at2) {
 function readShapes(ctx, list5, layerId, at2, path47, depth) {
   const out2 = [];
   if (depth > MAX_SHAPE_DEPTH) {
-    ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `shape groups nest deeper than ${MAX_SHAPE_DEPTH} at ${at2}; the deeper items are dropped`, at2, { feature: "depth" }));
+    ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `shape groups nest deeper than ${MAX_SHAPE_DEPTH} at ${at2}; the deeper items are dropped`, at2, { feature: "depth" }));
     return out2;
   }
   list5.forEach((raw, i2) => {
@@ -164361,7 +164726,7 @@ function readShapes(ctx, list5, layerId, at2, path47, depth) {
         break;
       }
       default:
-        ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `shape item "${str3(raw["nm"], String(ty))}" (ty ${String(ty)}) has no IR kind; it is dropped`, sat, { feature: `shape:${String(ty)}` }));
+        ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `shape item "${str3(raw["nm"], String(ty))}" (ty ${String(ty)}) has no IR kind; it is dropped`, sat, { feature: `shape:${String(ty)}` }));
     }
   });
   return out2;
@@ -164377,7 +164742,7 @@ function textDocument(ctx, s, at2) {
   const fName = str3(s["f"], "");
   let font = ctx.fontByName.get(fName);
   if (!font) {
-    ctx.report.push(item7("warn", "LOTTIE_IMPORT_REPAIRED", STAGE3, `text document font "${fName}" is not in fonts.list; a font entry is created from the name`, `${at2}/f`));
+    ctx.report.push(item10("warn", "LOTTIE_IMPORT_REPAIRED", STAGE7, `text document font "${fName}" is not in fonts.list; a font entry is created from the name`, `${at2}/f`));
     font = addFont(ctx, fName || "Unknown", fName || "Unknown", "Regular", void 0, void 0);
   }
   const size = num3(s["s"], 12);
@@ -164427,26 +164792,26 @@ function readText2(ctx, raw, base2, at2) {
     pivot = [j === 1 || j === 4 ? sz[0] / 2 : j === 2 || j === 5 ? 0 : -sz[0] / 2, -sz[1] / 2 + ascentPx];
     for (const c of converted) c.doc.box = { size: [sz[0], sz[1]], vAlign: "TOP", firstBaselineFromTop: ascentPx };
     if (!ctx.ascentByFont.has(first.doc.font)) {
-      ctx.report.push(item7("warn", "LOTTIE_IMPORT_REPAIRED", STAGE3, `box text layer "${base2.name}" uses a font with no ascent in fonts.list; the first baseline is taken at the box top`, `${at2}/t`));
+      ctx.report.push(item10("warn", "LOTTIE_IMPORT_REPAIRED", STAGE7, `box text layer "${base2.name}" uses a font with no ascent in fonts.list; the first baseline is taken at the box top`, `${at2}/t`));
     }
     if (converted.some((c) => {
       const other = decodeVec2(c.s["ps"]) ?? [0, 0];
       const otherSz = decodeVec2(c.s["sz"]) ?? [0, 0];
       return c.doc.size !== first.doc.size || other[0] !== ps[0] || other[1] !== ps[1] || otherSz[0] !== sz[0] || otherSz[1] !== sz[1] || c.doc.justification !== j;
     })) {
-      ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `text layer "${base2.name}" keys box position, size or justification; the first document's box and pivot are used for all keys`, `${at2}/t/d`, { feature: "textBoxKeys" }));
+      ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `text layer "${base2.name}" keys box position, size or justification; the first document's box and pivot are used for all keys`, `${at2}/t/d`, { feature: "textBoxKeys" }));
     }
   }
   pinTextPivot(ctx, base2, boxShift, pivot, at2);
   const doc = converted.length === 1 ? { k: first.doc } : { keys: converted.map((c, i2) => ({ t: c.t, v: c.doc, ...i2 < converted.length - 1 ? { hold: true } : {} })) };
   const animators = readAnimators(ctx, Array.isArray(t["a"]) ? t["a"] : [], `${at2}/t/a`, base2.name);
   const p = t["p"];
-  if (isRecord4(p) && p["m"] !== void 0) ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `text layer "${base2.name}" follows a path; text on a path is not in the IR`, `${at2}/t/p`, { feature: "textPath" }));
+  if (isRecord4(p) && p["m"] !== void 0) ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `text layer "${base2.name}" follows a path; text on a path is not in the IR`, `${at2}/t/p`, { feature: "textPath" }));
   const m = t["m"];
   if (isRecord4(m)) {
     const a = decodeVec2(isRecord4(m["a"]) ? m["a"]["k"] : void 0);
     if (a && (a[0] !== 0 || a[1] !== 0) || isRecord4(m["a"]) && isKeyedRaw(m["a"]["k"])) {
-      ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `text layer "${base2.name}" sets anchor point grouping alignment (More Options); it is dropped`, `${at2}/t/m`, { feature: "textGrouping" }));
+      ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `text layer "${base2.name}" sets anchor point grouping alignment (More Options); it is dropped`, `${at2}/t/m`, { feature: "textGrouping" }));
     }
   }
   return { ...base2, kind: "text", doc, animators, pivot: "firstBaseline" };
@@ -164461,7 +164826,7 @@ function pinTextPivot(ctx, base2, d, pivot, at2) {
     t.anchor = mapAnimated2(t.anchor, (a3) => [a3[0] - d[0], a3[1] - d[1]]);
     const a2 = firstValue2(t.anchor);
     if (isKeyed4(t.anchor) || Math.abs(a2[0] - pivot[0]) > 1e-6 || Math.abs(a2[1] - pivot[1]) > 1e-6) {
-      ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `text layer "${base2.name}" keys its anchor, rotation or scale, so its anchor cannot move onto the first-baseline pivot; After Effects pins the anchor there (10.13) and the text shifts`, `${at2}/ks`, { feature: "textPivot" }));
+      ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `text layer "${base2.name}" keys its anchor, rotation or scale, so its anchor cannot move onto the first-baseline pivot; After Effects pins the anchor there (10.13) and the text shifts`, `${at2}/ks`, { feature: "textPivot" }));
     }
     return;
   }
@@ -164500,7 +164865,7 @@ function readAnimators(ctx, list5, at2, layerName) {
     };
     const nonDefault = (key, def) => s[key] !== void 0 && firstValue2(scalar2(ctx, s[key], `${aat}/s/${key}`, def)) !== def;
     if (nonDefault("a", 100) || nonDefault("xe", 0) || nonDefault("ne", 0) || nonDefault("sm", 100) || s["rn"] === 1) {
-      ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `text animator "${str3(raw["nm"], String(i2))}" on "${layerName}" uses amount, ease, smoothness or randomize; the IR range selector carries start, end, offset, units, based-on and shape only`, `${aat}/s`, { feature: "textSelector" }));
+      ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `text animator "${str3(raw["nm"], String(i2))}" on "${layerName}" uses amount, ease, smoothness or randomize; the IR range selector carries start, end, offset, units, based-on and shape only`, `${aat}/s`, { feature: "textSelector" }));
     }
     const props = {};
     if (a["o"] !== void 0) props.opacity = scalar2(ctx, a["o"], `${aat}/a/o`, 100);
@@ -164513,7 +164878,7 @@ function readAnimators(ctx, list5, at2, layerName) {
     if (a["ls"] !== void 0) props.lineSpacing = mapAnimated2(scalar2(ctx, a["ls"], `${aat}/a/ls`, 0), (y) => [0, y]);
     const extra = Object.keys(a).filter((key) => !["o", "p", "s", "r", "t", "fc", "sw", "ls"].includes(key));
     if (extra.length) {
-      ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `text animator "${str3(raw["nm"], String(i2))}" on "${layerName}" animates ${extra.join(", ")}, which the IR animator does not carry`, `${aat}/a`, { feature: "textAnimatorProps", props: extra }));
+      ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `text animator "${str3(raw["nm"], String(i2))}" on "${layerName}" animates ${extra.join(", ")}, which the IR animator does not carry`, `${aat}/a`, { feature: "textAnimatorProps", props: extra }));
     }
     out2.push({ name: str3(raw["nm"], `Animator ${i2 + 1}`), selectors: [sel], props });
   });
@@ -164533,7 +164898,7 @@ function imageFootage(ctx, refId, at2) {
   if (done2) return done2;
   const asset = ctx.imageAssets.get(refId);
   if (!asset) {
-    ctx.report.push(item7("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE3, `image layer references asset "${refId}", which is not an image asset; it imports as a null`, at2, { feature: "missingAsset", refId }));
+    ctx.report.push(item10("loss", "LOTTIE_IMPORT_UNSUPPORTED", STAGE7, `image layer references asset "${refId}", which is not an image asset; it imports as a null`, at2, { feature: "missingAsset", refId }));
     return void 0;
   }
   const p = str3(asset["p"], "");
@@ -164558,7 +164923,7 @@ function imageFootage(ctx, refId, at2) {
       irAsset = { id: `img_${sha.slice(0, 16)}`, kind: "image", path: rel, sha256: sha, mime: mimeOfPath(rel), w: w2, h };
     } else {
       irAsset = { id: `lt:img:${refId}`, kind: "image", path: rel, sha256: "", mime: mimeOfPath(rel), w: w2, h };
-      ctx.report.push(item7("warn", "LOTTIE_ASSET_UNREAD", STAGE3, `image "${rel}" was not read, so its sha256 is empty; the build reports it until the file is beside the IR`, at2, { path: rel }));
+      ctx.report.push(item10("warn", "LOTTIE_ASSET_UNREAD", STAGE7, `image "${rel}" was not read, so its sha256 is empty; the build reports it until the file is beside the IR`, at2, { path: rel }));
     }
   }
   if (!ctx.assets.some((a) => a.id === irAsset.id)) ctx.assets.push(irAsset);
@@ -164567,7 +164932,7 @@ function imageFootage(ctx, refId, at2) {
   ctx.footageByImage.set(refId, fid);
   return fid;
 }
-var import_node_crypto12, STAGE3, MAX_SHAPE_DEPTH, scalar2, vec22, color, MIME_EXT;
+var import_node_crypto12, STAGE7, MAX_SHAPE_DEPTH, scalar2, vec22, color, MIME_EXT;
 var init_import = __esm({
   "src/lottie/import.ts"() {
     "use strict";
@@ -164577,8 +164942,8 @@ var init_import = __esm({
     init_calibration2();
     init_keys();
     init_tables();
-    init_report();
-    STAGE3 = "import";
+    init_report2();
+    STAGE7 = "import";
     MAX_SHAPE_DEPTH = 64;
     scalar2 = (ctx, raw, at2, fallback2) => prop(ctx, raw, at2, "oneD", decodeScalar, fallback2);
     vec22 = (ctx, raw, at2, kind, fallback2) => prop(ctx, raw, at2, kind, decodeVec2, fallback2);
@@ -166553,8 +166918,8 @@ function fidelity(lottie, backend, tbl = loadFidelityTable()) {
     const message = `${backend} ${LEVEL_TEXT[cell3.level]} ${f.title}${where2}${o.detail ? ` (${o.detail})` : ""}${cell3.note ? `: ${cell3.note}` : ""}`;
     const data2 = { feature: f.id, backend, level: cell3.level, evidence: cell3.evidence, lottie: o.at, ...o.layer !== void 0 ? { layer: o.layer } : {}, ...o.irLayer !== void 0 ? { irLayer: o.irLayer } : {}, ...o.detail !== void 0 ? { detail: o.detail } : {} };
     const at2 = o.irLayer ?? o.at;
-    if (cell3.level === "no") out2.push(item7("loss", "BACKEND_CANNOT_SHOW", "render", message, at2, data2));
-    else out2.push(item7("warn", "BACKEND_CANNOT_SHOW", "render", message, at2, data2));
+    if (cell3.level === "no") out2.push(item10("loss", "BACKEND_CANNOT_SHOW", "render", message, at2, data2));
+    else out2.push(item10("warn", "BACKEND_CANNOT_SHOW", "render", message, at2, data2));
   }
   return out2;
 }
@@ -166608,7 +166973,7 @@ var init_fidelity2 = __esm({
   "src/lottie/fidelity.ts"() {
     "use strict";
     init_fidelity();
-    init_report();
+    init_report2();
     BACKENDS = ["canvaskit", "skottie-native", "browser"];
     isRecord5 = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
     staticIs = (p, v) => isRecord5(p) && (p["a"] === void 0 || p["a"] === 0) && (p["k"] === v || Array.isArray(p["k"]) && p["k"][0] === v);
@@ -166660,7 +167025,7 @@ function project(doc, opts = {}) {
     const { comp, ci, offset: offset2 } = ctx.compQueue.shift();
     compAssets.push({ id: comp.id, nm: comp.name, fr: comp.fps, layers: projectLayers(ctx, comp, ci, offset2) });
     if (comp.fps !== ctx.fr) {
-      ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `comp "${comp.name}" runs at ${comp.fps} fps; Lottie plays every comp at the root ${ctx.fr} fps`, `/comps/${compIndex(doc, comp.id)}/fps`, { feature: "compFps" }));
+      ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `comp "${comp.name}" runs at ${comp.fps} fps; Lottie plays every comp at the root ${ctx.fr} fps`, `/comps/${compIndex(doc, comp.id)}/fps`, { feature: "compFps" }));
     }
   }
   const lottie = {
@@ -166692,7 +167057,7 @@ function project(doc, opts = {}) {
   if (markers.length) lottie.markers = markers;
   for (const d of doc.plan) {
     if (d.kind === "ctOff") {
-      ctx.report.push(item7("info", "CT_FORCED_OFF", STAGE4, `collapse transformations was forced off on ${d.target} (${d.params.reason}); Lottie precomps always render that way`, d.target, { reason: d.params.reason }));
+      ctx.report.push(item10("info", "CT_FORCED_OFF", STAGE8, `collapse transformations was forced off on ${d.target} (${d.params.reason}); Lottie precomps always render that way`, d.target, { reason: d.params.reason }));
     }
   }
   if (opts.backend) ctx.report.push(...fidelity(lottie, opts.backend));
@@ -166707,7 +167072,7 @@ function w(ctx, kind, at2, spatialDims) {
     fps: ctx.compFps,
     expressions: ctx.opts.expressions === true,
     onSampled: (from, to) => {
-      ctx.report.push(item7("info", "EASE_DIMENSIONS_SAMPLED", STAGE4, `the dimensions of the segment at ${at2}, frames ${from} to ${to}, ease differently; Skottie reads one ease per segment, so the preview plays one linear key per frame there (After Effects gets the eases as written)`, at2, { from, to }));
+      ctx.report.push(item10("info", "EASE_DIMENSIONS_SAMPLED", STAGE8, `the dimensions of the segment at ${at2}, frames ${from} to ${to}, ease differently; Skottie reads one ease per segment, so the preview plays one linear key per frame there (After Effects gets the eases as written)`, at2, { from, to }));
     }
   };
   if (spatialDims) out2.spatialDims = spatialDims;
@@ -166715,13 +167080,13 @@ function w(ctx, kind, at2, spatialDims) {
 }
 function noteTrack(ctx, a, at2) {
   if (typeof a.expression === "string" && ctx.opts.expressions !== true) {
-    ctx.report.push(item7("warn", "EXPRESSION_DROPPED", STAGE4, `the expression at ${at2} is not projected (expressions are off for the preview; pass expressions: true to carry it as Lottie x)`, at2));
+    ctx.report.push(item10("warn", "EXPRESSION_DROPPED", STAGE8, `the expression at ${at2} is not projected (expressions are off for the preview; pass expressions: true to carry it as Lottie x)`, at2));
   }
   if (isKeyed4(a) && a.baked) {
-    ctx.report.push(item7("info", "BAKED_TRACK", STAGE4, `the track at ${at2} is baked (${a.baked.kind}, frames ${a.baked.from} to ${a.baked.to}); the preview plays the baked keys`, at2, { kind: a.baked.kind, from: a.baked.from, to: a.baked.to }));
+    ctx.report.push(item10("info", "BAKED_TRACK", STAGE8, `the track at ${at2} is baked (${a.baked.kind}, frames ${a.baked.from} to ${a.baked.to}); the preview plays the baked keys`, at2, { kind: a.baked.kind, from: a.baked.from, to: a.baked.to }));
   }
   if (isKeyed4(a) && a.keys.some((k) => k.ae?.roving === true)) {
-    ctx.report.push(item7("warn", "IR_LOTTIE_UNSUPPORTED", STAGE4, `the track at ${at2} has a roving key: After Effects assigns its time from the path's speed and Lottie has no roving keys, so the preview plays it at its stored frame`, at2, { feature: "roving" }));
+    ctx.report.push(item10("warn", "IR_LOTTIE_UNSUPPORTED", STAGE8, `the track at ${at2} has a roving key: After Effects assigns its time from the path's speed and Lottie has no roving keys, so the preview plays it at its stored frame`, at2, { feature: "roving" }));
   }
 }
 function scalarProp(ctx, a, at2, scale = 1) {
@@ -166744,7 +167109,7 @@ function pathProp(ctx, a, at2) {
 function blendBm(ctx, blend, at2, what) {
   const bm = bmOf(blend);
   if (typeof bm === "number") return bm;
-  ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `${what}: blend mode ${String(blend)} ${bm === null ? "has no Lottie bm" : "is not an AE BlendingMode name"}; the preview uses Normal`, at2, { feature: "blend", blend }));
+  ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `${what}: blend mode ${String(blend)} ${bm === null ? "has no Lottie bm" : "is not an AE BlendingMode name"}; the preview uses Normal`, at2, { feature: "blend", blend }));
   return 0;
 }
 function projectLayers(ctx, comp, ci, offset2 = 0) {
@@ -166769,7 +167134,7 @@ function projectLayers(ctx, comp, ci, offset2 = 0) {
   for (const [source, list5] of consumers) {
     const si = indexOf2.get(source);
     if (si === void 0) {
-      for (const ci2 of list5) ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `layer "${comp.layers[ci2].name}" names a matte ${source} that is not in its comp; the matte is dropped`, `${base2}/${ci2 + offset2}/matte`, { feature: "matte" }));
+      for (const ci2 of list5) ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `layer "${comp.layers[ci2].name}" names a matte ${source} that is not in its comp; the matte is dropped`, `${base2}/${ci2 + offset2}/matte`, { feature: "matte" }));
       continue;
     }
     for (const c of list5) {
@@ -166855,7 +167220,7 @@ function projectLayerInner(ctx, layer2, at2, comp, indOf, solo) {
   }
   if (layer2.ae.enabled === false || layer2.ae.guide === true || solo && layer2.ae.solo !== true) out2.hd = true;
   if (layer2.ae.motionBlur === true) {
-    ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `layer "${layer2.name}" has motion blur on; the preview draws it sharp`, `${at2}/ae/motionBlur`, { feature: "motionBlur" }));
+    ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `layer "${layer2.name}" has motion blur on; the preview draws it sharp`, `${at2}/ae/motionBlur`, { feature: "motionBlur" }));
   }
   const masks = projectMasks(ctx, layer2.masks, at2, layer2.name);
   if (masks.length) {
@@ -166868,7 +167233,7 @@ function projectLayerInner(ctx, layer2, at2, comp, indOf, solo) {
   if (sy.length) out2.sy = sy;
   if (layer2.extra && layer2.extra.length) {
     for (const [gi, g] of layer2.extra.entries()) {
-      ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `layer "${layer2.name}" carries a raw property tree ${g.mn}; raw matchName trees are not projected`, `${at2}/extra/${gi}`, { feature: "extra", matchName: g.mn, layer: layer2.id }));
+      ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `layer "${layer2.name}" carries a raw property tree ${g.mn}; raw matchName trees are not projected`, `${at2}/extra/${gi}`, { feature: "extra", matchName: g.mn, layer: layer2.id }));
     }
   }
   switch (layer2.kind) {
@@ -166887,7 +167252,7 @@ function projectLayerInner(ctx, layer2, at2, comp, indOf, solo) {
       const made = ctx.synthetic.get(layer2.comp);
       const nested = made?.comp ?? ctx.doc.comps.find((c) => c.id === layer2.comp);
       if (!nested) {
-        ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `precomp layer "${layer2.name}" names comp ${layer2.comp}, which is not in the document; it is projected as a null`, `${at2}/comp`, { feature: "precomp" }));
+        ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `precomp layer "${layer2.name}" names comp ${layer2.comp}, which is not in the document; it is projected as a null`, `${at2}/comp`, { feature: "precomp" }));
         break;
       }
       out2.ty = LAYER_TYPE.precomp;
@@ -166902,7 +167267,7 @@ function projectLayerInner(ctx, layer2, at2, comp, indOf, solo) {
         out2.tm = scalarProp(ctx, layer2.timeRemap, `${at2}/timeRemap`, 1 / ctx.fr);
       }
       if (layer2.ae.collapse === true) {
-        ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `precomp layer "${layer2.name}" collapses transformations; Lottie precomps always render as one flattened layer`, `${at2}/ae/collapse`, { feature: "collapse" }));
+        ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `precomp layer "${layer2.name}" collapses transformations; Lottie precomps always render as one flattened layer`, `${at2}/ae/collapse`, { feature: "collapse" }));
       }
       break;
     }
@@ -166916,14 +167281,14 @@ function projectLayerInner(ctx, layer2, at2, comp, indOf, solo) {
 }
 function projectFootageLayer(ctx, layer2, out2, at2, comp) {
   if (layer2.kind === "adjustment") {
-    ctx.report.push(item7("loss", "BACKEND_CANNOT_SHOW", STAGE4, `adjustment layer "${layer2.name}" (a background blur or another adjustment) has no Lottie form; its effects do not reach the layers below in the preview`, at2, { feature: "adjustment-layer", layer: layer2.id, backend: "all", level: "no" }));
+    ctx.report.push(item10("loss", "BACKEND_CANNOT_SHOW", STAGE8, `adjustment layer "${layer2.name}" (a background blur or another adjustment) has no Lottie form; its effects do not reach the layers below in the preview`, at2, { feature: "adjustment-layer", layer: layer2.id, backend: "all", level: "no" }));
     out2.ty = LAYER_TYPE.null;
     return;
   }
   const footage = ctx.footageById.get(layer2.footage);
   const src = footage?.source;
   if (!src || src.kind === "placeholder") {
-    ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `layer "${layer2.name}" uses ${src ? "placeholder" : "missing"} footage ${layer2.footage}; it is projected as a null`, `${at2}/footage`, { feature: "footage" }));
+    ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `layer "${layer2.name}" uses ${src ? "placeholder" : "missing"} footage ${layer2.footage}; it is projected as a null`, `${at2}/footage`, { feature: "footage" }));
     out2.ty = LAYER_TYPE.null;
     return;
   }
@@ -166936,7 +167301,7 @@ function projectFootageLayer(ctx, layer2, out2, at2, comp) {
   }
   const asset = ctx.doc.assets.find((a) => a.id === src.asset);
   if (!asset) {
-    ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `layer "${layer2.name}" uses asset ${src.asset}, which is not in the document; it is projected as a null`, `${at2}/footage`, { feature: "footage" }));
+    ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `layer "${layer2.name}" uses asset ${src.asset}, which is not in the document; it is projected as a null`, `${at2}/footage`, { feature: "footage" }));
     out2.ty = LAYER_TYPE.null;
     return;
   }
@@ -166947,7 +167312,7 @@ function projectFootageLayer(ctx, layer2, out2, at2, comp) {
     const p = `${asset.id.replace(/[^A-Za-z0-9_.-]/g, "_")}.${ext}`;
     const bytes = ctx.opts.images === "dataUrl" ? ctx.opts.assetBytes?.[asset.id] : void 0;
     if (ctx.opts.images === "dataUrl" && !bytes) {
-      ctx.report.push(item7("warn", "IR_LOTTIE_UNSUPPORTED", STAGE4, `no bytes were given for image ${asset.id}; it is projected by name (${p})`, `${at2}/footage`, { feature: "imageBytes" }));
+      ctx.report.push(item10("warn", "IR_LOTTIE_UNSUPPORTED", STAGE8, `no bytes were given for image ${asset.id}; it is projected by name (${p})`, `${at2}/footage`, { feature: "imageBytes" }));
     }
     if (bytes) {
       ctx.assetsOut.push({ id, w: asset.w ?? src.width, h: asset.h ?? src.height, u: "", p: `data:${asset.mime};base64,${Buffer.from(bytes).toString("base64")}`, e: 1, nm: asset.path });
@@ -166960,7 +167325,7 @@ function projectFootageLayer(ctx, layer2, out2, at2, comp) {
   out2.ty = LAYER_TYPE.image;
   out2.refId = id;
   if (src.alpha === "PREMULTIPLIED") {
-    ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `footage ${layer2.footage} is premultiplied; Lottie players read images as straight alpha`, `${at2}/footage`, { feature: "premultiplied" }));
+    ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `footage ${layer2.footage} is premultiplied; Lottie players read images as straight alpha`, `${at2}/footage`, { feature: "premultiplied" }));
   }
 }
 function hex(c) {
@@ -166974,7 +167339,7 @@ function stencilSplit(ctx, comp, ci, offset2) {
   const at2 = `/comps/${ci}/layers/${si + offset2}`;
   const paths = stencil.kind === "shape" ? stencilOutline(stencil) : null;
   if (paths === null) {
-    ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `layer "${stencil.name}" is in Stencil Alpha but is not a static filled shape the preview can turn into a mask; the preview hides it and leaves the layers below it unclipped`, `${at2}/blend`, { feature: "stencil", layer: stencil.id }));
+    ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `layer "${stencil.name}" is in Stencil Alpha but is not a static filled shape the preview can turn into a mask; the preview hides it and leaves the layers below it unclipped`, `${at2}/blend`, { feature: "stencil", layer: stencil.id }));
     return { ...comp, layers: comp.layers.map((l, i2) => i2 === si ? { ...l, blend: "NORMAL", ae: { ...l.ae, enabled: false } } : l) };
   }
   const above = comp.layers.slice(0, si);
@@ -166997,7 +167362,7 @@ function stencilSplit(ctx, comp, ci, offset2) {
     }
     const identity2 = !keyed && Math.abs(m[0][0] - 1) < 1e-9 && Math.abs(m[1][1] - 1) < 1e-9 && Math.abs(m[0][1]) < 1e-9 && Math.abs(m[1][0]) < 1e-9 && Math.abs(m[0][2]) < 1e-9 && Math.abs(m[1][2]) < 1e-9;
     if (!identity2) {
-      ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `layer "${l.name}" sits above the Stencil Alpha layer "${stencil.name}" but its parent is below it, inside the preview's stencil precomp; the preview drops the parent link`, `/comps/${ci}/layers/${k + offset2}/parent`, { feature: "stencil", layer: l.id }));
+      ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `layer "${l.name}" sits above the Stencil Alpha layer "${stencil.name}" but its parent is below it, inside the preview's stencil precomp; the preview drops the parent link`, `/comps/${ci}/layers/${k + offset2}/parent`, { feature: "stencil", layer: l.id }));
     }
   }
   const carried2 = [];
@@ -167085,7 +167450,7 @@ function projectMasks(ctx, masks, at2, layerName) {
   return masks.map((m, i2) => {
     const mat = `${at2}/masks/${i2}`;
     const feather = isKeyed4(m.feather) ? m.feather.keys.some((k) => k.v[0] !== 0 || k.v[1] !== 0) : m.feather.k[0] !== 0 || m.feather.k[1] !== 0;
-    if (feather) ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `mask "${m.name}" on "${layerName}" is feathered; Lottie masks have no feather, so the preview edge is hard`, `${mat}/feather`, { feature: "maskFeather" }));
+    if (feather) ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `mask "${m.name}" on "${layerName}" is feathered; Lottie masks have no feather, so the preview edge is hard`, `${mat}/feather`, { feature: "maskFeather" }));
     return {
       inv: m.inverted,
       mode: lottieMaskMode(m.mode),
@@ -167182,7 +167547,7 @@ function projectEffects(ctx, effects, at2, layerName) {
       }
       default: {
         const matchName = e.kind === "raw" ? e.matchName : e.kind === "setMatte" ? "ADBE Set Matte3" : "ADBE Tile";
-        ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `effect ${matchName} on "${layerName}" is not projected (only drop shadow, gaussian blur, fill and tint are)`, eat2, { feature: "effect", kind: e.kind, matchName }));
+        ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `effect ${matchName} on "${layerName}" is not projected (only drop shadow, gaussian blur, fill and tint are)`, eat2, { feature: "effect", kind: e.kind, matchName }));
       }
     }
   });
@@ -167193,7 +167558,7 @@ function projectStyles(ctx, styles, at2, layerName) {
   styles.forEach((s, i2) => {
     const sat = `${at2}/styles/${i2}`;
     if (s.kind === "raw") {
-      ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `layer style ${s.group} on "${layerName}" is not projected (drop and inner shadow only)`, sat, { feature: "style", matchName: s.group }));
+      ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `layer style ${s.group} on "${layerName}" is not projected (drop and inner shadow only)`, sat, { feature: "style", matchName: s.group }));
       return;
     }
     const bm = s.blend ? blendBm(ctx, s.blend, `${sat}/blend`, `layer style on "${layerName}"`) : 1;
@@ -167336,7 +167701,7 @@ function projectItems(ctx, items, at2) {
       case "gradientStroke": {
         const flat2 = flattenStops(it.stops);
         if (flat2.approximated) {
-          ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `gradient "${it.name}" has stop midpoints other than 50%; Lottie has no midpoints, so each is drawn as an extra stop`, `${iat}/stops`, { feature: "gradientMidpoint" }));
+          ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `gradient "${it.name}" has stop midpoints other than 50%; Lottie has no midpoints, so each is drawn as an extra stop`, `${iat}/stops`, { feature: "gradientMidpoint" }));
         }
         const g = {
           ...base2,
@@ -167405,7 +167770,7 @@ function textDoc(ctx, d, layer2, at2) {
   const ref3 = ctx.doc.fonts.find((f) => f.id === d.font);
   const names3 = ctx.names.get(d.font);
   if (!ref3 || !names3) {
-    ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `text layer "${layer2.name}" names font ${d.font}, which is not in doc.fonts`, `${at2}/doc`, { feature: "font" }));
+    ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `text layer "${layer2.name}" names font ${d.font}, which is not in doc.fonts`, `${at2}/doc`, { feature: "font" }));
   } else {
     ctx.fontsUsed.add(ref3.id);
   }
@@ -167439,22 +167804,22 @@ function textDoc(ctx, d, layer2, at2) {
     out2.ps = [round3(-bw / 2), round3(top)];
   }
   if ((d.spaceBefore ?? 0) !== 0 || (d.spaceAfter ?? 0) !== 0) {
-    ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `text layer "${layer2.name}" sets paragraph space before or after; Lottie text documents have no paragraph spacing`, `${at2}/doc`, { feature: "paragraphSpacing" }));
+    ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `text layer "${layer2.name}" sets paragraph space before or after; Lottie text documents have no paragraph spacing`, `${at2}/doc`, { feature: "paragraphSpacing" }));
   }
   return out2;
 }
 function projectText(ctx, layer2, at2) {
   const docs = isKeyed4(layer2.doc) ? layer2.doc.keys.map((k) => ({ t: k.t, d: k.v })) : [{ t: 0, d: layer2.doc.k }];
   if (typeof layer2.doc.expression === "string" && ctx.opts.expressions !== true) {
-    ctx.report.push(item7("warn", "EXPRESSION_DROPPED", STAGE4, `the source text expression on "${layer2.name}" is not projected`, `${at2}/doc/expression`));
+    ctx.report.push(item10("warn", "EXPRESSION_DROPPED", STAGE8, `the source text expression on "${layer2.name}" is not projected`, `${at2}/doc/expression`));
   }
   if (docs.some((x) => x.d.runs.length > 0)) {
     const n = docs.reduce((s, x) => s + x.d.runs.length, 0);
-    ctx.report.push(item7("info", "TEXT_RUNS_PREVIEW", STAGE4, `text layer "${layer2.name}" has ${n} styled run(s); the preview draws the whole text in the base style (runs reach AE through characterRange on 24.3+)`, `${at2}/doc`, { layer: layer2.id, runs: n }));
-    ctx.report.push(item7("loss", "BACKEND_CANNOT_SHOW", STAGE4, `text layer "${layer2.name}": ${n} styled run(s) collapse to the base style in every preview backend`, `${at2}/doc`, { feature: "text-runs", layer: layer2.id, backend: "all", level: "no" }));
+    ctx.report.push(item10("info", "TEXT_RUNS_PREVIEW", STAGE8, `text layer "${layer2.name}" has ${n} styled run(s); the preview draws the whole text in the base style (runs reach AE through characterRange on 24.3+)`, `${at2}/doc`, { layer: layer2.id, runs: n }));
+    ctx.report.push(item10("loss", "BACKEND_CANNOT_SHOW", STAGE8, `text layer "${layer2.name}": ${n} styled run(s) collapse to the base style in every preview backend`, `${at2}/doc`, { feature: "text-runs", layer: layer2.id, backend: "all", level: "no" }));
   }
   if (docs.some((x) => x.d.caps === "SMALL")) {
-    ctx.report.push(item7("loss", "BACKEND_CANNOT_SHOW", STAGE4, `text layer "${layer2.name}": small caps reach After Effects (fontCapsOption) and no preview backend draws them: it shows the text as typed, unkerned, so a little wider`, `${at2}/doc`, { feature: "small-caps", layer: layer2.id, backend: "all", level: "no" }));
+    ctx.report.push(item10("loss", "BACKEND_CANNOT_SHOW", STAGE8, `text layer "${layer2.name}": small caps reach After Effects (fontCapsOption) and no preview backend draws them: it shows the text as typed, unkerned, so a little wider`, `${at2}/doc`, { feature: "small-caps", layer: layer2.id, backend: "all", level: "no" }));
   }
   return {
     d: { k: docs.map((x) => ({ s: textDoc(ctx, x.d, layer2, at2), t: round6(x.t) })) },
@@ -167466,7 +167831,7 @@ function projectText(ctx, layer2, at2) {
 function projectAnimator(ctx, a, at2, layerName) {
   const sel = a.selectors[0];
   if (a.selectors.length > 1 || sel && sel.mode !== 1) {
-    ctx.report.push(item7("loss", "IR_LOTTIE_UNSUPPORTED", STAGE4, `text animator "${a.name}" on "${layerName}" uses ${a.selectors.length > 1 ? "more than one selector" : "a selector mode other than Add"}; Lottie animators take one Add selector (a Bodymovin mode is ignored by every backend, measured), so the preview draws the first selector in Add mode`, at2, { feature: "textSelector" }));
+    ctx.report.push(item10("loss", "IR_LOTTIE_UNSUPPORTED", STAGE8, `text animator "${a.name}" on "${layerName}" uses ${a.selectors.length > 1 ? "more than one selector" : "a selector mode other than Add"}; Lottie animators take one Add selector (a Bodymovin mode is ignored by every backend, measured), so the preview draws the first selector in Add mode`, at2, { feature: "textSelector" }));
   }
   const s = sel ? {
     t: 0,
@@ -167520,26 +167885,26 @@ function projectChars(ctx) {
   }));
   for (const id of g.noFont) {
     if (!ctx.fontsUsed.has(id)) continue;
-    ctx.report.push(item7("warn", "GLYPHS_MISSING", STAGE4, `no font bytes were given for ${id}, so chars[] has no outlines for it: CanvasKit draws that text only from font bytes in the asset map, and draws nothing without them`, textLayersByFont.get(id)?.[0] ?? id, { font: id, layers: textLayersByFont.get(id) ?? [] }));
+    ctx.report.push(item10("warn", "GLYPHS_MISSING", STAGE8, `no font bytes were given for ${id}, so chars[] has no outlines for it: CanvasKit draws that text only from font bytes in the asset map, and draws nothing without them`, textLayersByFont.get(id)?.[0] ?? id, { font: id, layers: textLayersByFont.get(id) ?? [] }));
   }
   for (const [id, why] of g.unreadable) {
-    ctx.report.push(item7("warn", "GLYPHS_MISSING", STAGE4, `the font bytes for ${id} could not be parsed (${why}); its text has no outlines`, textLayersByFont.get(id)?.[0] ?? id, { font: id }));
+    ctx.report.push(item10("warn", "GLYPHS_MISSING", STAGE8, `the font bytes for ${id} could not be parsed (${why}); its text has no outlines`, textLayersByFont.get(id)?.[0] ?? id, { font: id }));
   }
   for (const [id, chars] of g.missing) {
-    ctx.report.push(item7("warn", "GLYPHS_MISSING", STAGE4, `the face drawn for ${id} has no glyph for ${chars.map((c) => JSON.stringify(c)).join(", ")}; the preview leaves a gap where After Effects falls back to another font`, textLayersByFont.get(id)?.[0] ?? id, { font: id, chars }));
+    ctx.report.push(item10("warn", "GLYPHS_MISSING", STAGE8, `the face drawn for ${id} has no glyph for ${chars.map((c) => JSON.stringify(c)).join(", ")}; the preview leaves a gap where After Effects falls back to another font`, textLayersByFont.get(id)?.[0] ?? id, { font: id, chars }));
   }
   for (const id of g.substituted) {
     const ref3 = ctx.doc.fonts.find((f) => f.id === id);
-    ctx.report.push(item7("warn", "FONT_SUBSTITUTED", STAGE4, `${ref3 ? `${ref3.family} ${ref3.style}` : id} is not on this machine; the preview draws a fallback face`, textLayersByFont.get(id)?.[0] ?? id, { font: id, layers: textLayersByFont.get(id) ?? [] }));
+    ctx.report.push(item10("warn", "FONT_SUBSTITUTED", STAGE8, `${ref3 ? `${ref3.family} ${ref3.style}` : id} is not on this machine; the preview draws a fallback face`, textLayersByFont.get(id)?.[0] ?? id, { font: id, layers: textLayersByFont.get(id) ?? [] }));
   }
   if (g.kernDropped > 0) {
-    ctx.report.push(item7("warn", "TEXT_KERN_LIMIT", STAGE4, `${g.kernDropped} kerned pair(s) are drawn unkerned in the preview: the document kerns more glyphs than the private-use block holds`, "/fonts", { dropped: g.kernDropped }));
+    ctx.report.push(item10("warn", "TEXT_KERN_LIMIT", STAGE8, `${g.kernDropped} kerned pair(s) are drawn unkerned in the preview: the document kerns more glyphs than the private-use block holds`, "/fonts", { dropped: g.kernDropped }));
   }
   if (g.chars.length === 0) return [];
   const marker = { ch: "\0", size: 100, style: "__aeb", fFamily: "__aeb", w: 0, t: 1, data: { ip: 0, op: 1, st: 0, sr: 1, refId: GLYPH_MARKER_COMP, ks: {} } };
   return [...g.chars, marker];
 }
-var STAGE4, LOTTIE_VERSION, GLYPH_MARKER_COMP, staticProp, ENGINE_BLUR_SIGMA, BLUR_LAW, DEFAULT_ASCENT;
+var STAGE8, LOTTIE_VERSION, GLYPH_MARKER_COMP, staticProp, ENGINE_BLUR_SIGMA, BLUR_LAW, DEFAULT_ASCENT;
 var init_project = __esm({
   "src/lottie/project.ts"() {
     "use strict";
@@ -167550,9 +167915,9 @@ var init_project = __esm({
     init_keys();
     init_glyphs();
     init_tables();
-    init_report();
+    init_report2();
     init_fidelity2();
-    STAGE4 = "project";
+    STAGE8 = "project";
     LOTTIE_VERSION = "5.12.2";
     GLYPH_MARKER_COMP = "__aeb_glyph_marker";
     staticProp = (k) => ({ a: 0, k });
@@ -168077,10 +168442,10 @@ var init_probes = __esm({
         detect: "shape:unknown",
         async run(render) {
           reset2();
-          const box = async (item13) => inkBox(await render(anim([layer([group([rc(50, 50, 100, 100), item13, fill(RED2)])])]), {}, 0));
+          const box = async (item14) => inkBox(await render(anim([layer([group([rc(50, 50, 100, 100), item14, fill(RED2)])])]), {}, 0));
           const names3 = [["twist", { ty: "tw", a: sp(90), c: sp([100, 100]) }], ["pucker", { ty: "pb", a: sp(50) }], ["zig zag", { ty: "zz", r: sp(4), s: sp(20), pt: sp(1) }]];
           const drawn = [];
-          for (const [name, item13] of names3) if ((await box(item13)).minX !== 50) drawn.push(name);
+          for (const [name, item14] of names3) if ((await box(item14)).minX !== 50) drawn.push(name);
           const unknown = await box({ ty: "qq" });
           const kept = unknown.n > 9e3;
           const level = !kept ? "no" : drawn.length === names3.length ? "yes" : drawn.length > 0 ? "partial" : "no";
@@ -168347,33 +168712,33 @@ var init_lottie = __esm({
     init_glyphs();
     init_fidelity2();
     init_probes();
-    init_report();
+    init_report2();
   }
 });
 
 // src/canvaskit/load.ts
-function moduleDir3() {
+function moduleDir4() {
   if (typeof __dirname === "string" && __dirname.length > 0) return __dirname;
-  const meta = import_meta4;
-  if (typeof meta.url === "string" && meta.url.startsWith("file:")) return import_node_path16.default.dirname((0, import_node_url3.fileURLToPath)(meta.url));
+  const meta = import_meta5;
+  if (typeof meta.url === "string" && meta.url.startsWith("file:")) return import_node_path17.default.dirname((0, import_node_url4.fileURLToPath)(meta.url));
   return null;
 }
 function vendorCandidates() {
   const out2 = [];
   const push = (p) => {
-    const r = import_node_path16.default.resolve(p);
+    const r = import_node_path17.default.resolve(p);
     if (!out2.includes(r)) out2.push(r);
   };
   const env = process.env.AEB_VENDOR_DIR;
   if (env) push(env);
-  const here = moduleDir3();
+  const here = moduleDir4();
   if (here) {
-    push(import_node_path16.default.join(here, "..", "..", "dist", "vendor"));
-    push(import_node_path16.default.join(here, "vendor"));
+    push(import_node_path17.default.join(here, "..", "..", "dist", "vendor"));
+    push(import_node_path17.default.join(here, "vendor"));
     let dir = here;
     for (let i2 = 0; i2 < 8; i2++) {
-      push(import_node_path16.default.join(dir, "dist", "vendor"));
-      const parent = import_node_path16.default.dirname(dir);
+      push(import_node_path17.default.join(dir, "dist", "vendor"));
+      const parent = import_node_path17.default.dirname(dir);
       if (parent === dir) break;
       dir = parent;
     }
@@ -168383,20 +168748,20 @@ function vendorCandidates() {
 function findVendorDir() {
   const tried = vendorCandidates();
   for (const dir of tried) {
-    if (VENDOR_FILES.every((f) => (0, import_node_fs19.existsSync)(import_node_path16.default.join(dir, f)))) return dir;
+    if (VENDOR_FILES.every((f) => (0, import_node_fs20.existsSync)(import_node_path17.default.join(dir, f)))) return dir;
   }
   throw new CanvasKitError("CANVASKIT_MISSING", `canvaskit.js and canvaskit.wasm not found; tried ${tried.join(", ")} (set AEB_VENDOR_DIR to the folder that holds them)`, { tried });
 }
 function loadCommonJs(file) {
-  const source = (0, import_node_fs19.readFileSync)(file, "utf8");
+  const source = (0, import_node_fs20.readFileSync)(file, "utf8");
   const wrapper = (0, import_node_vm.runInThisContext)(`(function (exports, require, module, __filename, __dirname) {${source}
 })`, { filename: file });
   const module2 = { exports: {} };
-  wrapper(module2.exports, (0, import_node_module.createRequire)(file), module2, file, import_node_path16.default.dirname(file));
+  wrapper(module2.exports, (0, import_node_module2.createRequire)(file), module2, file, import_node_path17.default.dirname(file));
   return module2.exports;
 }
 async function initialize(vendorDir) {
-  const file = import_node_path16.default.join(vendorDir, "canvaskit.js");
+  const file = import_node_path17.default.join(vendorDir, "canvaskit.js");
   let init;
   try {
     const mod = loadCommonJs(file);
@@ -168408,7 +168773,7 @@ async function initialize(vendorDir) {
     throw new CanvasKitError("CANVASKIT_INIT_FAILED", `${file} did not export the CanvasKitInit function`, { vendorDir });
   }
   try {
-    return await init({ locateFile: (file2) => import_node_path16.default.join(vendorDir, file2) });
+    return await init({ locateFile: (file2) => import_node_path17.default.join(vendorDir, file2) });
   } catch (err) {
     throw new CanvasKitError("CANVASKIT_INIT_FAILED", `CanvasKit failed to initialize from ${vendorDir}: ${err instanceof Error ? err.message : String(err)}`, { vendorDir });
   }
@@ -168432,16 +168797,16 @@ function loadCanvasKit() {
   });
   return p;
 }
-var import_node_fs19, import_node_module, import_node_path16, import_node_url3, import_node_vm, import_meta4, VENDOR_FILES, CanvasKitError, cached, cachedDir;
+var import_node_fs20, import_node_module2, import_node_path17, import_node_url4, import_node_vm, import_meta5, VENDOR_FILES, CanvasKitError, cached, cachedDir;
 var init_load = __esm({
   "src/canvaskit/load.ts"() {
     "use strict";
-    import_node_fs19 = require("node:fs");
-    import_node_module = require("node:module");
-    import_node_path16 = __toESM(require("node:path"), 1);
-    import_node_url3 = require("node:url");
+    import_node_fs20 = require("node:fs");
+    import_node_module2 = require("node:module");
+    import_node_path17 = __toESM(require("node:path"), 1);
+    import_node_url4 = require("node:url");
     import_node_vm = require("node:vm");
-    import_meta4 = {};
+    import_meta5 = {};
     VENDOR_FILES = ["canvaskit.js", "canvaskit.wasm"];
     CanvasKitError = class extends Error {
       code;
@@ -168528,7 +168893,7 @@ var init_canvaskit = __esm({
 });
 
 // src/render/errors.ts
-function item8(level, code2, stage, message, extra = {}) {
+function item11(level, code2, stage, message, extra = {}) {
   return { level, code: code2, stage, message, ...extra };
 }
 function errorItem(err, stage = "render") {
@@ -168686,15 +169051,15 @@ function planFonts(doc, fonts, stage = "render") {
   });
   for (const f of faces) {
     if (f.match === "family") {
-      report3.push(item8("warn", "FONT_SUBSTITUTED", stage, `font ${f.face.fName}: style ${f.face.fStyle ?? "?"} was not supplied; rendering with ${f.font?.family} ${f.font?.style}`, { data: { face: f.face.fName, used: f.font?.id } }));
+      report3.push(item11("warn", "FONT_SUBSTITUTED", stage, `font ${f.face.fName}: style ${f.face.fStyle ?? "?"} was not supplied; rendering with ${f.font?.family} ${f.font?.style}`, { data: { face: f.face.fName, used: f.font?.id } }));
     } else if (f.match === "fallback") {
-      report3.push(item8("warn", "FONT_SUBSTITUTED", stage, `font ${f.face.fName} (${firstFamily(f.face.fFamily)} ${f.face.fStyle ?? ""}) was not supplied; rendering with the fallback ${f.font?.family} ${f.font?.style}`, { data: { face: f.face.fName, used: f.font?.id } }));
+      report3.push(item11("warn", "FONT_SUBSTITUTED", stage, `font ${f.face.fName} (${firstFamily(f.face.fFamily)} ${f.face.fStyle ?? ""}) was not supplied; rendering with the fallback ${f.font?.family} ${f.font?.style}`, { data: { face: f.face.fName, used: f.font?.id } }));
     } else if (f.match === "none") {
-      report3.push(item8("warn", "FONT_SUBSTITUTED", stage, `font ${f.face.fName} (${firstFamily(f.face.fFamily)} ${f.face.fStyle ?? ""}) was not supplied and no fallback font was given`, { data: { face: f.face.fName } }));
+      report3.push(item11("warn", "FONT_SUBSTITUTED", stage, `font ${f.face.fName} (${firstFamily(f.face.fFamily)} ${f.face.fStyle ?? ""}) was not supplied and no fallback font was given`, { data: { face: f.face.fName } }));
     }
   }
   if (textLayers > 0 && fonts.length === 0 && faces.some((f) => f.match === "none")) {
-    report3.push(item8("warn", "RENDER_TEXT_NO_FONT", stage, `${textLayers} text layer(s) and no font bytes: CanvasKit and skottie-native draw nothing for them; pass the resolved faces plus a fallback (aeb fonts doctor <ir>)`));
+    report3.push(item11("warn", "RENDER_TEXT_NO_FONT", stage, `${textLayers} text layer(s) and no font bytes: CanvasKit and skottie-native draw nothing for them; pass the resolved faces plus a fallback (aeb fonts doctor <ir>)`));
   }
   return { faces, fallback: fallback2, fallbackTextLayers, report: report3 };
 }
@@ -168708,15 +169073,15 @@ var init_lottie_scan = __esm({
 // src/render/optional.ts
 function baseFile() {
   if (typeof __filename === "string" && __filename.length > 0) return __filename;
-  const meta = import_meta5;
-  if (typeof meta.url === "string" && meta.url.startsWith("file:")) return (0, import_node_url4.fileURLToPath)(meta.url);
-  return import_node_path17.default.join(process.cwd(), "index.js");
+  const meta = import_meta6;
+  if (typeof meta.url === "string" && meta.url.startsWith("file:")) return (0, import_node_url5.fileURLToPath)(meta.url);
+  return import_node_path18.default.join(process.cwd(), "index.js");
 }
 function resolveOptional(name) {
-  const bases = [baseFile(), import_node_path17.default.join(process.cwd(), "index.js")];
+  const bases = [baseFile(), import_node_path18.default.join(process.cwd(), "index.js")];
   for (const b of bases) {
     try {
-      return (0, import_node_module2.createRequire)(b).resolve(name);
+      return (0, import_node_module3.createRequire)(b).resolve(name);
     } catch {
     }
   }
@@ -168726,7 +169091,7 @@ function requireOptional(name) {
   const file = resolveOptional(name);
   if (!file) return null;
   try {
-    return (0, import_node_module2.createRequire)(baseFile())(file);
+    return (0, import_node_module3.createRequire)(baseFile())(file);
   } catch {
     return null;
   }
@@ -168735,7 +169100,7 @@ async function importOptional(name) {
   const file = resolveOptional(name);
   if (!file) return null;
   try {
-    return await import((0, import_node_url4.pathToFileURL)(file).href);
+    return await import((0, import_node_url5.pathToFileURL)(file).href);
   } catch {
     return null;
   }
@@ -168748,12 +169113,12 @@ function browserCandidates() {
       "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
       "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
       "/Applications/Chromium.app/Contents/MacOS/Chromium",
-      import_node_path17.default.join(process.env.HOME ?? "", "Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+      import_node_path18.default.join(process.env.HOME ?? "", "Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
     );
   } else if (process.platform === "win32") {
     const roots = [process.env["PROGRAMFILES"], process.env["PROGRAMFILES(X86)"], process.env.LOCALAPPDATA].filter((r) => !!r);
     for (const r of roots) {
-      out2.push(import_node_path17.default.join(r, "Google", "Chrome", "Application", "chrome.exe"), import_node_path17.default.join(r, "Microsoft", "Edge", "Application", "msedge.exe"));
+      out2.push(import_node_path18.default.join(r, "Google", "Chrome", "Application", "chrome.exe"), import_node_path18.default.join(r, "Microsoft", "Edge", "Application", "msedge.exe"));
     }
   } else {
     out2.push("/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/opt/google/chrome/chrome", "/usr/bin/microsoft-edge", "/usr/bin/chromium", "/usr/bin/chromium-browser");
@@ -168761,29 +169126,29 @@ function browserCandidates() {
   return out2;
 }
 function findBrowser(explicit) {
-  if (explicit) return (0, import_node_fs20.existsSync)(explicit) ? explicit : null;
-  for (const c of browserCandidates()) if (c && (0, import_node_fs20.existsSync)(c)) return c;
+  if (explicit) return (0, import_node_fs21.existsSync)(explicit) ? explicit : null;
+  for (const c of browserCandidates()) if (c && (0, import_node_fs21.existsSync)(c)) return c;
   return null;
 }
 function findOnPath(exe) {
-  const dirs = (process.env.PATH ?? "").split(import_node_path17.default.delimiter).filter(Boolean);
+  const dirs = (process.env.PATH ?? "").split(import_node_path18.default.delimiter).filter(Boolean);
   for (const extra of ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"]) if (!dirs.includes(extra)) dirs.push(extra);
   const names3 = process.platform === "win32" ? [`${exe}.exe`, exe] : [exe];
   for (const d of dirs) for (const n of names3) {
-    const p = import_node_path17.default.join(d, n);
-    if ((0, import_node_fs20.existsSync)(p)) return p;
+    const p = import_node_path18.default.join(d, n);
+    if ((0, import_node_fs21.existsSync)(p)) return p;
   }
   return null;
 }
-var import_node_fs20, import_node_module2, import_node_path17, import_node_url4, import_meta5;
+var import_node_fs21, import_node_module3, import_node_path18, import_node_url5, import_meta6;
 var init_optional = __esm({
   "src/render/optional.ts"() {
     "use strict";
-    import_node_fs20 = require("node:fs");
-    import_node_module2 = require("node:module");
-    import_node_path17 = __toESM(require("node:path"), 1);
-    import_node_url4 = require("node:url");
-    import_meta5 = {};
+    import_node_fs21 = require("node:fs");
+    import_node_module3 = require("node:module");
+    import_node_path18 = __toESM(require("node:path"), 1);
+    import_node_url5 = require("node:url");
+    import_meta6 = {};
   }
 });
 
@@ -168808,7 +169173,7 @@ function names2(list5) {
 function builtinFidelity(scan, backend) {
   const out2 = [];
   const add3 = (layers, what) => {
-    if (layers.length) out2.push(item8("loss", "BACKEND_CANNOT_SHOW", "render", `${backend} cannot show ${what}: ${names2(layers)}`, { data: { backend, feature: what, layers } }));
+    if (layers.length) out2.push(item11("loss", "BACKEND_CANNOT_SHOW", "render", `${backend} cannot show ${what}: ${names2(layers)}`, { data: { backend, feature: what, layers } }));
   };
   if (backend === "browser") {
     add3(scan.layerStyles, "layer styles");
@@ -168841,7 +169206,7 @@ function pickBackend(lottie, pref = "auto", env = {}) {
       backend = skottie;
       if (avail.browser) reason = `auto: ${engine}, the fidelity scan gives the browser no fewer losses on this scene (${table})`;
       else reason = `auto: ${engine}; no browser backend to compare (needs puppeteer-core and Chrome or Edge)`;
-      if (!avail.browser && losses("browser") < best) extra.push(item8("warn", "BACKEND_FALLBACK", "render", `the browser backend would show what ${backend} cannot here but is unavailable; rendering on ${backend}`));
+      if (!avail.browser && losses("browser") < best) extra.push(item11("warn", "BACKEND_FALLBACK", "render", `the browser backend would show what ${backend} cannot here but is unavailable; rendering on ${backend}`));
     }
   } else if (avail[pref]) {
     backend = pref;
@@ -168849,7 +169214,7 @@ function pickBackend(lottie, pref = "auto", env = {}) {
   } else {
     backend = "canvaskit";
     reason = `requested ${pref}, which is unavailable; fell through to canvaskit`;
-    extra.push(item8("warn", "BACKEND_FALLBACK", "render", `backend ${pref} is unavailable (${pref === "browser" ? "needs puppeteer-core and Chrome or Edge" : "needs the optional @napi-rs/canvas package"}); rendering on canvaskit`));
+    extra.push(item11("warn", "BACKEND_FALLBACK", "render", `backend ${pref} is unavailable (${pref === "browser" ? "needs puppeteer-core and Chrome or Edge" : "needs the optional @napi-rs/canvas package"}); rendering on canvaskit`));
   }
   return { backend, reason, losses: [...extra, ...fidelity2(backend)] };
 }
@@ -168874,7 +169239,7 @@ function missingAssets(doc, assets, stage = "render") {
   const out2 = [];
   for (const a of imageAssets(doc)) {
     if (a.e === 1 || isDataUrl(a.p)) continue;
-    if (!assets[a.p]) out2.push(item8("warn", "RENDER_ASSET_MISSING", stage, `image asset ${a.id} (${a.p}) is not in the asset map; it renders as nothing`, { at: a.id }));
+    if (!assets[a.p]) out2.push(item11("warn", "RENDER_ASSET_MISSING", stage, `image asset ${a.id} (${a.p}) is not in the asset map; it renders as nothing`, { at: a.id }));
   }
   return out2;
 }
@@ -168972,20 +169337,20 @@ function lottieWebSource() {
   if (cachedLottie !== null) return cachedLottie;
   const tried = vendorCandidates();
   for (const dir of tried) {
-    const file = import_node_path18.default.join(dir, "lottie.min.js");
-    if ((0, import_node_fs21.existsSync)(file)) {
-      cachedLottie = (0, import_node_fs21.readFileSync)(file, "utf8");
+    const file = import_node_path19.default.join(dir, "lottie.min.js");
+    if ((0, import_node_fs22.existsSync)(file)) {
+      cachedLottie = (0, import_node_fs22.readFileSync)(file, "utf8");
       return cachedLottie;
     }
   }
   throw new Error(`lottie.min.js not found; tried ${tried.join(", ")} (set AEB_VENDOR_DIR to the folder that holds it)`);
 }
-var import_node_fs21, import_node_path18, LOTTIE_WEB_VERSION, cachedLottie;
+var import_node_fs22, import_node_path19, LOTTIE_WEB_VERSION, cachedLottie;
 var init_vendor2 = __esm({
   "src/render/vendor.ts"() {
     "use strict";
-    import_node_fs21 = require("node:fs");
-    import_node_path18 = __toESM(require("node:path"), 1);
+    import_node_fs22 = require("node:fs");
+    import_node_path19 = __toESM(require("node:path"), 1);
     init_canvaskit();
     LOTTIE_WEB_VERSION = "5.13.0";
     cachedLottie = null;
@@ -169124,7 +169489,7 @@ async function openBrowser(opts = {}) {
   if (!launcher?.launch) throw new RenderError("RENDER_BACKEND_FAILED", "puppeteer-core could not be loaded", { backend: "browser" });
   const exe = await browserExecutable(opts.browserPath);
   if (!exe) throw new RenderError("RENDER_BACKEND_FAILED", "no Chrome or Edge executable found (set AEB_CHROME)", { backend: "browser" });
-  const userDataDir = (0, import_node_fs22.mkdtempSync)(import_node_path19.default.join(import_node_os4.default.tmpdir(), "aeb-chrome-"));
+  const userDataDir = (0, import_node_fs23.mkdtempSync)(import_node_path20.default.join(import_node_os4.default.tmpdir(), "aeb-chrome-"));
   const timeout = opts.launchTimeoutMs ?? 5e3;
   let browser;
   try {
@@ -169165,7 +169530,7 @@ async function openBrowser(opts = {}) {
         for (const frame of r.frames) {
           await page.evaluate(`window.__aeb.goToAndStop(${JSON.stringify(frame)}, true)`);
           const shot = await stage.screenshot({ type: "png", omitBackground: true });
-          for (; seen < errors.length; seen++) report3.push(item8("warn", "RENDER_PAGE_ERROR", "render", `lottie-web threw on frame ${frame}, which may be blank: ${errors[seen]}`, { data: { frame } }));
+          for (; seen < errors.length; seen++) report3.push(item11("warn", "RENDER_PAGE_ERROR", "render", `lottie-web threw on frame ${frame}, which may be blank: ${errors[seen]}`, { data: { frame } }));
           yield { frame, png: new Uint8Array(shot.buffer, shot.byteOffset, shot.byteLength) };
         }
       } finally {
@@ -169174,7 +169539,7 @@ async function openBrowser(opts = {}) {
     }
     return { width, height, frames: frames2() };
   };
-  return { engine: `lottie-web ${LOTTIE_WEB_VERSION} svg (${import_node_path19.default.basename(exe)})`, render, close };
+  return { engine: `lottie-web ${LOTTIE_WEB_VERSION} svg (${import_node_path20.default.basename(exe)})`, render, close };
 }
 async function startBrowser(doc, opts, report3) {
   checkFrames(opts.frames);
@@ -169197,17 +169562,17 @@ async function startBrowser(doc, opts, report3) {
 }
 function removeProfile(dir) {
   try {
-    (0, import_node_fs22.rmSync)(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    (0, import_node_fs23.rmSync)(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   } catch {
   }
 }
-var import_node_fs22, import_node_os4, import_node_path19, BROWSER_ARGS, POLICY_HINT;
+var import_node_fs23, import_node_os4, import_node_path20, BROWSER_ARGS, POLICY_HINT;
 var init_browser = __esm({
   "src/render/backends/browser.ts"() {
     "use strict";
-    import_node_fs22 = require("node:fs");
+    import_node_fs23 = require("node:fs");
     import_node_os4 = __toESM(require("node:os"), 1);
-    import_node_path19 = __toESM(require("node:path"), 1);
+    import_node_path20 = __toESM(require("node:path"), 1);
     init_errors2();
     init_assets();
     init_optional();
@@ -169387,14 +169752,14 @@ var init_frames = __esm({
             run2 = await startBrowser(this.#doc, b, local);
           } catch (err) {
             if (!(err instanceof RenderError) || err.code !== "RENDER_BACKEND_FAILED") throw err;
-            this.report.push(item8("warn", "BACKEND_FALLBACK", "render", `browser backend unavailable: ${err.message}; rendering on canvaskit`, { data: err.details }));
+            this.report.push(item11("warn", "BACKEND_FALLBACK", "render", `browser backend unavailable: ${err.message}; rendering on canvaskit`, { data: err.details }));
           }
         } else if (choice.backend === "skottie-native") {
           try {
             run2 = await startSkottieNative(this.#doc, base2, local);
           } catch (err) {
             if (!(err instanceof RenderError) || err.code !== "RENDER_BACKEND_FAILED") throw err;
-            this.report.push(item8("warn", "BACKEND_FALLBACK", "render", `skottie-native backend unavailable: ${err.message}; rendering on canvaskit`, { data: err.details }));
+            this.report.push(item11("warn", "BACKEND_FALLBACK", "render", `skottie-native backend unavailable: ${err.message}; rendering on canvaskit`, { data: err.details }));
           }
         }
         if (!run2) {
@@ -169408,7 +169773,7 @@ var init_frames = __esm({
         }
         this.report.push(...dedupe2(local));
         const chosen = this.choice;
-        this.report.push(item8("info", "BACKEND_CHOSEN", "render", `${chosen.backend} (${run2.engine}): ${chosen.reason}`, { data: { backend: chosen.backend, engine: run2.engine, reason: chosen.reason, losses: chosen.losses.filter((l) => l.level === "loss").length } }));
+        this.report.push(item11("info", "BACKEND_CHOSEN", "render", `${chosen.backend} (${run2.engine}): ${chosen.reason}`, { data: { backend: chosen.backend, engine: run2.engine, reason: chosen.reason, losses: chosen.losses.filter((l) => l.level === "loss").length } }));
         this.engine = run2.engine;
         this.width = run2.width;
         this.height = run2.height;
@@ -172100,13 +172465,13 @@ function maxWindowCount(mask2, w2, h, size) {
 function odiffBinary() {
   const pkg = resolveOptional("odiff-bin/package.json");
   if (!pkg) return null;
-  const bin = import_node_path20.default.join(import_node_path20.default.dirname(pkg), "bin", process.platform === "win32" ? "odiff.exe" : "odiff");
+  const bin = import_node_path21.default.join(import_node_path21.default.dirname(pkg), "bin", process.platform === "win32" ? "odiff.exe" : "odiff");
   return bin;
 }
 function odiffMask(ref3, cand, ignore, threshold) {
   const bin = odiffBinary();
   if (!bin) throw new CompareError("COMPARE_ENGINE_UNAVAILABLE", "odiff-bin is not installed (it is an optional dependency); use --diff-engine pixelmatch");
-  const dir = (0, import_node_fs23.mkdtempSync)(import_node_path20.default.join(import_node_os5.default.tmpdir(), "aeb-odiff-"));
+  const dir = (0, import_node_fs24.mkdtempSync)(import_node_path21.default.join(import_node_os5.default.tmpdir(), "aeb-odiff-"));
   try {
     const r = alignedCopy(ref3.data);
     const c = alignedCopy(cand.data);
@@ -172118,18 +172483,18 @@ function odiffMask(ref3, cand, ignore, threshold) {
       c[o + 2] = r[o + 2];
       c[o + 3] = r[o + 3];
     }
-    const pa = import_node_path20.default.join(dir, "a.png");
-    const pb = import_node_path20.default.join(dir, "b.png");
-    const pd = import_node_path20.default.join(dir, "diff.png");
-    (0, import_node_fs23.writeFileSync)(pa, encodePng({ width: ref3.width, height: ref3.height, data: r }));
-    (0, import_node_fs23.writeFileSync)(pb, encodePng({ width: cand.width, height: cand.height, data: c }));
+    const pa = import_node_path21.default.join(dir, "a.png");
+    const pb = import_node_path21.default.join(dir, "b.png");
+    const pd = import_node_path21.default.join(dir, "diff.png");
+    (0, import_node_fs24.writeFileSync)(pa, encodePng({ width: ref3.width, height: ref3.height, data: r }));
+    (0, import_node_fs24.writeFileSync)(pb, encodePng({ width: cand.width, height: cand.height, data: c }));
     const res = (0, import_node_child_process4.spawnSync)(bin, [pa, pb, pd, `--threshold=${threshold}`, "--antialiasing", "--diff-mask"], { encoding: "utf8" });
     if (res.error) throw new CompareError("COMPARE_ENGINE_UNAVAILABLE", `odiff could not run: ${res.error.message}`);
     if (res.status === 0) return new Uint8Array(ref3.width * ref3.height * 4);
     if (res.status !== 22) throw new CompareError("COMPARE_ENGINE_UNAVAILABLE", `odiff exited ${res.status}: ${(res.stderr || res.stdout || "").trim()}`);
-    return decodePng2((0, import_node_fs23.readFileSync)(pd)).data;
+    return decodePng2((0, import_node_fs24.readFileSync)(pd)).data;
   } finally {
-    (0, import_node_fs23.rmSync)(dir, { recursive: true, force: true });
+    (0, import_node_fs24.rmSync)(dir, { recursive: true, force: true });
   }
 }
 function safeName(id) {
@@ -173089,7 +173454,7 @@ function fontAllowance(leaf) {
   return { delta: d, edges: [0, 0, d, 0], shiftX: d / 2, side: "right edge" };
 }
 function writeOutputs(outDir, ref3, cand, diffRgba, result, scale) {
-  (0, import_node_fs23.mkdirSync)(outDir, { recursive: true });
+  (0, import_node_fs24.mkdirSync)(outDir, { recursive: true });
   const w2 = ref3.width;
   const h = ref3.height;
   const diff2 = { width: w2, height: h, data: diffRgba };
@@ -173101,9 +173466,9 @@ function writeOutputs(outDir, ref3, cand, diffRgba, result, scale) {
     base2.data[i2 + 3] = 255;
   }
   blit(base2, diff2, 0, 0, true);
-  (0, import_node_fs23.writeFileSync)(import_node_path20.default.join(outDir, "diff.png"), encodePng(base2));
+  (0, import_node_fs24.writeFileSync)(import_node_path21.default.join(outDir, "diff.png"), encodePng(base2));
   const failing = result.layers.filter((l) => l.pass === false);
-  if (failing.length) (0, import_node_fs23.mkdirSync)(import_node_path20.default.join(outDir, "crops"), { recursive: true });
+  if (failing.length) (0, import_node_fs24.mkdirSync)(import_node_path21.default.join(outDir, "crops"), { recursive: true });
   for (const l of failing) {
     const [x, y, cw, ch] = scaleRect({ x: l.rect[0], y: l.rect[1], width: l.rect[2], height: l.rect[3] }, scale, w2, h);
     if (cw === 0 || ch === 0) continue;
@@ -173113,11 +173478,11 @@ function writeOutputs(outDir, ref3, cand, diffRgba, result, scale) {
     blit(sheet2, crop(cand, x, y, cw, ch), cw + gap, 0);
     const d = crop(base2, x, y, cw, ch);
     blit(sheet2, d, (cw + gap) * 2, 0);
-    const file = import_node_path20.default.join("crops", `${safeName(l.id)}.png`);
-    (0, import_node_fs23.writeFileSync)(import_node_path20.default.join(outDir, file), encodePng(sheet2));
+    const file = import_node_path21.default.join("crops", `${safeName(l.id)}.png`);
+    (0, import_node_fs24.writeFileSync)(import_node_path21.default.join(outDir, file), encodePng(sheet2));
     result.crops[l.id] = file;
   }
-  (0, import_node_fs23.writeFileSync)(import_node_path20.default.join(outDir, "compare.json"), `${JSON.stringify(result, null, 2)}
+  (0, import_node_fs24.writeFileSync)(import_node_path21.default.join(outDir, "compare.json"), `${JSON.stringify(result, null, 2)}
 `);
 }
 function compareReport(result, stage = "render", hint = "") {
@@ -173134,7 +173499,7 @@ function compareReport(result, stage = "render", hint = "") {
     if (failLeaves.length) why.push(`${failLeaves.length} leaf geometr${failLeaves.length === 1 ? "y" : "ies"}: ${failLeaves.slice(0, 5).map((g) => g.id).join(", ")}`);
     if (failText.length) why.push(`${failText.length} text layer(s) failed their geometry: ${failText.slice(0, 5).map((t) => `${t.id} (${t.note ?? "geometry"})`).join(", ")}`);
     out2.push(
-      item8("error", "COMPARE_FAILED", stage, `the compare failed its gates (${why.join("; ")}); diff.png shows where the images differ${hint}`, {
+      item11("error", "COMPARE_FAILED", stage, `the compare failed its gates (${why.join("; ")}); diff.png shows where the images differ${hint}`, {
         data: { windowDiff: result.windowDiff, maxWindowDiff: result.maxWindowDiff, layers: failLayers.map((l) => l.id), leaves: failLeaves.map((g) => g.id), text: failText.map((t) => ({ id: t.id, reason: t.note })) }
       })
     );
@@ -173145,13 +173510,13 @@ function compareReport(result, stage = "render", hint = "") {
     const g = result.text.gates;
     const explained = passed.filter((t) => t.explained);
     out2.push(
-      item8("info", "COMPARE_TEXT_GEOMETRY", stage, `${passed.length} of ${texts.length} text layer(s) pass on geometry (ink bbox ${g.bbox} px, whole-text shift ${g.shift} px, equal line count${g.color !== void 0 ? `, ink-core colour ${g.color} levels` : ""}${g.localInk !== void 0 ? `, ink ratio ${g.inkRatio}, local ink ${g.localInk}, colour position ${g.colorOff}, stray ink ${g.strayInk} px` : ""})${explained.length ? ` (${explained.map((t) => `${t.id} explained by FONT_METRICS_DIFFER (delta ${t.fontDelta} px)`).join(", ")})` : ""}${failText.length ? `, ${failText.length} fail` : ""}; the glyph pixels of the passing ones (${excluded} frame px) are excluded from the per-layer ratio and the window gate`, {
+      item11("info", "COMPARE_TEXT_GEOMETRY", stage, `${passed.length} of ${texts.length} text layer(s) pass on geometry (ink bbox ${g.bbox} px, whole-text shift ${g.shift} px, equal line count${g.color !== void 0 ? `, ink-core colour ${g.color} levels` : ""}${g.localInk !== void 0 ? `, ink ratio ${g.inkRatio}, local ink ${g.localInk}, colour position ${g.colorOff}, stray ink ${g.strayInk} px` : ""})${explained.length ? ` (${explained.map((t) => `${t.id} explained by FONT_METRICS_DIFFER (delta ${t.fontDelta} px)`).join(", ")})` : ""}${failText.length ? `, ${failText.length} fail` : ""}; the glyph pixels of the passing ones (${excluded} frame px) are excluded from the per-layer ratio and the window gate`, {
         data: { gates: g, pass: passed.map((t) => t.id), fail: failText.map((t) => t.id), unchecked: texts.filter((t) => t.pass === null).map((t) => t.id), excluded, ...explained.length ? { explained: explained.map((t) => ({ id: t.id, fontDelta: t.fontDelta })) } : {} }
       })
     );
   }
   const worst = result.layers.filter((l) => l.ratio > 0).slice(0, 5).map((l) => ({ id: l.id, ratio: l.ratio, diffBBox: l.diffBBox, pass: l.pass }));
-  if (worst.length > 0) out2.push(item8("info", "COMPARE_SUMMARY", stage, `worst layers: ${worst.map((w2) => `${w2.id} ${(w2.ratio * 100).toFixed(2)}%`).join(", ")}`, { data: { pass: result.pass, worst } }));
+  if (worst.length > 0) out2.push(item11("info", "COMPARE_SUMMARY", stage, `worst layers: ${worst.map((w2) => `${w2.id} ${(w2.ratio * 100).toFixed(2)}%`).join(", ")}`, { data: { pass: result.pass, worst } }));
   const unLayers = result.layers.filter((l) => l.pass === null);
   const unLeaves = geo.filter((g) => g.pass === null);
   const unText = texts.filter((t) => t.pass === null);
@@ -173160,14 +173525,14 @@ function compareReport(result, stage = "render", hint = "") {
     const fmt2 = (x) => `${x.id} (${x.note ?? "not scored"})`;
     const textPart = texts.length > 0 ? ` and ${result.checked?.text ?? texts.length - unText.length} of ${texts.length} text layer(s)` : "";
     out2.push(
-      item8("info", "COMPARE_UNCHECKED", stage, `${result.checked?.layers ?? result.layers.length - unLayers.length} of ${result.layers.length} layer(s) and ${result.checked?.leaves ?? geo.length - unLeaves.length} of ${geo.length} leaf geometries${textPart} were checked; not gated: ${unAll.slice(0, 12).map(fmt2).join(", ")}${unAll.length > 12 ? `, +${unAll.length - 12} more` : ""}`, {
+      item11("info", "COMPARE_UNCHECKED", stage, `${result.checked?.layers ?? result.layers.length - unLayers.length} of ${result.layers.length} layer(s) and ${result.checked?.leaves ?? geo.length - unLeaves.length} of ${geo.length} leaf geometries${textPart} were checked; not gated: ${unAll.slice(0, 12).map(fmt2).join(", ")}${unAll.length > 12 ? `, +${unAll.length - 12} more` : ""}`, {
         data: { layers: unLayers.map((l) => ({ id: l.id, note: l.note })), leaves: unLeaves.map((g) => ({ id: g.id, note: g.note })), text: unText.map((t) => ({ id: t.id, note: t.note })) }
       })
     );
   }
-  if (result.resampled) out2.push(item8("info", "COMPARE_RESAMPLED", stage, "the candidate was box-filter resampled to the reference size (--resample); one-pixel errors may be hidden"));
+  if (result.resampled) out2.push(item11("info", "COMPARE_RESAMPLED", stage, "the candidate was box-filter resampled to the reference size (--resample); one-pixel errors may be hidden"));
   if (result.windowDiff > result.maxWindowDiff) {
-    out2.push(item8("warn", "COMPARE_WINDOW_DIFF", stage, `the worst ${result.windowSize}x${result.windowSize} window has ${result.windowDiff} differing pixels (gate ${result.maxWindowDiff})`, { data: { windowDiff: result.windowDiff, maxWindowDiff: result.maxWindowDiff } }));
+    out2.push(item11("warn", "COMPARE_WINDOW_DIFF", stage, `the worst ${result.windowSize}x${result.windowSize} window has ${result.windowDiff} differing pixels (gate ${result.maxWindowDiff})`, { data: { windowDiff: result.windowDiff, maxWindowDiff: result.maxWindowDiff } }));
   }
   for (const g of geo) {
     if (g.pass !== false) continue;
@@ -173175,33 +173540,33 @@ function compareReport(result, stage = "render", hint = "") {
     if (g.centroid) parts.push(`ink centroid moved ${g.centroid[0]}, ${g.centroid[1]} px`);
     if (g.edges) parts.push(`ink edges moved ${g.edges.join(", ")} px (left, top, right, bottom)`);
     if (g.note) parts.push(g.note);
-    out2.push(item8("warn", "COMPARE_GEOMETRY", stage, `layer ${g.id}: ${parts.join("; ")} (gate ${GEOMETRY_GATES.shape.centroid} px centroid, ${GEOMETRY_GATES.shape.edge} px edges)`, { at: g.id, data: g }));
+    out2.push(item11("warn", "COMPARE_GEOMETRY", stage, `layer ${g.id}: ${parts.join("; ")} (gate ${GEOMETRY_GATES.shape.centroid} px centroid, ${GEOMETRY_GATES.shape.edge} px edges)`, { at: g.id, data: g }));
   }
   for (const t of failText) {
     if (t.colorFail) {
       const bad = (t.colors ?? []).filter((c) => c.ref && (!c.cand || c.diff > TEXT_GATES.color));
       const place2 = (t.colorOff ?? 0) > TEXT_GATES.colorOff ? [`${t.colorOff} of the core pixels in the worst em window in another colour than the reference's there (gate ${TEXT_GATES.colorOff})`] : [];
-      out2.push(item8("warn", "COMPARE_TEXT_COLOR", stage, `text ${t.id}: ${[...bad.map((c) => c.cand ? `fill ${c.fill} drawn ${c.cand}, the reference ${c.ref} (${c.diff} levels)` : `no ink in fill ${c.fill}, the reference draws ${c.ref}`), ...place2].join("; ")} (gate ${TEXT_GATES.color} levels on the ink core)`, { at: t.id, data: { colors: t.colors, colorOff: t.colorOff, gate: TEXT_GATES.color } }));
+      out2.push(item11("warn", "COMPARE_TEXT_COLOR", stage, `text ${t.id}: ${[...bad.map((c) => c.cand ? `fill ${c.fill} drawn ${c.cand}, the reference ${c.ref} (${c.diff} levels)` : `no ink in fill ${c.fill}, the reference draws ${c.ref}`), ...place2].join("; ")} (gate ${TEXT_GATES.color} levels on the ink core)`, { at: t.id, data: { colors: t.colors, colorOff: t.colorOff, gate: TEXT_GATES.color } }));
     }
-    out2.push(item8("warn", "COMPARE_GEOMETRY", stage, `text ${t.id}: ${t.note ?? "geometry failed"} (text gates: ink bbox ${TEXT_GATES.bbox} px, whole-text shift ${TEXT_GATES.shift} px, equal line count, ink-core colour ${TEXT_GATES.color} levels, and against an AE frame ink ratio ${TEXT_GATES.inkRatio}, local ink ${TEXT_GATES.localInk}, colour position ${TEXT_GATES.colorOff}, stray ink ${TEXT_GATES.strayInk} px; its pixels stay in the scores)`, { at: t.id, data: { ...t, text: true } }));
+    out2.push(item11("warn", "COMPARE_GEOMETRY", stage, `text ${t.id}: ${t.note ?? "geometry failed"} (text gates: ink bbox ${TEXT_GATES.bbox} px, whole-text shift ${TEXT_GATES.shift} px, equal line count, ink-core colour ${TEXT_GATES.color} levels, and against an AE frame ink ratio ${TEXT_GATES.inkRatio}, local ink ${TEXT_GATES.localInk}, colour position ${TEXT_GATES.colorOff}, stray ink ${TEXT_GATES.strayInk} px; its pixels stay in the scores)`, { at: t.id, data: { ...t, text: true } }));
   }
   for (const l of result.layers) {
     if (l.pass !== false) continue;
     const pct = (l.ratio * 100).toFixed(2);
     const data2 = { ratio: l.ratio, diffPixels: l.diffPixels, diffBBox: l.diffBBox };
     if (result.crops[l.id]) data2.crop = result.crops[l.id];
-    out2.push(item8("warn", "COMPARE_LAYER_DIFF", stage, `layer ${l.id}: ${pct}% of its unmasked pixels differ (${l.diffPixels} px${l.diffBBox ? `, box ${l.diffBBox.join(",")}` : ""})`, { at: l.id, data: data2 }));
+    out2.push(item11("warn", "COMPARE_LAYER_DIFF", stage, `layer ${l.id}: ${pct}% of its unmasked pixels differ (${l.diffPixels} px${l.diffBBox ? `, box ${l.diffBBox.join(",")}` : ""})`, { at: l.id, data: data2 }));
   }
   return out2;
 }
-var import_node_child_process4, import_node_fs23, import_node_os5, import_node_path20, PIXELMATCH_VERSION, ODIFF_VERSION, DEFAULT_WINDOW, DEFAULT_MAX_WINDOW_DIFF, DEFAULT_LAYER_RATIO, TEXT_GATES, TEXT_STRENGTH, GEOMETRY_GATES, INK, LINE_ROW, TEXT_INK, TEXT_FLOOR, TEXT_CORE, TEXT_RESIDUAL, TEXT_CONTRAST, TEXT_COLOR_CORE, TEXT_SIGMA, TEXT_STRAY, TEXT_SHIFT_STEP, px, boxSum, hex2;
+var import_node_child_process4, import_node_fs24, import_node_os5, import_node_path21, PIXELMATCH_VERSION, ODIFF_VERSION, DEFAULT_WINDOW, DEFAULT_MAX_WINDOW_DIFF, DEFAULT_LAYER_RATIO, TEXT_GATES, TEXT_STRENGTH, GEOMETRY_GATES, INK, LINE_ROW, TEXT_INK, TEXT_FLOOR, TEXT_CORE, TEXT_RESIDUAL, TEXT_CONTRAST, TEXT_COLOR_CORE, TEXT_SIGMA, TEXT_STRAY, TEXT_SHIFT_STEP, px, boxSum, hex2;
 var init_compare = __esm({
   "src/render/compare.ts"() {
     "use strict";
     import_node_child_process4 = require("node:child_process");
-    import_node_fs23 = require("node:fs");
+    import_node_fs24 = require("node:fs");
     import_node_os5 = __toESM(require("node:os"), 1);
-    import_node_path20 = __toESM(require("node:path"), 1);
+    import_node_path21 = __toESM(require("node:path"), 1);
     init_pixelmatch();
     init_errors2();
     init_optional();
@@ -173371,7 +173736,7 @@ async function fitBoxText(doc, predicted, fonts, assets, stage = "render") {
       const measured2 = count(w0);
       if (measured2 < 0) continue;
       const lines = Math.max(measured2, web(w0));
-      if (measured2 < want) out2.push(item8("info", "TEXT_REFLOW_RISK", stage, `text "${typeof b.layer["nm"] === "string" ? b.layer["nm"] : b.ln}": CanvasKit keeps ${measured2} line(s) in the ${sz[0]} px box where the import predicts ${want}, so on --backend canvaskit it runs past its box; skottie-native and the browser break it`, { at: b.ln, data: { layer: b.ln, lines: measured2, predicted: want, engine: "canvaskit" } }));
+      if (measured2 < want) out2.push(item11("info", "TEXT_REFLOW_RISK", stage, `text "${typeof b.layer["nm"] === "string" ? b.layer["nm"] : b.ln}": CanvasKit keeps ${measured2} line(s) in the ${sz[0]} px box where the import predicts ${want}, so on --backend canvaskit it runs past its box; skottie-native and the browser break it`, { at: b.ln, data: { layer: b.ln, lines: measured2, predicted: want, engine: "canvaskit" } }));
       if (lines <= want) continue;
       let fit = null;
       for (let add3 = TEXT_FIT_STEP; add3 <= TEXT_FIT_MAX + 1e-9; add3 += TEXT_FIT_STEP) {
@@ -173389,9 +173754,9 @@ async function fitBoxText(doc, predicted, fonts, assets, stage = "render") {
           if (j === 1) p[0] = p[0] - fit;
           else if (j === 2) p[0] = p[0] - fit / 2;
         }
-        out2.push(item8("info", "TEXT_REFLOW_RISK", stage, `text "${name}": ${measured2 > want ? "Skottie" : "lottie-web"} broke ${lines} lines in the ${w0} px box where the import predicts ${want}; the preview box is ${fit} px wider so the preview keeps the predicted lines (After Effects composes its own)`, { at: b.ln, data: { preview: true, lines, predicted: want, widened: fit } }));
+        out2.push(item11("info", "TEXT_REFLOW_RISK", stage, `text "${name}": ${measured2 > want ? "Skottie" : "lottie-web"} broke ${lines} lines in the ${w0} px box where the import predicts ${want}; the preview box is ${fit} px wider so the preview keeps the predicted lines (After Effects composes its own)`, { at: b.ln, data: { preview: true, lines, predicted: want, widened: fit } }));
       } else {
-        out2.push(item8("warn", "TEXT_REFLOW_RISK", stage, `text "${name}": ${measured2 > want ? "Skottie" : "lottie-web"} breaks ${lines} lines where the import predicts ${want}, even ${TEXT_FIT_MAX} px wider; the preview's line breaks differ from After Effects'`, { at: b.ln, data: { preview: true, lines, predicted: want } }));
+        out2.push(item11("warn", "TEXT_REFLOW_RISK", stage, `text "${name}": ${measured2 > want ? "Skottie" : "lottie-web"} breaks ${lines} lines where the import predicts ${want}, even ${TEXT_FIT_MAX} px wider; the preview's line breaks differ from After Effects'`, { at: b.ln, data: { preview: true, lines, predicted: want } }));
       }
     }
   }
@@ -174533,13 +174898,13 @@ async function runH264(out2, w2, h, fps, frames2) {
     enc.initialize();
     for (const f of frames2) enc.addFrameRgba(f.data);
     enc.finalize();
-    (0, import_node_fs24.writeFileSync)(out2, enc.FS.readFile(enc.outputFilename));
+    (0, import_node_fs25.writeFileSync)(out2, enc.FS.readFile(enc.outputFilename));
     return true;
   } finally {
     enc.delete();
   }
 }
-function holds(frames2) {
+function holds2(frames2) {
   const at2 = frames2.map((f) => f instanceof Uint8Array ? void 0 : f.frame);
   if (at2.some((n2) => typeof n2 !== "number")) return frames2.map(() => 1);
   const n = at2;
@@ -174554,34 +174919,34 @@ async function mp4(frames2, opts) {
   const fps = opts.fps > 0 ? opts.fps : 30;
   const pref = opts.encoder ?? "auto";
   const { w: w2, h, frames: decoded } = prepare(frames2, opts.background);
-  const hold = holds(frames2);
+  const hold = holds2(frames2);
   const prepared2 = decoded.flatMap((d, i2) => Array.from({ length: hold[i2] }, () => d));
-  (0, import_node_fs24.mkdirSync)(import_node_path21.default.dirname(import_node_path21.default.resolve(opts.out)), { recursive: true });
+  (0, import_node_fs25.mkdirSync)(import_node_path22.default.dirname(import_node_path22.default.resolve(opts.out)), { recursive: true });
   if (pref === "auto" || pref === "ffmpeg") {
     const exe = findFfmpeg(opts.ffmpegPath);
     if (exe) {
       const res = await runFfmpeg(exe, opts.out, w2, h, fps, prepared2);
       if (res.ok) return { written: true, path: opts.out, encoder: "ffmpeg", report: report3 };
-      report3.push(item8("warn", "RENDER_MP4_FAILED", "render", `ffmpeg (${exe}) failed: ${res.stderr.trim().slice(0, 400)}`));
+      report3.push(item11("warn", "RENDER_MP4_FAILED", "render", `ffmpeg (${exe}) failed: ${res.stderr.trim().slice(0, 400)}`));
     }
   }
   if (pref === "auto" || pref === "h264-mp4-encoder") {
     try {
       if (await runH264(opts.out, w2, h, fps, prepared2)) return { written: true, path: opts.out, encoder: "h264-mp4-encoder", report: report3 };
     } catch (err) {
-      report3.push(item8("warn", "RENDER_MP4_FAILED", "render", `h264-mp4-encoder failed: ${err instanceof Error ? err.message : String(err)}`));
+      report3.push(item11("warn", "RENDER_MP4_FAILED", "render", `h264-mp4-encoder failed: ${err instanceof Error ? err.message : String(err)}`));
     }
   }
-  report3.push(item8("info", "RENDER_MP4_SKIPPED", "render", "no MP4 written: no system ffmpeg on PATH (or AEB_FFMPEG) and the optional h264-mp4-encoder is not installed; contact.png and motion.gif are unaffected"));
+  report3.push(item11("info", "RENDER_MP4_SKIPPED", "render", "no MP4 written: no system ffmpeg on PATH (or AEB_FFMPEG) and the optional h264-mp4-encoder is not installed; contact.png and motion.gif are unaffected"));
   return { written: false, encoder: "none", report: report3 };
 }
-var import_node_child_process5, import_node_fs24, import_node_path21;
+var import_node_child_process5, import_node_fs25, import_node_path22;
 var init_mp4 = __esm({
   "src/render/mp4.ts"() {
     "use strict";
     import_node_child_process5 = require("node:child_process");
-    import_node_fs24 = require("node:fs");
-    import_node_path21 = __toESM(require("node:path"), 1);
+    import_node_fs25 = require("node:fs");
+    import_node_path22 = __toESM(require("node:path"), 1);
     init_errors2();
     init_optional();
     init_pixels();
@@ -174776,13 +175141,13 @@ function resolveUnder(root, urlPath) {
     return null;
   }
   if (decoded.includes("\0")) return null;
-  const target2 = import_node_path22.default.resolve(root, `.${import_node_path22.default.posix.normalize(`/${decoded}`)}`);
-  const rel = import_node_path22.default.relative(root, target2);
-  if (rel.startsWith("..") || import_node_path22.default.isAbsolute(rel)) return null;
+  const target2 = import_node_path23.default.resolve(root, `.${import_node_path23.default.posix.normalize(`/${decoded}`)}`);
+  const rel = import_node_path23.default.relative(root, target2);
+  if (rel.startsWith("..") || import_node_path23.default.isAbsolute(rel)) return null;
   return target2;
 }
 function serve(dir, port = 0) {
-  const root = import_node_path22.default.resolve(dir);
+  const root = import_node_path23.default.resolve(dir);
   const server = import_node_http.default.createServer((req, res) => {
     const host = String(req.headers.host ?? "").toLowerCase();
     const p = server.address()?.port;
@@ -174802,31 +175167,31 @@ function serve(dir, port = 0) {
     }
     let st;
     try {
-      st = (0, import_node_fs25.statSync)(file);
+      st = (0, import_node_fs26.statSync)(file);
       if (st.isDirectory()) {
-        const candidates = ["preview.html", "index.html"].map((n) => import_node_path22.default.join(file, n));
+        const candidates = ["preview.html", "index.html"].map((n) => import_node_path23.default.join(file, n));
         const hit = candidates.find((c) => {
           try {
-            return (0, import_node_fs25.statSync)(c).isFile();
+            return (0, import_node_fs26.statSync)(c).isFile();
           } catch {
             return false;
           }
         });
         if (!hit) throw new Error("no index");
         file = hit;
-        st = (0, import_node_fs25.statSync)(file);
+        st = (0, import_node_fs26.statSync)(file);
       }
     } catch {
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("not found");
       return;
     }
-    const type = MIME[import_node_path22.default.extname(file).toLowerCase()] ?? "application/octet-stream";
+    const type = MIME[import_node_path23.default.extname(file).toLowerCase()] ?? "application/octet-stream";
     res.writeHead(200, { "content-type": type, "content-length": st.size, "cache-control": "no-store", "x-content-type-options": "nosniff" });
     if (req.method === "HEAD") {
       res.end();
       return;
     }
-    (0, import_node_fs25.createReadStream)(file).pipe(res);
+    (0, import_node_fs26.createReadStream)(file).pipe(res);
   });
   return new Promise((resolve2, reject) => {
     server.once("error", reject);
@@ -174845,13 +175210,13 @@ function serve(dir, port = 0) {
     });
   });
 }
-var import_node_fs25, import_node_http, import_node_path22, MIME;
+var import_node_fs26, import_node_http, import_node_path23, MIME;
 var init_serve = __esm({
   "src/render/serve.ts"() {
     "use strict";
-    import_node_fs25 = require("node:fs");
+    import_node_fs26 = require("node:fs");
     import_node_http = __toESM(require("node:http"), 1);
-    import_node_path22 = __toESM(require("node:path"), 1);
+    import_node_path23 = __toESM(require("node:path"), 1);
     MIME = {
       ".html": "text/html; charset=utf-8",
       ".json": "application/json; charset=utf-8",
@@ -174910,7 +175275,7 @@ __export(render_exports, {
   frameLabel: () => frameLabel,
   gif: () => gif,
   growRect: () => growRect,
-  holds: () => holds,
+  holds: () => holds2,
   layerTree: () => layerTree,
   leafAtFrame: () => leafAtFrame,
   leafGeometry: () => leafGeometry,
@@ -176294,16 +176659,16 @@ var init_dist = __esm({
 });
 
 // src/svg/report.ts
-function item9(level, code2, message, at2) {
-  const entry = { level, code: code2, stage: STAGE5, message };
+function item12(level, code2, message, at2) {
+  const entry = { level, code: code2, stage: STAGE9, message };
   if (at2 !== void 0) entry.at = at2;
   return entry;
 }
-var STAGE5, SvgImportError, Reporter;
-var init_report2 = __esm({
+var STAGE9, SvgImportError, Reporter;
+var init_report3 = __esm({
   "src/svg/report.ts"() {
     "use strict";
-    STAGE5 = "svg";
+    STAGE9 = "svg";
     SvgImportError = class extends Error {
       code;
       report;
@@ -176321,7 +176686,7 @@ var init_report2 = __esm({
         const key = `${code2}|${at2 ?? ""}|${message}`;
         if (this.seen.has(key)) return;
         this.seen.add(key);
-        const entry = { level, code: code2, stage: STAGE5, message };
+        const entry = { level, code: code2, stage: STAGE9, message };
         if (at2 !== void 0) entry.at = at2;
         if (data2 !== void 0) entry.data = data2;
         this.items.push(entry);
@@ -176448,7 +176813,7 @@ var LIMITS, SVG_NS, XLINK_NS, DANGEROUS, ANIMATION, SAFE_DATA_IMAGE;
 var init_sanitize = __esm({
   "src/svg/sanitize.ts"() {
     "use strict";
-    init_report2();
+    init_report3();
     LIMITS = {
       maxBytes: 64 * 1024 * 1024,
       // the whole SVG text
@@ -176642,7 +177007,7 @@ function pathsExtent(paths) {
   }
   return Number.isFinite(min[0]) ? { min, max } : null;
 }
-function flatten3(path47, steps = 16) {
+function flatten4(path47, steps = 16) {
   const out2 = [];
   const n = path47.v.length;
   for (let k = 0; k < n; k += 1) {
@@ -176682,7 +177047,7 @@ function interiorProbe(poly, area) {
   return [mx - dy / len2 * nudge * side, my + dx / len2 * nudge * side];
 }
 function compoundModes(paths, rule) {
-  const polys = paths.map((p) => p.closed || p.v.length > 2 ? flatten3(p) : []);
+  const polys = paths.map((p) => p.closed || p.v.length > 2 ? flatten4(p) : []);
   const areas = polys.map((p) => p.length >= 3 ? signedArea3(p) : 0);
   const out2 = [];
   paths.forEach((_p, k) => {
@@ -177247,14 +177612,14 @@ function codeRow(code2) {
 function decisionItem(d, message, data2) {
   const row = codeRow(d.reason);
   if (!row.print) return null;
-  const item13 = { level: row.level, code: d.reason, stage: "plan", at: d.target, message };
-  if (data2 !== void 0) item13.data = data2;
-  return item13;
+  const item14 = { level: row.level, code: d.reason, stage: "plan", at: d.target, message };
+  if (data2 !== void 0) item14.data = data2;
+  return item14;
 }
 function planItem(level, code2, at2, message, data2) {
-  const item13 = { level, code: code2, stage: "plan", at: at2, message };
-  if (data2 !== void 0) item13.data = data2;
-  return item13;
+  const item14 = { level, code: code2, stage: "plan", at: at2, message };
+  if (data2 !== void 0) item14.data = data2;
+  return item14;
 }
 var CODES, BY_CODE, PlanError;
 var init_codes = __esm({
@@ -177429,8 +177794,8 @@ function applyDecision(doc, d, opts) {
   }
 }
 function report(doc, d, message, data2) {
-  const item13 = decisionItem(d, message, data2);
-  if (item13 !== null) doc.report.push(item13);
+  const item14 = decisionItem(d, message, data2);
+  if (item14 !== null) doc.report.push(item14);
 }
 function target(doc, d) {
   const loc = locate(doc, d.target);
@@ -179433,155 +179798,6 @@ var init_plan = __esm({
     init_apply();
     init_codes();
     init_util();
-  }
-});
-
-// src/build/report.ts
-function predict(build, payloadBytes2, rates) {
-  let shape2 = 0;
-  let text = 0;
-  let other = 0;
-  for (const c of build.comps) {
-    for (const l of c.layers) {
-      if (l.kind === "shape") shape2++;
-      else if (l.kind === "text") text++;
-      else other++;
-    }
-  }
-  const presetUses = countPresetUses(build);
-  const ms = (shape2 + other) * rates.msPerShapeLayer + text * rates.msPerTextLayer + presetUses * rates.msPerPreset + payloadBytes2 / (1024 * 1024) * rates.msPerPayloadMB;
-  return { shapeLayers: shape2, textLayers: text, otherLayers: other, presets: presetUses, payloadBytes: payloadBytes2, ms: Math.round(ms), rates };
-}
-function countPresetUses(build) {
-  let n = 0;
-  const stack = build.comps.slice();
-  while (stack.length) {
-    const x = stack.pop();
-    if (!x || typeof x !== "object") continue;
-    if (Array.isArray(x)) {
-      for (const y of x) stack.push(y);
-      continue;
-    }
-    const o = x;
-    if ((o["kind"] === "gradientFill" || o["kind"] === "gradientStroke") && typeof o["preset"] === "string") n++;
-    for (const k of Object.keys(o)) if (k !== "ae" && k !== "params") stack.push(o[k]);
-  }
-  return n;
-}
-function cell(s) {
-  return s.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
-}
-function compRows(build, plan = []) {
-  const main2 = build.comps[0];
-  const reasons = (ids) => {
-    const hit = plan.filter((d) => ids.includes(d.target)).map((d) => `${d.kind} (${d.reason})`);
-    return [...new Set(hit)].join(", ");
-  };
-  const users = /* @__PURE__ */ new Map();
-  for (const c of build.comps) {
-    for (const l of c.layers) {
-      if (l.kind !== "precomp") continue;
-      const list5 = users.get(l.comp) ?? [];
-      list5.push({ comp: c, name: l.name, id: l.id, ct: l.ae.collapse === true });
-      users.set(l.comp, list5);
-    }
-  }
-  const out2 = ["| Comp | Size | Layers | Used by | CT | Reason |", "|---|---|---|---|---|---|"];
-  for (const c of build.comps) {
-    const used = users.get(c.id) ?? [];
-    const size = `${c.width}x${c.height} @ ${c.fps} fps, ${c.durationFrames} frames`;
-    if (c === main2) {
-      out2.push(`| ${cell(c.name)} | ${size} | ${c.layers.length} | main comp | | |`);
-      continue;
-    }
-    if (!used.length) {
-      out2.push(`| ${cell(c.name)} | ${size} | ${c.layers.length} | nothing (not exported back) | | ${cell(reasons([c.id]))} |`);
-      continue;
-    }
-    for (const u2 of used) {
-      out2.push(`| ${cell(c.name)} | ${size} | ${c.layers.length} | ${cell(u2.name)} in ${cell(u2.comp.name)} | ${u2.ct ? "on" : "off"} | ${cell(reasons([u2.id, c.id]))} |`);
-    }
-  }
-  return out2;
-}
-function reportMd(r) {
-  const m = r.manifest;
-  const p = r.prediction;
-  const out2 = [];
-  out2.push(`# Build ${m.name} (${m.buildId})`, "");
-  out2.push(`- Mode: ${m.mode}; AE target ${m.aeTarget}; calibration entry \`${r.calibrationEntry}\` (${r.calibrationMeasured ? "measured" : "default values, conservative mode"})`);
-  out2.push(`- Comps: ${r.build.comps.length}; layers: ${p.shapeLayers} shape, ${p.textLayers} text, ${p.otherLayers} other`);
-  out2.push(`- Payload: ${p.payloadBytes} bytes in ${m.chunks.length} chunk(s); presets: ${m.presets.length} file(s) used ${p.presets} time(s); assets: ${m.assets.length}`);
-  out2.push(
-    `- Predicted build time: about ${(p.ms / 1e3).toFixed(1)} s (${p.rates.msPerShapeLayer} ms per shape or other layer, ${p.rates.msPerTextLayer} ms per text layer, ${p.rates.msPerPreset} ms per preset, ${p.rates.msPerPayloadMB} ms per MB of payload; the conservative figures with the comp open in the viewer)`
-  );
-  out2.push(`- Snapshot: \`${r.snapshotDir}\` (${r.fingerprintCount} property fingerprints${r.skippedProps ? `; ${r.skippedProps} typed field(s) without an AE property were not emitted` : ""})`);
-  out2.push("", "## Comps", "", ...compRows(r.build, r.plan ?? []));
-  out2.push("", "## Chunks", "", "| File | Bytes | sha8 |", "|---|---|---|");
-  for (const c of m.chunks) out2.push(`| ${c.file} | ${c.bytes} | ${c.sha8} |`);
-  if (m.presets.length) {
-    out2.push("", "## Gradient presets", "", "| File | Kind |", "|---|---|");
-    for (const pr of m.presets) out2.push(`| ${pr.file} | ${pr.kind} |`);
-  }
-  if (m.assets.length) {
-    out2.push("", "## Assets", "", "| File | Bytes | Size | Alpha | Export scale |", "|---|---|---|---|---|");
-    for (const a of m.assets) {
-      const scales = [...new Set(r.build.assets.filter((x) => x.path === a.file).map((x) => x.exportScale ?? 1))].join(", ");
-      out2.push(`| ${a.file} | ${a.bytes} | ${a.w}x${a.h} | ${a.alpha} | ${scales || "1"} |`);
-    }
-  }
-  const human = r.report.filter((it) => it.level === "needs-human");
-  if (human.length) {
-    out2.push("", `## Needs a human (predicted for AE ${m.aeTarget})`, "");
-    for (const it of human) out2.push(`- ${it.code}: ${it.message.replace(/\r?\n/g, " ")}`);
-  }
-  out2.push("", "## Report", "");
-  if (!r.report.length) out2.push("Nothing to report.");
-  else {
-    out2.push("| Level | Code | At | Message |", "|---|---|---|---|");
-    for (const it of r.report) out2.push(`| ${it.level} | ${it.code} | ${cell(it.at ?? "")} | ${cell(it.message)} |`);
-  }
-  out2.push("");
-  return out2.join("\n");
-}
-function seconds(frame, fps) {
-  return (frame / fps).toFixed(3);
-}
-function readmeRun(opts) {
-  const lines = [
-    `aebridge build ${opts.buildId} (${opts.name})`,
-    "",
-    "HOW TO RUN",
-    `1. Open After Effects ${opts.aeTarget} or newer. No preference changes are needed.`,
-    `2. Choose File > Scripts > Run Script File... and pick ${opts.name}.jsx in this folder.`,
-    "3. Keep every file in this folder together: the script reads lib/, presets/, assets/ and the data files beside it.",
-    "4. Wait for the report palette. Run one script at a time; starting a second script while one runs blocks After Effects.",
-    `5. The working project is saved as ${opts.name}.aep in this folder.`,
-    "",
-    "EVIDENCE",
-    `The script saves these frames of the comp "${opts.compName}" into EVIDENCE/ by itself:`,
-    ...opts.frames.map((f) => `  frame ${f} at ${seconds(f, opts.fps)} s -> EVIDENCE/frame-${f}.png`),
-    "If a listed file is missing afterwards, open the comp, move the time indicator to the listed time, choose",
-    "Composition > Save Frame As > File..., and save a PNG under the listed name. A render-queue item limited to these",
-    "frames is added for you when the automatic save failed.",
-    opts.evidenceAep ? "The run also saves EVIDENCE/run-<nn>.aep. These evidence copies can contain the whole project; build with --no-evidence-aep where that matters." : 'This build was made with --no-evidence-aep: no evidence project is saved. With the preference "Allow Scripts to Write Files and Access Network" off (the usual case) that means no machine-readable run.json either: copy the report palette text if you need it. Only the frames are saved.',
-    "",
-    ...opts.keyed === true ? [
-      "THE EASE GATE",
-      "This build holds keys. After the script has run, run aeb-export.jsx from this folder, then, where aebridge is installed,",
-      "aeb motion verify <this folder>: its exit status says whether every ease came back as it was built.",
-      ""
-    ] : [],
-    "ROUND TRIP",
-    "After editing in After Effects, run aeb-export.jsx from the NEWEST handoff folder of this project (it names the build",
-    "it belongs to), then, where aebridge is installed, aeb ae ingest EVIDENCE/export-<nn>.aep.",
-    ""
-  ];
-  return lines.join("\n");
-}
-var init_report3 = __esm({
-  "src/build/report.ts"() {
-    "use strict";
   }
 });
 
@@ -184717,9 +184933,9 @@ var require_connect = __commonJS({
             }
           }
           if (!evicted) {
-            const oldest = this._sessionCache.keys().next();
-            if (!oldest.done) {
-              this._sessionCache.delete(oldest.value);
+            const oldest2 = this._sessionCache.keys().next();
+            if (!oldest2.done) {
+              this._sessionCache.delete(oldest2.value);
             }
           }
         }
@@ -192261,12 +192477,12 @@ var require_pool_base = __commonJS({
         let needDrain = false;
         this[kOnClientDrain](client);
         while (!needDrain) {
-          const item13 = queue.shift();
-          if (!item13) {
+          const item14 = queue.shift();
+          if (!item14) {
             break;
           }
           this[kQueued]--;
-          needDrain = !item13.dispatch(client);
+          needDrain = !item14.dispatch(client);
         }
         client[kNeedDrain] = needDrain;
         if (needDrain) {
@@ -192296,9 +192512,9 @@ var require_pool_base = __commonJS({
             hasDispatcher = false;
             break;
           }
-          const item13 = queue.shift();
+          const item14 = queue.shift();
           this[kQueued]--;
-          if (!item13.dispatch(dispatcher)) {
+          if (!item14.dispatch(dispatcher)) {
             dispatcher[kNeedDrain] = true;
             this[kOnClientBusy](dispatcher);
             hasDispatcher = this[kHasDispatcher]();
@@ -192376,11 +192592,11 @@ var require_pool_base = __commonJS({
       }
       [kDestroy](err) {
         while (true) {
-          const item13 = this[kQueue].shift();
-          if (!item13) {
+          const item14 = this[kQueue].shift();
+          if (!item14) {
             break;
           }
-          item13.handler.onResponseError(null, err);
+          item14.handler.onResponseError(null, err);
         }
         const destroyAll = new Array(this[kClients].length);
         for (let i2 = 0; i2 < this[kClients].length; i2++) {
@@ -204980,9 +205196,9 @@ var require_subresource_integrity = __commonJS({
         return true;
       }
       const metadata = getStrongestMetadata(parsedMetadata);
-      for (const item13 of metadata) {
-        const algorithm = item13.alg;
-        const expectedValue = item13.val;
+      for (const item14 of metadata) {
+        const algorithm = item14.alg;
+        const expectedValue = item14.val;
         const actualValue = applyAlgorithmToBytes(algorithm, bytes);
         if (caseSensitiveMatch(actualValue, expectedValue)) {
           return true;
@@ -204993,11 +205209,11 @@ var require_subresource_integrity = __commonJS({
     function getStrongestMetadata(metadataList) {
       const result = [];
       let strongest = null;
-      for (const item13 of metadataList) {
-        assert(isValidSRIHashAlgorithm(item13.alg), "Invalid SRI hash algorithm token");
+      for (const item14 of metadataList) {
+        assert(isValidSRIHashAlgorithm(item14.alg), "Invalid SRI hash algorithm token");
         if (result.length === 0) {
-          result.push(item13);
-          strongest = item13;
+          result.push(item14);
+          strongest = item14;
           continue;
         }
         const currentAlgorithm = (
@@ -205005,24 +205221,24 @@ var require_subresource_integrity = __commonJS({
           strongest.alg
         );
         const currentAlgorithmIndex = getSRIHashAlgorithmIndex(currentAlgorithm);
-        const newAlgorithm = item13.alg;
+        const newAlgorithm = item14.alg;
         const newAlgorithmIndex = getSRIHashAlgorithmIndex(newAlgorithm);
         if (newAlgorithmIndex < currentAlgorithmIndex) {
           continue;
         } else if (newAlgorithmIndex > currentAlgorithmIndex) {
-          strongest = item13;
-          result[0] = item13;
+          strongest = item14;
+          result[0] = item14;
           result.length = 1;
         } else {
-          result.push(item13);
+          result.push(item14);
         }
       }
       return result;
     }
     function parseMetadata(metadata) {
       const result = [];
-      for (const item13 of metadata.split(" ")) {
-        const expressionAndOptions = item13.split("?", 1);
+      for (const item14 of metadata.split(" ")) {
+        const expressionAndOptions = item14.split("?", 1);
         const algorithmExpression = expressionAndOptions[0];
         let base64Value = "";
         const algorithmAndValue = [algorithmExpression.slice(0, 6), algorithmExpression.slice(7)];
@@ -208715,30 +208931,30 @@ var require_sender = __commonJS({
       constructor(socket) {
         this.#socket = socket;
       }
-      add(item13, cb, hint) {
+      add(item14, cb, hint) {
         if (hint !== sendHints.blob) {
           if (!this.#running) {
             if (hint === sendHints.text) {
-              const { 0: head, 1: body } = WebsocketFrameSend.createFastTextFrame(item13);
+              const { 0: head, 1: body } = WebsocketFrameSend.createFastTextFrame(item14);
               this.#socket.cork();
               this.#socket.write(head);
               this.#socket.write(body, cb);
               this.#socket.uncork();
             } else {
-              this.#socket.write(createFrame(item13, hint), cb);
+              this.#socket.write(createFrame(item14, hint), cb);
             }
           } else {
             const node2 = {
               promise: null,
               callback: cb,
-              frame: createFrame(item13, hint)
+              frame: createFrame(item14, hint)
             };
             this.#queue.push(node2);
           }
           return;
         }
         const node = {
-          promise: item13.arrayBuffer().then((ab) => {
+          promise: item14.arrayBuffer().then((ab) => {
             node.promise = null;
             node.frame = createFrame(ab, hint);
           }),
@@ -214011,7 +214227,7 @@ function cubicAt2(p0, p1, p2, p3, t) {
   const d = t * t * t;
   return [a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0], a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1]];
 }
-function flatten5(path47, steps = 16) {
+function flatten6(path47, steps = 16) {
   const n = path47.v.length;
   const pts = [];
   const segs = path47.closed ? n : n - 1;
@@ -214078,7 +214294,7 @@ function selfIntersects(a) {
   return false;
 }
 function containment(paths) {
-  const polys = paths.map((p) => flatten5(p));
+  const polys = paths.map((p) => flatten6(p));
   const area = polys.map(signedArea5);
   const n = paths.length;
   let ambiguous = false;
@@ -214709,7 +214925,7 @@ function buildFills(ctx, node, layerId, fills, paths, fillRule, toLayer) {
         continue;
       }
       const end = p.type === "GRADIENT_LINEAR" && h2 ? linearEnd(h0, h1, h2) : h1;
-      const item13 = {
+      const item14 = {
         ...base2,
         ...blend,
         kind: "gradientFill",
@@ -214724,12 +214940,12 @@ function buildFills(ctx, node, layerId, fills, paths, fillRule, toLayer) {
         const e = radialAxes([h1[0] - h0[0], h1[1] - h0[1]], [h2[0] - h0[0], h2[1] - h0[1]]);
         const { rx, ry, theta } = e;
         if (rx > 1e-9 && Math.abs(rx - ry) > 1e-3 * Math.max(rx, ry)) {
-          out2.fills.push(ellipticalGroup(layerId, index, item13, h0, [h0[0] + rx * Math.cos(theta), h0[1] + rx * Math.sin(theta)], rx, ry, paths));
+          out2.fills.push(ellipticalGroup(layerId, index, item14, h0, [h0[0] + rx * Math.cos(theta), h0[1] + rx * Math.sin(theta)], rx, ry, paths));
           out2.grouped = true;
           continue;
         }
       }
-      out2.fills.push(item13);
+      out2.fills.push(item14);
       continue;
     }
     report2(ctx, "loss", "PAINT_UNSUPPORTED", `node ${node.id} "${node.name}": ${p.type} paint is not represented`, layerId, { type: p.type });
@@ -214762,7 +214978,7 @@ function radialAxes(u2, v) {
   const a2 = Math.atan2(H2, E);
   return { rx: Q + R, ry: Math.abs(Q - R), theta: (a2 + a1) / 2 };
 }
-function ellipticalGroup(layerId, index, item13, c, r1, rx, ry, paths) {
+function ellipticalGroup(layerId, index, item14, c, r1, rx, ry, paths) {
   const theta = Math.atan2(r1[1] - c[1], r1[0] - c[0]);
   const sy = ry / rx;
   const cos = Math.cos(theta);
@@ -214782,7 +214998,7 @@ function ellipticalGroup(layerId, index, item13, c, r1, rx, ry, paths) {
     ];
   })();
   const copies = paths.map((p, k) => ({ kind: "path", id: `${layerId}#fill${index}path${k}`, name: `Path ${k + 1}`, enabled: true, path: { k: transformPath3(p, inv) }, direction: 1 }));
-  const g = group3(`${layerId}#fill${index}group`, `Fill ${index + 1} ellipse`, [...copies, { ...item13, start: { k: r6v(c) }, end: { k: r6v([c[0] + rx, c[1]]) } }]);
+  const g = group3(`${layerId}#fill${index}group`, `Fill ${index + 1} ellipse`, [...copies, { ...item14, start: { k: r6v(c) }, end: { k: r6v([c[0] + rx, c[1]]) } }]);
   g.transform.anchor = { k: r6v(c) };
   g.transform.position = { k: r6v(c) };
   g.transform.rotation = { k: round64(theta * 180 / Math.PI) };
@@ -214923,7 +215139,7 @@ function nodeGeometry(ctx, node, layerId, G2, L, opts = {}) {
     const regionFigma = fill2.paths.length > 0 ? fill2.paths : [dedupe(squirclePath(w2, h, radii2, smoothing))].map((p) => ({ closed: true, v: p.v, i: p.i, o: p.o }));
     if (parametric && equal && smoothing === 0) {
       const r = radii2[0];
-      const item13 = {
+      const item14 = {
         kind: "rect",
         id: `${layerId}#rect`,
         name: "Rectangle Path 1",
@@ -214935,7 +215151,7 @@ function nodeGeometry(ctx, node, layerId, G2, L, opts = {}) {
         cornerRadii: [round64(r * s), round64(r * s), round64(r * s), round64(r * s)]
       };
       const region = radii2[0] === 0 ? [rectPath3(0, 0, w2, h)] : regionFigma;
-      const geo3 = finish2(region, [item13]);
+      const geo3 = finish2(region, [item14]);
       geo3.closed = true;
       return geo3;
     }
@@ -214964,8 +215180,8 @@ function nodeGeometry(ctx, node, layerId, G2, L, opts = {}) {
     const arc = node.arcData;
     const full = !arc || Math.abs(arc.innerRadius) < 1e-9 && Math.abs(Math.abs(arc.endingAngle - arc.startingAngle) - 2 * Math.PI) < 1e-6;
     if (full && parametric) {
-      const item13 = { kind: "ellipse", id: `${layerId}#ellipse`, name: "Ellipse Path 1", enabled: true, size: { k: [round64(w2 * s), round64(h * s)] }, position: { k: [round64(w2 * s / 2), round64(h * s / 2)] }, direction: 1 };
-      const geo2 = finish2(fill2.paths.length > 0 ? fill2.paths : [ellipsePath3(w2, h)], [item13]);
+      const item14 = { kind: "ellipse", id: `${layerId}#ellipse`, name: "Ellipse Path 1", enabled: true, size: { k: [round64(w2 * s), round64(h * s)] }, position: { k: [round64(w2 * s / 2), round64(h * s / 2)] }, direction: 1 };
+      const geo2 = finish2(fill2.paths.length > 0 ? fill2.paths : [ellipsePath3(w2, h)], [item14]);
       geo2.closed = true;
       return geo2;
     }
@@ -215936,7 +216152,7 @@ function paintItems(ctx, node, id, fills, geo, toLayer, container) {
   }
   const raw = [...paints2.rasters, ...container ? paints2.images : []];
   for (const r of raw) {
-    const item13 = {
+    const item14 = {
       kind: "fill",
       id: `${id}#fill${r.index}`,
       name: `Fill ${fills.length - r.index}`,
@@ -215946,7 +216162,7 @@ function paintItems(ctx, node, id, fills, geo, toLayer, container) {
       fillRule: geo.fillRule,
       origin: { figma: { fileKey: ctx.scene.fileKey, nodeId: node.id, version: ctx.scene.version, type: node.type, paint: r.paint } }
     };
-    byIndex.set(r.index, item13);
+    byIndex.set(r.index, item14);
     if (r.paint.type !== "IMAGE" && container) {
       report2(ctx, "loss", "GRADIENT_RASTERIZED", `${node.type} ${node.id} "${node.name}": a ${r.paint.type} fill on a container is drawn with its first stop (the planner rasterizes leaf paints only)`, id);
     }
@@ -216395,7 +216611,7 @@ var init_import2 = __esm({
     import_node_os6 = __toESM(require("node:os"), 1);
     import_node_path38 = __toESM(require("node:path"), 1);
     init_calibration2();
-    init_report3();
+    init_report();
     init_matrix();
     init_aabb();
     init_deps();
@@ -216870,7 +217086,7 @@ var init_mcp = __esm({
 });
 
 // src/raster/raster.ts
-function item12(level, code2, message, data2) {
+function item13(level, code2, message, data2) {
   const out2 = { level, code: code2, stage: "raster", message };
   if (data2 !== void 0) out2.data = data2;
   return out2;
@@ -216955,7 +217171,7 @@ function newPaint(ck, paint, report3) {
   p.setAntiAlias(true);
   const modes = ck.BlendMode;
   const name = paint.blendMode ? BLEND2[paint.blendMode] : "SrcOver";
-  if (paint.blendMode && !name) report3.push(item12("warn", "RASTER_BLEND_UNSUPPORTED", `blend mode ${paint.blendMode} has no Skia equivalent; drawn as NORMAL`));
+  if (paint.blendMode && !name) report3.push(item13("warn", "RASTER_BLEND_UNSUPPORTED", `blend mode ${paint.blendMode} has no Skia equivalent; drawn as NORMAL`));
   p.setBlendMode(modes[name ?? "SrcOver"] ?? modes.SrcOver);
   return p;
 }
@@ -216976,7 +217192,7 @@ function drawGradient(ck, canvas, paint, size, scale, W2, H2, report3) {
   const m = gradientMatrix(paint.gradientHandlePositions ?? [], size, scale);
   const inv = invert4(m);
   if (!inv) {
-    report3.push(item12("warn", "RASTER_GRADIENT_DEGENERATE", `${paint.type} handles are collinear; filled with the last stop color`));
+    report3.push(item13("warn", "RASTER_GRADIENT_DEGENERATE", `${paint.type} handles are collinear; filled with the last stop color`));
     const p = newPaint(ck, paint, report3);
     const c = stops[stops.length - 1].c;
     p.setColor(Float32Array.of(c[0], c[1], c[2], c[3]));
@@ -217051,7 +217267,7 @@ function drawImagePaint(ck, canvas, paint, size, scale, W2, H2, opts, report3) {
   const bytes = opts.images?.[key];
   const img = bytes ? decodeImage(ck, bytes) : null;
   if (!img) {
-    report3.push(item12("warn", "RASTER_IMAGE_MISSING", `image ${key || "(no imageRef)"} was ${bytes ? "not decodable" : "not supplied"}; a placeholder hatch was drawn`, { imageRef: key }));
+    report3.push(item13("warn", "RASTER_IMAGE_MISSING", `image ${key || "(no imageRef)"} was ${bytes ? "not decodable" : "not supplied"}; a placeholder hatch was drawn`, { imageRef: key }));
     drawPlaceholder(ck, canvas, W2, H2, report3);
     return;
   }
@@ -217100,7 +217316,7 @@ function drawPattern(ck, canvas, paint, size, scale, W2, H2, opts, report3) {
   const src = opts.patternTiles?.[id];
   const img = src ? decodeImage(ck, src.png) : null;
   if (!src || !img) {
-    report3.push(item12("warn", "RASTER_PATTERN_PLACEHOLDER", `pattern source ${id || "(none)"} was ${src ? "not decodable" : "not supplied"}; a placeholder hatch was drawn (export the source node and pass it as a pattern tile)`, { sourceNodeId: id }));
+    report3.push(item13("warn", "RASTER_PATTERN_PLACEHOLDER", `pattern source ${id || "(none)"} was ${src ? "not decodable" : "not supplied"}; a placeholder hatch was drawn (export the source node and pass it as a pattern tile)`, { sourceNodeId: id }));
     drawPlaceholder(ck, canvas, W2, H2, report3);
     return;
   }
@@ -217160,7 +217376,7 @@ function drawOne(ck, canvas, paint, size, scale, W2, H2, opts, report3) {
       drawPattern(ck, canvas, paint, size, scale, W2, H2, opts, report3);
       return;
     default:
-      report3.push(item12("warn", "RASTER_PAINT_UNSUPPORTED", `paint type ${String(paint.type)} cannot be rasterized; skipped`, { type: paint.type }));
+      report3.push(item13("warn", "RASTER_PAINT_UNSUPPORTED", `paint type ${String(paint.type)} cannot be rasterized; skipped`, { type: paint.type }));
   }
 }
 async function rasterizePaint(paint, path47, size, scale, opts = {}) {
@@ -217259,9 +217475,9 @@ var require_conventions = __commonJS({
       }
       for (var i2 = 0; i2 < list5.length; i2++) {
         if (hasOwn2(list5, i2)) {
-          var item13 = list5[i2];
-          if (predicate.call(void 0, item13, i2, list5)) {
-            return item13;
+          var item14 = list5[i2];
+          if (predicate.call(void 0, item14, i2, list5)) {
+            return item14;
           }
         }
       }
@@ -218035,8 +218251,8 @@ var require_dom = __commonJS({
        * The first index of the node in the NodeList; -1 if not found.
        * @private
        */
-      indexOf: function(item13) {
-        return Array.prototype.indexOf.call(this, item13);
+      indexOf: function(item14) {
+        return Array.prototype.indexOf.call(this, item14);
       }
     };
     NodeList.prototype[Symbol.iterator] = function() {
@@ -223754,19 +223970,19 @@ function parseSvg(text, rep) {
     doc = parser.parseFromString(text, "image/svg+xml");
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    throw new SvgImportError("SVG_PARSE_ERROR", `the SVG is not well-formed XML: ${message}`, [item9("error", "SVG_PARSE_ERROR", `the SVG is not well-formed XML: ${message}`)]);
+    throw new SvgImportError("SVG_PARSE_ERROR", `the SVG is not well-formed XML: ${message}`, [item12("error", "SVG_PARSE_ERROR", `the SVG is not well-formed XML: ${message}`)]);
   }
   for (const w2 of warnings.slice(0, 20)) rep.add("warn", "SVG_XML_WARNING", `XML parser ${w2}`);
   if (warnings.length > 20) rep.add("warn", "SVG_XML_WARNING", `${warnings.length - 20} more XML parser warnings not listed`);
   const root = doc.documentElement;
   if (!root || tagOf(root) !== "svg" || !isSvg(root)) {
     const what = root ? `<${root.nodeName}>` : "nothing";
-    throw new SvgImportError("SVG_NOT_SVG", `the root element is ${what}, not <svg>`, [item9("error", "SVG_NOT_SVG", `the root element is ${what}, not <svg>`)]);
+    throw new SvgImportError("SVG_NOT_SVG", `the root element is ${what}, not <svg>`, [item12("error", "SVG_NOT_SVG", `the root element is ${what}, not <svg>`)]);
   }
   const count = sanitizeDom(root, rep);
   if (count > LIMITS.maxElements) {
     const why = Number.isFinite(count) ? `${count} elements (the limit is ${LIMITS.maxElements})` : `elements nested deeper than ${LIMITS.maxDepth}`;
-    throw new SvgImportError("SVG_TOO_COMPLEX", `the SVG has ${why}`, [item9("error", "SVG_TOO_COMPLEX", `the SVG has ${why}`)]);
+    throw new SvgImportError("SVG_TOO_COMPLEX", `the SVG has ${why}`, [item12("error", "SVG_TOO_COMPLEX", `the SVG has ${why}`)]);
   }
   const byId = /* @__PURE__ */ new Map();
   const idCounts = /* @__PURE__ */ new Map();
@@ -223805,7 +224021,7 @@ var init_dom = __esm({
     "use strict";
     import_xmldom = __toESM(require_lib(), 1);
     init_sanitize();
-    init_report2();
+    init_report3();
     SVG_NS2 = "http://www.w3.org/2000/svg";
   }
 });
@@ -228494,11 +228710,11 @@ function pngSize2(b) {
 function importSvgDetailed(text, options = {}) {
   const opts = { ...SVG_DEFAULTS, ...options };
   const rep = new Reporter();
-  if (typeof text !== "string") throw new SvgImportError("SVG_NOT_SVG", "importSvg expects the SVG text", [item9("error", "SVG_NOT_SVG", "importSvg expects the SVG text")]);
+  if (typeof text !== "string") throw new SvgImportError("SVG_NOT_SVG", "importSvg expects the SVG text", [item12("error", "SVG_NOT_SVG", "importSvg expects the SVG text")]);
   const bytes = Buffer.byteLength(text, "utf8");
   if (bytes > LIMITS.maxBytes) {
     const msg = `the SVG is ${bytes} bytes (the limit is ${LIMITS.maxBytes})`;
-    throw new SvgImportError("SVG_TOO_LARGE", msg, [item9("error", "SVG_TOO_LARGE", msg)]);
+    throw new SvgImportError("SVG_TOO_LARGE", msg, [item12("error", "SVG_TOO_LARGE", msg)]);
   }
   const sha2564 = (0, import_node_crypto17.createHash)("sha256").update(text, "utf8").digest("hex");
   const clean4 = sanitizeText(text, rep);
@@ -228660,7 +228876,7 @@ function runPlanner(doc, opts, rep) {
   try {
     decisions = planIsolation(doc, planOpts);
   } catch (e) {
-    if (e instanceof PlanError && e.code === "LAYER_BUDGET_REFUSED") throw new SvgImportError("SVG_TOO_COMPLEX", e.message, [...rep.items, item9("error", "SVG_TOO_COMPLEX", e.message)]);
+    if (e instanceof PlanError && e.code === "LAYER_BUDGET_REFUSED") throw new SvgImportError("SVG_TOO_COMPLEX", e.message, [...rep.items, item12("error", "SVG_TOO_COMPLEX", e.message)]);
     rep.add("error", "SVG_PLAN_FAILED", `planIsolation failed: ${e instanceof Error ? e.message : String(e)}; the document is kept as the importer built it`);
     return doc;
   }
@@ -228790,7 +229006,7 @@ var init_import3 = __esm({
     init_geometry2();
     init_lower();
     init_names2();
-    init_report2();
+    init_report3();
     init_sanitize();
     init_scene();
     init_style();
@@ -228823,7 +229039,7 @@ var init_svg = __esm({
   "src/svg/index.ts"() {
     "use strict";
     init_import3();
-    init_report2();
+    init_report3();
     init_sanitize();
   }
 });
@@ -229258,7 +229474,7 @@ var COMMANDS = [
     stage: "ae",
     summary: "Type an exporter result (saved .aep, JSON or pasted pages) onto the snapshot of its build",
     positional: one("<export.aep|.json|.txt>"),
-    flags: [out("<ir>", "IR document to write, the ancestor with the human changes over it"), str("build", "<dir>", "folder holding the snapshot (default: the bundle, then .aeb/builds/<buildId>)")],
+    flags: [out("<ir>", "IR document to write, the ancestor with the human changes over it; refused in a bundle or under .aeb/builds"), str("build", "<dir>", "folder holding the snapshot (default: the bundle, then .aeb/builds/<buildId>)")],
     writes: "`<stem>.export.json` for an `.aep`, `<ir>` with `-o`, `report.*`",
     json: "`AeirProject`"
   },
@@ -229285,8 +229501,8 @@ var COMMANDS = [
     flags: [
       str("ae", "<ir>", "the ingested AE document (required)"),
       str("base", "<build-dir>", "bundle or snapshot folder of the build (default from the ae document)"),
-      str("next", "<ir>", "the new motion pass, run from the imported scene (two-way merge without it)"),
-      out("<ir>", "merged IR document to write (required)"),
+      str("next", "<ir>", "the new motion pass, run from the imported scene (two-way merge without it); it must lint clean"),
+      out("<ir>", "merged IR document to write (required); refused in a bundle or under .aeb/builds"),
       str("prefer", "ae|next", "which side a conflict flips to: ae keeps the human's static value, next takes next's keys"),
       str("keyed", "add", "insert next's value as a key at the playhead", NOT_BUILT)
     ],
@@ -229356,14 +229572,15 @@ function groups() {
 }
 
 // src/cli/ae.ts
-var import_node_fs30 = require("node:fs");
-var import_node_path29 = __toESM(require("node:path"), 1);
+var import_node_fs31 = require("node:fs");
+var import_node_path30 = __toESM(require("node:path"), 1);
 
 // src/ae/index.ts
 init_matchnames2();
 init_typed_map();
 
 // src/ae/rifx.ts
+init_ids2();
 var RifxError = class extends Error {
   code;
   details;
@@ -229379,6 +229596,11 @@ function rifxForm(buf) {
     throw new RifxError("RIFX_BAD_MAGIC", "not a RIFX file (After Effects writes big-endian RIFX)");
   }
   return buf.toString("latin1", 8, 12);
+}
+function assertWhole(buf, file) {
+  rifxForm(buf);
+  const declared = 8 + buf.readUInt32BE(4);
+  if (buf.length < declared) throw new RifxError("RIFX_TRUNCATED", `${file} holds ${buf.length} bytes and its header says ${declared}: the file was cut short, so what it says of its layers cannot be read. Copy it again, or run the exporter again`, { bytes: buf.length, declared });
 }
 function walkRifx(buf) {
   rifxForm(buf);
@@ -229500,8 +229722,16 @@ function readGradients(chunks) {
   let perLayer = 0;
   let paint = -1;
   let layerOrdinal = -1;
+  let item14 = null;
+  let named = true;
   for (let i2 = 0; i2 < chunks.length; i2++) {
     const c = chunks[i2];
+    if (c.id === "LIST" && c.listType === "Item") named = false;
+    if (c.id === "Utf8" && c.parent === "Item" && !named) {
+      item14 = chunkText(c);
+      named = true;
+      continue;
+    }
     if (c.id === "LIST" && c.listType === "Layr") {
       lastLayer = null;
       inLayer = true;
@@ -229550,7 +229780,7 @@ function readGradients(chunks) {
         }
       }
     }
-    const read = { layer: lastLayer, indexInLayer: perLayer++, paint, comment: null, layerOrdinal: inLayer ? layerOrdinal : -1, offset: c.offset, keyed: keyCount > 0, keyCount, stops: null };
+    const read = { layer: lastLayer, comp: item14, indexInLayer: perLayer++, paint, comment: null, layerOrdinal: inLayer ? layerOrdinal : -1, offset: c.offset, keyed: keyCount > 0, keyCount, stops: null };
     try {
       if (blob !== null) read.stops = parsePropMap(blob);
     } catch (err) {
@@ -229562,15 +229792,15 @@ function readGradients(chunks) {
   for (const g of out2) g.comment = comments.get(g.layerOrdinal) ?? null;
   return out2;
 }
-var TOKEN_LINE = /^aeb:(fig|cl|ae|svg|lt):/;
 function paintsByToken(chunks) {
   const out2 = {};
   for (const g of readGradients(chunks)) {
-    const token = (g.comment ?? "").split(/\r\n|\r|\n/)[0];
-    if (!TOKEN_LINE.test(token)) continue;
-    const paint = { paint: g.paint, keyed: g.keyed, stops: g.stops };
+    if (g.layerOrdinal < 0) continue;
+    const paint = { paint: g.paint, keyed: g.keyed, stops: g.stops, layer: g.layerOrdinal };
+    if (g.comp !== null) paint.comp = g.comp;
+    if (g.layer !== null) paint.name = g.layer;
     if (g.error !== void 0) paint.error = g.error;
-    (out2[token] ??= []).push(paint);
+    (out2[commentToken(g.comment ?? "") ?? ""] ??= []).push(paint);
   }
   return out2;
 }
@@ -232546,8 +232776,8 @@ pp$5.parseParenAndDistinguishExpression = function(canBeArrow, forInit) {
     return val;
   }
 };
-pp$5.parseParenItem = function(item13) {
-  return item13;
+pp$5.parseParenItem = function(item14) {
+  return item14;
 };
 pp$5.parseParenArrowList = function(startPos, startLoc, exprList, forInit) {
   return this.parseArrowExpression(this.startNodeAt(startPos, startLoc), exprList, false, forInit);
@@ -236060,7 +236290,7 @@ function resolveIncludes(entry, read = (f) => (0, import_node_fs2.readFileSync)(
 }
 
 // src/ae/evidence.ts
-var import_node_crypto2 = require("node:crypto");
+var import_node_crypto4 = require("node:crypto");
 var import_node_fs3 = require("node:fs");
 var import_node_path4 = __toESM(require("node:path"), 1);
 init_validate();
@@ -236409,7 +236639,7 @@ function expectedLayers(doc) {
   return out2;
 }
 function sha256(buf) {
-  return (0, import_node_crypto2.createHash)("sha256").update(buf).digest("hex");
+  return (0, import_node_crypto4.createHash)("sha256").update(buf).digest("hex");
 }
 function readEvidence(dir, opts = {}) {
   const abs = import_node_path4.default.resolve(dir);
@@ -237725,9 +237955,9 @@ function parseMatchnameTables(md) {
         v = null;
       }
       const list5 = Array.isArray(v) ? v : v !== null && typeof v === "object" ? Object.keys(v) : [];
-      for (const item13 of list5) {
-        if (typeof item13 !== "string") continue;
-        const [mn, name] = item13.split(" | ");
+      for (const item14 of list5) {
+        if (typeof item14 !== "string") continue;
+        const [mn, name] = item14.split(" | ");
         if (mn && /^ADBE /.test(mn)) out2.push(groupEntry(`Misc listings: ${misc[1]}`, mn.trim(), (name ?? "").trim()));
       }
       continue;
@@ -238690,26 +238920,48 @@ function numberFlag(ctx, name, fallback2) {
 }
 
 // src/cli/evidence.ts
-var import_node_fs27 = require("node:fs");
-var import_node_path24 = __toESM(require("node:path"), 1);
+var import_node_fs28 = require("node:fs");
+var import_node_path25 = __toESM(require("node:path"), 1);
 init_ir();
 
 // src/roundtrip/align.ts
-function align(expected, actual) {
+function align(expected, actual, apart) {
   const taken = /* @__PURE__ */ new Set();
   const partner = /* @__PURE__ */ new Map();
-  const seek = (i2, same5) => {
-    for (let j = 0; j < actual.length; j++) {
-      if (taken.has(j) || !same5(actual[j])) continue;
-      taken.add(j);
+  const pass = (same5) => {
+    const pairs2 = [];
+    expected.forEach((e, i2) => {
+      if (partner.has(i2)) return;
+      actual.forEach((a, j) => {
+        if (!taken.has(j) && same5(e, a)) pairs2.push({ i: i2, j, d: apart?.(i2, j) ?? 0 });
+      });
+    });
+    pairs2.sort((x, y) => x.d - y.d || x.i - y.i || x.j - y.j);
+    for (const { i: i2, j } of pairs2) {
+      if (partner.has(i2) || taken.has(j)) continue;
       partner.set(i2, j);
-      return;
+      taken.add(j);
     }
   };
-  expected.forEach((e, i2) => seek(i2, (a) => a.mn === e.mn && (e.name === void 0 || a.name === e.name)));
-  expected.forEach((e, i2) => {
-    if (!partner.has(i2)) seek(i2, (a) => a.mn === e.mn);
-  });
+  pass((e, a) => a.mn === e.mn && (e.name === void 0 || a.name === e.name));
+  pass((e, a) => a.mn === e.mn);
+  if (apart !== void 0) {
+    for (let moved2 = true; moved2; ) {
+      moved2 = false;
+      const order = [...partner].sort((x, y) => x[0] - y[0]);
+      for (let a = 0; a < order.length && !moved2; a++) {
+        for (let b = a + 1; b < order.length && !moved2; b++) {
+          const [i1, j1] = order[a], [i2, j2] = order[b];
+          if (j1 < j2 || expected[i1].mn !== expected[i2].mn) continue;
+          if (expected[i1].name !== expected[i2].name) continue;
+          if (apart(i1, j2) + apart(i2, j1) > apart(i1, j1) + apart(i2, j2)) continue;
+          partner.set(i1, j2);
+          partner.set(i2, j1);
+          moved2 = true;
+        }
+      }
+    }
+  }
   const pairs = [];
   const removed = [];
   expected.forEach((_, i2) => {
@@ -238718,6 +238970,279 @@ function align(expected, actual) {
     else pairs.push([i2, j]);
   });
   return { pairs, added: actual.map((_, j) => j).filter((j) => !taken.has(j)), removed };
+}
+
+// src/roundtrip/identity.ts
+init_ids2();
+var STAGE = "ae";
+var isGroup = (c) => Array.isArray(c.children);
+var idOfToken = (token) => token.startsWith("aeb:") ? token.slice(4) : token;
+var oldest = (list5) => [...list5].sort((x, y) => (x.itemId ?? 0) - (y.itemId ?? 0))[0];
+function item4(level, code2, message, at2, data2) {
+  const out2 = { level, code: code2, stage: STAGE, message, at: at2 };
+  if (data2 !== void 0) out2.data = data2;
+  return out2;
+}
+function markerToken(l) {
+  const leaf = l.props.children.find((c) => c.mn === "ADBE Marker");
+  const params = (leaf?.value ?? []).find((m) => m.comment === "aeb")?.params;
+  if (params?.["id"]) return `aeb:${params["id"]}`;
+  return params?.["nodeId"] ? `aeb:fig:${params["nodeId"]}` : null;
+}
+var tokenOf = (l) => markerToken(l) ?? (l.identity.token === "" ? null : l.identity.token);
+function reachable(from, compOf2) {
+  const seen = /* @__PURE__ */ new Set();
+  const stack = [from];
+  while (stack.length) {
+    const c = stack.pop();
+    if (seen.has(c)) continue;
+    seen.add(c);
+    for (const l of c.layers) {
+      const next = l.source?.comp === void 0 ? void 0 : compOf2(l.source.comp);
+      if (next !== void 0) stack.push(next);
+    }
+  }
+  return seen;
+}
+var Decide = class {
+  input;
+  compId = /* @__PURE__ */ new Map();
+  homes = /* @__PURE__ */ new Map();
+  layerId = /* @__PURE__ */ new Map();
+  copies = /* @__PURE__ */ new Map();
+  held = /* @__PURE__ */ new Map();
+  items = [];
+  byRef = /* @__PURE__ */ new Map();
+  notWalked = /* @__PURE__ */ new Set();
+  all;
+  record;
+  constructor(input) {
+    this.input = input;
+    for (const c of input.actual.comps) {
+      if (c.itemId !== void 0) this.byRef.set(`comp:${c.itemId}`, c);
+      if (c.id !== "" && !this.byRef.has(c.id)) this.byRef.set(c.id, c);
+    }
+    this.all = input.actual.comps.flatMap((comp) => comp.layers.map((layer2) => ({ layer: layer2, comp })));
+    this.record = input.records !== null && this.fits(input.records) ? input.records : null;
+  }
+  /** Whether the ids on record are this project's (P3-34). */
+  fits(record) {
+    const { expected, actual } = this.input;
+    const built = new Set(expected.comps.flatMap((c) => c.layers.map((l) => l.identity.token)));
+    const byLayerId = /* @__PURE__ */ new Map();
+    for (const { layer: layer2 } of this.all) byLayerId.set(layer2.identity.layerId, [...byLayerId.get(layer2.identity.layerId) ?? [], layer2]);
+    const twice = [...byLayerId.values()].filter((l) => l.length > 1).length;
+    let own2 = 0;
+    let other = 0;
+    for (const [id, layerId] of Object.entries(record.layers)) {
+      const hit = byLayerId.get(layerId)?.[0];
+      if (hit === void 0) continue;
+      const comment = hit.identity.token, marker = markerToken(hit);
+      if (comment === `aeb:${id}` || marker === `aeb:${id}`) own2++;
+      else if (built.has(comment) && (marker === null || marker === comment)) other++;
+    }
+    const wantedComps = new Set(expected.comps.map((c) => c.id));
+    for (const [id, itemId] of Object.entries(record.comps)) {
+      const hit = actual.comps.find((c) => c.itemId === itemId);
+      if (hit?.id === id) own2++;
+      else if (hit !== void 0 && wantedComps.has(hit.id)) other++;
+    }
+    const listed = new Set((actual.projectComps ?? actual.comps).map((c) => c.itemId));
+    const onRecord = Object.values(record.comps);
+    const noComp = onRecord.length > 0 && !onRecord.some((id) => listed.has(id)) && this.all.some((h) => built.has(tokenOf(h.layer) ?? ""));
+    const why = twice > 0 ? `${twice} Layer.id(s) stand on two layers, which no project holds` : other > own2 ? `${other} of its Layer.ids stand on a layer of another token of this build, against ${own2} on their own` : noComp ? "no comp on it is in the project, and the tokens of this build are" : null;
+    if (why === null) return true;
+    this.items.push(item4("warn", "IDENTITY_IDS_RENUMBERED", `the ids on record are not this project's: ${why}. A project import renumbers every id and keeps comments and markers (p52), so the record is dropped: holders join by marker and comment, and nothing missing is called a deletion, comp or layer`, "project", { own: own2, other, twice }));
+    return false;
+  }
+  comps() {
+    const { expected, actual } = this.input;
+    const taken = /* @__PURE__ */ new Set();
+    const assign = (c, id) => {
+      taken.add(c);
+      this.compId.set(c, id);
+      this.homes.set(id, c);
+    };
+    const unrecorded = [];
+    for (const ec of expected.comps) {
+      const rec = this.record?.comps[ec.id];
+      const owner = rec === void 0 ? void 0 : actual.comps.find((c) => c.itemId === rec);
+      if (rec === void 0) unrecorded.push(ec);
+      else if (owner !== void 0) assign(owner, ec.id);
+      else {
+        const stands = actual.projectComps?.find((c) => c.itemId === rec);
+        if (stands === void 0) continue;
+        this.notWalked.add(ec.id);
+        this.items.push(item4("warn", "COMP_NOT_WALKED", `comp "${stands.name}", CompItem.id ${rec}, is ${ec.id}: it stands in the project and the export did not reach it, since its aeb marker holds no such build, or is gone with the token on its comment, and no comp of the build shows it. Its ${ec.layers.length} layer(s) are not compared and nothing reads as deleted. To restore it put aeb:${ec.id} back in its comment and run the exporter again`, ec.id, { itemId: rec }));
+      }
+    }
+    for (const ec of unrecorded) {
+      const free = actual.comps.filter((c) => !taken.has(c));
+      const holders = free.filter((c) => c.id === ec.id);
+      const named = [...holders, ...free.filter((c) => c.id === "")].filter((c) => c.name === ec.name);
+      const owner = oldest(named.length > 0 ? named : holders);
+      if (owner === void 0) continue;
+      if (named.length !== 1 || !holders.includes(owner)) this.items.push(item4("warn", "IDENTITY_LOW_CONFIDENCE", `comp ${ec.id} has ${holders.length} holder(s) and no CompItem.id on record names one, so "${owner.name}"${owner.itemId !== void 0 ? `, CompItem.id ${owner.itemId},` : ""} is read as it, ${named.length === 1 ? "the one that kept the name, and it lost the token" : named.length > 1 ? "the oldest with the name" : "the oldest"}, and any other as a copy`, ec.id, { token: `aeb:${ec.id}`, holders: holders.map((c) => c.itemId) }));
+      assign(owner, ec.id);
+    }
+    const wanted = new Set(expected.comps.map((c) => c.id));
+    for (const c of actual.comps) {
+      if (this.compId.has(c)) continue;
+      const id = c.itemId !== void 0 ? aeCompId(c.itemId) : c.id;
+      this.compId.set(c, id);
+      if (wanted.has(c.id)) this.copies.set(id, c.id);
+    }
+  }
+  /** The comp a reference in this export names, which a comp's own id does only where one comp holds it. */
+  compOf = (ref3) => this.byRef.get(ref3);
+  /** Who holds a token with no hit, in the ruling's order, with a row where it was a guess. null: none of them is the layer. */
+  choose(w2, list5) {
+    const token = w2.layer.identity.token;
+    const id = idOfToken(token);
+    const recorded = this.record?.layers[id];
+    const home = this.homes.get(w2.comp.id);
+    if (this.notWalked.has(w2.comp.id)) return null;
+    let pool = recorded === void 0 ? list5 : list5.filter((h) => w2.layer.source === void 0 || h.layer.source?.kind === w2.layer.source.kind);
+    if (home !== void 0) {
+      const near3 = reachable(home, this.compOf);
+      pool = pool.filter((h) => near3.has(h.comp));
+      if (recorded !== void 0 && pool.some((h) => h.comp !== home)) pool = pool.filter((h) => h.comp !== home);
+    }
+    if (pool.length === 0) return null;
+    const name = w2.layer.identity.name;
+    const named = pool.filter((h) => h.layer.identity.name === name);
+    const sure = list5.length === 1 && home !== void 0 && (recorded === void 0 || named.length === 1 || pool[0].comp !== home);
+    if (sure) return pool[0];
+    const last = named.length > 0 ? named : pool;
+    const ranked = last.map((h) => ({ h, rank: last.length > 1 ? this.input.differing(w2, h.layer, h.comp) : 0 })).sort((x, y) => x.rank - y.rank || x.h.layer.identity.layerId - y.h.layer.identity.layerId);
+    const chosen = ranked[0].h;
+    const said = recorded === void 0 ? "no Layer.id on record" : `the Layer.id on record, ${recorded}, is on none of them`;
+    const rule = home === void 0 ? `its comp ${w2.comp.id} being gone` : pool.length === 1 ? named.length === 1 ? "the only holder in reach" : "the only holder in reach, which lost the name" : named.length === 1 ? "the only holder that kept the name" : "the holder with the fewest leaves differing from the ancestor";
+    this.items.push(item4("warn", "IDENTITY_LOW_CONFIDENCE", `"${name}": ${token} has ${list5.length} holder(s) and ${said}, so Layer.id ${chosen.layer.identity.layerId} in comp "${chosen.comp.name}" is read as it, as ${rule}, and any other as a human copy`, id, { token, chosen: chosen.layer.identity.layerId, holders: list5.map((h) => h.layer.identity.layerId) }));
+    return chosen;
+  }
+  /** A token with no holder: the one layer that lost both, by what is left of it. */
+  unclaimed(w2, taken) {
+    const id = idOfToken(w2.layer.identity.token);
+    const home = this.homes.get(w2.comp.id);
+    if (home === void 0 || this.record?.layers[id] === void 0) return null;
+    const near3 = reachable(home, this.compOf);
+    const named = this.all.filter((h) => !taken.has(h.layer) && h.layer.identity.token === "" && markerToken(h.layer) === null && near3.has(h.comp) && h.layer.identity.name === w2.layer.identity.name && h.layer.source?.kind === w2.layer.source?.kind);
+    if (named.length !== 1) return null;
+    const hit = named[0];
+    this.items.push(item4("warn", "IDENTITY_LOW_CONFIDENCE", `"${w2.layer.identity.name}": ${w2.layer.identity.token} is on no layer and the Layer.id on record, ${this.record?.layers[id]}, is gone, so Layer.id ${hit.layer.identity.layerId} in comp "${hit.comp.name}", the one layer in reach with its name and kind and neither token nor marker, is read as it`, id, { token: w2.layer.identity.token, chosen: hit.layer.identity.layerId }));
+    return hit;
+  }
+  layers() {
+    const { expected, kept } = this.input;
+    const byLayerId = new Map(this.all.map((h) => [h.layer.identity.layerId, h]));
+    const wanted = expected.comps.flatMap((comp) => comp.layers.map((layer2) => ({ comp, layer: layer2 })));
+    const taken = /* @__PURE__ */ new Set();
+    const decided = /* @__PURE__ */ new Set();
+    const assign = (token, h) => {
+      taken.add(h.layer);
+      decided.add(idOfToken(token));
+      this.layerId.set(h.layer, idOfToken(token));
+    };
+    for (const { layer: layer2 } of wanted) {
+      const rec = this.record?.layers[idOfToken(layer2.identity.token)];
+      const hit = rec === void 0 ? void 0 : byLayerId.get(rec);
+      if (hit !== void 0 && !taken.has(hit.layer)) assign(layer2.identity.token, hit);
+    }
+    const byToken = /* @__PURE__ */ new Map();
+    for (const h of this.all) {
+      const token = tokenOf(h.layer);
+      if (token !== null && !taken.has(h.layer)) byToken.set(token, [...byToken.get(token) ?? [], h]);
+    }
+    const lost = [];
+    for (const w2 of wanted) {
+      const token = w2.layer.identity.token;
+      if (decided.has(idOfToken(token))) continue;
+      const list5 = byToken.get(token);
+      const hit = list5 === void 0 ? null : this.choose(w2, list5);
+      if (hit === null) lost.push(w2);
+      else assign(token, hit);
+    }
+    for (const w2 of lost) {
+      const hit = this.unclaimed(w2, taken);
+      if (hit !== null) assign(w2.layer.identity.token, hit);
+    }
+    const known = new Set(wanted.map((w2) => w2.layer.identity.token));
+    for (const { layer: layer2, comp } of this.all) {
+      if (taken.has(layer2)) continue;
+      const token = tokenOf(layer2);
+      if (token !== null && kept.has(idOfToken(token)) && !decided.has(idOfToken(token))) {
+        assign(token, { layer: layer2, comp });
+        continue;
+      }
+      const id = aeLayerId(layer2.identity.layerId);
+      this.layerId.set(layer2, id);
+      if (token === null) continue;
+      if (known.has(token)) this.copies.set(id, token);
+      else this.items.push(item4("warn", "IDENTITY_LOW_CONFIDENCE", `"${layer2.identity.name}" in comp "${comp.name}" carries ${token}, which no layer of the ancestor holds: another project's paste, or a layer of an earlier build. It is read as a human's`, id, { token }));
+    }
+  }
+  /** A reference of a raw layer in an id's token: within its comp, where a token names one layer, or by Layer.id. */
+  referTo(ref3, inComp2) {
+    const m = /^layer:(\d+)$/.exec(ref3);
+    const target2 = m !== null ? inComp2.layers.find((l) => l.identity.layerId === Number(m[1])) : inComp2.layers.find((l) => l.identity.token === ref3);
+    const id = target2 === void 0 ? void 0 : this.layerId.get(target2);
+    return id === void 0 ? m !== null ? null : ref3 : `aeb:${id}`;
+  }
+  props(g, comp) {
+    return {
+      ...g,
+      children: g.children.map((c) => {
+        if (isGroup(c)) return this.props(c, comp);
+        if (c.type !== "LayerIndex") return c;
+        const point = (v) => typeof v === "string" ? this.referTo(v, comp) : v;
+        const out2 = { ...c };
+        if (c.value !== void 0) out2.value = point(c.value);
+        if (c.keys !== void 0) out2.keys = c.keys.map((k) => ({ ...k, v: point(k.v) }));
+        return out2;
+      })
+    };
+  }
+  layer(l, comp) {
+    const id = this.layerId.get(l);
+    if (l.identity.token !== "") this.held.set(id, l.identity.token);
+    const out2 = {
+      ...l,
+      identity: { token: `aeb:${id}`, layerId: l.identity.layerId, name: l.identity.name, comment: noteOf(l.identity.comment) },
+      flags: {
+        ...l.flags,
+        parent: l.flags.parent === null ? null : this.referTo(l.flags.parent, comp),
+        matte: l.flags.matte === null ? null : { ...l.flags.matte, source: this.referTo(l.flags.matte.source, comp) ?? l.flags.matte.source }
+      },
+      props: this.props(l.props, comp)
+    };
+    if (l.source?.comp !== void 0) {
+      const target2 = this.compOf(l.source.comp);
+      out2.source = { ...l.source, comp: target2 === void 0 ? l.source.comp : this.compId.get(target2) };
+    }
+    return out2;
+  }
+  run() {
+    this.comps();
+    this.layers();
+    const { actual } = this.input;
+    const comps = actual.comps.map((c) => {
+      const out2 = { ...c, id: this.compId.get(c), layers: c.layers.map((l) => this.layer(l, c)) };
+      if (c.comment !== void 0) out2.comment = noteOf(c.comment);
+      return out2;
+    });
+    const roots = actual.roots?.map((r) => {
+      const target2 = this.compOf(r);
+      return target2 === void 0 ? r : this.compId.get(target2);
+    });
+    const ids = { layers: {}, comps: {} };
+    for (const [l, id] of this.layerId) ids.layers[id] = l.identity.layerId;
+    for (const [c, id] of this.compId) if (c.itemId !== void 0) ids.comps[id] = c.itemId;
+    return { export: { ...actual, comps, ...roots !== void 0 ? { roots } : {} }, ids, copies: this.copies, held: this.held, items: this.items, record: this.record, notWalked: this.notWalked };
+  }
+};
+function decideIdentity(input) {
+  return new Decide(input).run();
 }
 
 // src/roundtrip/ingest.ts
@@ -238732,27 +239257,38 @@ var PageError = class extends Error {
     this.page = page;
   }
 };
-var TRAILER = /#aeb-page (\d+)\/(\d+) ([0-9a-fA-F]+)/;
+var TRAILER = /#aeb-page (\d+)\/(\d+) ([0-9a-fA-F]{8})/g;
+var crcOf = (text) => (0, import_node_zlib.crc32)(text).toString(16).padStart(8, "0");
+function pageOf(body, want) {
+  const head = body.length - body.trimStart().length, tail = body.length - body.trimEnd().length;
+  for (let i2 = 0; i2 <= head; i2++) {
+    for (let j = 0; j <= tail; j++) {
+      const text = body.slice(i2, body.length - j);
+      if (crcOf(text) === want) return text;
+    }
+  }
+  return void 0;
+}
 function readPages(paste) {
-  const clean4 = paste.replace(/^\ufeff/, "").replace(/[\r\n]+/g, "\n");
+  const clean4 = paste.replace(/^\ufeff/, "").replace(/[\r\n]+/g, "");
   const pages = /* @__PURE__ */ new Map();
   let total = 0;
-  let body = "";
-  for (const line of clean4.split("\n")) {
-    const m = TRAILER.exec(line);
-    if (m === null) {
-      body += line;
+  let from = 0;
+  let failed2 = null;
+  for (const m of clean4.matchAll(TRAILER)) {
+    const body = clean4.slice(from, m.index);
+    const want = m[3].toLowerCase();
+    const page = pageOf(body, want);
+    if (page === void 0) {
+      failed2 ??= { n: Number(m[1]), total: Number(m[2]), want, body };
       continue;
     }
-    body += line.slice(0, m.index);
-    const n = Number(m[1]);
+    failed2 = null;
+    from = m.index + m[0].length;
     total = Number(m[2]);
-    const want = m[3].toLowerCase();
-    const page = [body, body.trim()].find((text) => (0, import_node_zlib.crc32)(text).toString(16).padStart(8, "0") === want);
-    if (page === void 0) throw new PageError(n, `page ${n} of ${total} fails its checksum: ${(0, import_node_zlib.crc32)(body).toString(16).padStart(8, "0")} against ${want}`);
-    pages.set(n, page);
-    body = "";
+    pages.set(Number(m[1]), page);
   }
+  if (failed2 !== null) throw new PageError(failed2.n, `page ${failed2.n} of ${failed2.total} fails its checksum: ${crcOf(failed2.body)} against ${failed2.want}`);
   if (total === 0) throw new PageError(0, "no #aeb-page line in the paste");
   const parts = [];
   for (let n = 1; n <= total; n++) {
@@ -238773,7 +239309,11 @@ function partFiles(file) {
 }
 function readAepChannel(file) {
   const files = partFiles(file);
-  const perPart = files.map((f) => walkRifx((0, import_node_fs9.readFileSync)(f)));
+  const perPart = files.map((f) => {
+    const bytes = (0, import_node_fs9.readFileSync)(f);
+    assertWhole(bytes, f);
+    return walkRifx(bytes);
+  });
   const payloads = {};
   for (const [name, p] of Object.entries(readChannelParts(perPart))) payloads[name] = p.text;
   return { payloads, files, gradients: paintsByToken(perPart[0] ?? []) };
@@ -238827,8 +239367,10 @@ function pointSpeedUnit(pointer, layer2, compHeight) {
 }
 function trackSpeedUnit(pointer, layer2, compHeight) {
   const stretch = layer2.stretch ?? 100;
-  const timed = stretch !== 0 && stretch !== 100 && trackInfoOf(pointer, layer2)?.kind !== "shape";
-  return pointSpeedUnit(pointer, layer2, compHeight) * (timed ? 100 / stretch : 1);
+  const kind = trackInfoOf(pointer, layer2)?.kind;
+  const timed = stretch !== 0 && stretch !== 100 && kind !== "shape";
+  const unit = timed ? 100 / stretch : 1;
+  return pointSpeedUnit(pointer, layer2, compHeight) * (kind === "spatial" || kind === "color" ? Math.abs(unit) : unit);
 }
 function keysReversed(stretch) {
   return (stretch ?? 100) < 0;
@@ -238864,6 +239406,7 @@ init_enums();
 
 // src/build/build-doc.ts
 var import_node_crypto7 = require("node:crypto");
+init_ids2();
 init_ir();
 init_compile();
 
@@ -239075,7 +239618,6 @@ function placeMarkers(aeb, markers) {
   }
   return { list: list5, moved: moved2 };
 }
-var TOKEN_LINE2 = /^aeb:(fig|cl|ae|svg|lt):/;
 var OWN_MARKER = /^(needs-human:|spring k=)/;
 var CHANNEL_NAME = /^(AEB|PROBE):[A-Za-z0-9_.-]+:(\d{3,}|END):/;
 function r3(n) {
@@ -239157,7 +239699,7 @@ function speedsToAe(layer2, compHeight) {
 }
 function commentWithToken(id, comment) {
   const lines = (comment ?? "").split(/\r\n|\r|\n/);
-  if (TOKEN_LINE2.test(lines[0] ?? "")) lines.shift();
+  if (TOKEN_HEAD.test(lines[0] ?? "")) lines.shift();
   while (lines.length && lines[lines.length - 1] === "") lines.pop();
   return [toToken(id), ...lines].join("\n");
 }
@@ -239208,9 +239750,9 @@ function visitItems(items, f) {
   const stack = [items];
   while (stack.length) {
     const list5 = stack.pop();
-    for (const item13 of list5) {
-      f(item13);
-      if (item13.kind === "group") stack.push(item13.items);
+    for (const item14 of list5) {
+      f(item14);
+      if (item14.kind === "group") stack.push(item14.items);
     }
   }
 }
@@ -239286,6 +239828,14 @@ function portableSource(source) {
 function portableFont(f) {
   if (!f.resolved) return f;
   return { ...f, resolved: { ...f.resolved, file: baseName(f.resolved.file) } };
+}
+function portableDoc(doc) {
+  const out2 = structuredClone(doc);
+  out2.meta.source = portableSource(out2.meta.source);
+  out2.fonts = out2.fonts.map(portableFont);
+  for (const a of out2.assets) if (ABSOLUTE_PATH.test(a.path)) a.path = baseName(a.path);
+  for (const comp of out2.comps) for (const layer2 of comp.layers) if (layer2.createdBy?.script !== void 0) layer2.createdBy.script = portableScript(layer2.createdBy.script);
+  return out2;
 }
 function toBuildDoc(doc, opts = {}) {
   const src = structuredClone(doc);
@@ -239379,6 +239929,7 @@ function emitLayer(layer2, docFileKey, defs, presets, notes) {
     t: 0,
     comment: "aeb",
     params: {
+      id: layer2.id,
       nodeId: isFigId(layer2.id) ? fig?.nodeId ?? layer2.id.slice(4) : "",
       fileKey: fig?.fileKey ?? docFileKey,
       url: fig?.url ?? ""
@@ -239395,13 +239946,13 @@ function emitLayer(layer2, docFileKey, defs, presets, notes) {
   for (const m of layer2.masks) staticPathToRef(m.path, defs);
   if (layer2.kind === "footage" && layer2.crop?.maskPath) layer2.crop.maskPath = roundPath(layer2.crop.maskPath);
   if (layer2.kind === "shape") {
-    visitItems(layer2.contents, (item13) => {
-      if (item13.kind === "path") staticPathToRef(item13.path, defs);
-      if (item13.kind === "gradientFill" || item13.kind === "gradientStroke") {
-        const kind = item13.kind === "gradientFill" ? "fill" : "stroke";
-        const sha = presetSha(item13.stops, kind);
+    visitItems(layer2.contents, (item14) => {
+      if (item14.kind === "path") staticPathToRef(item14.path, defs);
+      if (item14.kind === "gradientFill" || item14.kind === "gradientStroke") {
+        const kind = item14.kind === "gradientFill" ? "fill" : "stroke";
+        const sha = presetSha(item14.stops, kind);
         if (!presets.has(sha)) presets.set(sha, { sha, file: "presets/" + slugFromSha(sha, "ffx"), kind });
-        item13.preset = sha;
+        item14.preset = sha;
       }
     });
   }
@@ -239464,14 +240015,15 @@ function textPin(d, place2, ctx) {
   if (place2 && typeof place2.predicted?.firstBaselineFromTop === "number") return place2.predicted.firstBaselineFromTop;
   return null;
 }
+function boxAnchorX(width, j) {
+  return j === 1 || j === 4 ? width / 2 : j === 2 || j === 5 ? 0 : -width / 2;
+}
 function textAnchor(d, place2, ctx) {
   if (!d.box || !place2) return null;
   const pin = textPin(d, place2, ctx);
   if (pin === null) return null;
   const [w2, h] = d.box.size;
-  const j = d.justification;
-  const jx = j === 1 || j === 4 ? w2 / 2 : j === 2 || j === 5 ? 0 : -w2 / 2;
-  return [jx, -h / 2 + pin];
+  return [boxAnchorX(w2, d.justification), -h / 2 + pin];
 }
 var sameRunStyle = (a, b) => a.font === b.font && a.size === b.size && a.tracking === b.tracking && (a.fill ?? []).join(",") === (b.fill ?? []).join(",");
 function aeRuns(d, fonts) {
@@ -239792,29 +240344,38 @@ function fontId2(name, ctx, face) {
   return ctx.newFont(String(name), face);
 }
 var CAPS = /* @__PURE__ */ new Set(["NORMAL", "ALL", "SMALL"]);
+var TEXT_FIELDS = ["text", "font", "size", "tracking", "leading", "baselineShift", "spaceAfter", "spaceBefore", "fill", "stroke", "justification", "caps", "box", "runs"];
 var JUSTIFICATIONS = /* @__PURE__ */ new Set([0, 1, 2, 3, 4, 5, 6]);
 function textFromNative(native, ctx, was, fields) {
   const face = native["ae"]?.fontObject;
   const out2 = structuredClone(was ?? { text: "", font: "", size: 0, tracking: 0, leading: 0, justification: 0, runs: [] });
-  const wanted = (f) => (fields === void 0 || fields.includes(f)) && native[f] !== void 0;
-  if (wanted("text")) out2.text = String(native["text"]);
-  if (wanted("font")) out2.font = fontId2(native["font"], ctx, face);
-  for (const f of ["size", "tracking", "leading", "baselineShift", "spaceAfter", "spaceBefore"]) if (wanted(f)) out2[f] = native[f];
-  if (wanted("fill")) out2.fill = native["fill"].slice(0, 3);
-  if (wanted("stroke")) {
+  const named = new Set(fields ?? TEXT_FIELDS);
+  if (named.has("text")) named.add("runs");
+  if (named.has("runs")) for (const f of ["font", "size", "fill", "tracking"]) named.add(f);
+  const present = (f) => native[f] !== void 0;
+  const asked = (f) => named.has(f) && present(f);
+  const optional = (f) => {
+    if (named.has(f) && !present(f)) delete out2[f];
+  };
+  if (asked("text")) out2.text = String(native["text"]);
+  if (asked("font")) out2.font = fontId2(native["font"], ctx, face);
+  for (const f of ["size", "tracking", "leading", "baselineShift", "spaceAfter", "spaceBefore"]) if (asked(f)) out2[f] = native[f];
+  if (asked("fill")) out2.fill = native["fill"].slice(0, 3);
+  if (asked("stroke")) {
     const s = native["stroke"];
     out2.stroke = { color: s.color.slice(0, 3), width: s.width, overFill: s.overFill };
   }
-  if (wanted("justification") && JUSTIFICATIONS.has(native["justification"])) out2.justification = native["justification"];
-  if (wanted("caps") && CAPS.has(native["caps"])) out2.caps = native["caps"];
-  if (wanted("box")) {
+  if (asked("justification") && JUSTIFICATIONS.has(native["justification"])) out2.justification = native["justification"];
+  if (asked("caps") && CAPS.has(native["caps"])) out2.caps = native["caps"];
+  if (asked("box")) {
     const b = native["box"];
     const box = { size: b.size.slice(0, 2), vAlign: b.vAlign === "CENTER" || b.vAlign === "BOTTOM" ? b.vAlign : "TOP" };
     if (b.firstBaselineFromTop !== void 0) box.firstBaselineFromTop = b.firstBaselineFromTop;
     if (b.autoFit === "NONE" || b.autoFit === "HEIGHT") box.autoFit = b.autoFit;
     out2.box = box;
   }
-  if (wanted("runs")) {
+  for (const f of ["fill", "stroke", "box", "baselineShift", "caps", "spaceAfter", "spaceBefore"]) optional(f);
+  if (asked("runs")) {
     out2.runs = native["runs"].map((r) => {
       const run2 = { start: r["start"], end: r["end"] };
       if (r["font"] !== void 0) run2.font = fontId2(r["font"], ctx);
@@ -239901,6 +240462,288 @@ init_typed_map();
 init_walk();
 init_compile();
 init_kinds();
+
+// src/ae/export-defaults.ts
+var EXPORT_DEFAULTS = {
+  layer: {
+    threeDLayer: false,
+    threeDPerChar: false,
+    autoOrient: "NO_AUTO_ORIENT",
+    quality: "BEST",
+    samplingQuality: "BILINEAR",
+    frameBlendingType: "NO_FRAME_BLEND",
+    preserveTransparency: false,
+    effectsActive: true,
+    audioEnabled: true,
+    timeRemapEnabled: false
+  },
+  comp: {
+    motionBlur: false,
+    frameBlending: false,
+    pixelAspect: 1,
+    shutterAngle: 180,
+    shutterPhase: 0,
+    displayStartTime: 0,
+    dropFrame: false,
+    resolutionFactor: [1, 1],
+    preserveNestedFrameRate: false,
+    preserveNestedResolution: false,
+    renderer: "ADBE Advanced 3d",
+    motionBlurSamplesPerFrame: 16,
+    motionBlurAdaptiveSampleLimit: 128
+  },
+  marker: { chapter: "", cuePointName: "", eventCuePoint: true, url: "", frameTarget: "" },
+  mask: { rotoBezier: false, maskFeatherFalloff: "FFO_SMOOTH", maskMotionBlur: "SAME_AS_LAYER" },
+  text: {
+    fauxBold: false,
+    fauxItalic: false,
+    horizontalScale: 1,
+    verticalScale: 1,
+    superscript: false,
+    subscript: false,
+    allCaps: false,
+    smallCaps: false,
+    tsume: 0,
+    ligature: false,
+    kerning: 0,
+    digitSet: "DEFAULT_DIGITS",
+    fontBaselineOption: "FONT_NORMAL_BASELINE",
+    autoKernType: "METRIC_KERN",
+    lineJoinType: "LINE_JOIN_MITER",
+    baselineDirection: "BASELINE_WITH_STREAM",
+    noBreak: false,
+    lineOrientation: "HORIZONTAL",
+    firstLineIndent: 0,
+    startIndent: 0,
+    endIndent: 0,
+    direction: "DIRECTION_LEFT_TO_RIGHT",
+    leadingType: "ROMAN_LEADING_TYPE",
+    autoHyphenate: true,
+    everyLineComposer: false,
+    hangingRoman: false
+  },
+  run: {
+    fauxBold: false,
+    fauxItalic: false,
+    horizontalScale: 1,
+    verticalScale: 1,
+    baselineShift: 0,
+    tsume: 0,
+    leading: null,
+    autoLeading: true,
+    ligature: false,
+    kerning: null,
+    digitSet: "DEFAULT_DIGITS",
+    fontCapsOption: "FONT_NORMAL_CAPS",
+    fontBaselineOption: "FONT_NORMAL_BASELINE",
+    autoKernType: "METRIC_KERN",
+    applyFill: true,
+    applyStroke: false,
+    strokeWidth: 1,
+    strokeOverFill: true,
+    lineJoinType: "LINE_JOIN_MITER",
+    baselineDirection: "BASELINE_WITH_STREAM",
+    noBreak: false
+  }
+};
+
+// src/ae/style-defaults.ts
+var STYLE_DEFAULTS = {
+  "ADBE Global Angle2": 120,
+  // Global Light Angle
+  "ADBE Global Altitude2": 30,
+  // Global Light Altitude
+  "ADBE Layer Fill Opacity2": 100,
+  // Fill Opacity
+  "ADBE R Channel Blend": 1,
+  // Red
+  "ADBE G Channel Blend": 1,
+  // Green
+  "ADBE B Channel Blend": 1,
+  // Blue
+  "ADBE Blend Interior": 0,
+  // Blend Interior Styles as Group
+  "ADBE Blend Ranges": 1,
+  // Use Blend Ranges from Source
+  "dropShadow/mode2": 5,
+  // Blend Mode
+  "dropShadow/color": [0, 0, 0, 1],
+  // Color
+  "dropShadow/opacity": 75,
+  // Opacity
+  "dropShadow/useGlobalAngle": 0,
+  // Use Global Light
+  "dropShadow/localLightingAngle": 120,
+  // Angle
+  "dropShadow/distance": 5,
+  // Distance
+  "dropShadow/chokeMatte": 0,
+  // Spread
+  "dropShadow/blur": 5,
+  // Size
+  "dropShadow/noise": 0,
+  // Noise
+  "dropShadow/layerConceals": 1,
+  // Layer Knocks Out Drop Shadow
+  "innerShadow/mode2": 5,
+  // Blend Mode
+  "innerShadow/color": [0, 0, 0, 1],
+  // Color
+  "innerShadow/opacity": 75,
+  // Opacity
+  "innerShadow/useGlobalAngle": 0,
+  // Use Global Light
+  "innerShadow/localLightingAngle": 120,
+  // Angle
+  "innerShadow/distance": 5,
+  // Distance
+  "innerShadow/chokeMatte": 0,
+  // Choke
+  "innerShadow/blur": 5,
+  // Size
+  "innerShadow/noise": 0,
+  // Noise
+  "outerGlow/mode2": 11,
+  // Blend Mode
+  "outerGlow/opacity": 75,
+  // Opacity
+  "outerGlow/noise": 0,
+  // Noise
+  "outerGlow/AEColorChoice": 1,
+  // Color Type
+  "outerGlow/color": [1, 1, 0.74509803921569, 1],
+  // Color
+  "outerGlow/gradient": null,
+  // Colors
+  "outerGlow/gradientSmoothness": 100,
+  // Gradient Smoothness
+  "outerGlow/glowTechnique": 1,
+  // Technique
+  "outerGlow/chokeMatte": 0,
+  // Spread
+  "outerGlow/blur": 5,
+  // Size
+  "outerGlow/inputRange": 50,
+  // Range
+  "outerGlow/shadingNoise": 0,
+  // Jitter
+  "innerGlow/mode2": 11,
+  // Blend Mode
+  "innerGlow/opacity": 75,
+  // Opacity
+  "innerGlow/noise": 0,
+  // Noise
+  "innerGlow/AEColorChoice": 1,
+  // Color Type
+  "innerGlow/color": [1, 1, 0.74509803921569, 1],
+  // Color
+  "innerGlow/gradient": null,
+  // Colors
+  "innerGlow/gradientSmoothness": 100,
+  // Gradient Smoothness
+  "innerGlow/glowTechnique": 1,
+  // Technique
+  "innerGlow/innerGlowSource": 1,
+  // Source
+  "innerGlow/chokeMatte": 0,
+  // Choke
+  "innerGlow/blur": 5,
+  // Size
+  "innerGlow/inputRange": 50,
+  // Range
+  "innerGlow/shadingNoise": 0,
+  // Jitter
+  "bevelEmboss/bevelStyle": 2,
+  // Style
+  "bevelEmboss/bevelTechnique": 1,
+  // Technique
+  "bevelEmboss/strengthRatio": 100,
+  // Depth
+  "bevelEmboss/bevelDirection": 1,
+  // Direction
+  "bevelEmboss/blur": 5,
+  // Size
+  "bevelEmboss/softness": 0,
+  // Soften
+  "bevelEmboss/useGlobalAngle": 0,
+  // Use Global Light
+  "bevelEmboss/localLightingAngle": 120,
+  // Angle
+  "bevelEmboss/localLightingAltitude": 30,
+  // Altitude
+  "bevelEmboss/highlightMode": 11,
+  // Highlight Mode
+  "bevelEmboss/highlightColor": [1, 1, 1, 1],
+  // Highlight Color
+  "bevelEmboss/highlightOpacity": 75,
+  // Highlight Opacity
+  "bevelEmboss/shadowMode": 5,
+  // Shadow Mode
+  "bevelEmboss/shadowColor": [0, 0, 0, 1],
+  // Shadow Color
+  "bevelEmboss/shadowOpacity": 75,
+  // Shadow Opacity
+  "chromeFX/mode2": 5,
+  // Blend Mode
+  "chromeFX/color": [0, 0, 0, 1],
+  // Color
+  "chromeFX/opacity": 50,
+  // Opacity
+  "chromeFX/localLightingAngle": 19,
+  // Angle
+  "chromeFX/distance": 11,
+  // Distance
+  "chromeFX/blur": 14,
+  // Size
+  "chromeFX/invert": 1,
+  // Invert
+  "solidFill/mode2": 1,
+  // Blend Mode
+  "solidFill/color": [1, 0, 0, 1],
+  // Color
+  "solidFill/opacity": 100,
+  // Opacity
+  "gradientFill/mode2": 1,
+  // Blend Mode
+  "gradientFill/opacity": 100,
+  // Opacity
+  "gradientFill/gradient": null,
+  // Colors
+  "gradientFill/gradientSmoothness": 100,
+  // Gradient Smoothness
+  "gradientFill/angle": 90,
+  // Angle
+  "gradientFill/type": 1,
+  // Style
+  "gradientFill/reverse": 0,
+  // Reverse
+  "gradientFill/align": 1,
+  // Align with Layer
+  "gradientFill/scale": 100,
+  // Scale
+  "gradientFill/offset": [0, 0],
+  // Offset
+  "patternFill/mode2": 1,
+  // Blend Mode
+  "patternFill/opacity": 100,
+  // Opacity
+  "patternFill/align": 1,
+  // Link with Layer
+  "patternFill/scale": 100,
+  // Scale
+  "patternFill/phase": [0, 0],
+  // Offset
+  "frameFX/mode2": 1,
+  // Blend Mode
+  "frameFX/color": [1, 0, 0, 1],
+  // Color
+  "frameFX/size": 3,
+  // Size
+  "frameFX/opacity": 100,
+  // Opacity
+  "frameFX/style": 1
+  // Position
+};
 
 // src/motion/check.ts
 init_matchnames2();
@@ -240349,7 +241192,7 @@ function matchPathOf(layer2, pointer) {
     return null;
   }
 }
-function tokenOf(layer2) {
+function tokenOf2(layer2) {
   return (layer2.ae.comment ?? "").split(/\r\n|\r|\n/)[0];
 }
 function checkEases(input) {
@@ -240361,7 +241204,7 @@ function checkEases(input) {
     const actComp = actual.comps.find((c) => c.id === comp.id);
     for (const layer2 of comp.layers) {
       const builtLayer = built?.layers.find((l) => l.id === layer2.id);
-      const token = builtLayer ? tokenOf(builtLayer) : "";
+      const token = builtLayer ? tokenOf2(builtLayer) : "";
       let expLeaves;
       let actLeaves;
       const leaves = (doc) => {
@@ -240413,6 +241256,7 @@ function checkEases(input) {
       compareExpressions(comp.id, token, expLeaves, actLeaves, result);
       for (const [path47, leaf] of actLeaves?.byPath ?? []) {
         if (!leaf.keys || leaf.keys.length === 0 || walked.has(path47) || expLeaves?.byPath.get(path47)?.keys) continue;
+        if (leaf.mn === "ADBE Time Remapping" && leaf.keys.length === 1 && sameValue("oneD", leaf.keys[0]?.v, expLeaves?.byPath.get(path47)?.value)) continue;
         result.compared++;
         result.byTier.exact++;
         result.failures.push({ comp: comp.id, token, pointer: path47, key: -1, field: "unbuilt keys", tier: "exact", expected: "no keys", actual: leaf.keys.length });
@@ -240515,7 +241359,7 @@ function compareTrack(ir, want, got, info, pointer, row, result, rovingTimes, sp
           continue;
         }
         const literal2 = interp === "BEZIER" && wa.temporalAutoBezier !== true;
-        const slack = literal2 ? 0 : derivedNoise(info.kind, want, k) / speedUnit;
+        const slack = literal2 ? 0 : derivedNoise(info.kind, want, k) / Math.abs(speedUnit);
         const moved2 = literal2 ? 0 : lengthShare(want, got, interp === "BEZIER" ? [k - 1, k] : [side === "In" ? k - 1 : k], place2, timeRule2);
         const outer = side === "In" ? k === 0 : k === ir.length - 1;
         for (let n = 0; n < info.arity; n++) {
@@ -240694,24 +241538,35 @@ function sameBackground(a, b) {
   return a.length === b.length && a.every((x, i2) => Math.abs(x - b[i2]) <= BG_STEP);
 }
 var PATH_NOISE = 4e-5;
+var FROM_EXPORT = { path: PATH_NOISE, literal: 0 };
+var FROM_BUILD = { path: 5e-4 + PATH_NOISE, literal: 1e-12 };
 var TEXT_FILL_NOISE = 6e-6;
-var STOP_NOISE = 1e-6;
+var STOP_NOISE = 25e-9;
+var RATE_TICK = KEY_TICK;
 function timeRule(place2) {
-  return timeSlack(place2.stretch, place2.fps);
+  const moved2 = place2.builtAt !== void 0 && !sameNumber(place2.builtAt, place2.fps);
+  const size = Math.abs(place2.stretch ?? 100) / 100;
+  const grain = Math.max(1, size) * KEY_TICK;
+  const early = (place2.stretch ?? 100) < 0 ? 0.01 * size / (place2.builtAt ?? place2.fps) : 0;
+  return grain + early + (moved2 ? RATE_TICK : 0);
 }
+function wholeFrames(seconds2, fps) {
+  return Math.ceil(seconds2 * fps - FRAME_NOISE) + 0;
+}
+var FRAME_NOISE = 1e-6;
 function sameList(kind, a, b) {
   if (typeof b === "number") return typeof a === "number" && sameNumber(a, b);
   if (!Array.isArray(b)) return a === b;
   return Array.isArray(a) && a.length === b.length && b.every((y, i2) => sameList(kind, a[i2], y));
 }
-function samePath(a, b) {
+function samePath(a, b, noise = PATH_NOISE) {
   const pa = a;
   const pb = b;
   if (!pa || !pb || pa.closed !== pb.closed) return false;
   return ["v", "i", "o"].every((f) => {
     const x = pa[f], y = pb[f];
     if (!Array.isArray(x) || !Array.isArray(y) || x.length !== y.length) return false;
-    return y.every((p, n) => p.every((c, d) => Math.abs((x[n]?.[d] ?? NaN) - c) <= PATH_NOISE));
+    return y.every((p, n) => p.every((c, d) => Math.abs((x[n]?.[d] ?? NaN) - c) <= noise));
   });
 }
 var RUN_FIELDS = ["font", "size", "fill", "tracking"];
@@ -240732,47 +241587,111 @@ function sameFill(a, b) {
   if (!Array.isArray(a) || !Array.isArray(b)) return a === b;
   return a.length === b.length && b.every((y, i2) => Math.abs(a[i2] - y) <= TEXT_FILL_NOISE);
 }
+var TEXT_DEFAULT = { baselineShift: 0, caps: "NORMAL", spaceAfter: 0, spaceBefore: 0 };
+var BOX_DEFAULT = { vAlign: "TOP", autoFit: "NONE", firstBaselineFromTop: 0 };
+var withDefault = (table, field, v) => v ?? table[field];
+function sameBox(a, b) {
+  if (a === void 0 || b === void 0) return a === b;
+  const fitted = a["autoFit"] === "HEIGHT" && b["autoFit"] === "HEIGHT";
+  return [.../* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => {
+    if (k === "size" && fitted) return sameNumber(a[k][0], b[k][0]);
+    return sameList("plain", withDefault(BOX_DEFAULT, k, a[k]), withDefault(BOX_DEFAULT, k, b[k]));
+  });
+}
 function sameTextField(field, a, b) {
   if (field === "fill") return sameFill(a, b);
   if (field === "stroke") {
     const x = a, y = b;
-    return x !== void 0 && y !== void 0 && sameFill(x.color, y.color) && sameNumber(x.width, y.width) && x.overFill === y.overFill;
+    if (x === void 0 || y === void 0) return x === y;
+    return sameFill(x.color, y.color) && sameNumber(x.width, y.width) && x.overFill === y.overFill;
   }
-  if (field === "box") {
-    const x = a, y = b;
-    return x !== void 0 && y !== void 0 && Object.keys(y).every((k) => sameList("plain", x[k], y[k]));
-  }
-  return sameList("plain", a, b);
+  if (field === "box") return sameBox(a, b);
+  return sameList("plain", withDefault(TEXT_DEFAULT, field, a), withDefault(TEXT_DEFAULT, field, b));
 }
-function textFieldsThatDiffer(actual, expected) {
-  const out2 = [];
-  const text = typeof actual["text"] === "string" ? actual["text"] : "";
-  for (const f of Object.keys(expected)) {
-    if (f === "runs") continue;
-    if (!sameTextField(f, actual[f], expected[f])) out2.push(f);
+function overRun(field, expected) {
+  if (!RUN_FIELDS.includes(field) || expected[field] !== void 0) return false;
+  return (Array.isArray(expected["runs"]) ? expected["runs"] : []).some((r) => Number(r["start"]) <= 0 && r[field] !== void 0);
+}
+var RUN_WRITTEN = {
+  leading: (d) => d["leading"],
+  autoLeading: () => false,
+  kerning: () => 0,
+  baselineShift: (d) => d["baselineShift"] ?? 0,
+  fontCapsOption: (d) => CAPS_OPTION[String(d["caps"] ?? "NORMAL")],
+  applyStroke: (d) => d["stroke"] !== void 0,
+  strokeWidth: (d) => d["stroke"]?.width ?? EXPORT_DEFAULTS.run.strokeWidth,
+  strokeOverFill: (d) => d["stroke"]?.overFill ?? EXPORT_DEFAULTS.run.strokeOverFill
+};
+var CAPS_OPTION = { NORMAL: "FONT_NORMAL_CAPS", ALL: "FONT_ALL_CAPS", SMALL: "FONT_SMALL_CAPS", ALL_SMALL: "FONT_ALL_SMALL_CAPS" };
+var sameMember = (a, b) => typeof a === "number" && typeof b === "number" ? sameNumber(a, b) : a === b;
+function runMembersThatDiffer(actual, expected) {
+  const out2 = /* @__PURE__ */ new Set();
+  const length = typeof expected["text"] === "string" ? expected["text"].length : 0;
+  const chars = perChar(expected, length);
+  for (const run2 of Array.isArray(actual["runs"]) ? actual["runs"] : []) {
+    for (const [member, fallback2] of Object.entries(EXPORT_DEFAULTS.run)) {
+      const got = run2[member] ?? fallback2;
+      if (got === null) continue;
+      const want = member === "applyFill" ? chars[Number(run2["start"])]?.fill !== void 0 ? true : got : member in RUN_WRITTEN ? RUN_WRITTEN[member](expected) : fallback2;
+      if (!sameMember(got, want)) out2.add(member);
+    }
   }
-  if (out2.includes("text")) return out2;
+  return [...out2];
+}
+var FOLLOWERS = /* @__PURE__ */ new Set(["superscript", "subscript", "allCaps", "smallCaps"]);
+function documentMembersThatDiffer(actual, expected) {
+  const ae = actual["ae"] ?? {};
+  const was = expected["ae"] ?? {};
+  const split2 = Array.isArray(actual["runs"]) && actual["runs"].length > 0;
+  return Object.entries(EXPORT_DEFAULTS.text).flatMap(([member, fallback2]) => {
+    if (FOLLOWERS.has(member) || split2 && member in EXPORT_DEFAULTS.run) return [];
+    return sameMember(ae[member] ?? fallback2, was[member] ?? fallback2) ? [] : [member];
+  });
+}
+function boxMoved(actual, expected) {
+  const pos = actual["ae"]?.boxTextPos;
+  const size = expected["box"]?.size;
+  return Array.isArray(pos) && Array.isArray(size) && !pos.every((p, i2) => sameNumber(p, -size[i2] / 2));
+}
+function holds(field, value) {
+  if (field === "caps") return value === void 0 || TEXT_CAPS.includes(value);
+  return field !== "justification" || typeof value === "number" && value >= 0;
+}
+var TEXT_CAPS = ["NORMAL", "ALL", "SMALL"];
+function textDiff(actual, expected, reading = FROM_EXPORT) {
+  const fields = [];
+  const notHeld = documentMembersThatDiffer(actual, expected);
+  const text = typeof actual["text"] === "string" ? actual["text"] : "";
+  for (const f of /* @__PURE__ */ new Set([...Object.keys(expected), ...Object.keys(actual)])) {
+    if (f === "runs" || f === "ae" || overRun(f, expected)) continue;
+    if (!sameTextField(f, actual[f], expected[f])) (holds(f, actual[f]) ? fields : notHeld).push(f);
+  }
+  if (actual["ae"]?.autoLeading === true) notHeld.push("autoLeading");
+  if (boxMoved(actual, expected)) notHeld.push("boxTextPos");
+  if (reading.runs === true) notHeld.push(...runMembersThatDiffer(actual, expected));
+  if (fields.includes("text")) return { fields, notHeld: [...new Set(notHeld)] };
   const end = text.endsWith("\r") ? text.length - 1 : text.length;
   const a = perChar(actual, end), b = perChar(expected, end);
   for (let i2 = 0; i2 < end; i2++) {
     const x = a[i2], y = b[i2];
-    if (RUN_FIELDS.some((f) => f === "fill" ? y.fill !== void 0 && !sameFill(x.fill, y.fill) : y[f] !== void 0 && !sameList("plain", x[f], y[f]))) {
-      out2.push("runs");
+    if (RUN_FIELDS.some((f) => f === "fill" ? !sameFill(x.fill, y.fill) : x[f] !== void 0 && y[f] !== void 0 && !sameList("plain", x[f], y[f]))) {
+      fields.push("runs");
       break;
     }
   }
-  return out2;
+  return { fields, notHeld: [...new Set(notHeld)] };
 }
-function sameValue2(type, a, b) {
-  if (type === "Shape") return samePath(a, b);
+function sameValue2(type, a, b, reading = FROM_EXPORT) {
+  if (type === "Shape") return samePath(a, b, reading.path);
   if (type === "TextDocument") {
     if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return a === b;
-    return textFieldsThatDiffer(a, b).length === 0;
+    const diff2 = textDiff(a, b, reading);
+    return diff2.fields.length === 0 && (reading.heldOnly === true || diff2.notHeld.length === 0);
   }
   return sameList("plain", a, b);
 }
-function speedSame(got, want, literal2, slack, moved2, trip) {
-  if (literal2) return eqAeNumber(got, want) || trip !== null && got === want / trip * trip;
+function speedSame(got, want, literal2, slack, moved2, trip, reading) {
+  if (literal2) return eqAeNumber(got, want) || trip !== null && got === want / trip * trip || Math.abs(got - want) <= reading.literal * Math.abs(want);
   return Math.abs(got - want) <= 1e-3 * Math.max(1, Math.abs(want)) + slack + moved2 * Math.abs(want);
 }
 function influenceSame(got, want, literal2) {
@@ -240782,7 +241701,7 @@ function easeOf(list5, n) {
   return Array.isArray(list5) ? list5[n] ?? list5[0] : void 0;
 }
 var FLAGS = ["temporalContinuous", "temporalAutoBezier", "spatialContinuous", "spatialAutoBezier", "roving"];
-function aeBlockChanged(want, got, k, info, place2, speedUnit, trip) {
+function aeBlockChanged(want, got, k, info, place2, speedUnit, trip, reading) {
   const wa = want[k].ae;
   const ga = got[k].ae;
   if (!ga || ga.interpIn !== wa.interpIn || ga.interpOut !== wa.interpOut) return true;
@@ -240801,19 +241720,18 @@ function aeBlockChanged(want, got, k, info, place2, speedUnit, trip) {
         const e = easeOf(wl, n), a = gl?.[n];
         if (!e || !a) return true;
         if (!influenceSame(a.influence, e.influence, literal2)) return true;
-        if (!speedSame(a.speed, outer ? 0 : e.speed, literal2, slack, moved2, trip)) return true;
+        if (!speedSame(a.speed, outer ? 0 : e.speed, literal2, slack, moved2, trip, reading)) return true;
       }
     }
   }
   for (const field of ["tanIn", "tanOut"]) {
-    const wt = wa[field];
-    if (!wt) continue;
-    const gt = ga[field];
-    if (!gt || gt.length !== wt.length || !wt.every((x, n) => sameNumber(gt[n], x))) return true;
+    const wt = wa[field], gt = ga[field];
+    if (!wt && !gt) continue;
+    if (!(wt ?? gt ?? []).every((_, n) => sameNumber(gt?.[n] ?? 0, wt?.[n] ?? 0))) return true;
   }
   return false;
 }
-function keysThatDiffer(type, want, got, info, place2, speedUnit, trip) {
+function keysThatDiffer(type, want, got, info, place2, speedUnit, trip, reading = FROM_EXPORT) {
   const n = Math.max(want.length, got.length);
   if (want.length !== got.length) return Array.from({ length: n }, (_, i2) => i2);
   const out2 = [];
@@ -240821,7 +241739,7 @@ function keysThatDiffer(type, want, got, info, place2, speedUnit, trip) {
   for (let k = 0; k < n; k++) {
     const w2 = want[k], g = got[k];
     const timeMoved = w2.ae?.roving !== true && Math.abs(g.t - w2.t) > rule;
-    if (timeMoved || !sameValue2(type, g.v, w2.v) || w2.ae !== void 0 && aeBlockChanged(want, got, k, info, place2, speedUnit, trip)) out2.push(k);
+    if (timeMoved || !sameValue2(type, g.v, w2.v, reading) || w2.ae !== void 0 && aeBlockChanged(want, got, k, info, place2, speedUnit, trip, reading)) out2.push(k);
   }
   return out2;
 }
@@ -240860,16 +241778,15 @@ function irKeysThatDiffer(want, got, info, place2) {
   });
   return [...moved2].sort((x, y) => x - y);
 }
-var UNWRITTEN = { "innerShadow/mode2": 5, "innerShadow/noise": 0, "innerShadow/useGlobalAngle": 0 };
 function atDefault(mn, type, value, tableDefault) {
   if (value === null) return true;
-  const want = UNWRITTEN[mn] ?? tableDefault;
+  const want = STYLE_DEFAULTS[mn] ?? tableDefault;
   if (want === void 0 || want === null) return void 0;
   return sameValue2(type, value, want);
 }
 
 // src/roundtrip/merge.ts
-var STAGE = "merge";
+var STAGE2 = "merge";
 var RED = 1;
 var NOT_LEAVES = /* @__PURE__ */ new Set(["id", "kind", "role", "helperOf", "figmaName", "createdBy", "origin", "isolate", "place", "pivot", "squircle", "cornerRadii", "derivedFrom", "preset", "separated", "markers", "startTime", "stretch", "inPoint", "outPoint"]);
 var ATOMS = /* @__PURE__ */ new Set(["matte", "stops", "crop", "extra"]);
@@ -240883,8 +241800,8 @@ var isTrack2 = (v) => isObject2(v) && ("k" in v || Array.isArray(v["keys"]));
 var keysOf = (v) => isObject2(v) && Array.isArray(v["keys"]) ? v["keys"] : null;
 var expressionOf = (v) => isObject2(v) ? v["expression"] : void 0;
 var baked = (v) => isObject2(v) && v["baked"] !== void 0;
-function item4(level, code2, message, at2, data2) {
-  const out2 = { level, code: code2, stage: STAGE, message };
+function item5(level, code2, message, at2, data2) {
+  const out2 = { level, code: code2, stage: STAGE2, message };
   if (at2 !== void 0) out2.at = at2;
   if (data2 !== void 0) out2.data = data2;
   return out2;
@@ -240975,6 +241892,8 @@ var Merger = class {
   byH = /* @__PURE__ */ new Map();
   links;
   shifted;
+  notHeld;
+  // what the second read found the document does not hold: AE has a human's value there that the IR cannot say (P3-30)
   changed = {};
   items = [];
   human = [];
@@ -240988,6 +241907,7 @@ var Merger = class {
     this.out = structuredClone(ae);
     const source = ae.meta.source;
     this.shifted = source.kind === "ae" ? source.shifted ?? {} : {};
+    this.notHeld = new Set(source.kind === "ae" ? (source.notHeld ?? []).map((r) => `${r.id}${r.pointer}`) : []);
     this.links = plannerLinks(ancestor);
     for (const comp of ancestor.comps) for (const layer2 of comp.layers) this.byA.set(layer2.id, { layer: layer2, comp });
     for (const comp of next?.comps ?? []) for (const layer2 of comp.layers) this.byN.set(layer2.id, { layer: layer2, comp });
@@ -241010,14 +241930,14 @@ var Merger = class {
   }
   /** What next asked and no op writes, or that has nothing to write to: the document stays with AE, and it says so (P3-15). */
   noOp(at2, message, data2) {
-    this.items.push(item4("needs-human", "UPDATE_NO_OP", message, at2, data2));
+    this.items.push(item5("needs-human", "UPDATE_NO_OP", message, at2, data2));
   }
   conflict(c, result, other, code2, message, keys) {
     const at2 = `${c.t.id}${c.mp}`;
     this.entry(c.t, c.ap, c.mp, { ae: true, next: true, result, other, ...keys !== void 0 ? { keys } : {} });
     const layer2 = c.t.h.layer;
     layer2.markers.push({ t: layer2.inPoint, comment: `aeb conflict: ${at2}`, params: { kept: result, other: short(other) } });
-    this.items.push(item4("conflict", code2, message, at2, { kept: result }));
+    this.items.push(item5("conflict", code2, message, at2, { kept: result }));
   }
   // ---------------------------------------------------------------------------- one value
   /** Whether an op writes this pointer (P3-15). What is no AE property has no op, but for parent, timing, the label and switching a layer off. */
@@ -241142,7 +242062,7 @@ var Merger = class {
     const changedNext = !this.sameTrack(av, nv, ap, t, t.a, t.n);
     const c = { holder, key, a: av, h: hv, n: nv, ap, mp, t, changedAe, changedNext };
     const at2 = `${t.id}${mp}`;
-    if (expressionOf(hv) !== void 0) this.items.push(item4("info", "EXPRESSION_KEPT", `"${t.h.layer.name}" ${ap}: an expression stays in the document, and an update neither writes nor takes one away`, at2));
+    if (expressionOf(hv) !== void 0) this.items.push(item5("info", "EXPRESSION_KEPT", `"${t.h.layer.name}" ${ap}: an expression stays in the document, and an update neither writes nor takes one away`, at2));
     if (expressionOf(av) !== expressionOf(nv) && !t.locked) this.noOp(at2, `"${t.h.layer.name}" ${ap}: next changed the expression, and an update never writes one`, { next: expressionOf(nv) ?? null });
     if (changedAe || changedNext) this.decideTrack(c);
     else if (expressionOf(av) !== expressionOf(hv)) this.entry(t, ap, mp, { ae: true, next: false, result: "ae" });
@@ -241195,7 +242115,7 @@ var Merger = class {
       if (expression !== void 0) track["expression"] = expression;
       put(c.holder, c.key, track);
       this.entry(t, ap, mp, { ae: true, next: true, result: "perKey", keys });
-      this.items.push(item4("info", "KEYS_MERGED", `"${name}" ${ap}: ${merged.length} keys, each from the side that changed it (11.3)`, `${t.id}${mp}`));
+      this.items.push(item5("info", "KEYS_MERGED", `"${name}" ${ap}: ${merged.length} keys, each from the side that changed it (11.3)`, `${t.id}${mp}`));
       return;
     }
     if (this.opts.prefer === "next") {
@@ -241210,6 +242130,10 @@ var Merger = class {
     const all = [av, hv, nv];
     const held = all.filter((v) => v !== void 0);
     if (held.length === 0) return;
+    if (this.notHeld.has(`${t.id}${mp}`)) {
+      this.heldInAe({ holder, key, a: av, h: hv, n: nv, ap, mp, t, changedAe: true, changedNext: held.some(isTrack2) ? !this.sameTrack(av, nv, ap, t, t.a, t.n) : !sameIr(av, nv) });
+      return;
+    }
     if (!ATOMS.has(key)) {
       if (held.some(isTrack2) || held.some(isSeparated) && !held.every(isSeparated)) {
         this.track(holder, key, av, hv, nv, ap, mp, t);
@@ -241226,6 +242150,11 @@ var Merger = class {
     }
     this.settle({ holder, key, a: av, h: hv, n: nv, ap, mp, t, changedAe: !sameIr(av, hv), changedNext: !sameIr(av, nv) });
   }
+  /** A value of the human's the document cannot say: it reads as the ancestor's, and an op written from next would take it away with no one knowing (P3-30). */
+  heldInAe(c) {
+    if (c.changedNext) this.conflict(c, "ae", c.n, "MERGE_CONFLICT", `"${c.t.h.layer.name}" ${c.ap}: a human changed this in a way the document cannot hold, so After Effects keeps it, and next's change is in the marker`);
+    else this.entry(c.t, c.ap, c.mp, { ae: true, next: false, result: "ae" });
+  }
   objects(a, h, n, ap, mp, t) {
     for (const key of /* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(h), ...Object.keys(n)])) {
       if (NOT_LEAVES.has(key)) continue;
@@ -241238,6 +242167,7 @@ var Merger = class {
     const tag = (x) => ({ mn: String(x["id"] ?? x["kind"] ?? x["matchName"] ?? ""), ...typeof x["name"] === "string" ? { name: x["name"] } : {} });
     const held = align(al.map(tag), hl.map(tag)), asked = align(al.map(tag), nl.map(tag));
     const inH = new Map(held.pairs), inN = new Map(asked.pairs);
+    if (held.pairs.some(([, j], k) => k > 0 && j < held.pairs[k - 1][1])) this.changed[`${t.id}${ap}`] = { ae: true, next: false, result: "ae" };
     al.forEach((a, i2) => {
       const j = inH.get(i2), k = inN.get(i2);
       const here = `${ap}/${i2}`;
@@ -241309,7 +242239,7 @@ var Merger = class {
     this.markers(h.layer, a.layer.markers, n.layer.markers, placeOf(a), placeOf(h), placeOf(n), t.id, h.layer.name, t.locked, t.refused);
     this.objects(a.layer, h.layer, n.layer, "", "", t);
     this.timing(t);
-    if (t.refused.length > 0) this.items.push(item4("needs-human", "UPDATE_LAYER_LOCKED", `"${h.layer.name}": a human locked this layer, so After Effects keeps it and ${t.refused.length} change(s) of next stay out`, t.id, { pointers: t.refused }));
+    if (t.refused.length > 0) this.items.push(item5("needs-human", "UPDATE_LAYER_LOCKED", `"${h.layer.name}": a human locked this layer, so After Effects keeps it and ${t.refused.length} change(s) of next stay out`, t.id, { pointers: t.refused }));
   }
   caseOf(id, a, h, n) {
     return { id, a, h, n: n ?? a, locked: h.layer.ae.locked && !a.layer.ae.locked, refused: [] };
@@ -241324,7 +242254,7 @@ var Merger = class {
     const ae = t.h.layer.ae;
     const name = t.h.layer.name;
     if (t.locked) {
-      this.items.push(item4("needs-human", "UPDATE_LAYER_LOCKED", `"${name}": next no longer holds this layer, and a human locked it, so it stays as After Effects holds it`, t.id));
+      this.items.push(item5("needs-human", "UPDATE_LAYER_LOCKED", `"${name}": next no longer holds this layer, and a human locked it, so it stays as After Effects holds it`, t.id));
       return;
     }
     const human = Object.keys(this.changed).some((k) => k === t.id || k.startsWith(`${t.id}/`));
@@ -241335,7 +242265,7 @@ var Merger = class {
     }
     if (this.helper(t.a.layer)) {
       const owner = this.links.get(t.id) ?? t.a.layer.helperOf;
-      this.items.push(item4("info", "HELPER_REMOVED", `"${name}" is the planner's${owner !== void 0 ? `, of ${owner}` : ""}, and next's plan no longer holds it, so it is off in After Effects`, t.id, owner !== void 0 ? { owner } : void 0));
+      this.items.push(item5("info", "HELPER_REMOVED", `"${name}" is the planner's${owner !== void 0 ? `, of ${owner}` : ""}, and next's plan no longer holds it, so it is off in After Effects`, t.id, owner !== void 0 ? { owner } : void 0));
       return;
     }
     if (ae.label !== RED) {
@@ -241345,7 +242275,7 @@ var Merger = class {
     const where2 = t.id.startsWith("fig:") ? "Figma" : "the next pass";
     t.h.layer.markers.push({ t: t.h.layer.inPoint, comment: `needs-human: removed in ${where2}` });
     this.changed[t.id] = { ae: human, next: true, result: "next" };
-    this.items.push(item4("warn", "NODE_REMOVED", `"${name}" is gone from ${where2}: kept in After Effects, disabled and labeled Red`, t.id));
+    this.items.push(item5("warn", "NODE_REMOVED", `"${name}" is gone from ${where2}: kept in After Effects, disabled and labeled Red`, t.id));
   }
   /** What next changed on a layer, as pointers: a dry run of the one walk there is. */
   nextChanges(a, n) {
@@ -241382,7 +242312,7 @@ var Merger = class {
       const n = this.byN.get(id);
       const pointers = n === void 0 ? [] : this.nextChanges(a, n);
       this.changed[id] = { ae: true, next: pointers.length > 0, result: "ae", ...pointers.length > 0 ? { other: pointers } : {} };
-      if (pointers.length > 0) this.items.push(item4("warn", "DELETED_LAYER_CHANGED", `"${a.layer.name}": a human deleted this layer, so it stays deleted and next's ${pointers.length} change(s) to it are dropped`, id, { pointers }));
+      if (pointers.length > 0) this.items.push(item5("warn", "DELETED_LAYER_CHANGED", `"${a.layer.name}": a human deleted this layer, so it stays deleted and next's ${pointers.length} change(s) to it are dropped`, id, { pointers }));
     }
   }
   /** A new layer of next, directly below the nearest layer above it that the comp still holds, wherever a human put that one (11.3). */
@@ -241408,7 +242338,7 @@ var Merger = class {
         placed.push(layer2);
         this.fresh.push(nl.id);
         this.changed[nl.id] = { ae: false, next: true, result: "next", comp: oc.id, after };
-        this.items.push(item4("info", "LAYER_ADDED", `"${nl.name}" is new in next and goes ${after === null ? "on top of the stack" : `below ${after}`} in comp ${oc.id}`, nl.id, { comp: oc.id, after }));
+        this.items.push(item5("info", "LAYER_ADDED", `"${nl.name}" is new in next and goes ${after === null ? "on top of the stack" : `below ${after}`} in comp ${oc.id}`, nl.id, { comp: oc.id, after }));
       });
       if (oc === void 0) continue;
       for (const layer2 of placed) {
@@ -241473,6 +242403,8 @@ var Merger = class {
     const from = was.kind === "ae" ? was.from : was;
     const out2 = { kind: "ae", appVersion: was.kind === "ae" ? was.appVersion : "", exportedAt: was.kind === "ae" ? was.exportedAt : "", base: base2 };
     if (was.kind === "ae" && was.project !== void 0) out2.project = was.project;
+    if (was.kind === "ae" && was.ids !== void 0) out2.ids = was.ids;
+    if (was.kind === "ae" && was.notHeld !== void 0) out2.notHeld = was.notHeld;
     if (this.opts.next !== void 0) out2.next = this.opts.next;
     if (from !== void 0) out2.from = from;
     return out2;
@@ -241486,7 +242418,7 @@ var Merger = class {
     const base2 = this.opts.base ?? (was.kind === "ae" ? was.base : void 0) ?? this.ancestor.meta.buildId ?? "";
     const merge2 = { base: base2, aeSha256: this.opts.aeSha256 ?? aeHash, changed: this.changed, humanLayers: this.human, deletedLayers: this.deleted, removedLayers: this.removed };
     const results = Object.values(this.changed).reduce((n, c) => ({ ...n, [c.result]: (n[c.result] ?? 0) + 1 }), {});
-    this.items.push(item4("info", "MERGE_SUMMARY", `${Object.keys(this.changed).length} thing(s) changed, ${results["ae"] ?? 0} kept from After Effects, ${results["next"] ?? 0} from next, ${results["perKey"] ?? 0} per key; ${this.human.length} human layer(s), ${this.deleted.length} deleted, ${this.removed.length} removed, ${this.fresh.length} new`, void 0, { results }));
+    this.items.push(item5("info", "MERGE_SUMMARY", `${Object.keys(this.changed).length} thing(s) changed, ${results["ae"] ?? 0} kept from After Effects, ${results["next"] ?? 0} from next, ${results["perKey"] ?? 0} per key; ${this.human.length} human layer(s), ${this.deleted.length} deleted, ${this.removed.length} removed, ${this.fresh.length} new`, void 0, { results }));
     this.out.meta.source = this.source(base2);
     if (this.next?.meta.layerBudgetForced === true) this.out.meta.layerBudgetForced = true;
     this.out.merge = merge2;
@@ -241505,6 +242437,7 @@ init_typed_map();
 // src/build/expected.ts
 init_matchnames2();
 init_typed_map();
+init_ids2();
 init_calibration2();
 init_compile();
 
@@ -241648,7 +242581,6 @@ function styleCommandMeasured(aeTarget, os8) {
 function targetMeasured(aeTarget, os8) {
   return targets().includes(targetKey(aeTarget, os8));
 }
-var TOKEN_LINE3 = /^aeb:(fig|cl|ae|svg|lt):/;
 var ORDER = /* @__PURE__ */ new Map();
 rows().forEach((r, i2) => {
   if (!ORDER.has(r.mn)) ORDER.set(r.mn, i2);
@@ -241659,7 +242591,7 @@ function layerMatchName(kind) {
   if (kind === "text") return "ADBE Text Layer";
   return "ADBE AV Layer";
 }
-function tokenOf2(layer2) {
+function tokenOf3(layer2) {
   return (layer2.ae.comment ?? "").split(/\r\n|\r|\n/)[0];
 }
 function scaleFor(aeTarget, os8) {
@@ -241671,7 +242603,7 @@ function scaleFor(aeTarget, os8) {
 }
 function contextFor(build, comp, opts, forExport) {
   const tokens = /* @__PURE__ */ new Map();
-  for (const l of comp.layers) tokens.set(l.id, tokenOf2(l));
+  for (const l of comp.layers) tokens.set(l.id, tokenOf3(l));
   const fonts = new Map(build.fonts.map((f) => [f.id, f]));
   const aeTarget = opts.aeTarget ?? build.aeTarget ?? "26.5";
   const os8 = opts.os ?? "mac";
@@ -241850,7 +242782,7 @@ function expectedExport(build, opts = {}) {
     return {
       id: comp.id,
       name: emittedValue(comp.name),
-      comment: (comp.comment ?? "").split(/\r\n|\r|\n/).filter((line, i2) => i2 > 0 || !TOKEN_LINE3.test(line)).join("\r"),
+      comment: (comp.comment ?? "").split(/\r\n|\r|\n/).filter((line, i2) => i2 > 0 || !TOKEN_HEAD.test(line)).join("\r"),
       // a comp with no label reads the machine's own default for new comps, which a build cannot know
       ...comp.label !== void 0 ? { label: comp.label } : {},
       settings: {
@@ -241896,7 +242828,7 @@ function fingerprints(build, opts = {}) {
   for (const comp of build.comps) {
     const ctx = contextFor(build, comp, opts, false);
     for (const layer2 of comp.layers) {
-      const token = tokenOf2(layer2);
+      const token = tokenOf3(layer2);
       const { leaves, skipped: s } = layerLeaves(layer2, ctx);
       const map = {};
       for (const leaf of leaves) {
@@ -242018,17 +242950,22 @@ function keyIssues(build, opts = {}) {
 init_util();
 init_compile();
 init_kinds();
-var STAGE2 = "ae";
+var STAGE3 = "ae";
+var ATTRIBUTES = "AEB Attributes";
+var COMP_LABEL = 15;
+var MARKER_ATTRS = ["chapter", "cuePointName", "url", "frameTarget", "eventCuePoint"];
+var NOT_READ = "Orientation and X and Y Rotation, Material, Geometry and Audio options, a camera's and a light's options, a shape group's Materials, Text Path and More Options, an effect's Compositing Options and masks, a style's Blending Options, a mask's color, a run's stroke color, the comp's playhead and Draft 3D";
 var MATERIALS = "ADBE Vector Materials Group";
 var PAINTS = /* @__PURE__ */ new Set(["ADBE Vector Graphic - G-Fill", "ADBE Vector Graphic - G-Stroke"]);
 var OWN_MARKER2 = /^(aeb conflict:|needs-human:|AEB FAILED AT|spring k=)/;
+var STYLE_KIND = new Map(Object.entries(STYLE_GROUP).map(([kind, mn]) => [mn, kind]));
 var holdsItems = (mn) => lookup(mn)?.indexed === true || mn === "ADBE Layer Styles";
 function ownMarker(comment) {
   return comment === "aeb" || OWN_MARKER2.test(comment);
 }
-var isGroup = (c) => Array.isArray(c.children);
-function item5(level, code2, message, at2, data2) {
-  const out2 = { level, code: code2, stage: STAGE2, message };
+var isGroup2 = (c) => Array.isArray(c.children);
+function item6(level, code2, message, at2, data2) {
+  const out2 = { level, code: code2, stage: STAGE3, message };
   if (at2 !== void 0) out2.at = at2;
   if (data2 !== void 0) out2.data = data2;
   return out2;
@@ -242071,12 +243008,47 @@ function groupPointer(path47) {
   }
   return out2 === "" ? null : out2;
 }
+function distance(e, a) {
+  if (isGroup2(e) !== isGroup2(a)) return 1;
+  if (!isGroup2(e) || !isGroup2(a)) {
+    const x = e, y = a;
+    if (x.type === "NoValue" || x.type === "Custom") return 0;
+    if (x.keys === void 0 && y.keys === void 0) return x.value === void 0 || sameValue2(x.type, y.value, x.value) ? 0 : 1;
+    if (x.keys === void 0 || y.keys === void 0 || x.keys.length !== y.keys.length) return 1;
+    return x.keys.every((k, i2) => sameValue2(x.type, y.keys[i2]?.v, k.v)) ? 0 : 1;
+  }
+  const kids = a.children.filter((c) => c.mn !== "ADBE Marker");
+  const used = /* @__PURE__ */ new Set();
+  return e.children.filter((c) => c.mn !== "ADBE Marker").reduce((n, c) => {
+    const j = kids.findIndex((k, at2) => !used.has(at2) && k.mn === c.mn);
+    if (j < 0) return n + 1;
+    used.add(j);
+    return n + distance(c, kids[j]);
+  }, 0);
+}
+function defaultName(mn, name) {
+  const base2 = lookup(mn)?.name;
+  return base2 === void 0 || name === base2 || name.startsWith(`${base2} `) && /^\d+$/.test(name.slice(base2.length + 1));
+}
+function flatten2(leaf, e, pad4) {
+  let moved2 = false;
+  const on = (v, w2) => {
+    if (!Array.isArray(v) || v.length < 3) return v;
+    const want = Array.isArray(w2) && w2.length >= 3 ? w2[2] : pad4;
+    if (!sameNumber(v[2], want)) moved2 = true;
+    return [v[0], v[1], want];
+  };
+  const flat2 = { ...leaf };
+  if (leaf.value !== void 0) flat2.value = on(leaf.value, e.value ?? e.keys?.[0]?.v);
+  if (leaf.keys !== void 0) flat2.keys = leaf.keys.map((k, i2) => ({ ...k, v: on(k.v, e.keys?.length === leaf.keys?.length ? e.keys?.[i2]?.v : e.value ?? e.keys?.[0]?.v) }));
+  return { flat: flat2, moved: moved2 };
+}
 function stripPlayed(node, fps) {
   const copy = structuredClone(node);
   const stack = [copy];
   while (stack.length) {
     const n = stack.pop();
-    if (isGroup(n)) {
+    if (isGroup2(n)) {
       n.children = n.children.filter((c) => c.mn !== MATERIALS);
       for (const c of n.children) stack.push(c);
       continue;
@@ -242089,7 +243061,7 @@ function stripPlayed(node, fps) {
 function extraAt(path47, node, fps) {
   let inner = stripPlayed(node, fps);
   for (let i2 = path47.length - 1; i2 >= 0; i2--) inner = { mn: path47[i2], children: [inner] };
-  return inner;
+  return isGroup2(inner) ? inner : { mn: inner.mn, children: [inner] };
 }
 var Overlay = class {
   doc;
@@ -242111,15 +243083,27 @@ var Overlay = class {
   version;
   boxMembers;
   byId = /* @__PURE__ */ new Map();
-  // a removal waits until every write through the ancestor's indices is done
+  // a removal and a change of order wait until every write through the ancestor's indices is done
   removals = [];
-  constructor(ancestor, expected, actual, gradients, opts) {
+  reorders = [];
+  identity;
+  reading;
+  builtAt;
+  solved;
+  repeated = /* @__PURE__ */ new Set();
+  // ids whose gradient streams neither token nor place can tell apart
+  constructor(ancestor, expected, identity2, gradients, opts) {
     this.doc = structuredClone(ancestor);
     this.expected = expected;
-    this.actual = actual;
+    this.identity = identity2;
+    this.actual = identity2.export;
+    const actual = identity2.export;
     this.gradients = gradients;
     this.failed = opts.failed ?? /* @__PURE__ */ new Set();
     this.kept = opts.kept ?? /* @__PURE__ */ new Set();
+    this.reading = { ...opts.reading ?? FROM_EXPORT, runs: actual.projectComps !== void 0 };
+    this.builtAt = opts.builtAt ?? new Map(expected.comps.map((c) => [c.id, c.settings.fps]));
+    this.solved = opts.solved ?? {};
     const target2 = ancestor.meta.aeTarget ?? "26.5";
     const os8 = /^win/i.test(actual.app.os) ? "win" : "mac";
     this.scale = scaleFor(target2, os8);
@@ -242162,9 +243146,10 @@ var Overlay = class {
     for (const comp of this.expected.comps) for (const layer2 of comp.layers) wanted.set(layer2.identity.token, { comp, layer: layer2 });
     const expectedComp = new Map(this.expected.comps.map((c) => [c.id, c]));
     const seen = /* @__PURE__ */ new Set();
+    const comps = new Map(this.actual.comps.map((ac) => [ac, this.compFor(ac, expectedComp.get(ac.id))]));
     for (const ac of this.actual.comps) {
       const ec = expectedComp.get(ac.id);
-      const comp = this.compFor(ac, ec);
+      const comp = comps.get(ac);
       const stack = [];
       const place2 = (al) => {
         const hit = wanted.get(al.identity.token);
@@ -242175,9 +243160,10 @@ var Overlay = class {
         const held = this.byId.get(id);
         if (hit.comp.id !== ac.id) {
           this.moved.push({ id, from: hit.comp.id, to: ac.id });
-          this.items.push(item5("info", "HUMAN_LAYER_MOVED", `"${al.identity.name}" moved from comp ${hit.comp.id} to comp ${ac.id}: its token holds across a precompose (P3-7)`, id, { from: hit.comp.id, to: ac.id }));
+          this.items.push(item6("info", "HUMAN_LAYER_MOVED", `"${al.identity.name}" moved from comp ${hit.comp.id} to comp ${ac.id}: its token holds across a precompose (P3-7)`, id, { from: hit.comp.id, to: ac.id }));
+          if (held.comp.fps !== comp.fps) rescaleLayer(held.layer, held.comp.fps, comp.fps);
         }
-        this.overlayLayer(hit.layer, al, held.layer, ac, comp);
+        this.overlayLayer(hit.layer, al, held.layer, ac, comp, this.builtAt.get(hit.comp.id) ?? hit.comp.settings.fps);
         return held.layer;
       };
       for (const al of ac.layers) stack.push(place2(al));
@@ -242186,31 +243172,71 @@ var Overlay = class {
     }
     this.afterWalk(wanted, seen);
     for (const remove of this.removals.reverse()) remove();
+    for (const order of this.reorders) order();
+    this.followRefs();
   }
+  /** What follows a human change, so a document that says ok validates and lints clean (P3-29): the fields that name a layer a human took away. */
+  followRefs() {
+    const off = new Set(this.actual.comps.flatMap((c) => c.layers).filter((l) => !l.flags.enabled).map((l) => this.idOf(l.identity.token)));
+    for (const comp of this.doc.comps) {
+      const here = new Set(comp.layers.map((l) => l.id));
+      const sources = new Set(comp.layers.flatMap((l) => l.matte === void 0 ? [] : [l.matte.source]));
+      for (const layer2 of comp.layers) {
+        if (off.has(layer2.id) && !sources.has(layer2.id)) layer2.ae.enabled = false;
+        if (layer2.helperOf !== void 0 && !here.has(layer2.helperOf)) delete layer2.helperOf;
+        if (layer2.kind === "footage" && layer2.crop?.matteLayer !== void 0 && !here.has(layer2.crop.matteLayer)) delete layer2.crop.matteLayer;
+        const lost = layer2.effects.filter((fx) => fx.kind === "setMatte" && !here.has(fx.source));
+        for (const fx of lost) {
+          layer2.effects.splice(layer2.effects.indexOf(fx), 1);
+          this.counts.notTyped++;
+          this.items.push(item6("warn", "HUMAN_NOT_TYPED", `"${layer2.name}": the layer its Set Matte read is gone from comp ${comp.id}, and the effect has no source the IR can hold, so it leaves the document and stays in After Effects`, layer2.id));
+        }
+      }
+    }
+  }
+  /**
+   * What the walk did not find (P3-34). A layer or a comp is deleted only with a record that fits to say it was built, and a comp with that record and not in the project's
+   * list, or with no list, gone from a walk across the project (P3-8). What stays stays whole: a kept comp keeps its layers but for those that moved out, and a kept precomp
+   * layer keeps its comp, so nothing dangles.
+   */
   afterWalk(wanted, seen) {
-    const walked = new Set(this.actual.comps.map((c) => c.id));
-    const gone = this.actual.rootsBy === "marker" ? this.expected.comps.filter((c) => !walked.has(c.id)) : [];
-    for (const c of gone) walked.add(c.id);
+    const { record, notWalked } = this.identity;
+    const stood = new Set(this.actual.comps.map((c) => c.id));
+    const gone = this.actual.rootsBy === "marker" && record !== null ? this.expected.comps.filter((c) => !stood.has(c.id) && !notWalked.has(c.id) && record.comps[c.id] !== void 0) : [];
+    const leaving = new Set(gone.map((c) => c.id));
     for (const [token, { comp, layer: layer2 }] of wanted) {
       if (seen.has(token)) continue;
       const id = this.idOf(token);
       const held = this.byId.get(id);
-      if (this.failed.has(token)) {
-        this.uncompared.push({ id, pointer: "", reason: "the run could not build this layer, so After Effects never held it" });
-        if (held) held.comp.layers.splice(Math.min(comp.layers.indexOf(layer2), held.comp.layers.length), 0, held.layer);
-      } else if (walked.has(comp.id)) {
+      const stays = (reason) => {
+        this.uncompared.push({ id, pointer: "", reason });
+        if (held && stood.has(comp.id)) held.comp.layers.splice(Math.min(comp.layers.indexOf(layer2), held.comp.layers.length), 0, held.layer);
+      };
+      if (this.failed.has(token)) stays("the run could not build this layer, so After Effects never held it");
+      else if (notWalked.has(comp.id)) stays(`its comp ${comp.id} stands in the project and was not walked, which says nothing about it`);
+      else if (record === null) stays("no run was read that fits this project, so nothing says this layer was ever built, and a layer a run failed to build is no deletion");
+      else if (record.layers[id] === void 0) stays("the run read holds no record of this layer, which is how a stopped run leaves one it never reached, so nothing says it was ever built");
+      else if (stood.has(comp.id) || leaving.has(comp.id)) {
         this.deleted.push(id);
         this.change(id, "", [], "identity");
-        this.items.push(item5("info", "HUMAN_LAYER_DELETED", `"${layer2.identity.name}" is gone from comp ${comp.id}, which the export walked: a human deleted it`, id));
+        this.items.push(item6("info", "HUMAN_LAYER_DELETED", `"${layer2.identity.name}" is gone from comp ${comp.id}, which the export walked: a human deleted it`, id));
       } else {
         this.uncompared.push({ id, pointer: "", reason: `its comp ${comp.id} was not walked, which says nothing about it` });
       }
     }
+    for (const comp of this.doc.comps) if (!stood.has(comp.id)) comp.layers = comp.layers.filter((l) => !seen.has(`aeb:${l.id}`));
     for (const c of gone) {
+      const kept = this.doc.comps.some((x) => !leaving.has(x.id) && x.layers.some((l) => l.kind === "precomp" && l.comp === c.id));
+      if (kept) {
+        this.uncompared.push({ id: c.id, pointer: "", reason: `comp "${c.name}" is not in the project, and a layer that was not compared still shows it` });
+        continue;
+      }
       this.change(c.id, "", [], "comp");
-      this.items.push(item5("info", "HUMAN_COMP_DELETED", `comp "${c.name}" is gone from the project: the export looked for the build's comps by their marker and did not find it, so its ${c.layers.length} layer(s) read as deleted, but for any that moved out of it`, c.id));
+      this.items.push(item6("info", "HUMAN_COMP_DELETED", `comp "${c.name}" is gone from the project: the export looked for the build's comps by their marker and did not find it, so its ${c.layers.length} layer(s) read as deleted, but for any that moved out of it`, c.id));
       this.doc.comps = this.doc.comps.filter((x) => x.id !== c.id);
     }
+    const unfound = this.actual.rootsBy === "marker" ? this.expected.comps.filter((c) => !stood.has(c.id) && !notWalked.has(c.id) && !leaving.has(c.id)) : [];
+    for (const c of unfound) this.uncompared.push({ id: c.id, pointer: "", reason: `no holder of comp "${c.name}" was found and no record that fits says it was built, so it stands as the ancestor has it` });
   }
   compFor(ac, ec) {
     const held = this.doc.comps.find((c) => c.id === ac.id);
@@ -242238,32 +243264,83 @@ var Overlay = class {
     if (ac.comment) comp.comment = ac.comment;
     if (ac.label !== void 0) comp.label = ac.label;
     this.doc.comps.push(comp);
-    this.items.push(item5("info", "HUMAN_COMP_ADDED", `comp "${ac.name}" is a human's${ac.copyOf !== void 0 ? `, a copy of ${ac.copyOf}` : ""}`, ac.id, ac.copyOf !== void 0 ? { copyOf: ac.copyOf } : void 0));
+    const copyOf = this.identity.copies.get(ac.id);
+    this.items.push(item6("info", "HUMAN_COMP_ADDED", `comp "${ac.name}" is a human's${copyOf !== void 0 ? `: it holds the comment and marker of ${copyOf}, so it is a copy of that comp or a precompose's comp` : ""}`, ac.id, copyOf !== void 0 ? { copyOf } : void 0));
     return comp;
   }
   compareComp(ec, ac, comp) {
-    const fps = ec.settings.fps;
-    const seconds2 = timeRule({ fps, stretch: 100, startTime: 0 });
+    const a = ac.settings, e = ec.settings;
+    const fps = e.fps;
+    const rated = !sameNumber(a.fps, e.fps);
+    const seconds2 = timeRule({ fps: a.fps, stretch: 100, startTime: 0, builtAt: this.builtAt.get(ec.id) ?? e.fps });
     const flag2 = (pointer, write) => {
       this.change(comp.id, pointer, [], "comp");
       write();
     };
+    const whole = (t) => rated ? wholeFrames(t, a.fps) / a.fps : t;
     if (ac.name !== ec.name) flag2("/name", () => void (comp.name = ac.name));
     if (ac.comment !== void 0 && ec.comment !== void 0 && ac.comment !== ec.comment) flag2("/comment", () => void (comp.comment = ac.comment));
-    if (ac.label !== void 0 && ec.label !== void 0 && ac.label !== ec.label) flag2("/label", () => void (comp.label = ac.label));
-    const a = ac.settings, e = ec.settings;
+    if (ac.label !== void 0 && ac.label !== (ec.label ?? COMP_LABEL)) flag2("/label", () => void (comp.label = ac.label));
     if (a.width !== e.width) flag2("/width", () => void (comp.width = a.width));
     if (a.height !== e.height) flag2("/height", () => void (comp.height = a.height));
-    if (!sameNumber(a.fps, e.fps)) flag2("/fps", () => void (comp.fps = a.fps));
-    if (Math.abs(a.duration - e.duration) > seconds2) flag2("/durationFrames", () => void (comp.durationFrames = toFrames(a.duration, a.fps)));
+    if (rated) {
+      flag2("/fps", () => this.rescale(comp, a.fps));
+      comp.markers = this.keptMarkers(comp.markers, ac.markers, a.fps);
+    }
+    if (Math.abs(a.duration - whole(e.duration)) > seconds2) flag2("/durationFrames", () => void (comp.durationFrames = toFrames(a.duration, a.fps)));
     if (!sameBackground(a.bgColor, e.bgColor)) flag2("/bgColor", () => void (comp.bgColor = a.bgColor.slice(0, 3)));
     if (a.hideShyLayers !== e.hideShyLayers) flag2("/hideShyLayers", () => void (comp.hideShyLayers = a.hideShyLayers));
-    if (a.workArea.some((x, i2) => Math.abs(x - e.workArea[i2]) > seconds2)) flag2("/workArea", () => void (comp.workArea = [toFrames(a.workArea[0], a.fps), toFrames(a.workArea[1], a.fps)]));
-    if (!this.sameMarkers(ec.markers, ac.markers, (t) => t, fps)) flag2("/markers", () => void (comp.markers = this.keptMarkers(comp.markers, ac.markers, fps)));
+    const area = [whole(e.workArea[0]), whole(e.workArea[0]) + whole(e.workArea[1] - e.workArea[0])];
+    if (a.workArea.some((x, i2) => Math.abs(x - area[i2]) > seconds2)) flag2("/workArea", () => void (comp.workArea = [toFrames(a.workArea[0], a.fps), toFrames(a.workArea[1], a.fps)]));
+    for (const [name, fallback2] of Object.entries(EXPORT_DEFAULTS.comp)) {
+      const member = name;
+      const now = a[member] ?? fallback2;
+      if (!sameAttr(now, e[member] ?? fallback2)) this.attribute(comp, comp.id, "settings", member, now, `comp "${comp.name}"`);
+    }
+    if (!this.sameMarkers(ec.markers, ac.markers, (t) => t, seconds2)) flag2("/markers", () => void (comp.markers = this.keptMarkers(comp.markers, ac.markers, rated ? a.fps : fps)));
+    const marked = ac.markers.filter(markerNotHeld);
+    if (marked.length > 0) this.attribute(comp, comp.id, "markers", "attributes", marked, `comp "${comp.name}"`);
+  }
+  /** A member of a layer or a comp that is no property, where the IR has no field for it: a row, and the value in `extra` under a group that says what it is (P3-39). */
+  attribute(holder, id, group4, name, value, who) {
+    const pointer = `${group4}/${name}`;
+    this.counts.notTyped++;
+    (holder.extra ??= []).push({ mn: ATTRIBUTES, children: [{ mn: pointer, type: "Custom", value }] });
+    this.change(id, pointer, [], "untyped");
+    this.items.push(item6("warn", "HUMAN_NOT_TYPED", `${who} ${name}: changed in After Effects to ${JSON.stringify(value)}, and the IR has no field for it, so it stays there, kept in extra`, `${id} ${pointer}`));
+  }
+  /**
+   * A rate that moved: AE keeps seconds, so nothing else reads as moved, and the IR holds frames. Every frame of the comp moves by the ratio, and a time remap
+   * that reads this comp from outside holds its frames too, values and speeds (build-doc remapToHostFrames). A speed per second is not one. The comp's own duration and work
+   * area are the exception, which AE snaps up to whole frames (P3-37).
+   */
+  rescale(comp, fps) {
+    const from = comp.fps;
+    const on = (t) => toFrames(t / from, fps);
+    comp.fps = fps;
+    comp.durationFrames = wholeFrames(comp.durationFrames / from, fps);
+    if (comp.workArea) {
+      const start = wholeFrames(comp.workArea[0] / from, fps);
+      comp.workArea = [start, start + wholeFrames((comp.workArea[1] - comp.workArea[0]) / from, fps)];
+    }
+    rescaleMarkers(comp.markers, from, fps);
+    for (const layer2 of comp.layers) rescaleLayer(layer2, from, fps);
+    const f = fps / from;
+    for (const held of this.doc.comps) {
+      for (const layer2 of held.layers) {
+        if (layer2.kind !== "precomp" || layer2.comp !== comp.id || layer2.timeRemap === void 0) continue;
+        const remap2 = layer2.timeRemap;
+        if ("k" in remap2) remap2.k *= f;
+        else for (const key of remap2.keys) {
+          key.v *= f;
+          if (key.ae) for (const e of [...key.ae.easeIn, ...key.ae.easeOut]) e.speed *= f;
+        }
+      }
+    }
   }
   /** The human's markers of an export in the IR's frames, what the pipeline wrote left out. */
   humanMarkers(list5, fps) {
-    return list5.filter((m) => !ownMarker(m.comment)).map((m) => {
+    return list5.filter((m) => !ownMarker(m.comment)).sort((x, y) => x.t - y.t).map((m) => {
       const out2 = { t: toFrames(m.t, fps), comment: m.comment };
       if (m.duration !== void 0) out2.duration = toFrames(m.duration, fps);
       if (m.label !== void 0) out2.label = m.label;
@@ -242275,14 +243352,13 @@ var Overlay = class {
   keptMarkers(held, list5, fps) {
     return [...held.filter((m) => ownMarker(m.comment)), ...this.humanMarkers(list5, fps)];
   }
-  sameMarkers(eList, aList, mapped, fps) {
-    const e = eList.filter((m) => !ownMarker(m.comment)), a = aList.filter((m) => !ownMarker(m.comment));
+  sameMarkers(eList, aList, mapped, rule) {
+    const e = eList.filter((m) => !ownMarker(m.comment)).sort((x, y) => mapped(x.t) - mapped(y.t)), a = aList.filter((m) => !ownMarker(m.comment)).sort((x, y) => x.t - y.t);
     if (e.length !== a.length) return false;
-    const rule = timeRule({ fps, stretch: 100, startTime: 0 });
     return e.every((m, i2) => {
       const g = a[i2];
       const params = (x) => JSON.stringify(Object.entries(x.params ?? {}).sort(([p], [q]) => p < q ? -1 : 1));
-      return Math.abs(g.t - mapped(m.t)) <= rule && g.comment === m.comment && Math.abs((g.duration ?? 0) - (m.duration ?? 0)) <= rule && (g.label ?? 0) === (m.label ?? 0) && params(g) === params(m);
+      return Math.abs(g.t - mapped(m.t)) <= rule && g.comment === m.comment && Math.abs((g.duration ?? 0) - (m.duration ?? 0)) <= rule && (g.label ?? 0) === (m.label ?? 0) && params(g) === params(m) && (g.protected ?? false) === (m.protected ?? false);
     });
   }
   compareStack(ec, ac) {
@@ -242293,11 +243369,11 @@ var Overlay = class {
     if (e.some((t, i2) => t !== a[i2])) this.change(ec.id, "/layers", [], "stack");
   }
   // ---------------------------------------------------------------------------- one layer the ancestor holds
-  overlayLayer(e, a, layer2, ac, comp) {
+  overlayLayer(e, a, layer2, ac, comp, builtAt) {
     const id = layer2.id;
     const fps = ac.settings.fps;
     const ef = e.flags, af = a.flags;
-    const place2 = { fps, stretch: af.stretch, startTime: af.startTime * fps };
+    const place2 = { fps, stretch: af.stretch, startTime: af.startTime * fps, builtAt };
     const rule = timeRule(place2);
     const slid = Math.abs(af.startTime - ef.startTime) > rule || !sameNumber(af.stretch, ef.stretch);
     const mapped = (t) => af.startTime + (t - ef.startTime) * af.stretch / ef.stretch;
@@ -242338,6 +243414,10 @@ var Overlay = class {
       if (af.matte === null) delete layer2.matte;
       else layer2.matte = { source: this.idOf(af.matte.source), type: af.matte.type };
     });
+    for (const [name, fallback2] of Object.entries(EXPORT_DEFAULTS.layer)) {
+      const member = name;
+      if (member !== "timeRemapEnabled" && (af[member] ?? fallback2) !== (ef[member] ?? fallback2)) this.attribute(layer2, id, "flags", member, af[member] ?? fallback2, `"${layer2.name}"`);
+    }
     flag2("/inPoint", Math.abs(af.inPoint - mapped(ef.inPoint)) > rule, () => void (layer2.inPoint = toFrames(af.inPoint, fps)));
     flag2("/outPoint", Math.abs(af.outPoint - mapped(ef.outPoint)) > rule, () => void (layer2.outPoint = toFrames(af.outPoint, fps)));
     if (slid) {
@@ -242345,16 +243425,16 @@ var Overlay = class {
       if (!sameNumber(af.stretch, ef.stretch)) this.change(id, "/stretch", [], "flag");
       this.retime(layer2, ef, af, fps, ac.settings.height);
     }
-    const walk3 = { id, layer: layer2, comp, ac, fps, place: place2, mapped, slid, expectedStretch: ef.stretch, separation: ef.dimensionsSeparated !== af.dimensionsSeparated, paints: this.paintsOf(a), token: a.identity.token };
+    const walk3 = { id, layer: layer2, comp, ac, fps, place: place2, mapped, slid, expectedStretch: ef.stretch, separation: ef.dimensionsSeparated !== af.dimensionsSeparated, paints: this.paintsOf(a, ac), token: a.identity.token, live: a, built: e };
     if (walk3.separation) this.separate(a, walk3);
     this.walkGroup(e.props, a.props, [], [], walk3);
-    if (!this.sameMarkersOf(e, a, mapped, fps)) {
-      layer2.markers = this.keptMarkers(layer2.markers, markersOf(a), fps);
-      this.change(id, "/markers", ["ADBE Marker"], "leaf");
-    }
-  }
-  sameMarkersOf(e, a, mapped, fps) {
-    return this.sameMarkers(markersOf(e), markersOf(a), mapped, fps);
+    const remapped = layer2.timeRemap !== void 0;
+    if (this.reading.runs === true && (af.timeRemapEnabled ?? false) !== remapped) this.attribute(layer2, id, "flags", "timeRemapEnabled", af.timeRemapEnabled ?? false, `"${layer2.name}"`);
+    const markersMoved = !this.sameMarkers(markersOf(e), markersOf(a), mapped, rule);
+    if (markersMoved || !sameNumber(fps, builtAt)) layer2.markers = this.keptMarkers(layer2.markers, markersOf(a), fps);
+    if (markersMoved) this.change(id, "/markers", ["ADBE Marker"], "leaf");
+    const marked = markersOf(a).filter(markerNotHeld);
+    if (marked.length > 0) this.untyped({ mn: "ADBE Marker", type: "Custom", value: marked }, ["ADBE Marker"], walk3, MARKER_ATTRS.filter((f) => marked.some((m) => m[f] !== void 0)).join(", "), "ADBE Marker");
   }
   /**
    * A slide or a stretch moves what stands in layer time and changes nothing about it: a track keeps its keys, at new times, and what `baked` says of
@@ -242368,8 +243448,9 @@ var Overlay = class {
     layer2.outPoint = toFrames(af.outPoint, fps);
     if (af.stretch === 100) delete layer2.stretch;
     else layer2.stretch = af.stretch;
-    if (keysReversed(ef.stretch) !== keysReversed(af.stretch)) return;
+    const reversed2 = keysReversed(ef.stretch) !== keysReversed(af.stretch);
     walkTracks(layer2, (track, pointer) => {
+      if (reversed2 && track.keys.length > 1) return;
       const speeds = trackSpeedUnit(pointer, layer2, compHeight) / trackSpeedUnit(pointer, before, compHeight);
       for (const key of track.keys) {
         key.t = frames2(key.t);
@@ -242390,22 +243471,48 @@ var Overlay = class {
       this.change(layer2.id, "/comp", [], "leaf");
       return;
     }
-    const same5 = es.kind === as.kind && es.name === as.name && es.width === as.width && es.height === as.height && (es.color === void 0 || as.color !== void 0 && sameBackground(as.color, es.color));
-    if (same5) return;
+    const same5 = es.kind === as.kind && es.name === as.name && es.width === as.width && es.height === as.height && (es.color === void 0 || as.color === void 0 ? es.color === as.color : sameBackground(as.color, es.color));
+    if (same5 || this.solidFollows(es, as, layer2)) return;
     this.counts.notTyped++;
+    (layer2.extra ??= []).push({ mn: ATTRIBUTES, children: [{ mn: "source", type: "Custom", value: as }] });
     this.change(layer2.id, "/source", [], "untyped");
-    this.items.push(item5("warn", "HUMAN_NOT_TYPED", `"${layer2.name}": its source changed in After Effects (${JSON.stringify(as)}), which the document does not follow`, layer2.id, { source: as }));
+    this.items.push(item6("warn", "HUMAN_NOT_TYPED", `"${layer2.name}": its source changed in After Effects (${JSON.stringify(as)}), which the document does not follow`, `${layer2.id} /source`, { source: as }));
   }
-  /** The streams of a layer joined to its paints: walk order over what AE holds, whatever was added above one (P3-17). */
-  paintsOf(a) {
+  /** Solid Settings: the size and color are the footage's, which the document holds (P3-44). In a footage of this layer's own: two layers may share one, and only this one is read here. */
+  solidFollows(es, as, layer2) {
+    const held = layer2.kind === "solid" || layer2.kind === "adjustment" ? this.doc.footage.find((f) => f.id === layer2.footage) : void 0;
+    if (held?.source.kind !== "solid" || layer2.kind !== "solid" && layer2.kind !== "adjustment" || es.kind !== as.kind || as.color === void 0 || as.width === void 0 || as.height === void 0) return false;
+    const id = derivedId("footage", layer2.id);
+    const source = { kind: "solid", color: as.color.slice(0, 3), width: as.width, height: as.height };
+    this.doc.footage = [...this.doc.footage.filter((f) => f.id !== id), { ...held, id, source }];
+    layer2.footage = id;
+    this.change(layer2.id, "/footage", [], "leaf");
+    return true;
+  }
+  /**
+   * The streams of a layer joined to its paints: walk order over what AE holds, whatever was added above one (P3-17). A stream is filed under the token on its layer's comment, and
+   * a layer that lost it has its streams under '', so what joins is the token where it tells, and the comp and layer name otherwise (P3-40): a copy keeps the token and
+   * AE numbers its name.
+   */
+  paintsOf(a, ac) {
     const out2 = /* @__PURE__ */ new Map();
-    const streams = this.gradients[a.identity.token];
-    if (streams === void 0) return out2;
+    const id = this.idOf(a.identity.token);
+    const token = this.identity.held.get(id);
+    const inComp2 = (this.gradients[token ?? ""] ?? []).filter((s) => s.comp === void 0 || s.comp === ac.name);
+    const inLayers = (list5) => new Set(list5.map((s) => s.layer)).size;
+    const named = inComp2.filter((s) => s.name === void 0 || s.name === a.identity.name);
+    const streams = token !== void 0 && inLayers(inComp2) === 1 ? inComp2 : named;
+    if (streams.length === 0) return out2;
+    if (inLayers(streams) > 1) {
+      this.repeated.add(id);
+      this.items.push(item6("warn", "GRADIENT_TOKEN_REPEATED", `"${a.identity.name}": ${inLayers(streams)} layers of comp "${ac.name}" in the saved project hold ${token ?? "no token"} and this name, and nothing else says whose gradient stream is whose, so its stops are not compared`, id));
+      return out2;
+    }
     let ordinal = -1;
     const stack = [a.props];
     while (stack.length) {
       const n = stack.pop();
-      if (!isGroup(n)) continue;
+      if (!isGroup2(n)) continue;
       if (PAINTS.has(n.mn)) {
         ordinal++;
         const stream = streams.find((s) => s.paint === ordinal);
@@ -242434,24 +243541,25 @@ var Overlay = class {
     const eKids = e.children.filter((c) => c.mn !== "ADBE Marker");
     const aKids = a.children.filter((c) => c.mn !== "ADBE Marker" && c.mn !== MATERIALS);
     if (a.children.some((c) => c.mn === MATERIALS)) this.counts.filtered++;
-    const { pairs, added, removed } = align(eKids, aKids);
+    const { pairs, added, removed } = align(eKids, aKids, indexed2 ? (i2, j) => distance(eKids[i2], aKids[j]) : void 0);
+    if (indexed2) this.compareOrder(pairs, ePath, aPath, w2);
     for (const [i2, j] of pairs) {
       const ec = eKids[i2], ac = aKids[j];
       if (sep(ec)) continue;
       const eNext = [...ePath, indexed2 ? `${ec.mn}:${e.children.indexOf(ec) + 1 - markerShift(e)}` : ec.mn];
       const aNext = [...aPath, indexed2 ? `${ac.mn}:${a.children.indexOf(ac) + 1 - markerShift(a)}` : ac.mn];
       if (eNext.at(-1) !== aNext.at(-1)) (this.shifted[w2.id] ??= {})[eNext.join("/")] = aNext;
-      if (isGroup(ec) && isGroup(ac)) {
+      if (isGroup2(ec) && isGroup2(ac)) {
         this.compareGroup(ec, ac, eNext, aNext, w2);
         this.walkGroup(ec, ac, eNext, aNext, w2);
-      } else if (!isGroup(ec) && !isGroup(ac)) this.compareLeaf(ec, ac, eNext, aNext, w2);
+      } else if (!isGroup2(ec) && !isGroup2(ac)) this.compareLeaf(ec, ac, eNext, aNext, w2);
       else this.notTyped(ac, aNext, w2);
     }
     for (const j of added) {
       const ac = aKids[j];
       if (sep(ac)) continue;
       const aNext = [...aPath, indexed2 ? `${ac.mn}:${a.children.indexOf(ac) + 1 - markerShift(a)}` : ac.mn];
-      if (holdsItems(e.mn) && isGroup(ac)) this.humanItem(ac, aPath, aNext, w2);
+      if (holdsItems(e.mn) && isGroup2(ac)) this.humanItem(ac, aPath, aNext, w2);
       else this.notTyped(ac, aNext, w2);
     }
     for (const i2 of removed) {
@@ -242460,36 +243568,63 @@ var Overlay = class {
       this.itemRemoved(ec, [...ePath, indexed2 ? `${ec.mn}:${e.children.indexOf(ec) + 1 - markerShift(e)}` : ec.mn], w2);
     }
   }
+  /** The order of what stands in both, within a parent: a swap of Fill and Stroke changes the picture and no leaf (P3-29). The list follows when every write through the ancestor's indices is done. */
+  compareOrder(pairs, ePath, aPath, w2) {
+    if (pairs.every(([, j], k) => k === 0 || pairs[k - 1][1] < j)) return;
+    const at2 = listPointer(ePath);
+    const held = at2 === null ? void 0 : resolve(w2.layer, at2)?.value;
+    this.change(w2.id, at2 ?? ePath.join("/"), aPath, "stack");
+    if (!Array.isArray(held)) return;
+    const ordered = [...pairs].sort((x, y) => x[1] - y[1]).map(([i2]) => held[i2]);
+    this.reorders.push(() => void held.splice(0, held.length, ...ordered));
+  }
   compareGroup(e, a, ePath, aPath, w2) {
-    const pointer = groupPointer(ePath);
+    const pointer = /:\d+$/.test(ePath[ePath.length - 1]) ? groupPointer(ePath) : null;
     const held = pointer === null ? void 0 : resolve(w2.layer, pointer)?.value;
+    const at2 = (field) => `${pointer ?? ePath.join("/")}/${field}`;
     const set = (field, value) => {
-      if (held !== void 0) held[field] = value;
-      this.change(w2.id, `${pointer ?? ePath.join("/")}/${field}`, aPath, "group");
+      held[field] = value;
+      this.change(w2.id, at2(field), aPath, "group");
     };
-    if (e.name !== void 0 && a.name !== e.name) set("name", a.name);
-    if (a.enabled !== void 0 && a.enabled !== (e.enabled ?? true)) set("enabled", a.enabled);
+    const shapeItem = held !== void 0 && ePath[0] === "ADBE Root Vectors Group";
+    if (held !== void 0 && a.name !== void 0 && (e.name !== void 0 ? a.name !== e.name : !defaultName(e.mn, a.name))) {
+      if (e.mn === "ADBE Text Selector") this.untyped({ ...a, children: [] }, aPath, w2, `its name, ${JSON.stringify(a.name)}`, at2("name"));
+      else set("name", a.name);
+    }
+    if (a.enabled !== void 0 && a.enabled !== (e.enabled ?? true)) {
+      if (shapeItem) set("enabled", a.enabled);
+      else this.untyped({ ...a, children: [] }, aPath, w2, `switched ${a.enabled ? "on" : "off"}`, at2("enabled"));
+    }
     if (e.attrs !== void 0 && a.attrs !== void 0) {
+      const moved2 = a.attrs.maskMode !== void 0 && a.attrs.maskMode !== e.attrs.maskMode || a.attrs.inverted !== void 0 && a.attrs.inverted !== e.attrs.inverted || a.attrs.locked !== void 0 && a.attrs.locked !== e.attrs.locked;
       if (a.attrs.maskMode !== void 0 && a.attrs.maskMode !== e.attrs.maskMode) set("mode", a.attrs.maskMode);
       if (a.attrs.inverted !== void 0 && a.attrs.inverted !== e.attrs.inverted) set("inverted", a.attrs.inverted);
       if (a.attrs.locked !== void 0 && a.attrs.locked !== e.attrs.locked) set("locked", a.attrs.locked);
+      if (moved2) notDerived(w2.layer);
+    }
+    if (a.attrs !== void 0) {
+      const names3 = Object.entries(EXPORT_DEFAULTS.mask).filter(([name, fallback2]) => (a.attrs?.[name] ?? fallback2) !== (e.attrs?.[name] ?? fallback2)).map(([name]) => name);
+      if (names3.length > 0) this.untyped({ ...a, children: [] }, aPath, w2, `its ${names3.join(", ")}`, at2("attrs"));
     }
     const stream = w2.paints.get(a);
     if (PAINTS.has(a.mn) && held !== void 0) this.compareStops(held, stream, pointer, aPath, w2);
   }
   compareStops(paint, stream, pointer, aPath, w2) {
     if (stream === void 0) {
-      this.uncompared.push({ id: w2.id, pointer: `${pointer}/stops`, reason: "no stream joined this paint: no saved project came with the export, or the paint holds the AE default" });
+      const lost = !this.identity.held.has(w2.id) && Object.keys(this.gradients).length > 0;
+      const reason = this.repeated.has(w2.id) ? "its token repeats in the saved project, on layers of one comp and name, so no stream can be joined to this paint" : lost ? `this layer lost its token and no stream of the saved project stands in comp "${w2.ac.name}" on a layer named "${w2.live.identity.name}": a human renamed it too, or the paint holds the AE default` : "no stream joined this paint: no saved project came with the export, or the paint holds the AE default";
+      this.uncompared.push({ id: w2.id, pointer: `${pointer}/stops`, reason, ...this.repeated.has(w2.id) || lost ? { warn: true } : {} });
       return;
     }
     if (stream.error !== void 0) {
-      this.items.push(item5("warn", "GRADIENT_BLOB_UNPARSED", `"${w2.layer.name}" ${paint.name}: ${stream.error}; the stops stand as the build sent them`, w2.id));
+      this.items.push(item6("warn", "GRADIENT_BLOB_UNPARSED", `"${w2.layer.name}" ${paint.name}: ${stream.error}; the stops stand as the build sent them`, w2.id));
       this.uncompared.push({ id: w2.id, pointer: `${pointer}/stops`, reason: stream.error });
       return;
     }
-    if (stream.keyed) this.items.push(item5("loss", "GRADIENT_ANIM_REJECTED", `"${w2.layer.name}" ${paint.name}: a human animated the gradient, and no script can write Grad Colors, so the first key's stops stand (11.1)`, w2.id));
+    if (stream.keyed) this.items.push(item6("loss", "GRADIENT_ANIM_REJECTED", `"${w2.layer.name}" ${paint.name}: a human animated the gradient, and no script can write Grad Colors, so the first key's stops stand (11.1)`, w2.id));
     if (stream.stops === null || sameStops(stream.stops, paint.stops)) return;
     paint.stops = stream.stops;
+    delete paint.preset;
     this.change(w2.id, `${pointer}/stops`, aPath, "stops");
   }
   // ---------------------------------------------------------------------------- one leaf
@@ -242509,7 +243644,7 @@ var Overlay = class {
     }
     return null;
   }
-  compareLeaf(e, a, ePath, aPath, w2) {
+  compareLeaf(e, whole, ePath, aPath, w2) {
     if (e.type === "NoValue" || e.mn === "ADBE Vector Grad Colors") return;
     if (e.type === "Custom") {
       this.uncompared.push({ id: w2.id, pointer: ePath.join("/"), reason: "a Custom value has no readable form" });
@@ -242519,55 +243654,86 @@ var Overlay = class {
     const pointer = this.pointerOf(ePath, w2.layer);
     const shown = pointer ?? ePath.join("/");
     const type = e.type;
+    const row = lookup(e.mn);
+    const depth = type === "ThreeD" || type === "ThreeDSpatial" ? flatten2(whole, e, type === "ThreeD" ? 100 : 0) : null;
+    const a = oneRemapKey(e, depth?.flat ?? whole, w2.live.flags.startTime, timeRule(w2.place));
+    if (depth?.moved === true) this.untyped(whole, aPath, w2, "its third dimension", shown);
     const stretch = w2.layer.stretch;
+    const limit = e.mn === "ADBE Time Remapping" ? this.actual.comps.find((c) => c.id === w2.live.source?.comp)?.settings.duration : void 0;
+    const clamp2 = (v) => limit !== void 0 && typeof v === "number" ? Math.min(v, limit) : v;
     let keys = null;
+    let typed = true;
     if (e.keys === void 0 !== (a.keys === void 0)) keys = [];
     else if (e.keys !== void 0 && a.keys !== void 0) {
-      const want = inCompOrder(e, w2.expectedStretch).keys;
+      const want = inCompOrder(e, w2.expectedStretch).keys.map((k) => ({ ...k, v: clamp2(k.v) }));
       const got = inCompOrder(a, stretch).keys;
       this.counts.keys += want.length;
       const info = rawTypeInfo(type);
       const at2 = pointer ?? "";
       const unit = pointer === null ? 1 : trackSpeedUnit(at2, w2.layer, w2.ac.settings.height);
       const trip = pointer === null ? null : pointSpeedTrip(at2, w2.layer, this.doc);
-      const moved2 = keysThatDiffer(type, w2.slid ? want.map((k) => ({ ...k, t: w2.mapped(k.t) })) : want, got, info, w2.place, unit, trip);
+      const onPlace = w2.slid ? want.map((k) => ({ ...k, t: w2.mapped(k.t) })) : want;
+      const moved2 = keysThatDiffer(type, onPlace, got, info, w2.place, unit, trip, this.reading);
       if (moved2.length > 0) keys = moved2;
-    } else if (e.value !== void 0 && !sameValue2(type, a.value, e.value)) keys = [];
-    const expressionMoved = (e.expression ?? null) !== (a.expression ?? null);
+      if (moved2.length > 0 && type === "TextDocument") typed = keysThatDiffer(type, onPlace, got, info, w2.place, unit, trip, { ...this.reading, heldOnly: true }).length > 0;
+    } else if (e.value !== void 0 && !sameValue2(type, a.value, clamp2(e.value), this.reading)) {
+      keys = [];
+      if (type === "TextDocument") typed = sameValue2(type, a.value, e.value, { ...this.reading, heldOnly: true }) === false;
+    }
+    const off = a.expressionOff !== void 0;
+    const expressionMoved = !off && (e.expression ?? null) !== (a.expression ?? null);
+    if (off) this.untyped(a, aPath, w2, "its expression is switched off, which the document keeps,", shown);
     if (keys === null && !expressionMoved) return;
-    const kind = a.keys !== void 0 || e.keys !== void 0 ? "keys" : "leaf";
-    this.change(w2.id, shown, aPath, pointer === null ? "untyped" : kind, keys !== null && keys.length > 0 ? keys : void 0);
-    if (pointer === null) {
-      this.counts.notTyped++;
-      this.keepInExtra(a, aPath, w2);
+    if (type === "TextDocument" && keys !== null) {
+      const names3 = this.textNotHeld(e, a);
+      if (names3.length > 0) this.untyped(a, aPath, w2, `its ${names3.join(", ")}`, shown, keys.length > 0 ? keys : void 0);
+      if (!typed && !expressionMoved) return;
+    }
+    const held = pointer === null ? void 0 : resolve(w2.layer, pointer);
+    const plain3 = held !== void 0 && held.value !== void 0 && !isAnimated4(held.value);
+    if (held === void 0 || row === void 0 || plain3 && (a.keys !== void 0 || a.expression !== void 0) || plain3 && a.value === null || w2.layer.kind === "text" && pointer === "/transform/anchor" && (a.keys !== void 0 || a.expression !== void 0)) {
+      this.untyped(a, aPath, w2, a.keys !== void 0 ? "keys" : a.expression !== void 0 ? "an expression" : "a value", shown, keys !== null && keys.length > 0 ? keys : void 0);
       return;
     }
-    const held = resolve(w2.layer, pointer);
-    if (held === void 0) {
-      this.counts.notTyped++;
-      this.keepInExtra(a, aPath, w2);
-      return;
-    }
-    const row = lookup(e.mn);
-    if (row === void 0) {
-      this.counts.notTyped++;
-      this.keepInExtra(a, aPath, w2);
-      return;
-    }
+    this.change(w2.id, shown, aPath, a.keys !== void 0 || e.keys !== void 0 ? "keys" : "leaf", keys !== null && keys.length > 0 ? keys : void 0);
+    if (pointer?.startsWith("/masks/") === true) notDerived(w2.layer);
+    if (pointer?.endsWith("/path") === true) delete held.parent["squircle"];
     if (type === "TextDocument" && a.keys === void 0 && e.keys === void 0 && isAnimated4(held.value) && "k" in held.value) {
-      const fields = textFieldsThatDiffer(a.value, e.value);
-      held.value.k = textFromNative(a.value, this.ctx(w2.fps), held.value.k, fields);
+      const fields = textDiff(a.value, e.value, this.reading).fields;
+      if (fields.length > 0) held.value.k = textFromNative(a.value, this.ctx(w2.fps), held.value.k, fields);
+      if (fields.includes("box") && w2.layer.kind === "text") this.unplaced(w2.layer, w2);
+      if (a.expression !== void 0) held.value.expression = a.expression;
+      else if (e.expression !== void 0) delete held.value.expression;
       return;
     }
-    const value = this.animated(row, a, held.value, pointer, w2);
-    if (expressionMoved && a.expression === void 0 && isAnimated4(value)) delete value.expression;
-    held.parent[held.key] = value;
+    if (type === "TextDocument" && w2.layer.kind === "text" && a.keys !== void 0 && this.textBoxMoved(e, a)) this.unplaced(w2.layer, w2);
+    held.parent[held.key] = this.animated(row, a, held.value, pointer, w2, e);
+  }
+  /** The values of a text leaf, side by side: key by key where both hold as many, and each key of AE's against the static or the first of the other where not. */
+  textPairs(e, a) {
+    const was = e.value ?? e.keys?.[0]?.v;
+    if (was === void 0) return [];
+    if (a.keys === void 0) return a.value === void 0 ? [] : [[a.value, was]];
+    const same5 = e.keys?.length === a.keys.length;
+    return a.keys.map((k, i2) => [k.v, same5 ? e.keys?.[i2]?.v : was]);
+  }
+  textNotHeld(e, a) {
+    return [...new Set(this.textPairs(e, a).flatMap(([x, y]) => textDiff(x, y, this.reading).notHeld))];
+  }
+  textBoxMoved(e, a) {
+    return this.textPairs(e, a).some(([x, y]) => textDiff(x, y, this.reading).fields.includes("box"));
+  }
+  /** What placed a box was the importer's prediction, and a human's box says nothing of it: a build would work the anchor out from a pin AE does not hold, so the anchor is AE's from here. */
+  unplaced(layer2, w2) {
+    delete layer2.place;
+    const anchor = w2.live.props.children.find((c) => c.mn === "ADBE Transform Group")?.children.find((c) => c.mn === "ADBE Anchor Point");
+    if (Array.isArray(anchor?.value) && "k" in layer2.transform.anchor) layer2.transform.anchor = { k: [anchor.value[0], anchor.value[1]] };
   }
   /** A leaf as the IR holds it, from what AE holds. A changed track starts over: no provenance survives it, and the owner says whose it is (P3-4). */
-  animated(row, a, was, pointer, w2) {
+  animated(row, a, was, pointer, w2, e) {
     const ctx = this.ctx(w2.fps, this.nestedFps(w2.layer, row));
     const sample = isAnimated4(was) ? "k" in was ? was.k : was.keys[0]?.v : was;
-    const expression = a.expression ?? (isAnimated4(was) ? was.expression : void 0);
+    const expression = a.expression ?? (isAnimated4(was) && (e?.expression === void 0 || a.expressionOff !== void 0) ? was.expression : void 0);
     if (a.keys !== void 0) {
       const keys = keysFromNative(row, a.keys, w2.layer, pointer, w2.ac.settings.height, ctx, sample);
       return expression !== void 0 ? { keys, owner: "human", expression } : { keys, owner: "human" };
@@ -242586,22 +243752,26 @@ var Overlay = class {
   }
   /** A leaf or a fixed group nothing expected: at AE's default it is nobody's work, and otherwise a human's, kept in `extra` (P3-9). */
   notTyped(a, aPath, w2) {
-    if (isGroup(a)) {
+    if (isGroup2(a)) {
       if (a.mn === MATERIALS) return;
       if (a.enabled === false) this.untyped(a, aPath, w2);
       else {
         a.children.forEach((c, i2) => {
           const next = [...aPath, lookup(a.mn)?.indexed === true ? `${c.mn}:${i2 + 1}` : c.mn];
-          if (holdsItems(a.mn) && isGroup(c)) this.humanItem(c, aPath, next, w2);
+          if (holdsItems(a.mn) && isGroup2(c)) this.humanItem(c, aPath, next, w2);
           else this.notTyped(c, next, w2);
         });
       }
       return;
     }
     if (a.type === "NoValue" || a.mn === "ADBE Vector Grad Colors") return;
-    if (a.mn === "ADBE Time Remapping") {
+    if (a.mn === "ADBE Time Remapping" && w2.layer.kind === "precomp") {
       w2.layer.timeRemap = this.animated(lookup(a.mn), a, void 0, "/timeRemap", w2);
       this.change(w2.id, "/timeRemap", aPath, "keys");
+      return;
+    }
+    if (a.mn === "ADBE Anchor Point" && w2.layer.kind === "text") {
+      this.solvedAnchor(a, aPath, w2.layer, w2);
       return;
     }
     if (a.keys === void 0 && a.expression === void 0) {
@@ -242617,44 +243787,68 @@ var Overlay = class {
     }
     this.untyped(a, aPath, w2);
   }
-  untyped(a, aPath, w2) {
+  /**
+   * A box a build cannot pin (vAlign CENTER or BOTTOM, or no first baseline to pin to): the runtime reads where AE set the first baseline and writes the anchor from it, so expected leaves the leaf
+   * out (leaves.ts anchorUnknown) and only the run knows it, by baselineLocs. Without a run nothing says what it should read, which is said (kitchen fixture, real AE).
+   */
+  solvedAnchor(a, aPath, layer2, w2) {
+    const y = this.solved[w2.id];
+    const leaf = w2.built.props.children.find((c) => c.mn === "ADBE Text Properties")?.children.find((c) => c.mn === "ADBE Text Document");
+    const doc = leaf?.value ?? leaf?.keys?.[0]?.v;
+    const box = doc?.box;
+    if (y === void 0 || box === void 0 || a.keys !== void 0) {
+      if (a.keys === void 0 && a.expression === void 0) this.uncompared.push({ id: w2.id, pointer: "/transform/anchor", reason: "the run places this box by what it read and no run was read, so nothing says what its anchor should read" });
+      else this.untyped(a, aPath, w2, a.keys !== void 0 ? "keys" : "an expression", "/transform/anchor");
+      return;
+    }
+    if (a.expression !== void 0 || !sameValue2(a.type, a.value, [boxAnchorX(box.size[0], doc?.justification ?? 0), y, 0])) this.untyped(a, aPath, w2, a.expression !== void 0 ? "an expression" : "a value", "/transform/anchor");
+  }
+  untyped(a, aPath, w2, what = "its value", pointer = aPath.join("/"), keys) {
     this.counts.notTyped++;
     this.keepInExtra(a, aPath, w2);
-    this.change(w2.id, aPath.join("/"), aPath, "untyped");
-    this.items.push(item5("warn", "HUMAN_NOT_TYPED", `"${w2.layer.name}": ${aPath[aPath.length - 1]} differs from After Effects' default and the typed model has no field for it, so it is kept in extra`, `${w2.id} ${aPath.join("/")}`, { path: aPath }));
+    this.change(w2.id, pointer, aPath, "untyped", keys);
+    this.items.push(item6("warn", "HUMAN_NOT_TYPED", `"${w2.layer.name}" ${aPath[aPath.length - 1]}: ${what} changed in After Effects and the IR has no field for it, so it stays there, kept in extra`, `${w2.id} ${pointer}`, { path: aPath }));
   }
   /** A human's item in an indexed group passes through in `extra`, with a row (P3-9). */
   humanItem(a, parent, aPath, w2) {
     this.counts.notTyped++;
     (w2.layer.extra ??= []).push(extraAt(parent, a, w2.fps));
     this.change(w2.id, aPath.join("/"), aPath, "item-added");
-    this.items.push(item5("info", "HUMAN_ITEM_ADDED", `"${w2.layer.name}": ${a.name ?? a.mn} is a human's, and passes through in extra`, `${w2.id} ${aPath.join("/")}`, { path: aPath }));
+    this.items.push(item6("info", "HUMAN_ITEM_ADDED", `"${w2.layer.name}": ${a.name ?? a.mn} is a human's, and passes through in extra`, `${w2.id} ${aPath.join("/")}`, { path: aPath }));
   }
+  /** What a build made and AE no longer holds: an indexed item or a style leaves its list, a property an animator or a layer can do without its field, and nothing else can go. */
   itemRemoved(e, ePath, w2) {
-    const pointer = groupPointer(ePath) ?? this.pointerOf(ePath, w2.layer);
-    if (pointer !== null) {
-      const held = resolve(w2.layer, pointer);
-      if (held !== void 0) {
-        const list5 = held.parent;
-        const gone = held.value;
-        this.removals.push(() => {
-          if (Array.isArray(list5)) list5.splice(list5.indexOf(gone), 1);
-          else delete held.parent[held.key];
-        });
-      }
-    }
+    const last = ePath[ePath.length - 1];
+    const style = STYLE_KIND.get(e.mn);
+    const pointer = style !== void 0 ? `/styles/${style}` : isGroup2(e) && /:\d+$/.test(last) ? groupPointer(ePath) : this.pointerOf(ePath, w2.layer);
+    const held = pointer === null ? void 0 : resolve(w2.layer, pointer);
+    const optional = pointer !== null && (/^\/animators\/\d+\/props\//.test(pointer) || pointer === "/timeRemap");
+    if (held !== void 0 && Array.isArray(held.parent)) {
+      const list5 = held.parent;
+      const gone = held.value;
+      this.removals.push(() => {
+        const at2 = list5.indexOf(gone);
+        if (at2 >= 0) list5.splice(at2, 1);
+      });
+      if (pointer?.startsWith("/masks/") === true) notDerived(w2.layer);
+    } else if (held !== void 0 && optional) this.removals.push(() => void delete held.parent[held.key]);
+    else if (isGroup2(e)) return this.walkGone(e, ePath, w2);
+    else return this.untyped(e, ePath, w2, "it is gone, which", pointer ?? ePath.join("/"));
     this.change(w2.id, pointer ?? ePath.join("/"), ePath, "item-removed");
-    this.items.push(item5("info", "HUMAN_ITEM_REMOVED", `"${w2.layer.name}": ${e.mn} is gone from After Effects`, `${w2.id} ${ePath.join("/")}`, { path: ePath }));
+    this.items.push(item6("info", "HUMAN_ITEM_REMOVED", `"${w2.layer.name}": ${e.mn} is gone from After Effects`, `${w2.id} ${ePath.join("/")}`, { path: ePath }));
+  }
+  /** A fixed group gone: what stood in it is gone, one by one. */
+  walkGone(e, ePath, w2) {
+    const indexed2 = lookup(e.mn)?.indexed === true;
+    e.children.forEach((c, i2) => this.itemRemoved(c, [...ePath, indexed2 ? `${c.mn}:${i2 + 1}` : c.mn], w2));
   }
   // ---------------------------------------------------------------------------- a layer nothing in the ancestor holds
   humanLayer(a, ac, comp) {
     const fps = ac.settings.fps;
     const id = this.idOf(a.identity.token);
-    const known = id.startsWith("ae:");
-    const copyOf = a.identity.copyOf;
+    const copyOf = this.identity.copies.get(id);
     if (!this.kept.has(id)) {
-      if (!known) this.items.push(item5("warn", "IDENTITY_LOW_CONFIDENCE", `"${a.identity.name}" carries ${a.identity.token}, which no layer of the ancestor holds: another project's paste, or a layer of an earlier build. It is read as a human's`, id));
-      this.items.push(item5("info", "HUMAN_LAYER_ADDED", `"${a.identity.name}" is a human's, in comp ${ac.id}${copyOf !== void 0 ? `, a copy of ${copyOf}` : ""}`, id, { comp: ac.id, ...copyOf !== void 0 ? { copyOf } : {} }));
+      this.items.push(item6("info", "HUMAN_LAYER_ADDED", `"${a.identity.name}" is a human's, in comp ${ac.id}${copyOf !== void 0 ? `, a copy of ${copyOf}` : ""}`, id, { comp: ac.id, ...copyOf !== void 0 ? { copyOf } : {} }));
       this.added.push({ id, comp: comp.id, ...copyOf !== void 0 ? { copyOf } : {} });
     }
     const layer2 = this.typedLayer(a, id, fps, ac);
@@ -242706,7 +243900,7 @@ var Overlay = class {
         return { ...base2, kind: "null" };
       default:
         this.counts.notTyped++;
-        this.items.push(item5("info", "HUMAN_NOT_TYPED", `"${a.identity.name}" is a ${source?.kind ?? "layer"} the IR has no kind for: a null stands for it, its export in extra`, id));
+        this.items.push(item6("info", "HUMAN_NOT_TYPED", `"${a.identity.name}" is a ${source?.kind ?? "layer"} the IR has no kind for: a null stands for it, its export in extra`, id));
         return { ...base2, kind: "null" };
     }
   }
@@ -242721,13 +243915,19 @@ var Overlay = class {
   typedTransform(a, layer2, ac, fps) {
     const group4 = a.props.children.find((c) => c.mn === "ADBE Transform Group");
     if (group4 === void 0) return;
-    const w2 = { id: layer2.id, layer: layer2, comp: null, ac, fps, place: { fps, stretch: layer2.stretch ?? 100, startTime: layer2.startTime }, mapped: (t) => t, slid: false, expectedStretch: layer2.stretch ?? 100, separation: false, paints: /* @__PURE__ */ new Map(), token: a.identity.token };
+    const w2 = { id: layer2.id, layer: layer2, comp: null, ac, fps, place: { fps, stretch: layer2.stretch ?? 100, startTime: layer2.startTime }, mapped: (t) => t, slid: false, expectedStretch: layer2.stretch ?? 100, separation: false, paints: /* @__PURE__ */ new Map(), token: a.identity.token, live: a, built: a };
     for (const c of group4.children) {
-      if (isGroup(c)) continue;
+      if (isGroup2(c)) continue;
       const row = lookup(c.mn);
       if (!row?.ir) continue;
       const held = resolve(layer2, row.ir === "/transform/position/x" || row.ir === "/transform/position/y" ? "/transform/position" : row.ir);
       if (held === void 0) continue;
+      if (layer2.kind === "text" && row.ir === "/transform/anchor" && c.keys !== void 0) {
+        this.counts.notTyped++;
+        this.items.push(item6("warn", "HUMAN_NOT_TYPED", `"${layer2.name}" ADBE Anchor Point: keys changed in After Effects and the IR has no field for them, so they stay there, kept in extra`, `${layer2.id} /transform/anchor`));
+        held.parent[held.key] = { k: fromNative(row, c.keys[0]?.v, this.ctx(fps), [0, 0]) };
+        continue;
+      }
       if (row.ir.endsWith("/x") || row.ir.endsWith("/y")) {
         const t = layer2.transform;
         const sep = isAnimated4(t.position) ? { separated: true } : t.position;
@@ -242740,7 +243940,7 @@ var Overlay = class {
     const leaf = a.props.children.find((c) => c.mn === "ADBE Text Properties")?.children.find((c) => c.mn === "ADBE Text Document");
     const ctx = this.ctx(ac.settings.fps);
     if (leaf?.value !== void 0) return { k: textFromNative(leaf.value, ctx) };
-    if (leaf?.keys !== void 0) return { keys: leaf.keys.map((k) => ({ ...k, t: toFrames(k.t, ctx.fps), v: textFromNative(k.v, ctx) })), owner: "human" };
+    if (leaf?.keys !== void 0) return { keys: inComp(leaf.keys, a.flags.stretch).map((k) => ({ ...k, t: toFrames(k.t, ctx.fps), v: textFromNative(k.v, ctx) })), owner: "human" };
     return { k: textFromNative({ text: "" }, ctx) };
   }
   /** A human's shape: the items the union holds typed, by the IR field of each row. An item it does not hold ends the typing, and the export in extra still has it all. */
@@ -242752,7 +243952,7 @@ var Overlay = class {
     const items = (group4, at2) => {
       const out2 = [];
       for (const [n, c] of group4.children.entries()) {
-        if (!isGroup(c)) continue;
+        if (!isGroup2(c)) continue;
         const one2 = typed(c, `${at2}:${n}`);
         if (one2 === null) return null;
         out2.push(one2);
@@ -242761,11 +243961,11 @@ var Overlay = class {
     };
     const fields = (g, into) => {
       for (const c of g.children) {
-        if (isGroup(c) || !c.mn) continue;
+        if (isGroup2(c) || !c.mn) continue;
         const row = lookup(c.mn);
         const field = row?.ir?.split("/").pop();
         if (row === void 0 || field === void 0) continue;
-        into[field] = c.keys !== void 0 ? { keys: c.keys.map((k) => ({ t: toFrames(k.t, fps), v: fromNative(row, k.v, ctx), ...k.ae ? { ae: k.ae } : {} })), owner: "human" } : { k: fromNative(row, c.value, ctx) };
+        into[field] = c.keys !== void 0 ? { keys: inComp(c.keys, a.flags.stretch).map((k) => ({ t: toFrames(k.t, fps), v: fromNative(row, k.v, ctx), ...k.ae ? { ae: k.ae } : {} })), owner: "human" } : { k: fromNative(row, c.value, ctx) };
       }
     };
     const plain3 = (o, f, fallback2) => {
@@ -242825,6 +244025,57 @@ var Overlay = class {
     return items(root, "0") ?? [];
   }
 };
+function oneRemapKey(e, a, start, rule) {
+  if (e.mn !== "ADBE Time Remapping" || e.keys !== void 0 || a.keys?.length !== 1) return a;
+  const key = a.keys[0];
+  const ae = key.ae;
+  if (Math.abs(key.t - start) > rule || ae?.interpIn !== "LINEAR" || ae.interpOut !== "LINEAR" || ae.temporalContinuous === true || ae.temporalAutoBezier === true) return a;
+  const { keys: _keys, ...rest } = a;
+  return { ...rest, value: key.v };
+}
+function inComp(keys, stretch) {
+  return keysReversed(stretch) ? flipKeys(keys) : keys;
+}
+function markerNotHeld(m) {
+  return MARKER_ATTRS.some((f) => m[f] !== void 0);
+}
+function sameAttr(a, b) {
+  return Array.isArray(a) && Array.isArray(b) ? a.join() === b.join() : typeof a === "number" && typeof b === "number" ? sameNumber(a, b) : a === b;
+}
+function notDerived(layer2) {
+  for (const m of layer2.masks) delete m.derivedFrom;
+}
+function rescaleLayer(layer2, from, to) {
+  const on = (t) => toFrames(t / from, to);
+  layer2.startTime = on(layer2.startTime);
+  layer2.inPoint = on(layer2.inPoint);
+  layer2.outPoint = on(layer2.outPoint);
+  rescaleMarkers(layer2.markers, from, to);
+  walkTracks(layer2, (track) => {
+    for (const key of track.keys) key.t = on(key.t);
+    const held = track;
+    delete held.authored;
+    delete held.baked;
+    delete held.unbaked;
+  });
+}
+function rescaleMarkers(markers, from, to) {
+  for (const m of markers) {
+    m.t = toFrames(m.t / from, to);
+    if (m.duration !== void 0) m.duration = toFrames(m.duration / from, to);
+  }
+}
+function listPointer(path47) {
+  const parent = groupPointer(path47);
+  const last = path47[path47.length - 1];
+  if (last === "ADBE Mask Parade") return "/masks";
+  if (last === "ADBE Effect Parade") return "/effects";
+  if (last === "ADBE Root Vectors Group") return "/contents";
+  if (last === "ADBE Text Animators") return "/animators";
+  if (last === "ADBE Text Selectors") return `${parent}/selectors`;
+  if (last === "ADBE Vectors Group") return `${parent}/items`;
+  return null;
+}
 function markersOf(l) {
   const leaf = l.props.children.find((c) => c.mn === "ADBE Marker");
   return leaf?.value ?? [];
@@ -242836,35 +244087,1108 @@ function sameComment(a, b) {
   const norm2 = (s) => s.replace(/\r\n|\n/g, "\r");
   return norm2(a) === norm2(b);
 }
-function sourceOf(ancestor, actual, shifted2) {
+function sourceOf(ancestor, actual, shifted2, identity2) {
   const started = actual.timing?.startedAt;
   const source = { kind: "ae", appVersion: actual.app.version, exportedAt: started !== void 0 ? new Date(started).toISOString() : "", from: ancestor.meta.source };
   const base2 = actual.buildId ?? ancestor.meta.buildId;
   if (base2 !== void 0) source.base = base2;
   if (Object.keys(shifted2).length > 0) source.shifted = shifted2;
+  source.ids = identity2.ids;
   return source;
 }
 function readExport(ancestor, expected, actual, gradients = {}, opts = {}) {
-  const o = new Overlay(ancestor, expected, actual, gradients, opts);
+  const identity2 = decideIdentity({
+    expected,
+    actual,
+    records: opts.records ?? null,
+    kept: opts.kept ?? /* @__PURE__ */ new Set(),
+    // a dry run of the one walk there is, on a copy of that layer alone
+    differing: (hit, holder, comp) => {
+      const id = hit.layer.identity.token.slice(4);
+      const held = ancestor.comps.flatMap((c) => c.layers).find((l) => l.id === id);
+      const home = ancestor.comps.find((c) => c.id === hit.comp.id);
+      const dry = new Overlay({ ...ancestor, comps: [{ ...home, layers: [held] }] }, expected, { export: actual, ids: { layers: {}, comps: {} }, copies: /* @__PURE__ */ new Map(), held: /* @__PURE__ */ new Map(), items: [], record: null, notWalked: /* @__PURE__ */ new Set() }, {}, {});
+      dry.overlayLayer(hit.layer, holder, dry.doc.comps[0]?.layers[0], comp, dry.doc.comps[0], hit.comp.settings.fps);
+      return dry.changes.length;
+    }
+  });
+  return overlaid(ancestor, expected, identity2, gradients, opts);
+}
+function overlaid(ancestor, expected, identity2, gradients, opts) {
+  const o = new Overlay(ancestor, expected, identity2, gradients, opts);
+  const actual = identity2.export;
+  o.items.push(...identity2.items);
   o.run();
-  o.doc.meta.source = sourceOf(ancestor, actual, o.shifted);
+  o.doc.meta.source = sourceOf(ancestor, actual, o.shifted, identity2);
   const rooted = /* @__PURE__ */ new Set([...actual.roots ?? [], ...actual.comps.map((c) => c.id)]);
   const missingRoots = actual.rootsBy === "marker" ? [] : (expected.roots ?? expected.comps.map((c) => c.id)).filter((id) => !rooted.has(id));
   const filtered = actual.filtered ?? {};
   const { modified = 0, ...left } = filtered;
   o.counts.filtered += Object.values(left).reduce((n, x) => n + x, 0);
-  if (Object.keys(left).length > 0) o.items.push(item5("info", "AE_FILTERED", `the exporter left out ${Object.entries(left).map(([k, v]) => `${v} ${k}`).join(", ")}${modified > 0 ? `, ${modified} of them read as modified` : ""}, and no document holds them`, void 0, filtered));
-  if (o.uncompared.length > 0) o.items.push(item5("info", "AE_UNCOMPARED", `${o.uncompared.length} thing(s) could not be compared, so nothing here says they stand: ${o.uncompared[0]?.reason}`, void 0, { uncompared: o.uncompared.slice(0, 50) }));
-  o.items.push(item5("info", "HUMAN_CHANGES", `${o.changes.length} human change(s), ${o.added.length} layer(s) added, ${o.deleted.length} deleted, ${o.moved.length} moved; ${o.counts.leaves} leaves and ${o.counts.keys} keys compared across ${o.counts.layers} layers`, void 0, { ...o.counts, changes: o.changes.slice(0, 200).map((c) => `${c.id}${c.pointer}`) }));
-  return { doc: o.doc, changes: o.changes, added: o.added, deleted: o.deleted, moved: o.moved, missingRoots, uncompared: o.uncompared, counts: o.counts, items: o.items };
+  if (Object.keys(left).length > 0) o.items.push(item6("info", "AE_FILTERED", `the exporter left out ${Object.entries(left).map(([k, v]) => `${v} ${k}`).join(", ")}${modified > 0 ? `, ${modified} of them read as modified` : ""}: no document holds these and no change to them is detected. What no export reads: ${NOT_READ}`, void 0, filtered));
+  const unjoined = o.uncompared.find((u2) => u2.warn === true);
+  if (o.uncompared.length > 0) o.items.push(item6(unjoined !== void 0 ? "warn" : "info", "AE_UNCOMPARED", `${o.uncompared.length} thing(s) could not be compared, so nothing here says they stand: ${(unjoined ?? o.uncompared[0])?.reason}`, void 0, { uncompared: o.uncompared.slice(0, 50) }));
+  o.items.push(item6("info", "HUMAN_CHANGES", `${o.changes.length} human change(s), ${o.added.length} layer(s) added, ${o.deleted.length} deleted, ${o.moved.length} moved; ${o.counts.leaves} leaves and ${o.counts.keys} keys compared across ${o.counts.layers} layers`, void 0, { ...o.counts, changes: o.changes.slice(0, 200).map((c) => `${c.id}${c.pointer}`) }));
+  return { doc: o.doc, changes: o.changes, added: o.added, deleted: o.deleted, moved: o.moved, missingRoots, uncompared: o.uncompared, counts: o.counts, items: o.items, identity: identity2 };
+}
+
+// src/roundtrip/second-read.ts
+init_typed_map();
+
+// src/build/build.ts
+var import_node_module = require("node:module");
+var import_node_fs10 = require("node:fs");
+var import_node_path11 = __toESM(require("node:path"), 1);
+var import_node_url2 = require("node:url");
+init_node();
+init_ir();
+init_shared();
+init_compile();
+init_calibration2();
+
+// src/build/chunk.ts
+var DEFAULT_CHUNK_BYTES = 262144;
+var DEFAULT_LINE_CHARS = 2e3;
+function piece(lines) {
+  return { lines, size: lines.join("\n").length };
+}
+function chunkFileName(name, n) {
+  return `${name}.data.${String(n).padStart(2, "0")}.jsx`;
+}
+function chunkVarName(n) {
+  return `AEB_DATA_${String(n).padStart(2, "0")}`;
+}
+var SLACK = 4;
+function chunk2(build, opts = {}) {
+  const name = opts.name ?? bundleName(build.meta.name);
+  const budget = opts.chunkBytes ?? DEFAULT_CHUNK_BYTES;
+  const width = opts.lineChars ?? DEFAULT_LINE_CHARS;
+  if (!Number.isInteger(budget) || budget < 1024) throw new RangeError(`chunkBytes must be an integer >= 1024, got ${budget}`);
+  const w2 = { lineChars: width };
+  const texts = [];
+  const emit = (value) => varStatement(chunkVarName(texts.length), value, w2);
+  const head = {
+    aeir: build.aeir,
+    buildId: build.buildId,
+    aeTarget: build.aeTarget,
+    pixelScale: build.pixelScale,
+    meta: build.meta,
+    folders: build.folders,
+    footage: build.footage,
+    fonts: build.fonts,
+    assets: build.assets,
+    presets: build.presets
+  };
+  const defMembers = Object.keys(build.defs).map((k) => piece(memberLines(k, build.defs[k], w2)));
+  const with00 = (members) => emit({ ...head, defs: new RawMembers(members.map((m) => m.lines)), ops: build.ops });
+  let taken = defMembers.length;
+  let text00 = with00(defMembers);
+  if (text00.length > budget) {
+    const base2 = with00([]).length;
+    let size = base2;
+    taken = 0;
+    while (taken < defMembers.length && size + defMembers[taken].size + SLACK <= budget) {
+      size += defMembers[taken].size + SLACK;
+      taken++;
+    }
+    text00 = with00(defMembers.slice(0, taken));
+    while (taken > 0 && text00.length > budget) text00 = with00(defMembers.slice(0, --taken));
+  }
+  texts.push(text00);
+  const overhead = (key) => emit({ [key]: new RawMembers([]) }).length;
+  let rest = defMembers.slice(taken);
+  while (rest.length) {
+    const room = overhead("defs");
+    let size = room;
+    let n = 0;
+    while (n < rest.length && (n === 0 || size + rest[n].size + SLACK <= budget)) {
+      size += rest[n].size + SLACK;
+      n++;
+    }
+    let text = emit({ defs: new RawMembers(rest.slice(0, n).map((m) => m.lines)) });
+    while (n > 1 && text.length > budget) text = emit({ defs: new RawMembers(rest.slice(0, --n).map((m) => m.lines)) });
+    texts.push(text);
+    rest = rest.slice(n);
+  }
+  const compsOverhead = emit({ comps: new RawElements([]) }).length;
+  const avail = budget - compsOverhead;
+  let cur = [];
+  let curSize = 0;
+  const close = () => {
+    if (!cur.length) return;
+    let pieces = cur;
+    let text = emit({ comps: new RawElements(pieces.map((p) => p.lines)) });
+    const carry = [];
+    while (pieces.length > 1 && text.length > budget) {
+      carry.unshift(pieces[pieces.length - 1]);
+      pieces = pieces.slice(0, -1);
+      text = emit({ comps: new RawElements(pieces.map((p) => p.lines)) });
+    }
+    texts.push(text);
+    cur = [];
+    curSize = 0;
+    for (const p of carry) add3(p);
+  };
+  const add3 = (p) => {
+    if (cur.length && curSize + p.size + SLACK > avail) close();
+    cur.push(p);
+    curSize += p.size + SLACK;
+  };
+  for (const comp of build.comps) {
+    const whole = piece(literalLines(comp, w2));
+    if (whole.size + SLACK <= avail) {
+      add3(whole);
+      continue;
+    }
+    for (const part of splitComp(comp, avail, w2)) add3(part);
+  }
+  close();
+  return texts.map((text, n) => ({ file: chunkFileName(name, n), text }));
+}
+function splitComp(comp, avail, w2) {
+  const { layers, ...header } = comp;
+  const layerPieces = layers.map((l) => piece(literalLines(l, w2)));
+  const parts = [];
+  let i2 = 0;
+  let first = true;
+  while (i2 < layerPieces.length || first) {
+    const make = (from, to) => {
+      const raw = new RawElements(layerPieces.slice(from, to).map((p) => p.lines));
+      return piece(literalLines(first ? { ...header, layers: raw } : { id: comp.id, layerFrom: from, layers: raw }, w2));
+    };
+    const base2 = make(i2, i2).size;
+    let size = base2;
+    let j = i2;
+    while (j < layerPieces.length && (j === i2 || size + layerPieces[j].size + SLACK <= avail)) {
+      size += layerPieces[j].size + SLACK;
+      j++;
+    }
+    parts.push(make(i2, j));
+    i2 = j;
+    first = false;
+  }
+  return parts;
+}
+
+// src/build/errors.ts
+var BuildError = class extends Error {
+  code;
+  report;
+  constructor(code2, message, report3 = []) {
+    super(message);
+    this.name = "BuildError";
+    this.code = code2;
+    this.report = report3;
+  }
+};
+
+// src/build/features.ts
+init_calibration2();
+init_compile();
+var STAGE4 = "build";
+function item7(level, code2, message, at2, extra = {}) {
+  const r = { level, code: code2, stage: STAGE4, message, ...extra };
+  if (at2 !== void 0) r.at = at2;
+  return r;
+}
+var PLAN_KINDS = [
+  "precomp",
+  "clipPrecomp",
+  "guide",
+  "matte",
+  "mattePrecomp",
+  "stroke",
+  "crop",
+  "flatten",
+  "combine",
+  "rasterize",
+  "helperBundle",
+  "ctOff",
+  "framePaints",
+  "groupOpacity",
+  "skip",
+  "frameFootage",
+  "rootCorners"
+];
+function missingAsset(d, doc) {
+  const has = (id) => typeof id === "string" && doc.assets.some((a) => a.id === id);
+  if (d.kind === "rasterize" && !has(d.params.assetId)) return "rasterize needs params.assetId (rasterizePaint runs at import, two-phase protocol of 3.2)";
+  if (d.kind === "frameFootage" && !has(d.params.asset)) return "frameFootage needs params.asset (the frame raster is made at import, 10.22)";
+  return null;
+}
+function planOver(work, planner, opts) {
+  const planned = planAtBuild(work, planner, opts);
+  return { doc: planned.applied.length ? compileAe(planned.doc, { kindOf: trackInfoOf }) : work, report: planned.report };
+}
+function planAtBuild(work, planner, opts) {
+  const planOpts = { components: opts.components ?? "shared", flattenPlainGroups: false, layerBudget: { warn: 150, combine: 400, refuse: 1e3 }, force: opts.force, stage: "build" };
+  let decisions;
+  try {
+    decisions = planner.planIsolation(work, planOpts);
+  } catch (e) {
+    throw new BuildError("PLAN_APPLY_FAILED", `planIsolation (stage build) threw: ${e.message}`, [item7("error", "PLAN_APPLY_FAILED", `planIsolation threw: ${e.message}`)]);
+  }
+  const unknown = decisions.filter((d) => !PLAN_KINDS.includes(d.kind));
+  const unplaced = decisions.map((d) => ({ d, why: missingAsset(d, work) })).filter((x) => x.why !== null);
+  if (unknown.length || unplaced.length) {
+    const kinds = [...new Set(unknown.map((d) => String(d.kind)))].sort();
+    const parts = [];
+    if (unknown.length) parts.push(`${unknown.length} decision(s) of unknown kind ${kinds.join(", ")}`);
+    if (unplaced.length) parts.push(`${unplaced.length} two-phase decision(s) without their asset`);
+    throw new BuildError(
+      "BUILD_PLAN_DRIFT",
+      `planIsolation (stage build) returned ${parts.join(" and ")}; re-run the import (or the motion pass) so the plan is materialized in the IR`,
+      [
+        ...unknown.map((d) => item7("error", "BUILD_PLAN_DRIFT", `plan decision ${d.id} of unknown kind ${String(d.kind)} on ${d.target}`, d.target, { data: { id: d.id, kind: d.kind, reason: d.reason } })),
+        ...unplaced.map(({ d, why }) => item7("error", "BUILD_PLAN_DRIFT", `plan decision ${d.id} (${d.kind}) on ${d.target}: ${why}`, d.target, { data: { id: d.id, kind: d.kind, reason: d.reason } }))
+      ]
+    );
+  }
+  if (!decisions.length) return { doc: work, report: [], applied: [] };
+  const before = work.report.length;
+  let out2;
+  try {
+    out2 = planner.applyPlan(work, decisions);
+  } catch (e) {
+    throw new BuildError("PLAN_APPLY_FAILED", `applyPlan threw on the stage-build decisions: ${e.message}`, [
+      item7("error", "PLAN_APPLY_FAILED", `applyPlan threw: ${e.message}`, void 0, { data: decisions.map((d) => ({ id: d.id, kind: d.kind, target: d.target })) })
+    ]);
+  }
+  const report3 = (out2.report ?? []).slice(before).map((r) => ({ ...r }));
+  const counts2 = /* @__PURE__ */ new Map();
+  for (const d of decisions) counts2.set(d.kind, (counts2.get(d.kind) ?? 0) + 1);
+  const summary = [...counts2.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, n]) => `${n} ${k}`).join(", ");
+  report3.push(item7("info", "PLAN_APPLIED", `planIsolation (stage build) returned ${decisions.length} decision(s), all applied: ${summary}`, void 0, { data: decisions.map((d) => ({ id: d.id, kind: d.kind, target: d.target, reason: d.reason })) }));
+  return { doc: out2, report: report3, applied: decisions };
+}
+function eachLayer(doc, f) {
+  doc.comps.forEach((comp, ci) => comp.layers.forEach((layer2, li) => f(layer2, `/comps/${ci}/layers/${li}`, comp)));
+}
+function measured(key, aeTarget, os8) {
+  try {
+    return get(key, aeTarget, os8).measured;
+  } catch {
+    return false;
+  }
+}
+function calibrationCheck(doc, aeTarget, os8, assumeDefaults) {
+  const report3 = [];
+  const skips = [];
+  const styleOk = styleCommandMeasured(aeTarget, os8);
+  const target2 = `${aeTarget}-${os8}`;
+  const isMeasuredTarget = targetMeasured(aeTarget, os8);
+  const version2 = parseFloat(aeTarget);
+  let shadowStyles = 0;
+  let boxTexts2 = 0;
+  let sized = 0;
+  eachLayer(doc, (layer2, at2) => {
+    sized += layer2.effects.filter((e) => e.kind === "gaussianBlur" || e.kind === "dropShadow" || e.kind === "raw" && /Gaussian Blur/.test(e.matchName)).length + layer2.styles.length;
+    layer2.styles.forEach((style, i2) => {
+      const name = styleName(style);
+      if (!styleOk(name)) {
+        const r = item7(
+          "needs-human",
+          "LAYER_STYLE_SKIPPED",
+          `layer style ${name} on "${layer2.name}": no measured command id for ${target2}, so the runtime skips it${assumeDefaults ? " (--assume-defaults leaves out the needs-human marker)" : " and adds a needs-human marker"}`,
+          `${at2}/styles/${i2}`,
+          { calibration: "default" }
+        );
+        report3.push(r);
+        skips.push(r);
+      } else if (style.kind === "dropShadow" || style.kind === "innerShadow") shadowStyles++;
+    });
+    if (layer2.kind === "text" && ("k" in layer2.doc ? layer2.doc.k.box : layer2.doc.keys[0]?.v.box)) boxTexts2++;
+  });
+  if (shadowStyles && !measured("styles.shadowOpacityScale", aeTarget, os8)) {
+    report3.push(item7("warn", "CALIBRATION_DEFAULT", `${shadowStyles} layer-style shadow(s) write opacity with the default styles.shadowOpacityScale (percent, unmeasured until P10)`, void 0, { calibration: "default", data: { key: "styles.shadowOpacityScale" } }));
+  }
+  if (boxTexts2 && version2 >= 24.6 && !isMeasuredTarget) {
+    const r = item7(
+      assumeDefaults ? "info" : "needs-human",
+      "TEXT_BASELINE_READBACK",
+      assumeDefaults ? `${boxTexts2} box text layer(s): --assume-defaults writes the 24.6 box alignment members on ${target2}, which has no measured entry` : `${boxTexts2} box text layer(s): ${target2} has no measured entry, so the runtime leaves the 24.6 box alignment members unset and places every box by the baselineLocs readback`,
+      void 0,
+      { calibration: "default" }
+    );
+    report3.push(r);
+    if (!assumeDefaults) skips.push(r);
+  }
+  if (sized && !measured("effects.blurMultiplier", aeTarget, os8)) {
+    report3.push(item7("warn", "CALIBRATION_DEFAULT", `${sized} blur, shadow or layer-style size(s) were converted at import with the 26.5-mac measurement (probe P10); ${target2} has no P10 measurement, so they are unverified there`, void 0, { calibration: "default", data: { keys: ["effects.blurMultiplier", "effects.bgBlurMultiplier", "effects.shadowSoftnessMultiplier", "styles.dropShadowSizeMultiplier", "styles.innerShadowSizeMultiplier"], measuredOn: "26.5-mac", count: sized } }));
+  }
+  const assumed = [...new Set(doc.calibration?.assumed ?? [])].sort();
+  if (assumed.length) {
+    report3.push(item7("warn", "CALIBRATION_DEFAULT", `the importer used ${assumed.length} calibration value(s) without probe results: ${assumed.join(", ")}`, void 0, { calibration: "default", data: { assumed } }));
+  }
+  return { report: report3, skips };
+}
+function fontReport(doc) {
+  const used = /* @__PURE__ */ new Map();
+  eachLayer(doc, (layer2, at2) => {
+    if (layer2.kind !== "text") return;
+    const docs = "k" in layer2.doc ? [layer2.doc.k] : layer2.doc.keys.map((k) => k.v);
+    for (const d of docs) {
+      if (!used.has(d.font)) used.set(d.font, `${at2}/doc`);
+      for (const r of d.runs) if (r.font !== void 0 && !used.has(r.font)) used.set(r.font, `${at2}/doc`);
+    }
+  });
+  const out2 = [];
+  for (const [id, at2] of used) {
+    const f = doc.fonts.find((x) => x.id === id);
+    if (!f) continue;
+    const label2 = `${f.family} ${f.style}${f.postScriptName ? ` (${f.postScriptName})` : ""}`;
+    if (!f.resolved) {
+      out2.push(item7("info", "FONT_SUBSTITUTED", `font ${label2} was never resolved (run aeb fonts doctor <ir>); the runtime reports whether After Effects has it`, at2, { data: { font: id } }));
+    } else if (f.resolved.stage === "unresolved") {
+      out2.push(item7("warn", "FONT_SUBSTITUTED", `font ${label2} is not installed on this machine; After Effects substitutes it unless the face is installed there (the runtime keeps the PostScript name and reports the live status)`, at2, { data: { font: id, candidates: f.resolved.candidates } }));
+    }
+  }
+  return out2;
+}
+function compReport(doc) {
+  return unreachableComps(doc.comps).map(
+    (c) => item7("info", "COMP_UNREACHABLE", `comp "${c.name}" is not reached from the main comp through any precomp layer: it is built and filed, and the exporter finds it by the build's marker`, `/comps/${doc.comps.indexOf(c)}`)
+  );
+}
+function imageSize(bytes) {
+  if (bytes.length >= 24 && bytes.readUInt32BE(0) === 2303741511 && bytes.toString("latin1", 12, 16) === "IHDR") {
+    return { w: bytes.readUInt32BE(16), h: bytes.readUInt32BE(20) };
+  }
+  if (bytes.length >= 10 && (bytes.toString("latin1", 0, 6) === "GIF87a" || bytes.toString("latin1", 0, 6) === "GIF89a")) {
+    return { w: bytes.readUInt16LE(6), h: bytes.readUInt16LE(8) };
+  }
+  if (bytes.length >= 30 && bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP") {
+    const kind = bytes.toString("latin1", 12, 16);
+    if (kind === "VP8X") return { w: 1 + bytes.readUIntLE(24, 3), h: 1 + bytes.readUIntLE(27, 3) };
+    if (kind === "VP8 " && bytes.length >= 30) return { w: bytes.readUInt16LE(26) & 16383, h: bytes.readUInt16LE(28) & 16383 };
+    if (kind === "VP8L" && bytes.length >= 25) {
+      const b = bytes.readUInt32LE(21);
+      return { w: (b & 16383) + 1, h: (b >> 14 & 16383) + 1 };
+    }
+    return null;
+  }
+  if (bytes.length >= 4 && bytes[0] === 255 && bytes[1] === 216) {
+    let i2 = 2;
+    while (i2 + 9 < bytes.length) {
+      if (bytes[i2] !== 255) return null;
+      const marker = bytes[i2 + 1];
+      if (marker === 216 || marker === 1 || marker >= 208 && marker <= 215) {
+        i2 += 2;
+        continue;
+      }
+      const len2 = bytes.readUInt16BE(i2 + 2);
+      if (marker >= 192 && marker <= 207 && marker !== 196 && marker !== 200 && marker !== 204) {
+        return { w: bytes.readUInt16BE(i2 + 7), h: bytes.readUInt16BE(i2 + 5) };
+      }
+      i2 += 2 + len2;
+    }
+  }
+  return null;
+}
+
+// src/build/build.ts
+init_report();
+var import_meta3 = {};
+var STAGE5 = "build";
+function moduleDir2() {
+  if (typeof __dirname !== "undefined") return __dirname;
+  return import_node_path11.default.dirname((0, import_node_url2.fileURLToPath)(import_meta3.url));
+}
+function loadPlanner() {
+  const dir = moduleDir2();
+  const file = import_node_path11.default.resolve(dir, "../plan/index.ts");
+  if (!(0, import_node_fs10.existsSync)(file)) return null;
+  try {
+    const mod = (0, import_node_module.createRequire)(import_node_path11.default.join(dir, "build.ts"))(file);
+    if (typeof mod.planIsolation === "function" && typeof mod.applyPlan === "function") return { planIsolation: mod.planIsolation, applyPlan: mod.applyPlan };
+  } catch {
+  }
+  return null;
+}
+function runtimeCandidates(dir = moduleDir2()) {
+  const out2 = [];
+  const env = process.env["AEB_RUNTIME_DIR"];
+  if (env) out2.push(import_node_path11.default.resolve(env));
+  const parent = import_node_path11.default.basename(import_node_path11.default.dirname(dir));
+  if (import_node_path11.default.basename(dir) === "build" && parent === "src") out2.push(import_node_path11.default.resolve(dir, "../../runtime/dist"));
+  else out2.push(import_node_path11.default.resolve(dir, "runtime"), import_node_path11.default.resolve(dir, "../runtime/dist"));
+  return out2;
+}
+function findRuntimeDir(explicit) {
+  if (explicit !== void 0) return (0, import_node_fs10.existsSync)(import_node_path11.default.join(explicit, "aeb-runtime.jsx")) ? import_node_path11.default.resolve(explicit) : null;
+  const candidates = runtimeCandidates();
+  let partial = null;
+  for (const c of candidates) {
+    if (!c || !(0, import_node_fs10.existsSync)(import_node_path11.default.join(c, "aeb-runtime.jsx"))) continue;
+    if (runtimeComplete(c)) return c;
+    partial ??= c;
+  }
+  return partial;
+}
+function runtimeComplete(dir) {
+  return runtimeMissing(dir).length === 0;
+}
+function runtimeMissing(dir) {
+  const need2 = [...LIB_ORDER.map((f) => f === "aeb-runtime.jsx" ? f : `lib/${f}`), "aeb-export.jsx"];
+  return need2.filter((f) => !(0, import_node_fs10.existsSync)(import_node_path11.default.join(dir, ...f.split("/"))));
+}
+var AE_EXPRESSION_GLOBALS = /* @__PURE__ */ new Set([
+  // ES3 built-ins
+  "Math",
+  "Number",
+  "String",
+  "Array",
+  "Boolean",
+  "Date",
+  "Object",
+  "RegExp",
+  "parseInt",
+  "parseFloat",
+  "isNaN",
+  "isFinite",
+  "undefined",
+  "NaN",
+  "Infinity",
+  // global objects and time
+  "thisComp",
+  "thisLayer",
+  "thisProperty",
+  "thisProject",
+  "time",
+  "value",
+  "comp",
+  "footage",
+  "colorDepth",
+  "posterizeTime",
+  "timeToFrames",
+  "framesToTime",
+  "timeToTimecode",
+  "timeToFeetAndFrames",
+  "timeToNTSCTimecode",
+  "timeToCurrentFormat",
+  // vector math, random, interpolation, color
+  "add",
+  "sub",
+  "mul",
+  "div",
+  "clamp",
+  "dot",
+  "cross",
+  "normalize",
+  "length",
+  "lookAt",
+  "seedRandom",
+  "random",
+  "gaussRandom",
+  "noise",
+  "degreesToRadians",
+  "radiansToDegrees",
+  "linear",
+  "ease",
+  "easeIn",
+  "easeOut",
+  "rgbToHsl",
+  "hslToRgb",
+  "hexToRgb",
+  // property attributes and methods
+  "wiggle",
+  "temporalWiggle",
+  "smooth",
+  "loopIn",
+  "loopOut",
+  "loopInDuration",
+  "loopOutDuration",
+  "valueAtTime",
+  "velocity",
+  "velocityAtTime",
+  "speed",
+  "speedAtTime",
+  "numKeys",
+  "key",
+  "nearestKey",
+  "propertyIndex",
+  "propertyGroup",
+  "points",
+  "inTangents",
+  "outTangents",
+  "isClosed",
+  "createPath",
+  "pointOnPath",
+  "tangentOnPath",
+  "normalOnPath",
+  // layer attributes and methods
+  "index",
+  "name",
+  "width",
+  "height",
+  "inPoint",
+  "outPoint",
+  "startTime",
+  "hasParent",
+  "parent",
+  "hasVideo",
+  "hasAudio",
+  "active",
+  "enabled",
+  "audioActive",
+  "source",
+  "sourceTime",
+  "sourceRectAtTime",
+  "sampleImage",
+  "effect",
+  "mask",
+  "content",
+  "layer",
+  "marker",
+  "text",
+  "transform",
+  "anchorPoint",
+  "position",
+  "scale",
+  "rotation",
+  "opacity",
+  "orientation",
+  "xRotation",
+  "yRotation",
+  "zRotation",
+  "toComp",
+  "fromComp",
+  "toWorld",
+  "fromWorld",
+  "toCompVec",
+  "fromCompVec",
+  "toWorldVec",
+  "fromWorldVec",
+  "fromCompToSurface",
+  "timeRemap",
+  "audioLevels",
+  "motionTile",
+  "pointOfInterest"
+]);
+function expressionForeignGlobals(program) {
+  const declared = /* @__PURE__ */ new Set();
+  const used = [];
+  const stack = [program];
+  while (stack.length) {
+    const n = stack.pop();
+    if (!n || typeof n !== "object") continue;
+    if (Array.isArray(n)) {
+      for (const x of n) stack.push(x);
+      continue;
+    }
+    const type = n["type"];
+    if (type === "VariableDeclarator") declared.add(String(n["id"]["name"]));
+    if (type === "FunctionDeclaration" || type === "FunctionExpression") {
+      const id = n["id"];
+      if (id) declared.add(String(id["name"]));
+      for (const p of n["params"]) declared.add(String(p["name"]));
+    }
+    if (type === "CatchClause" && n["param"]) declared.add(String(n["param"]["name"]));
+    if (type === "Identifier") {
+      used.push(String(n["name"]));
+      continue;
+    }
+    for (const [k, v] of Object.entries(n)) {
+      if (k === "type" || k === "start" || k === "end") continue;
+      if (type === "MemberExpression" && k === "property" && n["computed"] !== true) continue;
+      if (type === "Property" && k === "key") continue;
+      if (type === "VariableDeclarator" && k === "id") continue;
+      if ((type === "FunctionDeclaration" || type === "FunctionExpression") && (k === "id" || k === "params")) continue;
+      if (type === "CatchClause" && k === "param") continue;
+      if ((type === "BreakStatement" || type === "ContinueStatement" || type === "LabeledStatement") && k === "label") continue;
+      if (v && typeof v === "object") stack.push(v);
+    }
+  }
+  return [...new Set(used.filter((u2) => !declared.has(u2) && !AE_EXPRESSION_GLOBALS.has(u2)))].sort();
+}
+function item8(level, code2, message, at2, extra = {}) {
+  const r = { level, code: code2, stage: STAGE5, message, ...extra };
+  if (at2 !== void 0) r.at = at2;
+  return r;
+}
+function expressionPolicy(doc, allow) {
+  const out2 = [];
+  const sourceOk = doc.meta.source.kind === "motion" || doc.meta.source.kind === "ae";
+  doc.comps.forEach((comp, ci) => {
+    const stack = comp.layers.map((l, li) => ({ node: l, at: `/comps/${ci}/layers/${li}` }));
+    while (stack.length) {
+      const { node, at: at2 } = stack.pop();
+      if (!node || typeof node !== "object") continue;
+      if (Array.isArray(node)) {
+        node.forEach((x, i2) => stack.push({ node: x, at: `${at2}/${i2}` }));
+        continue;
+      }
+      const o = node;
+      if (typeof o["expression"] === "string" && !/\/markers\/\d+\/params$/.test(at2)) {
+        let reason = "";
+        if (o["expression"] === "") delete o["expression"];
+        else if (/^\/comps\/\d+\/layers\/\d+\/doc$/.test(at2)) reason = "the runtime writes no expression on a text document (Source Text)";
+        else if (!allow) reason = "expressions are emitted only with --allow-expressions";
+        else if (!sourceOk) reason = `expressions are emitted only from a motion or ae source, not ${doc.meta.source.kind}`;
+        else {
+          try {
+            const program = parse3(o["expression"], { ecmaVersion: 3, sourceType: "script", allowReturnOutsideFunction: true });
+            const foreign = expressionForeignGlobals(program);
+            if (foreign.length) reason = `the expression references ${foreign.join(", ")}, outside the After Effects expression globals`;
+          } catch (e) {
+            reason = `the expression is not ES3: ${e.message}`;
+          }
+        }
+        if (reason) {
+          delete o["expression"];
+          out2.push(item8("warn", "EXPRESSION_DROPPED", `${reason}; the expression stays in the IR and is not built`, `${at2}/expression`));
+        }
+      }
+      for (const k of Object.keys(o)) if (k !== "origin" && k !== "ae") stack.push({ node: o[k], at: `${at2}/${k}` });
+    }
+  });
+  return out2;
+}
+function separatorReports(build) {
+  const out2 = [];
+  const stack = [{ node: build, at: "" }];
+  while (stack.length) {
+    const { node, at: at2 } = stack.pop();
+    if (typeof node === "string") {
+      if (lineSeparatorCount(node)) out2.push(item8("warn", "TEXT_LINE_SEPARATOR_REPLACED", "U+2028 or U+2029 written as U+FFFD (ExtendScript reads U+2028 as a line terminator, measured)", at2));
+      continue;
+    }
+    if (!node || typeof node !== "object") continue;
+    for (const [k, v] of Object.entries(node)) stack.push({ node: v, at: `${at2}/${k.replace(/~/g, "~0").replace(/\//g, "~1")}` });
+  }
+  return out2;
+}
+function numberCal(key, aeTarget, os8, fallback2) {
+  try {
+    const v = get(key, aeTarget, os8).value;
+    return typeof v === "number" ? v : fallback2;
+  } catch {
+    return fallback2;
+  }
+}
+function isEmptyDir(dir) {
+  return !(0, import_node_fs10.existsSync)(dir) || (0, import_node_fs10.statSync)(dir).isDirectory() && (0, import_node_fs10.readdirSync)(dir).length === 0;
+}
+function buildAe(doc, opts) {
+  if (!opts || typeof opts.out !== "string" || !opts.out) throw new BuildError("BUILD_OPTIONS", "buildAe needs opts.out (the handoff folder)");
+  if (opts.update !== void 0) {
+    throw new BuildError("UPDATE_UNSUPPORTED", `update builds (--update ${opts.update}) arrive in Phase 3 (section 11.4); updatePlan is still a stub`);
+  }
+  if (doc.merge !== void 0 || doc.meta.source.kind === "ae") throw new BuildError("MERGED_NEEDS_UPDATE", `this document came from ${doc.merge !== void 0 ? "aeb merge" : "aeb ae ingest"}, and it builds only with --update: a new project would drop the human's work the IR cannot hold`);
+  const report3 = [];
+  const outDir = import_node_path11.default.resolve(opts.out);
+  if (!opts.overwrite && !isEmptyDir(outDir)) throw new BuildError("BUILD_DIR_NOT_EMPTY", `${outDir} is not empty; pick a new handoff folder (handoff/<name>-<nn+1>)`);
+  const name = opts.name !== void 0 ? bundleName(opts.name) : nameFromDir(outDir) ?? bundleName(doc.meta.name);
+  const buildId = opts.buildId ?? ulid();
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(buildId)) throw new BuildError("BUILD_OPTIONS", `buildId ${JSON.stringify(buildId)} is not a ULID-like token`);
+  const aeTarget = opts.aeTarget ?? doc.meta.aeTarget ?? "26.5";
+  const os8 = opts.os ?? "mac";
+  const chunkBytes = opts.chunkBytes ?? numberCal("runtime.chunkBytes", aeTarget, os8, DEFAULT_CHUNK_BYTES);
+  const lineChars = opts.lineChars ?? numberCal("runtime.lineChars", aeTarget, os8, DEFAULT_LINE_CHARS);
+  const invalid2 = validate(doc, STAGE5);
+  if (invalid2.length && !opts.force) throw new BuildError("IR_INVALID", `the document does not match the IR schema (${invalid2.length} problem(s)); run aeb validate <ir>`, invalid2);
+  report3.push(...invalid2);
+  const planFailed2 = doc.report.some((r) => r.code === "PLAN_FAILED" && r.level === "error");
+  const unplannedFigma = figmaSource(doc.meta.source) !== null && doc.plan.length === 0 && doc.comps.some((c) => c.layers.some((l) => l.role === "group" && l.origin?.figma !== void 0));
+  if ((planFailed2 || unplannedFigma) && !opts.force) {
+    throw new BuildError("BUILD_UNPLANNED", `the document ${planFailed2 ? "carries PLAN_FAILED from its import" : "is a Figma import whose containers were never planned (doc.plan is empty)"}: re-import it (aeb import figma <input>; past the layer budget, aeb import figma <input> --force) or split the frame into smaller imports. aeb build ae has no --force: only an API caller (BuildOptions.force) builds an unplanned document as it is`);
+  }
+  if (planFailed2 || unplannedFigma) report3.push(item8("warn", "BUILD_UNPLANNED", "built with BuildOptions.force (API only) although the import never reached its plan: clip precomps, bg layers and the layer budget were not applied"));
+  const target2 = targetKey(aeTarget, os8);
+  const measuredTarget = targets().includes(target2);
+  if (!measuredTarget) {
+    if (opts.strictProbes) throw new BuildError("STRICT_PROBES", `no measured calibration for ${target2}; run the probes on that machine or drop --strict-probes`);
+    report3.push(item8("warn", "CALIBRATION_DEFAULT", `no measured calibration for ${target2}: the bundle carries the default entry and the runtime runs in conservative mode there`, void 0, { calibration: "default" }));
+  }
+  const compileOpts = { kindOf: trackInfoOf };
+  let work = compileAe(doc, compileOpts);
+  for (const at2 of expressionsLost(doc, work)) report3.push(item8("warn", "EXPRESSION_DROPPED", "a static Position flagged separated compiles to two 1D axes, and an expression written for one joint property does not go onto them; the IR keeps it, the build snapshot does not, and it is not built", at2));
+  for (const l of curvesLost(doc, work)) report3.push(item8("warn", "POSITION_CURVE_LOST", `"${l.name}": an overshoot or a per-dimension ease moved its Position to separate dimensions, which hold no spatial tangents, so its curve is straight on every segment; run it through aeb motion run <script> --scene <ir> -o <ir>, which bakes that segment instead`, l.id));
+  const planner = opts.planner === null ? null : opts.planner ?? loadPlanner();
+  if (planner) {
+    const planned = planOver(work, planner, { force: opts.force ?? false, ...opts.components ? { components: opts.components } : {} });
+    report3.push(...planned.report);
+    work = planned.doc;
+  } else {
+    report3.push(item8("warn", "PLAN_SKIPPED", "src/plan is not available, so planIsolation (stage build) did not run: CT and isolation are not re-checked and the document is emitted as imported"));
+  }
+  const lintItems = lint(work, "ae", { stage: STAGE5 });
+  const lintErrors = lintItems.filter((r) => r.level === "error");
+  if (lintErrors.length && !opts.force) throw new BuildError("IR_INVALID", `lint found ${lintErrors.length} error(s); run aeb validate <ir>`, lintItems);
+  report3.push(...lintItems.filter((r) => r.level !== "info"));
+  const cal = calibrationCheck(work, aeTarget, os8, opts.assumeDefaults === true);
+  if (opts.strictProbes && cal.skips.length) {
+    throw new BuildError("STRICT_PROBES", `${cal.skips.length} feature(s) would be skipped on ${target2} (conservative mode); run the probes on that machine or drop --strict-probes`, cal.skips);
+  }
+  report3.push(...cal.report, ...fontReport(work), ...compReport(work));
+  work.meta.buildId = buildId;
+  work.meta.aeTarget = aeTarget;
+  const emit = structuredClone(work);
+  report3.push(...expressionPolicy(emit, opts.allowExpressions === true));
+  if (opts.evidenceAep === false) {
+    report3.push(item8("warn", "EVIDENCE_CHANNEL", "--no-evidence-aep: with the write preference off (assumed, CLAUDE.md) the run saves no run-<nn>.aep and cannot write run.json, so aeb evidence ingest will find no run evidence; only the frames and the report palette remain"));
+  }
+  const assetRoot = import_node_path11.default.resolve(opts.assetRoot ?? process.cwd());
+  const assetFiles = /* @__PURE__ */ new Map();
+  const manifestAssets = [];
+  const missingAssets2 = [];
+  const rootReal = realOr2(assetRoot);
+  for (const a of emit.assets) {
+    if (a.kind !== "image") continue;
+    const src = import_node_path11.default.resolve(assetRoot, a.path);
+    const real = realOr2(src);
+    if (real !== rootReal && !real.startsWith(rootReal + import_node_path11.default.sep)) {
+      report3.push(item8("error", "ASSET_PATH_UNSAFE", `image asset ${a.id} names ${a.path}, which lies outside the asset root ${assetRoot}; it is not read and the runtime imports a placeholder`, a.id));
+      missingAssets2.push(a.id);
+      continue;
+    }
+    if (!(0, import_node_fs10.existsSync)(src)) {
+      report3.push(item8("error", "ASSET_MISSING", `image asset file not found: ${src}; the runtime will import a placeholder`, a.id));
+      missingAssets2.push(a.id);
+      continue;
+    }
+    const bytes = (0, import_node_fs10.readFileSync)(src);
+    const sha = sha256hex(bytes);
+    if (sha !== a.sha256) {
+      report3.push(item8("warn", "ASSET_SHA_MISMATCH", `the file's sha256 is ${sha}, the IR says ${a.sha256}; the file's own hash names it`, a.id));
+      a.sha256 = sha;
+    }
+    const size = imageSize(bytes);
+    const footage = emit.footage.find((f) => f.source.kind === "file" && f.source.asset === a.id);
+    const alpha = footage && footage.source.kind === "file" ? footage.source.alpha : "STRAIGHT";
+    const file = "assets/" + slugFromSha(sha, assetExt(a.mime, a.path));
+    if (size && a.w !== void 0 && a.h !== void 0 && (size.w !== a.w || size.h !== a.h)) {
+      report3.push(item8("warn", "ASSET_SIZE_MISMATCH", `the file is ${size.w}x${size.h} px, the IR says ${a.w}x${a.h}; the footage layer's Scale (100 * pixelScale / exportScale) assumes the IR size`, a.id, { data: { file: size, ir: { w: a.w, h: a.h }, exportScale: a.exportScale ?? 1 } }));
+    }
+    if (assetFiles.has(file)) continue;
+    assetFiles.set(file, bytes);
+    manifestAssets.push({ id: "img_" + sha.slice(0, 16), file, sha16: sha.slice(0, 16), bytes: bytes.length, w: a.w ?? size?.w ?? 0, h: a.h ?? size?.h ?? 0, alpha });
+  }
+  for (const a of emit.assets) {
+    const w2 = work.assets.find((x) => x.id === a.id);
+    if (w2) w2.sha256 = a.sha256;
+  }
+  const notes = [];
+  const build = toBuildDoc(emit, { buildId, allowExpressions: opts.allowExpressions === true, notes });
+  report3.push(...notes, ...separatorReports(build));
+  const outOfRange = valueRangeIssues(build, { os: os8, aeTarget });
+  if (outOfRange.length && !opts.force) throw new BuildError("IR_VALUE_RANGE", `${outOfRange.length} value(s) lie outside the range After Effects accepts (first: ${outOfRange[0]?.message}); fix the document or its importer`, outOfRange);
+  report3.push(...outOfRange);
+  const keyProblems = keyIssues(build, { os: os8, aeTarget });
+  const keyProblem = keyProblems[0];
+  if (keyProblem && !opts.force) throw new BuildError(keyProblem.code, `${keyProblems.length} keyed track(s) cannot be written (first: ${keyProblem.message}); fix the document or its motion script`, keyProblems);
+  report3.push(...keyProblems);
+  const files = [];
+  for (const p of build.presets) {
+    const paint = findPaint(build, p.sha);
+    if (!paint) throw new BuildError("PRESET_UNRESOLVED", `preset ${p.sha} has no paint in the BuildDoc`);
+    const buf = genFfx(paint.stops, p.kind);
+    const left = findPlaceholders(buf);
+    if (left.length) throw new BuildError("PRESET_PLACEHOLDER", `preset ${p.file} carries placeholder text ${left.join(", ")}`);
+    files.push({ rel: p.file, data: buf });
+  }
+  const chunks = chunk2(build, { name, chunkBytes, lineChars });
+  const gateBytes = Math.max(1024 * 1024, chunkBytes);
+  for (const c of chunks) {
+    if (c.text.length > chunkBytes) {
+      const why = c === chunks[0] ? "the chunk 00 header (meta, folders, footage, fonts, assets, presets) alone exceeds the budget" : "one layer (or one path definition) alone exceeds the budget";
+      if (c.text.length > gateBytes) {
+        const big = c === chunks[0] ? null : heaviestLayer(build);
+        const hint = big ? `layer "${big.name}" holds about ${big.keys} keys: bake every second frame (bake({ every: 2, smooth: true })), shorten the track, or split the animation across layers` : "fewer footage items or fonts in one build";
+        const message = `${c.file} is ${c.text.length} bytes, above the ${gateBytes} the ES3 gate takes: ${why}; ${hint}`;
+        throw new BuildError("CHUNK_OVERSIZE", message, [item8("error", "CHUNK_OVERSIZE", message, c.file)]);
+      }
+      report3.push(item8("warn", "CHUNK_OVERSIZE", `${c.file} is ${c.text.length} bytes, above runtime.chunkBytes ${chunkBytes}: ${why}`, c.file));
+    }
+    files.push({ rel: c.file, data: c.text, ascii: true });
+  }
+  const runtimeDir = findRuntimeDir(opts.runtimeDir);
+  if (!runtimeDir) {
+    throw new BuildError("RUNTIME_MISSING", "runtime/dist is missing (run npm run build, or set AEB_RUNTIME_DIR); nothing was written", [
+      item8("error", "RUNTIME_MISSING", `no runtime folder found (looked in ${opts.runtimeDir !== void 0 ? import_node_path11.default.resolve(opts.runtimeDir) : runtimeCandidates().join(", ")})`)
+    ]);
+  }
+  const missing3 = runtimeMissing(runtimeDir);
+  if (missing3.length) {
+    throw new BuildError(
+      "RUNTIME_MISSING",
+      `${runtimeDir} lacks ${missing3.join(", ")} (run npm run build); nothing was written`,
+      missing3.map((f) => item8("error", "RUNTIME_MISSING", `runtime file ${f} is missing from ${runtimeDir}`))
+    );
+  }
+  const libDir = import_node_path11.default.join(runtimeDir, "lib");
+  const libs = [...ENTRY_LIBS];
+  const extra = (0, import_node_fs10.readdirSync)(libDir).filter((f) => f.endsWith(".jsx") && !LIB_ORDER.includes(f)).sort();
+  for (const f of LIB_ORDER) {
+    const src = f === "aeb-runtime.jsx" ? import_node_path11.default.join(runtimeDir, f) : import_node_path11.default.join(libDir, f);
+    files.push({ rel: `lib/${f}`, data: (0, import_node_fs10.readFileSync)(src, "latin1"), ascii: true });
+  }
+  for (const f of extra) files.push({ rel: `lib/${f}`, data: (0, import_node_fs10.readFileSync)(import_node_path11.default.join(libDir, f), "latin1"), ascii: true });
+  files.push({ rel: "aeb-export.jsx", data: (0, import_node_fs10.readFileSync)(import_node_path11.default.join(runtimeDir, "aeb-export.jsx"), "latin1"), ascii: true });
+  const firstComp = build.comps[0];
+  const lastFrame = firstComp ? Math.max(0, firstComp.durationFrames - 1) : 0;
+  const frames2 = [...new Set(opts.frames ?? (lastFrame > 0 ? [0, lastFrame] : [0]))].sort((a, b) => a - b);
+  const manifest = {
+    buildId,
+    aeTarget,
+    mode: "new",
+    name,
+    chunks: chunks.map((c) => manifestChunk(c.file, c.text)),
+    assets: manifestAssets,
+    presets: build.presets.map((p) => ({ sha: p.sha, file: p.file, kind: p.kind })),
+    options: {
+      rollback: opts.rollback ?? false,
+      stopOnError: opts.stopOnError ?? false,
+      assumeDefaults: opts.assumeDefaults ?? false,
+      evidenceAep: opts.evidenceAep ?? true,
+      channel: opts.channel ?? "auto",
+      anyProject: opts.anyProject ?? false,
+      frames: frames2,
+      finalAlert: opts.finalAlert ?? false
+    },
+    calibration: calibrationEntries()
+  };
+  const manifestFile = `${name}.manifest.jsx`;
+  const entryFile = `${name}.jsx`;
+  files.push({ rel: manifestFile, data: manifestText(manifest, lineChars), ascii: true });
+  files.push({
+    rel: "aeb-export.config.jsx",
+    data: exportConfigText({ buildId, manifest: manifestFile, scope: opts.exportScope ?? "full", full: opts.exportFull ?? true, channel: opts.exportChannel ?? "folders", groupAttrs: true, rootTokens: build.comps.map((c) => `aeb:${c.id}`) }, lineChars),
+    ascii: true
+  });
+  files.push({ rel: entryFile, data: entryText({ name, buildId, libs }), ascii: true });
+  for (const [rel, bytes] of assetFiles) files.push({ rel, data: bytes });
+  const gates = [];
+  for (const f of files) {
+    const problems = lintPath(f.rel);
+    if (problems.length) throw new BuildError("PATH_REJECTED", `emitted path ${f.rel}: ${problems.join("; ")}`);
+    if (f.rel.endsWith(".jsx")) gates.push(astGate(f.rel, { text: f.data, lineChars, maxBytes: Math.max(1024 * 1024, chunkBytes) }));
+  }
+  const byRel = new Map(files.map((f) => [import_node_path11.default.resolve("/bundle", f.rel), f]));
+  const resolved = resolveIncludes(import_node_path11.default.resolve("/bundle", entryFile), (abs) => {
+    const f = byRel.get(abs);
+    if (!f || typeof f.data !== "string") throw new BuildError("SCRIPT_PARSE_ERROR", `${entryFile} includes ${import_node_path11.default.relative("/bundle", abs)}, which the bundle does not hold`);
+    return f.data;
+  });
+  gates.push(astGate(`${entryFile} (resolved includes)`, { text: resolved, kind: "lib", lineChars, maxBytes: 16 * 1024 * 1024 }));
+  const failed2 = gates.filter((g) => !g.ok);
+  if (failed2.length) {
+    const items = failed2.flatMap((g) => g.issues.map((i2) => item8("error", "SCRIPT_PARSE_ERROR", `${g.file}: ${i2.rule}: ${i2.message}`, g.file, { data: { line: i2.line, column: i2.column } })));
+    throw new BuildError("SCRIPT_PARSE_ERROR", `${failed2.length} emitted file(s) failed the ES3 gate; nothing was written`, items);
+  }
+  const expected = expectedExport(build, { os: os8, aeTarget, assumeDefaults: opts.assumeDefaults === true, missingAssets: missingAssets2 });
+  const fp = fingerprints(build, { os: os8, aeTarget });
+  if (fp.skipped.length) {
+    report3.push(item8("info", "PROPERTY_NOT_EMITTED", `${fp.skipped.length} typed field(s) have no After Effects property (for example ${fp.skipped[0]?.pointer}) and were not emitted`, fp.skipped[0]?.token, { data: fp.skipped }));
+  }
+  const stateDir = import_node_path11.default.resolve(opts.stateDir ?? import_node_path11.default.join(process.cwd(), ".aeb"));
+  const snapDir = import_node_path11.default.join(stateDir, "builds", buildId);
+  const bundleFromState = import_node_path11.default.relative(import_node_path11.default.dirname(stateDir), outDir).split(import_node_path11.default.sep).join("/");
+  const snapshot = { buildId, doc: work, build, fingerprints: fp.fingerprints, bundle: bundleFromState };
+  const probeResults = measuredTarget ? `probes/results/${target2}` : null;
+  const payloadBytes2 = chunks.reduce((n, c) => n + c.text.length, 0);
+  const rates = buildRates(aeTarget, os8);
+  const prediction = predict(build, payloadBytes2, rates);
+  const reportText = reportMd({
+    build,
+    manifest,
+    calibrationEntry: measuredTarget ? target2 : "default",
+    calibrationMeasured: measuredTarget,
+    prediction,
+    report: report3,
+    fingerprintCount: Object.values(fp.fingerprints).reduce((n, m) => n + Object.keys(m).length, 0),
+    snapshotDir: portable(snapDir),
+    skippedProps: fp.skipped.length,
+    plan: work.plan
+  });
+  const readme = readmeRun({ name, buildId, aeTarget, frames: frames2, fps: firstComp?.fps ?? 30, compName: firstComp?.name ?? "", evidenceAep: opts.evidenceAep ?? true, keyed: holdsKeys(build) });
+  const manifestJson = {
+    aebManifest: 1,
+    buildId,
+    name,
+    mode: "new",
+    aeTarget,
+    os: os8,
+    irSha256: sha256hex(JSON.stringify(doc)),
+    buildDocSha256: sha256hex(JSON.stringify(build)),
+    entry: entryFile,
+    manifest: manifestFile,
+    exportConfig: "aeb-export.config.jsx",
+    chunks: chunks.map((c) => ({ ...manifestChunk(c.file, c.text), sha256: sha256hex(Buffer.from(c.text, "latin1")) })),
+    assets: manifestAssets,
+    presets: manifest.presets,
+    calibration: { entryForTarget: measuredTarget ? target2 : "default", measuredTargets: targets(), embedded: Object.keys(manifest.calibration) },
+    probeResults,
+    // The folder travels to the animator's machine, so it carries no absolute builder path: the runtime is named by
+    // the libs it holds, and the snapshot by its location relative to the folder the build ran in.
+    runtime: { libs, files: LIB_ORDER.map((f) => `lib/${f}`) },
+    prediction,
+    snapshot: portable(import_node_path11.default.join(snapDir, "snapshot.json"))
+  };
+  files.push({ rel: "REPORT.md", data: reportText });
+  files.push({ rel: "README-RUN.txt", data: readme });
+  files.push({ rel: "manifest.json", data: JSON.stringify(manifestJson, null, 2) + "\n" });
+  files.push({ rel: "expected.export.json", data: JSON.stringify(expected, null, 2) + "\n" });
+  files.push({ rel: "snapshot.json", data: JSON.stringify({ ...snapshot, doc: portableDoc(work) }) + "\n" });
+  files.push({ rel: "EVIDENCE/README.txt", data: EVIDENCE_README });
+  (0, import_node_fs10.mkdirSync)(outDir, { recursive: true });
+  (0, import_node_fs10.mkdirSync)(import_node_path11.default.join(outDir, "EVIDENCE"), { recursive: true });
+  for (const f of files) {
+    const dest = import_node_path11.default.join(outDir, ...f.rel.split("/"));
+    (0, import_node_fs10.mkdirSync)(import_node_path11.default.dirname(dest), { recursive: true });
+    if (typeof f.data === "string") (0, import_node_fs10.writeFileSync)(dest, f.data, f.ascii ? "ascii" : "utf8");
+    else (0, import_node_fs10.writeFileSync)(dest, f.data);
+  }
+  (0, import_node_fs10.mkdirSync)(snapDir, { recursive: true });
+  const snapshotPath = import_node_path11.default.join(snapDir, "snapshot.json");
+  const expectedPath = import_node_path11.default.join(snapDir, "expected.export.json");
+  (0, import_node_fs10.writeFileSync)(snapshotPath, JSON.stringify(snapshot) + "\n", "utf8");
+  (0, import_node_fs10.writeFileSync)(expectedPath, JSON.stringify(expected, null, 2) + "\n", "utf8");
+  return {
+    dir: outDir,
+    buildId,
+    entry: import_node_path11.default.join(outDir, entryFile),
+    manifest: import_node_path11.default.join(outDir, manifestFile),
+    exportConfig: import_node_path11.default.join(outDir, "aeb-export.config.jsx"),
+    snapshot: snapshotPath,
+    expected: expectedPath,
+    report: report3
+  };
+}
+var EVIDENCE_README = [
+  "EVIDENCE: what the script saves when it runs (keep this folder, even while it is empty).",
+  "",
+  "run-<nn>.aep     the run report (run.json) carried in project folder names; aeb evidence ingest reads it",
+  "frame-<n>.png    frames of the main comp saved for comparison (README-RUN.txt lists them)",
+  "export-<nn>.aep  what aeb-export.jsx saves for the round trip",
+  "",
+  "The .aep copies can contain the whole project.",
+  ""
+].join("\n");
+function portable(p) {
+  const rel = import_node_path11.default.relative(process.cwd(), p);
+  if (rel && !rel.startsWith("..") && !import_node_path11.default.isAbsolute(rel)) return rel.split(import_node_path11.default.sep).join("/");
+  return p.split(import_node_path11.default.sep).slice(-3).join("/");
+}
+function heaviestLayer(build) {
+  let best = null;
+  for (const comp of build.comps) {
+    for (const layer2 of comp.layers) {
+      const bytes = JSON.stringify(layer2).length;
+      if (best && bytes <= best.bytes) continue;
+      let keys = 0;
+      walkTracks(layer2, (track) => {
+        keys += track.keys.length;
+      });
+      best = { name: layer2.name, keys, bytes };
+    }
+  }
+  return best;
+}
+function findPaint(build, sha) {
+  for (const comp of build.comps) {
+    for (const layer2 of comp.layers) {
+      if (layer2.kind !== "shape") continue;
+      const stack = [layer2.contents];
+      while (stack.length) {
+        for (const it of stack.pop()) {
+          if (it.kind === "group") stack.push(it.items);
+          if ((it.kind === "gradientFill" || it.kind === "gradientStroke") && it.preset === sha) return { stops: it.stops };
+        }
+      }
+    }
+  }
+  return null;
+}
+function realOr2(p) {
+  let cur = import_node_path11.default.resolve(p);
+  const rest = [];
+  for (let i2 = 0; i2 < 256; i2++) {
+    try {
+      return import_node_path11.default.join((0, import_node_fs10.realpathSync)(cur), ...rest.reverse());
+    } catch {
+      const parent = import_node_path11.default.dirname(cur);
+      if (parent === cur) return import_node_path11.default.resolve(p);
+      rest.push(import_node_path11.default.basename(cur));
+      cur = parent;
+    }
+  }
+  return import_node_path11.default.resolve(p);
+}
+
+// src/roundtrip/second-read.ts
+init_ir();
+init_compile();
+var STAGE6 = "ae";
+function typedOnly(doc, human) {
+  const out2 = structuredClone(doc);
+  for (const comp of out2.comps) for (const layer2 of comp.layers) if (!human.has(layer2.id)) delete layer2.extra;
+  return out2;
+}
+function onDocument(doc, id, pointer) {
+  const m = /^\/styles\/([A-Za-z]+)(\/.*)?$/.exec(pointer);
+  if (m === null || !(m[1] in STYLE_GROUP)) return pointer;
+  const layer2 = doc.comps.flatMap((c) => c.layers).find((l) => l.id === id);
+  const at2 = layer2?.styles.findIndex((s) => s.kind === m[1]) ?? -1;
+  return at2 < 0 ? pointer : `/styles/${at2}${m[2] ?? ""}`;
+}
+function secondRead(read, expected, gradients, opts) {
+  const made = new Set(expected.comps.map((c) => c.id));
+  const human = new Set(read.added.map((a) => a.id));
+  for (const comp of read.doc.comps) {
+    if (made.has(comp.id)) continue;
+    human.add(comp.id);
+    for (const layer2 of comp.layers) if (read.added.some((a) => a.id === layer2.id)) human.add(layer2.id);
+  }
+  const work = compileAe(typedOnly(read.doc, human), { kindOf: trackInfoOf });
+  const target2 = read.doc.meta.aeTarget ?? "26.5";
+  const os8 = /^win/i.test(read.identity.export.app.os) ? "win" : "mac";
+  const emit = structuredClone(work);
+  const refused2 = expressionPolicy(emit, true);
+  const again = expectedExport(toBuildDoc(emit, { buildId: read.doc.meta.buildId ?? expected.buildId ?? "", allowExpressions: true }), { aeTarget: target2, os: os8 });
+  const second = overlaid(work, again, read.identity, gradients, { ...opts, reading: FROM_BUILD, builtAt: new Map(expected.comps.map((c) => [c.id, c.settings.fps])) });
+  const first = new Set(read.changes.filter((c) => c.kind === "item-added").map((c) => c.path.join("/")));
+  const dropped = /* @__PURE__ */ new Map();
+  for (const r of refused2) {
+    const m = /^\/comps\/(\d+)\/layers\/(\d+)(.*)\/expression$/.exec(r.at ?? "");
+    const layer2 = m === null ? void 0 : emit.comps[Number(m[1])]?.layers[Number(m[2])];
+    if (m !== null && layer2 !== void 0) dropped.set(`${layer2.id} ${m[3]}`, r.message);
+  }
+  const rows2 = second.changes.filter((c) => !human.has(c.id) && !(c.kind === "item-added" && first.has(c.path.join("/")))).map((c) => ({ ...c, pointer: onDocument(read.doc, c.id, c.pointer) }));
+  return { rows: rows2, dropped };
+}
+var sameRow = (id, pointer, path47) => `${id} ${path47 !== void 0 && path47.length > 0 ? path47.join("/") : pointer}`;
+function ingestExport(ancestor, expected, actual, gradients = {}, opts = {}) {
+  const read = readExport(ancestor, expected, actual, gradients, opts);
+  let rows2 = [];
+  let dropped = /* @__PURE__ */ new Map();
+  try {
+    ({ rows: rows2, dropped } = secondRead(read, expected, gradients, opts));
+  } catch (err) {
+    read.items.push({ level: "warn", code: "HUMAN_NOT_TYPED", stage: STAGE6, message: `the second read could not build this document, so nothing says it holds what After Effects does: ${err.message}` });
+  }
+  const said = new Set(read.items.filter((i2) => i2.code === "HUMAN_NOT_TYPED").flatMap((i2) => i2.at === void 0 ? [] : [i2.at, sameRow(i2.at.split(" ")[0], "", i2.data?.path)]));
+  for (const row of rows2) {
+    const at2 = `${row.id} ${row.pointer}`;
+    if (said.has(at2) || said.has(sameRow(row.id, row.pointer, row.path))) continue;
+    const refused2 = dropped.get(at2);
+    const message = refused2 !== void 0 ? `${row.pointer}: the document holds this expression, and a build would not write it: ${refused2}` : `${row.pointer || row.id}: the second read found the document does not hold what After Effects holds here (${row.kind}), so it stays in After Effects and an update leaves it alone`;
+    read.items.push({ level: "warn", code: "HUMAN_NOT_TYPED", stage: STAGE6, at: at2, message, data: { path: row.path, kind: row.kind } });
+  }
+  const source = read.doc.meta.source;
+  if (rows2.length > 0 && source.kind === "ae") source.notHeld = rows2.map((r) => ({ id: r.id, pointer: r.pointer }));
+  const invalid2 = validate(read.doc, STAGE6);
+  read.items.push(...invalid2);
+  if (invalid2.length === 0) read.items.push(...lint(read.doc, "ae", { stage: STAGE6 }).filter((i2) => i2.level !== "info").map((i2) => i2.level === "error" ? { ...i2, level: "warn", code: "INGEST_LINT", message: `${i2.code}: ${i2.message}`, data: { code: i2.code } } : i2));
+  return read;
 }
 
 // src/cli/evidence.ts
 init_shell();
 
 // src/cli/files.ts
-var import_node_fs10 = require("node:fs");
-var import_node_path11 = __toESM(require("node:path"), 1);
+var import_node_fs11 = require("node:fs");
+var import_node_path12 = __toESM(require("node:path"), 1);
 init_shell();
 function readIr(file, stage) {
   const doc = readJson(file, stage);
@@ -242874,8 +245198,8 @@ function readIr(file, stage) {
   return doc;
 }
 function writeIr(file, doc) {
-  (0, import_node_fs10.mkdirSync)(import_node_path11.default.dirname(file), { recursive: true });
-  (0, import_node_fs10.writeFileSync)(file, JSON.stringify(doc, null, 2) + "\n");
+  (0, import_node_fs11.mkdirSync)(import_node_path12.default.dirname(file), { recursive: true });
+  (0, import_node_fs11.writeFileSync)(file, JSON.stringify(doc, null, 2) + "\n");
 }
 function pixelScaleFlag(ctx, fallback2 = 1) {
   const v = str2(ctx, "scale");
@@ -242936,37 +245260,37 @@ function frameList(value, flagName = "frames") {
 function irOutPath(ctx, input) {
   const out2 = str2(ctx, "out");
   if (out2 !== void 0) return resolvePath(ctx, out2);
-  const stem = import_node_path11.default.basename(input).replace(/\.(aeir\.json|json|svg|png|ts|js)$/i, "") || "scene";
-  return import_node_path11.default.join(ctx.io.cwd, "work", `${stem}.aeir.json`);
+  const stem = import_node_path12.default.basename(input).replace(/\.(aeir\.json|json|svg|png|ts|js)$/i, "") || "scene";
+  return import_node_path12.default.join(ctx.io.cwd, "work", `${stem}.aeir.json`);
 }
 function assetDirFor(irFile) {
   return irFile.replace(/\.aeir\.json$/i, "").replace(/\.json$/i, "") + ".assets";
 }
-var posix = (p) => p.split(import_node_path11.default.sep).join("/");
+var posix = (p) => p.split(import_node_path12.default.sep).join("/");
 function relativizeAssets(doc, irFile) {
-  const dir = import_node_path11.default.dirname(irFile);
+  const dir = import_node_path12.default.dirname(irFile);
   for (const a of doc.assets) {
-    if (import_node_path11.default.isAbsolute(a.path)) a.path = posix(import_node_path11.default.relative(dir, a.path));
+    if (import_node_path12.default.isAbsolute(a.path)) a.path = posix(import_node_path12.default.relative(dir, a.path));
   }
 }
 function assetRootFor(doc, irFile, cwd) {
-  const dir = import_node_path11.default.dirname(irFile);
-  const rel = doc.assets.filter((a) => !import_node_path11.default.isAbsolute(a.path));
+  const dir = import_node_path12.default.dirname(irFile);
+  const rel = doc.assets.filter((a) => !import_node_path12.default.isAbsolute(a.path));
   if (rel.length === 0) return dir;
-  if (rel.every((a) => (0, import_node_fs10.existsSync)(import_node_path11.default.resolve(dir, a.path)))) return dir;
-  if (rel.every((a) => (0, import_node_fs10.existsSync)(import_node_path11.default.resolve(cwd, a.path)))) return cwd;
-  return rel.some((a) => (0, import_node_fs10.existsSync)(import_node_path11.default.resolve(dir, a.path))) ? dir : cwd;
+  if (rel.every((a) => (0, import_node_fs11.existsSync)(import_node_path12.default.resolve(dir, a.path)))) return dir;
+  if (rel.every((a) => (0, import_node_fs11.existsSync)(import_node_path12.default.resolve(cwd, a.path)))) return cwd;
+  return rel.some((a) => (0, import_node_fs11.existsSync)(import_node_path12.default.resolve(dir, a.path))) ? dir : cwd;
 }
 function assetBytes(asset, root) {
-  const p = import_node_path11.default.resolve(root, asset.path);
-  if (!(0, import_node_fs10.existsSync)(p)) return null;
-  return new Uint8Array((0, import_node_fs10.readFileSync)(p));
+  const p = import_node_path12.default.resolve(root, asset.path);
+  if (!(0, import_node_fs11.existsSync)(p)) return null;
+  return new Uint8Array((0, import_node_fs11.readFileSync)(p));
 }
 
 // src/cli/render.ts
-var import_node_fs26 = require("node:fs");
-var import_node_path23 = __toESM(require("node:path"), 1);
-var import_node_url5 = require("node:url");
+var import_node_fs27 = require("node:fs");
+var import_node_path24 = __toESM(require("node:path"), 1);
+var import_node_url6 = require("node:url");
 init_bounds();
 init_compile();
 init_shell();
@@ -243290,10 +245614,10 @@ function seeThrough(layer2) {
   let keyed = false;
   const walk3 = (items) => {
     for (const it of items) {
-      const item13 = it;
-      if (item13.kind === "group" && Array.isArray(item13.items)) walk3(item13.items);
-      else if (item13.kind === "fill" || item13.kind === "stroke" || item13.kind === "gradientFill" || item13.kind === "gradientStroke") {
-        const o = staticNumber(item13.opacity);
+      const item14 = it;
+      if (item14.kind === "group" && Array.isArray(item14.items)) walk3(item14.items);
+      else if (item14.kind === "fill" || item14.kind === "stroke" || item14.kind === "gradientFill" || item14.kind === "gradientStroke") {
+        const o = staticNumber(item14.opacity);
         if (o === null) keyed = true;
         else paints2.push(o);
       }
@@ -243319,7 +245643,7 @@ function usesSubstituted(layer2, substituted) {
 }
 function readPng(ctx, file) {
   try {
-    return new Uint8Array((0, import_node_fs26.readFileSync)(file));
+    return new Uint8Array((0, import_node_fs27.readFileSync)(file));
   } catch (err) {
     throw new CliError(CLI_CODES.inputUnreadable, `cannot read ${display(file, ctx.io.cwd)}: ${err.message}`);
   }
@@ -243411,8 +245735,8 @@ async function runRender(ctx) {
     return { items, payload: null, text: err.message, reportDir: outDir, document: { file: irFile }, reached: [stage], exitCode: 1 };
   }
   items.push(...stream.report);
-  (0, import_node_fs26.mkdirSync)(import_node_path23.default.join(outDir, "frames"), { recursive: true });
-  for (const f of rendered) (0, import_node_fs26.writeFileSync)(import_node_path23.default.join(outDir, "frames", frameFile(f.frame)), f.png);
+  (0, import_node_fs27.mkdirSync)(import_node_path24.default.join(outDir, "frames"), { recursive: true });
+  for (const f of rendered) (0, import_node_fs27.writeFileSync)(import_node_path24.default.join(outDir, "frames", frameFile(f.frame)), f.png);
   const manifest = r.renderManifest(stream, lottie, frames2, 1);
   manifest.report = [...manifest.report, ...prepared2.report.filter((i2) => i2.code === "FONT_SUBSTITUTED" && !manifest.report.includes(i2))];
   try {
@@ -243425,17 +245749,17 @@ async function runRender(ctx) {
     manifest.support = { table: `docs/fidelity.json v${tbl.version} (${tbl.updated})`, backend: be, cells };
   } catch {
   }
-  (0, import_node_fs26.writeFileSync)(import_node_path23.default.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+  (0, import_node_fs27.writeFileSync)(import_node_path24.default.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
   const choice = stream.choice ?? { backend: "canvaskit", reason: "no frames rendered", losses: [] };
   items.push(...choice.losses.filter((l) => !items.includes(l)));
   const fidelity2 = fidelityRows(choice.losses, prepared2.report, choice.backend);
   const clips = clippedByComp(doc).map((c) => clipItem(c, stage));
   items.push(...clips);
-  (0, import_node_fs26.writeFileSync)(import_node_path23.default.join(outDir, "fidelity.md"), fidelityMd(doc.meta.name, choice.backend, choice.reason, fidelity2, clips));
-  const written2 = [import_node_path23.default.join(outDir, "frames"), import_node_path23.default.join(outDir, "manifest.json"), import_node_path23.default.join(outDir, "fidelity.md")];
+  (0, import_node_fs27.writeFileSync)(import_node_path24.default.join(outDir, "fidelity.md"), fidelityMd(doc.meta.name, choice.backend, choice.reason, fidelity2, clips));
+  const written2 = [import_node_path24.default.join(outDir, "frames"), import_node_path24.default.join(outDir, "manifest.json"), import_node_path24.default.join(outDir, "fidelity.md")];
   if (flag(ctx, "keep-lottie")) {
-    const f = import_node_path23.default.join(outDir, `${import_node_path23.default.basename(irFile).replace(/\.aeir\.json$|\.json$/i, "")}.lottie.json`);
-    (0, import_node_fs26.writeFileSync)(f, JSON.stringify(lottie) + "\n");
+    const f = import_node_path24.default.join(outDir, `${import_node_path24.default.basename(irFile).replace(/\.aeir\.json$|\.json$/i, "")}.lottie.json`);
+    (0, import_node_fs27.writeFileSync)(f, JSON.stringify(lottie) + "\n");
     written2.push(f);
   }
   if (flag(ctx, "sheet")) {
@@ -243443,19 +245767,19 @@ async function runRender(ctx) {
     const substitutedText = doc.comps.flatMap((c) => c.layers).filter((l) => usesSubstituted(l, prepared2.substituted)).length;
     const n = Math.max(plan.fallbackTextLayers, substitutedText);
     const s = r.sheet(rendered, { fps: lottie.fr, title: doc.meta.name, backend: choice.backend, fidelityCount: fidelity2.length, fallbackTextLayers: n });
-    const f = import_node_path23.default.join(outDir, "contact.png");
-    (0, import_node_fs26.writeFileSync)(f, s.png);
+    const f = import_node_path24.default.join(outDir, "contact.png");
+    (0, import_node_fs27.writeFileSync)(f, s.png);
     written2.push(f);
     manifest.sheet = { fallbackTextLayers: n, fidelity: fidelity2.length, header: n > 0 ? `${n} text layer${n === 1 ? "" : "s"} in fallback font` : "" };
-    (0, import_node_fs26.writeFileSync)(import_node_path23.default.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+    (0, import_node_fs27.writeFileSync)(import_node_path24.default.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
   }
   if (flag(ctx, "gif")) {
-    const f = import_node_path23.default.join(outDir, "motion.gif");
-    (0, import_node_fs26.writeFileSync)(f, r.gif(rendered, { compFps: lottie.fr }));
+    const f = import_node_path24.default.join(outDir, "motion.gif");
+    (0, import_node_fs27.writeFileSync)(f, r.gif(rendered, { compFps: lottie.fr }));
     written2.push(f);
   }
   if (flag(ctx, "mp4")) {
-    const m = await r.mp4(rendered, { out: import_node_path23.default.join(outDir, "motion.mp4"), fps: lottie.fr });
+    const m = await r.mp4(rendered, { out: import_node_path24.default.join(outDir, "motion.mp4"), fps: lottie.fr });
     items.push(...m.report.map((i2) => ({ ...i2, stage })));
     if (m.written && m.path) written2.push(m.path);
     else degraded.push("mp4 (no ffmpeg or h264-mp4-encoder)");
@@ -243468,25 +245792,25 @@ async function runRender(ctx) {
     try {
       const got = await compareReference(r, { doc, prepared: prepared2, ref: ref3, frame: cf, cand1x: rendered.find((f) => f.frame === cf)?.png, cmp, outDir, stage, backend, losses: choice.losses });
       items.push(...got.items.filter((i2) => !items.some((j) => j.code === i2.code && j.message === i2.message)));
-      if (got.scaled) (0, import_node_fs26.writeFileSync)(import_node_path23.default.join(outDir, `compare-frame-${String(cf).padStart(4, "0")}@${got.result?.scale ?? 1}x.png`), got.scaled);
+      if (got.scaled) (0, import_node_fs27.writeFileSync)(import_node_path24.default.join(outDir, `compare-frame-${String(cf).padStart(4, "0")}@${got.result?.scale ?? 1}x.png`), got.scaled);
       if (got.result) {
         compareResult = got.result;
-        written2.push(import_node_path23.default.join(outDir, "compare.json"), import_node_path23.default.join(outDir, "diff.png"));
+        written2.push(import_node_path24.default.join(outDir, "compare.json"), import_node_path24.default.join(outDir, "diff.png"));
       }
     } catch (err) {
       items.push(renderErrorItem(r, err, stage));
     }
   }
   const rel = (p) => display(p, ctx.io.cwd);
-  const lines = [`${rendered.length} frame(s) on ${choice.backend} (${choice.reason}) into ${rel(import_node_path23.default.join(outDir, "frames"))}`];
+  const lines = [`${rendered.length} frame(s) on ${choice.backend} (${choice.reason}) into ${rel(import_node_path24.default.join(outDir, "frames"))}`];
   for (const w2 of written2.slice(1)) lines.push(`wrote ${rel(w2)}`);
   if (compareResult) lines.push(`compare frame ${compareFrameOf(cmp, lottie)}: ${compareResult.pass ? "pass" : "FAIL"} (window ${compareResult.windowDiff}/${compareResult.maxWindowDiff}, global ${compareResult.global}, ${compareResult.checked?.layers ?? 0} of ${compareResult.layers.length} layers and ${compareResult.checked?.leaves ?? 0} of ${(compareResult.geometry ?? []).length} leaves checked${textSummary(compareResult)}, worst ${compareResult.worst.slice(0, 3).join(", ") || "none"})`);
   if (compareResult && !compareResult.pass) {
     const hint = notTheDesign(doc, compareFrameOf(cmp, lottie));
     if (hint !== "") lines.push(hint.slice(2));
   }
-  if (fidelity2.length > 0) lines.push(`read ${rel(import_node_path23.default.join(outDir, "fidelity.md"))}: ${fidelity2.length} thing(s) this preview cannot show as AE does`);
-  if (clips.length > 0) lines.push(`${clips.length} keyed layer(s) go past the edge of their comp, which cuts them in AE too; ${rel(import_node_path23.default.join(outDir, "fidelity.md"))} names them`);
+  if (fidelity2.length > 0) lines.push(`read ${rel(import_node_path24.default.join(outDir, "fidelity.md"))}: ${fidelity2.length} thing(s) this preview cannot show as AE does`);
+  if (clips.length > 0) lines.push(`${clips.length} keyed layer(s) go past the edge of their comp, which cuts them in AE too; ${rel(import_node_path24.default.join(outDir, "fidelity.md"))} names them`);
   const payload = { manifest };
   if (compareResult) payload.compare = compareResult;
   return { items, payload, text: lines.join("\n"), reportDir: outDir, document: { file: irFile }, degraded };
@@ -243506,21 +245830,21 @@ async function runPreview(ctx) {
   const prepared2 = await prepare2(doc, irFile, ctx.io.cwd, { glyphs: true, stage });
   const items = [...prepared2.report];
   const html = r.previewHtml(prepared2.lottie, { title: doc.meta.name, assets: prepared2.assets, ...flag(ctx, "embed-fonts") ? { fonts: prepared2.fonts } : {} });
-  const dir = import_node_path23.default.join(ctx.io.cwd, "preview");
-  (0, import_node_fs26.mkdirSync)(dir, { recursive: true });
-  const file = import_node_path23.default.join(dir, "preview.html");
-  (0, import_node_fs26.writeFileSync)(file, html);
+  const dir = import_node_path24.default.join(ctx.io.cwd, "preview");
+  (0, import_node_fs27.mkdirSync)(dir, { recursive: true });
+  const file = import_node_path24.default.join(dir, "preview.html");
+  (0, import_node_fs27.writeFileSync)(file, html);
   const rel = (p) => display(p, ctx.io.cwd);
   const lines = [`wrote ${rel(file)} (${(html.length / 1024).toFixed(0)} KB)`];
   const artifact = str2(ctx, "artifact");
   let artifactFile;
   if (artifact !== void 0) {
     artifactFile = resolvePath(ctx, artifact);
-    (0, import_node_fs26.mkdirSync)(import_node_path23.default.dirname(artifactFile), { recursive: true });
-    (0, import_node_fs26.writeFileSync)(artifactFile, html);
+    (0, import_node_fs27.mkdirSync)(import_node_path24.default.dirname(artifactFile), { recursive: true });
+    (0, import_node_fs27.writeFileSync)(artifactFile, html);
     lines.push(`wrote ${rel(artifactFile)} (single file)`);
   }
-  let url = (0, import_node_url5.pathToFileURL)(file).href;
+  let url = (0, import_node_url6.pathToFileURL)(file).href;
   if (flag(ctx, "serve")) {
     const served = await r.serve(dir, port);
     url = `${served.url.replace(/\/$/, "")}/preview.html`;
@@ -243541,7 +245865,7 @@ async function renderSome(r, prepared2, frames2, stage, backend = "auto") {
   }
 }
 function underFail(ctx, dir, hint) {
-  return [`read ${display(import_node_path23.default.join(dir, "diff.png"), ctx.io.cwd)}: it shows where the images differ`, ...hint === "" ? [] : [hint.slice(2)]];
+  return [`read ${display(import_node_path24.default.join(dir, "diff.png"), ctx.io.cwd)}: it shows where the images differ`, ...hint === "" ? [] : [hint.slice(2)]];
 }
 async function runVerify(ctx) {
   const r = await Promise.resolve().then(() => (init_render2(), render_exports));
@@ -243554,7 +245878,7 @@ async function runVerify(ctx) {
   const irFile = resolvePath(ctx, ctx.positionals[0]);
   const doc = readIr(irFile, stage);
   const targetPath = resolvePath(ctx, target2);
-  if (!(0, import_node_fs26.existsSync)(targetPath)) throw new CliError(CLI_CODES.inputUnreadable, `${display(targetPath, ctx.io.cwd)} does not exist`);
+  if (!(0, import_node_fs27.existsSync)(targetPath)) throw new CliError(CLI_CODES.inputUnreadable, `${display(targetPath, ctx.io.cwd)} does not exist`);
   const outDir = resolvePath(ctx, str2(ctx, "out") ?? "verify");
   const refs = [];
   const backend = backendFlag(ctx);
@@ -243562,7 +245886,7 @@ async function runVerify(ctx) {
   const candidateArg = str2(ctx, "candidate");
   if (candidateArg !== void 0 && against !== "figma") throw new CliError(CLI_CODES.usage, "--candidate applies to --against figma (an AE frame compared with the Figma export)");
   if (against === "figma") {
-    if ((0, import_node_fs26.statSync)(targetPath).isDirectory()) throw new CliError(CLI_CODES.usage, "--against figma takes a PNG file");
+    if ((0, import_node_fs27.statSync)(targetPath).isDirectory()) throw new CliError(CLI_CODES.usage, "--against figma takes a PNG file");
     let frame = compareFrameOf(cmp, prepared2.lottie);
     if (candidateArg !== void 0) {
       const candFile = resolvePath(ctx, candidateArg);
@@ -243577,7 +245901,7 @@ async function runVerify(ctx) {
       } catch (err) {
         items2.push(renderErrorItem(r, err, stage));
       }
-      (0, import_node_fs26.mkdirSync)(outDir, { recursive: true });
+      (0, import_node_fs27.mkdirSync)(outDir, { recursive: true });
       if (res === null) return { items: items2, payload: null, text: "nothing was compared", reportDir: outDir, document: { file: irFile }, exitCode: 1 };
       const lines2 = [`AE frame ${frame} against Figma: ${res.pass ? "pass" : "FAIL"} (window ${res.windowDiff}/${res.maxWindowDiff}, ${res.layers.filter((l) => l.pass === false).length} failing layer(s), ${res.checked?.layers ?? 0} of ${res.layers.length} layers and ${res.checked?.leaves ?? 0} of ${(res.geometry ?? []).length} leaves checked${textSummary(res)})`];
       if (!res.pass) lines2.push(...underFail(ctx, outDir, notTheDesign(doc, frame)));
@@ -243585,10 +245909,10 @@ async function runVerify(ctx) {
     }
     refs.push({ frame, file: targetPath });
   } else {
-    if (!(0, import_node_fs26.statSync)(targetPath).isDirectory()) throw new CliError(CLI_CODES.usage, "--against ae takes the EVIDENCE folder holding frame-<n>.png");
-    for (const f of (0, import_node_fs26.readdirSync)(targetPath)) {
+    if (!(0, import_node_fs27.statSync)(targetPath).isDirectory()) throw new CliError(CLI_CODES.usage, "--against ae takes the EVIDENCE folder holding frame-<n>.png");
+    for (const f of (0, import_node_fs27.readdirSync)(targetPath)) {
       const m = /^frame-(\d+)\.png$/i.exec(f);
-      if (m) refs.push({ frame: Number(m[1]), file: import_node_path23.default.join(targetPath, f) });
+      if (m) refs.push({ frame: Number(m[1]), file: import_node_path24.default.join(targetPath, f) });
     }
     refs.sort((a, b) => a.frame - b.frame);
     if (refs.length === 0) throw new CliError(CLI_CODES.inputUnreadable, `${display(targetPath, ctx.io.cwd)} holds no frame-<n>.png`);
@@ -243600,7 +245924,7 @@ async function runVerify(ctx) {
   for (const ref3 of refs) {
     const cand = rendered.frames.get(ref3.frame);
     if (!cand) continue;
-    const dir = refs.length === 1 ? outDir : import_node_path23.default.join(outDir, `frame-${ref3.frame}`);
+    const dir = refs.length === 1 ? outDir : import_node_path24.default.join(outDir, `frame-${ref3.frame}`);
     const refPng = readPng(ctx, ref3.file);
     try {
       const got = await compareReference(r, { doc, prepared: prepared2, ref: refPng, frame: ref3.frame, cand1x: cand, cmp, outDir: dir, stage, backend, losses: rendered.losses, ...against === "ae" ? { againstAe: true } : {} });
@@ -243610,12 +245934,12 @@ async function runVerify(ctx) {
       items.push(renderErrorItem(r, err, stage));
     }
   }
-  (0, import_node_fs26.mkdirSync)(outDir, { recursive: true });
+  (0, import_node_fs27.mkdirSync)(outDir, { recursive: true });
   if (results.length === 0) return { items, payload: null, text: "nothing was compared", reportDir: outDir, document: { file: irFile }, exitCode: 1 };
-  if (refs.length > 1) (0, import_node_fs26.writeFileSync)(import_node_path23.default.join(outDir, "compare-index.json"), JSON.stringify({ frames: results.map((x) => ({ frame: x.frame, pass: x.result.pass, compare: `frame-${x.frame}/compare.json` })) }, null, 2) + "\n");
+  if (refs.length > 1) (0, import_node_fs27.writeFileSync)(import_node_path24.default.join(outDir, "compare-index.json"), JSON.stringify({ frames: results.map((x) => ({ frame: x.frame, pass: x.result.pass, compare: `frame-${x.frame}/compare.json` })) }, null, 2) + "\n");
   const lines = results.flatMap(({ frame, result }) => [
     `frame ${frame}: ${result.pass ? "pass" : "FAIL"} (window ${result.windowDiff}/${result.maxWindowDiff}, ${result.layers.filter((l) => l.pass === false).length} failing layer(s), ${result.checked?.layers ?? 0} of ${result.layers.length} layers and ${result.checked?.leaves ?? 0} of ${(result.geometry ?? []).length} leaves checked${textSummary(result)}${result.worst.length ? `, worst ${result.worst.slice(0, 3).join(", ")}` : ""})`,
-    ...result.pass ? [] : underFail(ctx, refs.length === 1 ? outDir : import_node_path23.default.join(outDir, `frame-${frame}`), against === "ae" ? "" : notTheDesign(doc, frame))
+    ...result.pass ? [] : underFail(ctx, refs.length === 1 ? outDir : import_node_path24.default.join(outDir, `frame-${frame}`), against === "ae" ? "" : notTheDesign(doc, frame))
   ]);
   const payload = results.length === 1 && refs.length === 1 ? results[0].result : { frames: results };
   return { items, payload, text: lines.join("\n"), reportDir: outDir, document: { file: irFile } };
@@ -243624,13 +245948,13 @@ function previewDirFor(ctx) {
   const explicit = str2(ctx, "preview");
   if (explicit === "none") return null;
   if (explicit !== void 0) return resolvePath(ctx, explicit);
-  const dflt = import_node_path23.default.join(ctx.io.cwd, "preview");
-  if ((0, import_node_fs26.existsSync)(import_node_path23.default.join(dflt, "frames"))) return dflt;
+  const dflt = import_node_path24.default.join(ctx.io.cwd, "preview");
+  if ((0, import_node_fs27.existsSync)(import_node_path24.default.join(dflt, "frames"))) return dflt;
   const bundle = ctx.positionals[0];
   if (typeof bundle === "string") {
-    const name = import_node_path23.default.basename(resolvePath(ctx, bundle)).replace(/-\d{2,}$/, "");
-    for (const base2 of [import_node_path23.default.join(ctx.io.cwd, "preview", name), import_node_path23.default.join(import_node_path23.default.dirname(import_node_path23.default.dirname(resolvePath(ctx, bundle))), "preview", name)]) {
-      if ((0, import_node_fs26.existsSync)(import_node_path23.default.join(base2, "frames"))) return base2;
+    const name = import_node_path24.default.basename(resolvePath(ctx, bundle)).replace(/-\d{2,}$/, "");
+    for (const base2 of [import_node_path24.default.join(ctx.io.cwd, "preview", name), import_node_path24.default.join(import_node_path24.default.dirname(import_node_path24.default.dirname(resolvePath(ctx, bundle))), "preview", name)]) {
+      if ((0, import_node_fs27.existsSync)(import_node_path24.default.join(base2, "frames"))) return base2;
     }
   }
   return null;
@@ -243644,9 +245968,9 @@ function aeSubstituted(run2) {
   return out2;
 }
 function sameFile(a, b) {
-  if (import_node_path23.default.normalize(a).toLowerCase() === import_node_path23.default.normalize(b).toLowerCase()) return true;
+  if (import_node_path24.default.normalize(a).toLowerCase() === import_node_path24.default.normalize(b).toLowerCase()) return true;
   try {
-    return import_node_fs26.realpathSync.native(a) === import_node_fs26.realpathSync.native(b);
+    return import_node_fs27.realpathSync.native(a) === import_node_fs27.realpathSync.native(b);
   } catch {
     return false;
   }
@@ -243727,26 +246051,26 @@ async function evidenceCompareHook(previewDir, stage, opts = {}) {
     let report3 = [];
     if (doc) {
       try {
-        prepared2 = prepareWith({ fonts: fontsMod, lottie: lottieMod }, doc, hookCtx?.snapshotFile ?? import_node_path23.default.join(previewDir ?? ".", "snapshot.json"), previewDir ? import_node_path23.default.dirname(previewDir) : process.cwd(), { glyphs: true, stage });
+        prepared2 = prepareWith({ fonts: fontsMod, lottie: lottieMod }, doc, hookCtx?.snapshotFile ?? import_node_path24.default.join(previewDir ?? ".", "snapshot.json"), previewDir ? import_node_path24.default.dirname(previewDir) : process.cwd(), { glyphs: true, stage });
         report3 = [...prepared2.report, ...prepared2.fidelity(prepared2.lottie, "canvaskit")];
       } catch {
       }
     } else if (previewDir) {
       items.push(item3("warn", "EVIDENCE_COMPARE_GLOBAL_ONLY", stage, "no build snapshot was found beside the bundle, so the AE frames are compared with the preview by the global window gate only (no per-layer rects, no masks)"));
     }
-    const rel = (p) => hookCtx?.evidenceDir ? import_node_path23.default.relative(hookCtx.evidenceDir, p).split(import_node_path23.default.sep).join("/") : import_node_path23.default.basename(p);
+    const rel = (p) => hookCtx?.evidenceDir ? import_node_path24.default.relative(hookCtx.evidenceDir, p).split(import_node_path24.default.sep).join("/") : import_node_path24.default.basename(p);
     const summary = (res) => `window ${res.windowDiff}/${res.maxWindowDiff}, global ${res.global}, ${res.layers.filter((l) => l.pass === false).length} of ${res.checked?.layers ?? res.layers.length} checked layer(s) (${res.layers.length} in all) and ${(res.geometry ?? []).filter((g) => g.pass === false).length} of ${res.checked?.leaves ?? 0} checked leaf geometries (${(res.geometry ?? []).length} in all) failing${textSummary(res)}`;
     if (previewDir) {
       for (const f of frames2) {
-        const cand = import_node_path23.default.join(previewDir, "frames", frameFile(f.n));
-        if (!(0, import_node_fs26.existsSync)(cand)) {
+        const cand = import_node_path24.default.join(previewDir, "frames", frameFile(f.n));
+        if (!(0, import_node_fs27.existsSync)(cand)) {
           items.push(item3("warn", "EVIDENCE_PREVIEW_MISSING", stage, `no preview frame ${f.n} at ${cand}; render it with aeb render <ir> -o ${shellArg(previewDir)} --frames ${f.n}`, { data: { frame: f.n, preview: cand } }));
           continue;
         }
         try {
           const rects = doc ? compareRectsWith(shared, doc, { substituted: prepared2?.substituted ?? /* @__PURE__ */ new Set(), report: report3, maskLayers: new Map([...substitutedAe].map((id) => [id, "FONT_SUBSTITUTED"])) }, void 0, f.n) : { layers: [], masked: [], leaves: [] };
-          const outDir = import_node_path23.default.join(import_node_path23.default.dirname(f.path), `compare-${f.n}`);
-          const res = r.compare(new Uint8Array((0, import_node_fs26.readFileSync)(f.path)), new Uint8Array((0, import_node_fs26.readFileSync)(cand)), rects.layers, rects.masked, {
+          const outDir = import_node_path24.default.join(import_node_path24.default.dirname(f.path), `compare-${f.n}`);
+          const res = r.compare(new Uint8Array((0, import_node_fs27.readFileSync)(f.path)), new Uint8Array((0, import_node_fs27.readFileSync)(cand)), rects.layers, rects.masked, {
             threshold: 0.1,
             scale: 1,
             ...doc ? { pixelScale: doc.meta.pixelScale, maxWindowDiff: 28 * doc.meta.pixelScale, background: compBackground(doc), leaves: withoutPrediction(rects.leaves), matte: { reference: compBackground(doc) } } : {},
@@ -243756,7 +246080,7 @@ async function evidenceCompareHook(previewDir, stage, opts = {}) {
             outDir,
             sizeWayOut: `render the preview again at the frame's size (aeb render <ir> -o ${shellArg(previewDir)} --frames ${f.n})`
           });
-          index.push({ frame: f.n, against: "preview", pass: res.pass, ...res.checked ? { checked: res.checked } : {}, compare: rel(import_node_path23.default.join(outDir, "compare.json")) });
+          index.push({ frame: f.n, against: "preview", pass: res.pass, ...res.checked ? { checked: res.checked } : {}, compare: rel(import_node_path24.default.join(outDir, "compare.json")) });
           items.push(...r.compareReport(res, stage).map((i2) => ({ ...i2, message: `frame ${f.n} against the preview: ${i2.message}` })));
           items.push(item3("info", "EVIDENCE_FRAME_COMPARED", stage, `frame ${f.n}: ${res.pass ? "matches" : "differs from"} the preview (${summary(res)})`, { data: { frame: f.n, against: "preview", pass: res.pass, checked: res.checked, ...res.text ? { text: res.text.layers.map((t) => ({ id: t.id, pass: t.pass, ...t.note ? { note: t.note } : {} })) } : {} } }));
         } catch (err) {
@@ -243767,7 +246091,7 @@ async function evidenceCompareHook(previewDir, stage, opts = {}) {
     if (doc) {
       for (const f of frames2) {
         try {
-          items.push(...alphaHoles(r, shared, doc, new Uint8Array((0, import_node_fs26.readFileSync)(f.path)), stage, f.n));
+          items.push(...alphaHoles(r, shared, doc, new Uint8Array((0, import_node_fs27.readFileSync)(f.path)), stage, f.n));
         } catch {
         }
       }
@@ -243786,12 +246110,12 @@ async function evidenceCompareHook(previewDir, stage, opts = {}) {
           items.push(item3("error", "EVIDENCE_COMPARE_SKIPPED", stage, `the AE frames were not compared with the Figma export: ${why}; the gate did not run`));
         } else {
           try {
-            const outDir = import_node_path23.default.join(import_node_path23.default.dirname(f.path), "verify-figma");
+            const outDir = import_node_path24.default.join(import_node_path24.default.dirname(f.path), "verify-figma");
             const sizeWayOut = `pass the 1x export, or resample the AE frame with aeb verify <ir> --against figma ${shellArg(opts.figma.file)} --candidate ${shellArg(f.path)} --resample (recorded as resampled)`;
-            const got = figmaCompareSync(r, shared, { doc, prepared: prepared2, ref: new Uint8Array((0, import_node_fs26.readFileSync)(opts.figma.file)), cand: new Uint8Array((0, import_node_fs26.readFileSync)(f.path)), frame: f.n, cmp, outDir, stage, stale: stale.ids, sizeWayOut });
+            const got = figmaCompareSync(r, shared, { doc, prepared: prepared2, ref: new Uint8Array((0, import_node_fs27.readFileSync)(opts.figma.file)), cand: new Uint8Array((0, import_node_fs27.readFileSync)(f.path)), frame: f.n, cmp, outDir, stage, stale: stale.ids, sizeWayOut });
             items.push(...got.items.map((i2) => ({ ...i2, message: `frame ${f.n} against Figma: ${i2.message}` })));
             if (got.result) {
-              index.push({ frame: f.n, against: "figma", pass: got.result.pass, ...got.result.checked ? { checked: got.result.checked } : {}, compare: rel(import_node_path23.default.join(outDir, "compare.json")) });
+              index.push({ frame: f.n, against: "figma", pass: got.result.pass, ...got.result.checked ? { checked: got.result.checked } : {}, compare: rel(import_node_path24.default.join(outDir, "compare.json")) });
               items.push(item3("info", "EVIDENCE_FRAME_COMPARED", stage, `frame ${f.n}: ${got.result.pass ? "matches" : "differs from"} the Figma export (${summary(got.result)})`, { data: { frame: f.n, against: "figma", pass: got.result.pass, checked: got.result.checked, ...got.result.text ? { text: got.result.text.layers.map((t) => ({ id: t.id, pass: t.pass, ...t.note ? { note: t.note } : {} })) } : {} } }));
             }
           } catch (err) {
@@ -243800,7 +246124,7 @@ async function evidenceCompareHook(previewDir, stage, opts = {}) {
         }
       }
     }
-    return index.length > 0 ? { items, results: { ...previewDir && hookCtx?.evidenceDir ? { preview: import_node_path23.default.relative(hookCtx.evidenceDir, previewDir).split(import_node_path23.default.sep).join("/") } : {}, compares: index } } : { items };
+    return index.length > 0 ? { items, results: { ...previewDir && hookCtx?.evidenceDir ? { preview: import_node_path24.default.relative(hookCtx.evidenceDir, previewDir).split(import_node_path24.default.sep).join("/") } : {}, compares: index } } : { items };
   };
 }
 function figmaCompareSync(r, shared, args) {
@@ -243852,7 +246176,7 @@ function rifxItem(err, stage, file) {
 }
 async function runEvidenceIngest(ctx) {
   const dir = resolvePath(ctx, ctx.positionals[0]);
-  if (!(0, import_node_fs27.existsSync)(dir) || !(0, import_node_fs27.statSync)(dir).isDirectory()) throw new CliError(CLI_CODES.inputUnreadable, `${dir} is not a bundle directory`);
+  if (!(0, import_node_fs28.existsSync)(dir) || !(0, import_node_fs28.statSync)(dir).isDirectory()) throw new CliError(CLI_CODES.inputUnreadable, `${dir} is not a bundle directory`);
   const opts = { frameWaitMs: numberFlag(ctx, "timeout", 30) * 1e3 };
   const preview = previewDirFor(ctx);
   const figmaArg = str2(ctx, "figma");
@@ -243860,7 +246184,7 @@ async function runEvidenceIngest(ctx) {
   if (cf !== void 0 && cf !== "last" && !/^\d+$/.test(cf)) throw new CliError(CLI_CODES.usage, `--compare-frame expects a frame number or last, got ${JSON.stringify(cf)}`);
   if (cf !== void 0 && figmaArg === void 0) throw new CliError(CLI_CODES.usage, "--compare-frame names the AE frame compared with --figma; pass --figma <png>");
   const figma = figmaArg !== void 0 ? { file: resolvePath(ctx, figmaArg), ...cf !== void 0 ? { frame: cf === "last" ? "last" : Number(cf) } : {} } : void 0;
-  if (figma && !(0, import_node_fs27.existsSync)(figma.file)) throw new CliError(CLI_CODES.inputUnreadable, `${display(figma.file, ctx.io.cwd)} does not exist`);
+  if (figma && !(0, import_node_fs28.existsSync)(figma.file)) throw new CliError(CLI_CODES.inputUnreadable, `${display(figma.file, ctx.io.cwd)} does not exist`);
   if (preview !== null) opts.preview = preview;
   const textPixels = flag(ctx, "text-pixels");
   if (preview !== null || figma) opts.compareFrames = await evidenceCompareHook(preview, ctx.spec.stage, { ...figma ? { figma } : {}, ...textPixels ? { textPixels } : {} });
@@ -243873,7 +246197,7 @@ async function runEvidenceIngest(ctx) {
     items: res.items,
     payload: res.items,
     text: lines.join("\n"),
-    reportDir: (0, import_node_fs27.existsSync)(res.evidenceDir) ? res.evidenceDir : res.bundleDir,
+    reportDir: (0, import_node_fs28.existsSync)(res.evidenceDir) ? res.evidenceDir : res.bundleDir,
     degraded: res.run && frames2.length > 0 && preview === null && str2(ctx, "preview") !== "none" ? [`frame compare against the preview (no preview folder: aeb render <ir> -o preview/<name> --frames ${frames2.join(",")} first, or pass --preview dir)${figma ? "" : "; no --figma export either"}`] : []
   };
 }
@@ -243883,53 +246207,84 @@ function isExportDoc(v) {
 var BUILD_ID = /^[A-Za-z0-9_-]{1,64}$/;
 var refusal = (code2, stage, message, data2) => item3("error", code2, stage, message, data2 ? { data: data2 } : {});
 function bundleOf(input) {
-  const dir = import_node_path24.default.dirname(input);
-  return import_node_path24.default.basename(dir) === "EVIDENCE" ? import_node_path24.default.dirname(dir) : dir;
+  const dir = import_node_path25.default.dirname(input);
+  return import_node_path25.default.basename(dir) === "EVIDENCE" ? import_node_path25.default.dirname(dir) : dir;
 }
 function loadBase(ctx, id, bundle, stage, hint) {
   if (id !== null && !BUILD_ID.test(id)) return refusal("BUILD_ID_INVALID", stage, `the document names build ${JSON.stringify(id)}, which is no build id, so it joins no path`, { buildId: id });
-  const roots = { searchRoots: [bundle, import_node_path24.default.dirname(bundle), import_node_path24.default.dirname(import_node_path24.default.dirname(bundle)), ctx.io.cwd] };
+  const roots = { searchRoots: [bundle, import_node_path25.default.dirname(bundle), import_node_path25.default.dirname(import_node_path25.default.dirname(bundle)), ctx.io.cwd] };
   const manifest = readBundleManifest(bundle)?.manifest ?? null;
   const expectedFile = findExpected(bundle, id, manifest, roots);
   const snapshotFile = findSnapshot(bundle, id, manifest, expectedFile, roots);
   if (expectedFile === null || snapshotFile === null) return refusal("SNAPSHOT_MISSING", stage, `no snapshot.json and expected.export.json for build ${id ?? "null"} under ${display(bundle, ctx.io.cwd)} or its .aeb folder: ${hint}`, { buildId: id });
   let snapshot, expected;
   try {
-    snapshot = JSON.parse((0, import_node_fs27.readFileSync)(snapshotFile, "utf8"));
-    expected = JSON.parse((0, import_node_fs27.readFileSync)(expectedFile, "utf8"));
+    snapshot = JSON.parse((0, import_node_fs28.readFileSync)(snapshotFile, "utf8"));
+    expected = JSON.parse((0, import_node_fs28.readFileSync)(expectedFile, "utf8"));
   } catch (err) {
     return refusal("SNAPSHOT_MISSING", stage, `the snapshot at ${display(snapshotFile, ctx.io.cwd)} is not readable JSON: ${err.message}`);
   }
   if (id !== null && snapshot.buildId !== id) return refusal("BUILD_ID_MISMATCH", stage, `${display(snapshotFile, ctx.io.cwd)} is build ${snapshot.buildId} and the document came from build ${id}`, { snapshot: snapshot.buildId, export: id });
-  return { snapshot, expected, file: snapshotFile, bundle };
+  if (expected.buildId !== snapshot.buildId) return refusal("BUILD_ID_MISMATCH", stage, `${display(expectedFile, ctx.io.cwd)} is build ${expected.buildId} and ${display(snapshotFile, ctx.io.cwd)} is build ${snapshot.buildId}: they must come from one build`, { snapshot: snapshot.buildId, expected: expected.buildId });
+  return { snapshot, expected, file: snapshotFile, expectedFile, bundle };
 }
 function findBase(ctx, doc, input, stage) {
   const explicit = str2(ctx, "build");
   if (explicit === void 0 && doc.buildId === null) return refusal("SNAPSHOT_MISSING", stage, "the export names no build (its comps hold no aeb marker) and --build was not given, so nothing says which snapshot to read: export a comp of the build, or pass --build <dir>");
   return loadBase(ctx, doc.buildId, explicit !== void 0 ? resolvePath(ctx, explicit) : bundleOf(input), stage, "keep the bundle whole, or pass --build <dir>");
 }
-function failedTokens(bundle, read) {
-  const run2 = read(bundle);
-  const out2 = /* @__PURE__ */ new Set();
-  for (const [token, rec] of Object.entries(run2?.layers ?? {})) if (rec.failed !== void 0) out2.add(token);
-  return out2;
+function runRecord(base2, read, cwd) {
+  const dir = import_node_path25.default.dirname(base2.file);
+  const named = base2.snapshot.bundle;
+  const places = [.../* @__PURE__ */ new Set([base2.bundle, dir, ...named === void 0 ? [] : [import_node_path25.default.resolve(dir, "..", "..", "..", named), import_node_path25.default.resolve(cwd, named)]])];
+  const failed2 = /* @__PURE__ */ new Set();
+  const carried2 = base2.snapshot.ids;
+  for (const place2 of places) {
+    const run2 = (0, import_node_fs28.existsSync)(place2) ? read(place2) : null;
+    if (run2 === null || run2.buildId !== base2.snapshot.buildId) continue;
+    const layers = { ...carried2?.layers };
+    const comps = { ...carried2?.comps };
+    const solved = {};
+    for (const [token, rec] of Object.entries(run2.layers)) {
+      if (rec.failed !== void 0) failed2.add(token);
+      else if (rec.layerId > 0) layers[token.slice(4)] = rec.layerId;
+      if (typeof rec.baselineLocs?.[1] === "number") solved[token.slice(4)] = rec.baselineLocs[1];
+    }
+    for (const [token, id] of Object.entries(run2.comps ?? {})) comps[token.slice(4)] = id;
+    return { records: { layers, comps }, failed: failed2, solved, places, from: place2 };
+  }
+  return { records: carried2 ?? null, failed: failed2, solved: {}, places, from: null };
+}
+var samePath2 = (a, b) => (0, import_node_fs28.existsSync)(a) && (0, import_node_fs28.existsSync)(b) && (0, import_node_fs28.realpathSync)(a) === (0, import_node_fs28.realpathSync)(b);
+function buildFolderOf(file) {
+  for (let dir = import_node_path25.default.dirname(file); dir !== import_node_path25.default.dirname(dir); dir = import_node_path25.default.dirname(dir)) {
+    if ((0, import_node_fs28.existsSync)(import_node_path25.default.join(dir, "manifest.json")) && (0, import_node_fs28.existsSync)(import_node_path25.default.join(dir, "aeb-export.jsx"))) return dir;
+    if (import_node_path25.default.basename(dir) === "builds" && import_node_path25.default.basename(import_node_path25.default.dirname(dir)) === ".aeb") return dir;
+    if (import_node_path25.default.basename(import_node_path25.default.dirname(dir)) === "builds" && import_node_path25.default.basename(import_node_path25.default.dirname(import_node_path25.default.dirname(dir))) === ".aeb") return dir;
+  }
+  return null;
+}
+function refuseBuildOutput(ctx, out2) {
+  const held = buildFolderOf(out2);
+  if (held !== null) throw new CliError(CLI_CODES.usage, `-o ${display(out2, ctx.io.cwd)} lands in ${display(held, ctx.io.cwd)}, which a build wrote and the next ingest reads: write it elsewhere, as work/<name>.ae.aeir.json`);
 }
 function runAeIngest(ctx, newestRun2) {
   const input = resolvePath(ctx, ctx.positionals[0]);
-  if (!(0, import_node_fs27.existsSync)(input)) throw new CliError(CLI_CODES.inputUnreadable, `${input} does not exist`);
+  if (!(0, import_node_fs28.existsSync)(input) && !partFiles(input).some((f) => (0, import_node_fs28.existsSync)(f))) throw new CliError(CLI_CODES.inputUnreadable, `${input} does not exist`);
   const stage = ctx.spec.stage;
   const items = [];
   const written2 = [];
   const outArg = str2(ctx, "out");
   const out2 = outArg !== void 0 ? resolvePath(ctx, outArg) : null;
-  if (out2 !== null && (0, import_node_fs27.existsSync)(out2) && (0, import_node_fs27.realpathSync)(out2) === (0, import_node_fs27.realpathSync)(input)) throw new CliError(CLI_CODES.usage, `-o ${display(out2, ctx.io.cwd)} is the export this command reads, which it would replace`);
-  const outDir = out2 !== null ? import_node_path24.default.dirname(out2) : import_node_path24.default.dirname(input);
-  const stem = import_node_path24.default.basename(input).replace(/\.(aep|json|txt)$/i, "");
+  if (out2 !== null && samePath2(out2, input)) throw new CliError(CLI_CODES.usage, `-o ${display(out2, ctx.io.cwd)} is the export this command reads, which it would replace`);
+  if (out2 !== null) refuseBuildOutput(ctx, out2);
+  const outDir = out2 !== null ? import_node_path25.default.dirname(out2) : import_node_path25.default.dirname(input);
+  const stem = import_node_path25.default.basename(input).replace(/\.(aep|json|txt)$/i, "");
   let exportDoc = null;
   let gradients = {};
   const lines = () => [...written2.map((f) => `wrote ${display(f, ctx.io.cwd)}`), ...exportDoc?.timing ? [exportTimingLine(exportDoc.timing)] : []];
   const refused2 = () => ({ items, payload: null, text: lines().join("\n"), reportDir: outDir, ...out2 === null ? {} : { document: { file: out2 } }, reached: [stage], exitCode: 1 });
-  const ext = import_node_path24.default.extname(input).toLowerCase();
+  const ext = import_node_path25.default.extname(input).toLowerCase();
   if (ext === ".aep") {
     let read2 = null;
     try {
@@ -243939,7 +246294,7 @@ function runAeIngest(ctx, newestRun2) {
     }
     if (read2) {
       gradients = read2.gradients;
-      (0, import_node_fs27.mkdirSync)(outDir, { recursive: true });
+      (0, import_node_fs28.mkdirSync)(outDir, { recursive: true });
       const names3 = Object.keys(read2.payloads);
       if (!names3.includes("export")) items.push(item3("error", EXPORT_MISSING, stage, `${display(input, ctx.io.cwd)} holds no export channel: run aeb-export.jsx from the bundle on this project`));
       for (const name of names3) {
@@ -243950,25 +246305,26 @@ function runAeIngest(ctx, newestRun2) {
         } catch (err) {
           items.push(item3("error", EVIDENCE_JSON_INVALID, stage, `channel ${name} is not JSON: ${err.message}`));
         }
-        const file = import_node_path24.default.join(outDir, `${stem}.${name}.json`);
-        (0, import_node_fs27.writeFileSync)(file, parsed === void 0 ? text : JSON.stringify(parsed, null, 2) + "\n");
+        const file = import_node_path25.default.join(outDir, `${stem}.${name}.json`);
+        (0, import_node_fs28.writeFileSync)(file, parsed === void 0 ? text : JSON.stringify(parsed, null, 2) + "\n");
         written2.push(file);
         items.push(item3("info", "EVIDENCE_CHANNEL", stage, `channel ${name} (${text.length} chars from ${read2.files.map((f) => display(f, ctx.io.cwd)).join(", ")}) written to ${display(file, ctx.io.cwd)}`, { data: { name, file, chars: text.length } }));
-        if (name === "export" && isExportDoc(parsed)) exportDoc = parsed;
+        if (name !== "export") continue;
+        if (isExportDoc(parsed)) exportDoc = parsed;
+        else if (parsed !== void 0) items.push(item3("error", EVIDENCE_JSON_INVALID, stage, `the export channel of ${display(input, ctx.io.cwd)} is JSON but not an ExportDoc (aebExport: 1 expected)`));
       }
     }
   } else if (ext === ".json") {
-    let parsed;
     try {
-      parsed = JSON.parse((0, import_node_fs27.readFileSync)(input, "utf8").replace(/^\ufeff/, ""));
+      const parsed = JSON.parse((0, import_node_fs28.readFileSync)(input, "utf8").replace(/^\ufeff/, ""));
+      if (isExportDoc(parsed)) exportDoc = parsed;
+      else items.push(item3("error", EVIDENCE_JSON_INVALID, stage, `${display(input, ctx.io.cwd)} is JSON but not an ExportDoc (aebExport: 1 expected)`));
     } catch (err) {
-      throw new CliError(CLI_CODES.inputUnreadable, `${input} is not JSON: ${err.message}`);
+      items.push(item3("error", EVIDENCE_JSON_INVALID, stage, `${display(input, ctx.io.cwd)} is not JSON: ${err.message}`));
     }
-    if (isExportDoc(parsed)) exportDoc = parsed;
-    else items.push(item3("error", EVIDENCE_JSON_INVALID, stage, `${display(input, ctx.io.cwd)} is JSON but not an ExportDoc (aebExport: 1 expected)`));
   } else {
     try {
-      const parsed = JSON.parse(readPages((0, import_node_fs27.readFileSync)(input, "utf8")));
+      const parsed = JSON.parse(readPages((0, import_node_fs28.readFileSync)(input, "utf8")));
       if (isExportDoc(parsed)) exportDoc = parsed;
       else items.push(item3("error", EVIDENCE_JSON_INVALID, stage, `the pages of ${display(input, ctx.io.cwd)} hold JSON that is not an ExportDoc (aebExport: 1 expected)`));
     } catch (err) {
@@ -243988,27 +246344,30 @@ function runAeIngest(ctx, newestRun2) {
     items.push(base2);
     return refused2();
   }
+  if (out2 !== null && (samePath2(out2, base2.file) || samePath2(out2, base2.expectedFile))) throw new CliError(CLI_CODES.usage, `-o ${display(out2, ctx.io.cwd)} is the ${samePath2(out2, base2.file) ? "snapshot" : "expected export"} this command reads, which it would replace`);
   items.push(item3("info", "EVIDENCE_CHANNEL", stage, `snapshot ${display(base2.file, ctx.io.cwd)}`, { data: { snapshot: base2.file } }));
   const ancestor = base2.snapshot.ancestor ?? base2.snapshot.doc;
-  const read = readExport(ancestor, base2.expected, doc, gradients, { failed: failedTokens(base2.bundle, newestRun2), kept: new Set(base2.snapshot.doc.merge?.removedLayers) });
+  const run2 = runRecord(base2, newestRun2, ctx.io.cwd);
+  if (run2.from === null) items.push(item3("warn", "IDENTITY_UNRECORDED", stage, `no run of build ${base2.snapshot.buildId} was read (looked in ${run2.places.map((p) => display(p, ctx.io.cwd)).join(", ")}), so no id is on record: holders join by marker and comment, a comp by its token, then its name, then the oldest, and nothing missing is called a deletion, comp or layer, since nothing says it was built. Keep the bundle whole, or pass --build <bundle>`, { data: { places: run2.places } }));
+  const read = ingestExport(ancestor, base2.expected, doc, gradients, { failed: run2.failed, kept: new Set(base2.snapshot.doc.merge?.removedLayers), records: run2.records, solved: run2.solved });
   if (read.missingRoots.length > 0) {
     const missing3 = read.missingRoots.join(", ");
     items.push(item3("error", "EXPORT_PARTIAL", stage, `the export stood on the active comp and did not walk comp(s) ${missing3} of build ${base2.snapshot.buildId}: a walk that never looked for a comp says nothing about its layers, and reading them as deleted would be permanent. Run aeb-export.jsx from the bundle of this build, with the project that holds them open`, { data: { missing: read.missingRoots } }));
     return refused2();
   }
-  items.push(...read.items, ...validate(read.doc, stage));
+  items.push(...read.items);
   if (out2 !== null) {
     writeIr(out2, read.doc);
     written2.push(out2);
   }
   const summary = `${read.changes.length} human change(s), ${read.added.length} layer(s) added, ${read.deleted.length} deleted, ${read.moved.length} moved, against build ${base2.snapshot.buildId}: ${read.counts.leaves} leaves and ${read.counts.keys} keys compared on ${read.counts.layers} layers, ${read.counts.notTyped} not typed, ${read.uncompared.length} not compared`;
-  const next = out2 === null ? [] : [`next: aeb merge --ae ${shellArg(display(out2, ctx.io.cwd))} --next <ir> -o ${shellArg(display(import_node_path24.default.join(import_node_path24.default.dirname(out2), `${import_node_path24.default.basename(out2).replace(/(\.ae)?\.aeir\.json$/i, "")}.merged.aeir.json`), ctx.io.cwd))}`];
-  return { items, payload: read.doc, text: [...lines(), summary, ...next].join("\n"), reportDir: outDir, ...out2 === null ? {} : { document: { file: out2, rewritten: true } } };
+  const next = out2 === null || items.some((i2) => i2.level === "error") ? [] : [`next: aeb merge --ae ${shellArg(display(out2, ctx.io.cwd))} --next <ir> -o ${shellArg(display(import_node_path25.default.join(import_node_path25.default.dirname(out2), `${import_node_path25.default.basename(out2).replace(/(\.ae)?\.aeir\.json$/i, "")}.merged.aeir.json`), ctx.io.cwd))}`];
+  return { items, payload: read.doc, text: [...lines(), `snapshot: ${display(base2.file, ctx.io.cwd)}`, summary, ...next].join("\n"), reportDir: outDir, ...out2 === null ? {} : { document: { file: out2, rewritten: true } } };
 }
 
 // src/cli/motion.ts
-var import_node_fs29 = require("node:fs");
-var import_node_path28 = __toESM(require("node:path"), 1);
+var import_node_fs30 = require("node:fs");
+var import_node_path29 = __toESM(require("node:path"), 1);
 init_ir();
 
 // src/motion/api.ts
@@ -245042,7 +247401,7 @@ function addRun(p, run2, ctx) {
 function anchorAt(p, t) {
   return p.keys.find((k) => k.t === t);
 }
-function flatten4(p, run2, ctx) {
+function flatten5(p, run2, ctx) {
   const start = p.keys.findIndex((k) => k.t === run2.from), end = p.keys.findIndex((k) => k.t === run2.to);
   const dense = denseRun(p.keys.slice(start, end + 1), { ...run2, smooth: false }, p, { before: true, after: true }, ctx);
   p.keys.splice(start, end - start + 1, ...dense);
@@ -245060,7 +247419,7 @@ function replaceRange(p, lo, hi, fresh, ctx, retune = false) {
     if (run2.from > hi || run2.to < lo) continue;
     if (run2.to === lo && run2.from < lo && same3(anchorAt(p, lo)?.v, head.v)) continue;
     if (run2.from === hi && run2.to > hi && same3(anchorAt(p, hi)?.v, tail.v)) continue;
-    flatten4(p, run2, ctx);
+    flatten5(p, run2, ctx);
     if (p.runs.length === 0) delete p.authored;
   }
   for (const run2 of [...p.pending]) {
@@ -245428,7 +247787,7 @@ function squircleTrack(tracks, ctx) {
 }
 
 // src/motion/layers.ts
-var import_node_path25 = __toESM(require("node:path"), 1);
+var import_node_path26 = __toESM(require("node:path"), 1);
 init_names();
 init_model();
 init_util();
@@ -245523,7 +247882,7 @@ function rescaleBake(info, factor) {
     rescaleAuthored(run2.authored, factor);
   }
 }
-function rescaleMarkers(markers, factor) {
+function rescaleMarkers2(markers, factor) {
   for (const m of markers) {
     m.t = Math.round(m.t * factor);
     if (m.duration !== void 0) m.duration = Math.round(m.duration * factor);
@@ -245549,12 +247908,12 @@ function setFps(state, fps) {
       layer2.inPoint = Math.round(layer2.inPoint * factor);
       layer2.outPoint = Math.round(layer2.outPoint * factor);
       layer2.startTime = Math.round(layer2.startTime * factor);
-      rescaleMarkers(layer2.markers, factor);
+      rescaleMarkers2(layer2.markers, factor);
     }
     if (factor === 1) continue;
     comp.durationFrames = Math.max(1, Math.round(comp.durationFrames * factor));
     if (comp.workArea !== void 0) comp.workArea = [Math.round(comp.workArea[0] * factor), Math.round(comp.workArea[1] * factor)];
-    rescaleMarkers(comp.markers, factor);
+    rescaleMarkers2(comp.markers, factor);
     comp.fps = fps;
   }
 }
@@ -245632,7 +247991,7 @@ function setDuration(state, frames2) {
 // src/motion/layers.ts
 var LABEL_NEW = 6;
 function scriptBase(state) {
-  return import_node_path25.default.parse(state.script).name;
+  return import_node_path26.default.parse(state.script).name;
 }
 function motionLayerId(state, name, occurrence) {
   return derivedId("motion", scriptBase(state), state.comp.id, name, String(occurrence));
@@ -245739,13 +248098,13 @@ function groupOf(id, name, items) {
 }
 function fillItemDefaults(items, layerId) {
   let n = 0;
-  const visit = (item13) => {
-    const o = item13;
+  const visit = (item14) => {
+    const o = item14;
     n++;
     if (typeof o["id"] !== "string") o["id"] = `${layerId}#item-${n}`;
-    if (typeof o["name"] !== "string") o["name"] = `${item13.kind} ${n}`;
+    if (typeof o["name"] !== "string") o["name"] = `${item14.kind} ${n}`;
     if (typeof o["enabled"] !== "boolean") o["enabled"] = true;
-    if (item13.kind === "group") item13.items.forEach(visit);
+    if (item14.kind === "group") item14.items.forEach(visit);
   };
   items.forEach(visit);
   return items;
@@ -245767,7 +248126,7 @@ function addSquircle(state, name, o) {
   const id = freshLayerId(state, name);
   const sq = squirclePath(size[0], size[1], corners, smoothing, { keepDegenerate: true });
   const shape2 = { closed: true, v: sq.v, i: sq.i, o: sq.o };
-  const item13 = {
+  const item14 = {
     kind: "path",
     id: `${id}#path`,
     name: "Path 1",
@@ -245776,7 +248135,7 @@ function addSquircle(state, name, o) {
     direction: 1,
     squircle: { size, cornerRadii: corners, smoothing }
   };
-  const items = [item13];
+  const items = [item14];
   if (o.fill !== void 0) {
     const fill2 = { kind: "fill", id: `${id}#fill`, name: "Fill 1", enabled: true, color: { k: parseColor(o.fill) }, opacity: { k: 100 }, fillRule: 1 };
     items.push(fill2);
@@ -246198,13 +248557,13 @@ function reparent(state, layer2, parent, at2) {
     if (asks) {
       const moves = landing.waits === void 0 ? `move to frame ${end}` : `hold still to frame ${landing.waits} and then move once, to frame ${end}`;
       const question = `"${layer2.name}": the parent chains ${moves}, and on no frame they stop on ${landing.where ?? "are they where the scene holds them"}, so nothing says whether this is an exit or an entrance`;
-      const holds3 = (f, onIt) => {
+      const holds4 = (f, onIt) => {
         const design2 = designChain(state, comp, layer2, f);
         const off = design2 === null ? "" : offDesign(comp, layer2, oldParent, design2, f);
         return off === "" ? onIt : `to keep it where ${oldParent === null ? "it stands" : "the old chain has it"} at frame ${f}, ${off}`;
       };
-      const exit = `parentTo(handle, { at: 0 }) ${holds3(0, "to keep the design at frame 0")}, for an exit`;
-      const entrance = `parentTo(handle, { at: ${landsOn} }) ${holds3(landsOn, `to land on the design at frame ${landsOn}`)}, for an entrance`;
+      const exit = `parentTo(handle, { at: 0 }) ${holds4(0, "to keep the design at frame 0")}, for an exit`;
+      const entrance = `parentTo(handle, { at: ${landsOn} }) ${holds4(landsOn, `to land on the design at frame ${landsOn}`)}, for an entrance`;
       const third = landing.keeps === void 0 || landing.keeps === 0 || landing.keeps === landsOn ? [] : [`parentTo(handle, { at: ${landing.keeps} }) to keep the design at frame ${landing.keeps}`];
       const [fromZero, fromEnd] = [blocked(0), blocked(landsOn)];
       const answers = [...fromZero === null ? [exit] : [], ...fromEnd === null ? [entrance] : [], ...third];
@@ -246396,14 +248755,14 @@ function split(p, j, t) {
   p.i.splice(j + 1, 0, sub(r0, s));
   p.o.splice(j + 1, 0, sub(r1, s));
 }
-function parameterAt(c, distance) {
+function parameterAt(c, distance2) {
   const STEPS3 = 200;
   let run2 = 0;
   let last = c.p0;
   for (let s = 1; s <= STEPS3; s += 1) {
     const q = cubicPoint(c.p0, c.p1, c.p2, c.p3, s / STEPS3);
     const step = Math.hypot(q[0] - last[0], q[1] - last[1]);
-    if (run2 + step >= distance) return step > 0 ? (s - 1 + (distance - run2) / step) / STEPS3 : (s - 1) / STEPS3;
+    if (run2 + step >= distance2) return step > 0 ? (s - 1 + (distance2 - run2) / step) / STEPS3 : (s - 1) / STEPS3;
     run2 += step;
     last = q;
   }
@@ -246625,12 +248984,12 @@ function contentEntries(layer2) {
   const stack = [];
   for (let i2 = layer2.contents.length - 1; i2 >= 0; i2--) stack.push({ item: layer2.contents[i2], pointer: `/contents/${i2}`, depth: 0 });
   while (stack.length > 0) {
-    const { item: item13, pointer, depth } = stack.pop();
-    const handles = [next(FAMILY[item13.kind] ?? item13.kind)];
-    if (item13.kind === "path" && item13.squircle !== void 0) handles.push(next("rect"));
-    out2.push({ item: item13, pointer, depth, handles });
-    if (item13.kind === "group") {
-      for (let i2 = item13.items.length - 1; i2 >= 0; i2--) stack.push({ item: item13.items[i2], pointer: `${pointer}/items/${i2}`, depth: depth + 1 });
+    const { item: item14, pointer, depth } = stack.pop();
+    const handles = [next(FAMILY[item14.kind] ?? item14.kind)];
+    if (item14.kind === "path" && item14.squircle !== void 0) handles.push(next("rect"));
+    out2.push({ item: item14, pointer, depth, handles });
+    if (item14.kind === "group") {
+      for (let i2 = item14.items.length - 1; i2 >= 0; i2--) stack.push({ item: item14.items[i2], pointer: `${pointer}/items/${i2}`, depth: depth + 1 });
     }
   }
   return out2;
@@ -246714,9 +249073,9 @@ function bakeOvershoot(doc, o) {
 }
 
 // src/motion/loader.ts
-var import_node_fs28 = require("node:fs");
-var import_node_module3 = __toESM(require("node:module"), 1);
-var import_node_path26 = __toESM(require("node:path"), 1);
+var import_node_fs29 = require("node:fs");
+var import_node_module4 = __toESM(require("node:module"), 1);
+var import_node_path27 = __toESM(require("node:path"), 1);
 var import_node_util2 = require("node:util");
 var import_node_vm2 = __toESM(require("node:vm"), 1);
 
@@ -246767,25 +249126,25 @@ var ENTER_SOURCE = `(function (g) { var f = g.${ENTER_SLOT}; delete g.${ENTER_SL
 var isNode = (v) => typeof v === "object" && v !== null && typeof v.type === "string";
 var FUNCTIONS = /* @__PURE__ */ new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
 function rejected(file, line, what) {
-  return new MotionError("MOTION_IMPORT_REJECTED", `${import_node_path26.default.basename(file)} line ${line}: ${what}. A script imports from 'aeb/motion' only (7.1): this check catches mistakes, it contains nothing`);
+  return new MotionError("MOTION_IMPORT_REJECTED", `${import_node_path27.default.basename(file)} line ${line}: ${what}. A script imports from 'aeb/motion' only (7.1): this check catches mistakes, it contains nothing`);
 }
 function invalidScript(file, what) {
-  return new MotionError("MOTION_SCRIPT_INVALID", `${import_node_path26.default.basename(file)}: ${what}`);
+  return new MotionError("MOTION_SCRIPT_INVALID", `${import_node_path27.default.basename(file)}: ${what}`);
 }
 function readSource(file, o) {
-  const ext = import_node_path26.default.extname(file);
+  const ext = import_node_path27.default.extname(file);
   if (ext !== ".ts" && ext !== ".js") throw invalidScript(file, `a motion script is a .ts or a .js file, not ${ext === "" ? "a file with no extension" : ext}`);
   let src;
   try {
-    src = (0, import_node_fs28.readFileSync)(file, "utf8");
+    src = (0, import_node_fs29.readFileSync)(file, "utf8");
   } catch (e) {
     throw invalidScript(file, `cannot be read: ${e.message}`);
   }
   if (src.charCodeAt(0) === 65279) src = src.slice(1);
   if (ext === ".js") return src;
-  const strip2 = o.strip === void 0 ? import_node_module3.default.stripTypeScriptTypes : o.strip;
+  const strip2 = o.strip === void 0 ? import_node_module4.default.stripTypeScriptTypes : o.strip;
   if (typeof strip2 !== "function") {
-    throw new MotionError("MOTION_TS_UNSUPPORTED", `${import_node_path26.default.basename(file)}: type stripping needs Node 22.13 or later and this is ${process.version}; write the script as plain .js with the same import line`);
+    throw new MotionError("MOTION_TS_UNSUPPORTED", `${import_node_path27.default.basename(file)}: type stripping needs Node 22.13 or later and this is ${process.version}; write the script as plain .js with the same import line`);
   }
   const emit = process.emitWarning;
   process.emitWarning = ((w2, ...rest) => {
@@ -246841,7 +249200,7 @@ function checkSurface(file, program) {
     for (const key of Object.keys(node)) {
       const v = node[key];
       if (Array.isArray(v)) {
-        for (const item13 of v) if (isNode(item13)) stack.push({ node: item13, inFunction: child });
+        for (const item14 of v) if (isNode(item14)) stack.push({ node: item14, inFunction: child });
       } else if (isNode(v)) {
         stack.push({ node: v, inFunction: child });
       }
@@ -247018,12 +249377,12 @@ function humanGuard(t, track, force) {
 function isSpring(e) {
   return e !== void 0 && e.kind === "spring";
 }
-function holds2(a, b) {
+function holds3(a, b) {
   if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) <= 1e-3;
-  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i2) => holds2(v, b[i2]));
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i2) => holds3(v, b[i2]));
   if (a !== null && b !== null && typeof a === "object" && typeof b === "object") {
     const keys = Object.keys(a);
-    return keys.length === Object.keys(b).length && keys.every((k) => holds2(a[k], b[k]));
+    return keys.length === Object.keys(b).length && keys.every((k) => holds3(a[k], b[k]));
   }
   return a === b;
 }
@@ -247080,7 +249439,7 @@ function propertyHandle(state, get3, o = {}) {
     const before = track.keys.filter((k) => k.t < at2).at(-1);
     if (before === void 0) return;
     const held = valueAt(track, at2, ctx);
-    if (holds2(start, held) || holds2(start, before.v) || !holds2(held, before.v)) return;
+    if (holds3(start, held) || holds3(start, before.v) || !holds3(held, before.v)) return;
     const line = state.keyLines === void 0 ? null : callerLine(state.keyLines.file);
     const where2 = line === null ? "" : ` (line ${line})`;
     const gap = at2 - before.t;
@@ -247270,18 +249629,18 @@ function refusedHandle(error) {
 
 // src/motion/handles/squircle.ts
 var PARAMS = /* @__PURE__ */ new WeakMap();
-function tracksOf(item13) {
-  let tracks = PARAMS.get(item13);
+function tracksOf(item14) {
+  let tracks = PARAMS.get(item14);
   if (tracks === void 0) {
-    const s = item13.squircle;
+    const s = item14.squircle;
     tracks = { size: { k: s.size }, radii: { k: s.cornerRadii }, smoothing: { k: s.smoothing }, rest: s.size };
-    PARAMS.set(item13, tracks);
+    PARAMS.set(item14, tracks);
   }
   return tracks;
 }
-function squircleTarget(state, base2, item13, name, touched) {
-  const tracks = tracksOf(item13);
-  const ctx = () => keyContext(state, base2, item13.path);
+function squircleTarget(state, base2, item14, name, touched) {
+  const tracks = tracksOf(item14);
+  const ctx = () => keyContext(state, base2, item14.path);
   const coerce = {
     size: (v) => vec23(v, `${base2.label} size`),
     radii: (v) => radii(v, `${base2.label} radii`),
@@ -247297,10 +249656,10 @@ function squircleTarget(state, base2, item13, name, touched) {
     read: () => tracks[name],
     write(track) {
       tracks[name] = track;
-      item13.path = squircleTrack(tracks, ctx());
+      item14.path = squircleTrack(tracks, ctx());
     },
     coerce: coerce[name],
-    guarded: () => item13.path,
+    guarded: () => item14.path,
     touched
   };
 }
@@ -247356,8 +249715,8 @@ function trimItemOf(state, layer2) {
   if (at2 < 0) {
     const geometry = (i2) => i2.kind === "path" || i2.kind === "rect" || i2.kind === "ellipse" || i2.kind === "polystar";
     let lastPath = -1;
-    items.forEach((item13, i2) => {
-      if (geometry(item13)) lastPath = i2;
+    items.forEach((item14, i2) => {
+      if (geometry(item14)) lastPath = i2;
     });
     if (lastPath < 0) throw notAnimatable(`${quoted(layer2)} has no path to trim`);
     const trim = { kind: "trim", id: `${layer2.id}#trim`, name: "Trim Paths 1", enabled: true, start: { k: 0 }, end: { k: 100 }, offset: { k: 0 }, multiple: 1 };
@@ -247398,9 +249757,9 @@ function groupChain(layer2, pointer, frame, fps) {
   const segs = pointer.split("/").slice(1);
   let list5 = layer2.contents;
   for (let i2 = 1; i2 < segs.length; i2 += 2) {
-    const item13 = list5[Number(segs[i2])];
-    if (item13 === void 0 || item13.kind !== "group") break;
-    const g = item13;
+    const item14 = list5[Number(segs[i2])];
+    if (item14 === void 0 || item14.kind !== "group") break;
+    const g = item14;
     const at2 = (track) => sampleTrack(track, frame, fps);
     m = multiply(m, fromTransform({ anchor: at2(g.transform.anchor), position: at2(g.transform.position), scale: at2(g.transform.scale), rotation: at2(g.transform.rotation) }));
     list5 = g.items;
@@ -247645,26 +250004,26 @@ function layerHandle(state, bound) {
     if (entry === void 0) throw notAnimatable(`${quoted(holder)} has no ${family}(${n}); it has ${listHandles(holder)}`);
     return { holder, entry };
   };
-  const fieldTarget = (holder, item13, pointer, field, label2, family, coerce, fallback2) => ({
+  const fieldTarget = (holder, item14, pointer, field, label2, family, coerce, fallback2) => ({
     comp: compOf2(holder),
     layer: holder,
     pointer: `${pointer}/${field}`,
     label: label2,
     family,
     coerce,
-    read: () => item13[field] ?? { k: fallback2 },
+    read: () => item14[field] ?? { k: fallback2 },
     write: (track) => {
-      item13[field] = track;
+      item14[field] = track;
     }
   });
   const fillHandles = (n) => {
     const { holder, entry } = entryOf("fill", n, "bg");
-    const item13 = entry.item;
+    const item14 = entry.item;
     const label2 = `${quoted(holder)} fill(${n})`;
     return {
-      color: propertyHandle(state, () => fieldTarget(holder, item13, entry.pointer, "color", `${label2} color`, "color", parseColor)),
+      color: propertyHandle(state, () => fieldTarget(holder, item14, entry.pointer, "color", `${label2} color`, "color", parseColor)),
       opacity: propertyHandle(state, () => {
-        const target2 = fieldTarget(holder, item13, entry.pointer, "opacity", `${label2} opacity`, "number", coerceNum(`${label2} opacity`));
+        const target2 = fieldTarget(holder, item14, entry.pointer, "opacity", `${label2} opacity`, "number", coerceNum(`${label2} opacity`));
         target2.touched = () => {
           if (holder.origin?.figma?.strokeTrick === "coverInner" || layer2.origin?.figma?.strokeTrick === "coverInner") {
             reportOnce(state, "warn", "STROKE_COVER_TRICK", holder.id, `${label2}: this fill covers the inner half of a doubled stroke, so fading it reveals the stroke underneath`);
@@ -247676,14 +250035,14 @@ function layerHandle(state, bound) {
   };
   const strokeHandles = (n) => {
     const { holder, entry } = entryOf("stroke", n, "framestroke");
-    const item13 = entry.item;
+    const item14 = entry.item;
     const label2 = `${quoted(holder)} stroke(${n})`;
     return {
-      width: propertyHandle(state, () => fieldTarget(holder, item13, entry.pointer, "width", `${label2} width`, "number", coerceNum(`${label2} width`))),
-      color: propertyHandle(state, () => fieldTarget(holder, item13, entry.pointer, "color", `${label2} color`, "color", parseColor)),
+      width: propertyHandle(state, () => fieldTarget(holder, item14, entry.pointer, "width", `${label2} width`, "number", coerceNum(`${label2} width`))),
+      color: propertyHandle(state, () => fieldTarget(holder, item14, entry.pointer, "color", `${label2} color`, "color", parseColor)),
       dashOffset: propertyHandle(state, () => {
-        if (item13.dashes === void 0 || item13.dashes.length === 0) throw notAnimatable(`${label2} has no dashes, so it has no dash offset to animate`);
-        return fieldTarget(holder, item13, entry.pointer, "dashOffset", `${label2} dashOffset`, "number", coerceNum(`${label2} dashOffset`), 0);
+        if (item14.dashes === void 0 || item14.dashes.length === 0) throw notAnimatable(`${label2} has no dashes, so it has no dash offset to animate`);
+        return fieldTarget(holder, item14, entry.pointer, "dashOffset", `${label2} dashOffset`, "number", coerceNum(`${label2} dashOffset`), 0);
       })
     };
   };
@@ -247712,13 +250071,13 @@ function layerHandle(state, bound) {
     }
     if (entry === void 0) throw notAnimatable(`${quoted(holder)} has no gradient(${n}); it has ${listHandles(holder)}`);
     const found = entry;
-    const item13 = found.item;
+    const item14 = found.item;
     const owner = holder;
     const label2 = `${quoted(owner)} gradient(${n})`;
     return {
-      start: propertyHandle(state, () => fieldTarget(owner, item13, found.pointer, "start", `${label2} start`, "vector", coerceVec(`${label2} start`))),
-      end: propertyHandle(state, () => fieldTarget(owner, item13, found.pointer, "end", `${label2} end`, "vector", coerceVec(`${label2} end`))),
-      opacity: propertyHandle(state, () => fieldTarget(owner, item13, found.pointer, "opacity", `${label2} opacity`, "number", coerceNum(`${label2} opacity`))),
+      start: propertyHandle(state, () => fieldTarget(owner, item14, found.pointer, "start", `${label2} start`, "vector", coerceVec(`${label2} start`))),
+      end: propertyHandle(state, () => fieldTarget(owner, item14, found.pointer, "end", `${label2} end`, "vector", coerceVec(`${label2} end`))),
+      opacity: propertyHandle(state, () => fieldTarget(owner, item14, found.pointer, "opacity", `${label2} opacity`, "number", coerceNum(`${label2} opacity`))),
       colors: refusedHandle(() => new MotionError(
         "GRADIENT_ANIM_REJECTED",
         `${label2}: gradient stops cannot be keyed from a script (ADBE Vector Grad Colors is NO_VALUE for setValue); crossfade two gradient fills with fill opacity instead`,
@@ -247729,24 +250088,24 @@ function layerHandle(state, bound) {
   const clipWarning = (holder, what) => {
     if (staticStrokeClip(compOf2(holder), holder)) reportOnce(state, "warn", "STROKE_MASK_STATIC", holder.id, `${quoted(holder)}: ${what} is keyed, but the stroke clip is a mask built from frame 0, so it stays behind`);
   };
-  const pathBase = (holder, item13, pointer, label2) => ({
+  const pathBase = (holder, item14, pointer, label2) => ({
     comp: compOf2(holder),
     layer: holder,
     pointer: `${pointer}/path`,
     label: label2,
     family: "path",
     coerce: (v) => bezier(v, label2),
-    read: () => item13.path,
+    read: () => item14.path,
     write: (track) => {
-      item13.path = track;
+      item14.path = track;
     },
     touched: () => clipWarning(holder, label2)
   });
   const pathHandle = (n) => {
     const { holder, entry } = entryOf("path", n, "bg");
-    const item13 = entry.item;
+    const item14 = entry.item;
     const label2 = `${quoted(holder)} path(${n})`;
-    const target2 = () => pathBase(holder, item13, entry.pointer, label2);
+    const target2 = () => pathBase(holder, item14, entry.pointer, label2);
     const ref3 = { comp: compOf2(holder), layer: holder, pointer: `${entry.pointer}/path` };
     const morphTo = (to, o) => {
       if (o === void 0 || o === null || typeof o !== "object") throw invalid(`${label2}: morphTo(target, { at, dur, ease? }), got ${show(o)}`);
@@ -247834,25 +250193,25 @@ function layerHandle(state, bound) {
     const { holder, entry } = entryOf("rect", n, "bg");
     const label2 = `${quoted(holder)} rect(${n})`;
     if (entry.item.kind === "path") {
-      const item14 = entry.item;
-      const base2 = pathBase(holder, item14, entry.pointer, label2);
+      const item15 = entry.item;
+      const base2 = pathBase(holder, item15, entry.pointer, label2);
       const touched = () => clipWarning(holder, label2);
       return {
-        size: propertyHandle(state, () => squircleTarget(state, base2, item14, "size", touched)),
-        radii: propertyHandle(state, () => squircleTarget(state, base2, item14, "radii", touched)),
-        smoothing: propertyHandle(state, () => squircleTarget(state, base2, item14, "smoothing", touched)),
+        size: propertyHandle(state, () => squircleTarget(state, base2, item15, "size", touched)),
+        radii: propertyHandle(state, () => squircleTarget(state, base2, item15, "radii", touched)),
+        smoothing: propertyHandle(state, () => squircleTarget(state, base2, item15, "smoothing", touched)),
         roundness: refusedHandle(() => notAnimatable(`${label2} is a squircle path, which has no roundness; key rect(${n}).radii`))
       };
     }
-    const item13 = entry.item;
+    const item14 = entry.item;
     const refused2 = (what) => notAnimatable(`${label2} is a parametric rect, which has no ${what}; key rect(${n}).roundness, or make a squircle with comp.add.squircle`);
     return {
       size: propertyHandle(state, () => {
-        const target2 = fieldTarget(holder, item13, entry.pointer, "size", `${label2} size`, "vector", coerceVec(`${label2} size`));
+        const target2 = fieldTarget(holder, item14, entry.pointer, "size", `${label2} size`, "vector", coerceVec(`${label2} size`));
         target2.touched = () => clipWarning(holder, `${label2} size`);
         return target2;
       }),
-      roundness: propertyHandle(state, () => fieldTarget(holder, item13, entry.pointer, "roundness", `${label2} roundness`, "number", coerceNum(`${label2} roundness`))),
+      roundness: propertyHandle(state, () => fieldTarget(holder, item14, entry.pointer, "roundness", `${label2} roundness`, "number", coerceNum(`${label2} roundness`))),
       radii: refusedHandle(() => refused2("per-corner radii")),
       smoothing: refusedHandle(() => refused2("corner smoothing"))
     };
@@ -247969,7 +250328,7 @@ function layerHandle(state, bound) {
     const full = Number(lands.toPrecision(12));
     const landed = brief(lands) !== show(end) ? brief(lands) : show(full === end ? lands : full);
     const head = lands > 1 ? `${flabel} runs from 0 to 1, not in percent as a layer's opacity does, so a step of ${show(by)} lands on ${landed}, past full strength` : `${flabel} runs from 0 to 1, so a step of ${show(by)} lands on ${landed}, below none at all`;
-    throw invalid(holds2(end, goal()) ? `${head}; the segment ends on ${end}, so a step that lands there writes a flat track; ${stepTo(other)}` : `${head}; ${stepTo(end)}`);
+    throw invalid(holds3(end, goal()) ? `${head}; the segment ends on ${end}, so a step that lands there writes a flat track; ${stepTo(other)}` : `${head}; ${stepTo(end)}`);
   };
   const effectHandles = (query) => {
     let i2 = layer2.effects.findIndex((e) => e.name === query || e.kind === "raw" && e.matchName === query);
@@ -248184,7 +250543,7 @@ function createApi(state) {
 }
 
 // src/motion/run.ts
-var import_node_path27 = __toESM(require("node:path"), 1);
+var import_node_path28 = __toESM(require("node:path"), 1);
 init_ir();
 init_model();
 init_compile();
@@ -248347,10 +250706,10 @@ function reportGuides(doc, ids, report3) {
   }
 }
 function rerun(doc, script) {
-  const name = import_node_path27.default.parse(script).name;
+  const name = import_node_path28.default.parse(script).name;
   for (let s = doc.meta.source; s !== void 0; s = s.kind === "motion" || s.kind === "ae" ? s.from : void 0) {
-    if (s.kind === "motion" && import_node_path27.default.parse(s.script).name === name) {
-      return motionItem("warn", "MOTION_SCENE_RERUN", `--scene already holds what ${import_node_path27.default.basename(s.script)} wrote, so this run stacks on it: the layers it adds double and a relative move starts from the keyed value. Run a script from the imported scene each time`);
+    if (s.kind === "motion" && import_node_path28.default.parse(s.script).name === name) {
+      return motionItem("warn", "MOTION_SCENE_RERUN", `--scene already holds what ${import_node_path28.default.basename(s.script)} wrote, so this run stacks on it: the layers it adds double and a relative move starts from the keyed value. Run a script from the imported scene each time`);
     }
   }
   return null;
@@ -248372,7 +250731,7 @@ function runScript(file, doc, opts = {}, load2 = {}) {
     const loaded = loadScript(file, helpers, load2);
     const comp = work.comps.find((c) => c.name === loaded.script.name);
     if (comp === void 0) {
-      throw new MotionError("MOTION_COMP_NOT_FOUND", `${import_node_path27.default.basename(file)} animates comp ${JSON.stringify(loaded.script.name)}, and this document holds ${work.comps.map((c) => JSON.stringify(c.name)).join(", ")}`);
+      throw new MotionError("MOTION_COMP_NOT_FOUND", `${import_node_path28.default.basename(file)} animates comp ${JSON.stringify(loaded.script.name)}, and this document holds ${work.comps.map((c) => JSON.stringify(c.name)).join(", ")}`);
     }
     bound = comp;
     refuseWrongBox(doc, report3);
@@ -248642,64 +251001,64 @@ function formatLs(doc, rows2) {
 // src/cli/motion.ts
 init_compile();
 init_shell();
-var STAGE6 = "motion";
+var STAGE10 = "motion";
 var FAILURE_ROWS = 50;
 function insideTree(file, root) {
-  const rel = import_node_path28.default.relative(realOr(root), realOr(file));
-  return rel === "" || rel.split(import_node_path28.default.sep)[0] !== ".." && !import_node_path28.default.isAbsolute(rel);
+  const rel = import_node_path29.default.relative(realOr(root), realOr(file));
+  return rel === "" || rel.split(import_node_path29.default.sep)[0] !== ".." && !import_node_path29.default.isAbsolute(rel);
 }
 function inBundle(outDir, bundle) {
   let dir = outDir;
-  while (!(0, import_node_fs29.existsSync)(dir) && dir !== import_node_path28.default.dirname(dir)) dir = import_node_path28.default.dirname(dir);
+  while (!(0, import_node_fs30.existsSync)(dir) && dir !== import_node_path29.default.dirname(dir)) dir = import_node_path29.default.dirname(dir);
   return insideTree(dir, bundle);
 }
 function followAssets(doc, fromFile, toFile, cwd) {
-  if (import_node_path28.default.dirname(fromFile) === import_node_path28.default.dirname(toFile)) return null;
+  if (import_node_path29.default.dirname(fromFile) === import_node_path29.default.dirname(toFile)) return null;
   const root = assetRootFor(doc, fromFile, cwd);
-  const dir = import_node_path28.default.dirname(toFile);
+  const dir = import_node_path29.default.dirname(toFile);
   const copied = /* @__PURE__ */ new Map();
   let target2 = null;
   for (const asset of doc.assets) {
-    if (import_node_path28.default.isAbsolute(asset.path)) continue;
-    const file = import_node_path28.default.resolve(root, asset.path);
-    if (!(0, import_node_fs29.existsSync)(file)) continue;
-    const relative = import_node_path28.default.relative(dir, file);
+    if (import_node_path29.default.isAbsolute(asset.path)) continue;
+    const file = import_node_path29.default.resolve(root, asset.path);
+    if (!(0, import_node_fs30.existsSync)(file)) continue;
+    const relative = import_node_path29.default.relative(dir, file);
     if (!insideTree(file, root)) {
-      asset.path = relative.split(import_node_path28.default.sep).join("/");
+      asset.path = relative.split(import_node_path29.default.sep).join("/");
       continue;
     }
-    if (relative.split(import_node_path28.default.sep)[0] !== ".." && !import_node_path28.default.isAbsolute(relative)) {
-      asset.path = relative.split(import_node_path28.default.sep).join("/");
+    if (relative.split(import_node_path29.default.sep)[0] !== ".." && !import_node_path29.default.isAbsolute(relative)) {
+      asset.path = relative.split(import_node_path29.default.sep).join("/");
       continue;
     }
-    if (!(0, import_node_fs29.statSync)(file).isFile()) throw new CliError(CLI_CODES.inputUnreadable, `image asset ${asset.id} names ${asset.path}, which is not a file`);
+    if (!(0, import_node_fs30.statSync)(file).isFile()) throw new CliError(CLI_CODES.inputUnreadable, `image asset ${asset.id} names ${asset.path}, which is not a file`);
     target2 = assetDirFor(toFile);
-    const ext = import_node_path28.default.extname(file);
-    const stem = import_node_path28.default.basename(file, ext);
+    const ext = import_node_path29.default.extname(file);
+    const stem = import_node_path29.default.basename(file, ext);
     let name = `${stem}${ext}`;
     const key = (n) => n.toLowerCase();
     for (let n = 2; copied.has(key(name)) && copied.get(key(name)) !== file; n++) name = `${stem}-${n}${ext}`;
     if (!copied.has(key(name))) {
-      (0, import_node_fs29.mkdirSync)(target2, { recursive: true });
-      const to = import_node_path28.default.join(target2, name);
-      if (lstatOr(to)?.isSymbolicLink() === true) (0, import_node_fs29.rmSync)(to);
-      (0, import_node_fs29.copyFileSync)(file, to);
+      (0, import_node_fs30.mkdirSync)(target2, { recursive: true });
+      const to = import_node_path29.default.join(target2, name);
+      if (lstatOr(to)?.isSymbolicLink() === true) (0, import_node_fs30.rmSync)(to);
+      (0, import_node_fs30.copyFileSync)(file, to);
       copied.set(key(name), file);
     }
-    asset.path = import_node_path28.default.relative(dir, import_node_path28.default.join(target2, name)).split(import_node_path28.default.sep).join("/");
+    asset.path = import_node_path29.default.relative(dir, import_node_path29.default.join(target2, name)).split(import_node_path29.default.sep).join("/");
   }
   return target2;
 }
 function lstatOr(p) {
   try {
-    return (0, import_node_fs29.lstatSync)(p);
+    return (0, import_node_fs30.lstatSync)(p);
   } catch {
     return null;
   }
 }
 function refuseOverwrite(ctx, outFile, inputs) {
   for (const input of inputs) {
-    if (input.force || !(0, import_node_fs29.existsSync)(outFile) || realOr(outFile) !== realOr(input.file)) continue;
+    if (input.force || !(0, import_node_fs30.existsSync)(outFile) || realOr(outFile) !== realOr(input.file)) continue;
     throw new CliError(CLI_CODES.usage, `-o ${display(outFile, ctx.io.cwd)} is the ${input.what}, which this command would replace${input.what === "script" ? "" : "; pass --force if that is what you want"}`);
   }
 }
@@ -248725,27 +251084,27 @@ function writtenDocument(file, from, out2, input) {
   return { file, from, holds: heldRows(out2.report.slice(0, input.report.length)) };
 }
 function schemaRefusal(ctx, doc, file, reportDir, read) {
-  const invalid2 = validate(doc, STAGE6);
+  const invalid2 = validate(doc, STAGE10);
   if (!invalid2.some((i2) => i2.level === "error")) return null;
   const shown = shellArg(display(file, ctx.io.cwd));
-  return { items: invalid2, payload: null, text: `${shown} does not match the IR schema; run aeb validate ${shown}`, reportDir, document: read, reached: [STAGE6], exitCode: 1 };
+  return { items: invalid2, payload: null, text: `${shown} does not match the IR schema; run aeb validate ${shown}`, reportDir, document: read, reached: [STAGE10], exitCode: 1 };
 }
 function refused(err, reportDir, document, shown = "<ir>") {
   const text = err.message.replace("<ir>", () => shown);
   const message = text.startsWith(`${err.code}: `) ? text.slice(err.code.length + 2) : text;
-  const items = [...err.items, item3("error", err.code, STAGE6, message, err.at === void 0 ? {} : { at: err.at })];
-  return { items, payload: null, text, reportDir, document, reached: [STAGE6], exitCode: 1 };
+  const items = [...err.items, item3("error", err.code, STAGE10, message, err.at === void 0 ? {} : { at: err.at })];
+  return { items, payload: null, text, reportDir, document, reached: [STAGE10], exitCode: 1 };
 }
 function runMotionRun(ctx) {
   const script = resolvePath(ctx, ctx.positionals[0]);
   const sceneArg = str2(ctx, "scene");
   if (sceneArg === void 0) throw new CliError(CLI_CODES.usage, "--scene names the IR document the script animates");
-  if (!(0, import_node_fs29.existsSync)(script)) throw new CliError(CLI_CODES.inputUnreadable, `${display(script, ctx.io.cwd)} does not exist`);
+  if (!(0, import_node_fs30.existsSync)(script)) throw new CliError(CLI_CODES.inputUnreadable, `${display(script, ctx.io.cwd)} does not exist`);
   const sceneFile = resolvePath(ctx, sceneArg);
-  const scene = readIr(sceneFile, STAGE6);
+  const scene = readIr(sceneFile, STAGE10);
   const outFile = irOutPath(ctx, script);
   refuseOverwrite(ctx, outFile, [{ file: script, what: "script", force: false }, { file: sceneFile, what: "scene", force: flag(ctx, "force") }]);
-  const reportDir = import_node_path28.default.dirname(outFile);
+  const reportDir = import_node_path29.default.dirname(outFile);
   const read = readDocument(sceneFile, scene);
   const invalid2 = schemaRefusal(ctx, scene, sceneFile, reportDir, read);
   if (invalid2 !== null) return invalid2;
@@ -248768,14 +251127,14 @@ function runMotionRun(ctx) {
   lines.push(...summaryLines(out2, items), ...warnLines(items));
   lines.push(`next: aeb render ${shellArg(rel(outFile))} --every 5 --sheet --gif, read contact.png with fidelity.md, then aeb build ae ${shellArg(rel(outFile))}`);
   const text = lines.join("\n");
-  return { items, payload: out2, text, reportDir, document: writtenDocument(outFile, sceneFile, out2, scene), reached: [STAGE6, "validate"] };
+  return { items, payload: out2, text, reportDir, document: writtenDocument(outFile, sceneFile, out2, scene), reached: [STAGE10, "validate"] };
 }
 function runMotionUnbake(ctx) {
   const file = resolvePath(ctx, ctx.positionals[0]);
-  const doc = readIr(file, STAGE6);
+  const doc = readIr(file, STAGE10);
   const outFile = irOutPath(ctx, file);
   refuseOverwrite(ctx, outFile, [{ file, what: "input", force: flag(ctx, "force") }]);
-  const reportDir = import_node_path28.default.dirname(outFile);
+  const reportDir = import_node_path29.default.dirname(outFile);
   const read = readDocument(file, doc);
   const invalid2 = schemaRefusal(ctx, doc, file, reportDir, read);
   if (invalid2 !== null) return invalid2;
@@ -248787,21 +251146,21 @@ function runMotionUnbake(ctx) {
     throw err;
   }
   const items = out2.report.slice(doc.report.length);
-  const found = namingIr([...validate(out2, STAGE6), ...lint(out2, "ae", { stage: STAGE6 })], shellArg(display(outFile, ctx.io.cwd)));
+  const found = namingIr([...validate(out2, STAGE10), ...lint(out2, "ae", { stage: STAGE10 })], shellArg(display(outFile, ctx.io.cwd)));
   items.push(...found);
   const errors = found.filter((i2) => i2.level === "error").length;
-  if (errors > 0) return { items, payload: null, text: `${errors} error(s) in the unbaked document; nothing was written`, reportDir, document: read, reached: [STAGE6, "validate"], exitCode: 1 };
+  if (errors > 0) return { items, payload: null, text: `${errors} error(s) in the unbaked document; nothing was written`, reportDir, document: read, reached: [STAGE10, "validate"], exitCode: 1 };
   followAssets(out2, file, outFile, ctx.io.cwd);
   writeIr(outFile, out2);
   const restored = items.filter((i2) => i2.code === "UNBAKE_NO_PROVENANCE").length;
-  return { items, payload: out2, text: `wrote ${display(outFile, ctx.io.cwd)}${restored > 0 ? `; ${restored} bake(s) kept their keys (UNBAKE_NO_PROVENANCE)` : ""}`, reportDir, document: writtenDocument(outFile, file, out2, doc), reached: [STAGE6, "validate"] };
+  return { items, payload: out2, text: `wrote ${display(outFile, ctx.io.cwd)}${restored > 0 ? `; ${restored} bake(s) kept their keys (UNBAKE_NO_PROVENANCE)` : ""}`, reportDir, document: writtenDocument(outFile, file, out2, doc), reached: [STAGE10, "validate"] };
 }
 function runMotionBake(ctx) {
   const file = resolvePath(ctx, ctx.positionals[0]);
-  const doc = readIr(file, STAGE6);
+  const doc = readIr(file, STAGE10);
   const outFile = irOutPath(ctx, file);
   refuseOverwrite(ctx, outFile, [{ file, what: "input", force: flag(ctx, "force") }]);
-  const reportDir = import_node_path28.default.dirname(outFile);
+  const reportDir = import_node_path29.default.dirname(outFile);
   const read = readDocument(file, doc);
   const invalid2 = schemaRefusal(ctx, doc, file, reportDir, read);
   if (invalid2 !== null) return invalid2;
@@ -248812,15 +251171,15 @@ function runMotionBake(ctx) {
     if (err instanceof MotionError) return refused(err, reportDir, read);
     throw err;
   }
-  for (const at2 of expressionsLost(doc, out2)) out2.report.push(item3("warn", "EXPRESSION_DROPPED", STAGE6, "a static Position flagged separated compiles to two 1D axes, and an expression written for one joint property does not go onto them; the document this bake writes does not hold it", { at: at2 }));
+  for (const at2 of expressionsLost(doc, out2)) out2.report.push(item3("warn", "EXPRESSION_DROPPED", STAGE10, "a static Position flagged separated compiles to two 1D axes, and an expression written for one joint property does not go onto them; the document this bake writes does not hold it", { at: at2 }));
   const items = out2.report.slice(doc.report.length);
-  const found = namingIr([...validate(out2, STAGE6), ...lint(out2, "ae", { stage: STAGE6 })], shellArg(display(outFile, ctx.io.cwd)));
+  const found = namingIr([...validate(out2, STAGE10), ...lint(out2, "ae", { stage: STAGE10 })], shellArg(display(outFile, ctx.io.cwd)));
   items.push(...found);
   const errors = found.filter((i2) => i2.level === "error").length;
-  if (errors > 0) return { items, payload: null, text: `${errors} error(s) in the baked document; nothing was written`, reportDir, document: read, reached: [STAGE6, "validate"], exitCode: 1 };
+  if (errors > 0) return { items, payload: null, text: `${errors} error(s) in the baked document; nothing was written`, reportDir, document: read, reached: [STAGE10, "validate"], exitCode: 1 };
   followAssets(out2, file, outFile, ctx.io.cwd);
   writeIr(outFile, out2);
-  return { items, payload: out2, text: `wrote ${display(outFile, ctx.io.cwd)}`, reportDir, document: writtenDocument(outFile, file, out2, doc), reached: [STAGE6, "validate"] };
+  return { items, payload: out2, text: `wrote ${display(outFile, ctx.io.cwd)}`, reportDir, document: writtenDocument(outFile, file, out2, doc), reached: [STAGE10, "validate"] };
 }
 function isExportDoc2(v) {
   if (!v || typeof v !== "object" || v.aebExport !== 1) return false;
@@ -248835,7 +251194,7 @@ var VerifyStop = class extends Error {
     this.item = stopItem;
   }
 };
-var stop = (code2, message, data2) => new VerifyStop(item3("error", code2, STAGE6, message, data2 === void 0 ? {} : { data: data2 }));
+var stop = (code2, message, data2) => new VerifyStop(item3("error", code2, STAGE10, message, data2 === void 0 ? {} : { data: data2 }));
 function parseExport(text, where2) {
   let parsed;
   try {
@@ -248852,18 +251211,18 @@ function channelText(read, where2) {
     if (text === null) throw stop(EXPORT_MISSING, `${where2} carries no export channel`);
     return text;
   } catch (err) {
-    if (err instanceof RifxError) throw new VerifyStop({ level: "error", code: err.code, stage: STAGE6, at: where2, message: err.message, data: err.details });
+    if (err instanceof RifxError) throw new VerifyStop({ level: "error", code: err.code, stage: STAGE10, at: where2, message: err.message, data: err.details });
     throw err;
   }
 }
-var evidenceDirs = (bundle) => [import_node_path28.default.join(bundle, "EVIDENCE"), bundle].filter((d) => (0, import_node_fs29.existsSync)(d));
+var evidenceDirs = (bundle) => [import_node_path29.default.join(bundle, "EVIDENCE"), bundle].filter((d) => (0, import_node_fs30.existsSync)(d));
 function newestExport(bundle) {
   for (const dir of evidenceDirs(bundle)) {
     const group4 = evidenceAepGroups(dir).filter((g) => g.kind === "export").pop();
-    const json2 = (0, import_node_fs29.readdirSync)(dir).map((f) => ({ f, m: /^export-(\d{2,})\.json$/.exec(f) })).filter((x) => x.m !== null).map((x) => ({ file: import_node_path28.default.join(dir, x.f), seq: Number(x.m[1]) })).sort((a, b) => a.seq - b.seq).pop();
-    if (json2 && (!group4 || json2.seq > group4.seq)) return { doc: parseExport((0, import_node_fs29.readFileSync)(json2.file, "utf8"), import_node_path28.default.basename(json2.file)), files: [json2.file] };
+    const json2 = (0, import_node_fs30.readdirSync)(dir).map((f) => ({ f, m: /^export-(\d{2,})\.json$/.exec(f) })).filter((x) => x.m !== null).map((x) => ({ file: import_node_path29.default.join(dir, x.f), seq: Number(x.m[1]) })).sort((a, b) => a.seq - b.seq).pop();
+    if (json2 && (!group4 || json2.seq > group4.seq)) return { doc: parseExport((0, import_node_fs30.readFileSync)(json2.file, "utf8"), import_node_path29.default.basename(json2.file)), files: [json2.file] };
     if (group4) {
-      const where2 = group4.parts.map((p) => import_node_path28.default.basename(p)).join(" + ");
+      const where2 = group4.parts.map((p) => import_node_path29.default.basename(p)).join(" + ");
       return { doc: parseExport(channelText(() => readChannelParts2(group4.parts, "export"), where2), where2), files: group4.parts };
     }
   }
@@ -248877,14 +251236,14 @@ function newestExportTiming(bundle) {
   }
 }
 function namedExport(ctx, file) {
-  if (!(0, import_node_fs29.existsSync)(file)) throw new CliError(CLI_CODES.inputUnreadable, `${display(file, ctx.io.cwd)} does not exist`);
-  const shown = import_node_path28.default.basename(file);
-  if (import_node_path28.default.extname(file).toLowerCase() === ".aep") {
+  if (!(0, import_node_fs30.existsSync)(file)) throw new CliError(CLI_CODES.inputUnreadable, `${display(file, ctx.io.cwd)} does not exist`);
+  const shown = import_node_path29.default.basename(file);
+  if (import_node_path29.default.extname(file).toLowerCase() === ".aep") {
     const read = (() => {
       try {
         return readAepChannel(file);
       } catch (err) {
-        if (err instanceof RifxError) throw new VerifyStop({ level: "error", code: err.code, stage: STAGE6, at: shown, message: err.message, data: err.details });
+        if (err instanceof RifxError) throw new VerifyStop({ level: "error", code: err.code, stage: STAGE10, at: shown, message: err.message, data: err.details });
         throw err;
       }
     })();
@@ -248892,14 +251251,14 @@ function namedExport(ctx, file) {
     if (text === void 0) throw stop(EXPORT_MISSING, `${shown} carries no export channel`);
     return { doc: parseExport(text, shown), files: read.files };
   }
-  return { doc: parseExport((0, import_node_fs29.readFileSync)(file, "utf8"), shown), files: [file] };
+  return { doc: parseExport((0, import_node_fs30.readFileSync)(file, "utf8"), shown), files: [file] };
 }
 function newestRun(bundle) {
   for (const dir of evidenceDirs(bundle)) {
     const group4 = evidenceAepGroups(dir).filter((g) => g.kind === "run").pop();
-    const file = import_node_path28.default.join(dir, "run.json");
+    const file = import_node_path29.default.join(dir, "run.json");
     try {
-      const text = group4 ? readChannelParts2(group4.parts, "run") : (0, import_node_fs29.existsSync)(file) ? (0, import_node_fs29.readFileSync)(file, "utf8") : null;
+      const text = group4 ? readChannelParts2(group4.parts, "run") : (0, import_node_fs30.existsSync)(file) ? (0, import_node_fs30.readFileSync)(file, "utf8") : null;
       if (text !== null) return JSON.parse(text);
     } catch {
       return null;
@@ -248909,7 +251268,7 @@ function newestRun(bundle) {
 }
 function failureItem(row) {
   const shown = (v) => JSON.stringify(v) ?? "undefined";
-  return item3("error", "EASE_ROUNDTRIP_FAILED", STAGE6, `${row.token} ${row.pointer} key ${row.key} ${row.field}: expected ${shown(row.expected)}, read ${shown(row.actual)} (tier ${row.tier})`, { at: `${row.token}${row.pointer}`, data: row });
+  return item3("error", "EASE_ROUNDTRIP_FAILED", STAGE10, `${row.token} ${row.pointer} key ${row.key} ${row.field}: expected ${shown(row.expected)}, read ${shown(row.actual)} (tier ${row.tier})`, { at: `${row.token}${row.pointer}`, data: row });
 }
 function checkSummary(r) {
   const tiers = ["bit", "handle", "readback", "exact", "played"].map((t) => `${r.byTier[t]} ${t}`).join(", ");
@@ -248919,25 +251278,25 @@ function checkSummary(r) {
 }
 function readJsonFile(file, what) {
   try {
-    return JSON.parse((0, import_node_fs29.readFileSync)(file, "utf8"));
+    return JSON.parse((0, import_node_fs30.readFileSync)(file, "utf8"));
   } catch (err) {
     throw stop("SNAPSHOT_MISSING", `${what} ${file} is not readable JSON: ${err.message}`);
   }
 }
 function runMotionVerify(ctx) {
   const bundle = resolvePath(ctx, ctx.positionals[0]);
-  if (!(0, import_node_fs29.existsSync)(bundle) || !(0, import_node_fs29.statSync)(bundle).isDirectory()) throw new CliError(CLI_CODES.inputUnreadable, `${display(bundle, ctx.io.cwd)} is not a bundle directory`);
+  if (!(0, import_node_fs30.existsSync)(bundle) || !(0, import_node_fs30.statSync)(bundle).isDirectory()) throw new CliError(CLI_CODES.inputUnreadable, `${display(bundle, ctx.io.cwd)} is not a bundle directory`);
   const outArg = str2(ctx, "out");
-  const outDir = outArg !== void 0 ? resolvePath(ctx, outArg) : (0, import_node_fs29.existsSync)(import_node_path28.default.join(bundle, "EVIDENCE")) ? import_node_path28.default.join(bundle, "EVIDENCE") : bundle;
+  const outDir = outArg !== void 0 ? resolvePath(ctx, outArg) : (0, import_node_fs30.existsSync)(import_node_path29.default.join(bundle, "EVIDENCE")) ? import_node_path29.default.join(bundle, "EVIDENCE") : bundle;
   const exportArg = str2(ctx, "export");
   const items = [];
   const document = outArg === void 0 || inBundle(outDir, bundle) ? {} : { document: { file: bundle } };
   try {
     const found = exportArg !== void 0 ? namedExport(ctx, resolvePath(ctx, exportArg)) : newestExport(bundle);
-    if (!found) throw stop(EXPORT_MISSING, `no export-<nn>.aep or export-<nn>.json in ${display(bundle, ctx.io.cwd)}: run aeb-export.jsx from this bundle first (aeb ae run ${shellArg(display(import_node_path28.default.join(bundle, "aeb-export.jsx"), ctx.io.cwd))})`);
+    if (!found) throw stop(EXPORT_MISSING, `no export-<nn>.aep or export-<nn>.json in ${display(bundle, ctx.io.cwd)}: run aeb-export.jsx from this bundle first (aeb ae run ${shellArg(display(import_node_path29.default.join(bundle, "aeb-export.jsx"), ctx.io.cwd))})`);
     const manifest = readBundleManifest(bundle)?.manifest ?? null;
     const buildId = manifest?.buildId ?? found.doc.buildId ?? null;
-    const roots = { searchRoots: [bundle, import_node_path28.default.dirname(bundle), import_node_path28.default.dirname(import_node_path28.default.dirname(bundle)), ctx.io.cwd] };
+    const roots = { searchRoots: [bundle, import_node_path29.default.dirname(bundle), import_node_path29.default.dirname(import_node_path29.default.dirname(bundle)), ctx.io.cwd] };
     const expectedFile = findExpected(bundle, buildId, manifest, roots);
     const snapshotFile = findSnapshot(bundle, buildId, manifest, expectedFile, roots);
     if (!expectedFile || !snapshotFile) throw stop("SNAPSHOT_MISSING", `no .aeb/builds/${buildId ?? "<buildId>"}/ snapshot.json and expected.export.json for this bundle: keep the .aeb folder of the build reachable from the bundle or the working directory`, { buildId });
@@ -248948,20 +251307,20 @@ function runMotionVerify(ctx) {
       throw stop("BUILD_ID_MISMATCH", `the export came from build ${found.doc.buildId}, the snapshot is build ${snapshot.buildId}`, { export: found.doc.buildId, snapshot: snapshot.buildId });
     }
     const run2 = newestRun(bundle);
-    if (!run2) items.push(item3("warn", "EVIDENCE_RUN_MISSING", STAGE6, "no run evidence beside the export, so roving keys stay unchecked (listed in skipped)"));
+    if (!run2) items.push(item3("warn", "EVIDENCE_RUN_MISSING", STAGE10, "no run evidence beside the export, so roving keys stay unchecked (listed in skipped)"));
     const result = checkEases({ snapshot, expected, actual: channelPrecision(found.doc), ...run2 ? { run: run2 } : {} });
-    (0, import_node_fs29.mkdirSync)(outDir, { recursive: true });
-    const checkFile = import_node_path28.default.join(outDir, "ease-check.json");
-    (0, import_node_fs29.writeFileSync)(checkFile, JSON.stringify({ buildId: snapshot.buildId, export: found.files.map((f) => display(f, ctx.io.cwd)), ...result }, null, 2) + "\n");
+    (0, import_node_fs30.mkdirSync)(outDir, { recursive: true });
+    const checkFile = import_node_path29.default.join(outDir, "ease-check.json");
+    (0, import_node_fs30.writeFileSync)(checkFile, JSON.stringify({ buildId: snapshot.buildId, export: found.files.map((f) => display(f, ctx.io.cwd)), ...result }, null, 2) + "\n");
     const noReadings = result.played.judged === 0 && result.played.unread > 0 ? "this export holds no readings of what After Effects plays, so its exporter is older than the played tier, and aeb-export.jsx from this bundle will read none either. Run aeb build ae <ir>, run the new bundle, then its aeb-export.jsx, then aeb motion verify <new-bundle>" : null;
-    if (noReadings !== null) items.push(item3("error", "EASE_READINGS_MISSING", STAGE6, noReadings, { data: { unread: result.played.unread } }));
+    if (noReadings !== null) items.push(item3("error", "EASE_READINGS_MISSING", STAGE10, noReadings, { data: { unread: result.played.unread } }));
     for (const row of result.failures.slice(0, FAILURE_ROWS)) items.push(failureItem(row));
-    if (result.failures.length > FAILURE_ROWS) items.push(item3("error", "EASE_ROUNDTRIP_FAILED", STAGE6, `and ${result.failures.length - FAILURE_ROWS} more failing row(s); ease-check.json holds them all`, { data: { failures: result.failures.length } }));
-    for (const u2 of result.uncompared.slice(0, FAILURE_ROWS)) items.push(item3("error", "EASE_TRACK_UNCOMPARED", STAGE6, `"${u2.layer}" ${u2.pointer} holds keys nothing compared: ${u2.reason}`, { at: `${u2.comp}/${u2.layer}${u2.pointer}`, data: u2 }));
+    if (result.failures.length > FAILURE_ROWS) items.push(item3("error", "EASE_ROUNDTRIP_FAILED", STAGE10, `and ${result.failures.length - FAILURE_ROWS} more failing row(s); ease-check.json holds them all`, { data: { failures: result.failures.length } }));
+    for (const u2 of result.uncompared.slice(0, FAILURE_ROWS)) items.push(item3("error", "EASE_TRACK_UNCOMPARED", STAGE10, `"${u2.layer}" ${u2.pointer} holds keys nothing compared: ${u2.reason}`, { at: `${u2.comp}/${u2.layer}${u2.pointer}`, data: u2 }));
     const counts2 = checkSummary(result);
-    if (result.pass) items.push(item3("info", "EASE_ROUNDTRIP_OK", STAGE6, `every ease round-tripped: ${counts2}`, { data: { tracks: result.tracks, keys: result.keys, compared: result.compared, byTier: result.byTier, skipped: result.skipped.length, played: result.played } }));
-    else if (result.tracks === 0 && result.uncompared.length === 0) items.push(item3("error", "EASE_ROUNDTRIP_FAILED", STAGE6, `nothing was compared: the build holds no keyed track (${counts2})`, { data: { tracks: result.tracks } }));
-    else if (result.failures.length === 0 && result.uncompared.length === 0) items.push(item3("error", "EASE_ROUNDTRIP_FAILED", STAGE6, `no segment was judged at the played tier, so nothing says what After Effects plays (${counts2})`, { data: { played: result.played } }));
+    if (result.pass) items.push(item3("info", "EASE_ROUNDTRIP_OK", STAGE10, `every ease round-tripped: ${counts2}`, { data: { tracks: result.tracks, keys: result.keys, compared: result.compared, byTier: result.byTier, skipped: result.skipped.length, played: result.played } }));
+    else if (result.tracks === 0 && result.uncompared.length === 0) items.push(item3("error", "EASE_ROUNDTRIP_FAILED", STAGE10, `nothing was compared: the build holds no keyed track (${counts2})`, { data: { tracks: result.tracks } }));
+    else if (result.failures.length === 0 && result.uncompared.length === 0) items.push(item3("error", "EASE_ROUNDTRIP_FAILED", STAGE10, `no segment was judged at the played tier, so nothing says what After Effects plays (${counts2})`, { data: { played: result.played } }));
     const lines = [`ease round trip: ${result.pass ? "pass" : "FAIL"} (${counts2})`];
     if (noReadings !== null) lines.push(`EASE_READINGS_MISSING: ${noReadings}`);
     else if (result.failures.length > 0) lines.push("read the first row in report.md: an edit made in After Effects after the build is that row, so run a new aeb build ae <ir> and its bundle untouched, then its aeb-export.jsx and aeb motion verify <new-bundle>. A row that comes back is After Effects not holding what the build wrote, so do not hand this bundle off");
@@ -248971,14 +251330,14 @@ function runMotionVerify(ctx) {
   } catch (err) {
     if (!(err instanceof VerifyStop)) throw err;
     items.push(err.item);
-    return { items, payload: null, text: err.message, reportDir: outDir, ...document, reached: [STAGE6], exitCode: 1 };
+    return { items, payload: null, text: err.message, reportDir: outDir, ...document, reached: [STAGE10], exitCode: 1 };
   }
 }
 
 // src/cli/ae.ts
 function exportRunTiming(r) {
-  if (import_node_path29.default.basename(r.script) !== "aeb-export.jsx") return null;
-  const timing = newestExportTiming(import_node_path29.default.dirname(r.script));
+  if (import_node_path30.default.basename(r.script) !== "aeb-export.jsx") return null;
+  const timing = newestExportTiming(import_node_path30.default.dirname(r.script));
   if (!timing) return null;
   const waitMs = Math.round(timing.startedAt - r.launchedAt);
   if (waitMs < 0 || waitMs > r.ms) return null;
@@ -249017,7 +251376,7 @@ function stoppedReason(name) {
 function noEvidenceProblems(r, before, stage) {
   const owed = owedEvidence(r.script);
   if (owed === null || r.path !== "applescript") return [];
-  const dir = import_node_path29.default.dirname(r.script);
+  const dir = import_node_path30.default.dirname(r.script);
   const left = (f) => before.get(f.file) !== f.mtimeMs;
   const owes = (name) => name.startsWith(`${owed}-`) || owed === "run" && name === "run.json";
   if (evidenceFiles(dir).some((f) => owes(f.name) && left(f))) return [];
@@ -249026,7 +251385,7 @@ function noEvidenceProblems(r, before, stage) {
   const want = owed === "export" ? "export-<nn> file" : "run-<nn>.aep or run.json";
   const said = reason === "" ? " An unattended run opens no palette, so whatever it had to say is lost: run it from File > Scripts > Run Script File to read it." : ` It left this reason: ${reason}.`;
   return [
-    item3("error", "RUN_NO_EVIDENCE", stage, `${import_node_path29.default.basename(r.script)} returned 0 and left no ${want} from this launch, so it did not do its work.${said} Two causes are known: a build refuses an open project with unsaved changes and changes nothing (save or close that project in After Effects, then run this again), and aeb-export.jsx finds none of the build's comps when another project is open (open the project the build saved in this folder, then run this again)`, {
+    item3("error", "RUN_NO_EVIDENCE", stage, `${import_node_path30.default.basename(r.script)} returned 0 and left no ${want} from this launch, so it did not do its work.${said} Two causes are known: a build refuses an open project with unsaved changes and changes nothing (save or close that project in After Effects, then run this again), and aeb-export.jsx finds none of the build's comps when another project is open (open the project the build saved in this folder, then run this again)`, {
       data: { script: r.script, owed, reason }
     })
   ];
@@ -249043,10 +251402,10 @@ function runAeClearLock(ctx) {
 }
 async function runAeRun(ctx) {
   const target2 = resolvePath(ctx, ctx.positionals[0]);
-  if (!(0, import_node_fs30.existsSync)(target2)) throw new CliError(CLI_CODES.inputUnreadable, `${target2} does not exist`);
-  const isDir = (0, import_node_fs30.statSync)(target2).isDirectory();
+  if (!(0, import_node_fs31.existsSync)(target2)) throw new CliError(CLI_CODES.inputUnreadable, `${target2} does not exist`);
+  const isDir = (0, import_node_fs31.statSync)(target2).isDirectory();
   if (!isDir && !target2.toLowerCase().endsWith(".jsx")) throw new CliError(CLI_CODES.usage, `${target2} is neither a bundle folder nor a .jsx script`);
-  const reportDir = isDir ? target2 : import_node_path29.default.dirname(target2);
+  const reportDir = isDir ? target2 : import_node_path30.default.dirname(target2);
   const onLaunch = (script, timeout) => ctx.io.stderr(`launching ${display(script, ctx.io.cwd)}; waiting up to ${timeout} s for After Effects. If nothing happens, look for a modal in AE.
 `);
   const opts = { timeout: numberFlag(ctx, "timeout", 3600), onLaunch };
@@ -249081,7 +251440,7 @@ async function runAeRun(ctx) {
   };
 }
 function probeReportDir(ctx) {
-  return import_node_path29.default.join(ctx.io.cwd, ".aeb", "probe");
+  return import_node_path30.default.join(ctx.io.cwd, ".aeb", "probe");
 }
 async function runProbeRun(ctx) {
   const aePath = str2(ctx, "ae-path");
@@ -249105,988 +251464,6 @@ function runProbeIngest(ctx) {
 // src/cli/build.ts
 var import_node_fs32 = require("node:fs");
 var import_node_path31 = __toESM(require("node:path"), 1);
-
-// src/build/build.ts
-var import_node_module4 = require("node:module");
-var import_node_fs31 = require("node:fs");
-var import_node_path30 = __toESM(require("node:path"), 1);
-var import_node_url6 = require("node:url");
-init_node();
-init_ir();
-init_shared();
-init_compile();
-init_calibration2();
-
-// src/build/chunk.ts
-var DEFAULT_CHUNK_BYTES = 262144;
-var DEFAULT_LINE_CHARS = 2e3;
-function piece(lines) {
-  return { lines, size: lines.join("\n").length };
-}
-function chunkFileName(name, n) {
-  return `${name}.data.${String(n).padStart(2, "0")}.jsx`;
-}
-function chunkVarName(n) {
-  return `AEB_DATA_${String(n).padStart(2, "0")}`;
-}
-var SLACK = 4;
-function chunk2(build, opts = {}) {
-  const name = opts.name ?? bundleName(build.meta.name);
-  const budget = opts.chunkBytes ?? DEFAULT_CHUNK_BYTES;
-  const width = opts.lineChars ?? DEFAULT_LINE_CHARS;
-  if (!Number.isInteger(budget) || budget < 1024) throw new RangeError(`chunkBytes must be an integer >= 1024, got ${budget}`);
-  const w2 = { lineChars: width };
-  const texts = [];
-  const emit = (value) => varStatement(chunkVarName(texts.length), value, w2);
-  const head = {
-    aeir: build.aeir,
-    buildId: build.buildId,
-    aeTarget: build.aeTarget,
-    pixelScale: build.pixelScale,
-    meta: build.meta,
-    folders: build.folders,
-    footage: build.footage,
-    fonts: build.fonts,
-    assets: build.assets,
-    presets: build.presets
-  };
-  const defMembers = Object.keys(build.defs).map((k) => piece(memberLines(k, build.defs[k], w2)));
-  const with00 = (members) => emit({ ...head, defs: new RawMembers(members.map((m) => m.lines)), ops: build.ops });
-  let taken = defMembers.length;
-  let text00 = with00(defMembers);
-  if (text00.length > budget) {
-    const base2 = with00([]).length;
-    let size = base2;
-    taken = 0;
-    while (taken < defMembers.length && size + defMembers[taken].size + SLACK <= budget) {
-      size += defMembers[taken].size + SLACK;
-      taken++;
-    }
-    text00 = with00(defMembers.slice(0, taken));
-    while (taken > 0 && text00.length > budget) text00 = with00(defMembers.slice(0, --taken));
-  }
-  texts.push(text00);
-  const overhead = (key) => emit({ [key]: new RawMembers([]) }).length;
-  let rest = defMembers.slice(taken);
-  while (rest.length) {
-    const room = overhead("defs");
-    let size = room;
-    let n = 0;
-    while (n < rest.length && (n === 0 || size + rest[n].size + SLACK <= budget)) {
-      size += rest[n].size + SLACK;
-      n++;
-    }
-    let text = emit({ defs: new RawMembers(rest.slice(0, n).map((m) => m.lines)) });
-    while (n > 1 && text.length > budget) text = emit({ defs: new RawMembers(rest.slice(0, --n).map((m) => m.lines)) });
-    texts.push(text);
-    rest = rest.slice(n);
-  }
-  const compsOverhead = emit({ comps: new RawElements([]) }).length;
-  const avail = budget - compsOverhead;
-  let cur = [];
-  let curSize = 0;
-  const close = () => {
-    if (!cur.length) return;
-    let pieces = cur;
-    let text = emit({ comps: new RawElements(pieces.map((p) => p.lines)) });
-    const carry = [];
-    while (pieces.length > 1 && text.length > budget) {
-      carry.unshift(pieces[pieces.length - 1]);
-      pieces = pieces.slice(0, -1);
-      text = emit({ comps: new RawElements(pieces.map((p) => p.lines)) });
-    }
-    texts.push(text);
-    cur = [];
-    curSize = 0;
-    for (const p of carry) add3(p);
-  };
-  const add3 = (p) => {
-    if (cur.length && curSize + p.size + SLACK > avail) close();
-    cur.push(p);
-    curSize += p.size + SLACK;
-  };
-  for (const comp of build.comps) {
-    const whole = piece(literalLines(comp, w2));
-    if (whole.size + SLACK <= avail) {
-      add3(whole);
-      continue;
-    }
-    for (const part of splitComp(comp, avail, w2)) add3(part);
-  }
-  close();
-  return texts.map((text, n) => ({ file: chunkFileName(name, n), text }));
-}
-function splitComp(comp, avail, w2) {
-  const { layers, ...header } = comp;
-  const layerPieces = layers.map((l) => piece(literalLines(l, w2)));
-  const parts = [];
-  let i2 = 0;
-  let first = true;
-  while (i2 < layerPieces.length || first) {
-    const make = (from, to) => {
-      const raw = new RawElements(layerPieces.slice(from, to).map((p) => p.lines));
-      return piece(literalLines(first ? { ...header, layers: raw } : { id: comp.id, layerFrom: from, layers: raw }, w2));
-    };
-    const base2 = make(i2, i2).size;
-    let size = base2;
-    let j = i2;
-    while (j < layerPieces.length && (j === i2 || size + layerPieces[j].size + SLACK <= avail)) {
-      size += layerPieces[j].size + SLACK;
-      j++;
-    }
-    parts.push(make(i2, j));
-    i2 = j;
-    first = false;
-  }
-  return parts;
-}
-
-// src/build/errors.ts
-var BuildError = class extends Error {
-  code;
-  report;
-  constructor(code2, message, report3 = []) {
-    super(message);
-    this.name = "BuildError";
-    this.code = code2;
-    this.report = report3;
-  }
-};
-
-// src/build/features.ts
-init_calibration2();
-init_compile();
-var STAGE7 = "build";
-function item10(level, code2, message, at2, extra = {}) {
-  const r = { level, code: code2, stage: STAGE7, message, ...extra };
-  if (at2 !== void 0) r.at = at2;
-  return r;
-}
-var PLAN_KINDS = [
-  "precomp",
-  "clipPrecomp",
-  "guide",
-  "matte",
-  "mattePrecomp",
-  "stroke",
-  "crop",
-  "flatten",
-  "combine",
-  "rasterize",
-  "helperBundle",
-  "ctOff",
-  "framePaints",
-  "groupOpacity",
-  "skip",
-  "frameFootage",
-  "rootCorners"
-];
-function missingAsset(d, doc) {
-  const has = (id) => typeof id === "string" && doc.assets.some((a) => a.id === id);
-  if (d.kind === "rasterize" && !has(d.params.assetId)) return "rasterize needs params.assetId (rasterizePaint runs at import, two-phase protocol of 3.2)";
-  if (d.kind === "frameFootage" && !has(d.params.asset)) return "frameFootage needs params.asset (the frame raster is made at import, 10.22)";
-  return null;
-}
-function planOver(work, planner, opts) {
-  const planned = planAtBuild(work, planner, opts);
-  return { doc: planned.applied.length ? compileAe(planned.doc, { kindOf: trackInfoOf }) : work, report: planned.report };
-}
-function planAtBuild(work, planner, opts) {
-  const planOpts = { components: opts.components ?? "shared", flattenPlainGroups: false, layerBudget: { warn: 150, combine: 400, refuse: 1e3 }, force: opts.force, stage: "build" };
-  let decisions;
-  try {
-    decisions = planner.planIsolation(work, planOpts);
-  } catch (e) {
-    throw new BuildError("PLAN_APPLY_FAILED", `planIsolation (stage build) threw: ${e.message}`, [item10("error", "PLAN_APPLY_FAILED", `planIsolation threw: ${e.message}`)]);
-  }
-  const unknown = decisions.filter((d) => !PLAN_KINDS.includes(d.kind));
-  const unplaced = decisions.map((d) => ({ d, why: missingAsset(d, work) })).filter((x) => x.why !== null);
-  if (unknown.length || unplaced.length) {
-    const kinds = [...new Set(unknown.map((d) => String(d.kind)))].sort();
-    const parts = [];
-    if (unknown.length) parts.push(`${unknown.length} decision(s) of unknown kind ${kinds.join(", ")}`);
-    if (unplaced.length) parts.push(`${unplaced.length} two-phase decision(s) without their asset`);
-    throw new BuildError(
-      "BUILD_PLAN_DRIFT",
-      `planIsolation (stage build) returned ${parts.join(" and ")}; re-run the import (or the motion pass) so the plan is materialized in the IR`,
-      [
-        ...unknown.map((d) => item10("error", "BUILD_PLAN_DRIFT", `plan decision ${d.id} of unknown kind ${String(d.kind)} on ${d.target}`, d.target, { data: { id: d.id, kind: d.kind, reason: d.reason } })),
-        ...unplaced.map(({ d, why }) => item10("error", "BUILD_PLAN_DRIFT", `plan decision ${d.id} (${d.kind}) on ${d.target}: ${why}`, d.target, { data: { id: d.id, kind: d.kind, reason: d.reason } }))
-      ]
-    );
-  }
-  if (!decisions.length) return { doc: work, report: [], applied: [] };
-  const before = work.report.length;
-  let out2;
-  try {
-    out2 = planner.applyPlan(work, decisions);
-  } catch (e) {
-    throw new BuildError("PLAN_APPLY_FAILED", `applyPlan threw on the stage-build decisions: ${e.message}`, [
-      item10("error", "PLAN_APPLY_FAILED", `applyPlan threw: ${e.message}`, void 0, { data: decisions.map((d) => ({ id: d.id, kind: d.kind, target: d.target })) })
-    ]);
-  }
-  const report3 = (out2.report ?? []).slice(before).map((r) => ({ ...r }));
-  const counts2 = /* @__PURE__ */ new Map();
-  for (const d of decisions) counts2.set(d.kind, (counts2.get(d.kind) ?? 0) + 1);
-  const summary = [...counts2.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, n]) => `${n} ${k}`).join(", ");
-  report3.push(item10("info", "PLAN_APPLIED", `planIsolation (stage build) returned ${decisions.length} decision(s), all applied: ${summary}`, void 0, { data: decisions.map((d) => ({ id: d.id, kind: d.kind, target: d.target, reason: d.reason })) }));
-  return { doc: out2, report: report3, applied: decisions };
-}
-function eachLayer(doc, f) {
-  doc.comps.forEach((comp, ci) => comp.layers.forEach((layer2, li) => f(layer2, `/comps/${ci}/layers/${li}`, comp)));
-}
-function measured(key, aeTarget, os8) {
-  try {
-    return get(key, aeTarget, os8).measured;
-  } catch {
-    return false;
-  }
-}
-function calibrationCheck(doc, aeTarget, os8, assumeDefaults) {
-  const report3 = [];
-  const skips = [];
-  const styleOk = styleCommandMeasured(aeTarget, os8);
-  const target2 = `${aeTarget}-${os8}`;
-  const isMeasuredTarget = targetMeasured(aeTarget, os8);
-  const version2 = parseFloat(aeTarget);
-  let shadowStyles = 0;
-  let boxTexts2 = 0;
-  let sized = 0;
-  eachLayer(doc, (layer2, at2) => {
-    sized += layer2.effects.filter((e) => e.kind === "gaussianBlur" || e.kind === "dropShadow" || e.kind === "raw" && /Gaussian Blur/.test(e.matchName)).length + layer2.styles.length;
-    layer2.styles.forEach((style, i2) => {
-      const name = styleName(style);
-      if (!styleOk(name)) {
-        const r = item10(
-          "needs-human",
-          "LAYER_STYLE_SKIPPED",
-          `layer style ${name} on "${layer2.name}": no measured command id for ${target2}, so the runtime skips it${assumeDefaults ? " (--assume-defaults leaves out the needs-human marker)" : " and adds a needs-human marker"}`,
-          `${at2}/styles/${i2}`,
-          { calibration: "default" }
-        );
-        report3.push(r);
-        skips.push(r);
-      } else if (style.kind === "dropShadow" || style.kind === "innerShadow") shadowStyles++;
-    });
-    if (layer2.kind === "text" && ("k" in layer2.doc ? layer2.doc.k.box : layer2.doc.keys[0]?.v.box)) boxTexts2++;
-  });
-  if (shadowStyles && !measured("styles.shadowOpacityScale", aeTarget, os8)) {
-    report3.push(item10("warn", "CALIBRATION_DEFAULT", `${shadowStyles} layer-style shadow(s) write opacity with the default styles.shadowOpacityScale (percent, unmeasured until P10)`, void 0, { calibration: "default", data: { key: "styles.shadowOpacityScale" } }));
-  }
-  if (boxTexts2 && version2 >= 24.6 && !isMeasuredTarget) {
-    const r = item10(
-      assumeDefaults ? "info" : "needs-human",
-      "TEXT_BASELINE_READBACK",
-      assumeDefaults ? `${boxTexts2} box text layer(s): --assume-defaults writes the 24.6 box alignment members on ${target2}, which has no measured entry` : `${boxTexts2} box text layer(s): ${target2} has no measured entry, so the runtime leaves the 24.6 box alignment members unset and places every box by the baselineLocs readback`,
-      void 0,
-      { calibration: "default" }
-    );
-    report3.push(r);
-    if (!assumeDefaults) skips.push(r);
-  }
-  if (sized && !measured("effects.blurMultiplier", aeTarget, os8)) {
-    report3.push(item10("warn", "CALIBRATION_DEFAULT", `${sized} blur, shadow or layer-style size(s) were converted at import with the 26.5-mac measurement (probe P10); ${target2} has no P10 measurement, so they are unverified there`, void 0, { calibration: "default", data: { keys: ["effects.blurMultiplier", "effects.bgBlurMultiplier", "effects.shadowSoftnessMultiplier", "styles.dropShadowSizeMultiplier", "styles.innerShadowSizeMultiplier"], measuredOn: "26.5-mac", count: sized } }));
-  }
-  const assumed = [...new Set(doc.calibration?.assumed ?? [])].sort();
-  if (assumed.length) {
-    report3.push(item10("warn", "CALIBRATION_DEFAULT", `the importer used ${assumed.length} calibration value(s) without probe results: ${assumed.join(", ")}`, void 0, { calibration: "default", data: { assumed } }));
-  }
-  return { report: report3, skips };
-}
-function fontReport(doc) {
-  const used = /* @__PURE__ */ new Map();
-  eachLayer(doc, (layer2, at2) => {
-    if (layer2.kind !== "text") return;
-    const docs = "k" in layer2.doc ? [layer2.doc.k] : layer2.doc.keys.map((k) => k.v);
-    for (const d of docs) {
-      if (!used.has(d.font)) used.set(d.font, `${at2}/doc`);
-      for (const r of d.runs) if (r.font !== void 0 && !used.has(r.font)) used.set(r.font, `${at2}/doc`);
-    }
-  });
-  const out2 = [];
-  for (const [id, at2] of used) {
-    const f = doc.fonts.find((x) => x.id === id);
-    if (!f) continue;
-    const label2 = `${f.family} ${f.style}${f.postScriptName ? ` (${f.postScriptName})` : ""}`;
-    if (!f.resolved) {
-      out2.push(item10("info", "FONT_SUBSTITUTED", `font ${label2} was never resolved (run aeb fonts doctor <ir>); the runtime reports whether After Effects has it`, at2, { data: { font: id } }));
-    } else if (f.resolved.stage === "unresolved") {
-      out2.push(item10("warn", "FONT_SUBSTITUTED", `font ${label2} is not installed on this machine; After Effects substitutes it unless the face is installed there (the runtime keeps the PostScript name and reports the live status)`, at2, { data: { font: id, candidates: f.resolved.candidates } }));
-    }
-  }
-  return out2;
-}
-function compReport(doc) {
-  return unreachableComps(doc.comps).map(
-    (c) => item10("info", "COMP_UNREACHABLE", `comp "${c.name}" is not reached from the main comp through any precomp layer: it is built, filed and never exported back`, `/comps/${doc.comps.indexOf(c)}`)
-  );
-}
-function imageSize(bytes) {
-  if (bytes.length >= 24 && bytes.readUInt32BE(0) === 2303741511 && bytes.toString("latin1", 12, 16) === "IHDR") {
-    return { w: bytes.readUInt32BE(16), h: bytes.readUInt32BE(20) };
-  }
-  if (bytes.length >= 10 && (bytes.toString("latin1", 0, 6) === "GIF87a" || bytes.toString("latin1", 0, 6) === "GIF89a")) {
-    return { w: bytes.readUInt16LE(6), h: bytes.readUInt16LE(8) };
-  }
-  if (bytes.length >= 30 && bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP") {
-    const kind = bytes.toString("latin1", 12, 16);
-    if (kind === "VP8X") return { w: 1 + bytes.readUIntLE(24, 3), h: 1 + bytes.readUIntLE(27, 3) };
-    if (kind === "VP8 " && bytes.length >= 30) return { w: bytes.readUInt16LE(26) & 16383, h: bytes.readUInt16LE(28) & 16383 };
-    if (kind === "VP8L" && bytes.length >= 25) {
-      const b = bytes.readUInt32LE(21);
-      return { w: (b & 16383) + 1, h: (b >> 14 & 16383) + 1 };
-    }
-    return null;
-  }
-  if (bytes.length >= 4 && bytes[0] === 255 && bytes[1] === 216) {
-    let i2 = 2;
-    while (i2 + 9 < bytes.length) {
-      if (bytes[i2] !== 255) return null;
-      const marker = bytes[i2 + 1];
-      if (marker === 216 || marker === 1 || marker >= 208 && marker <= 215) {
-        i2 += 2;
-        continue;
-      }
-      const len2 = bytes.readUInt16BE(i2 + 2);
-      if (marker >= 192 && marker <= 207 && marker !== 196 && marker !== 200 && marker !== 204) {
-        return { w: bytes.readUInt16BE(i2 + 7), h: bytes.readUInt16BE(i2 + 5) };
-      }
-      i2 += 2 + len2;
-    }
-  }
-  return null;
-}
-
-// src/build/build.ts
-init_report3();
-var import_meta6 = {};
-var STAGE8 = "build";
-function moduleDir4() {
-  if (typeof __dirname !== "undefined") return __dirname;
-  return import_node_path30.default.dirname((0, import_node_url6.fileURLToPath)(import_meta6.url));
-}
-function loadPlanner() {
-  const dir = moduleDir4();
-  const file = import_node_path30.default.resolve(dir, "../plan/index.ts");
-  if (!(0, import_node_fs31.existsSync)(file)) return null;
-  try {
-    const mod = (0, import_node_module4.createRequire)(import_node_path30.default.join(dir, "build.ts"))(file);
-    if (typeof mod.planIsolation === "function" && typeof mod.applyPlan === "function") return { planIsolation: mod.planIsolation, applyPlan: mod.applyPlan };
-  } catch {
-  }
-  return null;
-}
-function runtimeCandidates(dir = moduleDir4()) {
-  const out2 = [];
-  const env = process.env["AEB_RUNTIME_DIR"];
-  if (env) out2.push(import_node_path30.default.resolve(env));
-  const parent = import_node_path30.default.basename(import_node_path30.default.dirname(dir));
-  if (import_node_path30.default.basename(dir) === "build" && parent === "src") out2.push(import_node_path30.default.resolve(dir, "../../runtime/dist"));
-  else out2.push(import_node_path30.default.resolve(dir, "runtime"), import_node_path30.default.resolve(dir, "../runtime/dist"));
-  return out2;
-}
-function findRuntimeDir(explicit) {
-  if (explicit !== void 0) return (0, import_node_fs31.existsSync)(import_node_path30.default.join(explicit, "aeb-runtime.jsx")) ? import_node_path30.default.resolve(explicit) : null;
-  const candidates = runtimeCandidates();
-  let partial = null;
-  for (const c of candidates) {
-    if (!c || !(0, import_node_fs31.existsSync)(import_node_path30.default.join(c, "aeb-runtime.jsx"))) continue;
-    if (runtimeComplete(c)) return c;
-    partial ??= c;
-  }
-  return partial;
-}
-function runtimeComplete(dir) {
-  return runtimeMissing(dir).length === 0;
-}
-function runtimeMissing(dir) {
-  const need2 = [...LIB_ORDER.map((f) => f === "aeb-runtime.jsx" ? f : `lib/${f}`), "aeb-export.jsx"];
-  return need2.filter((f) => !(0, import_node_fs31.existsSync)(import_node_path30.default.join(dir, ...f.split("/"))));
-}
-var AE_EXPRESSION_GLOBALS = /* @__PURE__ */ new Set([
-  // ES3 built-ins
-  "Math",
-  "Number",
-  "String",
-  "Array",
-  "Boolean",
-  "Date",
-  "Object",
-  "RegExp",
-  "parseInt",
-  "parseFloat",
-  "isNaN",
-  "isFinite",
-  "undefined",
-  "NaN",
-  "Infinity",
-  // global objects and time
-  "thisComp",
-  "thisLayer",
-  "thisProperty",
-  "thisProject",
-  "time",
-  "value",
-  "comp",
-  "footage",
-  "colorDepth",
-  "posterizeTime",
-  "timeToFrames",
-  "framesToTime",
-  "timeToTimecode",
-  "timeToFeetAndFrames",
-  "timeToNTSCTimecode",
-  "timeToCurrentFormat",
-  // vector math, random, interpolation, color
-  "add",
-  "sub",
-  "mul",
-  "div",
-  "clamp",
-  "dot",
-  "cross",
-  "normalize",
-  "length",
-  "lookAt",
-  "seedRandom",
-  "random",
-  "gaussRandom",
-  "noise",
-  "degreesToRadians",
-  "radiansToDegrees",
-  "linear",
-  "ease",
-  "easeIn",
-  "easeOut",
-  "rgbToHsl",
-  "hslToRgb",
-  "hexToRgb",
-  // property attributes and methods
-  "wiggle",
-  "temporalWiggle",
-  "smooth",
-  "loopIn",
-  "loopOut",
-  "loopInDuration",
-  "loopOutDuration",
-  "valueAtTime",
-  "velocity",
-  "velocityAtTime",
-  "speed",
-  "speedAtTime",
-  "numKeys",
-  "key",
-  "nearestKey",
-  "propertyIndex",
-  "propertyGroup",
-  "points",
-  "inTangents",
-  "outTangents",
-  "isClosed",
-  "createPath",
-  "pointOnPath",
-  "tangentOnPath",
-  "normalOnPath",
-  // layer attributes and methods
-  "index",
-  "name",
-  "width",
-  "height",
-  "inPoint",
-  "outPoint",
-  "startTime",
-  "hasParent",
-  "parent",
-  "hasVideo",
-  "hasAudio",
-  "active",
-  "enabled",
-  "audioActive",
-  "source",
-  "sourceTime",
-  "sourceRectAtTime",
-  "sampleImage",
-  "effect",
-  "mask",
-  "content",
-  "layer",
-  "marker",
-  "text",
-  "transform",
-  "anchorPoint",
-  "position",
-  "scale",
-  "rotation",
-  "opacity",
-  "orientation",
-  "xRotation",
-  "yRotation",
-  "zRotation",
-  "toComp",
-  "fromComp",
-  "toWorld",
-  "fromWorld",
-  "toCompVec",
-  "fromCompVec",
-  "toWorldVec",
-  "fromWorldVec",
-  "fromCompToSurface",
-  "timeRemap",
-  "audioLevels",
-  "motionTile",
-  "pointOfInterest"
-]);
-function expressionForeignGlobals(program) {
-  const declared = /* @__PURE__ */ new Set();
-  const used = [];
-  const stack = [program];
-  while (stack.length) {
-    const n = stack.pop();
-    if (!n || typeof n !== "object") continue;
-    if (Array.isArray(n)) {
-      for (const x of n) stack.push(x);
-      continue;
-    }
-    const type = n["type"];
-    if (type === "VariableDeclarator") declared.add(String(n["id"]["name"]));
-    if (type === "FunctionDeclaration" || type === "FunctionExpression") {
-      const id = n["id"];
-      if (id) declared.add(String(id["name"]));
-      for (const p of n["params"]) declared.add(String(p["name"]));
-    }
-    if (type === "CatchClause" && n["param"]) declared.add(String(n["param"]["name"]));
-    if (type === "Identifier") {
-      used.push(String(n["name"]));
-      continue;
-    }
-    for (const [k, v] of Object.entries(n)) {
-      if (k === "type" || k === "start" || k === "end") continue;
-      if (type === "MemberExpression" && k === "property" && n["computed"] !== true) continue;
-      if (type === "Property" && k === "key") continue;
-      if (type === "VariableDeclarator" && k === "id") continue;
-      if ((type === "FunctionDeclaration" || type === "FunctionExpression") && (k === "id" || k === "params")) continue;
-      if (type === "CatchClause" && k === "param") continue;
-      if ((type === "BreakStatement" || type === "ContinueStatement" || type === "LabeledStatement") && k === "label") continue;
-      if (v && typeof v === "object") stack.push(v);
-    }
-  }
-  return [...new Set(used.filter((u2) => !declared.has(u2) && !AE_EXPRESSION_GLOBALS.has(u2)))].sort();
-}
-function item11(level, code2, message, at2, extra = {}) {
-  const r = { level, code: code2, stage: STAGE8, message, ...extra };
-  if (at2 !== void 0) r.at = at2;
-  return r;
-}
-function expressionPolicy(doc, allow) {
-  const out2 = [];
-  const sourceOk = doc.meta.source.kind === "motion" || doc.meta.source.kind === "ae";
-  doc.comps.forEach((comp, ci) => {
-    const stack = comp.layers.map((l, li) => ({ node: l, at: `/comps/${ci}/layers/${li}` }));
-    while (stack.length) {
-      const { node, at: at2 } = stack.pop();
-      if (!node || typeof node !== "object") continue;
-      if (Array.isArray(node)) {
-        node.forEach((x, i2) => stack.push({ node: x, at: `${at2}/${i2}` }));
-        continue;
-      }
-      const o = node;
-      if (typeof o["expression"] === "string" && !/\/markers\/\d+\/params$/.test(at2)) {
-        let reason = "";
-        if (o["expression"] === "") delete o["expression"];
-        else if (/^\/comps\/\d+\/layers\/\d+\/doc$/.test(at2)) reason = "the runtime writes no expression on a text document (Source Text)";
-        else if (!allow) reason = "expressions are emitted only with --allow-expressions";
-        else if (!sourceOk) reason = `expressions are emitted only from a motion or ae source, not ${doc.meta.source.kind}`;
-        else {
-          try {
-            const program = parse3(o["expression"], { ecmaVersion: 3, sourceType: "script", allowReturnOutsideFunction: true });
-            const foreign = expressionForeignGlobals(program);
-            if (foreign.length) reason = `the expression references ${foreign.join(", ")}, outside the After Effects expression globals`;
-          } catch (e) {
-            reason = `the expression is not ES3: ${e.message}`;
-          }
-        }
-        if (reason) {
-          delete o["expression"];
-          out2.push(item11("warn", "EXPRESSION_DROPPED", `${reason}; the expression stays in the IR and is not built`, `${at2}/expression`));
-        }
-      }
-      for (const k of Object.keys(o)) if (k !== "origin" && k !== "ae") stack.push({ node: o[k], at: `${at2}/${k}` });
-    }
-  });
-  return out2;
-}
-function separatorReports(build) {
-  const out2 = [];
-  const stack = [{ node: build, at: "" }];
-  while (stack.length) {
-    const { node, at: at2 } = stack.pop();
-    if (typeof node === "string") {
-      if (lineSeparatorCount(node)) out2.push(item11("warn", "TEXT_LINE_SEPARATOR_REPLACED", "U+2028 or U+2029 written as U+FFFD (ExtendScript reads U+2028 as a line terminator, measured)", at2));
-      continue;
-    }
-    if (!node || typeof node !== "object") continue;
-    for (const [k, v] of Object.entries(node)) stack.push({ node: v, at: `${at2}/${k.replace(/~/g, "~0").replace(/\//g, "~1")}` });
-  }
-  return out2;
-}
-function numberCal(key, aeTarget, os8, fallback2) {
-  try {
-    const v = get(key, aeTarget, os8).value;
-    return typeof v === "number" ? v : fallback2;
-  } catch {
-    return fallback2;
-  }
-}
-function isEmptyDir(dir) {
-  return !(0, import_node_fs31.existsSync)(dir) || (0, import_node_fs31.statSync)(dir).isDirectory() && (0, import_node_fs31.readdirSync)(dir).length === 0;
-}
-function buildAe(doc, opts) {
-  if (!opts || typeof opts.out !== "string" || !opts.out) throw new BuildError("BUILD_OPTIONS", "buildAe needs opts.out (the handoff folder)");
-  if (opts.update !== void 0) {
-    throw new BuildError("UPDATE_UNSUPPORTED", `update builds (--update ${opts.update}) arrive in Phase 3 (section 11.4); updatePlan is still a stub`);
-  }
-  if (doc.merge !== void 0) throw new BuildError("MERGED_NEEDS_UPDATE", "this document came from aeb merge, and it builds only with --update: a new project would drop the human's work the IR cannot hold");
-  const report3 = [];
-  const outDir = import_node_path30.default.resolve(opts.out);
-  if (!opts.overwrite && !isEmptyDir(outDir)) throw new BuildError("BUILD_DIR_NOT_EMPTY", `${outDir} is not empty; pick a new handoff folder (handoff/<name>-<nn+1>)`);
-  const name = opts.name !== void 0 ? bundleName(opts.name) : nameFromDir(outDir) ?? bundleName(doc.meta.name);
-  const buildId = opts.buildId ?? ulid();
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(buildId)) throw new BuildError("BUILD_OPTIONS", `buildId ${JSON.stringify(buildId)} is not a ULID-like token`);
-  const aeTarget = opts.aeTarget ?? doc.meta.aeTarget ?? "26.5";
-  const os8 = opts.os ?? "mac";
-  const chunkBytes = opts.chunkBytes ?? numberCal("runtime.chunkBytes", aeTarget, os8, DEFAULT_CHUNK_BYTES);
-  const lineChars = opts.lineChars ?? numberCal("runtime.lineChars", aeTarget, os8, DEFAULT_LINE_CHARS);
-  const invalid2 = validate(doc, STAGE8);
-  if (invalid2.length && !opts.force) throw new BuildError("IR_INVALID", `the document does not match the IR schema (${invalid2.length} problem(s)); run aeb validate <ir>`, invalid2);
-  report3.push(...invalid2);
-  const planFailed2 = doc.report.some((r) => r.code === "PLAN_FAILED" && r.level === "error");
-  const unplannedFigma = figmaSource(doc.meta.source) !== null && doc.plan.length === 0 && doc.comps.some((c) => c.layers.some((l) => l.role === "group" && l.origin?.figma !== void 0));
-  if ((planFailed2 || unplannedFigma) && !opts.force) {
-    throw new BuildError("BUILD_UNPLANNED", `the document ${planFailed2 ? "carries PLAN_FAILED from its import" : "is a Figma import whose containers were never planned (doc.plan is empty)"}: re-import it (aeb import figma <input>; past the layer budget, aeb import figma <input> --force) or split the frame into smaller imports. aeb build ae has no --force: only an API caller (BuildOptions.force) builds an unplanned document as it is`);
-  }
-  if (planFailed2 || unplannedFigma) report3.push(item11("warn", "BUILD_UNPLANNED", "built with BuildOptions.force (API only) although the import never reached its plan: clip precomps, bg layers and the layer budget were not applied"));
-  const target2 = targetKey(aeTarget, os8);
-  const measuredTarget = targets().includes(target2);
-  if (!measuredTarget) {
-    if (opts.strictProbes) throw new BuildError("STRICT_PROBES", `no measured calibration for ${target2}; run the probes on that machine or drop --strict-probes`);
-    report3.push(item11("warn", "CALIBRATION_DEFAULT", `no measured calibration for ${target2}: the bundle carries the default entry and the runtime runs in conservative mode there`, void 0, { calibration: "default" }));
-  }
-  const compileOpts = { kindOf: trackInfoOf };
-  let work = compileAe(doc, compileOpts);
-  for (const at2 of expressionsLost(doc, work)) report3.push(item11("warn", "EXPRESSION_DROPPED", "a static Position flagged separated compiles to two 1D axes, and an expression written for one joint property does not go onto them; the IR keeps it, the build snapshot does not, and it is not built", at2));
-  for (const l of curvesLost(doc, work)) report3.push(item11("warn", "POSITION_CURVE_LOST", `"${l.name}": an overshoot or a per-dimension ease moved its Position to separate dimensions, which hold no spatial tangents, so its curve is straight on every segment; run it through aeb motion run <script> --scene <ir> -o <ir>, which bakes that segment instead`, l.id));
-  const planner = opts.planner === null ? null : opts.planner ?? loadPlanner();
-  if (planner) {
-    const planned = planOver(work, planner, { force: opts.force ?? false, ...opts.components ? { components: opts.components } : {} });
-    report3.push(...planned.report);
-    work = planned.doc;
-  } else {
-    report3.push(item11("warn", "PLAN_SKIPPED", "src/plan is not available, so planIsolation (stage build) did not run: CT and isolation are not re-checked and the document is emitted as imported"));
-  }
-  const lintItems = lint(work, "ae", { stage: STAGE8 });
-  const lintErrors = lintItems.filter((r) => r.level === "error");
-  if (lintErrors.length && !opts.force) throw new BuildError("IR_INVALID", `lint found ${lintErrors.length} error(s); run aeb validate <ir>`, lintItems);
-  report3.push(...lintItems.filter((r) => r.level !== "info"));
-  const cal = calibrationCheck(work, aeTarget, os8, opts.assumeDefaults === true);
-  if (opts.strictProbes && cal.skips.length) {
-    throw new BuildError("STRICT_PROBES", `${cal.skips.length} feature(s) would be skipped on ${target2} (conservative mode); run the probes on that machine or drop --strict-probes`, cal.skips);
-  }
-  report3.push(...cal.report, ...fontReport(work), ...compReport(work));
-  work.meta.buildId = buildId;
-  work.meta.aeTarget = aeTarget;
-  const emit = structuredClone(work);
-  report3.push(...expressionPolicy(emit, opts.allowExpressions === true));
-  if (opts.evidenceAep === false) {
-    report3.push(item11("warn", "EVIDENCE_CHANNEL", "--no-evidence-aep: with the write preference off (assumed, CLAUDE.md) the run saves no run-<nn>.aep and cannot write run.json, so aeb evidence ingest will find no run evidence; only the frames and the report palette remain"));
-  }
-  const assetRoot = import_node_path30.default.resolve(opts.assetRoot ?? process.cwd());
-  const assetFiles = /* @__PURE__ */ new Map();
-  const manifestAssets = [];
-  const missingAssets2 = [];
-  const rootReal = realOr2(assetRoot);
-  for (const a of emit.assets) {
-    if (a.kind !== "image") continue;
-    const src = import_node_path30.default.resolve(assetRoot, a.path);
-    const real = realOr2(src);
-    if (real !== rootReal && !real.startsWith(rootReal + import_node_path30.default.sep)) {
-      report3.push(item11("error", "ASSET_PATH_UNSAFE", `image asset ${a.id} names ${a.path}, which lies outside the asset root ${assetRoot}; it is not read and the runtime imports a placeholder`, a.id));
-      missingAssets2.push(a.id);
-      continue;
-    }
-    if (!(0, import_node_fs31.existsSync)(src)) {
-      report3.push(item11("error", "ASSET_MISSING", `image asset file not found: ${src}; the runtime will import a placeholder`, a.id));
-      missingAssets2.push(a.id);
-      continue;
-    }
-    const bytes = (0, import_node_fs31.readFileSync)(src);
-    const sha = sha256hex(bytes);
-    if (sha !== a.sha256) {
-      report3.push(item11("warn", "ASSET_SHA_MISMATCH", `the file's sha256 is ${sha}, the IR says ${a.sha256}; the file's own hash names it`, a.id));
-      a.sha256 = sha;
-    }
-    const size = imageSize(bytes);
-    const footage = emit.footage.find((f) => f.source.kind === "file" && f.source.asset === a.id);
-    const alpha = footage && footage.source.kind === "file" ? footage.source.alpha : "STRAIGHT";
-    const file = "assets/" + slugFromSha(sha, assetExt(a.mime, a.path));
-    if (size && a.w !== void 0 && a.h !== void 0 && (size.w !== a.w || size.h !== a.h)) {
-      report3.push(item11("warn", "ASSET_SIZE_MISMATCH", `the file is ${size.w}x${size.h} px, the IR says ${a.w}x${a.h}; the footage layer's Scale (100 * pixelScale / exportScale) assumes the IR size`, a.id, { data: { file: size, ir: { w: a.w, h: a.h }, exportScale: a.exportScale ?? 1 } }));
-    }
-    if (assetFiles.has(file)) continue;
-    assetFiles.set(file, bytes);
-    manifestAssets.push({ id: "img_" + sha.slice(0, 16), file, sha16: sha.slice(0, 16), bytes: bytes.length, w: a.w ?? size?.w ?? 0, h: a.h ?? size?.h ?? 0, alpha });
-  }
-  for (const a of emit.assets) {
-    const w2 = work.assets.find((x) => x.id === a.id);
-    if (w2) w2.sha256 = a.sha256;
-  }
-  const notes = [];
-  const build = toBuildDoc(emit, { buildId, allowExpressions: opts.allowExpressions === true, notes });
-  report3.push(...notes, ...separatorReports(build));
-  const outOfRange = valueRangeIssues(build, { os: os8, aeTarget });
-  if (outOfRange.length && !opts.force) throw new BuildError("IR_VALUE_RANGE", `${outOfRange.length} value(s) lie outside the range After Effects accepts (first: ${outOfRange[0]?.message}); fix the document or its importer`, outOfRange);
-  report3.push(...outOfRange);
-  const keyProblems = keyIssues(build, { os: os8, aeTarget });
-  const keyProblem = keyProblems[0];
-  if (keyProblem && !opts.force) throw new BuildError(keyProblem.code, `${keyProblems.length} keyed track(s) cannot be written (first: ${keyProblem.message}); fix the document or its motion script`, keyProblems);
-  report3.push(...keyProblems);
-  const files = [];
-  for (const p of build.presets) {
-    const paint = findPaint(build, p.sha);
-    if (!paint) throw new BuildError("PRESET_UNRESOLVED", `preset ${p.sha} has no paint in the BuildDoc`);
-    const buf = genFfx(paint.stops, p.kind);
-    const left = findPlaceholders(buf);
-    if (left.length) throw new BuildError("PRESET_PLACEHOLDER", `preset ${p.file} carries placeholder text ${left.join(", ")}`);
-    files.push({ rel: p.file, data: buf });
-  }
-  const chunks = chunk2(build, { name, chunkBytes, lineChars });
-  const gateBytes = Math.max(1024 * 1024, chunkBytes);
-  for (const c of chunks) {
-    if (c.text.length > chunkBytes) {
-      const why = c === chunks[0] ? "the chunk 00 header (meta, folders, footage, fonts, assets, presets) alone exceeds the budget" : "one layer (or one path definition) alone exceeds the budget";
-      if (c.text.length > gateBytes) {
-        const big = c === chunks[0] ? null : heaviestLayer(build);
-        const hint = big ? `layer "${big.name}" holds about ${big.keys} keys: bake every second frame (bake({ every: 2, smooth: true })), shorten the track, or split the animation across layers` : "fewer footage items or fonts in one build";
-        const message = `${c.file} is ${c.text.length} bytes, above the ${gateBytes} the ES3 gate takes: ${why}; ${hint}`;
-        throw new BuildError("CHUNK_OVERSIZE", message, [item11("error", "CHUNK_OVERSIZE", message, c.file)]);
-      }
-      report3.push(item11("warn", "CHUNK_OVERSIZE", `${c.file} is ${c.text.length} bytes, above runtime.chunkBytes ${chunkBytes}: ${why}`, c.file));
-    }
-    files.push({ rel: c.file, data: c.text, ascii: true });
-  }
-  const runtimeDir = findRuntimeDir(opts.runtimeDir);
-  if (!runtimeDir) {
-    throw new BuildError("RUNTIME_MISSING", "runtime/dist is missing (run npm run build, or set AEB_RUNTIME_DIR); nothing was written", [
-      item11("error", "RUNTIME_MISSING", `no runtime folder found (looked in ${opts.runtimeDir !== void 0 ? import_node_path30.default.resolve(opts.runtimeDir) : runtimeCandidates().join(", ")})`)
-    ]);
-  }
-  const missing3 = runtimeMissing(runtimeDir);
-  if (missing3.length) {
-    throw new BuildError(
-      "RUNTIME_MISSING",
-      `${runtimeDir} lacks ${missing3.join(", ")} (run npm run build); nothing was written`,
-      missing3.map((f) => item11("error", "RUNTIME_MISSING", `runtime file ${f} is missing from ${runtimeDir}`))
-    );
-  }
-  const libDir = import_node_path30.default.join(runtimeDir, "lib");
-  const libs = [...ENTRY_LIBS];
-  const extra = (0, import_node_fs31.readdirSync)(libDir).filter((f) => f.endsWith(".jsx") && !LIB_ORDER.includes(f)).sort();
-  for (const f of LIB_ORDER) {
-    const src = f === "aeb-runtime.jsx" ? import_node_path30.default.join(runtimeDir, f) : import_node_path30.default.join(libDir, f);
-    files.push({ rel: `lib/${f}`, data: (0, import_node_fs31.readFileSync)(src, "latin1"), ascii: true });
-  }
-  for (const f of extra) files.push({ rel: `lib/${f}`, data: (0, import_node_fs31.readFileSync)(import_node_path30.default.join(libDir, f), "latin1"), ascii: true });
-  files.push({ rel: "aeb-export.jsx", data: (0, import_node_fs31.readFileSync)(import_node_path30.default.join(runtimeDir, "aeb-export.jsx"), "latin1"), ascii: true });
-  const firstComp = build.comps[0];
-  const lastFrame = firstComp ? Math.max(0, firstComp.durationFrames - 1) : 0;
-  const frames2 = [...new Set(opts.frames ?? (lastFrame > 0 ? [0, lastFrame] : [0]))].sort((a, b) => a - b);
-  const manifest = {
-    buildId,
-    aeTarget,
-    mode: "new",
-    name,
-    chunks: chunks.map((c) => manifestChunk(c.file, c.text)),
-    assets: manifestAssets,
-    presets: build.presets.map((p) => ({ sha: p.sha, file: p.file, kind: p.kind })),
-    options: {
-      rollback: opts.rollback ?? false,
-      stopOnError: opts.stopOnError ?? false,
-      assumeDefaults: opts.assumeDefaults ?? false,
-      evidenceAep: opts.evidenceAep ?? true,
-      channel: opts.channel ?? "auto",
-      anyProject: opts.anyProject ?? false,
-      frames: frames2,
-      finalAlert: opts.finalAlert ?? false
-    },
-    calibration: calibrationEntries()
-  };
-  const manifestFile = `${name}.manifest.jsx`;
-  const entryFile = `${name}.jsx`;
-  files.push({ rel: manifestFile, data: manifestText(manifest, lineChars), ascii: true });
-  files.push({
-    rel: "aeb-export.config.jsx",
-    data: exportConfigText({ buildId, manifest: manifestFile, scope: opts.exportScope ?? "full", full: opts.exportFull ?? true, channel: opts.exportChannel ?? "folders", groupAttrs: true }, lineChars),
-    ascii: true
-  });
-  files.push({ rel: entryFile, data: entryText({ name, buildId, libs }), ascii: true });
-  for (const [rel, bytes] of assetFiles) files.push({ rel, data: bytes });
-  const gates = [];
-  for (const f of files) {
-    const problems = lintPath(f.rel);
-    if (problems.length) throw new BuildError("PATH_REJECTED", `emitted path ${f.rel}: ${problems.join("; ")}`);
-    if (f.rel.endsWith(".jsx")) gates.push(astGate(f.rel, { text: f.data, lineChars, maxBytes: Math.max(1024 * 1024, chunkBytes) }));
-  }
-  const byRel = new Map(files.map((f) => [import_node_path30.default.resolve("/bundle", f.rel), f]));
-  const resolved = resolveIncludes(import_node_path30.default.resolve("/bundle", entryFile), (abs) => {
-    const f = byRel.get(abs);
-    if (!f || typeof f.data !== "string") throw new BuildError("SCRIPT_PARSE_ERROR", `${entryFile} includes ${import_node_path30.default.relative("/bundle", abs)}, which the bundle does not hold`);
-    return f.data;
-  });
-  gates.push(astGate(`${entryFile} (resolved includes)`, { text: resolved, kind: "lib", lineChars, maxBytes: 16 * 1024 * 1024 }));
-  const failed2 = gates.filter((g) => !g.ok);
-  if (failed2.length) {
-    const items = failed2.flatMap((g) => g.issues.map((i2) => item11("error", "SCRIPT_PARSE_ERROR", `${g.file}: ${i2.rule}: ${i2.message}`, g.file, { data: { line: i2.line, column: i2.column } })));
-    throw new BuildError("SCRIPT_PARSE_ERROR", `${failed2.length} emitted file(s) failed the ES3 gate; nothing was written`, items);
-  }
-  const expected = expectedExport(build, { os: os8, aeTarget, assumeDefaults: opts.assumeDefaults === true, missingAssets: missingAssets2 });
-  const fp = fingerprints(build, { os: os8, aeTarget });
-  if (fp.skipped.length) {
-    report3.push(item11("info", "PROPERTY_NOT_EMITTED", `${fp.skipped.length} typed field(s) have no After Effects property (for example ${fp.skipped[0]?.pointer}) and were not emitted`, fp.skipped[0]?.token, { data: fp.skipped }));
-  }
-  const stateDir = import_node_path30.default.resolve(opts.stateDir ?? import_node_path30.default.join(process.cwd(), ".aeb"));
-  const snapDir = import_node_path30.default.join(stateDir, "builds", buildId);
-  const snapshot = { buildId, doc: work, build, fingerprints: fp.fingerprints };
-  const probeResults = measuredTarget ? `probes/results/${target2}` : null;
-  const payloadBytes2 = chunks.reduce((n, c) => n + c.text.length, 0);
-  const rates = buildRates(aeTarget, os8);
-  const prediction = predict(build, payloadBytes2, rates);
-  const reportText = reportMd({
-    build,
-    manifest,
-    calibrationEntry: measuredTarget ? target2 : "default",
-    calibrationMeasured: measuredTarget,
-    prediction,
-    report: report3,
-    fingerprintCount: Object.values(fp.fingerprints).reduce((n, m) => n + Object.keys(m).length, 0),
-    snapshotDir: portable(snapDir),
-    skippedProps: fp.skipped.length,
-    plan: work.plan
-  });
-  const readme = readmeRun({ name, buildId, aeTarget, frames: frames2, fps: firstComp?.fps ?? 30, compName: firstComp?.name ?? "", evidenceAep: opts.evidenceAep ?? true, keyed: holdsKeys(build) });
-  const manifestJson = {
-    aebManifest: 1,
-    buildId,
-    name,
-    mode: "new",
-    aeTarget,
-    os: os8,
-    irSha256: sha256hex(JSON.stringify(doc)),
-    buildDocSha256: sha256hex(JSON.stringify(build)),
-    entry: entryFile,
-    manifest: manifestFile,
-    exportConfig: "aeb-export.config.jsx",
-    chunks: chunks.map((c) => ({ ...manifestChunk(c.file, c.text), sha256: sha256hex(Buffer.from(c.text, "latin1")) })),
-    assets: manifestAssets,
-    presets: manifest.presets,
-    calibration: { entryForTarget: measuredTarget ? target2 : "default", measuredTargets: targets(), embedded: Object.keys(manifest.calibration) },
-    probeResults,
-    // The folder travels to the animator's machine, so it carries no absolute builder path: the runtime is named by
-    // the libs it holds, and the snapshot by its location relative to the folder the build ran in.
-    runtime: { libs, files: LIB_ORDER.map((f) => `lib/${f}`) },
-    prediction,
-    snapshot: portable(import_node_path30.default.join(snapDir, "snapshot.json"))
-  };
-  files.push({ rel: "REPORT.md", data: reportText });
-  files.push({ rel: "README-RUN.txt", data: readme });
-  files.push({ rel: "manifest.json", data: JSON.stringify(manifestJson, null, 2) + "\n" });
-  files.push({ rel: "expected.export.json", data: JSON.stringify(expected, null, 2) + "\n" });
-  files.push({ rel: "snapshot.json", data: JSON.stringify(snapshot) + "\n" });
-  files.push({ rel: "EVIDENCE/README.txt", data: EVIDENCE_README });
-  (0, import_node_fs31.mkdirSync)(outDir, { recursive: true });
-  (0, import_node_fs31.mkdirSync)(import_node_path30.default.join(outDir, "EVIDENCE"), { recursive: true });
-  for (const f of files) {
-    const dest = import_node_path30.default.join(outDir, ...f.rel.split("/"));
-    (0, import_node_fs31.mkdirSync)(import_node_path30.default.dirname(dest), { recursive: true });
-    if (typeof f.data === "string") (0, import_node_fs31.writeFileSync)(dest, f.data, f.ascii ? "ascii" : "utf8");
-    else (0, import_node_fs31.writeFileSync)(dest, f.data);
-  }
-  (0, import_node_fs31.mkdirSync)(snapDir, { recursive: true });
-  const snapshotPath = import_node_path30.default.join(snapDir, "snapshot.json");
-  const expectedPath = import_node_path30.default.join(snapDir, "expected.export.json");
-  (0, import_node_fs31.writeFileSync)(snapshotPath, JSON.stringify(snapshot) + "\n", "utf8");
-  (0, import_node_fs31.writeFileSync)(expectedPath, JSON.stringify(expected, null, 2) + "\n", "utf8");
-  return {
-    dir: outDir,
-    buildId,
-    entry: import_node_path30.default.join(outDir, entryFile),
-    manifest: import_node_path30.default.join(outDir, manifestFile),
-    exportConfig: import_node_path30.default.join(outDir, "aeb-export.config.jsx"),
-    snapshot: snapshotPath,
-    expected: expectedPath,
-    report: report3
-  };
-}
-var EVIDENCE_README = [
-  "EVIDENCE: what the script saves when it runs (keep this folder, even while it is empty).",
-  "",
-  "run-<nn>.aep     the run report (run.json) carried in project folder names; aeb evidence ingest reads it",
-  "frame-<n>.png    frames of the main comp saved for comparison (README-RUN.txt lists them)",
-  "export-<nn>.aep  what aeb-export.jsx saves for the round trip",
-  "",
-  "The .aep copies can contain the whole project.",
-  ""
-].join("\n");
-function portable(p) {
-  const rel = import_node_path30.default.relative(process.cwd(), p);
-  if (rel && !rel.startsWith("..") && !import_node_path30.default.isAbsolute(rel)) return rel.split(import_node_path30.default.sep).join("/");
-  return p.split(import_node_path30.default.sep).slice(-3).join("/");
-}
-function heaviestLayer(build) {
-  let best = null;
-  for (const comp of build.comps) {
-    for (const layer2 of comp.layers) {
-      const bytes = JSON.stringify(layer2).length;
-      if (best && bytes <= best.bytes) continue;
-      let keys = 0;
-      walkTracks(layer2, (track) => {
-        keys += track.keys.length;
-      });
-      best = { name: layer2.name, keys, bytes };
-    }
-  }
-  return best;
-}
-function findPaint(build, sha) {
-  for (const comp of build.comps) {
-    for (const layer2 of comp.layers) {
-      if (layer2.kind !== "shape") continue;
-      const stack = [layer2.contents];
-      while (stack.length) {
-        for (const it of stack.pop()) {
-          if (it.kind === "group") stack.push(it.items);
-          if ((it.kind === "gradientFill" || it.kind === "gradientStroke") && it.preset === sha) return { stops: it.stops };
-        }
-      }
-    }
-  }
-  return null;
-}
-function realOr2(p) {
-  let cur = import_node_path30.default.resolve(p);
-  const rest = [];
-  for (let i2 = 0; i2 < 256; i2++) {
-    try {
-      return import_node_path30.default.join((0, import_node_fs31.realpathSync)(cur), ...rest.reverse());
-    } catch {
-      const parent = import_node_path30.default.dirname(cur);
-      if (parent === cur) return import_node_path30.default.resolve(p);
-      rest.push(import_node_path30.default.basename(cur));
-      cur = parent;
-    }
-  }
-  return import_node_path30.default.resolve(p);
-}
-
-// src/cli/build.ts
 init_plan();
 init_compile();
 init_shell();
@@ -251247,6 +252624,7 @@ function runMerge(ctx) {
   if (str2(ctx, "keyed") !== void 0) throw new CliError(CLI_CODES.notImplemented, "--keyed add is not built: no playhead can be read unattended and no update op carries one (P3-20). A keyed-versus-static conflict keeps the keys, and its marker carries next's value");
   const aeFile = resolvePath(ctx, required2(ctx, "ae", "the document aeb ae ingest wrote"));
   const out2 = resolvePath(ctx, required2(ctx, "out", "the merged document to write"));
+  refuseBuildOutput(ctx, out2);
   const prefer = oneOf(ctx, "prefer", ["ae", "next"]);
   const nextArg = str2(ctx, "next");
   const nextFile = nextArg !== void 0 ? resolvePath(ctx, nextArg) : null;
@@ -251270,6 +252648,8 @@ function runMerge(ctx) {
     const raw = readIr(nextFile, stage);
     const invalid3 = validate(raw, stage).filter((i2) => i2.level === "error");
     if (invalid3.length > 0) return refused2(invalid3, `${display(nextFile, ctx.io.cwd)} does not match the IR schema; run aeb validate ${shellArg(display(nextFile, ctx.io.cwd))}`);
+    const unsound = lint(raw, "ae", { stage }).filter((i2) => i2.level === "error");
+    if (unsound.length > 0) return refused2(unsound, `${display(nextFile, ctx.io.cwd)} does not lint, ${unsound.length} problem(s), the first: ${unsound[0]?.code} ${unsound[0]?.message}; run aeb validate ${shellArg(display(nextFile, ctx.io.cwd))}`);
     try {
       next = prepared(raw);
     } catch (err) {
@@ -251435,7 +252815,7 @@ var REGISTRY = {
   "build ae": ready(runBuildAe, "available (src/build buildAe; --update, --keyed, --single-file and --allow-raw are not supported yet)"),
   "ae run": ready(runAeRun, "available on a Mac with After Effects (src/ae run: parse gate, one script at a time, section 6.10)"),
   "ae clear-lock": ready(runAeClearLock, "available (src/ae clearLaunchLock: launches nothing)"),
-  "ae ingest": ready((ctx) => runAeIngest(ctx, newestRun), "available (src/roundtrip: the .aep folder channel through src/ae/rifx.ts, JSON or pasted pages, typed by readExport)"),
+  "ae ingest": ready((ctx) => runAeIngest(ctx, newestRun), "available (src/roundtrip: the .aep folder channel through src/ae/rifx.ts, JSON or pasted pages, typed by ingestExport)"),
   "evidence ingest": ready(runEvidenceIngest, "available (src/ae readEvidence, frames compared with the preview through src/render compare)"),
   merge: ready(runMerge, "available (src/roundtrip merge over the snapshot of the ae document's build; --keyed add is refused, P3-20)"),
   diff: ready(runDiff),

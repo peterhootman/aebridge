@@ -204,6 +204,7 @@ class Merger {
   readonly byH = new Map<string, Side>();
   readonly links: Map<string, string>;
   readonly shifted: Record<string, Record<string, string[]>>;
+  readonly notHeld: Set<string>; // what the second read found the document does not hold: AE has a human's value there that the IR cannot say (P3-30)
   changed: Record<string, MergeChange> = {};
   items: ReportItem[] = [];
   readonly human: string[] = [];
@@ -218,6 +219,7 @@ class Merger {
     this.out = structuredClone(ae);
     const source = ae.meta.source;
     this.shifted = source.kind === 'ae' ? (source.shifted ?? {}) : {};
+    this.notHeld = new Set(source.kind === 'ae' ? (source.notHeld ?? []).map((r) => `${r.id}${r.pointer}`) : []);
     this.links = plannerLinks(ancestor);
     for (const comp of ancestor.comps) for (const layer of comp.layers) this.byA.set(layer.id, { layer, comp });
     for (const comp of next?.comps ?? []) for (const layer of comp.layers) this.byN.set(layer.id, { layer, comp });
@@ -462,6 +464,10 @@ class Merger {
     const all = [av, hv, nv];
     const held = all.filter((v) => v !== undefined);
     if (held.length === 0) return;
+    if (this.notHeld.has(`${t.id}${mp}`)) {
+      this.heldInAe({ holder, key, a: av, h: hv, n: nv, ap, mp, t, changedAe: true, changedNext: held.some(isTrack) ? !this.sameTrack(av, nv, ap, t, t.a, t.n) : !sameIr(av, nv) });
+      return;
+    }
     if (!ATOMS.has(key)) {
       if (held.some(isTrack) || (held.some(isSeparated) && !held.every(isSeparated))) {
         this.track(holder, key, av, hv, nv, ap, mp, t);
@@ -479,6 +485,12 @@ class Merger {
     this.settle({ holder, key, a: av, h: hv, n: nv, ap, mp, t, changedAe: !sameIr(av, hv), changedNext: !sameIr(av, nv) });
   }
 
+  /** A value of the human's the document cannot say: it reads as the ancestor's, and an op written from next would take it away with no one knowing (P3-30). */
+  heldInAe(c: Leaf): void {
+    if (c.changedNext) this.conflict(c, 'ae', c.n, 'MERGE_CONFLICT', `"${c.t.h.layer.name}" ${c.ap}: a human changed this in a way the document cannot hold, so After Effects keeps it, and next's change is in the marker`);
+    else this.entry(c.t, c.ap, c.mp, { ae: true, next: false, result: 'ae' });
+  }
+
   objects(a: Obj, h: Obj, n: Obj, ap: string, mp: string, t: Case): void {
     for (const key of new Set([...Object.keys(a), ...Object.keys(h), ...Object.keys(n)])) {
       if (NOT_LEAVES.has(key)) continue;
@@ -492,6 +504,8 @@ class Merger {
     const tag = (x: Obj): { mn: string; name?: string } => ({ mn: String(x['id'] ?? x['kind'] ?? x['matchName'] ?? ''), ...(typeof x['name'] === 'string' ? { name: x['name'] } : {}) });
     const held = align(al.map(tag), hl.map(tag)), asked = align(al.map(tag), nl.map(tag));
     const inH = new Map(held.pairs), inN = new Map(asked.pairs);
+    // a human's order stands, as the document already holds it, and no op moves an item
+    if (held.pairs.some(([, j], k) => k > 0 && j < (held.pairs[k - 1] as [number, number])[1])) this.changed[`${t.id}${ap}`] = { ae: true, next: false, result: 'ae' };
     al.forEach((a, i) => {
       const j = inH.get(i), k = inN.get(i);
       const here = `${ap}/${i}`;
@@ -740,6 +754,8 @@ class Merger {
     const from = was.kind === 'ae' ? was.from : was;
     const out: SourceInfo = { kind: 'ae', appVersion: was.kind === 'ae' ? was.appVersion : '', exportedAt: was.kind === 'ae' ? was.exportedAt : '', base };
     if (was.kind === 'ae' && was.project !== undefined) out.project = was.project;
+    if (was.kind === 'ae' && was.ids !== undefined) out.ids = was.ids;
+    if (was.kind === 'ae' && was.notHeld !== undefined) out.notHeld = was.notHeld;
     if (this.opts.next !== undefined) out.next = this.opts.next;
     if (from !== undefined) out.from = from;
     return out;

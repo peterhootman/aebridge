@@ -250,7 +250,7 @@ test('layers made by motion get their token, marker, label and comment from the 
     assert.equal(l.identity.token, `aeb:${id}`);
     assert.equal(l.flags.label, 6);
     const markers = (l.props.children.find((c) => c.mn === 'ADBE Marker') as RawProperty).value as Marker[];
-    assert.deepEqual(markers[0]?.params, { nodeId: '', fileKey: 'MOTIONEXAMPLE', url: '' });
+    assert.deepEqual(markers[0]?.params, { id, nodeId: '', fileKey: 'MOTIONEXAMPLE', url: '' });
     assert.equal(markers[0]?.t, 0);
     assert.equal(markers[0]?.protected, true);
   }

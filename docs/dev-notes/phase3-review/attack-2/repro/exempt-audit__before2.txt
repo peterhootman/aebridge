@@ -1,0 +1,85 @@
+edited/live-kitchen: 804 pre-accounted flips applied, 51 moved neither the document nor a row
+        4 off.marker.chapter
+        4 off.marker.cuePointName
+        4 off.marker.eventCuePoint
+        4 off.marker.url
+        4 off.marker.frameTarget
+        3 source.color
+        2 settings.motionBlur
+        2 off.comp.frameBlending
+        2 off.comp.pixelAspect
+        2 off.comp.shutterAngle
+        2 off.comp.shutterPhase
+        2 off.comp.displayStartTime
+        2 off.comp.resolutionFactor
+        2 off.comp.preserveNestedFrameRate
+        2 off.comp.preserveNestedResolution
+        2 off.comp.renderer
+        2 off.comp.motionBlurSamplesPerFrame
+        2 off.comp.motionBlurAdaptiveSampleLimit
+        1 settings.dropFrame
+        1 source.width
+        1 source.height
+        1 off.comp.dropFrame
+    e.g. Human pre 24 settings.motionBlur
+    e.g. Human pre 24 settings.dropFrame
+    e.g. Human pre 24 settings.frameBlending
+    e.g. Human pre 24 settings.pixelAspect
+    e.g. Human pre 24 settings.shutterAngle
+    e.g. Human pre 24 settings.shutterPhase
+    e.g. Human pre 24 settings.displayStartTime
+    e.g. Human pre 24 settings.resolutionFactor
+edited/live-section7: 46 pre-accounted flips applied, 23 moved neither the document nor a row
+        2 off.marker.chapter
+        2 off.marker.cuePointName
+        2 off.marker.eventCuePoint
+        2 off.marker.url
+        2 off.marker.frameTarget
+        1 off.comp.motionBlur
+        1 off.comp.frameBlending
+        1 off.comp.pixelAspect
+        1 off.comp.shutterAngle
+        1 off.comp.shutterPhase
+        1 off.comp.displayStartTime
+        1 off.comp.dropFrame
+        1 off.comp.resolutionFactor
+        1 off.comp.preserveNestedFrameRate
+        1 off.comp.preserveNestedResolution
+        1 off.comp.renderer
+        1 off.comp.motionBlurSamplesPerFrame
+        1 off.comp.motionBlurAdaptiveSampleLimit
+    e.g. Pre Hero settings.motionBlur
+    e.g. Pre Hero settings.frameBlending
+    e.g. Pre Hero settings.pixelAspect
+    e.g. Pre Hero settings.shutterAngle
+    e.g. Pre Hero settings.shutterPhase
+    e.g. Pre Hero settings.displayStartTime
+    e.g. Pre Hero settings.dropFrame
+    e.g. Pre Hero settings.resolutionFactor
+edited/live-ui-card: 160 pre-accounted flips applied, 23 moved neither the document nor a row
+        2 off.marker.chapter
+        2 off.marker.cuePointName
+        2 off.marker.eventCuePoint
+        2 off.marker.url
+        2 off.marker.frameTarget
+        1 off.comp.motionBlur
+        1 off.comp.frameBlending
+        1 off.comp.pixelAspect
+        1 off.comp.shutterAngle
+        1 off.comp.shutterPhase
+        1 off.comp.displayStartTime
+        1 off.comp.dropFrame
+        1 off.comp.resolutionFactor
+        1 off.comp.preserveNestedFrameRate
+        1 off.comp.preserveNestedResolution
+        1 off.comp.renderer
+        1 off.comp.motionBlurSamplesPerFrame
+        1 off.comp.motionBlurAdaptiveSampleLimit
+    e.g. Tile group settings.motionBlur
+    e.g. Tile group settings.frameBlending
+    e.g. Tile group settings.pixelAspect
+    e.g. Tile group settings.shutterAngle
+    e.g. Tile group settings.shutterPhase
+    e.g. Tile group settings.displayStartTime
+    e.g. Tile group settings.dropFrame
+    e.g. Tile group settings.resolutionFactor

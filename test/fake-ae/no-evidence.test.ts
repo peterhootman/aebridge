@@ -62,10 +62,10 @@ test('an exporter with none of the build\'s comps open says so, through the file
   assert.equal(fake.log.windows.length, 0);
   const names = left(dir);
   assert.equal(names.length, 1, names.join());
-  assert.match(names[0] as string, /^stopped-\d+-at-roots-NO_COMP-select-the-comp/);
+  assert.match(names[0] as string, /^stopped-\d+-at-roots-NO_COMP-no-comp-holds-build-\w+-and-this-project-holds-no-build-open-the-project-of-build-\w+/);
   const [only] = noEvidenceProblems({ script: path.join(dir, 'aeb-export.jsx'), path: 'applescript' }, before, 'ae');
   assert.equal(only?.code, 'RUN_NO_EVIDENCE');
-  assert.match(only?.message ?? '', /It left this reason: at roots NO_COMP select the comp/);
+  assert.match(only?.message ?? '', /It left this reason: at roots NO_COMP no comp holds build \w+ and this project holds no build open the project of build \w+/);
 });
 
 test('with the write preference on the refused build has run.json to say it in, and the exporter\'s open succeeds on an empty file', () => {

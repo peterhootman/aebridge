@@ -30,6 +30,7 @@
 import type { AeKeyData, BuildDoc, Comp, ExportDoc, ExportLayer, FontRef, Keyframe, Layer, PropertyGroup, RawProperty, ReportItem } from '../ir/types.ts';
 import { lookup, rows, type MatchRow } from '../ae/matchnames.ts';
 import { qualifyPointer } from '../ae/typed-map.ts';
+import { TOKEN_HEAD } from '../ir/ids.ts';
 import { get as calibrationGet, targetKey, targets as calibrationTargets } from '../calibration.ts';
 import { walkTracks } from '../shared/compile.ts';
 import { isBezierPath } from './build-doc.ts';
@@ -62,8 +63,6 @@ export function styleCommandMeasured(aeTarget: string, os: string): (name: strin
 export function targetMeasured(aeTarget: string, os: string): boolean {
   return calibrationTargets().includes(targetKey(aeTarget, os));
 }
-
-const TOKEN_LINE = /^aeb:(fig|cl|ae|svg|lt):/;
 
 const ORDER = new Map<string, number>();
 rows().forEach((r, i) => {
@@ -294,7 +293,7 @@ export function expectedExport(build: BuildDoc, opts: ExpectedOptions = {}): Exp
     return {
       id: comp.id,
       name: emittedValue(comp.name),
-      comment: (comp.comment ?? '').split(/\r\n|\r|\n/).filter((line, i) => i > 0 || !TOKEN_LINE.test(line)).join('\r'),
+      comment: (comp.comment ?? '').split(/\r\n|\r|\n/).filter((line, i) => i > 0 || !TOKEN_HEAD.test(line)).join('\r'),
       // a comp with no label reads the machine's own default for new comps, which a build cannot know
       ...(comp.label !== undefined ? { label: comp.label } : {}),
       settings: {

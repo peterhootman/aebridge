@@ -118,15 +118,18 @@ export function textPin(d: TextDocument, place: TextLayer['place'], ctx: Pick<Le
   return null;
 }
 
+/** The x of a box text's anchor: the justification point on a box centred on the anchor (10.13). */
+export function boxAnchorX(width: number, j: number): number {
+  return j === 1 || j === 4 ? width / 2 : j === 2 || j === 5 ? 0 : -width / 2;
+}
+
 /** The box-text anchor the runtime computes (10.13): [jx, -h/2 + pin]; null when it is readback-dependent or point text. */
 export function textAnchor(d: TextDocument, place: TextLayer['place'], ctx: Pick<LeafContext, 'version' | 'boxMembers'>): Vec2 | null {
   if (!d.box || !place) return null;
   const pin = textPin(d, place, ctx);
   if (pin === null) return null;
   const [w, h] = d.box.size;
-  const j = d.justification;
-  const jx = j === 1 || j === 4 ? w / 2 : j === 2 || j === 5 ? 0 : -w / 2;
-  return [jx, -h / 2 + pin];
+  return [boxAnchorX(w, d.justification), -h / 2 + pin];
 }
 
 interface RunStyle {

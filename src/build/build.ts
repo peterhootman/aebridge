@@ -26,7 +26,7 @@ import { curvesLost, expressionsLost, holdsKeys, walkTracks } from '../shared/co
 import { trackInfoOf } from '../ae/track-info.ts';
 import { buildRates, get as calibrationGet, targets as calibrationTargets, targetKey } from '../calibration.ts';
 import { astGate, resolveIncludes, type GateResult } from './ast-gate.ts';
-import { figmaSource, toBuildDoc } from './build-doc.ts';
+import { figmaSource, portableDoc, toBuildDoc } from './build-doc.ts';
 import { chunk, DEFAULT_CHUNK_BYTES, DEFAULT_LINE_CHARS } from './chunk.ts';
 import { lineSeparatorCount } from './escape.ts';
 import { BuildError } from './errors.ts';
@@ -219,7 +219,7 @@ function item(level: ReportItem['level'], code: string, message: string, at?: st
 
 // Section 15: expressions reach AE only with allowExpressions, from a motion or ae source, after an ES3 parse.
 // Everything else is removed from the build copy (the IR on disk keeps it) and reported.
-function expressionPolicy(doc: AeirProject, allow: boolean): ReportItem[] {
+export function expressionPolicy(doc: AeirProject, allow: boolean): ReportItem[] {
   const out: ReportItem[] = [];
   const sourceOk = doc.meta.source.kind === 'motion' || doc.meta.source.kind === 'ae';
   doc.comps.forEach((comp, ci) => {
@@ -304,7 +304,7 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
     throw new BuildError('UPDATE_UNSUPPORTED', `update builds (--update ${opts.update}) arrive in Phase 3 (section 11.4); updatePlan is still a stub`);
   }
   // P3-16: what the IR cannot hold is in After Effects and nowhere else, so a fresh build of this document would lose it
-  if (doc.merge !== undefined) throw new BuildError('MERGED_NEEDS_UPDATE', 'this document came from aeb merge, and it builds only with --update: a new project would drop the human\'s work the IR cannot hold');
+  if (doc.merge !== undefined || doc.meta.source.kind === 'ae') throw new BuildError('MERGED_NEEDS_UPDATE', `this document came from ${doc.merge !== undefined ? 'aeb merge' : 'aeb ae ingest'}, and it builds only with --update: a new project would drop the human\'s work the IR cannot hold`);
   const report: ReportItem[] = [];
   const outDir = path.resolve(opts.out);
   if (!opts.overwrite && !isEmptyDir(outDir)) throw new BuildError('BUILD_DIR_NOT_EMPTY', `${outDir} is not empty; pick a new handoff folder (handoff/<name>-<nn+1>)`);
@@ -515,7 +515,7 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   files.push({ rel: manifestFile, data: manifestText(manifest, lineChars), ascii: true });
   files.push({
     rel: 'aeb-export.config.jsx',
-    data: exportConfigText({ buildId, manifest: manifestFile, scope: opts.exportScope ?? 'full', full: opts.exportFull ?? true, channel: opts.exportChannel ?? 'folders', groupAttrs: true }, lineChars),
+    data: exportConfigText({ buildId, manifest: manifestFile, scope: opts.exportScope ?? 'full', full: opts.exportFull ?? true, channel: opts.exportChannel ?? 'folders', groupAttrs: true, rootTokens: build.comps.map((c) => `aeb:${c.id}`) }, lineChars),
     ascii: true,
   });
   files.push({ rel: entryFile, data: entryText({ name, buildId, libs }), ascii: true });
@@ -552,7 +552,9 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   }
   const stateDir = path.resolve(opts.stateDir ?? path.join(process.cwd(), '.aeb'));
   const snapDir = path.join(stateDir, 'builds', buildId);
-  const snapshot: Snapshot = { buildId, doc: work, build, fingerprints: fp.fingerprints };
+  // the bundle from the folder that holds .aeb, so a snapshot found there reaches the run beside the export (P3-28); a relative path names no machine
+  const bundleFromState = path.relative(path.dirname(stateDir), outDir).split(path.sep).join('/');
+  const snapshot: Snapshot = { buildId, doc: work, build, fingerprints: fp.fingerprints, bundle: bundleFromState };
   const probeResults = measuredTarget ? `probes/results/${target}` : null;
 
   // ---- REPORT.md, README-RUN.txt, manifest.json
@@ -600,7 +602,7 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   files.push({ rel: 'manifest.json', data: JSON.stringify(manifestJson, null, 2) + '\n' });
   files.push({ rel: 'expected.export.json', data: JSON.stringify(expected, null, 2) + '\n' });
   // .aeb is gitignored and Peter works across machines: a bundle with no snapshot cannot be merged (P3-3)
-  files.push({ rel: 'snapshot.json', data: JSON.stringify(snapshot) + '\n' });
+  files.push({ rel: 'snapshot.json', data: JSON.stringify({ ...snapshot, doc: portableDoc(work) }) + '\n' });
 
   // ---- write
   // EVIDENCE/ carries a README so the folder survives tools that drop empty folders on the way to the animator.

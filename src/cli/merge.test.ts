@@ -180,3 +180,26 @@ test('P3-16: a merged document builds only with --update', async () => {
   assert.ok((JSON.parse(r.stdout) as { report: ReportItem[] }).report.some((i) => i.code === 'MERGED_NEEDS_UPDATE'));
   assert.equal(existsSync(path.join(cwd, 'handoff', 'm-01')), false);
 });
+
+test('P3-44, secondread [10]: aeb merge lints next at error, since a merged document reads as one from After Effects and lint eases on that', async () => {
+  const cwd = tempDir();
+  await ingested(cwd);
+  const doc = exampleIr();
+  const key = doc.comps.flatMap((c) => c.layers).flatMap((l) => (l.opacity as { keys?: { ae?: { easeIn: { influence: number }[] } }[] }).keys ?? []).find((k) => k.ae !== undefined);
+  assert.ok(key?.ae);
+  (key.ae.easeIn[0] as { influence: number }).influence = 0;
+  mkdirSync(path.join(cwd, 'work'), { recursive: true });
+  writeFileSync(path.join(cwd, 'work', 'zero.aeir.json'), JSON.stringify(doc));
+  const r = await run(['merge', '--ae', 'work/home.ae.aeir.json', '--next', 'work/zero.aeir.json', '-o', 'work/home.merged.aeir.json'], cwd);
+  assert.equal(r.code, 1);
+  assert.ok(rows(path.join(cwd, 'work')).some((i) => i.level === 'error' && i.code === 'IR_INFLUENCE_RANGE'));
+  assert.equal(existsSync(path.join(cwd, 'work', 'home.merged.aeir.json')), false);
+});
+
+test('P3-44: -o of a merge lands outside what a build wrote', async () => {
+  const cwd = tempDir();
+  await ingested(cwd);
+  const r = await run(['merge', '--ae', 'work/home.ae.aeir.json', '-o', 'handoff/home-01/home.merged.aeir.json'], cwd);
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /which a build wrote and the next ingest reads/);
+});

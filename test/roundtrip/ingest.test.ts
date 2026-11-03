@@ -1,8 +1,14 @@
-// Pasted pages (11.1): what a paste does to a page, and what names the one that did not survive it.
+// What the exporter left, read back: pasted pages (11.1), what a paste does to a page and what names the one that did not survive it, and a save split across part files.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { crc32 } from 'node:zlib';
-import { PageError, readPages } from '../../src/roundtrip/index.ts';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { buildAe } from '../../src/build/index.ts';
+import { PageError, partFiles, readAepChannel, readPages } from '../../src/roundtrip/index.ts';
+import { FakeSession } from '../fake-ae/session.ts';
+import { kitchenDoc } from '../fixtures/ir/build-kitchen.ts';
 
 const page = (text: string, n: number, of: number): string => `${text}\r#aeb-page ${n}/${of} ${crc32(text).toString(16).padStart(8, '0')}`;
 
@@ -24,4 +30,43 @@ test('a page that fails its crc32 is named, and so is one that is missing', () =
 test('a page break inside a string survives, on a space too: the crc32 covers that page\'s characters only', () => {
   const first = '{"a":"ab ', second = 'cd"}';
   assert.equal(readPages(`${page(first, 1, 2)}\n${page(second, 2, 2)}`), '{"a":"ab cd"}');
+});
+
+test('a page\'s checksum reads in either case: the trailer the regex takes is the trailer the page holds (sabotage [12])', () => {
+  const text = '{"a":1}';
+  const sum = crc32(text).toString(16).padStart(8, '0');
+  assert.ok(/[a-f]/.test(sum), 'a sum with a letter in it, or the case says nothing');
+  assert.equal(readPages(`${text}\r#aeb-page 1/1 ${sum.toUpperCase()}`), text);
+});
+
+test('eleven parts go back together in their own order, 10 and 11 last, not after 1 (sabotage [12])', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'aeb-parts-'));
+  try {
+    for (const n of [3, 11, 1, 10, 2, 9, 4, 5, 6, 7, 8]) writeFileSync(path.join(dir, `export-01.${n}.aep`), '');
+    writeFileSync(path.join(dir, 'export-02.1.aep'), '');
+    assert.deepEqual(partFiles(path.join(dir, 'export-01.1.aep')).map((f) => path.basename(f)), Array.from({ length: 11 }, (_, i) => `export-01.${i + 1}.aep`));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a split project reads its gradient streams from its first part, each part being the whole project (sabotage [12])', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'aeb-split-'));
+  try {
+    const res = buildAe(kitchenDoc(), { out: path.join(dir, 'handoff', 'k-01'), stateDir: path.join(dir, '.aeb'), buildId: '01JBL1VEED1T0000000000000B', aeTarget: '26.5', assetRoot: dir, planner: null, force: true, allowExpressions: true });
+    const session = new FakeSession({ appVersion: '26.5', failOnViolation: false });
+    session.build(res.dir);
+    const saved = session.export(res.dir);
+    const bytes = session.fake._vfs.files().find((f) => f.path === saved.file)?.data as Buffer;
+    const whole = path.join(dir, 'export-01.aep');
+    writeFileSync(whole, bytes);
+    const one = readAepChannel(whole).gradients;
+    assert.ok(Object.values(one).flat().some((s) => s.stops !== null), 'the fixture holds a stream with stops');
+    for (const n of [1, 2]) writeFileSync(path.join(dir, `export-02.${n}.aep`), bytes);
+    const split = readAepChannel(path.join(dir, 'export-02.1.aep'));
+    assert.equal(split.files.length, 2);
+    assert.deepEqual(split.gradients, one);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

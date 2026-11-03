@@ -1,0 +1,3429 @@
+{
+ "probe": "p50_remap",
+ "app_version": "26.5x89",
+ "cases": [
+  [
+   "n96_30",
+   96,
+   30
+  ],
+  [
+   "n7_24",
+   7,
+   24
+  ],
+  [
+   "n1001_2997",
+   1001,
+   29.97
+  ],
+  [
+   "n100_60",
+   100,
+   60
+  ],
+  [
+   "n1001_ntsc",
+   1001,
+   29.97002997003
+  ]
+ ],
+ "enable_n96_30": {
+  "nested": {
+   "asked": "3.2000000000000002",
+   "duration": "3.2000000000000002",
+   "frameDuration": "0.033333333333333333",
+   "frameRate": "30",
+   "frames": "96"
+  },
+  "before": {
+   "host30": {
+    "enabled": false,
+    "source": {
+     "name": "n96_30",
+     "duration": "3.2000000000000002",
+     "frameDuration": "0.033333333333333333",
+     "frameRate": "30"
+    },
+    "inPoint": "0",
+    "outPoint": "3.2000000000000002",
+    "startTime": "0",
+    "stretch": "100",
+    "numKeys": 0,
+    "keys": [],
+    "bounds": {
+     "hasMin": true,
+     "hasMax": true,
+     "minValue": "0",
+     "maxValue": "3.2000000000000002"
+    }
+   },
+   "same": {
+    "enabled": false,
+    "source": {
+     "name": "n96_30",
+     "duration": "3.2000000000000002",
+     "frameDuration": "0.033333333333333333",
+     "frameRate": "30"
+    },
+    "inPoint": "0",
+    "outPoint": "3.2000000000000002",
+    "startTime": "0",
+    "stretch": "100",
+    "numKeys": 0,
+    "keys": [],
+    "bounds": {
+     "hasMin": true,
+     "hasMax": true,
+     "minValue": "0",
+     "maxValue": "3.2000000000000002"
+    }
+   }
+  },
+  "call_host30": "ok",
+  "call_same": "ok",
+  "host30": {
+   "enabled": true,
+   "source": {
+    "name": "n96_30",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  },
+  "same": {
+   "enabled": true,
+   "source": {
+    "name": "n96_30",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  }
+ },
+ "enable_n7_24": {
+  "nested": {
+   "asked": "0.29166666666666669",
+   "duration": "0.29166666666666669",
+   "frameDuration": "0.041666666666666664",
+   "frameRate": "24",
+   "frames": "7.0000000000000009"
+  },
+  "before": {
+   "host30": {
+    "enabled": false,
+    "source": {
+     "name": "n7_24",
+     "duration": "0.29166666666666669",
+     "frameDuration": "0.041666666666666664",
+     "frameRate": "24"
+    },
+    "inPoint": "0",
+    "outPoint": "0.29166666666666669",
+    "startTime": "0",
+    "stretch": "100",
+    "numKeys": 0,
+    "keys": [],
+    "bounds": {
+     "hasMin": true,
+     "hasMax": true,
+     "minValue": "0",
+     "maxValue": "0.29166666666666669"
+    }
+   },
+   "same": {
+    "enabled": false,
+    "source": {
+     "name": "n7_24",
+     "duration": "0.29166666666666669",
+     "frameDuration": "0.041666666666666664",
+     "frameRate": "24"
+    },
+    "inPoint": "0",
+    "outPoint": "0.29166666666666669",
+    "startTime": "0",
+    "stretch": "100",
+    "numKeys": 0,
+    "keys": [],
+    "bounds": {
+     "hasMin": true,
+     "hasMax": true,
+     "minValue": "0",
+     "maxValue": "0.29166666666666669"
+    }
+   }
+  },
+  "call_host30": "ok",
+  "call_same": "ok",
+  "host30": {
+   "enabled": true,
+   "source": {
+    "name": "n7_24",
+    "duration": "0.29166666666666669",
+    "frameDuration": "0.041666666666666664",
+    "frameRate": "24"
+   },
+   "inPoint": "0",
+   "outPoint": "0.29166666666666669",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "0.29166666666666669",
+     "v": "0.29166666666666669",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "0.29166666666666669"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "0.29166666666666669",
+    "outPoint": "0.29166666666666669",
+    "past": "0.29166666666666669"
+   }
+  },
+  "same": {
+   "enabled": true,
+   "source": {
+    "name": "n7_24",
+    "duration": "0.29166666666666669",
+    "frameDuration": "0.041666666666666664",
+    "frameRate": "24"
+   },
+   "inPoint": "0",
+   "outPoint": "0.29166666666666669",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "0.29166666666666669",
+     "v": "0.29166666666666669",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "0.29166666666666669"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "0.29166666666666669",
+    "outPoint": "0.29166666666666669",
+    "past": "0.29166666666666669"
+   }
+  }
+ },
+ "enable_n1001_2997": {
+  "nested": {
+   "asked": "33.400066733400067",
+   "duration": "33.400066733400067",
+   "frameDuration": "0.033366700033366697",
+   "frameRate": "29.970001220703125",
+   "frames": "1001.0000000000001"
+  },
+  "before": {
+   "host30": {
+    "enabled": false,
+    "source": {
+     "name": "n1001_2997",
+     "duration": "33.400066733400067",
+     "frameDuration": "0.033366700033366697",
+     "frameRate": "29.970001220703125"
+    },
+    "inPoint": "0",
+    "outPoint": "33.400066733400067",
+    "startTime": "0",
+    "stretch": "100",
+    "numKeys": 0,
+    "keys": [],
+    "bounds": {
+     "hasMin": true,
+     "hasMax": true,
+     "minValue": "0",
+     "maxValue": "33.400066733400067"
+    }
+   },
+   "same": {
+    "enabled": false,
+    "source": {
+     "name": "n1001_2997",
+     "duration": "33.400066733400067",
+     "frameDuration": "0.033366700033366697",
+     "frameRate": "29.970001220703125"
+    },
+    "inPoint": "0",
+    "outPoint": "33.400066733400067",
+    "startTime": "0",
+    "stretch": "100",
+    "numKeys": 0,
+    "keys": [],
+    "bounds": {
+     "hasMin": true,
+     "hasMax": true,
+     "minValue": "0",
+     "maxValue": "33.400066733400067"
+    }
+   }
+  },
+  "call_host30": "ok",
+  "call_same": "ok",
+  "host30": {
+   "enabled": true,
+   "source": {
+    "name": "n1001_2997",
+    "duration": "33.400066733400067",
+    "frameDuration": "0.033366700033366697",
+    "frameRate": "29.970001220703125"
+   },
+   "inPoint": "0",
+   "outPoint": "33.400066733400067",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1.00000004877935,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "33.400065104166664",
+     "v": "33.400066733400067",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1.00000004877935,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "33.400066733400067"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0.0000016292334024115007",
+   "value_at": {
+    "t0": "0",
+    "last_key": "33.400066733400067",
+    "outPoint": "33.400066733400067",
+    "past": "33.400066733400067"
+   }
+  },
+  "same": {
+   "enabled": true,
+   "source": {
+    "name": "n1001_2997",
+    "duration": "33.400066733400067",
+    "frameDuration": "0.033366700033366697",
+    "frameRate": "29.970001220703125"
+   },
+   "inPoint": "0",
+   "outPoint": "33.400066733400067",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "33.400066733400067",
+     "v": "33.400066733400067",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "33.400066733400067"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "33.400066733400067",
+    "outPoint": "33.400066733400067",
+    "past": "33.400066733400067"
+   }
+  }
+ },
+ "enable_n100_60": {
+  "nested": {
+   "asked": "1.6666666666666667",
+   "duration": "1.6666666666666667",
+   "frameDuration": "0.016666666666666666",
+   "frameRate": "60",
+   "frames": "100"
+  },
+  "before": {
+   "host30": {
+    "enabled": false,
+    "source": {
+     "name": "n100_60",
+     "duration": "1.6666666666666667",
+     "frameDuration": "0.016666666666666666",
+     "frameRate": "60"
+    },
+    "inPoint": "0",
+    "outPoint": "1.6666666666666667",
+    "startTime": "0",
+    "stretch": "100",
+    "numKeys": 0,
+    "keys": [],
+    "bounds": {
+     "hasMin": true,
+     "hasMax": true,
+     "minValue": "0",
+     "maxValue": "1.6666666666666667"
+    }
+   },
+   "same": {
+    "enabled": false,
+    "source": {
+     "name": "n100_60",
+     "duration": "1.6666666666666667",
+     "frameDuration": "0.016666666666666666",
+     "frameRate": "60"
+    },
+    "inPoint": "0",
+    "outPoint": "1.6666666666666667",
+    "startTime": "0",
+    "stretch": "100",
+    "numKeys": 0,
+    "keys": [],
+    "bounds": {
+     "hasMin": true,
+     "hasMax": true,
+     "minValue": "0",
+     "maxValue": "1.6666666666666667"
+    }
+   }
+  },
+  "call_host30": "ok",
+  "call_same": "ok",
+  "host30": {
+   "enabled": true,
+   "source": {
+    "name": "n100_60",
+    "duration": "1.6666666666666667",
+    "frameDuration": "0.016666666666666666",
+    "frameRate": "60"
+   },
+   "inPoint": "0",
+   "outPoint": "1.6666666666666667",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1.6666666666666667",
+     "v": "1.6666666666666667",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "1.6666666666666667"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "1.6666666666666667",
+    "outPoint": "1.6666666666666667",
+    "past": "1.6666666666666667"
+   }
+  },
+  "same": {
+   "enabled": true,
+   "source": {
+    "name": "n100_60",
+    "duration": "1.6666666666666667",
+    "frameDuration": "0.016666666666666666",
+    "frameRate": "60"
+   },
+   "inPoint": "0",
+   "outPoint": "1.6666666666666667",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1.6666666666666667",
+     "v": "1.6666666666666667",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "1.6666666666666667"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "1.6666666666666667",
+    "outPoint": "1.6666666666666667",
+    "past": "1.6666666666666667"
+   }
+  }
+ },
+ "enable_n1001_ntsc": {
+  "nested": {
+   "asked": "33.400033333333333",
+   "duration": "33.400066733400067",
+   "frameDuration": "0.033366700033366697",
+   "frameRate": "29.97003173828125",
+   "frames": "1001.0000000000001"
+  },
+  "before": {
+   "host30": {
+    "enabled": false,
+    "source": {
+     "name": "n1001_ntsc",
+     "duration": "33.400066733400067",
+     "frameDuration": "0.033366700033366697",
+     "frameRate": "29.97003173828125"
+    },
+    "inPoint": "0",
+    "outPoint": "33.400066733400067",
+    "startTime": "0",
+    "stretch": "100",
+    "numKeys": 0,
+    "keys": [],
+    "bounds": {
+     "hasMin": true,
+     "hasMax": true,
+     "minValue": "0",
+     "maxValue": "33.400066733400067"
+    }
+   },
+   "same": {
+    "enabled": false,
+    "source": {
+     "name": "n1001_ntsc",
+     "duration": "33.400066733400067",
+     "frameDuration": "0.033366700033366697",
+     "frameRate": "29.97003173828125"
+    },
+    "inPoint": "0",
+    "outPoint": "33.400066733400067",
+    "startTime": "0",
+    "stretch": "100",
+    "numKeys": 0,
+    "keys": [],
+    "bounds": {
+     "hasMin": true,
+     "hasMax": true,
+     "minValue": "0",
+     "maxValue": "33.400066733400067"
+    }
+   }
+  },
+  "call_host30": "ok",
+  "call_same": "ok",
+  "host30": {
+   "enabled": true,
+   "source": {
+    "name": "n1001_ntsc",
+    "duration": "33.400066733400067",
+    "frameDuration": "0.033366700033366697",
+    "frameRate": "29.97003173828125"
+   },
+   "inPoint": "0",
+   "outPoint": "33.400066733400067",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1.00000004877935,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "33.400065104166664",
+     "v": "33.400066733400067",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1.00000004877935,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "33.400066733400067"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0.0000016292334024115007",
+   "value_at": {
+    "t0": "0",
+    "last_key": "33.400066733400067",
+    "outPoint": "33.400066733400067",
+    "past": "33.400066733400067"
+   }
+  },
+  "same": {
+   "enabled": true,
+   "source": {
+    "name": "n1001_ntsc",
+    "duration": "33.400066733400067",
+    "frameDuration": "0.033366700033366697",
+    "frameRate": "29.97003173828125"
+   },
+   "inPoint": "0",
+   "outPoint": "33.400066733400067",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "33.400066733400067",
+     "v": "33.400066733400067",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "33.400066733400067"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "33.400066733400067",
+    "outPoint": "33.400066733400067",
+    "past": "33.400066733400067"
+   }
+  }
+ },
+ "short_before": {
+  "nested_duration": "3.2000000000000002",
+  "two_keys": {
+   "enabled": true,
+   "source": {
+    "name": "short",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  },
+  "mid_key": {
+   "enabled": true,
+   "source": {
+    "name": "short",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 3,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 2.5,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1",
+     "v": "2.5",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 2.5,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0.31818181818182,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0.31818181818182,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  },
+  "control": {
+   "enabled": false,
+   "source": {
+    "name": "short",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 0,
+   "keys": [],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   }
+  }
+ },
+ "short_call": "ok",
+ "short_after": {
+  "nested_duration": "0.5",
+  "two_keys": {
+   "enabled": true,
+   "source": {
+    "name": "short",
+    "duration": "0.5",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "0.5",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "0.5"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "-2.7000000000000002",
+   "value_at": {
+    "t0": "0",
+    "last_key": "0.5",
+    "outPoint": "0.5",
+    "past": "0.5"
+   }
+  },
+  "mid_key": {
+   "enabled": true,
+   "source": {
+    "name": "short",
+    "duration": "0.5",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 3,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 2.5,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1",
+     "v": "0.5",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 2.5,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0.31818181818182,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "0.5",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0.31818181818182,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "0.5"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "-2.7000000000000002",
+   "value_at": {
+    "t0": "0",
+    "last_key": "0.5",
+    "outPoint": "0.5",
+    "past": "0.5"
+   }
+  },
+  "control": {
+   "enabled": false,
+   "source": {
+    "name": "short",
+    "duration": "0.5",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "0.5",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 0,
+   "keys": [],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "0.5"
+   }
+  }
+ },
+ "long_before": {
+  "nested_duration": "1",
+  "two_keys": {
+   "enabled": true,
+   "source": {
+    "name": "long",
+    "duration": "1",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "1",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1",
+     "v": "1",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "1"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "1",
+    "outPoint": "1",
+    "past": "1"
+   }
+  },
+  "mid_key": {
+   "enabled": true,
+   "source": {
+    "name": "long",
+    "duration": "1",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "1",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 3,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0.5,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "0.5",
+     "v": "0.25",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0.5,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1.5,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1",
+     "v": "1",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1.5,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "1"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "1",
+    "outPoint": "1",
+    "past": "1"
+   }
+  },
+  "control": {
+   "enabled": false,
+   "source": {
+    "name": "long",
+    "duration": "1",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "1",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 0,
+   "keys": [],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "1"
+   }
+  }
+ },
+ "long_call": "ok",
+ "long_after": {
+  "nested_duration": "3.2000000000000002",
+  "two_keys": {
+   "enabled": true,
+   "source": {
+    "name": "long",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "1",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1",
+     "v": "1",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "2.2000000000000002",
+   "in_frames": "66",
+   "duration_minus_last_time": "2.2000000000000002",
+   "value_at": {
+    "t0": "0",
+    "last_key": "1",
+    "outPoint": "1",
+    "past": "1"
+   }
+  },
+  "mid_key": {
+   "enabled": true,
+   "source": {
+    "name": "long",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "1",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 3,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0.5,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "0.5",
+     "v": "0.25",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0.5,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1.5,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1",
+     "v": "1",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1.5,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "2.2000000000000002",
+   "in_frames": "66",
+   "duration_minus_last_time": "2.2000000000000002",
+   "value_at": {
+    "t0": "0",
+    "last_key": "1",
+    "outPoint": "1",
+    "past": "1"
+   }
+  },
+  "control": {
+   "enabled": false,
+   "source": {
+    "name": "long",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "1",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 0,
+   "keys": [],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   }
+  }
+ },
+ "past_value_new_time": {
+  "call": "ERR Error: After Effects error: Unable to call “setValueAtTime” because of parameter 2. Value 5 out of range 0 to 3.2.",
+  "read": {
+   "enabled": true,
+   "source": {
+    "name": "past",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 3,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1",
+     "v": "1",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  },
+  "at_1": "1"
+ },
+ "past_value_last_key": {
+  "before": {
+   "enabled": true,
+   "source": {
+    "name": "past",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  },
+  "call": "ERR Error: After Effects error: Unable to call “setValueAtKey” because of parameter 2. Value 5 out of range 0 to 3.2.",
+  "read": {
+   "enabled": true,
+   "source": {
+    "name": "past",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  }
+ },
+ "past_value_negative": {
+  "call": "ERR Error: After Effects error: Unable to call “setValueAtTime” because of parameter 2. Value -1 out of range 0 to 3.2.",
+  "read": {
+   "enabled": true,
+   "source": {
+    "name": "past",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 3,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1",
+     "v": "1",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  },
+  "at_1": "1"
+ },
+ "past_time": {
+  "call": "ok",
+  "read": {
+   "enabled": true,
+   "source": {
+    "name": "past",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 3,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": -0.32352941176471,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "10",
+     "v": "1",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": -0.32352941176471,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "2.2000000000000002",
+   "in_frames": "66",
+   "duration_minus_last_time": "-6.7999999999999998",
+   "value_at": {
+    "t0": "0",
+    "last_key": "1",
+    "outPoint": "3.2000000000000002",
+    "past": "1"
+   }
+  }
+ },
+ "past_valuesAtTimes": {
+  "call": "ERR Error: After Effects error: Unable to call “setValuesAtTimes” because of parameter 2. Value 7 out of range 0 to 3.2.",
+  "read": {
+   "enabled": true,
+   "source": {
+    "name": "past",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 3,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "0.5",
+     "v": "0.5",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  }
+ },
+ "past_setValue_keyed": {
+  "call": "ERR Error: After Effects error: Can not call setValue() on a property with keyframes. Use setValueAtTime() or setValueAtKey() instead.",
+  "read": {
+   "enabled": true,
+   "source": {
+    "name": "past",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  }
+ },
+ "save": "ok",
+ "close_open": "ok",
+ "short_reopened": {
+  "nested_duration": "0.5",
+  "two_keys": {
+   "enabled": true,
+   "source": {
+    "name": "short",
+    "duration": "0.5",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "0.5",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "0.5"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "-2.7000000000000002",
+   "value_at": {
+    "t0": "0",
+    "last_key": "0.5",
+    "outPoint": "0.5",
+    "past": "0.5"
+   }
+  },
+  "mid_key": {
+   "enabled": true,
+   "source": {
+    "name": "short",
+    "duration": "0.5",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 3,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 2.5,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1",
+     "v": "0.5",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 2.5,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0.31818181818182,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "0.5",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0.31818181818182,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "0.5"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "-2.7000000000000002",
+   "value_at": {
+    "t0": "0",
+    "last_key": "0.5",
+    "outPoint": "0.5",
+    "past": "0.5"
+   }
+  },
+  "control": {
+   "enabled": false,
+   "source": {
+    "name": "short",
+    "duration": "0.5",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "0.5",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 0,
+   "keys": [],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "0.5"
+   }
+  }
+ },
+ "long_reopened": {
+  "nested_duration": "3.2000000000000002",
+  "two_keys": {
+   "enabled": true,
+   "source": {
+    "name": "long",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "1",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1",
+     "v": "1",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "2.2000000000000002",
+   "in_frames": "66",
+   "duration_minus_last_time": "2.2000000000000002",
+   "value_at": {
+    "t0": "0",
+    "last_key": "1",
+    "outPoint": "1",
+    "past": "1"
+   }
+  },
+  "mid_key": {
+   "enabled": true,
+   "source": {
+    "name": "long",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "1",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 3,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0.5,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "0.5",
+     "v": "0.25",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0.5,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1.5,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1",
+     "v": "1",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1.5,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "2.2000000000000002",
+   "in_frames": "66",
+   "duration_minus_last_time": "2.2000000000000002",
+   "value_at": {
+    "t0": "0",
+    "last_key": "1",
+    "outPoint": "1",
+    "past": "1"
+   }
+  },
+  "control": {
+   "enabled": false,
+   "source": {
+    "name": "long",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "1",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 0,
+   "keys": [],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   }
+  }
+ },
+ "past_reopened": {
+  "set_value": {
+   "enabled": true,
+   "source": {
+    "name": "past",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  },
+  "values_past": {
+   "enabled": true,
+   "source": {
+    "name": "past",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 3,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "0.5",
+     "v": "0.5",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  },
+  "time_past": {
+   "enabled": true,
+   "source": {
+    "name": "past",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 3,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": -0.32352941176471,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "10",
+     "v": "1",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": -0.32352941176471,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "2.2000000000000002",
+   "in_frames": "66",
+   "duration_minus_last_time": "-6.7999999999999998",
+   "value_at": {
+    "t0": "0",
+    "last_key": "1",
+    "outPoint": "3.2000000000000002",
+    "past": "1"
+   }
+  },
+  "value_negative": {
+   "enabled": true,
+   "source": {
+    "name": "past",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 3,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1",
+     "v": "1",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  },
+  "value_past_lastkey": {
+   "enabled": true,
+   "source": {
+    "name": "past",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  },
+  "value_past": {
+   "enabled": true,
+   "source": {
+    "name": "past",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 3,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1",
+     "v": "1",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  }
+ },
+ "short_back_call": "ok",
+ "short_lengthened_again": {
+  "nested_duration": "3.2000000000000002",
+  "two_keys": {
+   "enabled": true,
+   "source": {
+    "name": "short",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  },
+  "mid_key": {
+   "enabled": true,
+   "source": {
+    "name": "short",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 3,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 2.5,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1",
+     "v": "2.5",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 2.5,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0.31818181818182,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "3.2000000000000002",
+     "v": "3.2000000000000002",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0.31818181818182,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "3.2000000000000002",
+    "outPoint": "3.2000000000000002",
+    "past": "3.2000000000000002"
+   }
+  },
+  "control": {
+   "enabled": false,
+   "source": {
+    "name": "short",
+    "duration": "3.2000000000000002",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "3.2000000000000002",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 0,
+   "keys": [],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "3.2000000000000002"
+   }
+  }
+ },
+ "long_back_call": "ok",
+ "long_shortened_again": {
+  "nested_duration": "1",
+  "two_keys": {
+   "enabled": true,
+   "source": {
+    "name": "long",
+    "duration": "1",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "1",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 2,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1",
+     "v": "1",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "1"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "1",
+    "outPoint": "1",
+    "past": "1"
+   }
+  },
+  "mid_key": {
+   "enabled": true,
+   "source": {
+    "name": "long",
+    "duration": "1",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "1",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 3,
+   "keys": [
+    {
+     "t": "0",
+     "v": "0",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0.5,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "0.5",
+     "v": "0.25",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 0.5,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 1.5,
+       "influence": 16.666666667
+      }
+     ]
+    },
+    {
+     "t": "1",
+     "v": "1",
+     "inT": "LINEAR",
+     "outT": "LINEAR",
+     "inE": [
+      {
+       "speed": 1.5,
+       "influence": 16.666666667
+      }
+     ],
+     "outE": [
+      {
+       "speed": 0,
+       "influence": 16.666666667
+      }
+     ]
+    }
+   ],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "1"
+   },
+   "duration_minus_last_value": "0",
+   "in_frames": "0",
+   "duration_minus_last_time": "0",
+   "value_at": {
+    "t0": "0",
+    "last_key": "1",
+    "outPoint": "1",
+    "past": "1"
+   }
+  },
+  "control": {
+   "enabled": false,
+   "source": {
+    "name": "long",
+    "duration": "1",
+    "frameDuration": "0.033333333333333333",
+    "frameRate": "30"
+   },
+   "inPoint": "0",
+   "outPoint": "1",
+   "startTime": "0",
+   "stretch": "100",
+   "numKeys": 0,
+   "keys": [],
+   "bounds": {
+    "hasMin": true,
+    "hasMax": true,
+    "minValue": "0",
+    "maxValue": "1"
+   }
+  }
+ },
+ "elapsed_ms": 512,
+ "png_files_at_end": {}
+}

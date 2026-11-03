@@ -12,6 +12,7 @@ import type { AeirProject, BuildDoc, ExportDoc, Layer, PlanDecision, PlanOptions
 import { lint, validate } from '../ir/index.ts';
 import { walkRifx, readGradients } from '../ae/rifx.ts';
 import { astGate, BuildError, buildAe, resolveIncludes, unchunk } from './index.ts';
+import { expressionPolicy } from './build.ts';
 import { findPlaceholders } from './ffx.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -166,7 +167,7 @@ test('the manifest literal lists the chunks exactly, and the chunks reassemble t
   assert.deepEqual(norm(unchunk(texts)), norm(snap.build));
   assert.equal(snap.doc.meta.buildId, BUILD_ID);
   const cfg = evalLiteral(readFileSync(r.exportConfig, 'latin1'), 'AEB_EXPORT');
-  assert.deepEqual(cfg, { buildId: BUILD_ID, manifest: 'phase0.manifest.jsx', scope: 'full', full: true, channel: 'folders', groupAttrs: true });
+  assert.deepEqual(cfg, { buildId: BUILD_ID, manifest: 'phase0.manifest.jsx', scope: 'full', full: true, channel: 'folders', groupAttrs: true, rootTokens: ['aeb:fig:1:1'] });
   const mj = JSON.parse(readFileSync(path.join(out, 'manifest.json'), 'utf8')) as { buildId: string; chunks: { bytes: number }[] };
   assert.equal(mj.buildId, BUILD_ID);
   assert.deepEqual(mj.chunks.map((c) => c.bytes), manifest.chunks.map((c) => c.bytes));
@@ -183,7 +184,7 @@ test('the BuildDoc drops authoring fields, keeps ae blocks and carries the emitt
   assert.deepEqual(comp.markers, [{ t: 0, comment: 'aeb', params: { fileKey: 'PHASE0FIXTURE', version: '0', buildId: BUILD_ID }, protected: true }]);
   const card = comp.layers.find((l) => l.id === 'fig:1:3') as ShapeLayer;
   assert.equal(card.ae.comment, 'aeb:fig:1:3');
-  assert.deepEqual(card.markers, [{ t: 0, comment: 'aeb', params: { nodeId: '1:3', fileKey: 'PHASE0FIXTURE', url: '' }, protected: true }]);
+  assert.deepEqual(card.markers, [{ t: 0, comment: 'aeb', params: { id: 'fig:1:3', nodeId: '1:3', fileKey: 'PHASE0FIXTURE', url: '' }, protected: true }]);
   const pos = card.transform.position as { keys: { t: number; ae?: unknown; easeOut?: unknown }[] };
   assert.equal(pos.keys.length, 2);
   for (const k of pos.keys) {
@@ -319,10 +320,9 @@ test('expressions are dropped unless allowed from a motion or ae source', () => 
 });
 
 test('an extra-tree RawProperty expression gets the same source gate and globals check as a typed track', () => {
-  for (const kind of ['figma', 'motion', 'ae'] as const) {
+  for (const kind of ['figma', 'motion'] as const) {
     const doc = phase0();
     if (kind === 'motion') doc.meta.source = { kind: 'motion', script: 'motion/phase0.ts', base: 'fig' };
-    if (kind === 'ae') doc.meta.source = { kind: 'ae', appVersion: '26.5x89', exportedAt: '2026-10-28T00:00:00Z' };
     const card = doc.comps[0]?.layers.find((l) => l.id === 'fig:1:3') as ShapeLayer;
     card.extra = [{ mn: 'ADBE Effect Parade', children: [{ mn: 'ADBE Slider Control', children: [{ mn: 'ADBE Slider Control-0001', type: 'OneD', value: 5, expression: 'system.callSystem("touch /tmp/pwned")' }] }] }];
     const d = dirs();
@@ -334,6 +334,11 @@ test('an extra-tree RawProperty expression gets the same source gate and globals
     assert.ok(data.includes('ADBE Slider Control-0001'), `${kind}: the extra tree itself is built`);
     assert.ok(!data.includes('callSystem'), `${kind}: the expression reached the bundle`);
   }
+  // a document from After Effects builds with --update alone, and the gate holds on what the second read asks of it
+  const doc = phase0();
+  doc.meta.source = { kind: 'ae', appVersion: '26.5x89', exportedAt: '2026-10-28T00:00:00Z' };
+  (doc.comps[0]?.layers.find((l) => l.id === 'fig:1:3') as ShapeLayer).extra = [{ mn: 'ADBE Effect Parade', children: [{ mn: 'ADBE Slider Control', children: [{ mn: 'ADBE Slider Control-0001', type: 'OneD', value: 5, expression: 'system.callSystem("x")' }] }] }];
+  assert.match(expressionPolicy(doc, true)[0]?.message ?? '', /system/);
 });
 
 test('an expression on Source Text is dropped whatever the flags, since the runtime has no write for it, and the IR keeps it (L-58)', () => {

@@ -27,6 +27,9 @@ import { TextDocumentApi } from './text.ts';
 import { ImportOptionsApi, ShapeApi } from './values.ts';
 import { MATCHNAMES } from '../../../src/ae/matchnames.ts';
 
+/** AE's key ticks a second at each rate p33 read (src/motion/played.ts keeps the same row), and 1024 a frame at a rate it did not. */
+const KEY_SCALE: ReadonlyMap<number, number> = new Map([[24, 24576], [25, 25600], [30, 30720], [60, 30720], [23.976, 23976], [29.97, 23976], [59.94, 23976]]);
+
 export abstract class ItemApi extends ApiObject {
   readonly _project: ProjectApi;
   readonly _id: number;
@@ -374,8 +377,15 @@ export class CompItemApi extends AVItemApi {
   _draft3D = false;
   _frameBlending = false;
   _shutterAngle = 180;
-  _shutterPhase = -90;
+  _shutterPhase = 0; // measured p49 comp_defaults, with the rest of these
   _resolutionFactor: number[] = [1, 1];
+  _dropFrame = false;
+  _preserveNestedFrameRate = false;
+  _preserveNestedResolution = false;
+  _renderer = 'ADBE Advanced 3d';
+  _motionBlurSamplesPerFrame = 16;
+  _motionBlurAdaptiveSampleLimit = 128;
+  _rateMoved = false;
   readonly _layers: LayerApi[] = [];
   readonly _markerRoot: GroupNode;
   readonly _markerOwner: CompMarkerOwner;
@@ -387,6 +397,7 @@ export class CompItemApi extends AVItemApi {
     this._duration = d;
     this._fps = fps;
     this._workAreaDuration = d;
+    this._label = 15; // measured p49 comp_defaults: a new comp, on a machine at AE's own label defaults
     this._markerOwner = new CompMarkerOwner(host, this);
     this._markerRoot = new GroupNode(this._markerOwner, 'ADBE Comp Root', null, '', null, false);
     this._markerRoot.role = 'root';
@@ -417,8 +428,12 @@ export class CompItemApi extends AVItemApi {
   set pixelAspect(v: unknown) {
     this._pixelAspect = Number(v);
   }
+  /** After a rate change the comp's duration, work area and playhead read up to whole frames of the new rate, and back when the rate returns: the stored seconds stand (measured p54). */
+  _whole(seconds: number): number {
+    return this._rateMoved ? Math.ceil(seconds * this._fps - 1e-6) / this._fps : seconds;
+  }
   get duration(): number {
-    return this._duration;
+    return this._whole(this._duration);
   }
   set duration(v: unknown) {
     this._duration = Number(v);
@@ -430,7 +445,17 @@ export class CompItemApi extends AVItemApi {
   set frameRate(v: unknown) {
     const f = Number(v);
     if (!(f >= 1 && f <= 999)) throw paramError('frameRate', 1, `Value ${String(v)} out of range 1 to 999.`);
+    if (f === this._fps) return;
     this._fps = f;
+    this._rateMoved = true;
+    // seconds are kept, on the nearest tick of the new rate, and on no frame of it (measured p54 to_24, to_2997)
+    const scale = KEY_SCALE.get(Math.round(f * 1000) / 1000) ?? 1024 * f;
+    const onTick = (keys: { t: number }[]): void => {
+      for (const k of keys) k.t = Math.round(k.t * scale) / scale;
+    };
+    for (const node of this._markerRoot.descendants()) if (node instanceof PropNode) onTick(node.keys);
+    for (const layer of this._layers) for (const node of layer._root.descendants()) if (node instanceof PropNode) onTick(node.keys);
+    this._host._trap('rate-keeps-seconds', this._path(), `${f} fps: keys and markers on ticks of ${scale} a second, duration ${this.duration} s`);
   }
   get frameDuration(): number {
     return 1 / this._fps;
@@ -439,13 +464,13 @@ export class CompItemApi extends AVItemApi {
     this._fps = 1 / Number(v);
   }
   get workAreaStart(): number {
-    return this._workAreaStart;
+    return this._whole(this._workAreaStart);
   }
   set workAreaStart(v: unknown) {
     this._workAreaStart = Number(v);
   }
   get workAreaDuration(): number {
-    return this._workAreaDuration;
+    return this._whole(this._workAreaDuration);
   }
   set workAreaDuration(v: unknown) {
     this._workAreaDuration = Number(v);
@@ -466,7 +491,7 @@ export class CompItemApi extends AVItemApi {
     this._displayStartTime = Number(v);
   }
   get time(): number {
-    return this._time;
+    return this._whole(this._time);
   }
   set time(v: unknown) {
     this._time = Number(v);
@@ -506,6 +531,43 @@ export class CompItemApi extends AVItemApi {
   }
   set shutterPhase(v: unknown) {
     this._shutterPhase = Number(v);
+  }
+  get dropFrame(): boolean {
+    return this._dropFrame;
+  }
+  set dropFrame(v: unknown) {
+    this._dropFrame = Boolean(v);
+  }
+  get preserveNestedFrameRate(): boolean {
+    return this._preserveNestedFrameRate;
+  }
+  set preserveNestedFrameRate(v: unknown) {
+    this._preserveNestedFrameRate = Boolean(v);
+  }
+  get preserveNestedResolution(): boolean {
+    return this._preserveNestedResolution;
+  }
+  set preserveNestedResolution(v: unknown) {
+    this._preserveNestedResolution = Boolean(v);
+  }
+  get renderer(): string {
+    return this._renderer;
+  }
+  set renderer(v: unknown) {
+    this._host._trap('attr-defaults', `item#${this._id}`, `renderer ${String(v)}, from what a new comp reads`);
+    this._renderer = String(v);
+  }
+  get motionBlurSamplesPerFrame(): number {
+    return this._motionBlurSamplesPerFrame;
+  }
+  set motionBlurSamplesPerFrame(v: unknown) {
+    this._motionBlurSamplesPerFrame = Number(v);
+  }
+  get motionBlurAdaptiveSampleLimit(): number {
+    return this._motionBlurAdaptiveSampleLimit;
+  }
+  set motionBlurAdaptiveSampleLimit(v: unknown) {
+    this._motionBlurAdaptiveSampleLimit = Number(v);
   }
   get resolutionFactor(): number[] {
     return [...this._resolutionFactor];
@@ -571,11 +633,9 @@ export class CompItemApi extends AVItemApi {
     c._comment = this._comment;
     (c._markerRoot.prop('ADBE Marker') as PropNode).keys = (this._markerRoot.prop('ADBE Marker') as PropNode).keys.map((k) => cloneKey(k));
     const copies = new Map<LayerApi, LayerApi>();
-    for (const l of this._layers) {
-      const copy = this._host._cloneLayer(l, c);
-      copies.set(l, copy);
-      c._layers.push(copy);
-    }
+    // ids go out from the bottom of the stack up (p41 compdup_copy)
+    for (const l of [...this._layers].reverse()) copies.set(l, this._host._cloneLayer(l, c));
+    for (const l of this._layers) c._layers.push(copies.get(l) as LayerApi);
     for (const [l, copy] of copies) {
       copy._parent = l._parent ? (copies.get(l._parent) ?? null) : null;
       if (l instanceof AVLayerApi && copy instanceof AVLayerApi && l._matte) copy._matte = { layer: l._matte.layer ? (copies.get(l._matte.layer) ?? null) : null, active: l._matte.active };
@@ -740,15 +800,18 @@ export class LayerCollectionApi extends ApiObject {
     if (moveAll === false) return this._precomposeInPlace(picked, String(name));
     const sub = new CompItemApi(this._host, comp._project, String(name), comp._width, comp._height, comp._pixelAspect, comp._duration, comp._fps);
     sub._comment = comp._comment;
+    sub._time = comp._time;
+    this._host._trap('precompose-comp-time', `item#${sub._id}`, `the new comp stands at ${comp._time} s, where the old one does`);
     (sub._markerRoot.prop('ADBE Marker') as PropNode).keys = (comp._markerRoot.prop('ADBE Marker') as PropNode).keys.map((k) => cloneKey(k));
     comp._project._items.push(sub);
     this._host._trap('precompose-copies-comp-identity', `item#${sub._id}`, `took the comment and markers of item#${comp._id}`);
     const at = Math.min(...picked.map((l) => comp._layers.indexOf(l)));
     const ordered = comp._layers.filter((l) => picked.includes(l));
     const moved = new Map<LayerApi, LayerApi>();
+    // new ids go out in the order of the old ones, so a copy above its original is the lower here too only if it was (p41 true_new: 15 to 20 read 26 to 31)
+    for (const l of [...ordered].sort((a, b) => a._id - b._id)) moved.set(l, this._host._cloneLayer(l, sub));
     for (const l of ordered) {
-      const m = this._host._cloneLayer(l, sub);
-      moved.set(l, m);
+      const m = moved.get(l) as LayerApi;
       sub._layers.push(m);
       this._host._trap('precompose-moves-identity', `layer#${m._id}`, `layer#${l._id} moved with its comment, keys and timing on a new id`);
     }
@@ -771,8 +834,13 @@ export class LayerCollectionApi extends ApiObject {
       m._matte = { layer: reads, active: l._matte.active };
     }
     for (const c of comp._layers) {
-      if (!(c instanceof AVLayerApi) || picked.includes(c) || !c._matte?.layer) continue;
-      if (picked.includes(c._matte.layer)) c._matteLeft();
+      if (picked.includes(c)) continue;
+      // a child left behind when its parent moves in (p41 true_new, the child reads no parent and every key moved by the parent's value)
+      if (c._parent !== null && picked.includes(c._parent)) {
+        dropParentAcross(c, c, moved.get(c._parent));
+        this._host._trap('precompose-parent-left', `layer#${c._id}`, 'its parent moved in and it stayed');
+      }
+      if (c instanceof AVLayerApi && c._matte?.layer && picked.includes(c._matte.layer)) c._matteLeft();
     }
     for (const l of ordered) {
       comp._layers.splice(comp._layers.indexOf(l), 1);
@@ -796,6 +864,7 @@ export class LayerCollectionApi extends ApiObject {
     sub._layers.push(inner);
     l._source = sub;
     l._kind = 'precomp';
+    if (!l._nameSet) l._name = name; // an unset name follows the source (p41 false_old_solid_text)
     this._host._trap('precompose-leave-attributes', `layer#${l._id}`, `keeps its id on item#${sub._id}`);
     return sub;
   }
@@ -972,6 +1041,15 @@ export class ProjectApi extends ApiObject {
   }
   _removeItem(it: ItemApi): void {
     const kill = (x: ItemApi): void => {
+      // no refusal, and every layer that used it goes with it (measured p55 one_after, two_after, solid_after)
+      for (const c of this._comps()) {
+        for (const l of [...c._layers]) {
+          if (l instanceof AVLayerApi && l._source === x) {
+            this._host._trap('comp-remove-takes-layers', `layer#${l._id}`, `${x._name} was removed, and this layer with it`);
+            l.remove();
+          }
+        }
+      }
       const i = this._items.indexOf(x);
       if (i >= 0) this._items.splice(i, 1);
       x._removed = true;
@@ -1095,10 +1173,7 @@ export class ProjectApi extends ApiObject {
     const as = enumName(ImportAsType, opts._importAs) ?? 'FOOTAGE';
     if (!importTypesFor(kind).includes(as)) throw aeError(`ImportOptions: the file can not be imported as ${as}.`, 'import-as-refused');
     if (as === 'COMP_CROPPED_LAYERS') return this._importAsShapeComp(file, data);
-    if (as === 'PROJECT') {
-      this._host._unmodeled('Project', 'importFile(PROJECT)');
-      throw aeError(`The fake does not import projects (${LQQ(file.displayName)}).`);
-    }
+    if (as === 'PROJECT') return this._importProject(file) as unknown as FootageItemApi;
     let w = 100;
     let h = 100;
     let hasAlpha = true;
@@ -1134,6 +1209,58 @@ export class ProjectApi extends ApiObject {
     const taken = new Set(this._items.map((i) => i._name));
     if (!taken.has(base)) return base;
     for (let n = 2; ; n++) if (!taken.has(`${base} ${n}`)) return `${base} ${n}`;
+  }
+  /**
+   * A project into this one (measured p52 B_after_import_1, B_after_import_2): a folder named for the file, every comp, layer, folder and footage item on a new id from this
+   * project's counter, layers numbered top down so their order reads the other way round, comments, markers, keys, parents and mattes verbatim, and a second import a second copy.
+   */
+  _importProject(file: FileApi): FolderItemApi {
+    const saved = this._host.savedProjects.get(file._vpath);
+    if (saved === undefined) {
+      this._host._unmodeled('Project', 'importFile(PROJECT) of a project this fake did not save');
+      throw aeError(`The fake imports only projects it saved (${LQQ(file.displayName)}).`);
+    }
+    const folder = new FolderItemApi(this._host, this, file.displayName);
+    this._items.push(folder);
+    const items = new Map<ItemApi, ItemApi>();
+    const sourceOf = (src: ItemApi): ItemApi => items.get(src) ?? src;
+    for (const f of saved._items) {
+      if (!(f instanceof FootageItemApi)) continue;
+      const copy = new FootageItemApi(this._host, this, f._name, f._source, f._width, f._height, f._duration, f._frameRate);
+      copy._parentFolder = folder;
+      copy._comment = f._comment;
+      this._items.push(copy);
+      items.set(f, copy);
+    }
+    for (const c of saved._comps()) {
+      const copy = new CompItemApi(this._host, this, c._name, c._width, c._height, c._pixelAspect, c._duration, c._fps);
+      copy._parentFolder = folder;
+      copy._comment = c._comment;
+      copy._label = c._label;
+      copy._bgColor = [...c._bgColor];
+      copy._hideShyLayers = c._hideShyLayers;
+      copy._workAreaStart = c._workAreaStart;
+      copy._workAreaDuration = c._workAreaDuration;
+      (copy._markerRoot.prop('ADBE Marker') as PropNode).keys = (c._markerRoot.prop('ADBE Marker') as PropNode).keys.map((k) => cloneKey(k));
+      this._items.push(copy);
+      items.set(c, copy);
+    }
+    for (const c of saved._comps()) {
+      const to = items.get(c) as CompItemApi;
+      const layers = new Map<LayerApi, LayerApi>();
+      for (const l of c._layers) {
+        const copy = this._host._cloneLayer(l, to);
+        if (copy instanceof AVLayerApi && l instanceof AVLayerApi && l._source !== null) copy._source = sourceOf(l._source);
+        layers.set(l, copy);
+        to._layers.push(copy);
+      }
+      for (const [l, copy] of layers) {
+        copy._parent = l._parent ? (layers.get(l._parent) ?? null) : null;
+        if (l instanceof AVLayerApi && copy instanceof AVLayerApi && l._matte) copy._matte = { layer: l._matte.layer ? (layers.get(l._matte.layer) ?? null) : null, active: l._matte.active };
+      }
+    }
+    this._host._trap('project-import-renumbers', `item#${folder._id}`, `${saved._comps().length} comp(s) on new ids, tokens and markers verbatim`);
+    return folder;
   }
   /**
    * COMP_CROPPED_LAYERS (measured p11): importFile returns null, adds no footage item, and adds one Composition at the

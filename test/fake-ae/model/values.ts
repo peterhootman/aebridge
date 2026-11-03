@@ -184,7 +184,7 @@ export class MarkerValueApi extends ApiObject {
   _url = '';
   _frameTarget = '';
   _cuePointName = '';
-  _eventCuePoint = false;
+  _eventCuePoint = true; // measured p49 marker_defaults
   _label = 0;
   _protectedRegion = false;
   _params: Record<string, string> = {};

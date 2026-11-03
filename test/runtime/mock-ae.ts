@@ -245,7 +245,12 @@ export class TextDocumentM {
       get fillColor() { return pick('fillColor'); }, set fillColor(v) { set('fillColor', v); },
       get tracking() { return pick('tracking'); }, set tracking(v) { set('tracking', v); },
       applyFill: true,
-      fontCapsOption: 0,
+      fontCapsOption: ENUMS['FontCapsOption']!['FONT_NORMAL_CAPS']!,
+      baselineShift: 0,
+      autoLeading: true,
+      applyStroke: false,
+      strokeWidth: 1,
+      strokeOverFill: true,
     };
   }
   copy(): TextDocumentM {

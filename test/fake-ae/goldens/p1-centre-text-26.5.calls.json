@@ -79,7 +79,7 @@
    "channels": []
   }
  ],
- "maxDepthSeen": 12,
+ "maxDepthSeen": 13,
  "entries": [
   {
    "run": "build",
@@ -801,6 +801,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "cl:0CG6S0M1XN8WKRWKV6QX3HYCY2",
      "nodeId": "",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-123"
@@ -829,6 +830,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "cl:0CG6S0M1XN8WKRWKV6QX3HYCY2",
        "nodeId": "",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-123"
@@ -1076,6 +1078,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "fig:9:121",
      "nodeId": "9:121",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-121"
@@ -1104,6 +1107,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "fig:9:121",
        "nodeId": "9:121",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-121"
@@ -1393,6 +1397,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "fig:9:122",
      "nodeId": "9:122",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-122"
@@ -1421,6 +1426,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "fig:9:122",
        "nodeId": "9:122",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-122"
@@ -1664,7 +1670,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge 0.1.0 build 01JBPH1G0LDEN000000000000A\rlayers 3, built 3, failed 0, skipped 0, text 2, substituted fonts 2\rpresets 0, preset failures 0, 45 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference o...(2845 chars)",
+    "aebridge 0.1.0 build 01JBPH1G0LDEN000000000000A\rlayers 3, built 3, failed 0, skipped 0, text 2, substituted fonts 2\rpresets 0, preset failures 0, 45 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference o...(2873 chars)",
     {
      "multiline": true,
      "readonly": true,
@@ -1898,7 +1904,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 1, layers 3, properties 34, keys 0, new tokens 0, channel folders, 173 ms (read 55, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/centre-text.aep\r#aeb-crc32 7b5be353 72...(242 chars)",
+    "aebridge export 0.1.0\rcomps 1, layers 3, properties 34, keys 0, channel folders, 192 ms (read 72, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/centre-text.aep\r#aeb-crc32 b658d301 7304",
     {
      "multiline": true,
      "readonly": true,

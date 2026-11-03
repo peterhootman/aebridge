@@ -198,7 +198,7 @@ export function fontReport(doc: AeirProject): ReportItem[] {
 /** COMP_UNREACHABLE: comps the main comp does not reach through precomp layers. */
 export function compReport(doc: AeirProject): ReportItem[] {
   return unreachableComps(doc.comps).map((c) =>
-    item('info', 'COMP_UNREACHABLE', `comp "${c.name}" is not reached from the main comp through any precomp layer: it is built, filed and never exported back`, `/comps/${doc.comps.indexOf(c)}`),
+    item('info', 'COMP_UNREACHABLE', `comp "${c.name}" is not reached from the main comp through any precomp layer: it is built and filed, and the exporter finds it by the build's marker`, `/comps/${doc.comps.indexOf(c)}`),
   );
 }
 

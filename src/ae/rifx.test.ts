@@ -343,7 +343,8 @@ test('P3-17: a stream joins its paint by the layer\'s cmta and the paint tdmn it
   ]);
   const chunks = walkRifx(buf);
   const paints = paintsByToken(chunks);
-  assert.deepEqual(Object.keys(paints), ['aeb:fig:1:2'], 'a layer with no token has nothing in an export to name it');
+  assert.deepEqual(Object.keys(paints), ['aeb:fig:1:2', ''], 'a layer with no token files under none');
+  assert.deepEqual(paints['']?.map((p) => [p.name, p.layer, p.paint]), [['Other', 1, 0]], 'with its name and ordinal, which is what can join it (P3-40)');
   assert.deepEqual(paints['aeb:fig:1:2']?.map((p) => p.paint), [1, 2], 'the first paint has no stream, so a stream ordinal is no paint ordinal');
   assert.ok(paints['aeb:fig:1:2']?.[0]?.stops);
   assert.equal(paints['aeb:fig:1:2']?.[1]?.stops, null);

@@ -1,12 +1,17 @@
 // What counts as a change (P3-5, amending 11.3): the measured noise of an export, never 11.3's table. Every rule below names what earned it
 // (L-53): the control (test/roundtrip/control.test.ts) reads 0 of these on the bundles of the last exit, and each is moved past and inside in
 // test/roundtrip/mutation.test.ts. The numbers come from src/motion/check.ts and src/motion/played.ts, which hold a build to the same export.
+import { EXPORT_DEFAULTS } from '../ae/export-defaults.ts';
+import { STYLE_DEFAULTS } from '../ae/style-defaults.ts';
 import type { AeEase, AeKeyData, GradientStops, Keyframe } from '../ir/types.ts';
 import { derivedNoise, eqAeNumber, lengthShare } from '../motion/check.ts';
-import { type KeyPlace, timeSlack } from '../motion/played.ts';
+import { KEY_TICK, type KeyPlace as PlayedPlace } from '../motion/played.ts';
 import type { TrackInfo } from '../shared/index.ts';
 
-export type { KeyPlace };
+/** Where a key stands. `builtAt` is the rate of the comp a build wrote it at, where that has moved (P3-37). */
+export interface KeyPlace extends PlayedPlace {
+  builtAt?: number;
+}
 
 /** One float32 ulp of the larger of two numbers. AE keeps values as float32 (p17 b_values), and an export reads within half of this of the double a build wrote, on every static and key value of 104 exports. */
 export function floatStep(a: number, b: number): number {
@@ -28,16 +33,52 @@ export function sameBackground(a: readonly number[], b: readonly number[]): bool
 /** A path's vertices and tangents: AE reads one 3.3e-5 from the 3-decimal number a build wrote, near zero too (0.335 reads 0.33500671, UI Card), past float32 by 225 ulps. */
 export const PATH_NOISE = 4e-5;
 
+/**
+ * What a reading is held to: an export against a build, or the second read, a build against a document that holds what AE did (P3-30). There the noise is the build's
+ * own: a path goes to 3 decimals (build-doc roundPath), so a human's vertex comes back up to 5e-4 away, and a literal speed goes through the unit and back, an ulp away.
+ */
+export interface Reading {
+  path: number;
+  literal: number; // a share of a literal speed
+  runs?: boolean; // the exporter read a character range's members, which an export older than ExportDoc.projectComps did not, and an IR document holds none
+  heldOnly?: boolean; // only what the IR has a field for: the question a typed write asks
+}
+
+export const FROM_EXPORT: Reading = { path: PATH_NOISE, literal: 0 };
+export const FROM_BUILD: Reading = { path: 5e-4 + PATH_NOISE, literal: 1e-12 };
+
 /** A text fill: 0.086275 reads 0.08627999573946, 5e-6 off, past float32 by 670 ulps, on UI Card's text. */
 export const TEXT_FILL_NOISE = 6e-6;
 
-/** Gradient stops read from a blob: 94 of 94 streams within 2e-8 of the IR, whose six decimals the blob prints as eight (P3-17). */
-export const STOP_NOISE = 1e-6;
+/** Gradient stops read from a blob: 234 stop values of the corpus's streams within 2e-8 of the IR (0.60000002 for 0.6), whose decimals the blob prints as eight (P3-17). */
+export const STOP_NOISE = 2.5e-8;
 
-/** A key's time, on the layer's own terms: the grain of its ticks (L-47) and what a negative stretch does (p43), from timeSlack. */
+/**
+ * A comp's rate moved, and a key kept its seconds on the nearest tick of the new rate: 2.07e-5 s at worst on the way (p54, half of 29.97's tick), and a trip back one tick of 30
+ * early, 3.26e-5 s. That is within the coarsest tick p33 reads, 1/23976 s, whatever the stretch, so a key's slack on such a comp gains one.
+ */
+export const RATE_TICK = KEY_TICK;
+
+/**
+ * A key's time, on the layer's own terms: one tick of AE's grain, stretched with the layer (L-47: 3.55e-5 s at 133, 1.233e-4 s at 730), and on a negative stretch 0.01 frame of the layer's rate early
+ * (p43: 3.333e-4 s at -100 and 6.667e-4 s at -200, 30 fps). 1e-4 s, what a build is held to (timeSlack), is wider than any noise at stretch 100 and hid a move of two ticks. A rate that moved reads
+ * at the rate a build wrote at and gains a tick (P3-37): a reversed layer's keys sit where that rate put them, and the new one's slack says nothing of it (sabotage [17]).
+ */
 export function timeRule(place: KeyPlace): number {
-  return timeSlack(place.stretch, place.fps);
+  const moved = place.builtAt !== undefined && !sameNumber(place.builtAt, place.fps);
+  const size = Math.abs(place.stretch ?? 100) / 100;
+  const grain = Math.max(1, size) * KEY_TICK;
+  const early = (place.stretch ?? 100) < 0 ? (0.01 * size) / (place.builtAt ?? place.fps) : 0;
+  return grain + early + (moved ? RATE_TICK : 0);
 }
+
+/** What a comp's duration or work area reads at a rate it did not have: AE snaps these up to whole frames, where keys keep seconds (P3-37, p54: 10 s reads 300 frames at 29.97). */
+export function wholeFrames(seconds: number, fps: number): number {
+  return Math.ceil(seconds * fps - FRAME_NOISE) + 0; // no -0, which a list holds to the sign
+}
+
+/** A whole frame's product in doubles: 4/3 s at 30 is 40.000000000000004, and a time on a frame reads back within 6e-14 s (L-28). */
+const FRAME_NOISE = 1e-6;
 
 function sameList(kind: 'plain' | 'color', a: unknown, b: unknown): boolean {
   if (typeof b === 'number') return typeof a === 'number' && sameNumber(a, b);
@@ -45,14 +86,14 @@ function sameList(kind: 'plain' | 'color', a: unknown, b: unknown): boolean {
   return Array.isArray(a) && a.length === b.length && b.every((y, i) => sameList(kind, a[i], y));
 }
 
-function samePath(a: unknown, b: unknown): boolean {
+function samePath(a: unknown, b: unknown, noise = PATH_NOISE): boolean {
   const pa = a as { closed?: unknown; v?: number[][]; i?: number[][]; o?: number[][] } | null;
   const pb = b as typeof pa;
   if (!pa || !pb || pa.closed !== pb.closed) return false;
   return (['v', 'i', 'o'] as const).every((f) => {
     const x = pa[f], y = pb[f];
     if (!Array.isArray(x) || !Array.isArray(y) || x.length !== y.length) return false;
-    return y.every((p, n) => p.every((c, d) => Math.abs((x[n]?.[d] ?? NaN) - c) <= PATH_NOISE));
+    return y.every((p, n) => p.every((c, d) => Math.abs((x[n]?.[d] ?? NaN) - c) <= noise));
   });
 }
 
@@ -84,53 +125,147 @@ function sameFill(a: unknown, b: unknown): boolean {
   return a.length === b.length && b.every((y, i) => Math.abs((a[i] as number) - (y as number)) <= TEXT_FILL_NOISE);
 }
 
-/** One attribute of a text document, native on both sides. The expected side says which there are: `ae` and what a run overrides are not the document's. */
+/** What AE reads for an attribute a document does not list (`nativeTextDoc` leaves out what the IR does not hold). Absent from here: no such attribute is the default. */
+const TEXT_DEFAULT: Readonly<Record<string, unknown>> = { baselineShift: 0, caps: 'NORMAL', spaceAfter: 0, spaceBefore: 0 };
+const BOX_DEFAULT: Readonly<Record<string, unknown>> = { vAlign: 'TOP', autoFit: 'NONE', firstBaselineFromTop: 0 };
+
+const withDefault = (table: Readonly<Record<string, unknown>>, field: string, v: unknown): unknown => v ?? table[field];
+
+/** A box AE fits to its text keeps the width alone: lc-remap-03 built [139, 45] and reads [139, 30.8351402282715], on 4 of 4 box texts of a real export. */
+function sameBox(a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  const fitted = a['autoFit'] === 'HEIGHT' && b['autoFit'] === 'HEIGHT';
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => {
+    if (k === 'size' && fitted) return sameNumber((a[k] as number[])[0] as number, (b[k] as number[])[0] as number);
+    return sameList('plain', withDefault(BOX_DEFAULT, k, a[k]), withDefault(BOX_DEFAULT, k, b[k]));
+  });
+}
+
+/** One attribute of a text document, native on both sides, each held to AE's default where it does not list it. */
 function sameTextField(field: string, a: unknown, b: unknown): boolean {
   if (field === 'fill') return sameFill(a, b);
   if (field === 'stroke') {
     const x = a as { color?: unknown; width?: number; overFill?: unknown } | undefined, y = b as typeof x;
-    return x !== undefined && y !== undefined && sameFill(x.color, y.color) && sameNumber(x.width as number, y.width as number) && x.overFill === y.overFill;
+    if (x === undefined || y === undefined) return x === y;
+    return sameFill(x.color, y.color) && sameNumber(x.width as number, y.width as number) && x.overFill === y.overFill;
   }
-  if (field === 'box') {
-    const x = a as Record<string, unknown> | undefined, y = b as Record<string, unknown> | undefined;
-    return x !== undefined && y !== undefined && Object.keys(y).every((k) => sameList('plain', x[k], y[k]));
-  }
-  return sameList('plain', a, b);
+  if (field === 'box') return sameBox(a as Record<string, unknown> | undefined, b as Record<string, unknown> | undefined);
+  return sameList('plain', withDefault(TEXT_DEFAULT, field, a), withDefault(TEXT_DEFAULT, field, b));
 }
 
-/** A text document on both sides, compared by attribute and, for runs, by character: AE's partition is its own, and one style over two runs is no change. */
-export function textFieldsThatDiffer(actual: Record<string, unknown>, expected: Record<string, unknown>): string[] {
-  const out: string[] = [];
-  const text = typeof actual['text'] === 'string' ? (actual['text'] as string) : '';
-  for (const f of Object.keys(expected)) {
-    if (f === 'runs') continue;
-    if (!sameTextField(f, actual[f], expected[f])) out.push(f);
+/** A style field a run at the first character holds on an expected document, which leaves the document's own out (`nativeTextDoc`): the per-character walk reads it. */
+function overRun(field: string, expected: Record<string, unknown>): boolean {
+  if (!(RUN_FIELDS as string[]).includes(field) || expected[field] !== undefined) return false;
+  return (Array.isArray(expected['runs']) ? (expected['runs'] as Record<string, unknown>[]) : []).some((r) => Number(r['start']) <= 0 && r[field] !== undefined);
+}
+
+/** What the runtime writes to every character of a text and a run reads where no default says it (60-text.jsx): the rest of a run's members are AE's own, and held to EXPORT_DEFAULTS. */
+const RUN_WRITTEN: Readonly<Record<string, (d: Record<string, unknown>) => unknown>> = {
+  leading: (d) => d['leading'],
+  autoLeading: () => false,
+  kerning: () => 0,
+  baselineShift: (d) => d['baselineShift'] ?? 0,
+  fontCapsOption: (d) => CAPS_OPTION[String(d['caps'] ?? 'NORMAL')],
+  applyStroke: (d) => d['stroke'] !== undefined,
+  strokeWidth: (d) => (d['stroke'] as { width?: number } | undefined)?.width ?? EXPORT_DEFAULTS.run.strokeWidth,
+  strokeOverFill: (d) => (d['stroke'] as { overFill?: boolean } | undefined)?.overFill ?? EXPORT_DEFAULTS.run.strokeOverFill,
+};
+const CAPS_OPTION: Readonly<Record<string, string>> = { NORMAL: 'FONT_NORMAL_CAPS', ALL: 'FONT_ALL_CAPS', SMALL: 'FONT_SMALL_CAPS', ALL_SMALL: 'FONT_ALL_SMALL_CAPS' };
+
+const sameMember = (a: unknown, b: unknown): boolean => (typeof a === 'number' && typeof b === 'number' ? sameNumber(a, b) : a === b);
+
+/** What a run holds that the IR says nothing of: every member of a character range but the four a run has a field for (P3-39). A build writes none of them run by run, so each run is held to the whole document. */
+function runMembersThatDiffer(actual: Record<string, unknown>, expected: Record<string, unknown>): string[] {
+  const out = new Set<string>();
+  const length = typeof expected['text'] === 'string' ? (expected['text'] as string).length : 0;
+  const chars = perChar(expected, length);
+  for (const run of (Array.isArray(actual['runs']) ? actual['runs'] : []) as Record<string, unknown>[]) {
+    for (const [member, fallback] of Object.entries(EXPORT_DEFAULTS.run)) {
+      const got = run[member] ?? fallback;
+      if (got === null) continue; // a number nobody wrote reads undefined on a range (p49)
+      // a fill reads on a character the document or a run gave one, and a build that left the document's out at the first character says nothing of the others
+      const want = member === 'applyFill' ? (chars[Number(run['start'])]?.fill !== undefined ? true : got) : member in RUN_WRITTEN ? (RUN_WRITTEN[member] as (d: Record<string, unknown>) => unknown)(expected) : fallback;
+      if (!sameMember(got, want)) out.add(member);
+    }
   }
-  if (out.includes('text')) return out;
+  return [...out];
+}
+
+/** Members AE reads back from another: written through fontBaselineOption and fontCapsOption, and read-only themselves (p49). */
+const FOLLOWERS = new Set(['superscript', 'subscript', 'allCaps', 'smallCaps']);
+
+/** A document's members the IR has no field for, by AE's name: each held to AE's default, and on a text of several runs to the runs, where a member that stands per run lives. */
+function documentMembersThatDiffer(actual: Record<string, unknown>, expected: Record<string, unknown>): string[] {
+  const ae = (actual['ae'] ?? {}) as Record<string, unknown>;
+  const was = (expected['ae'] ?? {}) as Record<string, unknown>;
+  const split = Array.isArray(actual['runs']) && actual['runs'].length > 0;
+  return Object.entries(EXPORT_DEFAULTS.text).flatMap(([member, fallback]) => {
+    if (FOLLOWERS.has(member) || (split && member in EXPORT_DEFAULTS.run)) return [];
+    return sameMember(ae[member] ?? fallback, was[member] ?? fallback) ? [] : [member];
+  });
+}
+
+/** A text's box within its layer: a build centres it on the anchor, [-w/2, -h/2] of the size it wrote (60-text.jsx), which is 4 of 4 box texts of a real export. */
+function boxMoved(actual: Record<string, unknown>, expected: Record<string, unknown>): boolean {
+  const pos = (actual['ae'] as { boxTextPos?: number[] } | undefined)?.boxTextPos;
+  const size = (expected['box'] as { size?: number[] } | undefined)?.size;
+  return Array.isArray(pos) && Array.isArray(size) && !pos.every((p, i) => sameNumber(p, -(size[i] as number) / 2));
+}
+
+export interface TextDiff {
+  fields: string[]; // attributes the IR has a field for
+  notHeld: string[]; // what AE reports and no field can say
+}
+
+/** Whether the IR can say this value of an attribute: a text of two justifications reads -1, and ALL_SMALL is no caps of the schema's. */
+function holds(field: string, value: unknown): boolean {
+  if (field === 'caps') return value === undefined || (TEXT_CAPS as readonly unknown[]).includes(value);
+  return field !== 'justification' || (typeof value === 'number' && value >= 0);
+}
+
+const TEXT_CAPS = ['NORMAL', 'ALL', 'SMALL'] as const;
+
+/**
+ * A text document on both sides, by the union of what either lists, compared by attribute and, for runs, by character: AE's partition is its own, and one style over two
+ * runs is no change. `ae` is AE's own reading of the same document: each member it holds is compared too, and what the IR has no field for comes back apart (P3-39).
+ */
+export function textDiff(actual: Record<string, unknown>, expected: Record<string, unknown>, reading: Reading = FROM_EXPORT): TextDiff {
+  const fields: string[] = [];
+  const notHeld = documentMembersThatDiffer(actual, expected);
+  const text = typeof actual['text'] === 'string' ? (actual['text'] as string) : '';
+  for (const f of new Set([...Object.keys(expected), ...Object.keys(actual)])) {
+    if (f === 'runs' || f === 'ae' || overRun(f, expected)) continue;
+    if (!sameTextField(f, actual[f], expected[f])) (holds(f, actual[f]) ? fields : notHeld).push(f);
+  }
+  if ((actual['ae'] as { autoLeading?: unknown } | undefined)?.autoLeading === true) notHeld.push('autoLeading');
+  if (boxMoved(actual, expected)) notHeld.push('boxTextPos');
+  if (reading.runs === true) notHeld.push(...runMembersThatDiffer(actual, expected));
+  if (fields.includes('text')) return { fields, notHeld: [...new Set(notHeld)] };
   const end = text.endsWith('\r') ? text.length - 1 : text.length;
   const a = perChar(actual, end), b = perChar(expected, end);
   for (let i = 0; i < end; i++) {
     const x = a[i] as RunStyle, y = b[i] as RunStyle;
-    if (RUN_FIELDS.some((f) => (f === 'fill' ? y.fill !== undefined && !sameFill(x.fill, y.fill) : y[f] !== undefined && !sameList('plain', x[f], y[f])))) {
-      out.push('runs');
+    if (RUN_FIELDS.some((f) => (f === 'fill' ? !sameFill(x.fill, y.fill) : x[f] !== undefined && y[f] !== undefined && !sameList('plain', x[f], y[f])))) {
+      fields.push('runs');
       break;
     }
   }
-  return out;
+  return { fields, notHeld: [...new Set(notHeld)] };
 }
 
 /** A leaf's value on both sides, by its RawProperty type. */
-export function sameValue(type: string, a: unknown, b: unknown): boolean {
-  if (type === 'Shape') return samePath(a, b);
+export function sameValue(type: string, a: unknown, b: unknown, reading: Reading = FROM_EXPORT): boolean {
+  if (type === 'Shape') return samePath(a, b, reading.path);
   if (type === 'TextDocument') {
     if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return a === b;
-    return textFieldsThatDiffer(a as Record<string, unknown>, b as Record<string, unknown>).length === 0;
+    const diff = textDiff(a as Record<string, unknown>, b as Record<string, unknown>, reading);
+    return diff.fields.length === 0 && (reading.heldOnly === true || diff.notHeld.length === 0);
   }
   return sameList('plain', a, b);
 }
 
-function speedSame(got: number, want: number, literal: boolean, slack: number, moved: number, trip: number | null): boolean {
-  if (literal) return eqAeNumber(got, want) || (trip !== null && got === (want / trip) * trip); // L-1, L-20, and an effect Point's trip through the source's height (p37)
+function speedSame(got: number, want: number, literal: boolean, slack: number, moved: number, trip: number | null, reading: Reading): boolean {
+  if (literal) return eqAeNumber(got, want) || (trip !== null && got === (want / trip) * trip) || Math.abs(got - want) <= reading.literal * Math.abs(want); // L-1, L-20, and an effect Point's trip through the source's height (p37)
   return Math.abs(got - want) <= 1e-3 * Math.max(1, Math.abs(want)) + slack + moved * Math.abs(want); // a derived speed: L-4, L-47
 }
 
@@ -145,7 +280,7 @@ function easeOf(list: AeEase[] | undefined, n: number): AeEase | undefined {
 const FLAGS = ['temporalContinuous', 'temporalAutoBezier', 'spatialContinuous', 'spatialAutoBezier', 'roving'] as const;
 
 /** Whether key k's ease, tangents and flags stand: only a BEZIER side has a speed of its own, and a side past the end reads speed 0 (p19). */
-function aeBlockChanged(want: Keyframe<unknown>[], got: Keyframe<unknown>[], k: number, info: TrackInfo, place: KeyPlace, speedUnit: number, trip: number | null): boolean {
+function aeBlockChanged(want: Keyframe<unknown>[], got: Keyframe<unknown>[], k: number, info: TrackInfo, place: KeyPlace, speedUnit: number, trip: number | null, reading: Reading): boolean {
   const wa = (want[k] as Keyframe<unknown>).ae as AeKeyData;
   const ga = (got[k] as Keyframe<unknown>).ae;
   if (!ga || ga.interpIn !== wa.interpIn || ga.interpOut !== wa.interpOut) return true;
@@ -164,21 +299,21 @@ function aeBlockChanged(want: Keyframe<unknown>[], got: Keyframe<unknown>[], k: 
         const e = easeOf(wl, n), a = gl?.[n];
         if (!e || !a) return true;
         if (!influenceSame(a.influence, e.influence, literal)) return true;
-        if (!speedSame(a.speed, outer ? 0 : e.speed, literal, slack, moved, trip)) return true;
+        if (!speedSame(a.speed, outer ? 0 : e.speed, literal, slack, moved, trip, reading)) return true;
       }
     }
   }
   for (const field of ['tanIn', 'tanOut'] as const) {
-    const wt = wa[field];
-    if (!wt) continue;
-    const gt = ga[field];
-    if (!gt || gt.length !== wt.length || !wt.every((x, n) => sameNumber(gt[n] as number, x))) return true;
+    const wt = wa[field], gt = ga[field];
+    // a tangent the build wrote none of reads 0 in every place: a human's reads as what it is
+    if (!wt && !gt) continue;
+    if (!(wt ?? gt ?? []).every((_, n) => sameNumber(gt?.[n] ?? 0, wt?.[n] ?? 0))) return true;
   }
   return false;
 }
 
 /** The ordinals of the keys that moved, both lists in the comp's order and `want` already in the layer's new time; every ordinal where the counts differ. */
-export function keysThatDiffer(type: string, want: Keyframe<unknown>[], got: Keyframe<unknown>[], info: TrackInfo, place: KeyPlace, speedUnit: number, trip: number | null): number[] {
+export function keysThatDiffer(type: string, want: Keyframe<unknown>[], got: Keyframe<unknown>[], info: TrackInfo, place: KeyPlace, speedUnit: number, trip: number | null, reading: Reading = FROM_EXPORT): number[] {
   const n = Math.max(want.length, got.length);
   if (want.length !== got.length) return Array.from({ length: n }, (_, i) => i);
   const out: number[] = [];
@@ -186,7 +321,7 @@ export function keysThatDiffer(type: string, want: Keyframe<unknown>[], got: Key
   for (let k = 0; k < n; k++) {
     const w = want[k] as Keyframe<unknown>, g = got[k] as Keyframe<unknown>;
     const timeMoved = w.ae?.roving !== true && Math.abs(g.t - w.t) > rule; // AE gives a roving key its time, 0.4977 against 2 (6.5 step 8)
-    if (timeMoved || !sameValue(type, g.v, w.v) || (w.ae !== undefined && aeBlockChanged(want, got, k, info, place, speedUnit, trip))) out.push(k);
+    if (timeMoved || !sameValue(type, g.v, w.v, reading) || (w.ae !== undefined && aeBlockChanged(want, got, k, info, place, speedUnit, trip, reading))) out.push(k);
   }
   return out;
 }
@@ -247,13 +382,10 @@ export function irKeysThatDiffer(want: Keyframe<unknown>[], got: Keyframe<unknow
   return [...moved].sort((x, y) => x - y);
 }
 
-/** What a leaf no build writes reads where the default column of matchnames.json has nothing: an inner shadow's, on 6 of 6 of UI Card's exports. */
-const UNWRITTEN: Readonly<Record<string, unknown>> = { 'innerShadow/mode2': 5, 'innerShadow/noise': 0, 'innerShadow/useGlobalAngle': 0 };
-
 /** Whether a leaf nothing wrote reads AE's own default, so it is nobody's work; undefined where neither table says. A LayerIndex or MaskIndex that names nothing reads null. */
 export function atDefault(mn: string, type: string, value: unknown, tableDefault: unknown): boolean | undefined {
   if (value === null) return true;
-  const want = UNWRITTEN[mn] ?? tableDefault;
+  const want = STYLE_DEFAULTS[mn] ?? tableDefault;
   if (want === undefined || want === null) return undefined;
   return sameValue(type, value, want);
 }

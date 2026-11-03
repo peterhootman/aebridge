@@ -63,13 +63,16 @@ export function pointSpeedUnit(pointer: string, layer: Layer, compHeight: number
 /**
  * What a speed on this track is measured in, against the IR's units per composition second. AE keeps a key's speed per second of the
  * layer's own time (L-40): stretch 200 reads a LINEAR 40 per second as 80, and a written speed plays the same, so on a stretched layer
- * every eased segment with a speed drew another curve. SHAPE's speed is 1 per segment, in no time at all. The stretch is signed (P3-25, p43):
- * at -200 a comp speed is the stored one x -0.5, and the sides and the order of the keys go with it, which `flipKeys` does.
+ * every eased segment with a speed drew another curve. SHAPE's speed is 1 per segment, in no time at all. The stretch is signed where AE holds a sign
+ * (P3-25, p43): at -200 a comp speed is the stored one x -0.5, and the sides and the order of the keys go with it, which `flipKeys` does. A spatial or COLOR
+ * speed is a magnitude, which AE clamps at 0 (p16 d, p17 j), so those tracks take the unit's size alone (P3-33).
  */
 export function trackSpeedUnit(pointer: string, layer: Layer, compHeight: number): number {
   const stretch = layer.stretch ?? 100;
-  const timed = stretch !== 0 && stretch !== 100 && trackInfoOf(pointer, layer)?.kind !== 'shape';
-  return pointSpeedUnit(pointer, layer, compHeight) * (timed ? 100 / stretch : 1);
+  const kind = trackInfoOf(pointer, layer)?.kind;
+  const timed = stretch !== 0 && stretch !== 100 && kind !== 'shape';
+  const unit = timed ? 100 / stretch : 1;
+  return pointSpeedUnit(pointer, layer, compHeight) * (kind === 'spatial' || kind === 'color' ? Math.abs(unit) : unit);
 }
 
 /** Whether AE holds this layer's keys in the other order from the comp's: key order follows layer time, and a negative stretch runs it backwards (p43). */

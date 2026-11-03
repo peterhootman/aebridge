@@ -118,6 +118,7 @@ export interface Owner {
   _stretchOf?(): number;
   /** Raises the trap of a read on a reversed layer. */
   _negativeStretch?(at: string): void;
+  _negativeStretchSize?(at: string): void;
 }
 
 let ROW_VERSION_CACHE = new Map<string, boolean>();
@@ -277,6 +278,7 @@ export class GroupNode extends TreeNode {
   readonly indexed: boolean;
   readonly children: TreeNode[] = [];
   role: 'plain' | 'effect' | 'mask' | 'style' | 'root' = 'plain';
+  applied = false; // a layer style that stands on the layer, on or off, and the Layer Styles group of a layer that holds one (p48)
   mask: MaskState | null = null;
   constructor(owner: Owner, mn: string, row: MatchRow | null, name: string, parent: GroupNode | null, indexed: boolean) {
     super(owner, mn, row, name, parent);
@@ -532,17 +534,21 @@ export abstract class PropertyBaseApi extends ApiObject {
   }
   get canSetEnabled(): boolean {
     const n = this._node;
-    return n.isGroup() ? n.role === 'effect' || n.role === 'mask' || n.parent?.indexed === true : false;
+    if (!n.isGroup()) return false;
+    // what tells a style a human switched off from one never applied (p48), the group above them too
+    if (n.role === 'style' || n.mn === 'ADBE Layer Styles') return n.applied;
+    return n.role === 'effect' || n.role === 'mask' || n.parent?.indexed === true;
   }
   get enabled(): boolean {
     return this._node.enabled;
   }
   set enabled(v: unknown) {
     const n = this._node;
-    if (n.isGroup() && n.role === 'style') {
+    if (n.isGroup() && n.role === 'style' && !n.applied) {
       throw aeError(`Can not set ${LQ}enabled${RQ} on a layer style; use the layer-style menu commands (9000..9008) with one layer selected.`, 'style-enabled-readonly');
     }
     if (!this.canSetEnabled) throw aeError(`Can not set ${LQ}enabled${RQ} on this property.`);
+    if (n.isGroup() && n.role === 'style') this._host._trap('style-off-can-set', n.path(), `switched ${v ? 'on' : 'off'}, and canSetEnabled stays true`);
     n.enabled = Boolean(v);
   }
   get active(): boolean {
@@ -1015,7 +1021,12 @@ export class PropertyApi extends PropertyBaseApi {
   }
   keyValue(k: unknown): unknown {
     if (this._p.keys.length === 0) throw aeError('Can not operations on keys for this property because it has no keyframes.');
-    return this._out(this._key('keyValue', k).v);
+    // a read of Time Remapping clamps to the source's length, and what is stored stands (measured p50 short_after, short_lengthened_again)
+    const v = this._key('keyValue', k).v;
+    if (this._p.mn !== 'ADBE Time Remapping') return this._out(v);
+    const read = playedInRange(this._p, v);
+    if (read !== v) this._host._trap('remap-read-clamps', this._path(), `${String(v)} reads ${String(read)}`);
+    return this._out(read);
   }
   keyInInterpolationType(k: unknown): number {
     return interpValue(this._key('keyInInterpolationType', k).inType);
@@ -1358,7 +1369,11 @@ function setSeparated(host: FakeAe, pos: PropNode, on: boolean): void {
 export function pointUnit(p: PropNode): number {
   const stretch = p.owner._stretchOf?.() ?? 100;
   if (stretch < 0) p.owner._negativeStretch?.(p.path());
-  return pointHeight(p) * (stretch !== 0 && p.pvt !== 'SHAPE' ? 100 / stretch : 1);
+  // a spatial or COLOR speed is a size, which a negative one cannot be (p47: 0 played error at -100, -200 and -50), so the sign of the stretch does not reach it
+  const unit = stretch !== 0 && p.pvt !== 'SHAPE' ? 100 / stretch : 1;
+  const sized = p.pvt === 'COLOR' || p.pvt === 'TwoD_SPATIAL' || p.pvt === 'ThreeD_SPATIAL';
+  if (sized && stretch < 0) p.owner._negativeStretchSize?.(p.path());
+  return pointHeight(p) * (sized ? Math.abs(unit) : unit);
 }
 
 function pointHeight(p: PropNode): number {

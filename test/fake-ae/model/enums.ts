@@ -42,11 +42,17 @@ export const ParagraphJustification = seq(7413, [
   'LEFT_JUSTIFY', 'RIGHT_JUSTIFY', 'CENTER_JUSTIFY', 'FULL_JUSTIFY_LASTLINE_LEFT', 'FULL_JUSTIFY_LASTLINE_RIGHT',
   'FULL_JUSTIFY_LASTLINE_CENTER', 'FULL_JUSTIFY_LASTLINE_FULL', 'MULTIPLE_JUSTIFICATIONS',
 ]);
-export const FontCapsOption = seq(14012, ['FONT_NORMAL_CAPS', 'FONT_SMALL_CAPS', 'FONT_ALL_CAPS', 'FONT_ALL_SMALL_CAPS']);
-export const FontBaselineOption = seq(14212, ['FONT_NORMAL_BASELINE', 'FONT_FAUXED_SUPERSCRIPT', 'FONT_FAUXED_SUBSCRIPT']);
-export const AutoKernType = seq(14412, ['NO_AUTO_KERN', 'METRIC_KERN', 'OPTICAL_KERN']);
-export const LineJoinType = seq(14612, ['LINE_JOIN_MITER', 'LINE_JOIN_ROUND', 'LINE_JOIN_BEVEL']);
-export const ComposerEngine = seq(14812, ['LATIN_CJK_ENGINE', 'UNIVERSAL_TYPE_ENGINE']);
+// AE's own numbers (p49 text_enums).
+export const FontCapsOption = seq(11012, ['FONT_NORMAL_CAPS', 'FONT_SMALL_CAPS', 'FONT_ALL_CAPS', 'FONT_ALL_SMALL_CAPS']);
+export const FontBaselineOption = seq(11212, ['FONT_NORMAL_BASELINE', 'FONT_FAUXED_SUPERSCRIPT', 'FONT_FAUXED_SUBSCRIPT']);
+export const AutoKernType = seq(11412, ['NO_AUTO_KERN', 'METRIC_KERN', 'OPTICAL_KERN']);
+export const LineJoinType = seq(11812, ['LINE_JOIN_MITER', 'LINE_JOIN_ROUND', 'LINE_JOIN_BEVEL']);
+export const ComposerEngine = seq(10412, ['LATIN_CJK_ENGINE', 'UNIVERSAL_TYPE_ENGINE']);
+export const DigitSet = seq(12012, ['DEFAULT_DIGITS', 'ARABIC_DIGITS', 'HINDI_DIGITS', 'FARSI_DIGITS', 'ARABIC_DIGITS_RTL']);
+export const ParagraphDirection = seq(10212, ['DIRECTION_LEFT_TO_RIGHT', 'DIRECTION_RIGHT_TO_LEFT']);
+export const LeadingType = seq(10812, ['ROMAN_LEADING_TYPE', 'JAPANESE_LEADING_TYPE']);
+export const BaselineDirection = seq(11612, ['BASELINE_WITH_STREAM', 'BASELINE_VERTICAL_ROTATED', 'BASELINE_VERTICAL_CROSS_STREAM']);
+export const LineOrientation = seq(13212, ['HORIZONTAL', 'VERTICAL_RIGHT_TO_LEFT', 'VERTICAL_LEFT_TO_RIGHT']);
 // Box text enums arrived with 24.6 (section 6.2: boxVerticalAlignment and boxFirstBaselineAlignmentMinimum 24.6).
 export const BoxFirstBaselineAlignment = seq(15012, [
   'ASCENT', 'CAP_HEIGHT', 'EM_BOX', 'LEADING', 'LEGACY_METRIC', 'MINIMUM_VALUE_ASIAN', 'MINIMUM_VALUE_ROMAN',
@@ -69,7 +75,7 @@ export const ENUMS: Record<string, Record<string, number>> = {
   PropertyValueType, PropertyType, KeyframeInterpolationType, TrackMatteType, MaskMode, MaskMotionBlur,
   MaskFeatherFalloff, CloseOptions, ImportAsType, AlphaMode, LayerQuality, LayerSamplingQuality, FrameBlendingType,
   AutoOrientType, LightType, PurgeTarget, ResolveType, ParagraphJustification, FontCapsOption, FontBaselineOption,
-  AutoKernType, LineJoinType, ComposerEngine, BlendingMode,
+  AutoKernType, LineJoinType, ComposerEngine, BlendingMode, DigitSet, ParagraphDirection, LeadingType, BaselineDirection, LineOrientation,
 };
 /** Enums the fake defines only from 24.6 on. */
 export const ENUMS_246: Record<string, Record<string, number>> = {

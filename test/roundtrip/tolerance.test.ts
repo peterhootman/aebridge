@@ -1,9 +1,11 @@
 // Each tolerance against the reading that earned it (P3-5, L-53), one number each side of the line.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { align, atDefault, floatStep, irKeysThatDiffer, keysThatDiffer, sameBackground, sameIr, sameNumber, sameValue, timeRule } from '../../src/roundtrip/index.ts';
+import { align, atDefault, floatStep, irKeysThatDiffer, keysThatDiffer, sameBackground, sameIr, sameNumber, sameStops, sameValue, timeRule } from '../../src/roundtrip/index.ts';
+import { FROM_BUILD, RATE_TICK, textDiff, wholeFrames } from '../../src/roundtrip/tolerance.ts';
+import { derivedNoise } from '../../src/motion/check.ts';
 import { rawTypeInfo } from '../../src/shared/kinds.ts';
-import type { Keyframe } from '../../src/ir/types.ts';
+import type { GradientStops, Keyframe } from '../../src/ir/types.ts';
 
 const place = { fps: 30, stretch: 100, startTime: 0 };
 const key = (t: number, v: unknown, ae: Partial<NonNullable<Keyframe<unknown>['ae']>>): Keyframe<unknown> => ({ t, v, ae: { interpIn: 'LINEAR', interpOut: 'LINEAR', easeIn: [{ speed: 0, influence: 16.667 }], easeOut: [{ speed: 0, influence: 16.667 }], ...ae } });
@@ -51,13 +53,13 @@ test('a key: a roving one has no time of its own, a LINEAR side no speed, and a 
   assert.deepEqual(keysThatDiffer('OneD', k(2, 50), [key(0, 0, {})], oneD, place, 1, null), [0, 1], 'every ordinal where the counts differ');
 });
 
-test('a key time carries the grain of its layer: 1.233e-4 s at stretch 730 is noise, and 1e-4 s is the rule below 240', () => {
+test('a key time carries the grain of its layer: 1.233e-4 s at stretch 730 is noise, and one tick of AE\'s is the rule at 100', () => {
   const at = (t: number): Keyframe<unknown>[] => [key(t, 1, {})];
   const wide = { ...place, stretch: 730 };
   assert.deepEqual(keysThatDiffer('OneD', at(1), at(1 + 1.233e-4), oneD, wide, 1, null), []);
   assert.deepEqual(keysThatDiffer('OneD', at(1), at(1 + 1.233e-4), oneD, place, 1, null), [0]);
-  assert.equal(timeRule(place), 1e-4);
-  assert.ok(Math.abs(timeRule({ ...place, stretch: -100 }) - (1e-4 + 0.01 / 30)) < 1e-12, 'a negative stretch moves keys early by 0.01 frame (p43)');
+  assert.equal(timeRule(place), 1 / 23976, 'one tick (p33): 1e-4 s, the rule before, let a move of two ticks through');
+  assert.ok(Math.abs(timeRule({ ...place, stretch: -100 }) - (1 / 23976 + 0.01 / 30)) < 1e-12, 'a negative stretch moves keys early by 0.01 frame (p43)');
 });
 
 test('what no build writes is read against AE\'s default', () => {
@@ -106,8 +108,94 @@ test('irKeysThatDiffer: the export\'s rule in seconds, and handles where a key h
   const place = { fps: 30, stretch: 100, startTime: 0 };
   const key = (t: number, v: number, extra = {}): Keyframe<unknown> => ({ t, v, ...extra });
   assert.deepEqual(irKeysThatDiffer([key(0, 0), key(0.6, 90)], [key(0, 0), key(0.6, 90)], info, place), []);
-  assert.deepEqual(irKeysThatDiffer([key(0, 0), key(0.6, 90)], [key(0, 0), key(0.60005, 90)], info, place), [], '1e-4 s');
+  assert.deepEqual(irKeysThatDiffer([key(0, 0), key(0.6, 90)], [key(0, 0), key(0.60004, 90)], info, place), [], 'inside one tick');
+  assert.deepEqual(irKeysThatDiffer([key(0, 0), key(0.6, 90)], [key(0, 0), key(0.60005, 90)], info, place), [1], 'past one tick');
   assert.deepEqual(irKeysThatDiffer([key(0, 0), key(0.6, 90)], [key(0, 0), key(0.8, 90)], info, place), [1]);
   assert.deepEqual(irKeysThatDiffer([key(0, 0), key(0.6, 90)], [key(0, 1), key(0.6, 90)], info, place), [0]);
   assert.deepEqual(irKeysThatDiffer([key(0, 0, { easeOut: { x: 0.3, y: 0 } }), key(0.6, 90)], [key(0, 0, { easeOut: { x: 0.5, y: 0 } }), key(0.6, 90)], info, place), [0]);
+});
+
+test('a text document is read by the union of what either side lists, an absent attribute held to AE\'s default', () => {
+  const base = { text: 'a', font: 'F', size: 12, tracking: 0, leading: 14, justification: 0, runs: [] };
+  const textFieldsThatDiffer = (a: Record<string, unknown>, b: Record<string, unknown>): string[] => {
+    const d = textDiff(a, b);
+    return [...d.fields, ...d.notHeld];
+  };
+  assert.deepEqual(textFieldsThatDiffer({ ...base, baselineShift: 0, spaceAfter: 0, spaceBefore: 0, caps: 'NORMAL' }, base), [], 'AE lists its defaults, and the build does not');
+  assert.deepEqual(textFieldsThatDiffer({ ...base, caps: 'ALL' }, base), ['caps']);
+  assert.deepEqual(textFieldsThatDiffer({ ...base, stroke: { color: [1, 0, 0], width: 2, overFill: false } }, base), ['stroke']);
+  assert.deepEqual(textFieldsThatDiffer(base, { ...base, stroke: { color: [1, 0, 0], width: 2, overFill: false } }), ['stroke'], 'and the other way');
+  assert.deepEqual(textFieldsThatDiffer({ ...base, box: { size: [10, 10], vAlign: 'TOP' } }, base), ['box']);
+  assert.deepEqual(textFieldsThatDiffer({ ...base, box: { size: [10, 10], vAlign: 'TOP', autoFit: 'NONE' } }, { ...base, box: { size: [10, 10], vAlign: 'TOP' } }), []);
+  assert.deepEqual(textFieldsThatDiffer({ ...base, box: { size: [10, 10], vAlign: 'TOP', autoFit: 'HEIGHT' } }, { ...base, box: { size: [10, 10], vAlign: 'TOP' } }), ['box']);
+  assert.deepEqual(textFieldsThatDiffer({ ...base, ae: { autoLeading: true } }, base), ['autoLeading']);
+  assert.deepEqual(textFieldsThatDiffer({ ...base, ae: { autoLeading: false, composedLineCount: 3 } }, base), [], 'the rest of `ae` is AE\'s reading of the same document');
+});
+
+test('P3-39: a box in its layer is held to the middle of the size a build wrote, and P3-37: a duration goes up to whole frames with its noise', () => {
+  const base = { text: 'x', font: 'F', size: 12, tracking: 0, leading: 14, justification: 0, runs: [], box: { size: [139, 45], vAlign: 'TOP', autoFit: 'HEIGHT' } };
+  // what lc-remap-03 reads: AE fits the height, and the box stays where the build centred it, on 4 of 4 box texts
+  const real = { ...base, box: { size: [139, 30.8351402282715], vAlign: 'TOP', autoFit: 'HEIGHT' }, ae: { boxTextPos: [-69.5, -22.5] } };
+  assert.deepEqual(textDiff(real, base), { fields: [], notHeld: [] });
+  assert.deepEqual(textDiff({ ...real, ae: { boxTextPos: [-189.5, -102.5] } }, base), { fields: [], notHeld: ['boxTextPos'] }, 'p49: a position other than [0, 0] takes, and the text moves');
+  assert.equal(wholeFrames(10, 29.97), 300, 'p54: 10 s reads 300 frames');
+  assert.equal(wholeFrames(10, 24), 240);
+  assert.equal(wholeFrames(4 / 3, 30), 40, 'and a product a double puts past the frame stays on it');
+  assert.equal(wholeFrames(0, 30), 0);
+});
+
+test('P3-37: a key on a comp whose rate moved gains a tick, read at the rate it was built at', () => {
+  assert.equal(timeRule({ fps: 30, stretch: 100, startTime: 0 }), 1 / 23976);
+  assert.ok(Math.abs(timeRule({ fps: 24, stretch: 100, startTime: 0, builtAt: 30 }) - 2 / 23976) < 1e-12);
+  const reversed = timeRule({ fps: 60, stretch: -200, startTime: 0, builtAt: 30 });
+  assert.ok(reversed > 6.67e-4, 'the keys of a reversed layer sit where its own rate put them, 6.67e-4 s off at -200 and 30 (sabotage [17])');
+  assert.ok(timeRule({ fps: 60, stretch: -200, startTime: 0 }) < 6.67e-4);
+  assert.ok(RATE_TICK >= 3.26e-5 && RATE_TICK >= 2.07e-5, 'the widest p54 reads: a trip back to 30, and half of 29.97\'s tick on the way');
+});
+
+/**
+ * Each constant held just past and just inside (sabotage [2]): a move in mutate.ts is ten times its noise, so a tolerance three times too wide passes every move there, and only a
+ * pin at the line catches it. Each number names the constant's own value.
+ */
+test('every tolerance, one hair either side of its line', () => {
+  const hair = 1e-9;
+  // a comp background: half an 8-bit step (BG_STEP 0.5 / 255), so one step is a change
+  assert.equal(sameBackground([0.5 + 0.5 / 255 - hair], [0.5]), true);
+  assert.equal(sameBackground([0.5 + 0.5 / 255 + 2 * hair], [0.5]), false);
+  assert.equal(sameBackground([0.5 + 1 / 255], [0.5]), false, 'one 8-bit step');
+  // a path: PATH_NOISE 4e-5, and the second read's 5e-4 + 4e-5 of a build's 3 decimals
+  const p = (x: number): unknown => ({ closed: true, v: [[x, 0]], i: [[0, 0]], o: [[0, 0]] });
+  assert.equal(sameValue('Shape', p(10 + 4e-5 - hair), p(10)), true);
+  assert.equal(sameValue('Shape', p(10 + 4e-5 + hair), p(10)), false);
+  assert.equal(sameValue('Shape', p(10 + 5.4e-4 - hair), p(10), FROM_BUILD), true);
+  assert.equal(sameValue('Shape', p(10 + 5.4e-4 + hair), p(10), FROM_BUILD), false);
+  // a text fill: TEXT_FILL_NOISE 6e-6
+  const doc = { text: 'a', font: 'f', size: 10, tracking: 0, leading: 12, fill: [0.5, 0, 0], runs: [] };
+  assert.equal(sameValue('TextDocument', { ...doc, fill: [0.5 + 6e-6 - hair, 0, 0] }, doc), true);
+  assert.equal(sameValue('TextDocument', { ...doc, fill: [0.5 + 6e-6 + hair, 0, 0] }, doc), false);
+  // stops: STOP_NOISE 2.5e-8, near the 2e-8 the corpus reads
+  const stops = (x: number): GradientStops => ({ color: [{ pos: 0, mid: 0.5, rgb: [x, 0, 0] }], alpha: [{ pos: 0, mid: 0.5, a: 1 }] });
+  assert.equal(sameStops(stops(0.5 + 2.5e-8 - 1e-10), stops(0.5)), true);
+  assert.equal(sameStops(stops(0.5 + 2.5e-8 + 1e-10), stops(0.5)), false);
+  for (const f of ['pos', 'mid'] as const) {
+    const move = (x: number): GradientStops => ({ color: [{ pos: 0, mid: 0.5, rgb: [1, 0, 0], [f]: (f === 'pos' ? 0 : 0.5) + x }], alpha: [{ pos: 0, mid: 0.5, a: 1, [f]: (f === 'pos' ? 0 : 0.5) + x }] });
+    assert.equal(sameStops(move(2.6e-8), move(0)), false, `a stop's ${f}`);
+  }
+  // a key's time: one tick at 100, the stretch's ticks, and 0.01 frame early on a negative stretch
+  const at = (t: number): Keyframe<unknown>[] => [key(t, 1, {})];
+  for (const [stretch, rule] of [[100, 1 / 23976], [730, 7.3 / 23976], [-100, 1 / 23976 + 0.01 / 30], [-200, 2 / 23976 + 0.02 / 30]] as const) {
+    const where = { ...place, stretch };
+    assert.deepEqual(keysThatDiffer('OneD', at(1), at(1 + rule - hair), oneD, where, 1, null), [], `inside at ${stretch}`);
+    assert.deepEqual(keysThatDiffer('OneD', at(1), at(1 + rule + hair), oneD, where, 1, null), [0], `past at ${stretch}`);
+  }
+  // a derived speed and influence: 1e-3 of the number, with the derived noise of its keys (L-4)
+  const auto = (speed: number, influence = 33): Keyframe<unknown>[] => [key(0, 0, { interpOut: 'BEZIER', interpIn: 'BEZIER', temporalAutoBezier: true, easeIn: [{ speed: 0, influence: 33 }], easeOut: [{ speed, influence }] }), key(2, 100, { interpIn: 'BEZIER', interpOut: 'BEZIER', temporalAutoBezier: true, easeIn: [{ speed: 0, influence: 33 }], easeOut: [{ speed: 0, influence: 33 }] })];
+  const slack = derivedNoise('oneD', auto(50) as never, 0);
+  assert.deepEqual(keysThatDiffer('OneD', auto(50), auto(50 + 50 * 1e-3 + slack - 1e-7), oneD, place, 1, null), []);
+  assert.deepEqual(keysThatDiffer('OneD', auto(50), auto(50 + 50 * 1e-3 + slack + 1e-7), oneD, place, 1, null), [0]);
+  assert.deepEqual(keysThatDiffer('OneD', auto(50, 33), auto(50, 33 + 33e-3 - 1e-7), oneD, place, 1, null), []);
+  assert.deepEqual(keysThatDiffer('OneD', auto(50, 33), auto(50, 33 + 33e-3 + 1e-7), oneD, place, 1, null), [0]);
+  // a value AE keeps: one float32 step
+  assert.equal(sameNumber(1 + 2 ** -23, 1), true);
+  assert.equal(sameNumber(1 + 2 ** -22, 1), false);
 });

@@ -20,7 +20,7 @@ AEB.X.newContext = function () {
     }
   }
   return {
-    t0: AEB.X.now(), clock0: AEB.X.clock(), notes: [], minted: 0, compCount: 0, layerCount: 0, propCount: 0, keyCount: 0, fatal: null, compIds: {}, filtered: {},
+    t0: AEB.X.now(), clock0: AEB.X.clock(), notes: [], compCount: 0, layerCount: 0, propCount: 0, keyCount: 0, fatal: null, compIds: {}, filtered: {},
     timing: { startedAt: 0, walkMs: 0, stringifyMs: 0, slowLayer: null }, progressAt: 0, progressLine: null,
     step: 'start', channel: 'none', limits: limits, maxDepth: limits.maxDepth, caps: null, pref: null, exportSaved: false,
     bundle: null, evidenceDir: null, currentTokens: null, groupAttrs: false, unattended: AEB.X.isUnattended()
@@ -79,12 +79,14 @@ AEB.X.main = function () {
     ctx.step = 'roots';
     roots = AEB.X.roots(ctx, cfg);
     params = AEB.X.aebMarker(roots[0]);
-    if (params && params.buildId) {
+    if (ctx.rootsBy === 'marker' && cfg.buildId) {
+      buildId = String(cfg.buildId);
+    } else if (params && params.buildId) {
       buildId = String(params.buildId);
     }
     ctx.step = 'identity';
-    walk = AEB.X.survey(ctx, roots);
-    AEB.X.compIdentities(ctx, walk.comps, walk.claims.comps);
+    walk = AEB.X.reach(roots);
+    AEB.X.compIdentities(ctx, walk);
     ctx.step = 'walk';
     ctx.channel = AEB.X.chooseChannel(ctx, cfg);
     doc = {
@@ -96,6 +98,7 @@ AEB.X.main = function () {
       roots: [],
       rootsBy: ctx.rootsBy,
       comps: [],
+      projectComps: AEB.X.projectComps(),
       filtered: ctx.filtered
     };
     for (k = 0; k < roots.length; k++) {
@@ -104,7 +107,7 @@ AEB.X.main = function () {
     try { doc.app.version = String(app.version); } catch (e1) { doc.app.version = ''; }
     try { doc.app.os = String($.os); } catch (e2) { doc.app.os = ''; }
     doc.app.engine = 'ExtendScript';
-    doc.comps = AEB.X.walkComps(ctx, walk.comps, walk.claims.layers);
+    doc.comps = AEB.X.walkComps(ctx, walk);
     ctx.compCount = doc.comps.length;
     ctx.step = 'stringify';
     AEB.X.progress(ctx, 'Writing out ' + ctx.layerCount + ' layers, ' + ctx.keyCount + ' keys');

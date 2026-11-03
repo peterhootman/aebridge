@@ -34,31 +34,44 @@ function fontId(name: unknown, ctx: InverseContext, face?: { familyName?: string
 }
 
 const CAPS = new Set(['NORMAL', 'ALL', 'SMALL']);
+const TEXT_FIELDS = ['text', 'font', 'size', 'tracking', 'leading', 'baselineShift', 'spaceAfter', 'spaceBefore', 'fill', 'stroke', 'justification', 'caps', 'box', 'runs'];
 const JUSTIFICATIONS = new Set([0, 1, 2, 3, 4, 5, 6]);
 
-/** A native text document over what the IR held: only the attributes named move, and `was` keeps every other one. Without `was` the whole document is read. */
+/**
+ * A native text document over what the IR held: only the attributes named move, an optional one AE no longer reports goes (a fill turned off, box text
+ * made point text), and `was` keeps every other one. A change of text moves the runs off the characters they stood on, and a change of runs moves what a
+ * run at 0 stood over, so each takes what follows it from AE (P3-29). Without `was` the whole document is read.
+ */
 export function textFromNative(native: Record<string, unknown>, ctx: InverseContext, was?: TextDocument, fields?: readonly string[]): TextDocument {
   const face = (native['ae'] as { fontObject?: { familyName?: string; styleName?: string } } | undefined)?.fontObject;
   const out = structuredClone(was ?? ({ text: '', font: '', size: 0, tracking: 0, leading: 0, justification: 0, runs: [] } as unknown as TextDocument));
-  const wanted = (f: string): boolean => (fields === undefined || fields.includes(f)) && native[f] !== undefined;
-  if (wanted('text')) out.text = String(native['text']);
-  if (wanted('font')) out.font = fontId(native['font'], ctx, face);
-  for (const f of ['size', 'tracking', 'leading', 'baselineShift', 'spaceAfter', 'spaceBefore'] as const) if (wanted(f)) out[f] = native[f] as number;
-  if (wanted('fill')) out.fill = (native['fill'] as number[]).slice(0, 3) as NonNullable<TextDocument['fill']>;
-  if (wanted('stroke')) {
+  const named = new Set(fields ?? TEXT_FIELDS);
+  if (named.has('text')) named.add('runs');
+  if (named.has('runs')) for (const f of ['font', 'size', 'fill', 'tracking']) named.add(f);
+  const present = (f: string): boolean => native[f] !== undefined;
+  const asked = (f: string): boolean => named.has(f) && present(f);
+  const optional = (f: 'fill' | 'stroke' | 'box' | 'baselineShift' | 'caps' | 'spaceAfter' | 'spaceBefore'): void => {
+    if (named.has(f) && !present(f)) delete out[f];
+  };
+  if (asked('text')) out.text = String(native['text']);
+  if (asked('font')) out.font = fontId(native['font'], ctx, face);
+  for (const f of ['size', 'tracking', 'leading', 'baselineShift', 'spaceAfter', 'spaceBefore'] as const) if (asked(f)) out[f] = native[f] as number;
+  if (asked('fill')) out.fill = (native['fill'] as number[]).slice(0, 3) as NonNullable<TextDocument['fill']>;
+  if (asked('stroke')) {
     const s = native['stroke'] as { color: number[]; width: number; overFill: boolean };
     out.stroke = { color: s.color.slice(0, 3) as NonNullable<TextDocument['stroke']>['color'], width: s.width, overFill: s.overFill };
   }
-  if (wanted('justification') && JUSTIFICATIONS.has(native['justification'] as number)) out.justification = native['justification'] as TextDocument['justification'];
-  if (wanted('caps') && CAPS.has(native['caps'] as string)) out.caps = native['caps'] as NonNullable<TextDocument['caps']>;
-  if (wanted('box')) {
+  if (asked('justification') && JUSTIFICATIONS.has(native['justification'] as number)) out.justification = native['justification'] as TextDocument['justification'];
+  if (asked('caps') && CAPS.has(native['caps'] as string)) out.caps = native['caps'] as NonNullable<TextDocument['caps']>;
+  if (asked('box')) {
     const b = native['box'] as { size: Vec2; vAlign?: string; firstBaselineFromTop?: number; autoFit?: string };
     const box: NonNullable<TextDocument['box']> = { size: b.size.slice(0, 2) as Vec2, vAlign: b.vAlign === 'CENTER' || b.vAlign === 'BOTTOM' ? b.vAlign : 'TOP' };
     if (b.firstBaselineFromTop !== undefined) box.firstBaselineFromTop = b.firstBaselineFromTop;
     if (b.autoFit === 'NONE' || b.autoFit === 'HEIGHT') box.autoFit = b.autoFit;
     out.box = box;
   }
-  if (wanted('runs')) {
+  for (const f of ['fill', 'stroke', 'box', 'baselineShift', 'caps', 'spaceAfter', 'spaceBefore'] as const) optional(f);
+  if (asked('runs')) {
     out.runs = (native['runs'] as Record<string, unknown>[]).map((r) => {
       const run: TextDocument['runs'][number] = { start: r['start'] as number, end: r['end'] as number };
       if (r['font'] !== undefined) run.font = fontId(r['font'], ctx);

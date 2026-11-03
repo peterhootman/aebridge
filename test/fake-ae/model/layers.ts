@@ -11,7 +11,7 @@
 import { ApiObject } from '../api.ts';
 import type { FakeAe } from '../host.ts';
 import { aeError, LQ, paramError, RQ } from '../types.ts';
-import { BlendingMode, enumName, LayerQuality, LayerSamplingQuality, PropertyType, TrackMatteType } from './enums.ts';
+import { BlendingMode, enumName, FrameBlendingType, LayerQuality, LayerSamplingQuality, PropertyType, TrackMatteType } from './enums.ts';
 import type { CompItemApi, FootageItemApi, ItemApi } from './items.ts';
 import { newKey, valueAtTime } from './keys.ts';
 import {
@@ -110,6 +110,9 @@ export abstract class LayerApi extends ApiObject implements Owner {
   _stretchOf(): number {
     return this._stretch;
   }
+  _negativeStretchSize(at: string): void {
+    this._host._trap('negative-stretch-size', at, `stretch ${this._stretch}: a spatial or COLOR speed is held and played as a size`);
+  }
   _negativeStretch(at: string): void {
     this._host._trap('negative-stretch-keys', at, `stretch ${this._stretch}: keys in layer time, sides swapped, speed signed`);
   }
@@ -182,9 +185,25 @@ export abstract class LayerApi extends ApiObject implements Owner {
   set name(v: unknown) {
     this._name = String(v);
     this._nameSet = true;
+    const source = (this as unknown as { _source?: { _name: string } | null })._source;
+    if (this._name === '' && source) {
+      // a name cleared comes from the source again, and reads as one never set (p52 name_cleared)
+      this._name = source._name;
+      this._nameSet = false;
+    }
   }
   get isNameSet(): boolean {
     return this._nameSet;
+  }
+  /** AE numbers a name that is the layer's own (p52 dup_names). A name that comes from the source, on a precomp, solid, footage or null layer never named, it leaves as it is. */
+  _copyName(): string {
+    if (!this._nameSet && this._kind !== 'shape' && this._kind !== 'text' && this._kind !== 'camera' && this._kind !== 'light') {
+      this._host._trap('copy-name-unnumbered', `layer#${this._id}`, `${this._name}: a name from the source is not numbered`);
+      return this._name;
+    }
+    const taken = new Set(this._comp._layers.map((l) => l.name));
+    const stem = this.name.replace(/ \d+$/, '');
+    for (let n = 2; ; n++) if (!taken.has(`${stem} ${n}`)) return `${stem} ${n}`;
   }
   get matchName(): string {
     return 'ADBE AV Layer';
@@ -193,6 +212,7 @@ export abstract class LayerApi extends ApiObject implements Owner {
     return this._comment;
   }
   set comment(v: unknown) {
+    if (this._locked) throw aeError(`Can not set attribute ${LQ}comment${RQ} on Layer ${LQ}${this.name}${RQ} because the Layer is locked.`, 'locked-comment');
     this._comment = String(v);
   }
   get label(): number {
@@ -413,6 +433,7 @@ export abstract class LayerApi extends ApiObject implements Owner {
     const list = this._comp._layers;
     list.splice(list.indexOf(this), 1);
     this._removed = true;
+    this._host._trap('ids-never-reused', `layer#${this._id}`, 'the id of a deleted layer never comes back, but for an undo');
     for (const l of list) {
       if (l._parent === this) l._parent = null;
       if (l instanceof AVLayerApi && l._matte?.layer === this) l._matte = null;
@@ -439,8 +460,10 @@ export abstract class LayerApi extends ApiObject implements Owner {
   }
   /** A new layer directly above, `<name> 2`, a new id, the same comment, marker, keys and timing; the original keeps its id (measured p41 dup_after). */
   duplicate(): LayerApi {
+    const name = this._copyName();
     const copy = this._host._cloneLayer(this, this._comp);
-    copy._name = `${this._name} 2`;
+    copy._name = name;
+    copy._nameSet = this._nameSet || name !== this._name;
     copy._parent = this._parent;
     if (copy instanceof AVLayerApi && this instanceof AVLayerApi && this._matte) copy._matte = { ...this._matte };
     const list = this._comp._layers;
@@ -472,6 +495,9 @@ export class AVLayerApi extends LayerApi {
   _guide = false;
   _motionBlur = false;
   _threeD = false;
+  _threeDPerChar = false;
+  _frameBlendingType = 'NO_FRAME_BLEND';
+  _audioEnabled = true;
   _collapse = false;
   _preserveTransparency = false;
   _quality = 'BEST';
@@ -552,8 +578,14 @@ export class AVLayerApi extends LayerApi {
   set threeDLayer(v: unknown) {
     this._threeD = Boolean(v);
   }
+  get frameBlendingType(): number {
+    return FrameBlendingType[this._frameBlendingType] as number;
+  }
+  set frameBlendingType(v: unknown) {
+    this._frameBlendingType = enumName(FrameBlendingType, v) ?? this._frameBlendingType;
+  }
   get threeDPerChar(): boolean {
-    return false;
+    return this._threeDPerChar;
   }
   /** Shape and text layers read true whatever a build wrote: 391 of 391 layers across 11 live bundles (P3-5). */
   get collapseTransformation(): boolean {
@@ -602,7 +634,10 @@ export class AVLayerApi extends LayerApi {
     this._effectsActive = Boolean(v);
   }
   get audioEnabled(): boolean {
-    return false;
+    return this._audioEnabled;
+  }
+  set audioEnabled(v: unknown) {
+    this._audioEnabled = Boolean(v);
   }
   get canSetTimeRemapEnabled(): boolean {
     return this._kind === 'precomp' || (this._kind === 'footage' && !((this._source as FootageItemApi | null)?._isStill ?? true));
@@ -731,21 +766,35 @@ export class TextLayerApi extends AVLayerApi {
   }
 }
 
+// Measured p49 layers: a camera or a light holds none of the AV members (threeDLayer, quality, effectsActive, hasTrackMatte and the rest read undefined, with no throw, which
+// is what a member this class lacks reads), autoOrient is CAMERA_OR_POINT_OF_INTEREST, and label is 4 on a camera and 6 on a light.
 export class CameraLayerApi extends LayerApi {
+  override _autoOrient = 4214;
+  override _label = 4;
   override _className(): string {
     return 'CameraLayer';
   }
   override get matchName(): string {
     return 'ADBE Camera Layer';
   }
+  get blendingMode(): undefined {
+    this._host._trap('camera-light-members', this._path(), 'blendingMode and the AV members read undefined, with no throw');
+    return undefined;
+  }
 }
 
 export class LightLayerApi extends LayerApi {
+  override _autoOrient = 4214;
+  override _label = 6;
   override _className(): string {
     return 'LightLayer';
   }
   override get matchName(): string {
     return 'ADBE Light Layer';
+  }
+  get blendingMode(): undefined {
+    this._host._trap('camera-light-members', this._path(), 'blendingMode and the AV members read undefined, with no throw');
+    return undefined;
   }
 }
 
@@ -753,8 +802,8 @@ export class LightLayerApi extends LayerApi {
  * A layer leaving its parent's comp: the parent goes and every Position value and key shifts by one constant, the parent's Position at time 0 or
  * at its first key, not at the playhead, speeds and influences unchanged (measured p41 true_new, time_new, with parents that only translate).
  */
-export function dropParentAcross(src: LayerApi, moved: LayerApi): void {
-  const parent = src._parent;
+export function dropParentAcross(src: LayerApi, moved: LayerApi, parentNow?: LayerApi): void {
+  const parent = parentNow ?? src._parent;
   moved._parent = null;
   if (!parent || parent._removed) return;
   const from = parent._root.group('ADBE Transform Group')?.prop('ADBE Position');
@@ -779,7 +828,7 @@ export function copyLayerInto(host: FakeAe, src: LayerApi, comp: CompItemApi): L
   const keep = ['_nameSet', '_comment', '_label', '_enabled', '_solo', '_shy', '_locked', '_startTime', '_inPoint', '_outPoint', '_stretch', '_autoOrient'] as const;
   for (const k of keep) (copy as unknown as Record<string, unknown>)[k] = (src as unknown as Record<string, unknown>)[k];
   if (src instanceof AVLayerApi && copy instanceof AVLayerApi) {
-    const av = ['_blend', '_adjustment', '_guide', '_motionBlur', '_threeD', '_collapse', '_preserveTransparency', '_quality', '_sampling', '_effectsActive', '_timeRemapEnabled', '_matteType'] as const;
+    const av = ['_blend', '_adjustment', '_guide', '_motionBlur', '_threeD', '_threeDPerChar', '_frameBlendingType', '_audioEnabled', '_collapse', '_preserveTransparency', '_quality', '_sampling', '_effectsActive', '_timeRemapEnabled', '_matteType'] as const;
     for (const k of av) (copy as unknown as Record<string, unknown>)[k] = (src as unknown as Record<string, unknown>)[k];
   }
   for (const c of src._root.children) copy._root.children.push(cloneTree(c, copy._root, copy));

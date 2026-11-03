@@ -8,14 +8,14 @@ import path from 'node:path';
 import { readBundleManifest } from '../ae/index.ts';
 import { trackInfoOf } from '../ae/track-info.ts';
 import { BuildError, bundleName, planOver } from '../build/index.ts';
-import { validate, type AeirProject, type MergeChange, type ReportItem } from '../ir/index.ts';
+import { lint, validate, type AeirProject, type MergeChange, type ReportItem } from '../ir/index.ts';
 import { applyPlan, planIsolation } from '../plan/index.ts';
 import { merge } from '../roundtrip/index.ts';
 import { compileAe } from '../shared/compile.ts';
 import { shellArg } from '../shared/shell.ts';
 import { nextHandoffDir } from './build.ts';
 import { type CommandContext, type CommandResult, oneOf, resolvePath, str } from './context.ts';
-import { loadBase } from './evidence.ts';
+import { loadBase, refuseBuildOutput } from './evidence.ts';
 import { readIr, writeIr } from './files.ts';
 import { followAssets } from './motion.ts';
 import { display } from './paths.ts';
@@ -83,6 +83,7 @@ export function runMerge(ctx: CommandContext): CommandResult {
   if (str(ctx, 'keyed') !== undefined) throw new CliError(CLI_CODES.notImplemented, '--keyed add is not built: no playhead can be read unattended and no update op carries one (P3-20). A keyed-versus-static conflict keeps the keys, and its marker carries next\'s value');
   const aeFile = resolvePath(ctx, required(ctx, 'ae', 'the document aeb ae ingest wrote'));
   const out = resolvePath(ctx, required(ctx, 'out', 'the merged document to write'));
+  refuseBuildOutput(ctx, out);
   const prefer = oneOf(ctx, 'prefer', ['ae', 'next'] as const);
   const nextArg = str(ctx, 'next');
   const nextFile = nextArg !== undefined ? resolvePath(ctx, nextArg) : null;
@@ -108,6 +109,9 @@ export function runMerge(ctx: CommandContext): CommandResult {
     const raw = readIr(nextFile, stage);
     const invalid = validate(raw, stage).filter((i) => i.level === 'error');
     if (invalid.length > 0) return refused(invalid, `${display(nextFile, ctx.io.cwd)} does not match the IR schema; run aeb validate ${shellArg(display(nextFile, ctx.io.cwd))}`);
+    // a merged document reads as one from After Effects and lint eases on that (P3-36), and next's values are in it: so they are held here, where they are still Claude's (P3-44)
+    const unsound = lint(raw, 'ae', { stage }).filter((i) => i.level === 'error');
+    if (unsound.length > 0) return refused(unsound, `${display(nextFile, ctx.io.cwd)} does not lint, ${unsound.length} problem(s), the first: ${unsound[0]?.code} ${unsound[0]?.message}; run aeb validate ${shellArg(display(nextFile, ctx.io.cwd))}`);
     try {
       next = prepared(raw);
     } catch (err) {

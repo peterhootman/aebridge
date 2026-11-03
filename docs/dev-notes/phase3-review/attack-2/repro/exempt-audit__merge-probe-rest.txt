@@ -1,0 +1,126 @@
+entries live-ui-card, live-section7, final-expr-03, final-offgrid-02, final-sq-02, final-stretch-03, final-tile-eased-03, motion-example-80, reveal-80, ui-card-80; 23 s; causes 36
+expression added: /doc  (n=90)
+      90 conflict, AE kept
+         e.g. fig:I6:60;6:4 /doc -> /doc: [["/doc","ae",true,true]] ["conflict MERGE_CONFLICT"]
+expression added: /effects/n/dimensions  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:56 /effects/0/dimensions -> /effects/0/dimensions: [["/effects/0/dimensions","ae",true,true]] ["conflict MERGE_CONFLICT"]
+expression added: /effects/n/repeatEdge  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:56 /effects/0/repeatEdge -> /effects/0/repeatEdge: [["/effects/0/repeatEdge","ae",true,true]] ["conflict MERGE_CONFLICT"]
+expression added: /styles/n/angle  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:43 /styles/0/angle -> /styles/0/angle: [["/styles/0/angle","ae",true,true]] ["conflict MERGE_CONFLICT"]
+expression added: /styles/n/choke  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:43 /styles/0/choke -> /styles/0/choke: [["/styles/0/choke","ae",true,true]] ["conflict MERGE_CONFLICT"]
+expression added: /styles/n/color  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:43 /styles/0/color -> /styles/0/color: [["/styles/0/color","ae",true,true]] ["conflict MERGE_CONFLICT"]
+expression added: /styles/n/distance  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:43 /styles/0/distance -> /styles/0/distance: [["/styles/0/distance","ae",true,true]] ["conflict MERGE_CONFLICT"]
+expression added: /styles/n/opacity  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:43 /styles/0/opacity -> /styles/0/opacity: [["/styles/0/opacity","ae",true,true]] ["conflict MERGE_CONFLICT"]
+expression added: /styles/n/size  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:43 /styles/0/size -> /styles/0/size: [["/styles/0/size","ae",true,true]] ["conflict MERGE_CONFLICT"]
+expression added: /transform/anchor  (n=90)
+      90 conflict, AE kept
+         e.g. fig:I6:60;6:4 /transform/anchor -> /transform/anchor: [["/transform/anchor","ae",true,true]] ["conflict MERGE_CONFLICT"]
+expression off: /transform/scale  (n=1)
+       1 conflict, AE kept
+         e.g. fig:12:50 /transform/scale -> /transform/scale: [["/transform/scale","ae",true,true]] ["conflict MERGE_CONFLICT"]
+flag enabled of a matte source: /ae/enabled  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:15 /ae/enabled -> /ae/enabled: [["/ae/enabled","ae",true,true]] ["conflict MERGE_CONFLICT"]
+flag matte added: /ae/enabled  (n=10)
+      10 conflict, AE kept
+         e.g. fig:6:11 /ae/enabled -> /ae/enabled: [["/ae/enabled","ae",true,true]] ["conflict MERGE_CONFLICT"]
+group enabled: /animators/n/enabled  (n=48)
+      48 AE kept, no row
+         e.g. fig:6:19 /animators/0/enabled -> /animators/0/enabled: [["/animators/0/enabled","ae",true,false]] []
+group enabled: /animators/n/selectors/n/enabled  (n=48)
+      48 AE kept, no row
+         e.g. fig:6:19 /animators/0/selectors/0/enabled -> /animators/0/selectors/0/enabled: [["/animators/0/selectors/0/enabled","ae",true,false]] []
+group enabled: /effects/n/enabled  (n=44)
+      44 AE kept, no row
+         e.g. fig:6:56 /effects/0/enabled -> /effects/0/enabled: [["/effects/0/enabled","ae",true,false]] []
+group enabled: /masks/n/enabled  (n=22)
+      22 AE kept, no row
+         e.g. fig:6:32 /masks/0/enabled -> /masks/0/enabled: [["/masks/0/enabled","ae",true,false]] []
+key Z: /transform/position  (n=165)
+     165 conflict, AE kept
+         e.g. fig:6:11 /transform/position -> /transform/position: [["/transform/position","ae",true,true]] ["conflict MERGE_CONFLICT"]
+key Z: /transform/scale  (n=577)
+     577 conflict, AE kept
+         e.g. fig:6:50 /transform/scale -> /transform/scale: [["/transform/scale","ae",true,true]] ["conflict MERGE_CONFLICT"]
+key auto leading: /doc  (n=14)
+      14 conflict, AE kept
+         e.g. fig:6:53 /doc -> /doc: [["/doc","ae",true,true]] ["conflict MERGE_CONFLICT"]
+selector name: /animators/n/selectors/n/name  (n=48)
+      48 conflict, AE kept
+         e.g. fig:6:19 /animators/0/selectors/0/name -> /animators/0/selectors/0/name: [["/animators/0/selectors/0/name","ae",true,true]] ["conflict MERGE_CONFLICT"]
+source: /source  (n=4)
+       4 conflict, AE kept
+         e.g. fig:6:16 /source -> /source: [["/source","ae",true,true]] ["conflict MERGE_CONFLICT"]
+static Z: /transform/anchor  (n=511)
+     511 conflict, AE kept
+         e.g. cl:5SQBKC4D2Q67TSCZGRMW69GKMA /transform/anchor -> /transform/anchor: [["/transform/anchor","ae",true,true]] ["conflict MERGE_CONFLICT"]
+static Z: /transform/position  (n=467)
+     467 conflict, AE kept
+         e.g. cl:5SQBKC4D2Q67TSCZGRMW69GKMA /transform/position -> /transform/position: [["/transform/position","ae",true,true]] ["conflict MERGE_CONFLICT"]
+static Z: /transform/scale  (n=465)
+     465 conflict, AE kept
+         e.g. cl:5SQBKC4D2Q67TSCZGRMW69GKMA /transform/scale -> /transform/scale: [["/transform/scale","ae",true,true]] ["conflict MERGE_CONFLICT"]
+static auto leading: /doc  (n=88)
+      88 conflict, AE kept
+         e.g. fig:I6:60;6:4 /doc -> /doc: [["/doc","ae",true,true]] ["conflict MERGE_CONFLICT"]
+static to keyed: /effects/n/dimensions  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:56 /effects/0/dimensions -> /effects/0/dimensions: [["/effects/0/dimensions","ae",true,true]] ["conflict MERGE_CONFLICT"]
+static to keyed: /effects/n/repeatEdge  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:56 /effects/0/repeatEdge -> /effects/0/repeatEdge: [["/effects/0/repeatEdge","ae",true,true]] ["conflict MERGE_CONFLICT"]
+static to keyed: /styles/n/angle  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:43 /styles/0/angle -> /styles/0/angle: [["/styles/0/angle","ae",true,true]] ["conflict MERGE_CONFLICT"]
+static to keyed: /styles/n/choke  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:43 /styles/0/choke -> /styles/0/choke: [["/styles/0/choke","ae",true,true]] ["conflict MERGE_CONFLICT"]
+static to keyed: /styles/n/color  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:43 /styles/0/color -> /styles/0/color: [["/styles/0/color","ae",true,true]] ["conflict MERGE_CONFLICT"]
+static to keyed: /styles/n/distance  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:43 /styles/0/distance -> /styles/0/distance: [["/styles/0/distance","ae",true,true]] ["conflict MERGE_CONFLICT"]
+static to keyed: /styles/n/opacity  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:43 /styles/0/opacity -> /styles/0/opacity: [["/styles/0/opacity","ae",true,true]] ["conflict MERGE_CONFLICT"]
+static to keyed: /styles/n/size  (n=2)
+       2 conflict, AE kept
+         e.g. fig:6:43 /styles/0/size -> /styles/0/size: [["/styles/0/size","ae",true,true]] ["conflict MERGE_CONFLICT"]
+static to keyed: /transform/anchor  (n=90)
+      90 conflict, AE kept
+         e.g. fig:I6:60;6:4 /transform/anchor -> /transform/anchor: [["/transform/anchor","ae",true,true]] ["conflict MERGE_CONFLICT"]
+unwritten leaf: its own path  (n=1717)
+     667 OVERWRITE: next written over the human
+         e.g. cl:5SQBKC4D2Q67TSCZGRMW69GKMA ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vector Blend Mode -> /contents/0/blend: [["/contents/0/blend","next",false,true]] []
+     916 row names no IR pointer
+         e.g. cl:5SQBKC4D2Q67TSCZGRMW69GKMA ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Fill:2/ADBE Vector Composite Order
+     134 IR pointer has no parent in the ancestor
+         e.g. fig:6:55 ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vectors Group/ADBE Vector Graphic - Stroke:3/ADBE Vector Stroke Dashes/ADBE Vector Stroke Dash 1 -> /contents/0/items/2/dashes/0/dash
+OVERWRITE families:
+    21 unwritten leaf: its own path | ADBE Effect Parade/ADBE Drop Shadow:n/ADBE Drop Shadow-0006 -> /effects/n/shadowOnly
+     1 unwritten leaf: its own path | ADBE Root Vectors Group/ADBE Vector Graphic - Fill:n/ADBE Vector Blend Mode -> /contents/n/blend
+   234 unwritten leaf: its own path | ADBE Root Vectors Group/ADBE Vector Group:n/ADBE Vector Blend Mode -> /contents/n/blend
+   211 unwritten leaf: its own path | ADBE Root Vectors Group/ADBE Vector Group:n/ADBE Vectors Group/ADBE Vector Graphic - Fill:n/ADBE Vector Blend Mode -> /contents/n/items/n/blend
+     4 unwritten leaf: its own path | ADBE Root Vectors Group/ADBE Vector Group:n/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:n/ADBE Vector Blend Mode -> /contents/n/items/n/blend
+     4 unwritten leaf: its own path | ADBE Root Vectors Group/ADBE Vector Group:n/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:n/ADBE Vector Grad HiLite Angle -> /contents/n/items/n/highlightAngle
+     4 unwritten leaf: its own path | ADBE Root Vectors Group/ADBE Vector Group:n/ADBE Vectors Group/ADBE Vector Graphic - G-Fill:n/ADBE Vector Grad HiLite Length -> /contents/n/items/n/highlightLength
+    23 unwritten leaf: its own path | ADBE Root Vectors Group/ADBE Vector Group:n/ADBE Vectors Group/ADBE Vector Graphic - Stroke:n/ADBE Vector Blend Mode -> /contents/n/items/n/blend
+    21 unwritten leaf: its own path | ADBE Root Vectors Group/ADBE Vector Group:n/ADBE Vectors Group/ADBE Vector Graphic - Stroke:n/ADBE Vector Stroke Dashes/ADBE Vector Stroke Offset -> /contents/n/items/n/dashOffset
+    48 unwritten leaf: its own path | ADBE Text Properties/ADBE Text Animators/ADBE Text Animator:n/ADBE Text Selectors/ADBE Text Selector:n/ADBE Text Index End -> /animators/n/selectors/n/end
+    48 unwritten leaf: its own path | ADBE Text Properties/ADBE Text Animators/ADBE Text Animator:n/ADBE Text Selectors/ADBE Text Selector:n/ADBE Text Index Offset -> /animators/n/selectors/n/offset
+    48 unwritten leaf: its own path | ADBE Text Properties/ADBE Text Animators/ADBE Text Animator:n/ADBE Text Selectors/ADBE Text Selector:n/ADBE Text Index Start -> /animators/n/selectors/n/start

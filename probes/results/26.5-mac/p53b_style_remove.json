@@ -1,0 +1,481 @@
+{
+ "probe": "p53b_style_remove",
+ "app_version": "26.5x89",
+ "never": {
+  "top": {
+   "enabled": false,
+   "canSetEnabled": false,
+   "active": false,
+   "isModified": false
+  },
+  "blend": {
+   "enabled": false,
+   "canSetEnabled": false,
+   "active": false,
+   "isModified": false
+  },
+  "drop": {
+   "enabled": false,
+   "canSetEnabled": false,
+   "active": false,
+   "isModified": false,
+   "distance": 5,
+   "distance_mod": false
+  },
+  "inner": {
+   "enabled": false,
+   "canSetEnabled": false,
+   "active": false,
+   "isModified": false,
+   "distance": 5
+  }
+ },
+ "default_cleared": {
+  "apply": "ok",
+  "applied": {
+   "top": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "isModified": false
+   },
+   "blend": {
+    "enabled": true,
+    "canSetEnabled": false,
+    "active": true,
+    "isModified": false
+   },
+   "drop": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "isModified": false,
+    "distance": 5,
+    "distance_mod": false
+   },
+   "inner": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5
+   }
+  },
+  "clear": "ok",
+  "cleared": {
+   "top": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "isModified": false
+   },
+   "blend": {
+    "enabled": true,
+    "canSetEnabled": false,
+    "active": true,
+    "isModified": false
+   },
+   "drop": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5,
+    "distance_mod": false
+   },
+   "inner": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5
+   }
+  }
+ },
+ "again": {
+  "apply": "ok",
+  "write": "ok",
+  "color": "ok",
+  "clear": "ok",
+  "cleared": {
+   "top": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "isModified": true
+   },
+   "blend": {
+    "enabled": true,
+    "canSetEnabled": false,
+    "active": true,
+    "isModified": false
+   },
+   "drop": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": true,
+    "distance": 33,
+    "distance_mod": true
+   },
+   "inner": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5
+   }
+  },
+  "write_in_cleared": "ERR Error: After Effects error: Can not “set value” with this property, because the property or a parent property is hidden.",
+  "enabled_write": "ERR Error: After Effects error: Can not set enabled on this property because canSetEnabled is false.",
+  "after_enabled_write": {
+   "top": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "isModified": true
+   },
+   "blend": {
+    "enabled": true,
+    "canSetEnabled": false,
+    "active": true,
+    "isModified": false
+   },
+   "drop": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": true,
+    "distance": 33,
+    "distance_mod": true
+   },
+   "inner": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5
+   }
+  },
+  "apply_again": "ok",
+  "applied_again": {
+   "top": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "isModified": true
+   },
+   "blend": {
+    "enabled": true,
+    "canSetEnabled": false,
+    "active": true,
+    "isModified": false
+   },
+   "drop": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "isModified": true,
+    "distance": 33,
+    "distance_mod": true
+   },
+   "inner": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5
+   }
+  },
+  "color_after": [
+   1,
+   0,
+   0,
+   1
+  ]
+ },
+ "off_then_cleared": {
+  "apply": "ok",
+  "off": "ok",
+  "off_state": {
+   "top": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "isModified": true
+   },
+   "blend": {
+    "enabled": true,
+    "canSetEnabled": false,
+    "active": true,
+    "isModified": false
+   },
+   "drop": {
+    "enabled": false,
+    "canSetEnabled": true,
+    "active": false,
+    "isModified": true,
+    "distance": 33,
+    "distance_mod": true
+   },
+   "inner": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5
+   }
+  },
+  "clear": "ok",
+  "cleared": {
+   "top": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "isModified": true
+   },
+   "blend": {
+    "enabled": true,
+    "canSetEnabled": false,
+    "active": true,
+    "isModified": false
+   },
+   "drop": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": true,
+    "distance": 33,
+    "distance_mod": true
+   },
+   "inner": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5
+   }
+  }
+ },
+ "remove_all": {
+  "tried": 3744,
+  "apply1": "ok",
+  "apply2": "ok",
+  "before": {
+   "top": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "isModified": true
+   },
+   "blend": {
+    "enabled": true,
+    "canSetEnabled": false,
+    "active": true,
+    "isModified": false
+   },
+   "drop": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "isModified": true,
+    "distance": 33,
+    "distance_mod": true
+   },
+   "inner": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "isModified": true,
+    "distance": 11
+   }
+  },
+  "selected": 1,
+  "numItems_before": 7,
+  "numLayers_before": 5,
+  "call": "ok",
+  "after": {
+   "top": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false
+   },
+   "blend": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false
+   },
+   "drop": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5,
+    "distance_mod": false
+   },
+   "inner": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5
+   }
+  },
+  "numItems_after": 7,
+  "numLayers_after": 5,
+  "dirty": true
+ },
+ "save": "ok",
+ "close_open": "ok",
+ "reopened": {
+  "remove_all": {
+   "top": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false
+   },
+   "blend": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false
+   },
+   "drop": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5,
+    "distance_mod": false
+   },
+   "inner": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5
+   }
+  },
+  "off_then_cleared": {
+   "top": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "isModified": true
+   },
+   "blend": {
+    "enabled": true,
+    "canSetEnabled": false,
+    "active": true,
+    "isModified": false
+   },
+   "drop": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": true,
+    "distance": 33,
+    "distance_mod": true
+   },
+   "inner": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5
+   }
+  },
+  "again": {
+   "top": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "isModified": true
+   },
+   "blend": {
+    "enabled": true,
+    "canSetEnabled": false,
+    "active": true,
+    "isModified": false
+   },
+   "drop": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "isModified": true,
+    "distance": 33,
+    "distance_mod": true
+   },
+   "inner": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5
+   }
+  },
+  "default_cleared": {
+   "top": {
+    "enabled": true,
+    "canSetEnabled": true,
+    "active": true,
+    "isModified": false
+   },
+   "blend": {
+    "enabled": true,
+    "canSetEnabled": false,
+    "active": true,
+    "isModified": false
+   },
+   "drop": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5,
+    "distance_mod": false
+   },
+   "inner": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5
+   }
+  },
+  "never": {
+   "top": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false
+   },
+   "blend": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false
+   },
+   "drop": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5,
+    "distance_mod": false
+   },
+   "inner": {
+    "enabled": false,
+    "canSetEnabled": false,
+    "active": false,
+    "isModified": false,
+    "distance": 5
+   }
+  }
+ },
+ "elapsed_ms": 614,
+ "png_files_at_end": {}
+}

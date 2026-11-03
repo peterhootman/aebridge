@@ -86,8 +86,11 @@
             "additionalProperties": false
           }
         },
+        "comps": {
+          "$ref": "#/$defs/Record%3Cstring%2Cnumber%3E"
+        },
         "layers": {
-          "$ref": "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-70534-71821-src_ir_types.ts-70514-71825-src_ir_types.ts-70362-71826-src_ir_types.ts-69880-73469-src_ir_types.ts-0-81205%3E"
+          "$ref": "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-73959-75246-src_ir_types.ts-73939-75250-src_ir_types.ts-73838-75251-src_ir_types.ts-73178-76894-src_ir_types.ts-0-84630%3E"
         },
         "warnings": {
           "type": "array",
@@ -401,7 +404,13 @@
       ],
       "additionalProperties": false
     },
-    "Record<string,structure-src_ir_types.ts-70534-71821-src_ir_types.ts-70514-71825-src_ir_types.ts-70362-71826-src_ir_types.ts-69880-73469-src_ir_types.ts-0-81205>": {
+    "Record<string,number>": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "Record<string,structure-src_ir_types.ts-73959-75246-src_ir_types.ts-73939-75250-src_ir_types.ts-73838-75251-src_ir_types.ts-73178-76894-src_ir_types.ts-0-84630>": {
       "type": "object",
       "additionalProperties": {
         "type": "object",

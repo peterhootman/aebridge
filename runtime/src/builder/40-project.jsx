@@ -223,6 +223,7 @@ AEB.buildComps = function (ctx) {
       item.parentFolder = ctx.folders[c.folder];
     }
     item.comment = AEB.commentWithToken(AEB.tokenOf(c.id, c.comment), c.comment);
+    ctx.run.comps[AEB.tokenOf(c.id, c.comment)] = item.id;
     if (typeof c.label === 'number') {
       item.label = c.label;
     }

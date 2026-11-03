@@ -75,7 +75,7 @@
    "channels": []
   }
  ],
- "maxDepthSeen": 10,
+ "maxDepthSeen": 11,
  "entries": [
   {
    "run": "build",
@@ -920,6 +920,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "cl:0NSFY7T33V3DK3MWGY2AX8XA5Q",
      "nodeId": "",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-102"
@@ -948,6 +949,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "cl:0NSFY7T33V3DK3MWGY2AX8XA5Q",
        "nodeId": "",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-102"
@@ -1399,6 +1401,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "fig:9:101",
      "nodeId": "9:101",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-101"
@@ -1427,6 +1430,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "fig:9:101",
        "nodeId": "9:101",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-101"
@@ -1807,6 +1811,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "cl:73W549BNHTCSHJ11CSD0TJQ8JY",
      "nodeId": "",
      "fileKey": "TESTFILE0001",
      "url": ""
@@ -1835,6 +1840,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "cl:73W549BNHTCSHJ11CSD0TJQ8JY",
        "nodeId": "",
        "fileKey": "TESTFILE0001",
        "url": ""
@@ -2190,6 +2196,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "fig:9:100",
      "nodeId": "9:100",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-100"
@@ -2218,6 +2225,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "fig:9:100",
        "nodeId": "9:100",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-100"
@@ -2454,7 +2462,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge 0.1.0 build 01JBPH1G0LDEN000000000000A\rlayers 4, built 4, failed 0, skipped 0, text 0, substituted fonts 0\rpresets 0, preset failures 0, 83 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference o...(1492 chars)",
+    "aebridge 0.1.0 build 01JBPH1G0LDEN000000000000A\rlayers 4, built 4, failed 0, skipped 0, text 0, substituted fonts 0\rpresets 0, preset failures 0, 83 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference o...(1558 chars)",
     {
      "multiline": true,
      "readonly": true,
@@ -2618,7 +2626,7 @@
    "member": "channel-folders",
    "value": {
     "channel": "export",
-    "folders": 56
+    "folders": 57
    }
   },
   {
@@ -2688,7 +2696,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 2, layers 4, properties 75, keys 0, new tokens 0, channel folders, 214 ms (read 90, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/overflow-rounded-clip.aep\r#aeb-crc32 4...(253 chars)",
+    "aebridge export 0.1.0\rcomps 2, layers 4, properties 75, keys 0, channel folders, 224 ms (read 96, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/overflow-rounded-clip.aep\r#aeb-crc32 c47ba329 11075",
     {
      "multiline": true,
      "readonly": true,

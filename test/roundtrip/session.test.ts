@@ -7,11 +7,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { buildAe } from '../../src/build/index.ts';
 import { paintsByToken } from '../../src/ae/rifx.ts';
-import { validate, validateContract, type AeirProject, type ExportDoc, type Layer, type Snapshot } from '../../src/ir/index.ts';
+import { validate, validateContract, type AeirProject, type ExportDoc, type IdMap, type Layer, type Snapshot } from '../../src/ir/index.ts';
 import { readExport, type ReadExportResult } from '../../src/roundtrip/index.ts';
 import { exampleIr } from './helpers.ts';
+import { recordsOf } from './mutate.ts';
 import { FakeSession } from '../fake-ae/session.ts';
-import { editScript, type Edits } from './edit-script.ts';
+import { aeLayerId } from '../../src/ir/ids.ts';
+import { editOnFake, type Edits } from './edit-script.ts';
 
 interface Run {
   dir: string;
@@ -19,6 +21,7 @@ interface Run {
   expected: ExportDoc;
   session: FakeSession;
   tmp: string;
+  records: IdMap;
 }
 
 function built(doc: AeirProject = exampleIr()): Run {
@@ -26,13 +29,14 @@ function built(doc: AeirProject = exampleIr()): Run {
   const res = buildAe(doc, { out: path.join(tmp, 'handoff', 'home-01'), stateDir: path.join(tmp, '.aeb'), buildId: '01JBSESSI0N000000000000000', aeTarget: '26.5' });
   const session = new FakeSession({ appVersion: '26.5' });
   session.build(res.dir);
-  return { dir: res.dir, snapshot: JSON.parse(readFileSync(path.join(res.dir, 'snapshot.json'), 'utf8')) as Snapshot, expected: JSON.parse(readFileSync(path.join(res.dir, 'expected.export.json'), 'utf8')) as ExportDoc, session, tmp };
+  // what run.json records, read off an export of the untouched build: the fake keeps its evidence on its own disk
+  return { dir: res.dir, snapshot: JSON.parse(readFileSync(path.join(res.dir, 'snapshot.json'), 'utf8')) as Snapshot, expected: JSON.parse(readFileSync(path.join(res.dir, 'expected.export.json'), 'utf8')) as ExportDoc, session, tmp, records: recordsOf(session.export(res.dir).export) };
 }
 
 function read(run: Run): { r: ReadExportResult; e: ExportDoc } {
   const x = run.session.export(run.dir);
   assert.deepEqual(validateContract('ExportDoc', x.export), []);
-  return { r: readExport(run.snapshot.doc, run.expected, x.export, paintsByToken(x.chunks)), e: x.export };
+  return { r: readExport(run.snapshot.doc, run.expected, x.export, paintsByToken(x.chunks), { records: run.records }), e: x.export };
 }
 
 function withRun(f: (run: Run) => void, doc?: AeirProject): void {
@@ -44,7 +48,7 @@ function withRun(f: (run: Run) => void, doc?: AeirProject): void {
   }
 }
 
-const edit = (run: Run, edits: Edits): unknown => run.session.edit(editScript(edits));
+const edit = (run: Run, edits: Edits): string => editOnFake(run.session, edits).did.join(', ');
 const pointers = (r: ReadExportResult): string[] => r.changes.map((c) => `${c.id}${c.pointer}`);
 const layerOf = (doc: AeirProject, id: string): Layer => doc.comps.flatMap((c) => c.layers).find((l) => l.id === id) as Layer;
 const compOf = (doc: AeirProject, id: string): string => doc.comps.find((c) => c.layers.some((l) => l.id === id))?.id as string;
@@ -73,7 +77,7 @@ test('a rename and a static move are one change each, and keep what they did not
   });
 });
 
-test('a human shape is an IR layer: typed where the union holds it, its export in extra, an ae: id that the next export reads again', () => {
+test('a human shape is an IR layer: typed where the union holds it, its export in extra, an ae: id derived from its Layer.id, which the next export reads again', () => {
   withRun((run) => {
     edit(run, { addShape: { comp: 'aeb:fig:12:1', name: 'Human shape' } });
     const { r, e } = read(run);
@@ -89,44 +93,38 @@ test('a human shape is an IR layer: typed where the union holds it, its export i
     assert.deepEqual(contents.map((c) => c.kind), ['group']);
     assert.deepEqual((contents[0] as { items: { kind: string }[] }).items.map((c) => c.kind), ['rect', 'fill']);
     assert.deepEqual(validate(r.doc, 'ae'), []);
-    assert.equal(e.comps[0]?.layers[0]?.identity.token, `aeb:${id}`, 'the token is written back');
+    assert.equal(e.comps[0]?.layers[0]?.identity.token, '', 'nothing is written back');
+    assert.equal(id, aeLayerId(e.comps[0]?.layers[0]?.identity.layerId as number));
     const again = read(run);
-    assert.deepEqual(again.r.added.map((a) => a.id), [id], 'the second export reads the same id, since the mint was written back');
-    assert.equal(again.e.comps[0]?.layers[0]?.identity.copyOf, undefined);
+    assert.deepEqual(again.r.added.map((a) => a.id), [id], 'the second export reads the same id, since it comes from the AE id');
   });
 });
 
-test('P3-23: a duplicate is the human\'s, minted with copyOf, and the original keeps its token and its keys', () => {
+test('P3-28: a duplicate is the human\'s, with what it copied, and the original keeps its id and its keys', () => {
   withRun((run) => {
     edit(run, { duplicate: { token: 'aeb:fig:12:40' } });
-    const { r, e } = read(run);
-    const home = e.comps.find((c) => c.id === 'fig:12:1') as ExportDoc['comps'][number];
-    const copies = home.layers.filter((l) => l.identity.copyOf !== undefined);
-    assert.deepEqual(copies.map((l) => [l.identity.copyOf, l.identity.name]), [['aeb:fig:12:40', 'Fab 2']]);
-    const original = home.layers.find((l) => l.identity.token === 'aeb:fig:12:40');
-    assert.ok(original && original.identity.layerId < (copies[0] as ExportDoc['comps'][number]['layers'][number]).identity.layerId, 'the lowest id keeps the token');
+    const { r } = read(run);
     assert.deepEqual(r.added.map((a) => a.copyOf), ['aeb:fig:12:40']);
     assert.deepEqual(r.changes, [], 'the original did not change');
     assert.ok(r.items.some((i) => i.code === 'HUMAN_LAYER_ADDED' && /a copy of aeb:fig:12:40/.test(i.message)));
-    assert.ok(!r.items.some((i) => i.code === 'IDENTITY_LOW_CONFIDENCE'), 'a copy says what it copied, so nobody guesses');
+    assert.ok(!r.items.some((i) => i.code === 'IDENTITY_LOW_CONFIDENCE'), 'the Layer.id on record says which, so nobody guesses');
   });
 });
 
-test('P3-7: a precompose keeps every moved layer by token, in its new comp, and the comp it copied keeps its own', () => {
+test('P3-7, P3-28: a precompose keeps every moved layer in its new comp, and the comp holding the old token that no id on record names is the human\'s', () => {
   withRun((run) => {
     edit(run, { precompose: { tokens: ['aeb:fig:12:50', 'aeb:fig:12:21'], name: 'Pre Hero' } });
-    const { r, e } = read(run);
-    const made = e.comps.filter((c) => c.copyOf !== undefined);
-    assert.deepEqual(made.map((c) => [c.name, c.copyOf]), [['Pre Hero', 'fig:12:1']], 'the new comp held the old one\'s comment and is minted');
-    assert.match(made[0]?.id as string, /^ae:[0-9A-Z]{26}$/);
-    assert.ok(e.roots?.includes(made[0]?.id as string), 'a copy\'s aeb marker stays, so it is walked and reported');
-    assert.deepEqual(r.moved.map((m) => [m.id, m.from, m.to]).sort(), [['fig:12:21', 'fig:12:1', made[0]?.id], ['fig:12:50', 'fig:12:1', made[0]?.id]]);
+    const { r } = read(run);
+    const made = r.doc.comps.find((c) => c.name === 'Pre Hero') as AeirProject['comps'][number];
+    assert.match(made.id, /^ae:[0-9A-Z]{26}$/);
+    assert.ok(r.items.some((i) => i.code === 'HUMAN_COMP_ADDED' && /it holds the comment and marker of fig:12:1, so it is a copy of that comp or a precompose's comp/.test(i.message)), 'it held the old comp\'s comment');
+    assert.deepEqual(r.moved.map((m) => [m.id, m.from, m.to]).sort(), [['fig:12:21', 'fig:12:1', made.id], ['fig:12:50', 'fig:12:1', made.id]]);
     assert.deepEqual(r.deleted, [], 'a layer in a new comp is no deletion');
-    assert.equal(compOf(r.doc, 'fig:12:50'), made[0]?.id);
+    assert.equal(compOf(r.doc, 'fig:12:50'), made.id);
     assert.equal(r.added.length, 1, 'the layer a precompose leaves');
     const left = layerOf(r.doc, r.added[0]?.id as string);
     assert.equal(left.kind, 'precomp');
-    assert.equal((left as Extract<Layer, { kind: 'precomp' }>).comp, made[0]?.id);
+    assert.equal((left as Extract<Layer, { kind: 'precomp' }>).comp, made.id);
     assert.deepEqual(validate(r.doc, 'ae'), []);
   });
 });
@@ -139,15 +137,13 @@ test('P3-8: a precomp left open still exports the whole build, and an export of 
     assert.ok(e.comps.some((c) => c.id === 'fig:12:1'), 'the main comp, with the new one in the viewer');
     assert.deepEqual(r.deleted, []);
     assert.deepEqual(r.missingRoots, []);
-    const partial: ExportDoc = { ...e, rootsBy: 'active', roots: [made(e)], comps: e.comps.filter((c) => c.id === made(e)) };
-    const cut = readExport(run.snapshot.doc, run.expected, partial);
+    const open = e.comps.find((c) => c.name === 'Open') as ExportDoc['comps'][number];
+    const partial: ExportDoc = { ...e, rootsBy: 'active', roots: [`comp:${open.itemId as number}`], comps: [open] };
+    const cut = readExport(run.snapshot.doc, run.expected, partial, {}, { records: run.records });
     assert.ok(cut.missingRoots.includes('fig:12:1'));
     assert.deepEqual(cut.deleted, [], 'a comp nothing walked says nothing about its layers');
     assert.ok(cut.uncompared.some((u) => /was not walked/.test(u.reason)));
   });
-  function made(e: ExportDoc): string {
-    return e.comps.find((c) => c.copyOf !== undefined)?.id as string;
-  }
 });
 
 test('P3-8, real comp deletion on the fake: the export finds the rest by marker, and the deleted comp is the human\'s, not a refusal', () => {

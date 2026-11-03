@@ -177,7 +177,7 @@ export class FakeAe {
   private readonly fnCache = new WeakMap<ApiObject, Map<string, (...a: unknown[]) => unknown>>();
   private readonly expandos = new WeakMap<ApiObject, Map<string, unknown>>();
   private readonly lineMaps = new Map<string, Flattened>();
-  private readonly savedProjects = new Map<string, ProjectApi>();
+  readonly savedProjects = new Map<string, ProjectApi>();
   private readonly unmodeledSet = new Set<string>();
   private readonly longArrayRuns = new Set<string>();
   private readonly scriptReads = new Set<string>();

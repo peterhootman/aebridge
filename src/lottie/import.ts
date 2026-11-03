@@ -236,7 +236,8 @@ function convertCompAsset(ctx: Ctx, refId: string, size: { w: number; h: number 
     return undefined;
   }
   ctx.converting.add(refId);
-  const id = `lt:comp:${refId}`;
+  // white space ends a token, so a ref like 'Comp 1' would leave the exporter half a token and the rest as a note (P3-34): escaped, so two refs stay two ids
+  const id = `lt:comp:${refId.replace(/[\s%]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`;
   ctx.compIdByAsset.set(refId, id);
   const asset = entry.asset;
   const comp: Comp = {

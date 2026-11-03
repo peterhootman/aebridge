@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import type { AeirProject, Keyframe, Layer, MergeChange } from '../../src/ir/types.ts';
+import type { AeirProject, IdMap, Keyframe, Layer, MergeChange } from '../../src/ir/types.ts';
 import { validate } from '../../src/ir/index.ts';
 import { merge, readExport, type MergeResult } from '../../src/roundtrip/index.ts';
 import { walkTracks } from '../../src/shared/compile.ts';
@@ -74,7 +74,7 @@ function nextPass(): AeirProject {
   return next;
 }
 
-const replayed = (): MergeResult => merge(edited.snapshot.doc, readExport(edited.snapshot.doc, edited.expected, edited.export, edited.gradients).doc, nextPass());
+const replayed = (): MergeResult => merge(edited.snapshot.doc, readExport(edited.snapshot.doc, edited.expected, edited.export, edited.gradients, { records: edited.records as IdMap }).doc, nextPass());
 
 test('the replay: the rename stands, Figma\'s name stays beside it', () => {
   const m = replayed();
@@ -127,7 +127,7 @@ test('the replay: that is everything it says, and the document passes its schema
   const home = m.doc.comps.find((c) => c.id === HOME) as AeirProject['comps'][number];
   const human = ['Human shape', 'Fab 2', 'Pre Hero'].map((n) => home.layers.find((l) => l.name === n)?.id as string);
   const pre = m.doc.comps.find((c) => c.name === 'Pre Hero')?.id as string;
-  assert.deepEqual(Object.keys(changed(m)).sort(), [...human, pre, `${HERO}/name`, `${CLOSE}/transform/position`, `${HERO}/transform/scale`, `${BAR}/transform/position`].sort());
+  assert.deepEqual(Object.keys(changed(m)).sort(), [...human, pre, `${HERO}/name`, `${CLOSE}/transform/position`, 'fig:12:34/ae/comment', `${HERO}/transform/scale`, `${BAR}/transform/position`].sort());
   assert.deepEqual(m.items.filter((i) => i.level !== 'info'), []);
   assert.deepEqual(validate(m.doc, 'merge').filter((i) => i.level === 'error'), []);
   assert.equal(m.doc.meta.source.kind, 'ae');
@@ -137,7 +137,7 @@ test('the replay: that is everything it says, and the document passes its schema
 test('the replay, a conflict: next moves the layer the human moved, next wins, and the marker carries the human\'s', () => {
   const next = nextPass();
   (layerOf(next, CLOSE).transform.position as { k: [number, number] }).k = [30, 30];
-  const m = merge(edited.snapshot.doc, readExport(edited.snapshot.doc, edited.expected, edited.export, edited.gradients).doc, next);
+  const m = merge(edited.snapshot.doc, readExport(edited.snapshot.doc, edited.expected, edited.export, edited.gradients, { records: edited.records as IdMap }).doc, next);
   assert.deepEqual(layerOf(m.doc, CLOSE).transform.position, { k: [30, 30] });
   const key = `${CLOSE}/transform/position`;
   assert.deepEqual(changed(m)[key], { ae: true, next: true, result: 'next', other: { k: [68, 20] }, path: ['ADBE Transform Group', 'ADBE Position'] });

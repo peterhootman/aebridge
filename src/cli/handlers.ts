@@ -60,7 +60,7 @@ export const REGISTRY: Readonly<Record<string, Registration>> = {
   'build ae': ready(runBuildAe, 'available (src/build buildAe; --update, --keyed, --single-file and --allow-raw are not supported yet)'),
   'ae run': ready(runAeRun, 'available on a Mac with After Effects (src/ae run: parse gate, one script at a time, section 6.10)'),
   'ae clear-lock': ready(runAeClearLock, 'available (src/ae clearLaunchLock: launches nothing)'),
-  'ae ingest': ready((ctx) => runAeIngest(ctx, newestRun), 'available (src/roundtrip: the .aep folder channel through src/ae/rifx.ts, JSON or pasted pages, typed by readExport)'),
+  'ae ingest': ready((ctx) => runAeIngest(ctx, newestRun), 'available (src/roundtrip: the .aep folder channel through src/ae/rifx.ts, JSON or pasted pages, typed by ingestExport)'),
   'evidence ingest': ready(runEvidenceIngest, 'available (src/ae readEvidence, frames compared with the preview through src/render compare)'),
   merge: ready(runMerge, 'available (src/roundtrip merge over the snapshot of the ae document\'s build; --keyed add is refused, P3-20)'),
   diff: ready(runDiff),

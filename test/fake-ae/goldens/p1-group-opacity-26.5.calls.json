@@ -75,7 +75,7 @@
    "channels": []
   }
  ],
- "maxDepthSeen": 10,
+ "maxDepthSeen": 11,
  "entries": [
   {
    "run": "build",
@@ -920,6 +920,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "cl:0F2AMBYCY4JSXQ0M0W60PXP6A5",
      "nodeId": "",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-107"
@@ -948,6 +949,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "cl:0F2AMBYCY4JSXQ0M0W60PXP6A5",
        "nodeId": "",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-107"
@@ -1090,6 +1092,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "fig:9:105",
      "nodeId": "9:105",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-105"
@@ -1118,6 +1121,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "fig:9:105",
        "nodeId": "9:105",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-105"
@@ -1473,6 +1477,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "fig:9:106",
      "nodeId": "9:106",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-106"
@@ -1501,6 +1506,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "fig:9:106",
        "nodeId": "9:106",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-106"
@@ -1881,6 +1887,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "fig:9:103",
      "nodeId": "9:103",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-103"
@@ -1909,6 +1916,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "fig:9:103",
        "nodeId": "9:103",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-103"
@@ -2264,6 +2272,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "fig:9:104",
      "nodeId": "9:104",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-104"
@@ -2292,6 +2301,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "fig:9:104",
        "nodeId": "9:104",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-104"
@@ -2528,7 +2538,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge 0.1.0 build 01JBPH1G0LDEN000000000000A\rlayers 5, built 5, failed 0, skipped 0, text 0, substituted fonts 0\rpresets 0, preset failures 0, 101 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference ...(1480 chars)",
+    "aebridge 0.1.0 build 01JBPH1G0LDEN000000000000A\rlayers 5, built 5, failed 0, skipped 0, text 0, substituted fonts 0\rpresets 0, preset failures 0, 101 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference ...(1546 chars)",
     {
      "multiline": true,
      "readonly": true,
@@ -2692,7 +2702,7 @@
    "member": "channel-folders",
    "value": {
     "channel": "export",
-    "folders": 66
+    "folders": 67
    }
   },
   {
@@ -2762,7 +2772,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 2, layers 5, properties 93, keys 0, new tokens 0, channel folders, 237 ms (read 111, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/group-opacity.aep\r#aeb-crc32 ba1540bc...(246 chars)",
+    "aebridge export 0.1.0\rcomps 2, layers 5, properties 93, keys 0, channel folders, 249 ms (read 118, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/group-opacity.aep\r#aeb-crc32 3af86db0 13045",
     {
      "multiline": true,
      "readonly": true,

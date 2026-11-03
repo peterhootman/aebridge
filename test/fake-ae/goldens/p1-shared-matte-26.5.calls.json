@@ -76,7 +76,7 @@
    "channels": []
   }
  ],
- "maxDepthSeen": 10,
+ "maxDepthSeen": 11,
  "entries": [
   {
    "run": "build",
@@ -798,6 +798,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "cl:00A1FZZF0SQWYZXHMC7112Z4BN",
      "nodeId": "",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-113"
@@ -826,6 +827,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "cl:00A1FZZF0SQWYZXHMC7112Z4BN",
        "nodeId": "",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-113"
@@ -1181,6 +1183,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "fig:9:109",
      "nodeId": "9:109",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-109"
@@ -1209,6 +1212,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "fig:9:109",
        "nodeId": "9:109",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-109"
@@ -1564,6 +1568,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "fig:9:110",
      "nodeId": "9:110",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-110"
@@ -1592,6 +1597,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "fig:9:110",
        "nodeId": "9:110",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-110"
@@ -1947,6 +1953,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "fig:9:111",
      "nodeId": "9:111",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-111"
@@ -1975,6 +1982,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "fig:9:111",
        "nodeId": "9:111",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-111"
@@ -2320,6 +2328,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "fig:9:108",
      "nodeId": "9:108",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-108"
@@ -2348,6 +2357,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "fig:9:108",
        "nodeId": "9:108",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-108"
@@ -2710,6 +2720,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "fig:9:112",
      "nodeId": "9:112",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-112"
@@ -2738,6 +2749,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "fig:9:112",
        "nodeId": "9:112",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-112"
@@ -3076,7 +3088,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge 0.1.0 build 01JBPH1G0LDEN000000000000A\rlayers 6, built 6, failed 0, skipped 0, text 0, substituted fonts 0\rpresets 0, preset failures 0, 139 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference ...(1515 chars)",
+    "aebridge 0.1.0 build 01JBPH1G0LDEN000000000000A\rlayers 6, built 6, failed 0, skipped 0, text 0, substituted fonts 0\rpresets 0, preset failures 0, 139 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference ...(1543 chars)",
     {
      "multiline": true,
      "readonly": true,
@@ -3240,7 +3252,7 @@
    "member": "channel-folders",
    "value": {
     "channel": "export",
-    "folders": 85
+    "folders": 86
    }
   },
   {
@@ -3310,7 +3322,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 1, layers 6, properties 131, keys 0, new tokens 0, channel folders, 277 ms (read 150, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/shared-matte.aep\r#aeb-crc32 b427675e...(246 chars)",
+    "aebridge export 0.1.0\rcomps 1, layers 6, properties 131, keys 0, channel folders, 288 ms (read 158, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/shared-matte.aep\r#aeb-crc32 58c01301 16856",
     {
      "multiline": true,
      "readonly": true,

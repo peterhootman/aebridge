@@ -1,0 +1,902 @@
+[
+ {
+  "name": "A-notwalked-guard",
+  "file": "src/roundtrip/identity.ts",
+  "old": "    if (this.notWalked.has(w.comp.id)) return null;",
+  "new": "",
+  "bug": "Drops the guard in choose() that keeps the layers of a COMP_NOT_WALKED comp undecided. Say the animator duplicated the home comp as a backup, which keeps the build's aeb marker and so is walked as a root, and then cleared the home comp's comment and marker. Every layer of the home comp is then bound to its copy in the backup: it reads as moved from fig:12:1 into the backup, with one IDENTITY_LOW_CONFIDENCE per layer, and the backup layers are not reported as copies. identity.ids then sends every op for those layers to the backup's Layer.ids, so Claude's next update writes into the backup and not into the comp the animator is working in.",
+  "notEquivalent": "With exampleIr on the fake and the record read, run: compBy('Home').duplicate(); nudge Close; Home.comment = 'final'; Home.markerProperty.removeKey(1). The original reads COMP_NOT_WALKED, moved [] and 14 added layers with copyOf, and ids.layers has no fig:12:21. The sabotaged code reads 14 moves 'fig:12:21 fig:12:1->ae:C...842' and so on, 0 added, and 14 IDENTITY_LOW_CONFIDENCE rows. Verified on a copy.",
+  "predicted": "survives",
+  "group": "A"
+ },
+ {
+  "name": "A-unclaimed-first-of-two",
+  "file": "src/roundtrip/identity.ts",
+  "old": "    if (named.length !== 1) return null;",
+  "new": "    if (named.length === 0) return null;",
+  "bug": "An off-by-one in the last-resort rule of unclaimed(). Where several unclaimed layers in reach share the lost layer's name and kind, it takes the first one, where it should take none. If the animator has a solid of their own with the same name, the build's token can land on it. The human's layer is then read as Claude's, each leaf where it differs becomes a 'human change' on Claude's layer, ops address the human's layer, and the real original reads as a new human layer.",
+  "notEquivalent": "Dim (a solid): type a note over its token, remove its aeb marker, nudge it, precompose it (it gets a new id), then add a solid named 'Dim' in Home. Read with the record. The original reads Dim deleted (two candidates). The sabotaged code binds cl:23HN... to Layer.id 26, the human's new solid, with changes on /footage, /ae/label, /transform/anchor and /opacity. Verified on a copy.",
+  "predicted": "survives",
+  "group": "A"
+ },
+ {
+  "name": "A-unclaimed-any-kind",
+  "file": "src/roundtrip/identity.ts",
+  "old": " && h.layer.source?.kind === w.layer.source?.kind);",
+  "new": ");",
+  "bug": "Drops the source-kind check from unclaimed(). A layer of another kind, with no token and no marker, that happens to carry a deleted layer's name now takes that layer's token. The animator's deletion is missed and reads as a kind change across every leaf, and identity.ids sends Claude's ops for the deleted shape layer to the animator's new solid.",
+  "notEquivalent": "With the record read, Close (a shape) is removed and the animator adds a solid named 'Close' in Home. The original reads deleted [fig:12:21] and the solid as added. The sabotaged code reads deleted [], with fig:12:21 bound to the solid (Layer.id 24) and changes on /source, /transform/position and /contents/0. Verified on a copy.",
+  "predicted": "survives",
+  "group": "A"
+ },
+ {
+  "name": "A-unclaimed-marked",
+  "file": "src/roundtrip/identity.ts",
+  "old": " && markerToken(h.layer) === null && near.has(h.comp)",
+  "new": " && near.has(h.comp)",
+  "bug": "Drops the 'no aeb marker' condition from unclaimed(). A human copy of another build layer, which still carries that layer's aeb marker, can now be claimed for a deleted layer once it is renamed and its comment cleared. The deletion is missed, the copy is not reported as a copy, and ops for the deleted layer address the copy.",
+  "notEquivalent": "With the record read: remove Close, duplicate Menu, rename the copy 'Close' and set its comment to ''. The original reads deleted [fig:12:21] and the copy as added with copyOf aeb:fig:12:20. The sabotaged code reads no deletion, with fig:12:21 bound to the copy (Layer.id 24) and 6 changes on it. Verified on a copy.",
+  "predicted": "survives",
+  "group": "A"
+ },
+ {
+  "name": "A-fit-threshold",
+  "file": "src/roundtrip/identity.ts",
+  "old": "other > own ?",
+  "new": "other > own + 1 ?",
+  "bug": "An off-by-one in the P3-34 record fit. A record whose Layer.ids sit on other tokens of the build exactly one more often than on their own is trusted instead of dropped. This happens after a project import renumbers a small project and new ids land on old ones. Two layers then read as each other: false human changes on every leaf of both, which block Claude on those properties, and ops that address the wrong layer.",
+  "notEquivalent": "Take an untouched build and the record {layers: {fig:12:21: Menu's Layer.id, fig:12:20: Close's Layer.id, fig:12:40: Fab's Layer.id}, comps: {}}, which gives own 1 and other 2. The original drops it with IDENTITY_IDS_RENUMBERED {own:1, other:2} and reads 0 changes. The sabotaged code keeps it and reads 15 changes (fig:12:20/name, /ae/enabled, /ae/shy, ...). Verified on a copy.",
+  "predicted": "survives",
+  "group": "A"
+ },
+ {
+  "name": "A-kept-twice",
+  "file": "src/roundtrip/identity.ts",
+  "old": "kept.has(idOfToken(token)) && !decided.has(idOfToken(token))",
+  "new": "kept.has(idOfToken(token))",
+  "bug": "Drops the 'not already decided' check on kept ids, the layers the last merge disabled. If the animator duplicates such a layer, both holders get the kept id. The document then holds two layers with one id and validate still passes. The human's copy is never reported as added, and identity.ids sends the kept id to whichever holder came last, which is the copy.",
+  "notEquivalent": "Give an export two holders of aeb:fig:99:9 (Layer.id 99999 'Removed' and 99998 'Removed 2') with kept = {fig:99:9}. The original reads 1 added (ae:A...99998) and ids fig:99:9 -> 99999. The sabotaged code reads 0 added, two layers with id fig:99:9 in the document, and ids fig:99:9 -> 99998. Verified on a copy.",
+  "predicted": "survives",
+  "group": "A"
+ },
+ {
+  "name": "A-align-unsorted-swap",
+  "file": "src/roundtrip/align.ts",
+  "old": "const order = [...partner].sort((x, y) => x[0] - y[0]);",
+  "new": "const order = [...partner];",
+  "bug": "Drops the sort by expected index before the crossing check, on the assumption that Map order is already index order. It is the pass's distance order. Two pairs that do not cross, where the later index has the smaller distance, then look crossed. If swapping them costs no more, the swap is made, which creates a real crossing. compareOrder then reads a human reorder that never happened (a 'stack' change, with the document's list reordered), and each item takes the other's values. Unnamed like items (effects, selectors) get the wrong one's keys, and the merge's ops go to the wrong item.",
+  "notEquivalent": "align([{mn:'F'},{mn:'F'}], [{mn:'F',name:'F 1'},{mn:'F',name:'F 2'}], apart with d00=2, d01=1, d10=1, d11=0): the human set the first item's x to the second's and moved its y. The original gives pairs [[0,0],[1,1]] and the sabotaged code gives [[0,1],[1,0]]. Run directly on a copy of align.ts.",
+  "predicted": "survives",
+  "group": "A"
+ },
+ {
+  "name": "A-align-swap-any-name",
+  "file": "src/roundtrip/align.ts",
+  "old": "          if ((expected[i1] as Named).name !== (expected[i2] as Named).name) continue;",
+  "new": "",
+  "bug": "Drops the same-name guard from the crossing swap. Pass 1 paired the items by name, but two crossing items of one matchName with different names are swapped back whenever their values cost the same. A human's reorder of two like named items, such as two fills of one colour named 'Shadow' and 'Glow', then reads as two renames: there is no 'stack' row, the document keeps the old order, and each item's later edits are filed on the other.",
+  "notEquivalent": "align([{mn:'F',name:'A'},{mn:'F',name:'B'}], [{mn:'F',name:'B'},{mn:'F',name:'A'}], () => 0). The original gives [[0,1],[1,0]] (a reorder) and the sabotaged code gives [[0,0],[1,1]] (two renames). Run directly on a copy of align.ts.",
+  "predicted": "survives",
+  "group": "A"
+ },
+ {
+  "name": "A-ids-token-head-only",
+  "file": "src/ir/ids.ts",
+  "old": ".find((line) => TOKEN_TEXT.test(line))",
+  "new": ".find((line) => TOKEN_HEAD.test(line))",
+  "bug": "commentToken, which rifx.paintsByToken uses to file gradient streams by the cmta comment, then accepts only a line that opens with a token. The exporter's splitComment takes the first token anywhere after white space. A layer whose comment reads 'client wants aeb:fig:..' has its streams filed under '', while identity.held keeps the token. paintsOf looks only under the token, finds nothing, and the human's gradient stop edit is lost behind an info-level AE_UNCOMPARED that blames 'no saved project or AE default'. With 'match aeb:X\\raeb:Y' it files under Y, where the exporter says X.",
+  "notEquivalent": "commentToken('client wants aeb:fig:1:2') returns 'aeb:fig:1:2' in the original and null in the sabotaged code. commentToken('match aeb:fig:1:3\\raeb:fig:1:2') returns aeb:fig:1:3 against aeb:fig:1:2. End to end on live-kitchen, with that note on fig:90:12 and a stop moved: the original reads fig:90:12/contents/0/items/1/stops changed, and the sabotaged code reads no stop change and two non-warn uncompared rows. Verified on a copy.",
+  "predicted": "survives",
+  "group": "A"
+ },
+ {
+  "name": "A-ids-note-trim-all",
+  "file": "src/ir/ids.ts",
+  "old": "return out === line ? line : out.trim();",
+  "new": "return out.trim();",
+  "bug": "noteOf then trims every line of a comment, not only a line it took a token out of. When the ancestor holds a note line with leading or trailing white space (written by a script or an importer, or an animator's indented note carried forward), expected.ts sends it untrimmed. The overlay's sameComment then reads a /ae/comment human change on an untouched project, and an animator's indented note is stored altered.",
+  "notEquivalent": "noteOf('  - keep the arc\\rsecond line') returns the string unchanged in the original and '- keep the arc\\rsecond line' in the sabotaged code. On a layer whose ancestor ae.comment is '  - keep the arc', the expected identity.comment is '  - keep the arc', so an untouched export reads a /ae/comment change.",
+  "predicted": "survives",
+  "group": "A"
+ },
+ {
+  "name": "A-rank-threshold",
+  "file": "src/roundtrip/identity.ts",
+  "old": "rank: last.length > 1 ?",
+  "new": "rank: last.length > 2 ?",
+  "bug": "An off-by-one in the P3-34 tie-break: the count of leaves differing is only taken with three or more holders, so two holders that share a name always go to the older Layer.id. A copy made before a precompose holds the lower id, so it takes the token, and the original's edits read as a human copy.",
+  "notEquivalent": "Two holders that keep one name, where the one with fewer leaves differing holds the higher Layer.id: the original picks it, and the sabotaged code picks the older id. test/roundtrip/scenarios.test.ts builds exactly this case.",
+  "predicted": "caught",
+  "group": "A"
+ },
+ {
+  "name": "A-nocomp-empty-record",
+  "file": "src/roundtrip/identity.ts",
+  "old": "const noComp = onRecord.length > 0 && ",
+  "new": "const noComp = ",
+  "bug": "Drops the 'record names some comp' guard. A record with an empty comps map is now judged to have 'no comp in the project' and is dropped as renumbered, and with no record no deletion is ever read. evidence.ts builds that map from run.comps ?? {}, so a run.json written before comps were recorded gives an empty map.",
+  "notEquivalent": "Remove Close and read with {layers: full record, comps: {}}. The original reads deleted [fig:12:21] with HUMAN_LAYER_DELETED, and the sabotaged code drops the record and reads no deletion.",
+  "predicted": "caught",
+  "group": "A"
+ },
+ {
+  "name": "A-reach-one-level",
+  "file": "src/roundtrip/identity.ts",
+  "old": "      if (next !== undefined) stack.push(next);",
+  "new": "      if (next !== undefined && c === from) stack.push(next);",
+  "bug": "reachable() then stops one precomp level below the home comp. A layer precomposed twice, or one whose precomp was itself precomposed, falls outside reach, so choose() returns null with no row and the layer reads deleted. The human's edits on it are lost, and its holder becomes a human copy.",
+  "notEquivalent": "Precompose Close into G0, then precompose the G0 layer in Home into G1, so Close stands at Home > G1 > G0. The original binds Close to its holder in G0. The sabotaged code reads it deleted with no IDENTITY_LOW_CONFIDENCE: fuzz seeds 112 and 184, 'want 516 got undefined'.",
+  "predicted": "caught",
+  "group": "A"
+ },
+ {
+  "name": "A-home-copy-list",
+  "file": "src/roundtrip/identity.ts",
+  "old": "if (recorded !== undefined && pool.some((h) => h.comp !== home))",
+  "new": "if (recorded !== undefined && list.some((h) => h.comp !== home))",
+  "bug": "The 'a holder in the home comp is a copy when one stands outside it' rule then checks every holder (list) instead of the holders in reach (pool). Take a backup comp, out of reach, plus a cut and paste in the home comp, which gives the original a new Layer.id. The holder in the home comp is dropped because the backup's copy stands outside it, and the backup's copy is dropped as out of reach. The original reads deleted with no row and its edits are lost.",
+  "notEquivalent": "With the record read: compdup the home comp, then cut and paste a layer within it. The original binds the token to the pasted layer, and the sabotaged code reads it deleted with no row: fuzz seeds 152 and 196 ('compdup', 'cut'). identity.test.ts passes.",
+  "predicted": "caught",
+  "group": "A"
+ },
+ {
+  "name": "A-marker-nodeid-dropped",
+  "file": "src/roundtrip/identity.ts",
+  "old": "  return params?.['nodeId'] ? `aeb:fig:${params['nodeId']}` : null;",
+  "new": "  return null;",
+  "bug": "A cleanup that assumes every aeb marker now carries id, and so drops the legacy nodeId fallback. Eight of the 11 corpus exports, from older bundles, carry only nodeId. With no record (or a Layer.id the record misses), a note typed over a Figma layer's token leaves it holderless. It reads as a human-added layer, the ancestor's layer stays uncompared, and the animator's nudge is missed, so the next update can overwrite it with no row.",
+  "notEquivalent": "Take corpus motion-example-80 (markers with nodeId only) with fig:12:21's token replaced by the note 'a note of a client' and Position +40, read with no record. The original reads fig:12:21/ae/comment and fig:12:21/transform/position. The sabotaged code reads changes [], 1 added, and fig:12:21 uncompared. Verified on a copy.",
+  "predicted": "caught",
+  "group": "A"
+ },
+ {
+  "name": "B-comp-markers-old-rate",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "comp.markers = this.keptMarkers(comp.markers, ac.markers, rated ? a.fps : fps)",
+  "new": "comp.markers = this.keptMarkers(comp.markers, ac.markers, fps)",
+  "bug": "A unit taken from the wrong side. When the animator changes a comp's frame rate and also touches its markers, every human comp marker is converted to frames at the built rate instead of the rate the comp now runs at. The /markers row is still there, but the document, the merge and any marker op carry the animator's markers at the wrong time (half time for 30 to 60 fps).",
+  "notEquivalent": "live-kitchen, comp Kitchen set to 60 fps (duration and work area snapped as AE does) and a comp marker added at 0.5 s: the original writes markers at frames 24, 30, 80; the sabotage writes 12, 15, 40. Probed on both trees.",
+  "predicted": "survives",
+  "group": "B"
+ },
+ {
+  "name": "B-workarea-end-snapped",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "whole(e.workArea[0]) + whole(e.workArea[1] - e.workArea[0])",
+  "new": "whole(e.workArea[1])",
+  "bug": "AE snaps a work area's start and its length up to whole frames separately on a rate change (P3-37, p54). Snapping the end as a single time means a pure rate change on a comp whose work area starts off a frame of the new rate reads as a human work area edit. That is a false human change on an untouched work area, and it breaks 'a rate moved reads one row'.",
+  "notEquivalent": "live-kitchen, Kitchen (work area 0.1 to 1.9 s) set to 24 fps with the work area AE leaves ([0.125, 1.9583]): the original reads only comp /fps; the sabotage reads /fps and /workArea. The P3-37 test uses motion-example, whose work area starts at 0, and the harness only doubles rates, so neither can tell.",
+  "predicted": "survives",
+  "group": "B"
+ },
+ {
+  "name": "B-duration-old-rate",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "comp.durationFrames = toFrames(a.duration, a.fps)",
+  "new": "comp.durationFrames = toFrames(a.duration, fps)",
+  "bug": "If the animator changes both a comp's rate and its duration, the new duration is written in frames of the built rate. The document then holds half (or double) the comp length the animator set, and the merged document carries that wrong length forward.",
+  "notEquivalent": "live-kitchen Kitchen at 60 fps with duration 3 s: the original gives durationFrames 180 and no notHeld; the sabotage gives 90 plus a second-read notHeld row on /durationFrames.",
+  "predicted": "survives",
+  "group": "B"
+ },
+ {
+  "name": "B-stays-one-below",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "Math.min(comp.layers.indexOf(layer), held.comp.layers.length)",
+  "new": "Math.min(comp.layers.indexOf(layer) + 1, held.comp.layers.length)",
+  "bug": "An off-by-one on reinsertion. Some layers stay in the document uncompared: ones the run failed to build, ones with no run read, ones with no record. Each is put back one slot below where it stood, so the document's stack differs from the ancestor's with no row. The merge (doc-based) then reads '<comp>/layers' as changed by ae: a false human restack on an untouched comp. With no run read, every missing layer shifts.",
+  "notEquivalent": "motion-example-80 Home with its second layer (Menu) gone from the export and its token passed as failed: the original orders the doc Close, Menu, Header, Fab and the merge reports no stack change; the sabotage orders it Close, Header, Menu, Fab and the merge reports fig:12:1/layers changed by ae.",
+  "predicted": "survives",
+  "group": "B"
+ },
+ {
+  "name": "B-own-marker-unanchored",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "const OWN_MARKER = /^(aeb conflict:|needs-human:|AEB FAILED AT|spring k=)/;",
+  "new": "const OWN_MARKER = /(aeb conflict:|needs-human:|AEB FAILED AT|spring k=)/;",
+  "bug": "The pipeline-marker pattern loses its anchor. Any human marker whose note merely contains one of those phrases (for example a client note quoting a conflict marker) is read as the pipeline's and dropped from both sides. That gives no row, and the document never holds the marker: a missed human edit, which a marker-writing update would erase.",
+  "notEquivalent": "motion-example-80, layer Fab given a marker 'client said: needs-human: check the bounce' at 1.5 s: the original reads leaf /markers and holds it at frame 45; the sabotage reads nothing and the doc's markers are []. The tests check ownMarker only on strings that start with the prefix.",
+  "predicted": "survives",
+  "group": "B"
+ },
+ {
+  "name": "B-crop-matte-dangles",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "!here.has(layer.crop.matteLayer)) delete layer.crop.matteLayer;",
+  "new": "!here.has(layer.id)) delete layer.crop.matteLayer;",
+  "bug": "A swapped field: the guard asks whether the footage layer itself is in the comp, not whether its crop matte is. When the animator deletes the matte layer that crops an image, crop.matteLayer still names the deleted layer. The ingest then reports INGEST_LINT IR_DANGLING_REF on ordinary work (against P3-29: an ingest that says ok lints clean), and the merged document carries a crop matte that names no layer.",
+  "notEquivalent": "live-ui-card Avatar comp: Avatar Photo given crop {by: 'matte', matteLayer: fig:6:15} (its matte, the Avatar Mask), and the mask deleted from the export with the consumer's matte null. The original clears crop.matteLayer with no lint row; the sabotage keeps fig:6:15 and emits INGEST_LINT IR_DANGLING_REF. No corpus layer holds a crop, so nothing reaches this branch.",
+  "predicted": "survives",
+  "group": "B"
+ },
+ {
+  "name": "B-slide-keeps-unbaked",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "      delete held.unbaked;",
+  "new": "",
+  "bug": "Provenance dropped one short. A slide or stretch moves every key of a track to new frames and drops authored and baked, but keeps `unbaked` (what aeb motion unbake took off the track) at the old frames. A later aeb motion bake rebuilds the keys from that stale record at the old frames, which erases the animator's slide on that track (the P3-4 bake-after-unbake failure).",
+  "notEquivalent": "motion-example-80, Fab's position track given unbaked {kind: spring, from 0, to 20}, and Fab slid 0.5 s in the export: the original drops unbaked; the sabotage keeps it. No fixture track holds unbaked, so the harness's noProvenance check never sees one.",
+  "predicted": "survives",
+  "group": "B"
+ },
+ {
+  "name": "B-gone-comp-without-record",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "!notWalked.has(c.id) && record.comps[c.id] !== undefined)",
+  "new": "!notWalked.has(c.id))",
+  "bug": "A guard dropped. A comp missing from an export walked by marker is read as a human deletion even when the run record holds no CompItem.id for it, for example a run that stopped before building it or an older run.json. This goes against P3-34 (deleted only with a record that fits). The comp leaves the document with HUMAN_COMP_DELETED, so the merge treats a comp the run never made as one the human deleted, for good.",
+  "notEquivalent": "live-kitchen with Nested 24 (fig:90:2) and the three precomp layers that show it removed from the export, and fig:90:2 removed from records.comps: the original reports no HUMAN_COMP_DELETED and keeps the comp uncompared; the sabotage reports HUMAN_COMP_DELETED fig:90:2 and the comp is gone from the doc.",
+  "predicted": "survives",
+  "group": "B"
+ },
+ {
+  "name": "B-distance-key-count",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "x.keys === undefined || y.keys === undefined || x.keys.length !== y.keys.length",
+  "new": "x.keys === undefined || y.keys === undefined",
+  "bug": "Pairing distance stops comparing key counts, so it checks Claude's keys only against a prefix of the other track. Suppose a human copy of Claude's keyed effect is set above it, with the same keys plus one more. It scores 0, ties, and in order takes Claude's place. Claude's track then reads as the human's (3 keys, owner human), Claude's real effect is read as a human item in extra, and an update addresses the human's copy as Claude's effect.",
+  "notEquivalent": "live-kitchen Effects layer (fig:90:14): Shadow A copied under the same name with a third opacity key and inserted above. The original reads item-added at :1 and keeps Claude's 2-key opacity owned by motion; the sabotage reads keys /effects/0/opacity (3 keys, owner human) and item-added at :2.",
+  "predicted": "survives",
+  "group": "B"
+ },
+ {
+  "name": "B-nested-gone-kept",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "this.doc.comps.some((x) => !leaving.has(x.id) && x.layers.some(",
+  "new": "this.doc.comps.some((x) => x.layers.some(",
+  "bug": "A gone comp is kept whenever any comp in the document still shows it, including a comp the human deleted in the same session. If the animator deletes a precomp and the comp nested in it, the nested one comes first in the expected list, so it is kept as uncompared and stays in the document with its layers. The merge reads no deletion, next's changes target layers that no longer exist, and the human's deletion is missed.",
+  "notEquivalent": "live-ui-card with the Actions and Button Message comps (and the precomp layers showing them) gone from the export and its project list: the original reports HUMAN_COMP_DELETED for both and drops Button Message from the doc; the sabotage deletes only Actions and keeps Button Message with an uncompared row.",
+  "predicted": "survives",
+  "group": "B"
+ },
+ {
+  "name": "B-fps-strict",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "const rated = !sameNumber(a.fps, e.fps);",
+  "new": "const rated = a.fps !== e.fps;",
+  "bug": "A tolerance replaced by a strict compare. AE reads a frame rate back as float32 (p33), so every comp built at 29.97 exports 29.969999313. An untouched 29.97 project then reads a human rate change on every comp, and every frame field of those comps is rescaled: false human changes on an untouched bundle.",
+  "notEquivalent": "motion-example-80 with every comp at 29.97, built and exported on the fake (which models float32 rates): the original reads 0 changes; the sabotage reads 4 /fps changes. No roundtrip test builds at a non-integer rate.",
+  "predicted": "survives",
+  "group": "B"
+ },
+ {
+  "name": "B-figma-name-overwritten",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "if (layer.origin?.figma !== undefined && layer.figmaName === undefined) layer.figmaName = layer.name;",
+  "new": "if (layer.origin?.figma !== undefined) layer.figmaName = layer.name;",
+  "bug": "Provenance dropped. Some ancestors already hold figmaName because the pipeline renamed the layer (Figma 'List' built as '\u25bd List'). On those, a human rename overwrites figmaName with the pipeline's name, so the document loses what Figma calls the layer (11.2).",
+  "notEquivalent": "motion-example-80 fig:12:33 ('\u25bd List', figmaName 'List') renamed in AE: the original keeps figmaName 'List'; the sabotage writes '\u25bd List'. The harness's identity-name move holds only the build's name, and the figmaName tests all start from an ancestor with none.",
+  "predicted": "survives",
+  "group": "B"
+ },
+ {
+  "name": "B-rescale-workarea-end",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "comp.workArea = [start, start + wholeFrames((comp.workArea[1] - comp.workArea[0]) / from, fps)];",
+  "new": "comp.workArea = [start, wholeFrames(comp.workArea[1] / from, fps)];",
+  "bug": "On a rate change the document's work area end is computed by snapping the old end, not by adding the snapped start and the snapped length as AE does (P3-37). The document then holds a work area one frame short of AE's, and the second read rows /workArea as not held on an untouched rate change.",
+  "notEquivalent": "live-kitchen Kitchen at 24 fps (work area 0.1 to 1.9 s): the original gives doc workArea [3, 47] and no notHeld; the sabotage gives [3, 46] and notHeld fig:90:1 /workArea. Doubling the rate (harness, scenarios) and a work area starting at 0 (P3-37 test) both read the same.",
+  "predicted": "survives",
+  "group": "B"
+ },
+ {
+  "name": "B-human-comp-label",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "    if (ac.label !== undefined) comp.label = ac.label;",
+  "new": "",
+  "bug": "A dropped branch. A comp the animator made gets HUMAN_COMP_ADDED, but its label is not held, so the ae and merged documents misstate the animator's comp. Lower impact than the rest: no op writes comps, but the document says something AE does not.",
+  "notEquivalent": "live-kitchen with a human comp of label 5 appended to the export: the original gives the doc comp (ae:C...900001) label 5; the sabotage gives it none. The comp-added move's comp has no label, and the second read never asks a human comp.",
+  "predicted": "survives",
+  "group": "B"
+ },
+ {
+  "name": "B-default-name-two-digits",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "/^\\d+$/.test(name.slice(base.length + 1))",
+  "new": "/^\\d$/.test(name.slice(base.length + 1))",
+  "bug": "AE numbers the second and later unnamed items of a kind; the sabotage recognises that numbering with a one-digit pattern. 'Drop Shadow 10' or 'Range Selector 12' on an item the IR left unnamed then reads as a human rename: a false /name row, and the document takes AE's number as a name, which blocks Claude's next pass on that name.",
+  "notEquivalent": "live-kitchen twins (fig:90:43), second shadow named 'Drop Shadow 10' in the export: the original reads no change; the sabotage reads group /effects/1/name and the doc names it 'Drop Shadow 10'. The corpus only holds 'Drop Shadow 2'.",
+  "predicted": "survives",
+  "group": "B"
+ },
+ {
+  "name": "C-expr-off-nudge-loses-expression",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "(e?.expression === undefined || a.expressionOff !== undefined)",
+  "new": "e?.expression === undefined",
+  "bug": "In animated(), the branch that keeps the ancestor's expression when AE reports it switched off is dropped. An animator who switches an expression off and also nudges that property's value or a key gets a document whose track has no expression at all: the text the IR held is gone, and the only trace is the 'switched off' row and the leaf in extra.",
+  "notEquivalent": "final-expr-03: take the leaf holding an expression, set expressionOff to its text, delete expression, and also add 5 to its value (or move one key). Original: the IR track keeps { k: new, expression: text }. Mutant: e.expression is defined (the build sent it), so the kept expression is undefined and the track reads { k: new } with no expression. reads.test.ts 233 switches it off without a nudge, so animated() never runs there.",
+  "predicted": "survives",
+  "group": "C"
+ },
+ {
+  "name": "C-parked-remap-hold-ignored",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "ae?.interpIn !== 'LINEAR' || ae.interpOut !== 'LINEAR' ||",
+  "new": "ae?.interpIn !== 'LINEAR' ||",
+  "bug": "oneRemapKey stops checking the out interpolation of the one key a build parks on a static time remap. Toggle Hold Keyframe sets only the out side to HOLD, so a human's hold on the parked key still reads as the build's static value: no row, no human track, and an update can rewrite the remap over the animator's key.",
+  "notEquivalent": "live-kitchen, layer fig:90:34 ('Remap static'): set the single Time Remapping key's ae.interpOut to 'HOLD', leave t and interpIn. Original: the key is of another shape, so it reads as keys, a 'keys fig:90:34 /timeRemap' change and a human-owned timeRemap track. Mutant: folded to the static value 1, which matches, so zero changes. scenarios.test.ts 51 and the harness only move the key's time and value.",
+  "predicted": "survives",
+  "group": "C"
+ },
+ {
+  "name": "C-rate-rescale-keeps-unbaked",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "    delete held.unbaked;\n  });\n}",
+  "new": "  });\n}",
+  "bug": "rescaleLayer (a comp rate a human changed, or a layer moved between comps of two rates) moves every key to the new frames but stops dropping `unbaked`. That provenance still describes the old frames, so TRACK_UNBAKED reports stale data and a later `aeb motion bake` rebuilds the track at the old frame numbers. That is the overwrite of human timing the header says this deletion prevents.",
+  "notEquivalent": "An ancestor whose layer in comp X holds a track with `unbaked` (after `aeb motion unbake`), and an export where a human set comp X from 30 to 60 fps. Original: the keys double their frames and `unbaked` is gone. Mutant: the keys double and `unbaked` stays. No corpus entry holds an `unbaked` track (0 in all 11), so the harness's noProvenance check on 'comp fps' never sees one.",
+  "predicted": "survives",
+  "group": "C"
+ },
+ {
+  "name": "C-keyed-gradient-not-compared",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "if (stream.stops === null || sameStops(stream.stops, paint.stops)) return;",
+  "new": "if (stream.stops === null || stream.keyed || sameStops(stream.stops, paint.stops)) return;",
+  "bug": "compareStops returns early on a keyed gradient stream. The ruling is that the first key's stops stand and are written, so a human who animated a gradient and changed its colours gets only the GRADIENT_ANIM_REJECTED loss row. The document keeps the build's stops, with no change row and nothing in notHeld, so an update overwrites the animator's colours. The second read shares this code, so it cannot see it either.",
+  "notEquivalent": "ui-card-80: take the first gradient stream, set keyed = true and set its first colour stop's rgb[0] to 0.123. Original: the loss row plus a 'stops' change, and the paint's stops become the stream's. Mutant: the loss row only, zero changes, and the old stops stand. overlay.test.ts 215 sets keyed only on unchanged stops, and the harness has no keyed stream moves.",
+  "predicted": "survives",
+  "group": "C"
+ },
+ {
+  "name": "C-text-expression-lost-beside-unheld",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "      if (!typed && !expressionMoved) return;",
+  "new": "      if (!typed) return;",
+  "bug": "On a Source Text leaf where only attributes the IR has no field for moved (typed false), the read now returns after the HUMAN_NOT_TYPED row even when the expression moved too. The human's new or edited Source Text expression never reaches the document, which keeps the ancestor's text or none.",
+  "notEquivalent": "live-kitchen fig:90:41, whose ancestor holds 'text.sourceText + \"!\"': in the export set fauxBold true on the static document (not held) and expression 'text.sourceText + \"?\"'. Original: the untyped row, a leaf change, and doc.expression becomes '...\"?\"'. Mutant: the untyped row only, and doc.expression stays '...\"!\"'. The harness never moves an unheld attribute and an expression together, and scenarios.test.ts 125 moves held text.",
+  "predicted": "survives",
+  "group": "C"
+ },
+ {
+  "name": "C-human-reversed-layer-stretch-dropped",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "if (f.stretch !== 100) (base as { stretch?: number }).stretch = f.stretch;",
+  "new": "if (f.stretch > 100) (base as { stretch?: number }).stretch = f.stretch;",
+  "bug": "typedLayer keeps a human layer's stretch only when it grows. A layer the animator reversed (-100) or sped up (50) reads as forward and normal speed in the IR. Any transform keys it carries go through keysFromNative unflipped, against the comp's order.",
+  "notEquivalent": "reads.test.ts 325's 'Reversed shape' (s.stretch = -100). Original: the IR layer has stretch -100. Mutant: no stretch field. Add a transform key pair to it and the mutant also leaves those keys descending (IR_KEY_ORDER). The test only checks contents and text key order, which are flipped by a.flags.stretch, and the harness's human layers are reset to stretch 100 with no keys.",
+  "predicted": "survives",
+  "group": "C"
+ },
+ {
+  "name": "C-human-text-anchor-from-last-key",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "held.parent[held.key] = { k: fromNative(row, c.keys[0]?.v, this.ctx(fps), [0, 0]) };",
+  "new": "held.parent[held.key] = { k: fromNative(row, c.keys[c.keys.length - 1]?.v, this.ctx(fps), [0, 0]) };",
+  "bug": "A human's text layer with a keyed anchor point types its static IR anchor from the last key instead of the first, so the document places the text where it ends, not where it starts.",
+  "notEquivalent": "reads.test.ts 325's 'Anchored' text with Anchor Point keys [0,0,0] at 0 s and [10,0,0] at 1 s. Original: transform.anchor = { k: [0, 0] }. Mutant: { k: [10, 0] }. The test asserts only that 'k' is in the anchor and that extra holds the leaf.",
+  "predicted": "survives",
+  "group": "C"
+ },
+ {
+  "name": "C-human-shape-key-eases-dropped",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "v: fromNative(row, k.v, ctx), ...(k.ae ? { ae: k.ae } : {}) }))",
+  "new": "v: fromNative(row, k.v, ctx) }))",
+  "bug": "typedContents drops each key's ease and interpolation data on a human's shape items, so an eased Rect Size or Path animation the animator built reads as bare keys with no ae block in the IR. Its eases and holds are lost from the typed document.",
+  "notEquivalent": "reads.test.ts 325's 'Reversed shape' Rect Size keys, given a BEZIER ease (or any key from a real export, which always carries ae). Original: each IR key has ae { interpIn, easeIn, ... }. Mutant: keys hold only t and v. Only INGEST_LINT and key order are checked there, and the harness's human layers have no keys.",
+  "predicted": "survives",
+  "group": "C"
+ },
+ {
+  "name": "C-extra-path-one-group-short",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "(w.layer.extra ??= []).push(extraAt(aPath.slice(0, -1), node, w.fps));",
+  "new": "(w.layer.extra ??= []).push(extraAt(aPath.slice(0, -2), node, w.fps));",
+  "bug": "keepInExtra builds the extra tree from the live path one group short, so every untyped leaf or group passes through in extra filed one level up from where AE holds it (P3-9: so an op can find where it stands). The update stage would write it to the wrong place.",
+  "notEquivalent": "A static Z move on Position (aPath ['ADBE Transform Group','ADBE Position']). Original extra: [{ mn: 'ADBE Transform Group', children: [leaf] }]. Mutant: [{ mn: 'ADBE Position', children: [leaf] }]. The harness's staysIn walks every node of extra whatever its nesting, and the other tests only JSON.includes the leaf.",
+  "predicted": "survives",
+  "group": "C"
+ },
+ {
+  "name": "C-secondread-asks-human-comp",
+  "file": "src/roundtrip/second-read.ts",
+  "old": "    if (made.has(comp.id)) continue;\n    human.add(comp.id);",
+  "new": "    if (made.has(comp.id)) continue;",
+  "bug": "The second read stops leaving a human's comp out, against 'A human's layer or comp is not asked at all'. Comp settings the overlay never typed on a comp no build made (motion blur, shutter angle, renderer) come back as HUMAN_NOT_TYPED rows and notHeld entries on the human's comp. The merge then treats them as values next may not write, a false human change.",
+  "notEquivalent": "Any export with a comp absent from expected.export.json (a precompose's comp) whose settings hold motionBlur: true. Original: no row on that comp. Mutant: compareComp in the second read finds motionBlur against the build's default, so a HUMAN_NOT_TYPED row at '<compId> settings/motionBlur' and notHeld [{ id: compId, pointer: 'settings/motionBlur' }]. The harness's 'comp added' comp and the fake precompose comps hold only defaults.",
+  "predicted": "survives",
+  "group": "C"
+ },
+ {
+  "name": "C-ingest-drops-lint-warns",
+  "file": "src/roundtrip/second-read.ts",
+  "old": ".filter((i) => i.level !== 'info')",
+  "new": ".filter((i) => i.level === 'error')",
+  "bug": "ingestExport keeps only lint errors (which become INGEST_LINT) and silently drops every lint warn on the read document. A human's edit that lint warns about, such as a scale key flipped negative, a key outside the comp, or a precomp that runs out, no longer reaches the ingest report.",
+  "notEquivalent": "An export where a human keys Scale to [-100, 100] on a built layer: original items include FLIP_SIGN_CHANGED (warn), the mutant's do not. No test asserts a lint warn at ingest. reads.test.ts 402 asserts PRECOMP_RUNS_OUT is absent, and the error-to-INGEST_LINT tests still pass.",
+  "predicted": "survives",
+  "group": "C"
+ },
+ {
+  "name": "C-human-solid-size-swapped",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "const width = s.width ?? 1, height = s.height ?? 1;",
+  "new": "const width = s.height ?? 1, height = s.width ?? 1;",
+  "bug": "footageFor swaps width and height when it types a solid or a footage placeholder for a layer a human added, so a 1920x1080 solid the animator made reads as 1080x1920 in the document.",
+  "notEquivalent": "reads.test.ts 283's solid added on motion-example-80 (comp size, non-square). Original footage source { width: 1920, height: 1080 }. Mutant { width: 1080, height: 1920 }. That test checks only added.length and INGEST_LINT, the harness's 'layer added' checks only id, times, extra and createdBy, and the second read skips human layers.",
+  "predicted": "survives",
+  "group": "C"
+ },
+ {
+  "name": "C-mask-lock-keeps-derived",
+  "file": "src/roundtrip/overlay.ts",
+  "old": " || (a.attrs.locked !== undefined && a.attrs.locked !== e.attrs.locked);",
+  "new": ";",
+  "bug": "Locking a mask no longer counts as touching it, so a derived mask list keeps derivedFrom after a human locks one of its masks. The list still claims to be re-derivable from the fill geometry or clip, which a later stage may regenerate over the human's lock.",
+  "notEquivalent": "live-ui-card layer whose IR masks carry derivedFrom: set mask 1's attrs.locked to true in the export. Original: the locked change plus every mask's derivedFrom deleted. Mutant: locked written, derivedFrom kept. overlay.test.ts 486 touches maskMode, the harness's 'mask attrs' locked move is held only to the build's locked, and lint's IR_MASK_MODES ignores locked.",
+  "predicted": "survives",
+  "group": "C"
+ },
+ {
+  "name": "C-human-text-keys-in-seconds",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "t: toFrames(k.t, ctx.fps), v: textFromNative(k.v as Record<string, unknown>, ctx)",
+  "new": "t: k.t, v: textFromNative(k.v as Record<string, unknown>, ctx)",
+  "bug": "typedDoc stops converting a human's Source Text key times from AE's seconds to IR frames. A human's keyed text at 30 fps reads its keys at frames 0 and 1 instead of 0 and 30, so its retype lands a second early, squashed into the first frames.",
+  "notEquivalent": "reads.test.ts 325's 'Reversed text' or any human text keyed at 0 s and 1 s in a 30 fps comp. Original key t values [0, 30]. Mutant [0, 1]. The test asserts only that keys ascend and their text values, which still hold.",
+  "predicted": "survives",
+  "group": "C"
+ },
+ {
+  "name": "C-comment-crlf-false-row",
+  "file": "src/roundtrip/overlay.ts",
+  "old": "const norm = (s: string): string => s.replace(/\\r\\n|\\n/g, '\\r');",
+  "new": "const norm = (s: string): string => s.replace(/\\n/g, '\\r');",
+  "bug": "sameComment stops folding CRLF, so a layer comment that comes back with Windows line breaks reads as changed. That is a false '/ae/comment' identity row on every such layer, and the document rewrites the comment.",
+  "notEquivalent": "expected identity.comment 'a client note\\nsecond line' and the exported comment 'a client note\\r\\nsecond line'. Original: both normalize to '...\\rsecond line', no row. Mutant: '...\\r\\rsecond line' against '...\\rsecond line', a '/ae/comment' change. No roundtrip test feeds a CRLF comment.",
+  "predicted": "survives",
+  "group": "C"
+ },
+ {
+  "name": "D-rate-tick-float32",
+  "file": "src/roundtrip/tolerance.ts",
+  "old": "  const moved = place.builtAt !== undefined && !sameNumber(place.builtAt, place.fps);",
+  "new": "  const moved = place.builtAt !== undefined && place.builtAt !== place.fps;",
+  "bug": "The overlay always passes builtAt (the expected comp rate, a double) and place.fps (the rate AE reads back, a float32: 29.97 reads 29.9700012207031). Compared exactly, every 29.97, 23.976 or 59.94 comp counts as a rate that moved, even when nobody touched it. RATE_TICK is then added to every key, marker and in/out point rule, and to the comp's duration and work-area rule. At stretch 100 the rule becomes two ticks, so the two-tick key nudge the one-tick rule exists to catch reads as nothing on the most common broadcast rates, and a later update writes over it.",
+  "notEquivalent": "keysThatDiffer('OneD', [key(1,1)], [key(1 + 1.5/23976, 1)], oneD, { fps: Math.fround(29.97), stretch: 100, startTime: 0, builtAt: 29.97 }, 1, null) returns [0] before and [] after. Verified on a copy: tolerance, inverse, control, merge-rules, mutation, overlay, scenarios, live-edit, reads, ae-ingest and merge all pass with it, because every comp in the corpus is 30 or 24 fps, and 24 is exact in float32.",
+  "predicted": "survives",
+  "group": "D"
+ },
+ {
+  "name": "D-whole-frames-round",
+  "file": "src/roundtrip/tolerance.ts",
+  "old": "  return Math.ceil(seconds * fps - FRAME_NOISE) + 0; // no -0, which a list holds to the sign",
+  "new": "  return Math.round(seconds * fps - FRAME_NOISE) + 0; // no -0, which a list holds to the sign",
+  "bug": "P3-37 says AE snaps a comp's duration and work area up to whole frames at a new rate. Rounding goes down whenever the fraction is under one half. Take a 2.1 s comp (63 frames at 30) moved to 24 fps: AE holds 51 frames, but compareComp expects 50, so /durationFrames reads as a human edit on a comp where only the rate changed. rescale also writes durationFrames 50 into the document, so the next update build cuts the last frame. Work-area ends are affected the same way.",
+  "notEquivalent": "wholeFrames(2.1, 24) is 51 before and 50 after. All four pinned cases (10 s at 29.97, 10 s at 24, 4/3 s at 30, 0) and every corpus duration land on the same frame both ways: corpus durations are whole seconds, and the mutate 'comp fps' move only doubles the rate. Verified: every suite listed passes.",
+  "predicted": "survives",
+  "group": "D"
+ },
+ {
+  "name": "D-lengthshare-one-segment",
+  "file": "src/roundtrip/tolerance.ts",
+  "old": "      const moved = literal ? 0 : lengthShare(want as never, got as never, [k - 1, k], place, rule);",
+  "new": "      const moved = literal ? 0 : lengthShare(want as never, got as never, [k], place, rule);",
+  "bug": "An auto-Bezier speed at key k is derived from both segments that meet at k. When AE's tick snapping drifts a key's time inside the rule on a stretched or off-grid layer, the derived speed at the next key moves too, and only the segment before that key can excuse it. Walking only the segment after k turns AE's own re-derivation into a human change on an untouched key. Rows are per track, so the overlay hides this, but the merge's irKeysThatDiffer is per key: a key the animator never touched reads as theirs, and Claude's change to it becomes HUMAN_KEYS_KEPT instead of a per-key merge.",
+  "notEquivalent": "At stretch 730, fps 30, compare want = three auto-Bezier keys at 0, 1 and 2 s (values 0, 50, 100, speeds 50) against got with key 0 at 2e-4 s and key 1's in speed 50.055. keysThatDiffer returns [] before and [1] after. Mutate never re-derives a speed, so nothing in the suites reaches this. Verified: all suites pass.",
+  "predicted": "survives",
+  "group": "D"
+ },
+ {
+  "name": "D-path-appended-vertex",
+  "file": "src/roundtrip/tolerance.ts",
+  "old": "    if (!Array.isArray(x) || !Array.isArray(y) || x.length !== y.length) return false;",
+  "new": "    if (!Array.isArray(x) || !Array.isArray(y)) return false;",
+  "bug": "samePath walks only the expected side's vertices. Without the count check, a path where the animator added a vertex at the end matches on every vertex the build wrote. Two common ways to do that: the pen tool on a closed path's last segment, or extending an open path. The overlay keeps the ancestor's path with no row, the second read shares the compare and is blind too, and the next update build overwrites the reshaped path.",
+  "notEquivalent": "sameValue('Shape', {closed:true, v:[[0,0],[10,0],[5,5]], i:[[0,0],[0,0],[0,0]], o:[[0,0],[0,0],[0,0]]}, the same path with only the first two vertices) is false before and true after. The only vertex-count tests (reads.test p51) shrink the AE side, and the NaN lookup still catches that. Mutate moves numbers in place and never inserts a vertex. Verified: all suites pass.",
+  "predicted": "survives",
+  "group": "D"
+ },
+ {
+  "name": "D-text-last-char",
+  "file": "src/roundtrip/tolerance.ts",
+  "old": "  const end = text.endsWith('\\r') ? text.length - 1 : text.length;",
+  "new": "  const end = text.length - 1;",
+  "bug": "The per-character run walk drops the last character of every text that does not end in a carriage return. Restyling only the final glyph (a run of one character for size, font, fill or tracking) is then invisible: doc-level fields read the first character, and the walk stops one short. The second read shares textDiff, so no notHeld row appears either, and the next build restores the old style.",
+  "notEquivalent": "textDiff({text:'Hello', font:'F', size:20, tracking:0, leading:24, justification:0, runs:[{start:4,end:5,size:30}]}, the same document with runs []).fields is ['runs'] before and [] after. The corpus runs that mutate moves ('Two runs here' 8-13, UI Card 16-29) span several characters, so a change at their first character still trips the walk. Verified: all suites pass.",
+  "predicted": "survives",
+  "group": "D"
+ },
+ {
+  "name": "D-derived-speed-floor",
+  "file": "src/roundtrip/tolerance.ts",
+  "old": "  return Math.abs(got - want) <= 1e-3 * Math.max(1, Math.abs(want)) + slack + moved * Math.abs(want); // a derived speed: L-4, L-47",
+  "new": "  return Math.abs(got - want) <= 1e-3 * Math.abs(want) + slack + moved * Math.abs(want); // a derived speed: L-4, L-47",
+  "bug": "Under 1 unit/s, AE's chord on a derived (auto-Bezier) speed is an absolute 1e-3 (L-4, P3-5). Making it purely relative holds a slow auto key to a fraction of that, plus the ulp slack. Examples: a 0.2 px/s drift, or any speed in comp heights per second on an effect Point of a shape or text layer, which is usually under 1. AE's own re-derivation then reads as a human change on an untouched track, which blocks Claude's next pass there. The corpus control has no such key, so nothing sees it.",
+  "notEquivalent": "Two auto-Bezier OneD keys (0 at 0 s, 0.4 at 2 s) with out speed 0.2 against 0.2005: keysThatDiffer returns [] before and [0] after. The tolerance test pins the chord only at speed 50. Verified: all suites pass, including control and mutation.",
+  "predicted": "survives",
+  "group": "D"
+ },
+ {
+  "name": "D-slack-unit-inverted",
+  "file": "src/roundtrip/tolerance.ts",
+  "old": "      const slack = literal ? 0 : derivedNoise(info.kind, want as never, k) / Math.abs(speedUnit);",
+  "new": "      const slack = literal ? 0 : derivedNoise(info.kind, want as never, k) * Math.abs(speedUnit);",
+  "bug": "derivedNoise is in value units per second, and the export's speeds are in the track's AE unit, so it must be divided by the unit; multiplying applies the unit the wrong way, off by unit squared. On an effect Point of a shape layer in an 800 px comp, the slack grows 640,000 times and swallows derived-speed changes of several percent. On a stretch-730 layer (unit 0.137) it shrinks 53 times, and float32 re-derivation noise reads as human. Every unit test passes speedUnit 1, so none can tell.",
+  "notEquivalent": "Spatial auto keys [100,100] to [200,100] over 2 s, with out speed 0.0625 against 0.0645 and speedUnit 800: keysThatDiffer returns [0] before and [] after. Verified: all suites pass.",
+  "predicted": "survives",
+  "group": "D"
+ },
+ {
+  "name": "D-reversed-early-floor",
+  "file": "src/roundtrip/tolerance.ts",
+  "old": "  const early = (place.stretch ?? 100) < 0 ? (0.01 * size) / (place.builtAt ?? place.fps) : 0;",
+  "new": "  const early = (place.stretch ?? 100) < 0 ? (0.01 * Math.max(1, size)) / (place.builtAt ?? place.fps) : 0;",
+  "bug": "This copies the grain's 'at least one' floor onto the reversed-layer early term. Between -100 and 0, keys sit 0.01 x |S|/100 of a frame early, and the floor holds them to a full 0.01 frame. At -50 (30 fps) the rule nearly doubles, from 2.08e-4 to 3.75e-4 s, so an animator's nudge of 5 to 8 ticks on a half-speed reversed layer reads as no change. The tests pin only -100 and -200, and the corpus has no reversed layer slower than -100.",
+  "notEquivalent": "timeRule({ fps: 30, stretch: -50, startTime: 0 }) is 2.0838e-4 before and 3.7504e-4 after. A key moved by 3e-4 s on that place reads [0] before and [] after. Verified: all suites pass.",
+  "predicted": "survives",
+  "group": "D"
+ },
+ {
+  "name": "D-handles-hold-dropped",
+  "file": "src/roundtrip/tolerance.ts",
+  "old": "  return sameIr(a.easeIn, b.easeIn) && sameIr(a.easeOut, b.easeOut) && sameIr(a.hold, b.hold);",
+  "new": "  return sameIr(a.easeIn, b.easeIn) && sameIr(a.easeOut, b.easeOut);",
+  "bug": "Where a key has no ae block, the merge reads keys through sameHandles: a hand-written or imported document, and every merge-rules case. Without hold there, a key one side made HOLD reads as unchanged. The per-key merge then takes the other side's eased key and silently turns the hold back into a curve. The irKeysThatDiffer test moves only easeOut, and merge-rules has no hold case.",
+  "notEquivalent": "irKeysThatDiffer([{t:0,v:0},{t:0.6,v:90}], [{t:0,v:0,hold:true},{t:0.6,v:90}], oneD, {fps:30, stretch:100, startTime:0}) is [0] before and [] after. Verified: all suites pass. Production merges compile next first, so reach is limited to documents with no ae.",
+  "predicted": "survives",
+  "group": "D"
+ },
+ {
+  "name": "D-remap-handles-nested-rate",
+  "file": "src/roundtrip/inverse.ts",
+  "old": "  if (info.kind !== 'hold') addHandles(out, info.kind, ctx.fps);",
+  "new": "  if (info.kind !== 'hold') addHandles(out, info.kind, ctx.nestedFps ?? ctx.fps);",
+  "bug": "Key times are host-comp frames, so a segment lasts (b.t - a.t) / host fps. Taking the nested comp's rate for a time-remap track (the kitchen's 24 fps precomp inside a 30 fps comp) stretches every segment by 30/24, so the IR handles written for an animator's remap ease are 25% off in y. The ae block still drives the build, so no round-trip check sees it. Once Claude's motion pass rewrites that track from handles, the human's remap curve changes silently. Only the p43 Rotation test pins handles, at one rate with no nested comp.",
+  "notEquivalent": "keysFromNative(ADBE Time Remapping row, two BEZIER keys at 0 and 1 s with speed 0.5 and influence 33, on a precomp layer, ctx fps 30 nestedFps 24): key 0's easeOut is {x:[0.33], y:[0.165]} before and y [0.20625] after. Verified: all suites pass.",
+  "predicted": "survives",
+  "group": "D"
+ },
+ {
+  "name": "D-hold-flag-dropped",
+  "file": "src/roundtrip/inverse.ts",
+  "old": "      a.hold = true;\n      continue;",
+  "new": "      continue;",
+  "bug": "When an animator makes a key HOLD in AE, keysFromNative no longer sets the IR's hold flag, and the hold survives only inside the ae block. Anything reading the IR's own fields sees an eased key with no out handle: Claude's motion pass, the merge's handle compare, a preview. The next pass that rebuilds the track from handles turns the human's hold into a curve. Lint does not require hold to match ae.interpOut, and mutate's holds check compares through a build that uses ae.",
+  "notEquivalent": "keysFromNative(ADBE Rotate Z row, [key 0 interpOut HOLD, key 1 LINEAR], shape layer, '/transform/rotation', 300, ctx 30 fps): key 0's hold is true before and undefined after. Verified: all suites pass.",
+  "predicted": "survives",
+  "group": "D"
+ },
+ {
+  "name": "D-reversed-multid-magnitude",
+  "file": "src/ae/track-info.ts",
+  "old": "  return pointSpeedUnit(pointer, layer, compHeight) * (kind === 'spatial' || kind === 'color' ? Math.abs(unit) : unit);",
+  "new": "  return pointSpeedUnit(pointer, layer, compHeight) * (kind !== 'oneD' ? Math.abs(unit) : unit);",
+  "bug": "This widens P3-33's magnitude rule from spatial and COLOR to every non-OneD track, so per-dimension multiD speeds (Scale, Size, Anchor) on a reversed layer lose their sign. Read back, a human's Scale ease on a -50 layer comes into the IR with the opposite sign, and a build from IR writes magnitudes where AE plays signed speeds. The read and the build share the unit, so the round trip stays self-consistent and nothing flags it. The negative-stretch tests check only rotation, position and color, and no reversed corpus layer keys Scale. AE's sign handling for multiD was never probed (p47 read Rotation and Position), so this rests on the code's signed default.",
+  "notEquivalent": "trackSpeedUnit('/transform/scale', {kind:'shape', stretch:-50, ...}, 300) is -2 before and 2 after. Verified: inverse, negative-stretch, stretch-speed, nested-length, point-speed, closing-guards, compile, keys, traps, mutation and the roundtrip suites all pass.",
+  "predicted": "survives",
+  "group": "D"
+ },
+ {
+  "name": "D-reversed-color-signed",
+  "file": "src/ae/track-info.ts",
+  "old": "  return pointSpeedUnit(pointer, layer, compHeight) * (kind === 'spatial' || kind === 'color' ? Math.abs(unit) : unit);",
+  "new": "  return pointSpeedUnit(pointer, layer, compHeight) * (kind === 'spatial' ? Math.abs(unit) : unit);",
+  "bug": "This reverts P3-33 for COLOR. On a reversed layer a Fill or Stroke Color speed is signed again, and AE clamps that to 0. The build stores 0, and an untouched bundle reads its color speeds as a human's edit; a human's color ease comes back into the IR with the wrong sign.",
+  "notEquivalent": "trackSpeedUnit('/contents/0/items/0/color', {kind:'shape', stretch:-50, contents:[group with fill]}, 300) is 2 before and -2 after. Verified caught: negative-stretch P3-33, the inverse corpus test (the kitchen's -100 and -200 color tracks), the control's second read and the mutation harness.",
+  "predicted": "caught",
+  "group": "D"
+ },
+ {
+  "name": "D-box-pos-one-axis",
+  "file": "src/roundtrip/tolerance.ts",
+  "old": "  return Array.isArray(pos) && Array.isArray(size) && !pos.every((p, i) => sameNumber(p, -(size[i] as number) / 2));",
+  "new": "  return Array.isArray(pos) && Array.isArray(size) && !pos.some((p, i) => sameNumber(p, -(size[i] as number) / 2));",
+  "bug": "A box text moved along one axis inside its layer (the box dragged sideways, so boxTextPos x changes and y stays centred) reads as not moved. With no boxTextPos notHeld row, nothing stops the next build from re-centring the box. The kitchen's live edit and the tolerance pin both move both axes.",
+  "notEquivalent": "textDiff on a box text of size [160,50] with ae.boxTextPos [-60,-25] gives notHeld ['boxTextPos'] before and [] after. Verified caught by mutation.test ('the second read leaves what the IR truly cannot hold'), because a box-width move leaves y centred.",
+  "predicted": "caught",
+  "group": "D"
+ },
+ {
+  "name": "D-toframes-tight",
+  "file": "src/roundtrip/inverse.ts",
+  "old": "  return Math.abs(f - r) < 1e-6 ? r : f;",
+  "new": "  return Math.abs(f - r) < 1e-12 ? r : f;",
+  "bug": "Tightening the frame snap below the noise of a time read on a frame (L-28: within 6e-14 s, which is 1.8e-12 frames at 30) leaves in points, markers, durations and key times a hair off their frames. Examples: 18.000000000003 instead of 18, or 56.99999999999999 for 57. These go into the IR, and lint, merges and later builds read them as off-grid times.",
+  "notEquivalent": "toFrames(0.6 + 1e-13, 30) is 18 before and 18.000000000003 after. Verified caught by inverse.test 'a time on a frame is that frame'.",
+  "predicted": "caught",
+  "group": "D"
+ },
+ {
+  "name": "E-align-spare-zero",
+  "file": "src/roundtrip/merge.ts",
+  "old": "    if (spare > 0 && next !== undefined",
+  "new": "    if (spare >= 0 && next !== undefined",
+  "bug": "alignKeys reads an interior deletion on a list of the SAME length whenever a key's new value equals the ancestor's next key. The spare budget goes negative, the side's last key gets no slot and is not in `added`, so perKey silently drops it. Example: the animator raises opacity key 1 to the value of key 2 while Claude re-eases key 0. The merged document loses the human's last key and still says result perKey, so an update would delete an animator key with no row.",
+  "notEquivalent": "ancestor opacity keys [0:0, 10:50, 20:100], ae [0:0, 10:100, 20:100], next [0:10, 10:50, 20:100]. Original merged keys are [0:10, 10:100, 20:100]; the mutant gives [0:10, 10:100] (verified by running merge).",
+  "predicted": "survives",
+  "group": "E"
+ },
+ {
+  "name": "E-baked-ancestor-not-atom",
+  "file": "src/roundtrip/merge.ts",
+  "old": "const merged = baked(c.a) || baked(c.h) || baked(c.n) ? null",
+  "new": "const merged = baked(c.h) || baked(c.n) ? null",
+  "bug": "A track baked only in the ancestor is no longer one atom (P3-10). The overlay strips `baked` from a track the human nudged, and a next pass can set dense samples with no bake. The merge then splices the human's nudge into Claude's regenerated samples key by key, instead of keeping the human's list whole with HUMAN_KEYS_KEPT.",
+  "notEquivalent": "ancestor opacity has 5 dense samples [0,10,20,30,40] with baked set, ae nudges sample 1 to 12 (no baked), next changes sample 3 to 31 (no baked). Original: result ae, values [0,12,20,30,40], HUMAN_KEYS_KEPT. Mutant: result perKey, values [0,12,20,31,40] (verified).",
+  "predicted": "survives",
+  "group": "E"
+ },
+ {
+  "name": "E-raw-effect-path-index",
+  "file": "src/roundtrip/merge.ts",
+  "old": "`${fx.matchName}:${Number((raw as RegExpExecArray)[1]) + 1}`",
+  "new": "`${fx.matchName}:${Number((raw as RegExpExecArray)[1])}`",
+  "bug": "The live AE path of a raw effect's param is off by one: `:0` for the first effect, and the effect above for any later one. An update op addresses what merge.changed[...].path names (P3-9), so next's value would be written onto the wrong effect, possibly the animator's own. Raw effects are real: the importer's background blur is a raw Gaussian Blur.",
+  "notEquivalent": "layer effects[0] = raw 'ADBE Gaussian Blur 2' with param 'ADBE Gaussian Blur 2-0001' at 5, and next sets it to 9. Original path is ['ADBE Effect Parade','ADBE Gaussian Blur 2:1','ADBE Gaussian Blur 2-0001']; the mutant gives 'ADBE Gaussian Blur 2:0' (verified).",
+  "predicted": "survives",
+  "group": "E"
+ },
+ {
+  "name": "E-separated-guard-one-way",
+  "file": "src/roundtrip/merge.ts",
+  "old": "    if (isSeparated(c.h) !== isSeparated(c.n)) {",
+  "new": "    if (!isSeparated(c.h) && isSeparated(c.n)) {",
+  "bug": "The joint-versus-separated guard now fires only when next separated the dimensions. Suppose the animator ran Separate Dimensions and keyed X while next moved the joint Position. The merge falls through to the static conflict rule, and by default next's joint value replaces the human's keyed separated position (MERGE_CONFLICT, result next). The human's keys survive only in the marker's entry.",
+  "notEquivalent": "ancestor position {k:[10,20]}, ae {separated:true, x:{keys:[0:10,20:200]}, y:{k:20}}, next {k:[30,20]}. Original keeps the separated keys with result ae and UPDATE_NO_OP. Mutant: the merged position is {k:[30,20]}, result next, MERGE_CONFLICT (verified).",
+  "predicted": "survives",
+  "group": "E"
+ },
+ {
+  "name": "E-comp-fields-no-fps",
+  "file": "src/roundtrip/merge.ts",
+  "old": "const COMP_FIELDS = ['name', 'width', 'height', 'fps', 'durationFrames',",
+  "new": "const COMP_FIELDS = ['name', 'width', 'height', 'durationFrames',",
+  "bug": "Comp frame rate drops out of the compared comp fields. A human's rate change in AE gets no merge.changed entry, and a rate change from next is silently dropped with no UPDATE_NO_OP row, though no op can write it.",
+  "notEquivalent": "next sets comp fig:1:1 fps from 30 to 24: the original emits UPDATE_NO_OP at fig:1:1/fps, the mutant emits nothing. ae sets fps to 60: the original records changed['fig:1:1/fps'] = {ae:true,next:false,result:'ae'}, the mutant has no entry (verified).",
+  "predicted": "survives",
+  "group": "E"
+ },
+ {
+  "name": "E-markers-added-twice",
+  "file": "src/roundtrip/merge.ts",
+  "old": "    const added = n.filter((m) => !aSet.has(key(m, pn)) && !hSet.has(key(m, pn)));",
+  "new": "    const added = n.filter((m) => !aSet.has(key(m, pn)));",
+  "bug": "A marker that both the animator and next added is pushed again from next. The merged document holds it twice, and the update's marker op would write a duplicate onto the animator's timeline.",
+  "notEquivalent": "ae adds layer marker {t:9, comment:'cue'} and next adds the same marker. Original merged markers: [{t:9,'cue'}]. Mutant: two copies (verified).",
+  "predicted": "survives",
+  "group": "E"
+ },
+ {
+  "name": "E-carried-speed-inverted",
+  "file": "src/roundtrip/merge.ts",
+  "old": "    if (k.ae !== undefined && f !== 1) out.ae = scaledAe(k.ae, f);",
+  "new": "    if (k.ae !== undefined && f !== 1) out.ae = scaledAe(k.ae, 1 / f);",
+  "bug": "Next's keys carried onto a layer the animator stretched get their ease speeds scaled by the inverse ratio: x2 instead of x0.5 at stretch 200. The update would write eases that play wrong, and the next ingest would read Claude's own keys as a human change.",
+  "notEquivalent": "AE stretches layer L to 200, the human leaves rotation alone, and next re-eases rotation key 1 to speed 40. Original merged key [60, speed 20]; mutant [60, speed 80] (verified).",
+  "predicted": "survives",
+  "group": "E"
+ },
+ {
+  "name": "E-unparent-no-op",
+  "file": "src/roundtrip/merge.ts",
+  "old": "if (ap === '/parent') return value === undefined || ",
+  "new": "if (ap === '/parent') return ",
+  "bug": "writes() no longer treats unparenting as an op. When Claude's next pass takes a layer off its parent, the merge reports it as UPDATE_NO_OP at needs-human with result base, and the merged document keeps the old parent, so the update never applies Claude's change.",
+  "notEquivalent": "ancestor and ae have L parented to p, and next has L with no parent. Original: parent removed, changed['L/parent'].result 'next', no needs-human row. Mutant: parent 'p', result 'base', UPDATE_NO_OP at L/parent (verified).",
+  "predicted": "survives",
+  "group": "E"
+ },
+ {
+  "name": "E-cli-next-unprepared",
+  "file": "src/cli/merge.ts",
+  "old": "      next = prepared(raw);",
+  "new": "      next = raw.plan.length > 0 ? raw : prepared(raw);",
+  "bug": "aeb merge skips compile and plan for a next that already carries plan decisions, so next is compared raw against the compiled ancestor (P3-3). Keys with no ae block, and planner helpers next does not hold, read as next's changes. Two harms follow: false next entries are written into the merged document, and a human edit on such a track becomes a false conflict.",
+  "notEquivalent": "ancestor = prepared(test/fixtures/ir/motion-example.aeir.json), ae = an untouched copy, next = raw motion-example (7 plan decisions, and the rotation keys of fig:I12:60;12:63 have no ae block). Original merge.changed is {}; the mutant gives changed['fig:I12:60;12:63/transform/rotation'] result next (verified). The CLI tests use exampleIr, which is already prepared, so prepared() is the identity there.",
+  "predicted": "survives",
+  "group": "E"
+ },
+ {
+  "name": "E-cli-removed-from-ancestor",
+  "file": "src/cli/merge.ts",
+  "old": "    removedLayers: base.snapshot.doc.merge?.removedLayers ?? [],",
+  "new": "    removedLayers: ancestor.merge?.removedLayers ?? [],",
+  "bug": "removedLayers is read from the ancestor instead of from snapshot.doc, the merged document. On an update build the ancestor is next and has no merge block, so in round two every layer the last merge disabled reads as a human-added layer: a false human change on every removed node.",
+  "notEquivalent": "the snapshot has an ancestor without fig:12:21 and doc.merge.removedLayers ['fig:12:21'], and the ae document still holds fig:12:21. Original: humanLayers [] and removedLayers ['fig:12:21']. Mutant: humanLayers ['fig:12:21'] and removedLayers [] (verified through the CLI).",
+  "predicted": "survives",
+  "group": "E"
+ },
+ {
+  "name": "E-cli-md-for-a-human",
+  "file": "src/cli/merge.ts",
+  "old": "  const human = items.filter((i) => i.level === 'needs-human');",
+  "new": "  const human = items.filter((i) => i.level === 'warn');",
+  "bug": "The 'For a human' section of <stem>.merge.md lists warn rows instead of needs-human rows. UPDATE_NO_OP (next's changes that AE keeps) and UPDATE_LAYER_LOCKED (a human's lock) disappear from the file the animator and Claude read to act on.",
+  "notEquivalent": "a merge where next changed a layer's blend (one UPDATE_NO_OP needs-human row) and nothing warns: the original merge.md shows 'For a human (1)' with the row, the mutant shows 'For a human (0)'.",
+  "predicted": "survives",
+  "group": "E"
+ },
+ {
+  "name": "E-ingest-summary-swap",
+  "file": "src/cli/evidence.ts",
+  "old": "${read.added.length} layer(s) added, ${read.deleted.length} deleted",
+  "new": "${read.deleted.length} layer(s) added, ${read.added.length} deleted",
+  "bug": "aeb ae ingest prints the added and deleted layer counts swapped. A project where the animator deleted a layer reads '1 layer(s) added, 0 deleted', which misleads the reader about the human's edits before the merge.",
+  "notEquivalent": "an export missing one built layer, with the run on record: the original prints '... 0 layer(s) added, 1 deleted, ...' and the mutant prints '1 layer(s) added, 0 deleted'. Tests only assert the all-zero line.",
+  "predicted": "survives",
+  "group": "E"
+ },
+ {
+  "name": "E-ingest-run-any-build",
+  "file": "src/cli/evidence.ts",
+  "old": "    if (run === null || run.buildId !== base.snapshot.buildId) continue;",
+  "new": "    if (run === null) continue;",
+  "bug": "runRecord trusts a run.json of another build left in the bundle, for example from an earlier build into the same folder. Its layer ids, failed tokens and baselines are used, so a missing layer reads as HUMAN_LAYER_DELETED, which is permanent under 11.3. The original says IDENTITY_UNRECORDED and calls nothing deleted. In the other direction, a token that failed in the other build would mask a real human deletion.",
+  "notEquivalent": "EVIDENCE/run.json has buildId 01JBOTHER00000000000000000 and the export lacks Home's last layer. Original: warn IDENTITY_UNRECORDED and no deletion. Mutant: no IDENTITY_UNRECORDED and info HUMAN_LAYER_DELETED at cl:06H3R2XT058652J6W7VT5WKY6M (verified through the CLI).",
+  "predicted": "survives",
+  "group": "E"
+ },
+ {
+  "name": "E-pages-lf-only",
+  "file": "src/roundtrip/ingest.ts",
+  "old": ".replace(/[\\r\\n]+/g, '');",
+  "new": ".replace(/\\n+/g, '');",
+  "bug": "Pasted pages lose only LF. A CR that a mail client or editor puts inside a page (a wrapped line, CRLF) stays in the body, so the page fails its crc32 and the animator's valid paste is refused with CHECKSUM_MISMATCH. The header promises CR anywhere goes before verification.",
+  "notEquivalent": "a one-page paste whose JSON line is wrapped with CRLF at column 76, then CR + trailer: the original reads it back whole, the mutant throws 'page 1 of 1 fails its checksum' (verified). Existing tests put CRs only at page ends, which pageOf trims as whitespace.",
+  "predicted": "survives",
+  "group": "E"
+ },
+ {
+  "name": "E-lint-merged-strict",
+  "file": "src/ir/lint.ts",
+  "old": "    this.fromAe = doc.meta.source.kind === 'ae';",
+  "new": "    this.fromAe = doc.meta.source.kind === 'ae' && doc.merge === undefined;",
+  "bug": "Lint stops treating a merged document as one from After Effects. What the animator legitimately made in AE then errors on the merged document: a matte below its consumer, an influence 0 side, unequal path vertex counts, a remap past a shortened comp. aeb validate refuses the merged document, and so would any update path that lints it: a false refusal of the human's work (P3-16, P3-36).",
+  "notEquivalent": "a merged document (source.kind 'ae' with a merge block) whose comp holds consumer c above its matte source m: the original lint has no error, the mutant reports IR_MATTE_ORDER at error (verified).",
+  "predicted": "survives",
+  "group": "E"
+ },
+ {
+  "name": "F-run-merge-reverse-key",
+  "file": "runtime/src/export/50-text.jsx",
+  "old": "    if (AEB.X.has(b, k) && !AEB.X.has(a, k)) {",
+  "new": "    if (AEB.X.has(a, k) && !AEB.X.has(b, k)) {",
+  "bug": "The second loop of AEB.X.sameStyle is meant to catch keys that only the later run holds. With a and b swapped it repeats the first loop's job and never returns false. A later run that differs from the earlier one only by a table attribute (fauxBold, baselineShift, noBreak, digitSet...) then merges into it. Take an animator who bolds the last word of a one-style text: merged.length is 1, so runs go out as [], and the document-level fauxBold reads undefined because it is mixed, so nothing goes out at all. The edit is missed with no row, and the next update build overwrites it.",
+  "notEquivalent": "Text 'Hello world' in one style, then characterRange(6, 11).fauxBold = true. Original: runs [0,6] and [6,11], the second with fauxBold true. Sabotaged: [6,11] merges into [0,6] (every key of a matches in b) and the export holds runs [].",
+  "predicted": "survives",
+  "group": "F"
+ },
+ {
+  "name": "F-caps-small-swapped",
+  "file": "runtime/src/export/50-text.jsx",
+  "old": "AEB.X.CAPS_NAMES = { FONT_NORMAL_CAPS: 'NORMAL', FONT_ALL_CAPS: 'ALL', FONT_SMALL_CAPS: 'SMALL', FONT_ALL_SMALL_CAPS: 'ALL_SMALL' };",
+  "new": "AEB.X.CAPS_NAMES = { FONT_NORMAL_CAPS: 'NORMAL', FONT_ALL_CAPS: 'ALL', FONT_SMALL_CAPS: 'ALL_SMALL', FONT_ALL_SMALL_CAPS: 'SMALL' };",
+  "bug": "Small Caps and All Small Caps are swapped in the map to IR caps names. A human who sets Small Caps reads as ALL_SMALL, which the IR cannot hold (tolerance.ts TEXT_CAPS), so it becomes a not-held row instead of caps SMALL, and that row blocks Claude on the text. A build that wrote caps SMALL reads ALL_SMALL on an untouched project, which is a false human change. A human who sets All Small Caps reads as SMALL, the wrong value, and the next build writes that back.",
+  "notEquivalent": "A text document with fontCapsOption FONT_SMALL_CAPS: original o.caps is 'SMALL', sabotaged o.caps is 'ALL_SMALL'.",
+  "predicted": "survives",
+  "group": "F"
+ },
+ {
+  "name": "F-workarea-end-is-duration",
+  "file": "runtime/src/export/20-walk.jsx",
+  "old": "  try { s.workArea = [comp.workAreaStart, comp.workAreaStart + comp.workAreaDuration]; } catch (e2) { s.workArea = [0, comp.duration]; }",
+  "new": "  try { s.workArea = [comp.workAreaStart, comp.workAreaDuration]; } catch (e2) { s.workArea = [0, comp.duration]; }",
+  "bug": "The work area end is sent as workAreaDuration because workAreaStart is no longer added (AE's API names a duration, not an end). Every comp whose work area does not start at 0 reads the wrong end. An untouched build with a later start reads a false settings change (the kitchen build has [0.1, 1.9]). A human who moves the work area reads the wrong end, which the next update writes back.",
+  "notEquivalent": "A comp with workAreaStart 1 and workAreaDuration 2: original settings.workArea [1, 3], sabotaged [1, 2].",
+  "predicted": "survives",
+  "group": "F"
+ },
+ {
+  "name": "F-justify-list-one-short",
+  "file": "runtime/src/export/50-text.jsx",
+  "old": "    for (i = 0; i < AEB.X.JUSTIFICATION.length; i++) {",
+  "new": "    for (i = 0; i < AEB.X.JUSTIFICATION.length - 1; i++) {",
+  "bug": "The justification lookup stops one entry short, so FULL_JUSTIFY_LASTLINE_FULL (index 6) never matches and reads -1, the value for mixed justification. A human who picks Justify All Lines gets a not-held row (tolerance.ts holds() refuses -1), and the IR justification stays the old one. A build that wrote 6 reads a false change on an untouched project.",
+  "notEquivalent": "td.justification = ParagraphJustification.FULL_JUSTIFY_LASTLINE_FULL: original o.justification is 6, sabotaged is -1.",
+  "predicted": "survives",
+  "group": "F"
+ },
+ {
+  "name": "F-run-scan-limit-drift",
+  "file": "runtime/src/export/50-text.jsx",
+  "old": "AEB.X.RUN_SCAN_LIMIT = 4000;",
+  "new": "AEB.X.RUN_SCAN_LIMIT = 400;",
+  "bug": "The pop budget of the halving run scan drifts down by a factor of ten. A text with a few dozen style boundaries (about 2*log2(length) pops each) hits the limit, logs 'scan limit reached', and exports no runs. Per-character edits by the animator on that text are missed, and a build with many styled runs reads them as gone on an untouched project.",
+  "notEquivalent": "A 1024-character text with every 8th character bold (256 boundaries): the original finishes within 4000 pops and exports the runs; the sabotaged copy stops at 400 pops and exports runs [].",
+  "predicted": "survives",
+  "group": "F"
+ },
+ {
+  "name": "F-style-off-reads-gone",
+  "file": "runtime/src/export/30-props.jsx",
+  "old": "  return p.enabled === true || p.canSetEnabled === true;",
+  "new": "  return p.enabled === true;",
+  "bug": "AEB.X.applied drops the canSetEnabled clause, which is the only thing that tells a style a human switched off from one never applied (p48). A layer style the animator switched off is filtered out as if never applied, so ingest reads it as deleted (item-removed /styles/<style>), and the document drops the style and its values. This breaks P3-29, under which a style that is off is not a style that is gone.",
+  "notEquivalent": "A layer with an applied Drop Shadow that a human switched off (enabled false, canSetEnabled true): original exports the dropShadow/enabled group with enabled false; sabotaged leaves it out and counts it under filtered.styles.",
+  "predicted": "survives",
+  "group": "F"
+ },
+ {
+  "name": "F-sameattr-first-element",
+  "file": "runtime/src/export/00-prelude.jsx",
+  "old": "  return AEB.X.isArray(a) && AEB.X.isArray(b) ? a.join(',') === b.join(',') : a === b;",
+  "new": "  return AEB.X.isArray(a) && AEB.X.isArray(b) ? a[0] === b[0] : a === b;",
+  "bug": "Array equality compares only the first element. In run merging (sameStyle), two fills that share a red channel count as one style, so a word recolored from white [1,1,1] to red [1,0,0] with the same font, size and tracking merges away and the edit is missed. In AEB.X.differing, a comp resolutionFactor such as [1,2] (custom resolution) reads as the default [1,1] and is never sent.",
+  "notEquivalent": "comp.resolutionFactor = [1, 2]: the original sends settings.resolutionFactor [1, 2]; the sabotaged copy sends nothing. Separately, white text with characterRange(6, 11).fillColor = [1, 0, 0]: the original exports 3 runs, the sabotaged copy exports runs [].",
+  "predicted": "survives",
+  "group": "F"
+ },
+ {
+  "name": "F-characterrange-gate-24-4",
+  "file": "runtime/src/export/00-prelude.jsx",
+  "old": "  caps.characterRange = caps.atLeast(24, 3);",
+  "new": "  caps.characterRange = caps.atLeast(24, 4);",
+  "bug": "The version gate is one minor version late. TextDocument.characterRange arrived in 24.3, so on AE 24.3 the exporter reads no runs. Every styled run a human sets there is missed, and every run a build wrote reads as gone.",
+  "notEquivalent": "app.version '24.3x55' with a text of two styles: the original exports its runs; the sabotaged copy exports runs [].",
+  "predicted": "survives",
+  "group": "F"
+ },
+ {
+  "name": "F-silhouette-spelling-fix",
+  "file": "runtime/src/export/00-prelude.jsx",
+  "old": "'SILHOUETE_ALPHA'",
+  "new": "'SILHOUETTE_ALPHA'",
+  "bug": "A well-meant spelling fix in the BlendingMode name list. AE's own member is SILHOUETE_ALPHA with a single T (src/ir/enums.json notes this), so the corrected name never matches, and AEB.X.nameOf falls back to String(value). A layer that a human sets to Silhouette Alpha exports its blend as a number string, which is no BlendMode the IR knows, so the ingest fails on that layer instead of reading a blend change.",
+  "notEquivalent": "layer.blendingMode = BlendingMode.SILHOUETE_ALPHA: the original exports flags.blend 'SILHOUETE_ALPHA'; the sabotaged copy exports the enum's number as a string.",
+  "predicted": "survives",
+  "group": "F"
+ },
+ {
+  "name": "F-final-cr-guard-newline",
+  "file": "runtime/src/export/50-text.jsx",
+  "old": "  if (end && text.charAt(end - 1) === '\\r') {",
+  "new": "  if (end && text.charAt(end - 1) === '\\n') {",
+  "bug": "The guard that keeps the run scan off the final paragraph break tests for a line feed, which AE never stores (it stores a line feed as a carriage return, trap newline-reads-cr). On real AE, characterRange across the final CR throws. Any text that ends in a paragraph break then logs 'text runs unreadable' and exports runs []. Styled-run edits by the animator on such a text are missed, and the runs a build wrote read as gone.",
+  "notEquivalent": "Text 'Title\\r' with characters 0 to 2 bold: the original scans [0,5) and exports runs; the sabotaged copy scans [0,6), which real AE and test/runtime/mock-ae.ts refuse ('range spans the final carriage return'), so it exports runs [].",
+  "predicted": "survives",
+  "group": "F"
+ },
+ {
+  "name": "F-spatial-continuous-from-temporal",
+  "file": "runtime/src/export/40-keys.jsx",
+  "old": "        ae.spatialContinuous = p.keySpatialContinuous(k) === true;",
+  "new": "        ae.spatialContinuous = p.keyTemporalContinuous(k) === true;",
+  "bug": "Copy-paste: spatialContinuous is read from the temporal flag. Take a key with temporal continuity on (a smooth bake, or the kitchen's spatial keys). A human who switches its motion-path vertex from Continuous Bezier to plain Bezier, keeping the tangents, reads no change, and the update writes continuity back. On a key with temporal continuity off and spatial on, it reads a false flag change.",
+  "notEquivalent": "A Position key with keyTemporalContinuous true and keySpatialContinuous false: the original exports ae.spatialContinuous false; the sabotaged copy exports true.",
+  "predicted": "unsure",
+  "group": "F"
+ },
+ {
+  "name": "F-rifx-comp-is-layer-name",
+  "file": "src/ae/rifx.ts",
+  "old": "comp: item, indexInLayer: perLayer++,",
+  "new": "comp: lastLayer, indexInLayer: perLayer++,",
+  "bug": "Swapped field: a gradient stream's comp is set to its layer's name instead of the name of the comp that holds it. paintsByToken files every stream under that wrong comp, and Overlay.paintsOf keeps only streams whose comp equals the export comp's name, so no stream joins any paint. Every gradient stop edit by a human is then only an info-level AE_UNCOMPARED ('no stream joined this paint'), and the next update build writes the old stops back.",
+  "notEquivalent": "A saved project with comp 'Home' holding layer 'Card', which has a gradient fill with a blob: the original's paintsByToken gives PaintStops.comp 'Home'; the sabotaged copy gives 'Card'.",
+  "predicted": "survives",
+  "group": "F"
+ },
+ {
+  "name": "F-rifx-alpha-size-vs-color",
+  "file": "src/ae/rifx.ts",
+  "old": "if (alphaSize !== null && alphaSize !== alpha.length) {",
+  "new": "if (alphaSize !== null && alphaSize !== color.length) {",
+  "bug": "Copy-paste: the declared alpha Stops Size is checked against the color stop count. Any gradient whose color and alpha stop counts differ throws GRADIENT_BLOB_UNPARSED. That covers a human adding a color stop in AE, and builds like the kitchen's 3 color and 2 alpha stops. The paint is then uncompared and 'the stops stand as the build sent them', so the human's stop edit is lost behind a warn.",
+  "notEquivalent": "parsePropMap on a blob declaring 3 color stops and 2 alpha stops: the original returns 3 color and 2 alpha stops; the sabotaged copy throws GRADIENT_BLOB_UNPARSED ('Alpha Stops declares 2 stop(s) but 2 parsed' is never reached; it compares 2 against 3).",
+  "predicted": "survives",
+  "group": "F"
+ },
+ {
+  "name": "F-rifx-stream-scan-past-siblings",
+  "file": "src/ae/rifx.ts",
+  "old": "if (d.depth <= streamDepth) break;",
+  "new": "if (d.depth < streamDepth) break;",
+  "bug": "Off-by-one comparison: the scan of a Grad Colors stream no longer stops at the next sibling at the stream's own depth. It keeps reading the properties after it in the paint group, or the later streams of the layer. Take a static gradient whose Opacity, which follows Colors in a G-Fill, is keyed, or one followed by a keyed stream on the same level. The ldat records are counted, so the gradient reads keyed and raises GRADIENT_ANIM_REJECTED (a loss row) although nobody animated it. A stream with no blob of its own would take the next stream's stops.",
+  "notEquivalent": "A LIST(Layr) holding, at one depth, tdmn G-Fill, a static stream with a blob, tdmn G-Stroke, and a stream with lhd3 plus 2 ldat (the fake's save layout): the original gives the first stream keyed false and keyCount 0; the sabotaged copy gives keyed true and keyCount 2.",
+  "predicted": "survives",
+  "group": "F"
+ },
+ {
+  "name": "F-rifx-truncation-ignores-header",
+  "file": "src/ae/rifx.ts",
+  "old": "const declared = 8 + buf.readUInt32BE(4);",
+  "new": "const declared = buf.readUInt32BE(4);",
+  "bug": "assertWhole leaves out the 8-byte RIFX header when it computes the declared length, so a copy cut short by up to 8 bytes passes as whole. walkRifx then clips the final chunk, and what it held of the last item (the last layer's gradient stream or its tail) is lost with no RIFX_TRUNCATED refusal.",
+  "notEquivalent": "A whole saved .aep with its last 4 bytes removed: the original throws RIFX_TRUNCATED; the sabotaged copy accepts it (buf.length is declared + 4).",
+  "predicted": "survives",
+  "group": "F"
+ }
+]

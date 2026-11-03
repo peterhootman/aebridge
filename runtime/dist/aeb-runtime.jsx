@@ -129,8 +129,8 @@ AEB.enumValue = function (enumName, member) {
   }
 };
 
-// The identity token grammar of section 10.5: the first comment line aeb:fig:..., aeb:cl:..., aeb:ae:..., aeb:svg:... or aeb:lt:...
-AEB.TOKEN_RE = /^aeb:(fig|cl|ae|svg|lt):/;
+// The identity token grammar of section 10.5: the first comment line that opens with a token, TOKEN_HEAD of src/ir/ids.ts: a line that opens like one and does not hold to it is a human's note (P3-36).
+AEB.TOKEN_RE = /^aeb:(fig:I?\d+:\d+(;\d+:\d+)*|(cl|ae):[0-9A-HJKMNP-TV-Z]{26}|svg:[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|lt:(\d+:\d+|comp:\S+))/;
 
 AEB.splitLines = function (s) {
   return String(s).split(/\r\n|\r|\n/);
@@ -1064,6 +1064,7 @@ AEB.buildComps = function (ctx) {
       item.parentFolder = ctx.folders[c.folder];
     }
     item.comment = AEB.commentWithToken(AEB.tokenOf(c.id, c.comment), c.comment);
+    ctx.run.comps[AEB.tokenOf(c.id, c.comment)] = item.id;
     if (typeof c.label === 'number') {
       item.label = c.label;
     }
@@ -4461,6 +4462,7 @@ AEB.newRun = function (manifest) {
     buildId: String(manifest && manifest.buildId ? manifest.buildId : ''),
     calibration: 'default',
     chunks: [],
+    comps: {},
     layers: {},
     warnings: [],
     summary: { layers: 0, built: 0, failed: 0, skipped: 0, textLayers: 0, substitutedFonts: 0, presets: 0, presetFailures: 0, ms: 0 },

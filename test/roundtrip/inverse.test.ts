@@ -41,6 +41,11 @@ test('a time on a frame is that frame, and one off the grid stays where it is', 
   assert.equal(toFrames(0.6, 30), 18);
   assert.equal(toFrames(0.6 + 1e-13, 30), 18);
   assert.ok(Math.abs(toFrames(0.066789932549, 30) - 2.00369797647) < 1e-9);
+  // AE stores a key on a grain of 1/30720 s at 30 fps, 1/24576 at 24 and 1/25600 at 25 (L-28, p33): one grain past a frame is a time of its own, under a thousandth of a frame (sabotage i-frames-wide)
+  for (const [fps, grain] of [[30, 30720], [24, 24576], [25, 25600]] as const) {
+    const got = toFrames(18 / fps + 1 / grain, fps);
+    assert.ok(Math.abs(got - (18 + fps / grain)) < 1e-9, `${fps} fps: ${got}`);
+  }
 });
 
 function leaf(root: PropertyGroup, path: string[]): RawProperty | undefined {
@@ -74,7 +79,9 @@ test('every keyed track of the corpus comes back from the expected export as the
           const native = leaf(el.props, path);
           if (native?.keys === undefined) return;
           const r = row((path[path.length - 1] as string).replace(/:\d+$/, ''));
-          const back = keysFromNative(r, native.keys, layer, pointer, comp.height, ctxOf(comp.fps), track.keys[0]?.v);
+          // a time remap reads its nested comp's frames, at that comp's rate (the kitchen's nested comp is at 24)
+          const nested = layer.kind === 'precomp' ? e.snapshot.doc.comps.find((c) => c.id === layer.comp)?.fps : undefined;
+          const back = keysFromNative(r, native.keys, layer, pointer, comp.height, { ...ctxOf(comp.fps), ...(nested !== undefined ? { nestedFps: nested } : {}) }, track.keys[0]?.v);
           tracks++;
           if ((layer.stretch ?? 100) !== 100) stretched++;
           if (pointer.startsWith('/effects/') && r.type?.includes('Spatial')) points++;

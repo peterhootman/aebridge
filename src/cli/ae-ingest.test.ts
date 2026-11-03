@@ -1,11 +1,12 @@
 // aeb ae ingest (P3-19): a document it rewrites, the search for its snapshot, and each refusal, which keeps the rows of the stages it did not reach.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { crc32 } from 'node:zlib';
 import { buildAe } from '../build/index.ts';
 import type { AeirProject, ExportDoc, ReportItem } from '../ir/index.ts';
+import { channelNames, projectWithFolders } from '../ae/test-rifx.ts';
 import { FakeSession } from '../../test/fake-ae/session.ts';
 import { exampleIr } from '../../test/roundtrip/helpers.ts';
 import { writeReport } from './report.ts';
@@ -18,12 +19,21 @@ interface Bundle {
   exported: ExportDoc;
 }
 
+/** run.json as the run leaves it beside its export: the fake keeps its evidence on its own disk. */
+function runRecord(dir: string, e: ExportDoc, buildId = BUILD_ID): void {
+  const layers = Object.fromEntries(e.comps.flatMap((c) => c.layers).map((l) => [l.identity.token, { layerId: l.identity.layerId, ms: 0 }]));
+  const comps = Object.fromEntries(e.comps.map((c) => [`aeb:${c.id}`, c.itemId as number]));
+  writeFileSync(path.join(dir, 'EVIDENCE', 'run.json'), JSON.stringify({ buildId, layers, comps }));
+}
+
 /** A project with a build and its bundle's export on the fake, as the file channel leaves one. */
 function bundled(cwd: string): Bundle {
   const res = buildAe(exampleIr(), { out: path.join(cwd, 'handoff', 'home-01'), stateDir: path.join(cwd, '.aeb'), buildId: BUILD_ID, aeTarget: '26.5' });
   const session = new FakeSession({ appVersion: '26.5' });
   session.build(res.dir);
-  return { dir: res.dir, exported: session.export(res.dir).export };
+  const exported = session.export(res.dir).export;
+  runRecord(res.dir, exported);
+  return { dir: res.dir, exported };
 }
 
 function exportFile(b: Bundle, doc: ExportDoc = b.exported, name = 'export-01.json'): string {
@@ -144,7 +154,7 @@ test('P3-8: a built comp missing from an export walked by marker is gone from th
   const b = bundled(cwd);
   const spinner = b.exported.comps.find((c) => c.name === 'Spinner') as ExportDoc['comps'][number];
   const home = b.exported.comps.find((c) => c.name === 'Home') as ExportDoc['comps'][number];
-  const gone: ExportDoc = { ...b.exported, rootsBy: 'marker', roots: b.exported.roots?.filter((id) => id !== spinner.id) as string[], comps: b.exported.comps.filter((c) => c.id !== spinner.id).map((c) => (c === home ? { ...c, layers: c.layers.filter((l) => l.source?.comp !== spinner.id) } : c)) };
+  const gone: ExportDoc = { ...b.exported, rootsBy: 'marker', roots: b.exported.roots?.filter((id) => id !== spinner.id) as string[], projectComps: b.exported.projectComps?.filter((c) => c.itemId !== spinner.itemId) as NonNullable<ExportDoc['projectComps']>, comps: b.exported.comps.filter((c) => c.id !== spinner.id).map((c) => (c === home ? { ...c, layers: c.layers.filter((l) => l.source?.comp !== spinner.id) } : c)) };
   const r = await run(['ae', 'ingest', exportFile(b, gone), '-o', 'work/x.aeir.json'], cwd);
   assert.equal(r.code, 0, r.stderr);
   const doc = JSON.parse(readFileSync(path.join(cwd, 'work', 'x.aeir.json'), 'utf8')) as AeirProject;
@@ -173,7 +183,8 @@ test('P3-16: the layers the last merge disabled read as kept at ingest: no human
   const b = bundled(cwd);
   const home = b.exported.comps.find((c) => c.name === 'Home') as ExportDoc['comps'][number];
   const strays = home.layers[0] as ExportDoc['comps'][number]['layers'][number];
-  const held: ExportDoc = { ...b.exported, comps: b.exported.comps.map((c) => (c === home ? { ...c, layers: [{ ...strays, identity: { ...strays.identity, token: 'aeb:fig:99:9', name: 'Removed' } }, ...c.layers] } : c)) };
+  const props = { ...strays.props, children: strays.props.children.filter((c) => c.mn !== 'ADBE Marker') };
+  const held: ExportDoc = { ...b.exported, comps: b.exported.comps.map((c) => (c === home ? { ...c, layers: [{ ...strays, props, identity: { ...strays.identity, layerId: 99999, token: 'aeb:fig:99:9', name: 'Removed' } }, ...c.layers] } : c)) };
   const file = path.join(cwd, '.aeb', 'builds', BUILD_ID, 'snapshot.json');
   const snapshot = JSON.parse(readFileSync(file, 'utf8')) as { doc: AeirProject };
   const noisy = await run(['ae', 'ingest', exportFile(b, held), '-o', 'work/before.aeir.json'], cwd);
@@ -210,4 +221,181 @@ test('pasted pages: a page that fails its crc32 is named, and a whole paste read
   assert.equal((await run(['ae', 'ingest', 'paste.txt', '-o', 'work/y.aeir.json'], cwd)).code, 1);
   const row = report(path.join(cwd, 'work')).find((i) => i.code === 'CHECKSUM_MISMATCH');
   assert.equal((row?.data as { page: number }).page, 1);
+});
+
+const lineOf = (p: string, n: number, total: number): string => `${p}\r#aeb-page ${n}/${total} ${crc32(p).toString(16).padStart(8, '0')}`;
+
+test('pasted pages: the next page may stand on the trailer\'s line, which is what the exporter\'s own text gives; the crc is 8 hex and text like a trailer inside a page is no trailer', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  const text = JSON.stringify(b.exported);
+  const pages = [text.slice(0, 900), text.slice(900, 1800), text.slice(1800)];
+  writeFileSync(path.join(cwd, 'paste.txt'), pages.map((p, i) => lineOf(p, i + 1, 3)).join(''));
+  assert.equal((await run(['ae', 'ingest', 'paste.txt', '-o', 'work/x.aeir.json', '--build', path.relative(cwd, b.dir)], cwd)).code, 0, 'one line, page after page');
+  const named = structuredClone(b.exported);
+  (named.comps[0] as ExportDoc['comps'][number]).name = 'Home #aeb-page 9/9 cafe';
+  writeFileSync(path.join(cwd, 'named.txt'), lineOf(JSON.stringify(named), 1, 1));
+  assert.equal((await run(['ae', 'ingest', 'named.txt', '-o', 'work/y.aeir.json', '--build', path.relative(cwd, b.dir)], cwd)).code, 0, 'a name that reads like a trailer');
+  const full = structuredClone(b.exported);
+  (full.comps[0] as ExportDoc['comps'][number]).name = 'Home #aeb-page 9/9 cafecafe';
+  writeFileSync(path.join(cwd, 'full.txt'), lineOf(JSON.stringify(full), 1, 1));
+  assert.equal((await run(['ae', 'ingest', 'full.txt', '-o', 'work/z.aeir.json', '--build', path.relative(cwd, b.dir)], cwd)).code, 0, 'even with 8 hex');
+});
+
+test('P3-28: the run is read wherever it is, from the bundle the snapshot names, and with none reached the report says so and a missing layer is no deletion', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  const home = b.exported.comps.find((c) => c.name === 'Home') as ExportDoc['comps'][number];
+  const gone = home.layers[home.layers.length - 1] as ExportDoc['comps'][number]['layers'][number];
+  const cut: ExportDoc = { ...b.exported, comps: b.exported.comps.map((c) => (c === home ? { ...c, layers: c.layers.slice(0, -1) } : c)) };
+  mkdirSync(path.join(cwd, 'loose'));
+  writeFileSync(path.join(cwd, 'loose', 'export-02.json'), JSON.stringify(cut));
+  const beside = await run(['ae', 'ingest', 'loose/export-02.json', '-o', 'work/a.aeir.json'], cwd);
+  assert.equal(beside.code, 0, beside.stderr);
+  assert.ok(report(path.join(cwd, 'work')).some((i) => i.code === 'HUMAN_LAYER_DELETED' && i.at === (gone.identity.token.slice(4))), JSON.stringify(report(path.join(cwd, 'work')).map((i) => i.code)));
+  const viaState = await run(['ae', 'ingest', 'loose/export-02.json', '-o', 'work/b.aeir.json', '--build', path.join('.aeb', 'builds', BUILD_ID)], cwd);
+  assert.equal(viaState.code, 0, viaState.stderr);
+  assert.ok(report(path.join(cwd, 'work')).some((i) => i.code === 'HUMAN_LAYER_DELETED'));
+  rmSync(path.join(b.dir, 'EVIDENCE', 'run.json'));
+  const blind = await run(['ae', 'ingest', 'loose/export-02.json', '-o', 'work/c.aeir.json'], cwd);
+  assert.equal(blind.code, 0, blind.stderr);
+  const rows = report(path.join(cwd, 'work'));
+  assert.ok(rows.some((i) => i.code === 'IDENTITY_UNRECORDED' && i.level === 'warn'));
+  assert.deepEqual(rows.filter((i) => i.code === 'HUMAN_LAYER_DELETED'), []);
+});
+
+test('a layer the run never built is no deletion through the run found from a loose export either', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  const home = b.exported.comps.find((c) => c.name === 'Home') as ExportDoc['comps'][number];
+  const gone = home.layers[home.layers.length - 1] as ExportDoc['comps'][number]['layers'][number];
+  const file = path.join(b.dir, 'EVIDENCE', 'run.json');
+  const rec = JSON.parse(readFileSync(file, 'utf8')) as { layers: Record<string, unknown> };
+  rec.layers[gone.identity.token] = { layerId: 0, ms: 0, failed: { step: 'x', error: 'y', line: 1 } };
+  writeFileSync(file, JSON.stringify(rec));
+  mkdirSync(path.join(cwd, 'loose'));
+  writeFileSync(path.join(cwd, 'loose', 'export-02.json'), JSON.stringify({ ...b.exported, comps: b.exported.comps.map((c) => (c === home ? { ...c, layers: c.layers.slice(0, -1) } : c)) }));
+  assert.equal((await run(['ae', 'ingest', 'loose/export-02.json', '-o', 'work/a.aeir.json'], cwd)).code, 0);
+  assert.deepEqual(report(path.join(cwd, 'work')).filter((i) => i.code === 'HUMAN_LAYER_DELETED'), []);
+});
+
+test('expected and snapshot must be one build: another build\'s expected beside this one\'s snapshot refuses', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  const file = exportFile(b);
+  const expected = path.join(b.dir, 'expected.export.json');
+  writeFileSync(expected, JSON.stringify({ ...(JSON.parse(readFileSync(expected, 'utf8')) as ExportDoc), buildId: '01JBOTHER00000000000000000' }));
+  const r = await run(['ae', 'ingest', file, '-o', 'work/x.aeir.json'], cwd);
+  assert.equal(r.code, 1);
+  assert.deepEqual(codes(path.join(cwd, 'work')), ['BUILD_ID_MISMATCH']);
+});
+
+test('-o may not be the snapshot or the expected export this command reads', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  const file = exportFile(b);
+  for (const target of [path.join('handoff', 'home-01', 'snapshot.json'), path.join('handoff', 'home-01', 'expected.export.json')]) {
+    const before = readFileSync(path.join(cwd, target), 'utf8');
+    assert.equal((await run(['ae', 'ingest', file, '-o', target], cwd)).code, 2, target);
+    assert.equal(readFileSync(path.join(cwd, target), 'utf8'), before);
+  }
+});
+
+test('an .aep cut short is refused, though its channel, which a save puts first, survives', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  const whole = projectWithFolders(channelNames('export', JSON.stringify(b.exported)));
+  writeFileSync(path.join(b.dir, 'EVIDENCE', 'export-02.aep'), Buffer.concat([whole, Buffer.alloc(4096)]).subarray(0, whole.length));
+  const padded = Buffer.from(whole);
+  padded.writeUInt32BE(whole.length + 4088, 4); // the header says there is more than the file holds
+  writeFileSync(path.join(b.dir, 'EVIDENCE', 'export-03.aep'), padded);
+  assert.equal((await run(['ae', 'ingest', path.join('handoff', 'home-01', 'EVIDENCE', 'export-02.aep'), '-o', 'work/a.aeir.json'], cwd)).code, 0);
+  const cut = await run(['ae', 'ingest', path.join('handoff', 'home-01', 'EVIDENCE', 'export-03.aep'), '-o', 'work/b.aeir.json'], cwd);
+  assert.equal(cut.code, 1);
+  assert.deepEqual(codes(path.join(cwd, 'work')), ['RIFX_TRUNCATED']);
+});
+
+test('a split export is read from its stem, the name README-RUN prints', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  const text = JSON.stringify(b.exported);
+  writeFileSync(path.join(b.dir, 'EVIDENCE', 'export-02.1.aep'), projectWithFolders(channelNames('export', text.slice(0, 2000))));
+  writeFileSync(path.join(b.dir, 'EVIDENCE', 'export-02.2.aep'), projectWithFolders(channelNames('export', text.slice(2000))));
+  const r = await run(['ae', 'ingest', path.join('handoff', 'home-01', 'EVIDENCE', 'export-02.aep'), '-o', 'work/x.aeir.json'], cwd);
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(readdirSync(path.join(b.dir, 'EVIDENCE')).filter((f) => f === 'export-02.aep'), []);
+});
+
+test('what is no export has a row and a report on every path: an .aep channel of the wrong shape, and a .json that is not JSON', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  mkdirSync(path.join(cwd, 'in'));
+  writeFileSync(path.join(cwd, 'in', 'notdoc-01.aep'), projectWithFolders(channelNames('export', JSON.stringify({ hello: 1 }))));
+  const aep = await run(['ae', 'ingest', 'in/notdoc-01.aep', '-o', 'o1/x.aeir.json'], cwd);
+  assert.equal(aep.code, 1);
+  assert.deepEqual(codes(path.join(cwd, 'o1')), ['EVIDENCE_JSON_INVALID']);
+  writeFileSync(path.join(cwd, 'in', 'cut.json'), JSON.stringify(b.exported).slice(0, 900));
+  const cut = await run(['ae', 'ingest', 'in/cut.json', '-o', 'o2/x.aeir.json'], cwd);
+  assert.equal(cut.code, 1);
+  assert.deepEqual(codes(path.join(cwd, 'o2')), ['EVIDENCE_JSON_INVALID']);
+  assert.equal(third(path.join(cwd, 'o2')), 'Document: `x.aeir.json`');
+});
+
+test('an ingest prints the snapshot it read, and a document that says ok validates and lints', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  const r = await run(['ae', 'ingest', exportFile(b), '-o', 'work/x.aeir.json'], cwd);
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(r.stdout, /^snapshot: .*snapshot\.json$/m);
+  assert.equal((await run(['validate', 'work/x.aeir.json'], cwd)).code, 0);
+});
+
+test('P3-44, replay [7]: -o anywhere in a bundle or under .aeb/builds is refused, and nothing there moves', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  const file = exportFile(b);
+  const held = path.join('.aeb', 'builds', BUILD_ID, 'snapshot.json');
+  const before = readFileSync(path.join(cwd, held), 'utf8');
+  for (const out of [held, path.join('.aeb', 'builds', BUILD_ID, 'x.ae.aeir.json'), 'handoff/home-01/manifest.json', 'handoff/home-01/EVIDENCE/x.ae.aeir.json', 'handoff/home-01/x.ae.aeir.json']) {
+    const r = await run(['ae', 'ingest', file, '-o', out], cwd);
+    assert.equal(r.code, 2, out);
+    assert.match(r.stderr, /which a build wrote and the next ingest reads/, out);
+  }
+  assert.equal(readFileSync(path.join(cwd, held), 'utf8'), before);
+  assert.equal(existsSync(path.join(cwd, 'handoff', 'home-01', 'x.ae.aeir.json')), false);
+});
+
+test('P3-44, secondread [11]: a failed ingest prints no next step', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  const doc = structuredClone(b.exported);
+  (doc.comps[0]?.layers[0] as { flags: { blend: string } }).flags.blend = 'NOT A BLEND';
+  const r = await run(['ae', 'ingest', exportFile(b, doc, 'export-02.json'), '-o', 'work/bad.ae.aeir.json'], cwd);
+  assert.equal(r.code, 1);
+  assert.doesNotMatch(r.stdout, /next:/);
+  assert.ok(codes(path.join(cwd, 'work')).includes('SCHEMA_INVALID'));
+});
+
+test('P3-44, secondread [8]: a fresh build of an ingested document is refused, merged or not', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  assert.equal((await run(['ae', 'ingest', exportFile(b), '-o', 'work/home.ae.aeir.json'], cwd)).code, 0);
+  const r = await run(['build', 'ae', 'work/home.ae.aeir.json', '-o', 'handoff/home-02'], cwd);
+  assert.equal(r.code, 1);
+  assert.match(`${r.stdout}${r.stderr}`, /came from aeb ae ingest, and it builds only with --update/);
+});
+
+test('replay [11]: pages indented as a quoted mail leaves them read whole with a page that ends on a space', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  const doc = structuredClone(b.exported);
+  (doc.comps[0]?.layers[0] as ExportDoc['comps'][number]['layers'][number]).identity.name = 'Spinner ';
+  const text = JSON.stringify(doc);
+  const cut = text.indexOf('Spinner ') + 'Spinner '.length;
+  const pages = [text.slice(0, cut), text.slice(cut)];
+  const paste = pages.map((p, i) => `${p}\n#aeb-page ${i + 1}/2 ${crc32(p).toString(16).padStart(8, '0')}`).join('\n').split('\n').map((line) => `    ${line}`).join('\n');
+  mkdirSync(path.join(b.dir, 'EVIDENCE'), { recursive: true });
+  writeFileSync(path.join(b.dir, 'EVIDENCE', 'pages.txt'), paste);
+  const r = await run(['ae', 'ingest', 'handoff/home-01/EVIDENCE/pages.txt', '-o', 'work/pages.ae.aeir.json'], cwd);
+  assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
 });

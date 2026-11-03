@@ -323,6 +323,8 @@ export function checkEases(input: EaseCheckInput): EaseCheckResult {
       compareExpressions(comp.id, token, expLeaves, actLeaves, result);
       for (const [path, leaf] of actLeaves?.byPath ?? []) {
         if (!leaf.keys || leaf.keys.length === 0 || walked.has(path) || expLeaves?.byPath.get(path)?.keys) continue;
+        // AE holds no static Time Remapping: a build leaves one key at the value it wrote (AEB.writeTimeRemap), and that is the static value (kitchen fixture, real AE)
+        if (leaf.mn === 'ADBE Time Remapping' && leaf.keys.length === 1 && sameValue('oneD', leaf.keys[0]?.v, expLeaves?.byPath.get(path)?.value)) continue;
         result.compared++;
         result.byTier.exact++;
         result.failures.push({ comp: comp.id, token, pointer: path, key: -1, field: 'unbuilt keys', tier: 'exact', expected: 'no keys', actual: leaf.keys.length });
@@ -448,7 +450,7 @@ function compareTrack(ir: Keyframe<unknown>[], want: NativeKey[], got: NativeKey
         }
         // AE derives the speed of an auto-Bezier key from its neighbours, nobody's literal number survives (p04 flags_set_true, p16 g)
         const literal = interp === 'BEZIER' && wa.temporalAutoBezier !== true;
-        const slack = literal ? 0 : derivedNoise(info.kind, want, k) / speedUnit;
+        const slack = literal ? 0 : derivedNoise(info.kind, want, k) / Math.abs(speedUnit);
         const moved = literal ? 0 : lengthShare(want, got, interp === 'BEZIER' ? [k - 1, k] : [side === 'In' ? k - 1 : k], place, timeRule);
         // past the first or last key AE reads speed 0 whatever was written, on every family, and keeps the influence (p19)
         const outer = side === 'In' ? k === 0 : k === ir.length - 1;

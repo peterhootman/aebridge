@@ -1,10 +1,12 @@
 // What the exporter left, as an ExportDoc and the gradient streams of its project: a saved .aep through src/ae/rifx.ts, a JSON file, or pasted
-// pages. Pages (11.1) are one physical line of minified JSON each, followed by `#aeb-page <n>/<N> <crc32>`; a paste may carry a BOM, CR, LF or
-// surrounding whitespace, which go before anything is verified, and the crc32 covers that page's characters only.
+// pages. Pages (11.1) are minified JSON, each followed by `#aeb-page <n>/<N> <crc32>`, the crc32 8 hex characters over that page's characters only. A paste
+// may carry a BOM, CR, LF or surrounding whitespace, which go before anything is verified, and page after page leaves a trailer and the next page on one
+// line, so a page ends at its trailer and the text after it is the next page. Only a trailer that closes what came before it counts: the words may stand in a
+// layer's name inside the JSON, where the checksum says what they are.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { crc32 } from 'node:zlib';
-import { paintsByToken, readChannelParts, walkRifx, type PaintStops } from '../ae/rifx.ts';
+import { assertWhole, paintsByToken, readChannelParts, walkRifx, type PaintStops } from '../ae/rifx.ts';
 
 export interface ChannelRead {
   /** Reassembled text per channel name (run, export, or a probe name). */
@@ -25,30 +27,44 @@ export class PageError extends Error {
   }
 }
 
-const TRAILER = /#aeb-page (\d+)\/(\d+) ([0-9a-fA-F]+)/;
+const TRAILER = /#aeb-page (\d+)\/(\d+) ([0-9a-fA-F]{8})/g;
+
+const crcOf = (text: string): string => crc32(text).toString(16).padStart(8, '0');
+
+/** A page's text from all that came since the last one: a page can end on a space inside a string, so a paste's whitespace goes only where the checksum says it was none of the page's, as much of it as that takes at either end. */
+function pageOf(body: string, want: string): string | undefined {
+  const head = body.length - body.trimStart().length, tail = body.length - body.trimEnd().length;
+  for (let i = 0; i <= head; i++) {
+    for (let j = 0; j <= tail; j++) {
+      const text = body.slice(i, body.length - j);
+      if (crcOf(text) === want) return text;
+    }
+  }
+  return undefined;
+}
 
 /** The JSON text of pasted pages. Throws PageError naming the first page that does not check out. */
 export function readPages(paste: string): string {
-  const clean = paste.replace(/^\ufeff/, '').replace(/[\r\n]+/g, '\n');
+  const clean = paste.replace(/^\ufeff/, '').replace(/[\r\n]+/g, '');
   const pages = new Map<number, string>();
   let total = 0;
-  let body = '';
-  for (const line of clean.split('\n')) {
-    const m = TRAILER.exec(line);
-    if (m === null) {
-      body += line;
+  let from = 0;
+  let failed: { n: number; total: number; want: string; body: string } | null = null;
+  for (const m of clean.matchAll(TRAILER)) {
+    const body = clean.slice(from, m.index);
+    const want = (m[3] as string).toLowerCase();
+    const page = pageOf(body, want);
+    if (page === undefined) {
+      // text inside a page that reads like a trailer fails here and is passed over: the real one closes the same body
+      failed ??= { n: Number(m[1]), total: Number(m[2]), want, body };
       continue;
     }
-    body += line.slice(0, m.index);
-    const n = Number(m[1]);
+    failed = null;
+    from = (m.index as number) + m[0].length;
     total = Number(m[2]);
-    const want = (m[3] as string).toLowerCase();
-    // a page can end on a space inside a string, so a paste's whitespace goes only where the checksum says it was none of the page's
-    const page = [body, body.trim()].find((text) => crc32(text).toString(16).padStart(8, '0') === want);
-    if (page === undefined) throw new PageError(n, `page ${n} of ${total} fails its checksum: ${crc32(body).toString(16).padStart(8, '0')} against ${want}`);
-    pages.set(n, page);
-    body = '';
+    pages.set(Number(m[1]), page);
   }
+  if (failed !== null) throw new PageError(failed.n, `page ${failed.n} of ${failed.total} fails its checksum: ${crcOf(failed.body)} against ${failed.want}`);
   if (total === 0) throw new PageError(0, 'no #aeb-page line in the paste');
   const parts: string[] = [];
   for (let n = 1; n <= total; n++) {
@@ -80,7 +96,11 @@ export function partFiles(file: string): string[] {
  */
 export function readAepChannel(file: string): ChannelRead {
   const files = partFiles(file);
-  const perPart = files.map((f) => walkRifx(readFileSync(f)));
+  const perPart = files.map((f) => {
+    const bytes = readFileSync(f);
+    assertWhole(bytes, f);
+    return walkRifx(bytes);
+  });
   const payloads: Record<string, string> = {};
   for (const [name, p] of Object.entries(readChannelParts(perPart))) payloads[name] = p.text;
   return { payloads, files, gradients: paintsByToken(perPart[0] ?? []) };

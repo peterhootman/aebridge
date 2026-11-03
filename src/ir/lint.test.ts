@@ -422,3 +422,38 @@ test('P3-7: an aeb marker is found by its comment on any frame, since markers fo
   (doc.comps[0]?.layers[0] as { markers: unknown[] }).markers = [{ t: 12, comment: 'aeb', params: {} }];
   assert.equal(only(lint(doc), 'IR_EMITTER_MARK').length, 1);
 });
+
+test('a document back from After Effects holds what AE holds: a side at influence 0 is no refusal there, and is one everywhere else', () => {
+  const doc = loadPhase0();
+  const ease = { speed: 0, influence: 0 };
+  const key: Keyframe<number> = { t: 0, v: 50, ae: { interpIn: 'BEZIER', interpOut: 'BEZIER', easeIn: [ease], easeOut: [ease] } };
+  cardLayer(doc).opacity = { keys: [key, { ...key, t: 10 }] };
+  const influence = (d: typeof doc): number => lint(d, 'ae').filter((i) => i.code === 'IR_INFLUENCE_RANGE').length;
+  assert.ok(influence(doc) > 0);
+  doc.meta.source = { kind: 'ae', appVersion: '26.5', exportedAt: '' };
+  assert.equal(influence(doc), 0);
+});
+
+test('P3-36: on a document from After Effects the rules that advise a script say nothing, and on any other they stand', () => {
+  const doc = loadPhase0();
+  const card = doc.comps[0]?.layers.find((l) => l.kind === 'shape') as Extract<ReturnType<typeof cardLayer>, { kind: 'shape' }>;
+  const point = (v: Vec2): BezierPath => ({ closed: true, v: [v], i: [[0, 0]], o: [[0, 0]] });
+  const ae = { interpIn: 'LINEAR', interpOut: 'LINEAR', easeIn: [{ speed: 0, influence: 16.7 }], easeOut: [{ speed: 0, influence: 16.7 }] } as NonNullable<Keyframe<unknown>['ae']>;
+  card.contents = [
+    { id: 'a', name: 'a', enabled: true, kind: 'path', direction: 1, path: { k: point([0, 0]) } },
+    { id: 'b', name: 'b', enabled: true, kind: 'path', direction: 1, path: { keys: [{ t: 0, v: square(4), ae }, { t: 10, v: { closed: true, v: [[0, 0], [1, 1], [2, 2]], i: [[0, 0], [0, 0], [0, 0]], o: [[0, 0], [0, 0], [0, 0]] }, ae }] } },
+  ] as never;
+  card.extra = [{ mn: 'ADBE Effect Parade', children: [{ mn: 'ADBE Gaussian Blur 2', children: [] }, { mn: 'ADBE Gaussian Blur 2', children: [] }] }];
+  const script = codes(lint(doc));
+  for (const code of ['IR_PATH_TOO_SHORT', 'IR_PATH_VERTEX_COUNT', 'IR_GROUP_ORDER']) assert.ok(script.includes(code), code);
+  doc.meta.source = { kind: 'ae', appVersion: '26.5', exportedAt: '' };
+  assert.deepEqual(lint(doc).filter((i) => i.level === 'error').map((i) => i.code), []);
+});
+
+test('P3-36: only the id grammar is a token: a line that opens like one and does not hold to it is a human\'s note', () => {
+  for (const [comment, code] of [['aeb:fig:12:21', true], ['aeb:cl:01JBSESS10N000000000000000', true], ['aeb:fig:12', false], ['aeb:fig:', false], ['aeb:cl:3WF9VV', false], ['aeb:ae: needs review', false], ['aeb:fig:12: 62 (a typo)', false]] as const) {
+    const doc = loadPhase0();
+    (doc.comps[0] as { comment?: string }).comment = comment;
+    assert.equal(codes(lint(doc)).includes('IR_EMITTER_MARK'), code, comment);
+  }
+});

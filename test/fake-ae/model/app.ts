@@ -13,6 +13,7 @@ import type { FakeAe } from '../host.ts';
 import { aeError, type CallLog } from '../types.ts';
 import { FileApi, resolveScriptPath } from './files.ts';
 import { CompItemApi, createShapesFromVectorLayer, ProjectApi } from './items.ts';
+import type { LayerApi } from './layers.ts';
 import type { GroupNode } from './props.ts';
 import { FontsApi } from './text.ts';
 
@@ -149,6 +150,7 @@ export class SettingsApi extends ApiObject {
 }
 
 export class ApplicationApi extends ApiObject {
+  _clipboard: LayerApi[] = [];
   _project: ProjectApi;
   readonly _prefs: PreferencesApi;
   readonly _settings: SettingsApi;
@@ -269,12 +271,31 @@ export class ApplicationApi extends ApiObject {
   findMenuCommandId(name: unknown): number {
     return MENU_IDS[String(name)] ?? 0;
   }
+  /**
+   * Edit Paste (measured p52 paste): a new id each time, a cut one included, the comment, marker and keys kept, directly above the first selected layer or on top, and selected.
+   * A name the comp holds is numbered, and one it does not hold is kept. A child pasted with its parent points at the pasted parent.
+   */
+  _paste(comp: CompItemApi): void {
+    const at = comp._layers.findIndex((l) => l._selected);
+    const made = new Map<LayerApi, LayerApi>();
+    const list = [...this._clipboard];
+    for (const [i, src] of list.entries()) {
+      const name = comp._layers.some((l) => l.name === src.name) ? src._copyName() : src.name;
+      const copy = this._host._cloneLayer(src, comp);
+      copy._name = name;
+      comp._layers.splice(Math.max(at, 0) + i, 0, copy);
+      made.set(src, copy);
+      this._host._trap('paste-new-id', `layer#${copy._id}`, `layer#${src._id} pasted on a new id`);
+    }
+    for (const [src, copy] of made) copy._parent = src._parent ? (made.get(src._parent) ?? (src._comp === comp ? src._parent : null)) : null;
+    for (const l of comp._layers) l._selected = [...made.values()].includes(l);
+  }
   executeCommand(id: unknown): void {
     const n = Number(id);
     this._host._advance(n === 2004 ? 0.2 : 1);
     const active = this._project._activeItem;
     const comp = active instanceof CompItemApi ? active : null;
-    const needsComp = n === 2004 || n === 23 || STYLE_COMMANDS[n] !== undefined || n === 3764 || n === 3973;
+    const needsComp = n === 2004 || n === 23 || STYLE_COMMANDS[n] !== undefined || n === 3764 || n === 3973 || n === 18 || n === 19 || n === 20;
     if (needsComp && comp === null) {
       this._host._trap('command-inactive-comp', 'app', `executeCommand(${n}) with no active comp did nothing`);
       return;
@@ -292,6 +313,16 @@ export class ApplicationApi extends ApiObject {
       for (const l of (comp as CompItemApi)._layers) l._selected = true;
       return;
     }
+    if (n === 18 || n === 19) {
+      const sel = (comp as CompItemApi)._layers.filter((l) => l._selected);
+      if (sel.length > 0) this._clipboard = sel;
+      if (n === 18) for (const l of sel) l.remove();
+      return;
+    }
+    if (n === 20) {
+      this._paste(comp as CompItemApi);
+      return;
+    }
     const style = STYLE_COMMANDS[n];
     if (style !== undefined) {
       const sel = (comp as CompItemApi)._layers.filter((l) => l._selected);
@@ -301,7 +332,9 @@ export class ApplicationApi extends ApiObject {
         const g = styles.find(style) as GroupNode | undefined;
         if (!g) continue;
         g.enabled = true;
+        g.applied = true;
         styles.enabled = true;
+        styles.applied = true;
         const blend = styles.find('ADBE Blend Options Group');
         if (blend) blend.enabled = true;
       }

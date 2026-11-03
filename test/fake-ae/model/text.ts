@@ -15,8 +15,8 @@
 import { ApiObject } from '../api.ts';
 import type { FakeAe } from '../host.ts';
 import type { FontSpec } from '../types.ts';
-import { aeError, paramError } from '../types.ts';
-import { AutoKernType, BoxAutoFitPolicy, BoxFirstBaselineAlignment, BoxVerticalAlignment, ComposerEngine, enumName, FontBaselineOption, FontCapsOption, FontTechnology, FontType, LineJoinType, ParagraphJustification } from './enums.ts';
+import { aeError, LQ, paramError, RQ } from '../types.ts';
+import { AutoKernType, BaselineDirection, BoxAutoFitPolicy, BoxFirstBaselineAlignment, BoxVerticalAlignment, ComposerEngine, DigitSet, enumName, FontBaselineOption, FontCapsOption, FontTechnology, FontType, LeadingType, LineJoinType, LineOrientation, ParagraphDirection, ParagraphJustification } from './enums.ts';
 
 export const DEFAULT_FONTS: FontSpec[] = [
   { postScriptName: 'Helvetica', family: 'Helvetica', style: 'Regular', ascent: 46.02 / 64, location: '/System/Library/Fonts/Helvetica.ttc' },
@@ -107,10 +107,14 @@ export interface TextState extends CharAttrs {
 
 /** Stored attributes with their defaults (enum values as AE numbers); none affects the fake's layout. */
 export const EXTRA_ATTRS: Record<string, number | boolean> = {
-  spaceBefore: 0, spaceAfter: 0, firstLineIndent: 0, startIndent: 0, endIndent: 0, kerning: 0, ligature: true,
-  noBreak: false, everyLineComposer: false, hangingRoman: false,
-  fontCapsOption: 14012, fontBaselineOption: 14212, autoKernType: 14413, lineJoinType: 14612, composerEngine: 14812,
+  spaceBefore: 0, spaceAfter: 0, firstLineIndent: 0, startIndent: 0, endIndent: 0, kerning: 0, ligature: false,
+  noBreak: false, everyLineComposer: false, hangingRoman: false, autoHyphenate: true,
+  fontCapsOption: 11012, fontBaselineOption: 11212, autoKernType: 11413, lineJoinType: 11812, composerEngine: 10413,
+  digitSet: 12012, direction: 10212, leadingType: 10812, baselineDirection: 11612, lineOrientation: 13212,
 };
+
+/** The members of a character range that the fake keeps in `extra` (p49 run_writes: each is a run's own). */
+const RUN_EXTRA = ['ligature', 'kerning', 'digitSet', 'fontCapsOption', 'fontBaselineOption', 'autoKernType', 'lineJoinType', 'baselineDirection', 'noBreak'] as const;
 
 export function defaultTextState(text = ''): TextState {
   return {
@@ -119,16 +123,16 @@ export function defaultTextState(text = ''): TextState {
     fontSize: 36,
     fillColor: [1, 1, 1],
     strokeColor: [0, 0, 0],
-    strokeWidth: 0,
+    strokeWidth: 1,
     applyFill: true,
     applyStroke: false,
-    strokeOverFill: false,
+    strokeOverFill: true,
     tracking: 0,
     leading: 43.2,
     autoLeading: true,
     baselineShift: 0,
-    horizontalScale: 100,
-    verticalScale: 100,
+    horizontalScale: 1,
+    verticalScale: 1,
     tsume: 0,
     fauxBold: false,
     fauxItalic: false,
@@ -196,7 +200,7 @@ export function firstBaselineOffset(host: FakeAe, s: TextState): number {
 function lineWidth(s: TextState, line: string): number {
   let em = 0;
   for (const ch of line) em += advanceEm(s.allCaps ? ch.toUpperCase() : ch);
-  const w = em * s.fontSize * (s.horizontalScale / 100) + (s.tracking / 1000) * s.fontSize * Math.max(0, line.length - 1);
+  const w = em * s.fontSize * s.horizontalScale + (s.tracking / 1000) * s.fontSize * Math.max(0, line.length - 1);
   return Math.round(w * 100) / 100;
 }
 
@@ -572,29 +576,33 @@ export class TextDocumentApi extends ApiObject {
   set fauxItalic(v: unknown) {
     this._s.fauxItalic = Boolean(v);
   }
-  get allCaps(): boolean {
-    return this._s.allCaps;
+  /** Read-only, and follow fontCapsOption and fontBaselineOption (p49 text_writes). */
+  _optionFlag(name: string): never {
+    throw aeError(`Unable to set ${LQ}${name}${RQ}. It is a readOnly attribute.`, 'text-flags-read-only');
   }
-  set allCaps(v: unknown) {
-    this._s.allCaps = Boolean(v);
+  get allCaps(): boolean {
+    return this._s.extra['fontCapsOption'] === FontCapsOption['FONT_ALL_CAPS'];
+  }
+  set allCaps(_v: unknown) {
+    this._optionFlag('allCaps');
   }
   get smallCaps(): boolean {
-    return this._s.smallCaps;
+    return this._s.extra['fontCapsOption'] === FontCapsOption['FONT_SMALL_CAPS'];
   }
-  set smallCaps(v: unknown) {
-    this._s.smallCaps = Boolean(v);
+  set smallCaps(_v: unknown) {
+    this._optionFlag('smallCaps');
   }
   get superscript(): boolean {
-    return this._s.superscript;
+    return this._s.extra['fontBaselineOption'] === FontBaselineOption['FONT_FAUXED_SUPERSCRIPT'];
   }
-  set superscript(v: unknown) {
-    this._s.superscript = Boolean(v);
+  set superscript(_v: unknown) {
+    this._optionFlag('superscript');
   }
   get subscript(): boolean {
-    return this._s.subscript;
+    return this._s.extra['fontBaselineOption'] === FontBaselineOption['FONT_FAUXED_SUBSCRIPT'];
   }
-  set subscript(v: unknown) {
-    this._s.subscript = Boolean(v);
+  set subscript(_v: unknown) {
+    this._optionFlag('subscript');
   }
   get boxText(): boolean {
     return this._s.boxText;
@@ -739,6 +747,46 @@ export class TextDocumentApi extends ApiObject {
     if (enumName(LineJoinType, v) === null) throw aeError(`Value ${String(v)} is not a LineJoinType`);
     this._s.extra['lineJoinType'] = Number(v);
   }
+  get autoHyphenate(): boolean {
+    return Boolean(this._s.extra['autoHyphenate']);
+  }
+  set autoHyphenate(v: unknown) {
+    this._s.extra['autoHyphenate'] = Boolean(v);
+  }
+  _extraEnum(key: string, table: Record<string, number>, v: unknown): void {
+    if (enumName(table, v) === null) throw aeError(`Value ${String(v)} is not a ${key}`);
+    this._s.extra[key] = Number(v);
+  }
+  get digitSet(): number {
+    return Number(this._s.extra['digitSet']);
+  }
+  set digitSet(v: unknown) {
+    this._extraEnum('digitSet', DigitSet, v);
+  }
+  get direction(): number {
+    return Number(this._s.extra['direction']);
+  }
+  set direction(v: unknown) {
+    this._extraEnum('direction', ParagraphDirection, v);
+  }
+  get leadingType(): number {
+    return Number(this._s.extra['leadingType']);
+  }
+  set leadingType(v: unknown) {
+    this._extraEnum('leadingType', LeadingType, v);
+  }
+  get baselineDirection(): number {
+    return Number(this._s.extra['baselineDirection']);
+  }
+  set baselineDirection(v: unknown) {
+    this._extraEnum('baselineDirection', BaselineDirection, v);
+  }
+  get lineOrientation(): number {
+    return Number(this._s.extra['lineOrientation']);
+  }
+  set lineOrientation(v: unknown) {
+    this._extraEnum('lineOrientation', LineOrientation, v);
+  }
   get composerEngine(): number {
     return Number(this._s.extra['composerEngine']);
   }
@@ -812,22 +860,34 @@ export class CharacterRangeApi extends ApiObject {
     return 'CharacterRange';
   }
   override _attr(name: string): unknown {
-    if ((CHAR_KEYS as string[]).includes(name)) return this._get(name as keyof CharAttrs);
+    if ((CHAR_KEYS as string[]).includes(name) || (RUN_EXTRA as readonly string[]).includes(name)) return this._get(name as keyof CharAttrs);
     return undefined;
   }
-  _get(key: keyof CharAttrs): unknown {
+  /** What one character reads. Undefined where no mix explains it (p49 run_writes): leading and kerning with no number written, autoKernType beside a run that wrote one. */
+  _at(i: number, key: string): unknown {
     const s = this._doc._s;
+    let v: unknown;
+    for (const r of s.runs) if (i >= r.start && i < r.end && (r.attrs as Record<string, unknown>)[key] !== undefined) v = (r.attrs as Record<string, unknown>)[key];
+    if (v !== undefined) return v;
+    if (key === 'kerning' || (key === 'leading' && s.autoLeading)) return undefined;
+    if (key === 'autoKernType' && s.runs.some((r) => (r.attrs as Record<string, unknown>)['autoKernType'] !== undefined)) {
+      this._host._trap('range-reads-undefined-unmixed', this._path(), 'autoKernType beside a run that wrote it reads undefined, and so do leading and kerning with no number written');
+      return undefined;
+    }
+    return key in s ? (s as unknown as Record<string, unknown>)[key] : s.extra[key];
+  }
+  _get(key: keyof CharAttrs): unknown {
     let value: unknown;
     for (let i = this._start; i < Math.max(this._start + 1, this._end); i++) {
-      let v: unknown = s[key];
-      for (const r of s.runs) if (i >= r.start && i < r.end && r.attrs[key] !== undefined) v = r.attrs[key];
+      const v = this._at(i, key);
       if (i === this._start) value = v;
       else if (JSON.stringify(v) !== JSON.stringify(value)) return undefined;
     }
     return Array.isArray(value) ? [...value] : value;
   }
   _set(key: keyof CharAttrs, value: unknown): void {
-    this._doc._s.runs.push({ start: this._start, end: this._end, attrs: { [key]: value } as Partial<CharAttrs> });
+    const also = key === 'leading' ? { autoLeading: false } : (key as string) === 'kerning' ? { autoKernType: AutoKernType['NO_AUTO_KERN'] } : {};
+    this._doc._s.runs.push({ start: this._start, end: this._end, attrs: { [key]: value, ...also } as Partial<CharAttrs> });
   }
   get characterStart(): number {
     return this._start;
@@ -922,4 +982,18 @@ export class CharacterRangeApi extends ApiObject {
   set verticalScale(v: unknown) {
     this._set('verticalScale', num(v, 'verticalScale'));
   }
+}
+
+// The run members with no accessor above, one each: a write is a run's own, as every other member of a range is (p49 run_writes).
+for (const key of [...RUN_EXTRA, 'leading', 'autoLeading', 'tsume', 'strokeOverFill']) {
+  Object.defineProperty(CharacterRangeApi.prototype, key, {
+    configurable: true,
+    enumerable: false,
+    get(this: CharacterRangeApi): unknown {
+      return this._get(key as keyof CharAttrs);
+    },
+    set(this: CharacterRangeApi, v: unknown) {
+      this._set(key as keyof CharAttrs, key === 'autoLeading' || key === 'strokeOverFill' || typeof EXTRA_ATTRS[key] === 'boolean' ? Boolean(v) : Number(v));
+    },
+  });
 }

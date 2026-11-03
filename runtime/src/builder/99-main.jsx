@@ -16,6 +16,7 @@ AEB.newRun = function (manifest) {
     buildId: String(manifest && manifest.buildId ? manifest.buildId : ''),
     calibration: 'default',
     chunks: [],
+    comps: {},
     layers: {},
     warnings: [],
     summary: { layers: 0, built: 0, failed: 0, skipped: 0, textLayers: 0, substitutedFonts: 0, presets: 0, presetFailures: 0, ms: 0 },

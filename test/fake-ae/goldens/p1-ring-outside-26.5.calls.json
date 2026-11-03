@@ -75,7 +75,7 @@
    "channels": []
   }
  ],
- "maxDepthSeen": 10,
+ "maxDepthSeen": 11,
  "entries": [
   {
    "run": "build",
@@ -797,6 +797,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "cl:0F2G1CS97N61MAXKA156QXQ71Z",
      "nodeId": "",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-120"
@@ -825,6 +826,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "cl:0F2G1CS97N61MAXKA156QXQ71Z",
        "nodeId": "",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-120"
@@ -1375,6 +1377,7 @@
    "member": "setParameters",
    "args": [
     {
+     "id": "fig:9:119",
      "nodeId": "9:119",
      "fileKey": "TESTFILE0001",
      "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-119"
@@ -1403,6 +1406,7 @@
       "label": 0,
       "protectedRegion": true,
       "params": {
+       "id": "fig:9:119",
        "nodeId": "9:119",
        "fileKey": "TESTFILE0001",
        "url": "https://www.figma.com/design/TESTFILE0001?node-id=9-119"
@@ -1639,7 +1643,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge 0.1.0 build 01JBPH1G0LDEN000000000000A\rlayers 2, built 2, failed 0, skipped 0, text 0, substituted fonts 0\rpresets 0, preset failures 0, 58 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference o...(1361 chars)",
+    "aebridge 0.1.0 build 01JBPH1G0LDEN000000000000A\rlayers 2, built 2, failed 0, skipped 0, text 0, substituted fonts 0\rpresets 0, preset failures 0, 58 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference o...(1389 chars)",
     {
      "multiline": true,
      "readonly": true,
@@ -1873,7 +1877,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 1, layers 2, properties 71, keys 0, new tokens 0, channel folders, 187 ms (read 69, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/ring-outside.aep\r#aeb-crc32 bfe6b40a 8...(243 chars)",
+    "aebridge export 0.1.0\rcomps 1, layers 2, properties 71, keys 0, channel folders, 193 ms (read 72, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/ring-outside.aep\r#aeb-crc32 e1dc531f 8381",
     {
      "multiline": true,
      "readonly": true,

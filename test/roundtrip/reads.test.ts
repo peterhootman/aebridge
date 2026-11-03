@@ -1,0 +1,570 @@
+// What a human can do that reads as a row and never a refusal (P3-36 to P3-42): the real exporter on the fake where the fake holds the behaviour, each a trap row of
+// test/fake-ae/traps.json, and a real export edited by hand into a shape a probe read where it does not.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { paintsByToken } from '../../src/ae/rifx.ts';
+import { STYLE_DEFAULTS } from '../../src/ae/style-defaults.ts';
+import { buildAe } from '../../src/build/index.ts';
+import { lint, validate, validateContract, type AeirProject, type ExportDoc, type IdMap, type Snapshot } from '../../src/ir/index.ts';
+import type { ExportComp, ExportLayer, ExportMarker, Keyframe, Layer, PropertyGroup, RawProperty, SourceInfo, TextDocument } from '../../src/ir/types.ts';
+import { align, ingestExport, merge, type ReadExportResult } from '../../src/roundtrip/index.ts';
+import { atDefault } from '../../src/roundtrip/tolerance.ts';
+import { FakeSession } from '../fake-ae/session.ts';
+import { REPO } from '../fake-ae/test-helpers.ts';
+import { CORPUS_DIR, readEntry, type CorpusEntry } from './corpus.ts';
+import { recordsOf } from './mutate.ts';
+
+interface Run {
+  s: FakeSession;
+  dir: string;
+  snapshot: Snapshot;
+  expected: ExportDoc;
+  records: IdMap;
+}
+
+const corpusDoc = (name: string): AeirProject => readEntry(path.join(CORPUS_DIR, `${name}.json.gz`)).snapshot.doc;
+
+function withRun(ir: AeirProject, f: (run: Run) => void): void {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'aeb-reads-'));
+  try {
+    const res = buildAe(ir, { out: path.join(tmp, 'handoff', 'home-01'), stateDir: path.join(tmp, '.aeb'), buildId: '01JBREADS00000000000000000', aeTarget: '26.5', assetRoot: tmp, planner: null, force: true });
+    const s = new FakeSession({ appVersion: '26.5', failOnViolation: false });
+    s.build(res.dir);
+    const read = <T>(file: string): T => JSON.parse(readFileSync(path.join(res.dir, file), 'utf8')) as T;
+    f({ s, dir: res.dir, snapshot: read<Snapshot>('snapshot.json'), expected: read<ExportDoc>('expected.export.json'), records: recordsOf(s.export(res.dir).export) });
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+function ingest(run: Run): ReadExportResult {
+  const x = run.s.export(run.dir);
+  assert.deepEqual(validateContract('ExportDoc', x.export), []);
+  return ingestExport(run.snapshot.doc, run.expected, x.export, paintsByToken(x.chunks), { records: run.records });
+}
+
+const FIND = `
+  function layerBy(t) {
+    var i, j, c;
+    for (i = 1; i <= app.project.numItems; i++) {
+      c = app.project.item(i);
+      if (!(c instanceof CompItem)) { continue; }
+      for (j = 1; j <= c.numLayers; j++) { if (c.layer(j).comment.indexOf(t) >= 0) { return c.layer(j); } }
+    }
+    throw new Error('no ' + t);
+  }
+  function compBy(n) {
+    var i;
+    for (i = 1; i <= app.project.numItems; i++) { if (app.project.item(i) instanceof CompItem && app.project.item(i).name === n) { return app.project.item(i); } }
+    throw new Error('no ' + n);
+  }`;
+
+const records = new WeakMap<CorpusEntry, IdMap>();
+const entry = (name: string): CorpusEntry => {
+  const e = readEntry(path.join(CORPUS_DIR, `${name}.json.gz`));
+  records.set(e, recordsOf(e.export));
+  return e;
+};
+const read = (e: CorpusEntry): ReadExportResult => ingestExport(e.snapshot.doc, e.expected, e.export, e.gradients, { records: records.get(e) as IdMap });
+
+const all = (e: ExportDoc): ExportLayer[] => e.comps.flatMap((c) => c.layers);
+const child = (g: PropertyGroup, mn: string): (PropertyGroup & RawProperty) => g.children.find((c) => c.mn === mn) as PropertyGroup & RawProperty;
+const leaves = (g: PropertyGroup | RawProperty): RawProperty[] => ('children' in g ? g.children.flatMap(leaves) : [g]);
+const layerIn = (doc: AeirProject, id: string): Layer => doc.comps.flatMap((c) => c.layers).find((l) => l.id === id) as Layer;
+const rows = (r: ReadExportResult, code = 'HUMAN_NOT_TYPED'): string[] => r.items.filter((i) => i.code === code).map((i) => i.at ?? '');
+const noErrors = (r: ReadExportResult): void => {
+  assert.deepEqual(r.items.filter((i) => i.level === 'error').map((i) => `${i.code} ${i.at} ${i.message}`), []);
+  assert.deepEqual(validate(r.doc, 'ae'), []);
+};
+const notHeld = (r: ReadExportResult): { id: string; pointer: string }[] => ((r.doc.meta.source as Extract<SourceInfo, { kind: 'ae' }>).notHeld ?? []);
+
+/** A token as the build wrote it, of the first layer of an export that holds to `pick`. */
+const pick = (run: Run, f: (l: ExportLayer) => boolean): ExportLayer => all(run.s.export(run.dir).export).find(f) as ExportLayer;
+const isText = (l: ExportLayer): boolean => l.source?.kind === 'text';
+const isShape = (l: ExportLayer): boolean => l.source?.kind === 'shape';
+
+test('the 97 leaves of a layer style are p53\'s, every one, as literals', () => {
+  const p53 = JSON.parse(readFileSync(path.join(REPO, 'probes', 'results', '26.5-mac', 'p53_styles.json'), 'utf8')) as { never_tree: Tree };
+  interface Tree { mn: string; type: string; value?: unknown; pvt?: string; kids?: Tree[] }
+  const walk = (t: Tree): Tree[] => (t.kids ?? []).flatMap((k) => (k.type === 'PROPERTY' ? [k] : walk(k)));
+  const measured = Object.fromEntries(walk(p53.never_tree).map((k) => [k.mn, k.pvt === 'NO_VALUE' ? null : k.value]));
+  assert.equal(Object.keys(measured).length, 97);
+  assert.deepEqual({ ...STYLE_DEFAULTS }, measured);
+});
+
+test('P3-39: a layer\'s attributes read a row each, with the value in extra, and what the IR does not hold stays out of it', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    const l = pick(run, isShape);
+    const id = l.identity.token.slice(4);
+    run.s.edit(`${FIND}
+      var l = layerBy(${JSON.stringify(l.identity.token)});
+      l.threeDLayer = true; l.preserveTransparency = true; l.effectsActive = false; l.audioEnabled = false; l.quality = LayerQuality.DRAFT; l.samplingQuality = LayerSamplingQuality.BICUBIC;
+      l.frameBlendingType = FrameBlendingType.PIXEL_MOTION; l.autoOrient = AutoOrientType.ALONG_PATH;`);
+    const r = ingest(run);
+    noErrors(r);
+    const names = ['threeDLayer', 'preserveTransparency', 'effectsActive', 'audioEnabled', 'quality', 'samplingQuality', 'frameBlendingType', 'autoOrient'];
+    assert.deepEqual(rows(r).sort(), names.map((n) => `${id} flags/${n}`).sort(), 'one row each, and the second read says the same row');
+    assert.deepEqual(notHeld(r).filter((n) => n.id === id).map((n) => n.pointer).sort(), names.map((n) => `flags/${n}`).sort());
+    const extra = leaves({ mn: '', children: layerIn(r.doc, id).extra ?? [] });
+    assert.equal(extra.find((x) => x.mn === 'flags/quality')?.value, 'DRAFT');
+    assert.equal(extra.find((x) => x.mn === 'flags/threeDLayer')?.value, true);
+    assert.deepEqual(lint(r.doc, 'ae', { stage: 'ae' }).filter((i) => i.level === 'error'), []);
+  });
+});
+
+test('P3-39: a comp\'s settings read a row each, in the comp\'s extra, and a comp label is a field', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    const { id, name } = run.s.export(run.dir).export.comps[0] as ExportComp;
+    run.s.edit(`${FIND}
+      var c = compBy(${JSON.stringify(name)});
+      c.motionBlur = true; c.frameBlending = true; c.pixelAspect = 2; c.shutterAngle = 90; c.shutterPhase = -45; c.displayStartTime = 10; c.dropFrame = true; c.resolutionFactor = [2, 2];
+      c.preserveNestedFrameRate = true; c.preserveNestedResolution = true; c.renderer = 'ADBE Calder'; c.motionBlurSamplesPerFrame = 32; c.motionBlurAdaptiveSampleLimit = 256; c.label = 5;`);
+    const r = ingest(run);
+    noErrors(r);
+    const names = ['motionBlur', 'frameBlending', 'pixelAspect', 'shutterAngle', 'shutterPhase', 'displayStartTime', 'dropFrame', 'resolutionFactor', 'preserveNestedFrameRate', 'preserveNestedResolution', 'renderer', 'motionBlurSamplesPerFrame', 'motionBlurAdaptiveSampleLimit'];
+    assert.deepEqual(rows(r).sort(), names.map((n) => `${id} settings/${n}`).sort());
+    assert.ok(r.changes.some((c) => c.id === id && c.pointer === '/label' && c.kind === 'comp'), 'replay [10], skeptic1 [6]: a label is a row');
+    const comp = r.doc.comps.find((c) => c.id === id);
+    assert.equal(comp?.label, 5);
+    assert.deepEqual(leaves({ mn: '', children: comp?.extra ?? [] }).find((x) => x.mn === 'settings/resolutionFactor')?.value, [2, 2]);
+  });
+});
+
+test('P3-39: a marker\'s attributes read a row, on a layer and on a comp, with the marker in extra', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    const l = pick(run, isShape);
+    const id = l.identity.token.slice(4);
+    const comp = run.s.export(run.dir).export.comps[0] as ExportComp;
+    run.s.edit(`${FIND}
+      var v = new MarkerValue('note', 'ch', 'http://x', 'tgt', 'cue'); v.eventCuePoint = false;
+      layerBy(${JSON.stringify(l.identity.token)}).property('ADBE Marker').setValueAtTime(1, v);
+      compBy(${JSON.stringify(comp.name)}).markerProperty.setValueAtTime(1, v);`);
+    const r = ingest(run);
+    noErrors(r);
+    assert.deepEqual(rows(r).sort(), [`${comp.id} markers/attributes`, `${id} ADBE Marker`].sort());
+    const held = leaves({ mn: '', children: layerIn(r.doc, id).extra ?? [] }).find((x) => x.mn === 'ADBE Marker')?.value as ExportMarker[];
+    assert.deepEqual(held.map((m) => [m.comment, m.chapter, m.url, m.frameTarget, m.cuePointName, m.eventCuePoint]), [['note', 'ch', 'http://x', 'tgt', 'cue', false]]);
+    assert.ok(r.changes.some((c) => c.id === id && c.pointer === '/markers'), 'and the marker itself is the document\'s');
+  });
+});
+
+test('P3-39: a mask\'s attributes read a row, and its color, which cycles, reads nothing', () => {
+  withRun(corpusDoc('ui-card-80'), (run) => {
+    const l = pick(run, (x) => (child(x.props, 'ADBE Mask Parade')?.children.length ?? 0) > 0);
+    const id = l.identity.token.slice(4);
+    run.s.edit(`${FIND} layerBy(${JSON.stringify(l.identity.token)}).property('ADBE Mask Parade').property(1).color = [1, 0, 0];`);
+    assert.deepEqual(ingest(run).changes, []);
+    run.s.edit(`${FIND} var m = layerBy(${JSON.stringify(l.identity.token)}).property('ADBE Mask Parade').property(1); m.rotoBezier = true; m.maskFeatherFalloff = MaskFeatherFalloff.FFO_LINEAR; m.maskMotionBlur = MaskMotionBlur.OFF;`);
+    const r = ingest(run);
+    noErrors(r);
+    assert.deepEqual(rows(r), [`${id} /masks/0/attrs`]);
+    assert.match(r.items.find((i) => i.code === 'HUMAN_NOT_TYPED')?.message ?? '', /rotoBezier, maskFeatherFalloff, maskMotionBlur/);
+    const kept = JSON.stringify(layerIn(r.doc, id).extra);
+    assert.match(kept, /FFO_LINEAR/);
+  });
+});
+
+test('P3-39: a document\'s members read one row at /doc, with the document in extra, where the IR holds no field, and what it holds is written', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    const l = pick(run, isText);
+    const id = l.identity.token.slice(4);
+    const before = structuredClone((layerIn(run.snapshot.doc, id) as Extract<Layer, { kind: 'text' }>).doc);
+    run.s.edit(`${FIND} var p = layerBy(${JSON.stringify(l.identity.token)}).property('ADBE Text Properties').property('ADBE Text Document'), d = p.value;
+      d.fauxBold = true; d.horizontalScale = 0.8; d.firstLineIndent = 20; d.fontBaselineOption = FontBaselineOption.FONT_FAUXED_SUPERSCRIPT; d.ligature = true; p.setValue(d);`);
+    const r = ingest(run);
+    noErrors(r);
+    assert.deepEqual(rows(r), [`${id} /doc`], 'one row, and the second read repeats it and says nothing of its own');
+    assert.match(r.items.find((i) => i.code === 'HUMAN_NOT_TYPED')?.message ?? '', /fauxBold, horizontalScale, ligature, fontBaselineOption, firstLineIndent/);
+    assert.deepEqual((layerIn(r.doc, id) as Extract<Layer, { kind: 'text' }>).doc, before, 'nothing the IR holds moved, so nothing is written');
+    assert.deepEqual(r.changes.map((c) => c.kind), ['untyped']);
+    assert.deepEqual(notHeld(r), [{ id, pointer: '/doc' }]);
+    const kept = leaves({ mn: '', children: layerIn(r.doc, id).extra ?? [] }).find((x) => x.mn === 'ADBE Text Document')?.value as { ae: Record<string, unknown> };
+    assert.equal(kept.ae['fauxBold'], true);
+    run.s.edit(`${FIND} var p = layerBy(${JSON.stringify(l.identity.token)}).property('ADBE Text Properties').property('ADBE Text Document'), d = p.value; d.tracking = 77; p.setValue(d);`);
+    const both = ingest(run);
+    assert.deepEqual(both.changes.map((c) => c.kind).sort(), ['leaf', 'untyped'], 'the tracking is typed and the rest is not');
+    assert.equal(((layerIn(both.doc, id) as Extract<Layer, { kind: 'text' }>).doc as { k: TextDocument }).k.tracking, 77);
+  });
+});
+
+test('P3-39: all 21 members of a run read, on part of a text, and a text of two runs of one style reads nothing', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    const l = pick(run, isText);
+    const id = l.identity.token.slice(4);
+    run.s.edit(`${FIND} var p = layerBy(${JSON.stringify(l.identity.token)}).property('ADBE Text Properties').property('ADBE Text Document'), d = p.value;
+      d.characterRange(0, 2).fauxBold = true; d.characterRange(0, 2).horizontalScale = 1.5; d.characterRange(1, 3).baselineShift = 4; p.setValue(d);`);
+    const r = ingest(run);
+    noErrors(r);
+    assert.deepEqual(rows(r), [`${id} /doc`]);
+    assert.match(r.items.find((i) => i.code === 'HUMAN_NOT_TYPED')?.message ?? '', /fauxBold, horizontalScale, baselineShift/);
+    assert.equal(r.changes.filter((c) => c.kind !== 'untyped').length, 0, 'font, size, fill and tracking stand');
+  });
+});
+
+test('P3-39: a keyed text reads what the IR has no field for too, and a key of a document with it stays in extra', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    const l = pick(run, isText);
+    const id = l.identity.token.slice(4);
+    run.s.edit(`${FIND} var p = layerBy(${JSON.stringify(l.identity.token)}).property('ADBE Text Properties').property('ADBE Text Document'), d = p.value;
+      p.setValueAtTime(0, d); d.fauxBold = true; p.setValueAtTime(1, d);`);
+    const r = ingest(run);
+    noErrors(r);
+    assert.deepEqual(rows(r), [`${id} /doc`]);
+    assert.ok(r.changes.some((c) => c.kind === 'keys'), 'the keys are the document\'s');
+  });
+});
+
+test('P3-39: an untouched Spinner reads nothing, since timeRemapEnabled is held to the IR\'s time remap, and the flag alone reads a row', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    const x = run.s.export(run.dir).export;
+    const spinner = all(x).find((l) => l.flags.timeRemapEnabled === true) as ExportLayer;
+    assert.ok(spinner, 'a build holds one');
+    const r = ingestExport(run.snapshot.doc, run.expected, x, {}, { records: run.records });
+    assert.deepEqual(r.changes, []);
+    delete spinner.flags.timeRemapEnabled;
+    const flipped = ingestExport(run.snapshot.doc, run.expected, x, {}, { records: run.records });
+    assert.deepEqual(flipped.changes.map((c) => c.pointer), ['flags/timeRemapEnabled']);
+  });
+});
+
+test('contract [8] a: an expression switched off reads a row that says so, and the document keeps it', () => {
+  const e = entry('final-expr-03');
+  const l = all(e.export).find((x) => leaves(x.props).some((p) => p.expression !== undefined)) as ExportLayer;
+  const leaf = leaves(l.props).find((p) => p.expression !== undefined) as RawProperty;
+  const text = leaf.expression as string;
+  leaf.expressionOff = text;
+  delete leaf.expression;
+  const r = read(e);
+  noErrors(r);
+  const id = l.identity.token.slice(4);
+  const row = r.items.find((i) => i.code === 'HUMAN_NOT_TYPED' && i.at?.startsWith(id) === true);
+  assert.match(row?.message ?? '', /switched off, which the document keeps/);
+  assert.deepEqual(r.changes.map((c) => c.kind), ['untyped']);
+  assert.ok(JSON.stringify(layerIn(r.doc, id)).includes(JSON.stringify(text)));
+  assert.equal(JSON.stringify(layerIn(r.doc, id)).split(JSON.stringify(text)).length, 3, 'the document\'s own, and the leaf in extra');
+});
+
+test('secondread [6]: Noise on a built style and Shadow Only on a built effect read a row, on what p53 and the table of matchnames say they read', () => {
+  const e = entry('ui-card-80');
+  const l = all(e.export).find((x) => leaves(x.props).some((p) => p.mn === 'innerShadow/noise')) as ExportLayer;
+  (leaves(l.props).find((p) => p.mn === 'innerShadow/noise') as RawProperty).value = 42;
+  const r = read(e);
+  noErrors(r);
+  assert.ok(rows(r).some((at) => at.endsWith('innerShadow/noise')), JSON.stringify(rows(r)));
+  assert.equal(r.uncompared.length, 0);
+  // a drop shadow the corpus does not hold: what the row above rests on, for each leaf a build leaves alone
+  assert.equal(atDefault('dropShadow/noise', 'OneD', 42, null), false);
+  assert.equal(atDefault('dropShadow/noise', 'OneD', 0, null), true);
+  assert.equal(atDefault('dropShadow/layerConceals', 'OneD', 1, null), true);
+  assert.equal(atDefault('bevelEmboss/softness', 'OneD', 3, null), false);
+  const s = entry('final-sq-02');
+  const shadow = all(s.export).find((x) => leaves(x.props).some((p) => p.mn === 'ADBE Drop Shadow-0006')) as ExportLayer;
+  (leaves(shadow.props).find((p) => p.mn === 'ADBE Drop Shadow-0006') as RawProperty).value = 1;
+  const only = read(s);
+  noErrors(only);
+  assert.ok(only.changes.some((c) => c.path.at(-1) === 'ADBE Drop Shadow-0006'), JSON.stringify(only.changes));
+});
+
+test('P3-39: AE_FILTERED names what no export reads', () => {
+  const r = read(entry('live-section7'));
+  const row = r.items.find((i) => i.code === 'AE_FILTERED')?.message ?? '';
+  for (const name of ['Text Path', 'Compositing Options', 'Blending Options', "mask's color", 'Material', 'Draft 3D']) assert.ok(row.includes(name), name);
+});
+
+// ---------------------------------------------------------------------------- P3-36
+
+const blurs = `
+  var s = compBy('Home').layers.addSolid([1, 0, 0], 'Human solid', 100, 100, 1);
+  s.property('ADBE Effect Parade').addProperty('ADBE Gaussian Blur 2'); s.property('ADBE Effect Parade').addProperty('ADBE Gaussian Blur 2');`;
+
+test('P3-36: two Gaussian Blurs on a solid a human added read a layer, and no IR_GROUP_ORDER', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    run.s.edit(`${FIND} ${blurs}`);
+    const r = ingest(run);
+    noErrors(r);
+    assert.equal(r.added.length, 1);
+    assert.deepEqual(rows(r, 'INGEST_LINT'), []);
+  });
+});
+
+test('P3-36, p51: a path of one vertex, and a keyed path across two counts, read a change: AE holds both', () => {
+  for (const change of ['one vertex', 'two counts'] as const) {
+    const e = entry('motion-example-80');
+    const l = all(e.export).find((x) => leaves(x.props).some((p) => p.type === 'Shape' && p.value !== undefined)) as ExportLayer;
+    const leaf = leaves(l.props).find((p) => p.type === 'Shape') as RawProperty;
+    const path0 = leaf.value as { closed: boolean; v: number[][]; i: number[][]; o: number[][] };
+    if (change === 'one vertex') leaf.value = { closed: true, v: path0.v.slice(0, 1), i: path0.i.slice(0, 1), o: path0.o.slice(0, 1) };
+    else {
+      const ae = { interpIn: 'LINEAR', interpOut: 'LINEAR', easeIn: [{ speed: 0, influence: 16.666666667 }], easeOut: [{ speed: 0, influence: 16.666666667 }] };
+      delete leaf.value;
+      leaf.keys = [{ t: 0, v: path0, ae }, { t: 1, v: { ...path0, v: path0.v.slice(1), i: path0.i.slice(1), o: path0.o.slice(1) }, ae }] as Keyframe<unknown>[];
+    }
+    const r = read(e);
+    noErrors(r);
+    assert.ok(r.changes.some((c) => c.id === l.identity.token.slice(4)), change);
+    assert.deepEqual(rows(r, 'INGEST_LINT'), [], change);
+  }
+});
+
+test('identity [3], replay [2]: a token half deleted in a comment is a note, on a layer and a comp, and the document holds it', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    const comp = run.s.export(run.dir).export.comps[1] as ExportComp;
+    const l = pick(run, isShape);
+    const id = l.identity.token.slice(4);
+    run.s.edit(`${FIND} layerBy(${JSON.stringify(l.identity.token)}).comment = ${JSON.stringify(`${l.identity.token}\raeb:fig:12`)}; compBy(${JSON.stringify(comp.name)}).comment = 'aeb:cl:3WF9VV';`);
+    const r = ingest(run);
+    noErrors(r);
+    assert.equal(layerIn(r.doc, id).ae.comment, 'aeb:fig:12');
+    assert.deepEqual(rows(r, 'INGEST_LINT'), []);
+  });
+});
+
+test('contract [2]: a human layer takes the overlay\'s rules: reversed keys in comp order, a keyed text anchor to extra with a row', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    run.s.edit(`${FIND}
+      var c = compBy('Home'), s = c.layers.addShape(), g = s.property('ADBE Root Vectors Group').addProperty('ADBE Vector Group');
+      var r = g.property('ADBE Vectors Group').addProperty('ADBE Vector Shape - Rect');
+      r.property('ADBE Vector Rect Size').setValueAtTime(0, [10, 10]); r.property('ADBE Vector Rect Size').setValueAtTime(1, [20, 20]);
+      s.name = 'Reversed shape'; s.stretch = -100;
+      var t = c.layers.addText('words'); t.name = 'Reversed text';
+      var p = t.property('ADBE Text Properties').property('ADBE Text Document'), d = p.value; p.setValueAtTime(0, d); d.text = 'other'; p.setValueAtTime(1, d); t.stretch = -100;
+      var a = c.layers.addText('anchored'); a.name = 'Anchored'; a.property('ADBE Transform Group').property('ADBE Anchor Point').setValueAtTime(0, [0, 0, 0]);
+      a.property('ADBE Transform Group').property('ADBE Anchor Point').setValueAtTime(1, [10, 0, 0]);`);
+    const r = ingest(run);
+    noErrors(r);
+    assert.deepEqual(rows(r, 'INGEST_LINT'), [], 'IR_KEY_ORDER and TEXT_ANCHOR_LOCKED read nothing');
+    const held = r.doc.comps.flatMap((c) => c.layers);
+    const anchored = held.find((l) => l.name === 'Anchored') as Layer;
+    assert.ok(rows(r).includes(`${anchored.id} /transform/anchor`));
+    assert.ok('k' in anchored.transform.anchor, 'the IR\'s text anchor takes no keys');
+    assert.ok(JSON.stringify(anchored.extra).includes('ADBE Anchor Point'));
+    const doc = (held.find((l) => l.name === 'Reversed text') as Extract<Layer, { kind: 'text' }>).doc as { keys: Keyframe<TextDocument>[] };
+    assert.ok((doc.keys[0] as Keyframe<TextDocument>).t < (doc.keys[1] as Keyframe<TextDocument>).t);
+    assert.deepEqual(doc.keys.map((k) => k.v.text), ['other', 'words'], 'at -100 the last key AE lists is the comp\'s first');
+  });
+});
+
+test('P3-36: any other lint error at ingest is a warn and the ingest says ok, and a schema failure stays an error', () => {
+  const e = entry('motion-example-80');
+  const l = all(e.export).find((x) => leaves(x.props).some((p) => p.type === 'Shape' && p.value !== undefined)) as ExportLayer;
+  const leaf = leaves(l.props).find((p) => p.type === 'Shape') as RawProperty;
+  (leaf.value as { i: unknown[] }).i = [];
+  const r = read(e);
+  assert.deepEqual(r.items.filter((i) => i.level === 'error'), []);
+  assert.ok(r.items.some((i) => i.code === 'INGEST_LINT' && i.level === 'warn' && /^IR_PATH_LENGTHS:/.test(i.message)));
+  const s = entry('motion-example-80');
+  (s.export.comps[0] as ExportComp).settings.fps = 'thirty' as unknown as number;
+  const bad = read(s);
+  assert.ok(bad.items.some((i) => i.level === 'error'), 'what the document cannot say');
+});
+
+// ---------------------------------------------------------------------------- P3-37, P3-38
+
+test('P3-37: a rate moved reads one row: frames by the ratio, comp fields up to whole frames, and a key of any stretch on no row, there and back', () => {
+  for (const fps of [60, 24, 29.97]) {
+    withRun(corpusDoc('motion-example-80'), (run) => {
+      const comp = run.s.export(run.dir).export.comps[0] as ExportComp;
+      run.s.edit(`${FIND} compBy(${JSON.stringify(comp.name)}).frameRate = ${fps};`);
+      const r = ingest(run);
+      noErrors(r);
+      assert.deepEqual(r.changes.map((c) => `${c.id}${c.pointer}`), [`${comp.id}/fps`], String(fps));
+      assert.deepEqual(notHeld(r), [], 'the second read reads the document at the rate it holds, and the keys at the rate a build wrote');
+      const held = r.doc.comps.find((c) => c.id === comp.id);
+      assert.equal(held?.durationFrames, Math.ceil(comp.settings.duration * fps - 1e-6), 'a whole number of frames');
+      assert.deepEqual(Object.keys(merge(run.snapshot.doc, r.doc, null).doc.merge?.changed ?? {}).filter((k) => !k.startsWith(`${comp.id}/`)), [], 'and the merge reads what the frames moved to as no change of a key');
+    });
+  }
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    const comp = run.s.export(run.dir).export.comps[0] as ExportComp;
+    run.s.edit(`${FIND} var c = compBy(${JSON.stringify(comp.name)}); c.frameRate = 24; c.frameRate = 29.97; c.frameRate = 30;`);
+    const r = ingest(run);
+    assert.deepEqual(r.changes, [], 'a trip back is a tick off, which is no row');
+  });
+});
+
+test('P3-37, sabotage [17]: a rate raised on a reversed layer reads the rate, and no track becomes a human\'s', () => {
+  const ir = corpusDoc('motion-example-80');
+  const layer = ir.comps[0]?.layers.find((l) => !('expression' in l) && JSON.stringify(l.transform).includes('"keys"')) as Layer;
+  (layer as { stretch?: number }).stretch = -200;
+  withRun(ir, (run) => {
+    const comp = run.s.export(run.dir).export.comps[0] as ExportComp;
+    assert.deepEqual(ingest(run).changes, [], 'the control');
+    run.s.edit(`${FIND} compBy(${JSON.stringify(comp.name)}).frameRate = 60;`);
+    const r = ingest(run);
+    assert.deepEqual(r.changes.map((c) => c.pointer), ['/fps']);
+    assert.deepEqual(notHeld(r), []);
+  });
+});
+
+test('P3-38, p50: a nested comp shortened under a time remap changes a duration, the read that clamps is no change, and the document keeps its keys', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    const x = run.s.export(run.dir).export;
+    const spinner = all(x).find((l) => l.flags.timeRemapEnabled === true) as ExportLayer;
+    const nested = x.comps.find((c) => c.id === spinner.source?.comp) as ExportComp;
+    const id = spinner.identity.token.slice(4);
+    const before = structuredClone((layerIn(run.snapshot.doc, id) as { timeRemap?: unknown }).timeRemap);
+    run.s.edit(`${FIND} compBy(${JSON.stringify(nested.name)}).duration = 0.5;`);
+    const short = run.s.export(run.dir).export;
+    const leaf = child((all(short).find((l) => l.identity.token === spinner.identity.token) as ExportLayer).props, 'ADBE Time Remapping');
+    assert.ok(leaf.keys?.every((k) => (k.v as number) <= 0.5), 'p50 short_after: every read clamps');
+    const r = ingest(run);
+    noErrors(r);
+    assert.deepEqual(r.changes.map((c) => `${c.id}${c.pointer}`), [`${nested.id}/durationFrames`, `${nested.id}/workArea`].slice(0, r.changes.length));
+    assert.deepEqual((layerIn(r.doc, id) as { timeRemap?: unknown }).timeRemap, before);
+    assert.deepEqual(rows(r, 'INGEST_LINT'), []);
+    assert.deepEqual(notHeld(r).filter((n) => n.id === id), []);
+    assert.ok(r.items.every((i) => i.code !== 'PRECOMP_RUNS_OUT'), 'a rule that advises a script says nothing to this');
+    run.s.edit(`${FIND} compBy(${JSON.stringify(nested.name)}).duration = ${nested.settings.duration};`);
+    assert.deepEqual(ingest(run).changes.filter((c) => c.id === id), [], 'p50: lengthened, the stored values are back, and nothing was ever said of them');
+  });
+});
+
+test('p50: Enable Time Remapping on a 96 frame comp is a keyed remap, its end key on its end, and no refusal', () => {
+  const ir = corpusDoc('motion-example-80');
+  withRun(ir, (run) => {
+    const x = run.s.export(run.dir).export;
+    const plain = all(x).find((l) => l.source?.kind === 'precomp' && l.flags.timeRemapEnabled !== true) as ExportLayer;
+    assert.ok(plain, 'a precomp with no remap');
+    run.s.edit(`${FIND} layerBy(${JSON.stringify(plain.identity.token)}).timeRemapEnabled = true;`);
+    const r = ingest(run);
+    noErrors(r);
+    assert.ok(r.changes.some((c) => c.pointer === '/timeRemap'));
+  });
+});
+
+// ---------------------------------------------------------------------------- P3-41
+
+function keyed(leaf: RawProperty, to: number): void {
+  const ae = { interpIn: 'LINEAR', interpOut: 'LINEAR', easeIn: [{ speed: 0, influence: 16.666666667 }], easeOut: [{ speed: 0, influence: 16.666666667 }] };
+  const v = leaf.value as number;
+  delete leaf.value;
+  leaf.keys = [{ t: 0, v, ae }, { t: 1, v: to, ae }] as Keyframe<unknown>[];
+}
+
+test('P3-41, contract [0]: the merge reads a style\'s row by its list index, so next does not write over a human\'s keyed style value', () => {
+  const e = entry('ui-card-80');
+  const id = 'fig:6:43';
+  const l = all(e.export).find((x) => x.identity.token === `aeb:${id}`) as ExportLayer;
+  keyed(leaves(l.props).find((p) => p.mn === 'innerShadow/opacity') as RawProperty, 40);
+  const r = read(e);
+  noErrors(r);
+  assert.deepEqual(notHeld(r), [{ id, pointer: '/styles/0/opacity' }], 'the document\'s pointer, by list index');
+  const next = structuredClone(e.snapshot.doc);
+  (layerIn(next, id).styles[0] as unknown as { opacity: number }).opacity = 0.8;
+  const m = merge(e.snapshot.doc, r.doc, next);
+  assert.equal(m.doc.merge?.changed[`${id}/styles/0/opacity`]?.result, 'ae');
+  assert.ok(m.items.some((i) => i.code === 'MERGE_CONFLICT' && i.at === `${id}/styles/0/opacity`));
+  assert.notEqual((layerIn(m.doc, id).styles[0] as unknown as { opacity: number }).opacity, 0.8);
+});
+
+test('P3-41, secondread [1]: the merge reads a row on the document\'s index when a human deleted a sibling too', () => {
+  const e = entry('live-ui-card');
+  const id = 'fig:6:37';
+  const list = child(child(all(e.export).find((x) => x.identity.token === `aeb:${id}`)?.props as PropertyGroup, 'ADBE Root Vectors Group').children[0] as PropertyGroup, 'ADBE Vectors Group');
+  const before = list.children.map((c) => c.mn);
+  const stroke = before.indexOf('ADBE Vector Graphic - Stroke');
+  keyed(child(list.children[stroke] as PropertyGroup, 'ADBE Vector Stroke Miter Limit'), 10);
+  list.children = list.children.filter((c) => c.mn !== 'ADBE Vector Graphic - Fill');
+  const r = read(e);
+  noErrors(r);
+  const next = structuredClone(e.snapshot.doc);
+  const items = (layerIn(next, id) as unknown as { contents: { items: Record<string, unknown>[] }[] }).contents[0]?.items as Record<string, unknown>[];
+  (items[stroke] as Record<string, unknown>)['miterLimit'] = 9;
+  const m = merge(e.snapshot.doc, r.doc, next);
+  const held = (layerIn(m.doc, id) as unknown as { contents: { items: { kind: string; miterLimit: number }[] }[] }).contents[0]?.items.find((x) => x.kind === 'stroke');
+  assert.notEqual(held?.miterLimit, 9, 'next does not write over a value a human keyed');
+  assert.ok(m.items.some((i) => i.level === 'conflict'), 'and it says so');
+});
+
+test('P3-41, replay [12]: a row the overlay gave is the one row, on any indices', () => {
+  const e = entry('motion-example-80');
+  const l = all(e.export).find((x) => x.source?.kind === 'solid') as ExportLayer;
+  (l.source as { kind: string }).kind = 'adjustment';
+  const r = read(e);
+  assert.deepEqual(rows(r), [`${l.identity.token.slice(4)} /source`]);
+  const s = entry('live-ui-card');
+  const list = child(child(all(s.export).find((x) => x.identity.token === 'aeb:fig:6:37')?.props as PropertyGroup, 'ADBE Root Vectors Group').children[0] as PropertyGroup, 'ADBE Vectors Group');
+  keyed(child(list.children.find((c) => c.mn === 'ADBE Vector Graphic - Stroke') as PropertyGroup, 'ADBE Vector Stroke Miter Limit'), 10);
+  list.children = list.children.filter((c) => c.mn !== 'ADBE Vector Graphic - Fill');
+  assert.equal(rows(read(s)).filter((at) => /miterLimit|Miter/.test(at)).length, 1);
+});
+
+test('secondread [12]: a modern expression is held by the document, and its row says what is true of it', () => {
+  const e = entry('final-expr-03');
+  const l = all(e.export).find((x) => leaves(x.props).some((p) => p.expression !== undefined)) as ExportLayer;
+  (leaves(l.props).find((p) => p.expression !== undefined) as RawProperty).expression = 'const a = 1; value + a';
+  const r = read(e);
+  noErrors(r);
+  assert.ok(JSON.stringify(layerIn(r.doc, l.identity.token.slice(4))).includes('const a = 1'));
+  const row = r.items.find((i) => i.code === 'HUMAN_NOT_TYPED' && i.at?.startsWith(l.identity.token.slice(4)) === true);
+  assert.match(row?.message ?? '', /the document holds this expression, and a build would not write it/);
+  assert.doesNotMatch(row?.message ?? '', /does not hold/);
+});
+
+// ---------------------------------------------------------------------------- P3-42
+
+test('P3-42, sabotage [16]: the first of two like items gone reads as that', () => {
+  assert.deepEqual(align([{ mn: 'F' }, { mn: 'F' }], [{ mn: 'F' }], (i) => [1, 0][i] as number), { pairs: [[1, 0]], added: [], removed: [0] });
+  assert.deepEqual(align([{ mn: 'F' }, { mn: 'F' }], [{ mn: 'F' }, { mn: 'F' }], () => 0), { pairs: [[0, 0], [1, 1]], added: [], removed: [] }, 'ties by order');
+  assert.deepEqual(align([{ mn: 'F' }, { mn: 'F' }], [{ mn: 'F' }, { mn: 'F' }], (i, j) => (i === j ? 1 : 0)), { pairs: [[0, 1], [1, 0]], added: [], removed: [] }, 'over all pairs, not the first free in expected order');
+});
+
+test('P3-42, sabotage [15]: a fill renamed with one added above it keeps its own values, since a pair\'s children join by matchName', () => {
+  const e = entry('reveal-80');
+  const l = all(e.export).find((x) => {
+    const root = child(x.props, 'ADBE Root Vectors Group');
+    return root?.children[0]?.mn === 'ADBE Vector Group' && child(root.children[0] as PropertyGroup, 'ADBE Vectors Group').children.some((c) => c.mn === 'ADBE Vector Graphic - Fill');
+  }) as ExportLayer;
+  const list = child(child(l.props, 'ADBE Root Vectors Group').children[0] as PropertyGroup, 'ADBE Vectors Group');
+  const at = list.children.findIndex((c) => c.mn === 'ADBE Vector Graphic - Fill');
+  const fill = list.children[at] as PropertyGroup;
+  const color = structuredClone(child(fill, 'ADBE Vector Fill Color').value);
+  fill.name = 'Brand';
+  const human = structuredClone(fill);
+  human.name = 'Human blue';
+  child(human, 'ADBE Vector Fill Color').value = [0, 0, 1, 1];
+  list.children.splice(at, 0, human);
+  const r = read(e);
+  noErrors(r);
+  const held = (layerIn(r.doc, l.identity.token.slice(4)) as unknown as { contents: { items: { kind: string; name: string; color: { k: number[] } }[] }[] }).contents[0]?.items.find((x) => x.kind === 'fill');
+  assert.equal(held?.name, 'Brand', 'Claude\'s fill keeps its place under its new name');
+  assert.deepEqual(held?.color.k.slice(0, 3).map((x) => Math.round(x * 1e4)), (color as number[]).slice(0, 3).map((x) => Math.round(x * 1e4)));
+  assert.ok(r.changes.some((c) => c.kind === 'item-added'));
+  assert.ok(!r.changes.some((c) => c.pointer.endsWith('/color')), 'and its color did not move');
+});
+
+// ---------------------------------------------------------------------------- P3-44
+
+test('P3-44, secondread [9]: Solid Settings go to the document, in a footage of the layer\'s own, and the second read reads nothing', () => {
+  const e = entry('motion-example-80');
+  const l = all(e.export).find((x) => x.source?.kind === 'solid') as ExportLayer;
+  const source = l.source as { width: number; color: number[] };
+  source.width += 40;
+  source.color = [0.2, 0.4, 0.6];
+  const r = read(e);
+  noErrors(r);
+  const id = l.identity.token.slice(4);
+  assert.deepEqual(r.changes.map((c) => `${c.id}${c.pointer}`), [`${id}/footage`]);
+  assert.deepEqual(notHeld(r), []);
+  const footage = r.doc.footage.find((f) => f.id === (layerIn(r.doc, id) as Extract<Layer, { kind: 'solid' }>).footage);
+  assert.deepEqual(footage?.source, { kind: 'solid', color: [0.2, 0.4, 0.6], width: source.width, height: (l.source as { height: number }).height });
+  assert.equal(e.snapshot.doc.footage.some((f) => f.id === footage?.id), false, 'a shared one stays as it stood for the layers that still read it');
+});
+
+test('P3-44, secondread [9]: a keyed text made box text drops `place`, as a static one does, and the second read holds its box', () => {
+  const e = entry('motion-example-80');
+  const l = all(e.export).find(isText) as ExportLayer;
+  const leaf = child(child(l.props, 'ADBE Text Properties'), 'ADBE Text Document');
+  const value = leaf.value as Record<string, unknown>;
+  const box = { size: [200, 60], vAlign: 'TOP' };
+  const ae = { interpIn: 'HOLD', interpOut: 'HOLD', easeIn: [], easeOut: [] };
+  delete leaf.value;
+  leaf.keys = [{ t: 0, v: { ...value, box, ae: { ...(value['ae'] as object), boxTextPos: [-100, -30] } }, ae }, { t: 1, v: { ...value, box, ae: { ...(value['ae'] as object), boxTextPos: [-100, -30] } }, ae }] as Keyframe<unknown>[];
+  const r = read(e);
+  noErrors(r);
+  assert.equal((layerIn(r.doc, l.identity.token.slice(4)) as { place?: unknown }).place, undefined);
+  assert.deepEqual(notHeld(r), []);
+});

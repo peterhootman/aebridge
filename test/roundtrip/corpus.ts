@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import type { PaintStops } from '../../src/ae/rifx.ts';
-import type { ExportDoc, Snapshot } from '../../src/ir/types.ts';
+import type { ExportDoc, IdMap, Snapshot } from '../../src/ir/types.ts';
 
 export interface CorpusEntry {
   name: string;
@@ -12,6 +12,8 @@ export interface CorpusEntry {
   gradients: Record<string, PaintStops[]>;
   snapshot: Pick<Snapshot, 'buildId' | 'doc'>;
   expected: ExportDoc;
+  records?: IdMap; // what the run recorded of AE's ids, on an entry made since it did
+  solved?: Record<string, number>; // by id, the first baseline the run read on a box it placed by that reading, on an entry that holds one
 }
 
 export const CORPUS_DIR = path.resolve(import.meta.dirname, '..', 'fixtures', 'export-corpus');

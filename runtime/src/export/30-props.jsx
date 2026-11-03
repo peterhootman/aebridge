@@ -3,18 +3,19 @@
 // What is exported (section 11.1): the 2D transform (Anchor Point, Position or the separated Position_0 and
 // Position_1, Scale, Rotation, Opacity), shape contents in full (groups, paths, parametric shapes, paints
 // with gradient Type, Start, End, Highlight and Opacity, operators, dashes), masks, effects (without their
-// compositing-options groups), the enabled layer styles, the text document and text animators, and Time
+// compositing-options groups), the layer styles a layer holds, on or off, the text document and text animators, and Time
 // Remapping when it is enabled, and the layer markers as the 'ADBE Marker' leaf (type Custom, value = the
 // marker list in seconds). 3D-only transform members, Material, Geometry and Audio options, a shape group's Materials, the text path
-// and more-options groups, an effect's compositing options and masks and a style that is off are left out: the IR does not model
+// and more-options groups, an effect's compositing options and masks and a style never applied are left out: the IR does not model
 // them, and ExportDoc.filtered counts them by filter, with `modified` for those that read changed, so a human's work there does not
 // vanish with no row (P3-24). The root group carries the layer's `enabled` switch, like src/build/expected.ts.
 // Values are AE-native (RawProperty, section 3.2): arrays as AE reports them, SHAPE as { closed, v, i, o },
 // TEXT_DOCUMENT as an object of TextDocument attributes (50-text), LAYER_INDEX as the referenced layer's
 // token, MASK_INDEX as the mask's name. ADBE Vector Grad Colors is NO_VALUE (measured p02): it is exported
 // with its keys' times only, and its stops are recovered from the saved .aep in Node.
-// Mask Atom attributes (maskMode, inverted, locked) are not properties: they go out as `attrs` on the Mask Atom group, or a human
-// change to them would be lost with no row (P3-17). A config with groupAttrs: false leaves them out.
+// Mask Atom attributes (maskMode, inverted, locked, and rotoBezier, maskFeatherFalloff and maskMotionBlur where they differ from AE's default) are not properties:
+// they go out as `attrs` on the Mask Atom group, or a human change to them would be lost with no row (P3-17, P3-39). A mask's color cycles, so it has no default to
+// be held to and stays out. A config with groupAttrs: false leaves them out.
 // ADBE Text Animator Properties lists all 103 properties from the moment the animator exists, a named group whose count
 // never moves (measured p16 f), and addProperty only un-hides the one it names. canSetExpression is the one attribute that
 // tells them apart: true on an added property, false on the rest and on Tracking Type (p17 e_props; enabled, active, elided,
@@ -51,6 +52,12 @@ AEB.X.TYPE_NAMES = {
 };
 
 AEB.X.MATERIALS = 'ADBE Vector Materials Group';
+
+// A layer style that stands on the layer, on or off: all eleven groups stand on every layer from the start, enabled false, and canSetEnabled is what tells one a human
+// switched off from one that was never applied (p48), so a style off goes out with enabled false and is no style gone.
+AEB.X.applied = function (p) {
+  return p.enabled === true || p.canSetEnabled === true;
+};
 
 AEB.X.isLeaf = function (p) {
   try {
@@ -91,7 +98,7 @@ AEB.X.leftOut = function (fr, p, separated) {
   }
   if (fr.mode === 'styles' && fr.depth === 1) {
     try {
-      kept = p.enabled === true && !AEB.X.isLeaf(p) && mn !== 'ADBE Blend Options Group';
+      kept = AEB.X.applied(p) && !AEB.X.isLeaf(p) && mn !== 'ADBE Blend Options Group';
     } catch (e) {
       kept = false;
     }
@@ -136,6 +143,7 @@ AEB.X.group = function (ctx, p) {
     } catch (e3) {
       // unreadable
     }
+    AEB.X.differing(p, AEB.X.ATTRS.mask, g.attrs);
   }
   return g;
 };
@@ -187,7 +195,7 @@ AEB.X.readProps = function (ctx, layer) {
     }
     if (mode === 'styles') {
       try {
-        if (p.enabled !== true) {
+        if (!AEB.X.applied(p)) {
           continue;
         }
       } catch (e3) {
@@ -297,7 +305,7 @@ AEB.X.readProp = function (ctx, p, layer) {
       if (p.expressionEnabled === true) {
         expression = String(p.expression);
       } else {
-        AEB.X.noteFiltered(ctx, 'expressionsOff', p);
+        out.expressionOff = String(p.expression);
       }
     }
   } catch (e3) {

@@ -8,7 +8,7 @@
 // (assets/img_<sha16>.<ext>); gradient paints get `preset` = the sha of their stop list and paint kind, listed once in
 // `presets`.
 // Added (11.2, emitter-only, derived here and never stored in the IR): the identity token as the first line of every
-// layer comment (aeb:<id>), the protected frame-0 layer marker `aeb` with { nodeId, fileKey, url }, and the protected
+// layer comment (aeb:<id>), the protected frame-0 layer marker `aeb` with { id, nodeId, fileKey, url }, and the protected
 // frame-0 comp marker `aeb` with { fileKey, version, buildId }. A token line or an `aeb` frame-0 marker already in the IR
 // (a fixture, or a document that skipped readExport) is replaced, never duplicated.
 // Phase 1 additions (docs/dev-notes/phase1-requests-build.md lists them for the runtime owner):
@@ -38,6 +38,7 @@
 import { createHash } from 'node:crypto';
 import type { AeirProject, Asset, Authored, BakeInfo, BezierPath, BuildDoc, Comp, FontRef, GradientStops, Layer, Mask, Marker, Origin, ReportItem, ShapeItem, SourceInfo } from '../ir/types.ts';
 import { flipKeys, keysReversed, trackSpeedUnit } from '../ae/track-info.ts';
+import { TOKEN_HEAD } from '../ir/ids.ts';
 import { isFigId, toToken } from '../ir/index.ts';
 import { walkTracks } from '../shared/compile.ts';
 import { presetSha, type PaintKind } from './ffx.ts';
@@ -74,7 +75,6 @@ export interface PathRef {
   ref: string;
 }
 
-const TOKEN_LINE = /^aeb:(fig|cl|ae|svg|lt):/;
 /** Markers the pipeline writes itself: moving one off an occupied frame is expected, a human's is not. */
 const OWN_MARKER = /^(needs-human:|spring k=)/;
 /** The evidence channel's item-name form (src/ae/rifx.ts CHANNEL_RE). */
@@ -186,7 +186,7 @@ function speedsToAe(layer: Layer, compHeight: number): void {
 /** The layer comment as emitted: the identity token, then the human's lines (a stale token line is dropped). */
 export function commentWithToken(id: string, comment: string | undefined): string {
   const lines = (comment ?? '').split(/\r\n|\r|\n/);
-  if (TOKEN_LINE.test(lines[0] ?? '')) lines.shift();
+  if (TOKEN_HEAD.test(lines[0] ?? '')) lines.shift();
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
   return [toToken(id), ...lines].join('\n');
 }
@@ -296,7 +296,7 @@ export function compBuildOrder(comps: readonly Comp[]): Comp[] {
   return [main, ...reached, ...rest];
 }
 
-/** The comps comps[0] does not reach through precomp layers (kept in the bundle, never exported back). */
+/** The comps comps[0] does not reach through precomp layers: built and filed, and the exporter finds them by the build's marker (P3-8). */
 export function unreachableComps(comps: readonly Comp[]): Comp[] {
   const main = comps[0];
   if (!main) return [];
@@ -337,6 +337,19 @@ function portableSource(source: SourceInfo): SourceInfo {
 function portableFont(f: FontRef): FontRef {
   if (!f.resolved) return f;
   return { ...f, resolved: { ...f.resolved, file: baseName(f.resolved.file) } };
+}
+
+/**
+ * The document as a bundle may carry it: what toBuildDoc does to its own copy, on the snapshot's (6.1, P3-3). The folder travels to the animator's machine,
+ * so nothing in it names the builder's disk: a font's file, a script, an asset's path.
+ */
+export function portableDoc(doc: AeirProject): AeirProject {
+  const out = structuredClone(doc);
+  out.meta.source = portableSource(out.meta.source);
+  out.fonts = out.fonts.map(portableFont);
+  for (const a of out.assets) if (ABSOLUTE_PATH.test(a.path)) a.path = baseName(a.path);
+  for (const comp of out.comps) for (const layer of comp.layers) if (layer.createdBy?.script !== undefined) layer.createdBy.script = portableScript(layer.createdBy.script);
+  return out;
 }
 
 /** The BuildDoc the chunks are emitted from (section 6.3). Pure: reads nothing from disk. */
@@ -447,6 +460,7 @@ function emitLayer(layer: Layer, docFileKey: string, defs: Record<string, Bezier
     t: 0,
     comment: 'aeb',
     params: {
+      id: layer.id,
       nodeId: isFigId(layer.id) ? (fig?.nodeId ?? layer.id.slice(4)) : '',
       fileKey: fig?.fileKey ?? docFileKey,
       url: fig?.url ?? '',
