@@ -478,7 +478,7 @@ test('section 6, a broken expression is seen: an enabled expression goes out wit
     const e = s.export(dir).export;
     assert.deepEqual(validateContract('ExportDoc', e), []);
     assert.equal(pos(e, HOME).expressionError, undefined, 'an expression that runs says nothing');
-    assert.match(String(pos(e, 'aeb:fig:12:31').expressionError), /^Expression disabled\. Error at line 1 in property .Position. of layer \d+ \(.Card title.\) in comp .Card.\. Error: layer named .Nobody. is missing/);
+    assert.match(String(pos(e, 'aeb:fig:12:31').expressionError), /^Expression disabled\. Error at line 1 in property .Position. of layer \d+ \(.Card title.\) in comp .Card.\. \rError: layer named .Nobody. is missing/, 'with the lone \\r AE puts between its two sentences (p57)');
     assert.deepEqual([pos(e, 'aeb:fig:12:32').expressionOff, pos(e, 'aeb:fig:12:32').expressionError], ['thisComp.layer("Nobody").transform.position', undefined], 'a switched-off expression runs nothing, so it says nothing');
     // p55: the layer an expression named goes, and the expression stays, enabled, and fails
     s.edit(`${FIND} layerBy('aeb:fig:12:11').remove();`);

@@ -16,6 +16,7 @@ import { CLI_CODES, CliError, item } from './report.ts';
 import { display } from './paths.ts';
 import { sampleTrack } from '../shared/bounds.ts';
 import { walkTracks } from '../shared/compile.ts';
+import { mdCell, mdCode, oneLine } from '../shared/lines.ts';
 import { shellArg } from '../shared/shell.ts';
 import { activeAt, clippedByComp, growRect, leafAtFrame, nestedFrame, textAtFrame, type CompClip } from '../render/motion-rects.ts';
 
@@ -299,7 +300,7 @@ export function notTheDesign(doc: AeirProject, frame: number): string {
       if (track.keys.length < 2 || !isNumeric(track.keys[0]?.v)) return;
       const numeric = track as unknown as Parameters<typeof sampleTrack>[0];
       const [here, end] = [sampleTrack(numeric, frame, comp.fps), sampleTrack(numeric, last, comp.fps)].map((v) => [v].flat());
-      if (here?.every((v, i) => Math.abs(v - (end?.[i] as number)) <= 1e-3) === false) moving.push(`"${layer.figmaName ?? layer.name}" ${pointer.slice(1)}`);
+      if (here?.every((v, i) => Math.abs(v - (end?.[i] as number)) <= 1e-3) === false) moving.push(`"${oneLine(layer.figmaName ?? layer.name)}" ${oneLine(pointer.slice(1))}`);
     });
   }
   if (moving.length === 0) return '';
@@ -595,17 +596,16 @@ function clipItem(clip: CompClip, stage: string): ReportItem {
 }
 
 function fidelityMd(name: string, backend: string, reason: string, rows: readonly ReportItem[], clips: readonly ReportItem[] = []): string {
-  const cell = (s: string): string => s.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|');
-  const lines = [`# Preview fidelity: ${name}`, '', `Backend: ${backend} (${reason}). What this preview cannot show or shows differently from After Effects; the full support matrix is docs/fidelity.md.`, ''];
+  const lines = [`# Preview fidelity: ${oneLine(name)}`, '', `Backend: ${backend} (${reason}). What this preview cannot show or shows differently from After Effects; the full support matrix is docs/fidelity.md.`, ''];
   if (rows.length === 0) lines.push('Nothing in this scene is outside what the backend shows.', '');
   else {
     lines.push('| Level | Code | At | Message |', '|---|---|---|---|');
-    for (const i of rows) lines.push(`| ${i.level} | \`${i.code}\` | ${i.at ? `\`${cell(i.at)}\`` : ''} | ${cell(i.message)} |`);
+    for (const i of rows) lines.push(`| ${i.level} | ${mdCode(i.code)} | ${i.at ? mdCode(i.at) : ''} | ${mdCell(i.message)} |`);
     lines.push('');
   }
   if (clips.length > 0) {
     lines.push('## Cut by a comp edge', '', 'Not a preview difference: the sheet shows what After Effects will. A clipped frame or a precomp is a window, and these keyed layers leave it.', '');
-    for (const c of clips) lines.push(`- ${cell(c.message)}`);
+    for (const c of clips) lines.push(`- ${oneLine(c.message)}`);
     lines.push('');
   }
   return lines.join('\n');
@@ -655,7 +655,7 @@ export async function runRender(ctx: CommandContext): Promise<CommandResult> {
     rendered = await r.collectFrames(stream);
   } catch (err) {
     items.push(...stream.report, renderErrorItem(r, err, stage));
-    return { items, payload: null, text: (err as Error).message, reportDir: outDir, document: { file: irFile }, reached: [stage], exitCode: 1 };
+    return { items, payload: null, text: oneLine((err as Error).message), reportDir: outDir, document: { file: irFile }, reached: [stage], exitCode: 1 };
   }
   items.push(...stream.report);
   mkdirSync(path.join(outDir, 'frames'), { recursive: true });

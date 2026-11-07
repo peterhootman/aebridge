@@ -21,6 +21,7 @@ import { CLI_CODES, CliError, item } from './report.ts';
 import { display, repoRoot } from './paths.ts';
 import { aebHome } from '../shared/home.ts';
 import { flagArg, shellArg } from '../shared/shell.ts';
+import { oneLine } from '../shared/lines.ts';
 
 type McpModule = typeof import('../figma/mcp.ts');
 type FigmaModule = typeof import('../figma/index.ts');
@@ -71,7 +72,7 @@ function moduleErrorItems(err: unknown, stage: string): ReportItem[] | null {
 
 function failed(items: ReportItem[], reportDir: string | null, extra: Partial<CommandResult> = {}): CommandResult {
   const first = items.find((i) => i.level === 'error');
-  return { items, payload: null, text: first ? `${first.code}: ${first.message}` : '', reportDir, exitCode: 1, ...extra };
+  return { items, payload: null, text: first ? `${first.code}: ${oneLine(first.message)}` : '', reportDir, exitCode: 1, ...extra };
 }
 
 /** Where a fetch that wrote no cache file reports. It has no document, and a working folder can be one's: its row is not about that (L-69). */

@@ -8,6 +8,7 @@ import { shellArg } from '../shared/shell.ts';
 import { type CommandContext, type CommandResult, readJson, resolvePath, str } from './context.ts';
 import { readIr } from './files.ts';
 import { CLI_CODES, CliError } from './report.ts';
+import { oneLine } from '../shared/lines.ts';
 
 export async function runFontsDoctor(ctx: CommandContext): Promise<CommandResult> {
   const fonts = await import('../fonts/index.ts');
@@ -22,7 +23,7 @@ export async function runFontsDoctor(ctx: CommandContext): Promise<CommandResult
     run = parsed;
   }
   const items: ReportItem[] = fonts.doctor(doc, run);
-  const lines = items.filter((i) => i.code !== 'FONT_RESOLVED' || items.length <= 12).map((i) => `${i.level.padEnd(5)} ${i.code}${i.at ? ` ${i.at}` : ''}: ${i.message}`);
+  const lines = items.filter((i) => i.code !== 'FONT_RESOLVED' || items.length <= 12).map((i) => `${i.level.padEnd(5)} ${i.code}${i.at ? ` ${oneLine(i.at)}` : ''}: ${oneLine(i.message)}`);
   const resolved = items.filter((i) => i.code === 'FONT_RESOLVED').length;
   if (lines.length < items.length) lines.unshift(`${resolved} font(s) resolved (listed in report.md)`);
   return { items, payload: items, text: lines.length > 0 ? lines.join('\n') : `${path.basename(file)}: no fonts`, reportDir: path.dirname(file), document: { file } };

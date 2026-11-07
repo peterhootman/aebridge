@@ -69,6 +69,36 @@ test('report.md escapes pipes and newlines and shows fallback, evidence and cali
   assert.ok(md.includes('a \\| b c (fallback: rasterized) [evidence: likely] [calibration: default]'), md);
 });
 
+/** The pipes GFM splits a row on: those an even number of backslashes precede. */
+const splits = (row: string): number => [...row.matchAll(/(\\*)\|/g)].filter((m) => (m[1] as string).length % 2 === 0).length;
+
+test('report.md keeps each row whole whatever its at and message hold: a lone \\r as AE writes one (p57), a line ending, a | in a name, a backtick', () => {
+  const md = renderReportMd([
+    v('EXPRESSION_ERROR', 'warn', { at: 'fig:1:1 ADBE Transform Group/ADBE Position', message: 'in comp \u2018host\u2019. \rError: layer named \u2018nobody\u2019 is missing' }),
+    v('EASE_TRACK_UNCOMPARED', 'error', { at: 'fig:1:1/Hero | v2\nline/transform/position', message: 'x\r| --- | --- |' }),
+    v('X', 'info', { at: 'a`b', message: 'C:\\|x' }),
+  ]);
+  const lines = md.split(/\r\n|\r|\n|\u2028|\u2029/);
+  const table = lines.slice(lines.indexOf('| Level | Code | At | Message |'));
+  assert.deepEqual(table.slice(2, 5).map(splits), [5, 5, 5], table.slice(0, 6).join('\n'));
+  assert.equal(table[5], '', 'and no line of a broken row after them');
+  const row = (code: string): string => table.find((l) => l.includes(`| \`${code}\` |`)) ?? '';
+  assert.ok(row('EXPRESSION_ERROR').endsWith('| in comp \u2018host\u2019. Error: layer named \u2018nobody\u2019 is missing |'), row('EXPRESSION_ERROR'));
+  assert.ok(row('X').includes('| ``a`b`` |'), 'a backtick in at keeps its span');
+});
+
+test('a document whose path holds a line ending is named on one line, as JSON, and read back, so the next command on it keeps the other stages\' rows', () => {
+  for (const name of ['a\rb.aeir.json', 'a\nb.aeir.json', 'a\u2028b.aeir.json', 'a\tb.aeir.json', 'a b.aeir.json', 'a`b.aeir.json']) {
+    const dir = tempDir();
+    const file = path.join(dir, name);
+    writeReport(dir, 'fonts', [v('FONT_SUBSTITUTED', 'warn', { stage: 'fonts' })], { file });
+    const third = readFileSync(path.join(dir, 'report.md'), 'utf8').split(/\r\n|\r|\n|\u2028|\u2029/)[2] ?? '';
+    assert.ok(third === `Document: \`${name}\`` || third === `Document: ${JSON.stringify(name).replace('\u2028', '\\u2028')}`, `${JSON.stringify(name)}: ${third}`);
+    writeReport(dir, 'render', [v('RENDERED', 'info', { stage: 'render' })], { file });
+    assert.deepEqual(readReport(path.join(dir, 'report.json')).map((i) => i.code), ['FONT_SUBSTITUTED', 'RENDERED'], JSON.stringify(name));
+  }
+});
+
 test('banner: one line with status, counts, fallbacks, conservative mode, what did not run and the report path', () => {
   assert.equal(banner({ command: 'validate', items: [], report: 'work/report.md' }), 'aeb validate: ok | no findings | report: work/report.md');
   assert.equal(banner({ command: 'validate', items: [v('A'), v('B')] }), 'aeb validate: ok | 2 info');

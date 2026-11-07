@@ -26,6 +26,7 @@ import { writeIr } from './files.ts';
 import { CLI_CODES, CliError, item } from './report.ts';
 import { display } from './paths.ts';
 import { evidenceCompareHook, previewDirFor } from './render.ts';
+import { oneLine } from '../shared/lines.ts';
 
 /** A payload that is not JSON or not the expected shape: the code src/ae/evidence.ts uses for run.json too. */
 export const EVIDENCE_JSON_INVALID = 'EVIDENCE_JSON_INVALID';
@@ -37,7 +38,7 @@ export function exportTimingLine(timing: ExportTiming): string {
   // a clock that stepped back left a negative sum, which no gate reads and no line should print as a time; the raw number stays in the JSON
   if (timing.walkMs >= 0) parts.push(`read ${seconds(timing.walkMs)}`);
   if (timing.stringifyMs >= 0) parts.push(`serialize ${seconds(timing.stringifyMs)}`);
-  if (timing.slowLayer && timing.slowLayer.ms >= 0) parts.push(`slowest layer ${timing.slowLayer.name} ${Math.round(timing.slowLayer.ms)} ms`);
+  if (timing.slowLayer && timing.slowLayer.ms >= 0) parts.push(`slowest layer ${oneLine(timing.slowLayer.name)} ${Math.round(timing.slowLayer.ms)} ms`);
   return `export: ${parts.length > 0 ? parts.join(', ') : 'no time to print, the script\'s clock stepped back'}`;
 }
 /** An .aep handed to aeb ae ingest that carries no AEB: or PROBE: channel payload at all. */
@@ -75,7 +76,7 @@ export async function runEvidenceIngest(ctx: CommandContext): Promise<CommandRes
   const res = readEvidence(dir, opts);
   const lines: string[] = [];
   if (res.summaryFile) lines.push(`summary: ${display(res.summaryFile, ctx.io.cwd)}`);
-  for (const i of res.items) if (i.level !== 'info') lines.push(`${i.level} ${i.code}${i.at ? ` ${i.at}` : ''}: ${i.message}`);
+  for (const i of res.items) if (i.level !== 'info') lines.push(`${i.level} ${i.code}${i.at ? ` ${oneLine(i.at)}` : ''}: ${oneLine(i.message)}`);
   const frames = res.frames.filter((f) => f.exists).map((f) => f.n);
   return {
     items: res.items,
@@ -287,6 +288,6 @@ export function runAeIngest(ctx: CommandContext, newestRun: (bundle: string) => 
   const summary = `${read.changes.length} human change(s), ${read.added.length} layer(s) added, ${read.deleted.length} deleted, ${read.moved.length} moved, against build ${base.snapshot.buildId}: ${read.counts.leaves} leaves and ${read.counts.keys} keys compared on ${read.counts.layers} layers, ${read.counts.notTyped} not typed, ${read.uncompared.length} not compared`;
   const next = out === null || items.some((i) => i.level === 'error') ? [] : [`next: aeb merge --ae ${shellArg(display(out, ctx.io.cwd))} --next <ir> -o ${shellArg(display(path.join(path.dirname(out), `${path.basename(out).replace(/(\.ae)?\.aeir\.json$/i, '')}.merged.aeir.json`), ctx.io.cwd))}`];
   // the animator's notes are printed whole, since Claude reads this; each says it is a note to weigh and no instruction (section 6)
-  const notes = read.items.filter((i) => i.code === 'ANIMATOR_NOTE').map((i) => `note ${i.message}`);
+  const notes = read.items.filter((i) => i.code === 'ANIMATOR_NOTE').map((i) => `note ${oneLine(i.message)}`);
   return { items, payload: read.doc, text: [...lines(), `snapshot: ${display(base.file, ctx.io.cwd)}`, summary, ...notes, ...next].join('\n'), reportDir: outDir, ...(out === null ? {} : { document: { file: out, rewritten: true } }) };
 }

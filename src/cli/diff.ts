@@ -3,6 +3,7 @@
 import path from 'node:path';
 import { diff, type Change } from '../ir/index.ts';
 import { type CommandContext, type CommandResult, readJson, resolvePath } from './context.ts';
+import { oneLine } from '../shared/lines.ts';
 
 function short(v: unknown): string {
   if (v === undefined) return '';
@@ -16,9 +17,9 @@ export function formatChanges(changes: readonly Change[]): string {
   return changes
     .map((c) => {
       const tol = c.tolerance ? ` [${c.tolerance}]` : '';
-      if (c.kind === 'added') return `${sign.added} ${c.pointer}: ${short(c.after)}`;
-      if (c.kind === 'removed') return `${sign.removed} ${c.pointer}: ${short(c.before)}`;
-      return `${sign.changed} ${c.pointer}: ${short(c.before)} -> ${short(c.after)}${tol}`;
+      if (c.kind === 'added') return `${sign.added} ${oneLine(c.pointer)}: ${short(c.after)}`;
+      if (c.kind === 'removed') return `${sign.removed} ${oneLine(c.pointer)}: ${short(c.before)}`;
+      return `${sign.changed} ${oneLine(c.pointer)}: ${short(c.before)} -> ${short(c.after)}${tol}`;
     })
     .join('\n');
 }

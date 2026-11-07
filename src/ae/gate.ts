@@ -21,6 +21,7 @@
 import { parse } from 'acorn';
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { oneLine } from '../shared/lines.ts';
 
 export type GateRule = 'parse' | 'non-ascii' | 'line-separator' | 'include-missing' | 'unreadable';
 
@@ -242,6 +243,6 @@ export function gateScript(entry: string, opts: GateOptions = {}): GateResult {
 /** One line per problem, `file:line:column rule: message`, for reports and terminal output. */
 export function formatProblems(problems: GateProblem[], relativeTo?: string): string {
   return problems
-    .map((p) => `${relativeTo ? path.relative(relativeTo, p.file) : p.file}:${p.line}:${p.column} ${p.rule}: ${p.message}`)
+    .map((p) => oneLine(`${relativeTo ? path.relative(relativeTo, p.file) : p.file}:${p.line}:${p.column} ${p.rule}: ${p.message}`))
     .join('\n');
 }

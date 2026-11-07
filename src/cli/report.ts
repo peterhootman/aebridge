@@ -14,6 +14,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ReportItem } from '../ir/index.ts';
+import { jsonText, mdCell, mdCode, oneLine } from '../shared/lines.ts';
 import { realOr } from './paths.ts';
 
 export type Level = ReportItem['level'];
@@ -96,11 +97,25 @@ export interface ReportDocument {
 }
 
 const DOCUMENT_LINE = /^Document: `(.+)`$/;
+/** A path that holds a line ending or a control character, which would end the line, written as a JSON string on one line. */
+const DOCUMENT_JSON = /^Document: (".*")$/;
+
+/** The third line of report.md: the path in a code span, or as a JSON string where it holds what oneLine folds, so that documentOf reads back the path itself. */
+function documentLine(document: string): string {
+  if (oneLine(document) === document) return `Document: \`${document}\``;
+  return `Document: ${jsonText(document)}`;
+}
 
 /** The document a report.md names on its third line, or null: a report no document owns, being another owner's file, a missing one, one a command with no document wrote, or one from before the line. */
 function documentOf(md: string): string | null {
   try {
-    return DOCUMENT_LINE.exec(readFileSync(md, 'utf8').split('\n')[2] ?? '')?.[1] ?? null;
+    const line = readFileSync(md, 'utf8').split('\n')[2] ?? '';
+    const json = DOCUMENT_JSON.exec(line);
+    if (json !== null) {
+      const v: unknown = JSON.parse(json[1] as string);
+      return typeof v === 'string' ? v : null;
+    }
+    return DOCUMENT_LINE.exec(line)?.[1] ?? null;
   } catch {
     return null;
   }
@@ -163,18 +178,11 @@ function withoutRepeats(rows: readonly ReportItem[], newer: readonly ReportItem[
   return rows.filter((i) => !repeated.has(rowKey(i)));
 }
 
-function mdCell(s: string): string {
-  return s.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|');
-}
-
-function code(s: string): string {
-  return '`' + s.replace(/`/g, "'") + '`';
-}
 
 /** report.md: the document, a count table per stage, then one table per stage, most severe first. */
 export function renderReportMd(items: readonly ReportItem[], document: string | null = null): string {
   const lines: string[] = [REPORT_MD_HEADER, ''];
-  if (document !== null) lines.push(`Document: \`${document}\``, '');
+  if (document !== null) lines.push(documentLine(document), '');
   if (items.length === 0) {
     lines.push('No findings. report.json holds the same (empty) list.', '');
     return lines.join('\n');
@@ -187,7 +195,7 @@ export function renderReportMd(items: readonly ReportItem[], document: string | 
     lines.push('## Worst layers', '', '| Compare | Layer | Diff ratio | Diff box |', '|---|---|---:|---|');
     for (const sm of summaries) {
       const d = (sm.data ?? {}) as { label?: string; worst?: { id: string; ratio: number; diffBBox: number[] | null }[] };
-      for (const w of (d.worst ?? []).slice(0, 5)) lines.push(`| ${mdCell(d.label ?? sm.stage)} | ${code(w.id)} | ${(w.ratio * 100).toFixed(2)}% | ${w.diffBBox ? w.diffBBox.join(', ') : ''} |`);
+      for (const w of (d.worst ?? []).slice(0, 5)) lines.push(`| ${mdCell(d.label ?? sm.stage)} | ${mdCode(w.id)} | ${(w.ratio * 100).toFixed(2)}% | ${w.diffBBox ? w.diffBBox.join(', ') : ''} |`);
     }
     lines.push('');
   }
@@ -209,7 +217,7 @@ export function renderReportMd(items: readonly ReportItem[], document: string | 
       if (it.fallback) msg += ` (fallback: ${it.fallback})`;
       if (it.evidence) msg += ` [evidence: ${it.evidence}]`;
       if (it.calibration) msg += ` [calibration: ${it.calibration}]`;
-      lines.push(`| ${it.level} | ${code(it.code)} | ${it.at !== undefined ? code(it.at) : ''} | ${mdCell(msg)} |`);
+      lines.push(`| ${it.level} | ${mdCode(it.code)} | ${it.at !== undefined ? mdCode(it.at) : ''} | ${mdCell(msg)} |`);
     }
   }
   lines.push('');

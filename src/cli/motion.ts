@@ -24,6 +24,7 @@ import { EVIDENCE_JSON_INVALID, EXPORT_MISSING, exportTimingLine } from './evide
 import { assetDirFor, assetRootFor, irOutPath, readIr, writeIr } from './files.ts';
 import { display, realOr } from './paths.ts';
 import { CLI_CODES, CliError, heldRows, item, namingIr, type ReportDocument } from './report.ts';
+import { oneLine } from '../shared/lines.ts';
 
 const STAGE = 'motion';
 /** One EASE_ROUNDTRIP_FAILED per failing row up to this many; ease-check.json holds them all. */
@@ -122,7 +123,7 @@ function summaryLines(doc: AeirProject, items: readonly ReportItem[]): string[] 
 
 /** Every warning in full: stdout is what Claude reads first, and a count alone sends it to report.md for what it needed here. */
 function warnLines(items: readonly ReportItem[]): string[] {
-  return items.filter((i) => i.level === 'warn').map((i) => `warn ${i.code}: ${i.message}`);
+  return items.filter((i) => i.level === 'warn').map((i) => `warn ${i.code}: ${oneLine(i.message)}`);
 }
 
 /**
@@ -151,7 +152,7 @@ function refused(err: MotionError, reportDir: string, document: ReportDocument, 
   const text = err.message.replace('<ir>', () => shown);
   const message = text.startsWith(`${err.code}: `) ? text.slice(err.code.length + 2) : text;
   const items: ReportItem[] = [...err.items, item('error', err.code, STAGE, message, err.at === undefined ? {} : { at: err.at })];
-  return { items, payload: null, text, reportDir, document, reached: [STAGE], exitCode: 1 };
+  return { items, payload: null, text: oneLine(text), reportDir, document, reached: [STAGE], exitCode: 1 };
 }
 
 /** aeb motion run <script.ts|js> --scene <ir> -o <ir> [--no-separate] [--no-rescale]. */
@@ -434,6 +435,6 @@ export function runMotionVerify(ctx: CommandContext): CommandResult {
   } catch (err) {
     if (!(err instanceof VerifyStop)) throw err;
     items.push(err.item);
-    return { items, payload: null, text: err.message, reportDir: outDir, ...document, reached: [STAGE], exitCode: 1 };
+    return { items, payload: null, text: oneLine(err.message), reportDir: outDir, ...document, reached: [STAGE], exitCode: 1 };
   }
 }

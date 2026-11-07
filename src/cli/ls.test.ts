@@ -158,3 +158,21 @@ test('aeb ls --json prints { layers } and writes nothing beside the IR', async (
   assert.equal(bad.code, 2);
   assert.match(bad.stderr, /INPUT_UNREADABLE/);
 });
+
+test('a name or an id holding a line ending or a control shows as the string literal a selector writes, and forges no row of aeb ls', () => {
+  const doc = loadFixture();
+  const card = doc.comps.flatMap((c) => c.layers).find((l) => l.id === 'fig:1:3') as Layer;
+  card.name = card.figmaName = 'Card\n9  Card/CTA  shape  content  fig:9:9';
+  (doc.comps[0] as Comp).name = 'Main\r\u001b[2K';
+  assert.ok(doc.fonts.length > 0, 'the fixture holds a font');
+  (doc.fonts[0] as { id: string }).id = 'font:Helvetica\n  font:Inter-Bold  Inter Bold';
+  const text = formatLs(doc, lsRows(doc));
+  assert.doesNotMatch(text, /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029]|\r/);
+  const lines = text.split('\n');
+  assert.equal(lines.some((l) => l.startsWith('9  Card/CTA')), false, text);
+  assert.equal(lines.some((l) => l.startsWith('  font:Inter-Bold')), false, 'a font id forges no font line');
+  assert.ok(text.includes('"Card\\n9  Card/CTA  shape  content  fig:9:9"'), text);
+  assert.equal(JSON.parse('"Card\\n9  Card/CTA  shape  content  fig:9:9"'), card.figmaName, 'what it shows, pasted, is the name');
+  assert.match(text, /^comp "Main\\r\\u001b\[2K" \(/m);
+  assert.ok(lines.includes(`  "font:Helvetica\\n  font:Inter-Bold  Inter Bold"  ${doc.fonts[0]?.family} ${doc.fonts[0]?.style}`), text);
+});

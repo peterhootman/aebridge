@@ -14,6 +14,7 @@ import { type CommandContext, type CommandResult, flag, oneOf, readJson, resolve
 import { CLI_CODES, CliError, item, namingIr } from './report.ts';
 import { assetRootFor, frameList } from './files.ts';
 import { display } from './paths.ts';
+import { oneLine } from '../shared/lines.ts';
 
 /** handoff/<name>-<nn> with nn the next free two-digit number under <cwd>/handoff. */
 export function nextHandoffDir(cwd: string, name: string): string {
@@ -106,6 +107,6 @@ export function runBuildAe(ctx: CommandContext): CommandResult {
     const message = err.message.replace('<ir>', () => shown);
     const items: ReportItem[] = namingIr(err.report, shown);
     if (!items.some((i) => i.level === 'error')) items.push(item('error', err.code, 'build', message));
-    return { items, payload: null, text: message, reportDir: path.dirname(file), document: { file }, reached: ['build'], exitCode: 1 };
+    return { items, payload: null, text: oneLine(message), reportDir: path.dirname(file), document: { file }, reached: ['build'], exitCode: 1 };
   }
 }

@@ -9,6 +9,7 @@ import { REGISTRY } from './handlers.ts';
 import { CLI_CODES, CliError, banner, dropStage, exitCodeFor, writeReport } from './report.ts';
 import { display, packageVersion } from './paths.ts';
 import type { ReportItem } from '../ir/index.ts';
+import { printable } from '../shared/lines.ts';
 
 export const defaultIo = (): Io => ({
   stdout: (s) => {
@@ -116,7 +117,10 @@ function oneLine(s: string): string {
  * error, an unimplemented command or a failure before the command could report.
  */
 export async function main(argv: readonly string[], ioIn?: Io): Promise<number> {
-  const io = ioIn ?? defaultIo();
+  const raw = ioIn ?? defaultIo();
+  // what aeb prints for a person, a handler's own lines included, passes through printable, so no name, message or path in it moves the
+  // cursor or drives the terminal; --json goes out as JSON.stringify wrote it, through raw
+  const io: Io = { ...raw, stdout: (s) => raw.stdout(printable(s)), stderr: (s) => raw.stderr(printable(s)) };
   const args = [...argv];
   // only the real process (bin/aeb.js passes no Io) re-executes itself; tests and library callers never do
   if (ioIn === undefined && systemCaPlan(args, io.env, process.execArgv, process.allowedNodeEnvironmentFlags) === 'reexec') {
@@ -150,7 +154,7 @@ export async function main(argv: readonly string[], ioIn?: Io): Promise<number> 
       return 2;
     }
     const message = `unknown command ${JSON.stringify(args[0])}; aeb --help lists the commands`;
-    if (json) io.stdout(envelope(CLI_CODES.usage, message, []));
+    if (json) raw.stdout(envelope(CLI_CODES.usage, message, []));
     io.stderr(`aeb: ${message}\n`);
     return 2;
   }
@@ -164,7 +168,7 @@ export async function main(argv: readonly string[], ioIn?: Io): Promise<number> 
 
   const fail = (err: CliError): number => {
     const items = err.items.length > 0 ? err.items : [{ level: 'error' as const, code: err.code, stage: spec.stage, message: err.message }];
-    if (json) io.stdout(envelope(err.code, err.message, items));
+    if (json) raw.stdout(envelope(err.code, err.message, items));
     const hint = err.code === CLI_CODES.usage ? ` (usage: ${commandUsage(spec)}; aeb ${name} --help)` : '';
     io.stderr(`aeb ${name}: failed | ${err.code}: ${oneLine(err.message)}${hint}\n`);
     return err.exitCode;
@@ -204,15 +208,15 @@ export async function main(argv: readonly string[], ioIn?: Io): Promise<number> 
       reportShown = display(written.md, io.cwd);
       if (result.settles !== undefined && result.document !== undefined) dropStage(result.settles, spec.stage, result.document.file);
     } catch (err) {
-      io.stderr(`aeb ${name}: could not write report.json beside the output: ${(err as Error).message}\n`);
+      io.stderr(`aeb ${name}: could not write report.json beside the output: ${oneLine((err as Error).message)}\n`);
     }
   }
   if (ctx.json) {
     if (result.payload === null) {
       const first = result.items.find((i) => i.level === 'error');
-      io.stdout(envelope(first ? first.code : CLI_CODES.failed, first ? first.message : 'no payload', result.items));
+      raw.stdout(envelope(first ? first.code : CLI_CODES.failed, first ? first.message : 'no payload', result.items));
     } else {
-      io.stdout(JSON.stringify(result.payload, null, 2) + '\n');
+      raw.stdout(JSON.stringify(result.payload, null, 2) + '\n');
     }
   } else if (result.text !== undefined && result.text.length > 0) {
     io.stdout(result.text.endsWith('\n') ? result.text : `${result.text}\n`);

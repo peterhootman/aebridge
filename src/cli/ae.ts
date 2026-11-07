@@ -14,6 +14,10 @@ import { exportTimingLine } from './evidence.ts';
 import { newestExportTiming } from './motion.ts';
 import { CLI_CODES, CliError, item } from './report.ts';
 import { display, repoRoot } from './paths.ts';
+import { oneLine } from '../shared/lines.ts';
+
+/** A launch's refusal as printed: on one line, but for a parse error, whose problems go one to a line, each folded by formatProblems. */
+export const launchText = (err: LaunchError): string => (err.code === 'SCRIPT_PARSE_ERROR' ? err.message : oneLine(err.message));
 
 /**
  * What an exporter's run says about its own time. The launcher's number starts when osascript does, so it holds the wait for After
@@ -156,7 +160,7 @@ export function runAePin(ctx: CommandContext): CommandResult {
     const since = typeof pin === 'object' && pin.pinnedAt !== undefined ? ` since ${pin.pinnedAt}` : '';
     return { items: [], payload: { app, pinFile, installs: now.installs }, text: `pinned: ${app}${since} (${pinFile}); aeb ae run and aeb probe run address it unless --ae-path names another`, reportDir: null };
   } catch (err) {
-    if (err instanceof LaunchError) return { items: [err.item], payload: null, text: err.message, reportDir: null, exitCode: 1 };
+    if (err instanceof LaunchError) return { items: [err.item], payload: null, text: launchText(err), reportDir: null, exitCode: 1 };
     throw err;
   }
 }
@@ -168,7 +172,7 @@ export function runAeClearLock(ctx: CommandContext): CommandResult {
     const script = old !== null && old !== 'unparsable' ? ` it held ${old.script}` : '';
     return { items: [], payload: { cleared: old !== null }, text: old === null ? 'no launch lock to clear' : `cleared the launch lock;${script}`, reportDir: null };
   } catch (err) {
-    if (err instanceof LaunchError) return { items: [err.item], payload: null, text: err.message, reportDir: null, exitCode: 1 };
+    if (err instanceof LaunchError) return { items: [err.item], payload: null, text: launchText(err), reportDir: null, exitCode: 1 };
     throw err;
   }
 }
@@ -201,7 +205,7 @@ export async function runAeRun(ctx: CommandContext): Promise<CommandResult> {
   try {
     result = await run(target, opts);
   } catch (err) {
-    if (err instanceof LaunchError) return { items: [err.item], payload: null, text: err.message, reportDir, exitCode: 1 };
+    if (err instanceof LaunchError) return { items: [err.item], payload: null, text: launchText(err), reportDir, exitCode: 1 };
     throw err;
   }
   const problems = runProblems(result, ctx.spec.stage);
@@ -211,9 +215,9 @@ export async function runAeRun(ctx: CommandContext): Promise<CommandResult> {
   const split = spent ? ` (${spent.waitMs} ms until After Effects reached the script, ${spent.runMs} ms running it)` : '';
   const lines = [`ran ${display(result.script, ctx.io.cwd)} via ${result.path}${result.app.name ? ` (${result.app.name}, ${result.app.by})` : ''}: exit ${result.exit} after ${result.ms} ms${split}`];
   if (spent) lines.push(spent.line);
-  if (result.status) lines.push(result.status);
+  if (result.status) lines.push(oneLine(result.status));
   const next = nextStep(result.script, reportDir, ctx.io.cwd);
-  if (!ok) lines.push(`the run did not complete: ${items[0]?.message ?? 'see the report'}`);
+  if (!ok) lines.push(`the run did not complete: ${oneLine(items[0]?.message ?? 'see the report')}`);
   else if (next !== null) lines.push(next);
   return {
     items,

@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFile
 import os from 'node:os';
 import path from 'node:path';
 import type { ExportDoc, RunJson } from '../ir/types.ts';
-import { ingestEvidence, readBundleManifest, readChannelParts, readEvidence, runJsonProblems } from './evidence.ts';
+import { ingestEvidence, readBundleManifest, readChannelParts, readEvidence, renderSummary, runJsonProblems } from './evidence.ts';
 import { RifxError } from './rifx.ts';
 import { channelNames, projectWithFolders } from './test-rifx.ts';
 
@@ -422,4 +422,28 @@ test('textReadbackItems: a line-count mismatch is an error, a first baseline mor
     ['TEXT_REFLOW_RISK', 'error', 'aeb:fig:1'],
     ['TEXT_BASELINE_READBACK', 'warn', 'aeb:fig:3'],
   ]);
+});
+
+test('summary.md holds its lines whatever After Effects wrote: a heading from the folder name, a layer name that opens a block, AE\'s lone \\r', () => {
+  const res = {
+    bundleDir: '/w/handoff/home\n## Forged heading',
+    run: null,
+    source: null,
+    expected: null,
+    manifest: null,
+    frames: [],
+    items: [{ level: 'error', code: 'EVIDENCE_LAYER_FAILED', stage: 'evidence', at: 'aeb:fig:1:2', message: 'Error: one.\rTwo | three' }],
+    layers: [
+      { token: 'aeb:fig:1:2', name: '# Hero\r| x |', status: 'failed', failed: { step: 'build', error: 'in comp ‘host’. \rError: layer named ‘nobody’', line: 3 } },
+      { token: 'aeb:fig:1:3', name: '> quote', status: 'missing' },
+    ],
+  } as unknown as Parameters<typeof renderSummary>[0];
+  const md = renderSummary(res);
+  assert.doesNotMatch(md, /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029]|\r/);
+  const lines = md.split('\n');
+  assert.equal(lines[0], '# Evidence summary: home ## Forged heading');
+  assert.equal(lines.filter((l) => l.startsWith('#')).every((l) => /^(# Evidence summary|## (Failures|Font substitutions|Layers|Frames|Report items))/.test(l)), true, lines.filter((l) => l.startsWith('#')).join('\n'));
+  assert.ok(lines.includes('- \\# Hero \\| x \\| (aeb:fig:1:2): failed at build: in comp ‘host’. Error: layer named ‘nobody’ (line 3)'), md);
+  assert.ok(lines.includes('- \\> quote (aeb:fig:1:3): never built (not in run.json)'), md);
+  assert.ok(lines.includes('- error EVIDENCE_LAYER_FAILED at aeb:fig:1:2: Error: one. Two \\| three'), md);
 });

@@ -20,10 +20,9 @@ This folder holds what the reviews of Phase 3's read side found and what the rep
 ## How to resume
 
 1. A new blind attack before the read side is called done (the coordinator's gates and the sabotages rerun are done, `repair-stages/stageD-gates.md`). Keep what must last in this repo: macOS's temp cleaner empties scratchpad files not read for three days.
-2. The lone `\r` in `report.md` (the contract's "Open after the repair"). The two installs are settled: Peter kept both and pinned 26.5 (`aeb ae pin`), and a launch never starts a second After Effects (P3-68).
-3. Peter's answers on the open questions above, each a ruling.
-4. The update stage, with the three additions that land there: the display held on for the run with a report-only stall scan, every text style member on new text layers, and the failure-path and one-Undo probes. Its `setText` writes only the members next changed (P3-52), and the gate's half of a broken expression.
-5. The wiring step folds the rulings into `docs/ARCHITECTURE.md`, whose 11.2 is stale against P3-34.
+2. Peter's answers on the open questions above, each a ruling. Settled the same day: the two installs (Peter kept both and pinned 26.5, and a launch never starts a second After Effects, P3-68) and the lone `\r` in `report.md`, with every other line from other people's text (P3-69).
+3. The update stage, with the three additions that land there: the display held on for the run with a report-only stall scan, every text style member on new text layers, and the failure-path and one-Undo probes. Its `setText` writes only the members next changed (P3-52), and the gate's half of a broken expression.
+4. The wiring step folds the rulings into `docs/ARCHITECTURE.md`, whose 11.2 is stale against P3-34.
 
 ## What is here
 

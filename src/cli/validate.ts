@@ -8,6 +8,7 @@ import { type CommandContext, type CommandResult, readJson, resolvePath, flag, s
 import { shellArg } from '../shared/shell.ts';
 import { display } from './paths.ts';
 import { CLI_CODES, CliError, namingIr } from './report.ts';
+import { oneLine } from '../shared/lines.ts';
 
 export const AE_VERSION_ABOVE_TARGET = 'AE_VERSION_ABOVE_TARGET';
 
@@ -98,7 +99,7 @@ export function runValidate(ctx: CommandContext): CommandResult {
   } else {
     degraded.push('lint (the document does not match the schema)');
   }
-  const lines = items.map((i) => `${i.level.padEnd(11)} ${i.code}${i.at !== undefined ? ` ${i.at}` : ''}: ${i.message}`);
+  const lines = items.map((i) => `${i.level.padEnd(11)} ${i.code}${i.at !== undefined ? ` ${oneLine(i.at)}` : ''}: ${oneLine(i.message)}`);
   return {
     items,
     payload: items,

@@ -23,6 +23,7 @@ import path from 'node:path';
 import { parse } from 'acorn';
 import type { BuildDoc, ExportDoc, Layer, ReportItem, RunJson, Snapshot } from '../ir/types.ts';
 import { validateContract } from '../ir/validate.ts';
+import { mdCell as cell, mdLead, oneLine } from '../shared/lines.ts';
 import { shellArg } from '../shared/shell.ts';
 import { readChannelParts as readPartChannels, RifxError, walkRifx } from './rifx.ts';
 
@@ -921,7 +922,7 @@ export function readEvidence(dir: string, opts: EvidenceOptions = {}): EvidenceR
 // summary.md
 
 function mdCell(s: unknown): string {
-  return String(s ?? '').replace(/\|/g, '\\|').replace(/\r?\n|\r/g, ' ');
+  return cell(String(s ?? ''));
 }
 
 export function renderSummary(res: EvidenceResult): string {
@@ -929,7 +930,7 @@ export function renderSummary(res: EvidenceResult): string {
   const L: string[] = [];
   const errors = res.items.filter((i) => i.level === 'error').length;
   const warns = res.items.filter((i) => i.level === 'warn').length;
-  L.push(`# Evidence summary: ${path.basename(res.bundleDir)}`, '');
+  L.push(`# Evidence summary: ${oneLine(path.basename(res.bundleDir))}`, '');
   const human = res.items.filter((i) => i.level === 'needs-human').length;
   // a failed compare gate is an error item (COMPARE_FAILED), so the verdict and the exit status follow the gates
   L.push(`Verdict: ${errors ? `${errors} error(s)` : 'no errors'}, ${human ? `${human} needs-human, ` : ''}${warns} warning(s).`, '');
@@ -941,7 +942,7 @@ export function renderSummary(res: EvidenceResult): string {
     if (run.projectPath) L.push(`- Project: ${mdCell(run.projectPath)}`);
     const s = run.summary as Partial<RunJson['summary']>;
     L.push(`- Summary: ${mdCell(s.layers)} layers, ${mdCell(s.built)} built, ${mdCell(s.failed)} failed, ${mdCell(s.skipped)} skipped, ${mdCell(s.textLayers)} text, ${mdCell(s.substitutedFonts)} substituted font(s), ${mdCell(s.presets)} preset(s) with ${mdCell(s.presetFailures)} failure(s), ${mdCell(s.ms)} ms`);
-    L.push(`- Expected tree: ${res.expected ? path.relative(res.bundleDir, res.expected.file) || res.expected.file : 'not found'}`);
+    L.push(`- Expected tree: ${res.expected ? mdCell(path.relative(res.bundleDir, res.expected.file) || res.expected.file) : 'not found'}`);
   } else {
     L.push('No readable run.json: see the items below.');
   }
@@ -951,7 +952,7 @@ export function renderSummary(res: EvidenceResult): string {
   L.push('## Failures', '');
   if (failed.length === 0) L.push('None.');
   for (const l of failed) {
-    L.push(l.status === 'missing' ? `- ${mdCell(l.name ?? l.token)} (${l.token}): never built (not in run.json)` : `- ${mdCell(l.name ?? l.token)} (${l.token}): failed at ${mdCell(l.failed?.step)}: ${mdCell(l.failed?.error)} (line ${mdCell(l.failed?.line)})`);
+    L.push(l.status === 'missing' ? `- ${mdLead(l.name ?? l.token)} (${mdCell(l.token)}): never built (not in run.json)` : `- ${mdLead(l.name ?? l.token)} (${mdCell(l.token)}): failed at ${mdCell(l.failed?.step)}: ${mdCell(l.failed?.error)} (line ${mdCell(l.failed?.line)})`);
   }
   L.push('');
 
@@ -960,7 +961,7 @@ export function renderSummary(res: EvidenceResult): string {
   if (subs.length === 0) L.push('None.');
   for (const l of subs) {
     const f = l.font as NonNullable<LayerRow['font']>;
-    L.push(`- ${mdCell(l.name ?? l.token)}: ${mdCell(f.name)} is ${f.status === 'missing' ? 'missing' : 'substituted'}${f.chosen ? `, AE used ${mdCell(f.chosen)}` : ''}; candidates tried: ${mdCell((f.candidates ?? []).join(', ') || 'none')}`);
+    L.push(`- ${mdLead(l.name ?? l.token)}: ${mdCell(f.name)} is ${f.status === 'missing' ? 'missing' : 'substituted'}${f.chosen ? `, AE used ${mdCell(f.chosen)}` : ''}; candidates tried: ${mdCell((f.candidates ?? []).join(', ') || 'none')}`);
   }
   L.push('');
 

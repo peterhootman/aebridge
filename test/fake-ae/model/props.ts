@@ -879,14 +879,14 @@ export class PropertyApi extends PropertyBaseApi {
   }
   /**
    * The one failure the fake models, p55's: an expression naming a layer its comp does not hold, as `thisComp.layer("name")`, reads expressionEnabled true, falls back to the
-   * value under it and says AE's text. Every other expression runs. The text is filled when AE runs the expression, which a value read does; whether AE fills it before is p57's.
+   * value under it and says AE's text, with the lone \r p57 read between its two sentences. Every other expression runs. The text is filled when AE runs the expression, which a value read does; whether AE fills it before is p57's.
    */
   _runExpression(): boolean {
     const p = this._p;
     const scope = p.owner._expressionScope?.();
     const named = [...p.expression.matchAll(/thisComp\.layer\(\s*(["'])((?:(?!\1).)*)\1\s*\)/g)].map((m) => m[2] as string);
     const missing = scope === undefined ? undefined : named.find((n) => !scope.hasLayer(n));
-    p.expressionErrorText = missing === undefined || scope === undefined ? '' : `Expression disabled. Error at line 1 in property \u2018${p.name}\u2019 of layer ${scope.index} (\u2018${scope.name}\u2019) in comp \u2018${scope.comp}\u2019. Error: layer named \u2018${missing}\u2019 is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped`;
+    p.expressionErrorText = missing === undefined || scope === undefined ? '' : `Expression disabled. Error at line 1 in property \u2018${p.name}\u2019 of layer ${scope.index} (\u2018${scope.name}\u2019) in comp \u2018${scope.comp}\u2019. \rError: layer named \u2018${missing}\u2019 is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped`;
     return missing === undefined;
   }
 

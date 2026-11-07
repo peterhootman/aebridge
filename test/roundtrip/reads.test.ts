@@ -941,7 +941,8 @@ test('section 6, a broken expression is seen: the ingest says each expression AE
     noErrors(broken);
     const row = broken.items.find((i) => i.code === 'EXPRESSION_ERROR' && i.at === `${HOME_ID} ADBE Transform Group/ADBE Position`);
     assert.equal(row?.level, 'warn');
-    assert.match(row?.message ?? '', /"Header title" in comp "Header" ADBE Transform Group > ADBE Position: .*layer named .Header bar. is missing/);
+    assert.match(row?.message ?? '', /"Header title" in comp "Header" ADBE Transform Group > ADBE Position: [^]*layer named .Header bar. is missing/);
+    assert.ok((row?.message ?? '').includes('\u2019. \rError: layer named'), 'the row holds AE\'s text as it came, its lone \\r included (p57): report.md folds it, report.json keeps it');
     assert.deepEqual((row?.data as { expression?: string } | undefined)?.expression, 'thisComp.layer("Header bar").transform.position');
   });
 });

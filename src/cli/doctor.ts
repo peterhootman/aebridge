@@ -14,6 +14,7 @@ import { aebHome } from '../shared/home.ts';
 import { systemCaPlan } from './system-ca.ts';
 import { item } from './report.ts';
 import { packageVersion, repoRoot } from './paths.ts';
+import { oneLine } from '../shared/lines.ts';
 
 export const DOCTOR_NODE = 'DOCTOR_NODE';
 export const DOCTOR_PACKAGES = 'DOCTOR_PACKAGES';
@@ -273,7 +274,7 @@ export async function runDoctor(ctx: CommandContext): Promise<CommandResult> {
   const items = doctorItems(ctx.io.env, { figma, ae: flag(ctx, 'ae') });
   const fileKey = str(ctx, 'file');
   if (figma && fileKey) items.push(await figmaMetaProbe(ctx.io.env, fileKey, ctx.spec.stage));
-  const text = items.map((i) => `${i.level.padEnd(5)} ${i.code}: ${i.message}`).join('\n');
+  const text = items.map((i) => `${i.level.padEnd(5)} ${i.code}: ${oneLine(i.message)}`).join('\n');
   return {
     items,
     payload: items,

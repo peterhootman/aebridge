@@ -9,8 +9,11 @@ import path from 'node:path';
 import { test } from 'node:test';
 import type { ReportItem } from '../ir/index.ts';
 import { blank, decodePng, encodePng } from '../render/pixels.ts';
+import { formatProblems } from '../ae/gate.ts';
+import { LaunchError } from '../ae/launch.ts';
+import { printable } from '../shared/lines.ts';
 import { flagArg, PLAN_COMMAND, shellArg } from '../shared/shell.ts';
-import { nextStep } from './ae.ts';
+import { launchText, nextStep } from './ae.ts';
 import { renderCommandsDoc, tableRows } from './docs.ts';
 import { commandHelp, globalHelp } from './main.ts';
 import { COMMANDS, type CommandSpec } from './commands.ts';
@@ -104,10 +107,31 @@ test('a plain path prints as it stands, and one a shell would take apart prints 
   assert.equal(shellArg('a:~b'), '"a:~b"', 'bash expands ~ after :');
   assert.equal(shellArg('a=b~c'), 'a=b~c', 'control: only right after');
   assert.equal(shellArg(''), '""', 'a word that is not there shifts the next one');
+  assert.equal(shellArg('a\nb'), path.sep === '/' ? "$'a\\nb'" : '"a\nb"', 'a line ending goes out as ANSI-C quoting, not raw inside quotes');
   assert.equal(flagArg('keep', '-x'), '--keep=-x');
   assert.equal(flagArg('keep', ''), '--keep ""');
   assert.equal(flagArg('keep', 'a b'), '--keep "a b"');
   assert.equal(flagArg('keep', '-a b'), '--keep="-a b"');
+});
+
+test('a value holding a control character prints as $\'...\': one word that zsh and bash read back as the same bytes, and nothing printing folds', { skip: NO_SHELL }, () => {
+  const values = ['a\nb', 'work/x\nnext: aeb ae clear-lock', 'a\rb', 'a\tb', 'esc\u001b[2K', 'sep\u2028x', "it's\n!", 'back\\slash\n', 'c1\u0085', '$HOME\n`x`'];
+  for (const v of values) {
+    const printed = shellArg(v);
+    assert.equal(printable(printed), printed, `${JSON.stringify(v)}: printing changes nothing in it`);
+    assert.doesNotMatch(printed, /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/);
+    assert.deepEqual(shellWords(`x ${printed}`), ['x', v], JSON.stringify(v));
+  }
+});
+
+test('a launch refusal prints on one line, but a parse error keeps one line per problem, each folded', () => {
+  const problems = [
+    { file: 'b\rad.jsx', line: 1, column: 10, rule: 'non-ascii' as const, message: 'byte 0x01\r| forged' },
+    { file: 'b\rad.jsx', line: 2, column: 0, rule: 'parse' as const, message: 'not ES3: Unexpected\ncharacter' },
+  ];
+  const parse = new LaunchError('SCRIPT_PARSE_ERROR', `refused before launch, nothing was sent to After Effects:\n${formatProblems(problems)}`);
+  assert.deepEqual(launchText(parse).split('\n'), ['refused before launch, nothing was sent to After Effects:', 'b ad.jsx:1:10 non-ascii: byte 0x01 | forged', 'b ad.jsx:2:0 parse: not ES3: Unexpected character']);
+  assert.equal(launchText(new LaunchError('LAUNCH_FAILED', 'the pin /x/Adobe After Effects\n2026.app is gone')), 'the pin /x/Adobe After Effects 2026.app is gone');
 });
 
 test('a relative path that starts with a dash keeps ./ wherever it prints, so it pastes as a path', () => {

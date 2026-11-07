@@ -7,6 +7,7 @@ import type { AeirProject, Animated, Comp, Layer, ShapeItem, Vec2 } from '../ir/
 import { bounds, toComp, type Rect } from '../shared/index.ts';
 import { contentEntries } from './handles/contents.ts';
 import { chainNames } from './selectors.ts';
+import { escapeControls } from '../shared/lines.ts';
 
 export interface LsContentRow {
   /** Per-kind index in AE contents order, the n of fill(n), stroke(n), path(n), gradient(n), rect(n); 0-based (P2-13). */
@@ -287,6 +288,8 @@ export function formatLs(doc: AeirProject, rows: readonly LsRow[]): string {
   const table: string[][] = [];
   const flushTable = (): void => {
     if (table.length === 0) return;
+    // a name with a line ending would split its row in two, or forge one: one with a control character shows as the JSON string a selector's literal takes
+    for (const r of table) for (let c = 0; c < r.length; c++) r[c] = escapeControls(r[c] as string);
     const widths = (table[0] as string[]).map((_, c) => Math.max(...table.map((r) => (r[c] as string).length)));
     for (const r of table) out.push(r.map((cell, c) => (c === r.length - 1 ? cell : cell.padEnd(widths[c] as number))).join('  ').trimEnd());
     table.length = 0;
@@ -296,7 +299,7 @@ export function formatLs(doc: AeirProject, rows: readonly LsRow[]): string {
       flushTable();
       const comp = doc.comps.find((c) => c.id === row.comp) as Comp;
       if (out.length > 0) out.push('');
-      out.push(`comp ${comp.name} (${comp.id}) ${comp.width}x${comp.height} ${comp.fps} fps ${comp.durationFrames} frames`);
+      out.push(`comp ${escapeControls(comp.name)} (${escapeControls(comp.id)}) ${comp.width}x${comp.height} ${comp.fps} fps ${comp.durationFrames} frames`);
       table.push(['#', 'path', 'kind', 'role', 'id', 'bounds (comp)', 'pos', 'pos (comp)', 'flags']);
       currentComp = row.comp;
     }
@@ -324,7 +327,7 @@ export function formatLs(doc: AeirProject, rows: readonly LsRow[]): string {
   }
   flushTable();
   // comp.add.text and text.doc take a font by these ids (7.5)
-  if (doc.fonts.length > 0) out.push('', 'fonts', ...doc.fonts.map((f) => `  ${f.id}  ${f.family} ${f.style}`));
+  if (doc.fonts.length > 0) out.push('', 'fonts', ...doc.fonts.map((f) => `  ${escapeControls(f.id)}  ${escapeControls(`${f.family} ${f.style}`)}`));
   return out.join('\n');
 }
 

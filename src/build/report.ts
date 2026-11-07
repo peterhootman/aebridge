@@ -1,6 +1,7 @@
 // REPORT.md and README-RUN.txt of a bundle (ARCHITECTURE.md sections 6.1, 6.3, 6.8 and 15). Plain ASCII prose; no
 // em dashes (house rule).
 import type { BuildDoc, Comp, PlanDecision, ReportItem } from '../ir/types.ts';
+import { mdCell, oneLine } from '../shared/lines.ts';
 import type { ManifestLiteral } from './manifest.ts';
 
 export interface Prediction {
@@ -47,9 +48,7 @@ function countPresetUses(build: BuildDoc): number {
   return n;
 }
 
-function cell(s: string): string {
-  return s.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
-}
+const cell = mdCell;
 
 export interface ReportInput {
   build: BuildDoc;
@@ -108,7 +107,7 @@ export function reportMd(r: ReportInput): string {
   const p = r.prediction;
   const out: string[] = [];
   out.push(`# Build ${m.name} (${m.buildId})`, '');
-  out.push(`- Mode: ${m.mode}; AE target ${m.aeTarget}; calibration entry \`${r.calibrationEntry}\` (${r.calibrationMeasured ? 'measured' : 'default values, conservative mode'})`);
+  out.push(`- Mode: ${m.mode}; AE target ${oneLine(m.aeTarget)}; calibration entry \`${r.calibrationEntry}\` (${r.calibrationMeasured ? 'measured' : 'default values, conservative mode'})`);
   out.push(`- Comps: ${r.build.comps.length}; layers: ${p.shapeLayers} shape, ${p.textLayers} text, ${p.otherLayers} other`);
   out.push(`- Payload: ${p.payloadBytes} bytes in ${m.chunks.length} chunk(s); presets: ${m.presets.length} file(s) used ${p.presets} time(s); assets: ${m.assets.length}`);
   out.push(
@@ -131,8 +130,8 @@ export function reportMd(r: ReportInput): string {
   }
   const human = r.report.filter((it) => it.level === 'needs-human');
   if (human.length) {
-    out.push('', `## Needs a human (predicted for AE ${m.aeTarget})`, '');
-    for (const it of human) out.push(`- ${it.code}: ${it.message.replace(/\r?\n/g, ' ')}`);
+    out.push('', `## Needs a human (predicted for AE ${oneLine(m.aeTarget)})`, '');
+    for (const it of human) out.push(`- ${it.code}: ${oneLine(it.message)}`);
   }
   out.push('', '## Report', '');
   if (!r.report.length) out.push('Nothing to report.');
@@ -153,14 +152,14 @@ export function readmeRun(opts: { name: string; buildId: string; aeTarget: strin
     `aebridge build ${opts.buildId} (${opts.name})`,
     '',
     'HOW TO RUN',
-    `1. Open After Effects ${opts.aeTarget} or newer. No preference changes are needed.`,
+    `1. Open After Effects ${oneLine(opts.aeTarget)} or newer. No preference changes are needed.`,
     `2. Choose File > Scripts > Run Script File... and pick ${opts.name}.jsx in this folder.`,
     '3. Keep every file in this folder together: the script reads lib/, presets/, assets/ and the data files beside it.',
     '4. Wait for the report palette. Run one script at a time; starting a second script while one runs blocks After Effects.',
     `5. The working project is saved as ${opts.name}.aep in this folder.`,
     '',
     'EVIDENCE',
-    `The script saves these frames of the comp "${opts.compName}" into EVIDENCE/ by itself:`,
+    `The script saves these frames of the comp "${oneLine(opts.compName)}" into EVIDENCE/ by itself:`,
     ...opts.frames.map((f) => `  frame ${f} at ${seconds(f, opts.fps)} s -> EVIDENCE/frame-${f}.png`),
     'If a listed file is missing afterwards, open the comp, move the time indicator to the listed time, choose',
     'Composition > Save Frame As > File..., and save a PNG under the listed name. A render-queue item limited to these',

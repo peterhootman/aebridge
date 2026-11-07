@@ -23,6 +23,7 @@ import { assetDirFor, durationFlag, fpsFlag, irOutPath, pixelScaleFlag, relativi
 import { fetchOptions, homeDir } from './figma.ts';
 import { CLI_CODES, CliError, item } from './report.ts';
 import { display } from './paths.ts';
+import { oneLine } from '../shared/lines.ts';
 
 type FigmaModule = typeof import('../figma/index.ts');
 type Deps = import('../figma/index.ts').FigmaDeps;
@@ -44,7 +45,7 @@ function moduleError(err: unknown, stage: string): ReportItem[] | null {
 /** A failed import reports where a finished one would, beside the IR it would have written, and owns only the stages it got to (L-69, L-75). */
 function failure(items: ReportItem[], out: string, reached: readonly string[]): CommandResult {
   const first = items.find((i) => i.level === 'error');
-  return { items, payload: null, text: first ? `${first.code}: ${first.message}` : 'import failed', reportDir: path.dirname(out), document: { file: out }, reached, exitCode: 1 };
+  return { items, payload: null, text: first ? `${first.code}: ${oneLine(first.message)}` : 'import failed', reportDir: path.dirname(out), document: { file: out }, reached, exitCode: 1 };
 }
 
 /** Report codes after which the document is not a usable import: it is written under a .failed name, never as `out`. */
@@ -58,7 +59,7 @@ function done(ctx: CommandContext, doc: AeirProject, out: string, extra: ReportI
     relativizeAssets(doc, failedOut);
     writeIr(failedOut, doc);
     const items = [...doc.report, ...extra];
-    return { items, payload: null, text: `${fatal.code}: ${fatal.message}\nthe unplanned document was written to ${display(failedOut, ctx.io.cwd)} for inspection only; ${display(out, ctx.io.cwd)} was not written`, reportDir: path.dirname(out), document: { file: out }, reached: ['figma', 'import', 'plan'], exitCode: 1 };
+    return { items, payload: null, text: `${fatal.code}: ${oneLine(fatal.message)}\nthe unplanned document was written to ${display(failedOut, ctx.io.cwd)} for inspection only; ${display(out, ctx.io.cwd)} was not written`, reportDir: path.dirname(out), document: { file: out }, reached: ['figma', 'import', 'plan'], exitCode: 1 };
   }
   relativizeAssets(doc, out);
   writeIr(out, doc);
