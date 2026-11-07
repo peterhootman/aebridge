@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { shellArg } from '../shared/shell.ts';
+import { defaultPinFile, writePin } from './pin.ts';
 import {
   acquireLock,
   aeIsRunning,
@@ -30,6 +31,9 @@ import {
   findAfterFx,
   LaunchError,
   macAppName,
+  macAppPath,
+  pinnedApp,
+  runningAeApps,
   osascriptArgs,
   parsePs,
   parseTasklist,
@@ -93,6 +97,8 @@ function mockDeps(over: Partial<LaunchDeps> & { onSpawn?: (call: SpawnCall) => v
     },
     pid: 4242,
     installs: () => [],
+    // an aeb home of its own, so a pin this machine holds (aeb ae pin) never reaches a test's launch
+    env: { ...process.env, AEB_HOME: tmp() },
     ...rest,
   };
   return { deps, calls };
@@ -166,6 +172,145 @@ test('rule 8: the question goes to the app the launch would address, and a helpe
   assert.equal(aeIsRunning([AE_ROW]), true);
   assert.equal(aeIsRunning([{ pid: 1, command: '/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/Frameworks/x.app/Contents/MacOS/x' }]), false);
   assert.equal(aeIsRunning([{ pid: 1, command: 'vim /Users/me/Adobe After Effects notes.txt' }]), false);
+});
+
+// Two installs under one bundle id, as Creative Cloud left this Mac on 2026-11-07: 27.0 beside the measured 26.5.
+function twoInstalls(): { dir: string; installs: { folder: string; app: string; version: number }[]; app26: string; app27: string } {
+  const dir = tmp();
+  for (const y of ['2026', '2027']) mkdirSync(path.join(dir, `Adobe After Effects ${y}`, `Adobe After Effects ${y}.app`), { recursive: true });
+  const app = (y: string): string => path.join(dir, `Adobe After Effects ${y}`, `Adobe After Effects ${y}.app`);
+  return { dir, installs: macInstalls(dir), app26: app('2026'), app27: app('2027') };
+}
+const mainRow = (app: string): ProcessRow => ({ pid: 99133, command: `${app}/Contents/MacOS/After Effects` });
+// these build a macOS process row from a temporary path, which on Windows holds backslashes no ps line has
+const MAC_ROWS = { skip: process.platform === 'win32' ? 'a process row is a macOS path' : false };
+
+test('rule 8: with 26.5 running and 27.0 the newest install, nothing is asked or sent, since the question would start 27.0 beside it (2026-11-07)', MAC_ROWS, async () => {
+  const t = twoInstalls();
+  const lockFile = path.join(t.dir, 'ae.lock');
+  const launches: string[] = [];
+  const { deps, calls } = mockDeps({ installs: () => t.installs, listProcesses: () => [mainRow(t.app26)] });
+  await assert.rejects(run(script(t.dir, 'a.jsx', 'var a = 1;\n'), { deps, lockFile, onLaunch: (s) => launches.push(s) }), (e: unknown) => {
+    assert.ok(e instanceof LaunchError);
+    assert.equal(e.code, 'LAUNCH_OTHER_AE');
+    assert.match(e.message, /^Adobe After Effects 2026 is running, and this launch addresses Adobe After Effects 2027 \(the newest install, with nothing pinned\), which is not/);
+    assert.match(e.message, /would start a second After Effects beside the open one, so nothing was sent and the lock is free/);
+    assert.ok(e.message.includes(`--ae-path ${shellArg(t.app26)}`), 'the way out names the open app, quoted for the shell');
+    assert.ok(e.message.includes(`aeb ae pin ${shellArg(t.app26)}`));
+    assert.deepEqual(e.details, { running: [t.app26], app: 'Adobe After Effects 2027', by: 'newest-install' });
+    return true;
+  });
+  assert.equal(calls.length, 0, 'no question and no DoScriptFile: an AppleEvent to 27.0 is what started it');
+  assert.deepEqual(launches, []);
+  assert.equal(existsSync(lockFile), false, 'the lock is free');
+});
+
+test('rule 8: the addressed app is the one running: it is asked, then sent the script, both by its name, in whatever case --ae-path spells it', MAC_ROWS, async () => {
+  const t = twoInstalls();
+  const { deps, calls } = mockDeps({ installs: () => t.installs, listProcesses: () => [mainRow(t.app27)] });
+  const lockFile = path.join(t.dir, 'ae.lock');
+  const r = await run(script(t.dir, 'a.jsx', 'var a = 1;\n'), { deps, lockFile });
+  assert.deepEqual(r.app, { by: 'newest-install', name: 'Adobe After Effects 2027' });
+  assert.deepEqual(calls.map(isQuestion), [true, false]);
+  assert.equal(calls[0]?.args.at(-1), 'Adobe After Effects 2027');
+  assert.equal(calls[1]?.args.at(-1), 'Adobe After Effects 2027');
+  // the Mac's volumes ignore case, and so does an AppleScript app name: a lower-case --ae-path still names the open 27.0
+  const lower = await run(script(t.dir, 'b.jsx', 'var b = 1;\n'), { deps, lockFile, aePath: path.join(path.dirname(t.app27), 'adobe after effects 2027.app') });
+  assert.deepEqual(lower.app, { by: 'ae-path', name: 'adobe after effects 2027' });
+  assert.deepEqual(calls.slice(2).map(isQuestion), [true, false]);
+});
+
+test('rule 8: a bundle-id launch (one install) still asks whichever After Effects runs, since the id reaches the running one', async () => {
+  const dir = tmp();
+  const { deps, calls } = mockDeps({ installs: () => [], listProcesses: () => [AE_ROW] });
+  const r = await run(script(dir, 'a.jsx', 'var a = 1;\n'), { deps, lockFile: path.join(dir, 'ae.lock') });
+  assert.deepEqual(r.app, { by: 'bundle-id', name: null });
+  assert.deepEqual(calls.map(isQuestion), [true, false]);
+});
+
+test('rule 5, which app: the pin beats the newest install, --ae-path beats the pin, and the run says which', async () => {
+  const t = twoInstalls();
+  const pinFile = path.join(t.dir, 'pin.json');
+  writePin(pinFile, t.app26);
+  const lockFile = path.join(t.dir, 'ae.lock');
+  const { deps, calls } = mockDeps({ installs: () => t.installs });
+  const r = await run(script(t.dir, 'a.jsx', 'var a = 1;\n'), { deps, lockFile, pinFile });
+  assert.deepEqual(r.app, { by: 'pin', name: 'Adobe After Effects 2026' });
+  assert.ok(calls.at(-1)?.args.some((a) => a.includes('DoScriptFile')));
+  assert.equal(calls.at(-1)?.args.at(-1), 'Adobe After Effects 2026', 'the script goes to 26.5 by name');
+  const named = await run(script(t.dir, 'b.jsx', 'var b = 1;\n'), { deps, lockFile, pinFile, aePath: t.app27 });
+  assert.deepEqual(named.app, { by: 'ae-path', name: 'Adobe After Effects 2027' });
+});
+
+test('rule 5, which app: the pin lives in the aeb home, so AEB_HOME moves it and a launch with another home does not see it', async () => {
+  const t = twoInstalls();
+  const home = tmp();
+  writePin(defaultPinFile(home), t.app26);
+  const lockFile = path.join(t.dir, 'ae.lock');
+  const pinned = mockDeps({ installs: () => t.installs, env: { ...process.env, AEB_HOME: home } });
+  assert.deepEqual((await run(script(t.dir, 'a.jsx', 'var a = 1;\n'), { deps: pinned.deps, lockFile })).app, { by: 'pin', name: 'Adobe After Effects 2026' });
+  const elsewhere = mockDeps({ installs: () => t.installs });
+  assert.deepEqual((await run(script(t.dir, 'b.jsx', 'var b = 1;\n'), { deps: elsewhere.deps, lockFile })).app, { by: 'newest-install', name: 'Adobe After Effects 2027' });
+  assert.equal(defaultPinFile(home), path.join(home, '.aeb', 'ae-pin.json'));
+});
+
+test('rule 8 with a pin: 27.0 open and 26.5 pinned is refused the same way, and the message names the pin', MAC_ROWS, async () => {
+  const t = twoInstalls();
+  const pinFile = path.join(t.dir, 'pin.json');
+  writePin(pinFile, t.app26);
+  const { deps, calls } = mockDeps({ installs: () => t.installs, listProcesses: () => [mainRow(t.app27)] });
+  await assert.rejects(run(script(t.dir, 'a.jsx', 'var a = 1;\n'), { deps, lockFile: path.join(t.dir, 'ae.lock'), pinFile }), (e: unknown) => {
+    assert.ok(e instanceof LaunchError);
+    assert.equal(e.code, 'LAUNCH_OTHER_AE');
+    assert.ok(e.message.includes(`addresses Adobe After Effects 2026 (pinned in ${pinFile}), which is not`));
+    return true;
+  });
+  assert.equal(calls.length, 0);
+});
+
+test('rule 5, which app: a pin whose app is gone, or a pin file that holds no app, refuses before anything is asked or sent, and --ae-path never reads it', async () => {
+  const t = twoInstalls();
+  const pinFile = path.join(t.dir, 'pin.json');
+  const lockFile = path.join(t.dir, 'ae.lock');
+  const { deps, calls } = mockDeps({ installs: () => t.installs, listProcesses: () => [mainRow(t.app26)] });
+  writePin(pinFile, path.join(t.dir, 'Adobe After Effects 2025', 'Adobe After Effects 2025.app'));
+  await assert.rejects(run(script(t.dir, 'a.jsx', 'var a = 1;\n'), { deps, lockFile, pinFile }), (e: unknown) => {
+    assert.ok(e instanceof LaunchError);
+    assert.equal(e.code, 'LAUNCH_FAILED');
+    assert.match(e.message, /is gone .*nothing was sent: pin another with aeb ae pin <app>, or remove the pin with aeb ae pin --clear$/);
+    return true;
+  });
+  rmSync(pinFile);
+  mkdirSync(pinFile);
+  await assert.rejects(run(script(t.dir, 'a.jsx', 'var a = 1;\n'), { deps, lockFile, pinFile }), (e: unknown) => e instanceof LaunchError && e.code === 'LAUNCH_FAILED' && /is there but cannot be read.*aeb ae pin --clear/.test(e.message));
+  rmSync(pinFile, { recursive: true });
+  for (const text of ['{"app": 3}', 'not json', '[]', '{"app": ""}']) {
+    writeFileSync(pinFile, text);
+    await assert.rejects(run(script(t.dir, 'a.jsx', 'var a = 1;\n'), { deps, lockFile, pinFile }), (e: unknown) => e instanceof LaunchError && e.code === 'LAUNCH_FAILED' && /holds no pinned After Effects/.test(e.message));
+  }
+  assert.equal(calls.length, 0, 'nothing asked, nothing sent');
+  assert.equal(existsSync(lockFile), false);
+  assert.throws(() => pinnedApp(pinFile), /holds no pinned After Effects/);
+  const r = await run(script(t.dir, 'a.jsx', 'var a = 1;\n'), { deps, lockFile, pinFile, aePath: t.app26 });
+  assert.equal(r.app.by, 'ae-path');
+});
+
+test('runningAeApps names each running After Effects by its app, once, and skips its helpers and the Render Engine', () => {
+  const rows: ProcessRow[] = [
+    { pid: 1, command: '/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects' },
+    { pid: 2, command: '/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app/Contents/MacOS/After Effects -psn_0_1' },
+    { pid: 3, command: '/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/dynamiclinkmanager' },
+    { pid: 4, command: '/Applications/Adobe After Effects 2026/Adobe After Effects Render Engine 2026.app/Contents/MacOS/After Effects' },
+    { pid: 5, command: '/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app/Contents/MacOS/After Effects' },
+  ];
+  assert.deepEqual(runningAeApps(rows), [
+    { name: 'Adobe After Effects 2026', app: '/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app' },
+    { name: 'Adobe After Effects 2027', app: '/Applications/Adobe After Effects 2027/Adobe After Effects 2027.app' },
+  ]);
+  assert.equal(macAppPath('/x/Adobe After Effects 2026.app/'), '/x/Adobe After Effects 2026.app');
+  const t = twoInstalls();
+  assert.equal(macAppPath(path.dirname(t.app26)), t.app26, 'a folder resolves to the app inside it');
+  assert.throws(() => macAppPath(path.join(t.dir, 'nowhere'), 'aeb ae pin'), /^LaunchError: aeb ae pin .* is neither an \.app nor a folder holding one$/);
 });
 
 test('a non-ES3 script is refused with SCRIPT_PARSE_ERROR before any process is spawned or the lock is taken', async () => {

@@ -27,6 +27,8 @@
 //   5. Arguments, not interpolation: the script path (and, with aePath, the app name) reach the AppleScript
 //      program as argv items of `on run argv`; nothing derived from data is ever spliced into program text.
 //      The only interpolated value is the validated integer timeout.
+//      Which app: --ae-path, else this machine's pin (src/ae/pin.ts, `aeb ae pin`), else the installs (chooseMacApp). A pin
+//      that cannot be read, or whose app is gone, refuses (LAUNCH_FAILED) rather than falling back to another version.
 //   6. Background is fine: nothing here brings AE forward.
 //   7. Nobody watches a launched run: for a bundle script the launcher writes UNATTENDED_SIDECAR beside it before
 //      anything starts and removes it however the launch ends. The runtime and the exporter read only whether the
@@ -38,7 +40,10 @@
 //   8. Ask before sending: a running After Effects gets one trivial AppleEvent first (`count windows`, bound by its own
 //      `with timeout`, so nothing is killed). A launch into an AE that takes no events would wait out the whole --timeout
 //      and leave a DoScriptFile queued in it, to run whenever it wakes. No answer is LAUNCH_NO_ANSWER: nothing was sent and
-//      the lock is free. Not asked when AE is not running: a launch starts it, as it always did.
+//      the lock is free. Not asked when AE is not running: a launch starts it, as it always did. The question goes to the app
+//      the launch addresses, and an AppleEvent to an app that is not running starts it: with 26.5 running and 27.0 installed
+//      beside it, the question started 27.0 (2026-11-07). So when another After Effects runs and the addressed one does not,
+//      nothing is asked or sent (LAUNCH_OTHER_AE): the launcher never starts a second After Effects beside an open one.
 // macOS is the measured path ('applescript'). The Windows branch (AfterFX.exe -r, with -s "$.evalFile(...)" as
 // the documented fallback) is written to the 4 ae row but has never been run against a real After Effects:
 // UNTESTED, see the notes on runWindows.
@@ -51,6 +56,8 @@ import type { ReportItem } from '../ir/types.ts';
 import { formatProblems, gateScript, gateText, type GateProblem, type GateWarning } from './gate.ts';
 import { astGate, gateKind } from '../build/ast-gate.ts';
 import { readBundleManifest, stepsAfter } from './evidence.ts';
+import { defaultPinFile, readPin } from './pin.ts';
+import { shellArg } from '../shared/shell.ts';
 
 export const AE_BUNDLE_ID = 'com.adobe.AfterEffects.application';
 export const DEFAULT_TIMEOUT_S = 3600;
@@ -61,7 +68,7 @@ export const ANSWER_TIMEOUT_S = 30;
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
 export type RunPath = 'applescript' | 'afterfx-r' | 'afterfx-s';
-export type LaunchErrorCode = 'LAUNCH_BUSY' | 'SCRIPT_PARSE_ERROR' | 'LAUNCH_FAILED' | 'LAUNCH_TIMEOUT' | 'LAUNCH_NO_ANSWER';
+export type LaunchErrorCode = 'LAUNCH_BUSY' | 'SCRIPT_PARSE_ERROR' | 'LAUNCH_FAILED' | 'LAUNCH_TIMEOUT' | 'LAUNCH_NO_ANSWER' | 'LAUNCH_OTHER_AE';
 
 export interface RunResult {
   exit: number;
@@ -77,8 +84,8 @@ export interface RunResult {
   warnings: GateWarning[];
   /** The script's own result line as osascript printed it (the runtime's status line), or null when there is none. */
   status: string | null;
-  /** How the app was chosen: 'bundle-id' (Launch Services, one install), 'newest-install' or 'ae-path'. */
-  app: { by: 'bundle-id' | 'newest-install' | 'ae-path'; name: string | null };
+  /** How the app was chosen: 'bundle-id' (Launch Services, one install), 'newest-install', 'pin' (`aeb ae pin`) or 'ae-path'. */
+  app: { by: 'bundle-id' | 'newest-install' | 'pin' | 'ae-path'; name: string | null };
 }
 
 export interface ProcessRow {
@@ -117,10 +124,12 @@ export interface LaunchDeps {
 export interface RunOptions {
   /** Seconds for the AppleScript `with timeout` block (default 3600). Never enforced by killing anything. */
   timeout?: number;
-  /** macOS: the .app (or its folder) to target by name; Windows: AfterFX.exe or the AE install folder. */
+  /** macOS: the .app (or its folder) to target by name; Windows: AfterFX.exe or the AE install folder. Beats the pin. */
   aePath?: string;
   /** Lock file (default ~/.aeb/launch.lock). */
   lockFile?: string;
+  /** The pin a launch with no aePath addresses (default `<aeb home>/.aeb/ae-pin.json`, src/ae/pin.ts). */
+  pinFile?: string;
   /** Remove a lock left by a timed-out run before launching (the user says the AE script has finished). */
   clearLock?: boolean;
   /** Reserved-word mode for the gate: 'never' (6.9 default) or 'es3' (what the probe lint ran, see gate.ts). */
@@ -232,8 +241,9 @@ export function validateTimeout(timeout: number | undefined): number {
 
 /**
  * The AppleScript program, one line per -e. Without an app name it is the measured run.sh form wrapped in
- * `on run argv`; with one (from --ae-path) the app is addressed by name through `using terms from` so the
- * DoScriptFile term still compiles (unmeasured: the probe suite always addressed AE by bundle id).
+ * `on run argv`; with one (from --ae-path, the pin or the newest of two or more installs, rule 5) the app is addressed by
+ * name through `using terms from` so the DoScriptFile term still compiles (measured 2026-11-07: p56 and p57 ran this way on
+ * 26.5 with 27.0 installed beside it).
  */
 export function appleScriptProgram(timeout: number | undefined, withAppName: boolean): string[] {
   const t = validateTimeout(timeout);
@@ -275,24 +285,61 @@ export function answerArgs(appName?: string): string[] {
 
 /** Whether the process list holds a running After Effects: its main binary, not a helper and not the Render Engine. */
 export function aeIsRunning(rows: ProcessRow[]): boolean {
-  return rows.some((r) => /\/Adobe After Effects(?! Render Engine)[^/]*\.app\/Contents\/MacOS\/After Effects(\s|$)/.test(r.command));
+  return runningAeApps(rows).length > 0;
+}
+
+/** The .app an `--ae-path` (or `aeb ae pin`) names: the path itself, or the After Effects app inside a folder. `what` names the input in an error. */
+export function macAppPath(aePath: string, what = '--ae-path'): string {
+  const app = aePath.replace(/\/+$/, '');
+  if (app.endsWith('.app')) return app;
+  let entries: string[] = [];
+  try {
+    entries = readdirSync(app);
+  } catch {
+    throw new LaunchError('LAUNCH_FAILED', `${what} ${shellArg(aePath)} is neither an .app nor a folder holding one`, { aePath });
+  }
+  const found = entries.filter((e) => /^Adobe After Effects.*\.app$/i.test(e) && !/Render Engine/i.test(e)).sort().reverse()[0];
+  if (!found) throw new LaunchError('LAUNCH_FAILED', `no Adobe After Effects *.app inside ${shellArg(aePath)}`, { aePath });
+  return path.join(app, found);
 }
 
 /** The application name for `tell application <name>`: the .app's base name, found inside a folder if needed. */
 export function macAppName(aePath: string): string {
-  let app = aePath.replace(/\/+$/, '');
-  if (!app.endsWith('.app')) {
-    let entries: string[] = [];
-    try {
-      entries = readdirSync(app);
-    } catch {
-      throw new LaunchError('LAUNCH_FAILED', `--ae-path ${aePath} is neither an .app nor a folder holding one`, { aePath });
-    }
-    const found = entries.filter((e) => /^Adobe After Effects.*\.app$/.test(e) && !/Render Engine/i.test(e)).sort().reverse()[0];
-    if (!found) throw new LaunchError('LAUNCH_FAILED', `no Adobe After Effects *.app inside ${aePath}`, { aePath });
-    app = path.join(app, found);
+  return path.basename(macAppPath(aePath), '.app');
+}
+
+/**
+ * The app this machine's pin names (rule 5), or null with no pin. A pin that cannot be read, or whose app is gone, refuses:
+ * whoever pinned one version would otherwise get another without being told.
+ */
+export function pinnedApp(file: string): string | null {
+  const pin = readPin(file);
+  if (pin === null) return null;
+  if (pin === 'unreadable') {
+    throw new LaunchError('LAUNCH_FAILED', `the pin ${file} is there but cannot be read, so nothing was sent: remove it with aeb ae pin --clear, then pin again with aeb ae pin <app>`, { pinFile: file });
   }
-  return path.basename(app, '.app');
+  if (pin === 'unparsable') {
+    throw new LaunchError('LAUNCH_FAILED', `${file} holds no pinned After Effects ({ "app": "<path>" }), so nothing was sent: pin one again with aeb ae pin <app>, or remove it with aeb ae pin --clear`, { pinFile: file });
+  }
+  if (!existsSync(pin.app)) {
+    throw new LaunchError('LAUNCH_FAILED', `the After Effects this machine pins, ${pin.app}, is gone (${file}), so nothing was sent: pin another with aeb ae pin <app>, or remove the pin with aeb ae pin --clear`, { pinFile: file, app: pin.app });
+  }
+  return pin.app;
+}
+
+/** The main binary of an After Effects app, its name captured: not a helper inside it, not the Render Engine. */
+const AE_MAIN = /\/(Adobe After Effects(?! Render Engine)[^/]*)\.app\/Contents\/MacOS\/After Effects(\s|$)/;
+
+/** The After Effects apps running, one per app: the app's name (`Adobe After Effects 2026`) and its .app path as the process list shows it. */
+export function runningAeApps(rows: ProcessRow[]): { name: string; app: string }[] {
+  const out: { name: string; app: string }[] = [];
+  for (const r of rows) {
+    const m = AE_MAIN.exec(r.command);
+    if (!m) continue;
+    const app = r.command.slice(0, m.index + m[0].indexOf('.app/') + '.app'.length);
+    if (!out.some((o) => o.app === app)) out.push({ name: m[1] as string, app });
+  }
+  return out;
 }
 
 /**
@@ -322,10 +369,10 @@ export function macInstalls(applicationsDir = '/Applications', list: (dir: strin
 }
 
 /**
- * Which app the AppleScript addresses (6.10 rule 5). --ae-path wins. Otherwise the installs are listed newest first:
- * with exactly one (or none found), the measured bundle-id form is kept, since Launch Services can only pick that one;
- * with two or more, the newest is addressed by name through the `using terms from` form, so the choice does not depend
- * on Launch Services.
+ * Which app the AppleScript addresses (6.10 rule 5) when nothing is pinned (run() asks pinnedApp first). --ae-path wins.
+ * Otherwise the installs are listed newest first: with exactly one (or none found), the measured bundle-id form is kept,
+ * since Launch Services can only pick that one; with two or more, the newest is addressed by name through the
+ * `using terms from` form, so the choice does not depend on Launch Services.
  */
 export function chooseMacApp(aePath: string | undefined, installs: { app: string }[]): { by: RunResult['app']['by']; name: string | null } {
   if (aePath !== undefined) return { by: 'ae-path', name: macAppName(aePath) };
@@ -778,12 +825,35 @@ function waitChild(child: ChildLike, onSpawned: (pid: number | null) => void): P
   });
 }
 
+/** How a launch came to address its app, for a message. */
+function chosenBy(app: RunResult['app'], pinFile: string): string {
+  if (app.by === 'ae-path') return 'named by --ae-path';
+  if (app.by === 'pin') return `pinned in ${pinFile}`;
+  if (app.by === 'newest-install') return 'the newest install, with nothing pinned';
+  return 'by its bundle id';
+}
+
 /**
- * Rule 8: throws LAUNCH_NO_ANSWER when a running After Effects does not answer. Only a timeout refuses: any other failure
+ * Rule 8. With no After Effects running nothing is asked, since the launch starts the app it addresses. With another one
+ * running and the addressed app not, nothing is asked or sent (LAUNCH_OTHER_AE): the question itself would start that app
+ * beside the open one, as it started 27.0 beside a running 26.5 on 2026-11-07, and the script would follow it there. A
+ * bundle-id launch (name null) reaches whichever app holds the id, the running one among them, so it is asked as before.
+ * Throws LAUNCH_NO_ANSWER when the addressed After Effects does not answer. Only a timeout refuses: any other failure
  * of the question (a refused Automation permission, osascript missing) is the launch's to report, in its own words.
  */
-async function requireAnswer(deps: LaunchDeps, appName: string | null): Promise<void> {
-  if (!aeIsRunning(deps.listProcesses())) return;
+async function requireAnswer(deps: LaunchDeps, app: RunResult['app'], pinFile: string): Promise<void> {
+  const running = runningAeApps(deps.listProcesses());
+  if (running.length === 0) return;
+  const appName = app.name;
+  if (appName !== null && !running.some((o) => o.name.toLowerCase() === appName.toLowerCase())) {
+    const open = running[0] as { name: string; app: string };
+    const names = running.map((o) => o.name).join(' and ');
+    throw new LaunchError(
+      'LAUNCH_OTHER_AE',
+      `${names} ${running.length === 1 ? 'is' : 'are'} running, and this launch addresses ${appName} (${chosenBy(app, pinFile)}), which is not: sending it would start a second After Effects beside the open one, so nothing was sent and the lock is free. Quit ${running.length === 1 ? 'it' : 'them'} first, or send the script to the open one with --ae-path ${shellArg(open.app)}, or pin that one for every launch with aeb ae pin ${shellArg(open.app)}`,
+      { running: running.map((o) => o.app), app: appName, by: app.by },
+    );
+  }
   let r;
   try {
     r = await waitChild(deps.spawn('osascript', answerArgs(appName ?? undefined), { stdio: ['ignore', 'pipe', 'pipe'] }), () => undefined);
@@ -801,7 +871,8 @@ async function requireAnswer(deps: LaunchDeps, appName: string | null): Promise<
 
 /**
  * Runs one .jsx in After Effects and waits for it to finish. Gate first (SCRIPT_PARSE_ERROR), then the busy check
- * (LAUNCH_BUSY), then the lock, then a question to a running AE (LAUNCH_NO_ANSWER, macOS), then osascript (macOS) or AfterFX.exe (Windows, untested). Throws LaunchError for
+ * (LAUNCH_BUSY), then the lock, then the app (rule 5: --ae-path, the pin, whose refusal is LAUNCH_FAILED, or the installs), then a
+ * question to a running AE (LAUNCH_OTHER_AE when another one runs, LAUNCH_NO_ANSWER, macOS), then osascript (macOS) or AfterFX.exe (Windows, untested). Throws LaunchError for
  * a refusal or a launcher that cannot start; a script that ran and failed comes back as a nonzero `exit`.
  */
 export async function run(entry: string, opts: RunOptions = {}): Promise<RunResult> {
@@ -867,10 +938,13 @@ export async function run(entry: string, opts: RunOptions = {}): Promise<RunResu
   for (const signal of signals) process.once(signal, interrupted);
   try {
     if (sidecar !== null) writeSidecar(sidecar);
+    // rule 5: --ae-path, else the pin, else the installs
+    const pinFile = opts.pinFile ?? defaultPinFile(aebHome(deps.env, deps.platform));
+    const pinned = opts.aePath === undefined ? pinnedApp(pinFile) : null;
     if (deps.platform === 'darwin') {
-      const app = chooseMacApp(opts.aePath, opts.aePath === undefined ? deps.installs() : []);
+      const app: RunResult['app'] = pinned !== null ? { by: 'pin', name: macAppName(pinned) } : chooseMacApp(opts.aePath, opts.aePath === undefined ? deps.installs() : []);
       const args = osascriptArgs(script, timeout, app.name ?? undefined);
-      await requireAnswer(deps, app.name);
+      await requireAnswer(deps, app, pinFile);
       opts.onLaunch?.(script, timeout);
       const launchedAt = Date.now();
       const t0 = deps.now();
@@ -902,7 +976,7 @@ export async function run(entry: string, opts: RunOptions = {}): Promise<RunResu
       return { exit: r.code ?? -1, ms, launchedAt, path: 'applescript', script, stdout: r.stdout, stderr: r.stderr, signal: r.signal, warnings: gate.warnings, status: statusLine(r.stdout), app };
     }
     try {
-      return await runWindows(script, opts, deps, lockFile, info, gate.warnings, timeout);
+      return await runWindows(script, pinned !== null ? { ...opts, aePath: pinned } : opts, deps, lockFile, info, gate.warnings, timeout, pinned !== null);
     } catch (e) {
       if (e instanceof LaunchError && e.code === 'LAUNCH_TIMEOUT') keepLock = true;
       throw e;
@@ -993,7 +1067,7 @@ export function parseTasklist(csv: string): { pid: number; title: string }[] {
   return rows;
 }
 
-async function runWindows(script: string, opts: RunOptions, deps: LaunchDeps, lockFile: string, info: LockInfo, warnings: GateWarning[], timeout: number): Promise<RunResult> {
+async function runWindows(script: string, opts: RunOptions, deps: LaunchDeps, lockFile: string, info: LockInfo, warnings: GateWarning[], timeout: number, byPin = false): Promise<RunResult> {
   const exe = findAfterFx(deps.env, opts.aePath, {
     exists: (p) => existsSync(p),
     list: (d) => readdirSync(d),
@@ -1091,6 +1165,6 @@ async function runWindows(script: string, opts: RunOptions, deps: LaunchDeps, lo
     signal: r.signal,
     warnings,
     status: statusLine(r.stdout),
-    app: { by: opts.aePath !== undefined ? 'ae-path' : 'newest-install', name: exe },
+    app: { by: byPin ? 'pin' : opts.aePath !== undefined ? 'ae-path' : 'newest-install', name: exe },
   };
 }

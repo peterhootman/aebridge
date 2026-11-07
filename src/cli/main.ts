@@ -91,7 +91,7 @@ export function globalHelp(): string {
   });
   lines.push(
     '',
-    'every command accepts --json and -h/--help, writes report.json and report.md beside its output (aeb ls, aeb validate, aeb diff, aeb ae clear-lock, aeb figma mcp without --next or --record or with --next on a folder that does not exist yet, and the not built aeb import figma-motion have none, so they write no report), and prints one banner line on stderr.',
+    'every command accepts --json and -h/--help, writes report.json and report.md beside its output (aeb ls, aeb validate, aeb diff, aeb ae clear-lock, aeb ae pin, aeb figma mcp without --next or --record or with --next on a folder that does not exist yet, and the not built aeb import figma-motion have none, so they write no report), and prints one banner line on stderr.',
     'docs/commands.md lists every flag; docs/report-codes.md explains every report code.',
   );
   return lines.join('\n') + '\n';

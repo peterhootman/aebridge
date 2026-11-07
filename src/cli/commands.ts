@@ -397,6 +397,15 @@ export const COMMANDS: readonly CommandSpec[] = [
     json: '`{ cleared }`',
   },
   {
+    words: ['ae', 'pin'],
+    stage: 'ae',
+    summary: 'Pin the After Effects a launch with no --ae-path addresses on this machine, show what a launch addresses, or clear the pin',
+    positional: { doc: '[<app>]', min: 0, max: 1 },
+    flags: [bool('clear', 'remove the pin, so a launch addresses the newest install again')],
+    writes: '`<aeb home>/.aeb/ae-pin.json` with an app, nothing otherwise',
+    json: '`{ app, pinFile, installs }`',
+  },
+  {
     words: ['ae', 'ingest'],
     stage: 'ae',
     summary: 'Type an exporter result (saved .aep, JSON or pasted pages) onto the snapshot of its build',

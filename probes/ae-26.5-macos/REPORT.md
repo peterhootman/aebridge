@@ -991,7 +991,7 @@ A write goes down to every comp the written comp nests, true and false alike, an
 
 - Creative Cloud installed After Effects 27.0 beside 26.5 on the morning of 2026-11-07 (`/Applications/Adobe After Effects 2027`, 07:10), and both answer to `com.adobe.AfterEffects.application`. With two installs and no `--ae-path`, `aeb` addresses the newest by name (`chooseMacApp`, 6.10 rule 5), so every bare `aeb ae run` and `aeb probe run` on this Mac now goes to 27.0, a version no probe has run on.
 - Rule 8's question (`count windows`, `requireAnswer` in `src/ae/launch.ts`) asks whether any After Effects is running and then asks the chosen app. With 26.5 running and 27.0 chosen, the question launched 27.0 (an AppleEvent to an app that is not running starts it), waited out its 30 s while 27.0 started, and refused with `LAUNCH_NO_ANSWER`, naming the AE that was running. Nothing was sent to either AE. The 27.0 it started was quit with a plain `quit` event inside `with timeout`.
-- With `--ae-path` to the 26.5 app, the by-name form (`using terms from application id`, then `tell application "Adobe After Effects 2026"`) ran p56 and p57, its first live use. Until the launcher changes, pass `--ae-path` on this Mac.
+- With `--ae-path` to the 26.5 app, the by-name form (`using terms from application id`, then `tell application "Adobe After Effects 2026"`) ran p56 and p57, its first live use. Peter kept both installs and pinned 26.5 the same day: `aeb ae pin <app>` writes `<aeb home>/.aeb/ae-pin.json`, which every launch with no `--ae-path` addresses, and a launch now refuses with `LAUNCH_OTHER_AE` rather than start a second After Effects beside an open one (P3-68, ARCHITECTURE 6.10 rules 5 and 8).
 
 ## Deliverables present
 

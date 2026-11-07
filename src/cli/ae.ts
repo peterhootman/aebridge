@@ -3,7 +3,11 @@
 // (parse gate, one script at a time, the lock file, never kill osascript) live in run().
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { clearLaunchLock, evidenceFiles, LaunchError, owedEvidence, probe, probeIngestAll, run, stepsAfter, stoppedFiles, type RunResult } from '../ae/index.ts';
+import {
+  chooseMacApp, clearLaunchLock, clearPin, defaultPinFile, evidenceFiles, LaunchError, macAppPath, macInstalls, owedEvidence, pinnedApp, probe, probeIngestAll, readPin, run, stepsAfter,
+  stoppedFiles, writePin, type RunResult,
+} from '../ae/index.ts';
+import { aebHome } from '../shared/home.ts';
 import type { ReportItem } from '../ir/index.ts';
 import { type CommandContext, type CommandResult, flag, numberFlag, resolvePath, str } from './context.ts';
 import { exportTimingLine } from './evidence.ts';
@@ -93,6 +97,70 @@ export function noEvidenceProblems(r: Pick<RunResult, 'script' | 'path'>, before
   ];
 }
 
+/** What a launch with no --ae-path and no pin addresses on this machine (6.10 rule 5), in words, and the installs it chose from. */
+function unpinnedChoice(platform: NodeJS.Platform): { text: string; installs: string[] } {
+  if (platform !== 'darwin') return { text: 'a launch finds the newest AfterFX.exe, or the one --ae-path names', installs: [] };
+  const installs = macInstalls();
+  const choice = chooseMacApp(undefined, installs);
+  if (installs.length === 0) return { text: 'no After Effects found in /Applications/Adobe After Effects *, so a launch addresses After Effects by its bundle id', installs: [] };
+  if (choice.name === null) return { text: `a launch addresses ${path.basename(installs[0]?.app ?? '', '.app')}, the one install, by its bundle id`, installs: installs.map((i) => i.app) };
+  return { text: `a launch addresses ${choice.name}, the newest of ${installs.length} installs (${installs.map((i) => path.basename(i.app, '.app')).join(', ')})`, installs: installs.map((i) => i.app) };
+}
+
+/**
+ * aeb ae pin [<app>] [--clear]: the After Effects a launch with no --ae-path addresses on this machine (6.10 rule 5, src/ae/pin.ts).
+ * With an app it pins that .app, or the After Effects app inside a folder; with --clear it removes the pin; with neither it says
+ * what a launch addresses now. It launches nothing and writes no report, as aeb ae clear-lock: the pin file is its whole output.
+ */
+export function runAePin(ctx: CommandContext): CommandResult {
+  const platform = process.platform;
+  const pinFile = defaultPinFile(aebHome(ctx.io.env, platform));
+  const given = ctx.positionals[0];
+  const clear = flag(ctx, 'clear');
+  if (given !== undefined && clear) throw new CliError(CLI_CODES.usage, 'aeb ae pin takes an app or --clear, not both');
+  try {
+    if (clear) {
+      let had: boolean;
+      try {
+        had = clearPin(pinFile);
+      } catch (e) {
+        throw new CliError(CLI_CODES.inputUnreadable, `cannot remove the pin ${pinFile}: ${(e as Error).message}; remove it by hand`);
+      }
+      const now = unpinnedChoice(platform);
+      return { items: [], payload: { app: null, pinFile, installs: now.installs }, text: had ? `removed the pin ${pinFile}; ${now.text}` : `no pin to clear; ${now.text}`, reportDir: null };
+    }
+    if (given !== undefined) {
+      const target = resolvePath(ctx, given);
+      // a bad target is bad input, exit 2, the same way whether or not it ends in .app
+      const want = 'pin the Adobe After Effects <version>.app or its folder, such as /Applications/Adobe After Effects 2026';
+      let app = target;
+      if (platform === 'darwin') {
+        try {
+          app = macAppPath(target, 'the path');
+        } catch (e) {
+          if (!(e instanceof LaunchError)) throw e;
+          throw new CliError(CLI_CODES.inputUnreadable, `${e.message}: ${want}`);
+        }
+      }
+      if (!existsSync(app)) throw new CliError(CLI_CODES.inputUnreadable, `${app} does not exist: ${want}`);
+      if (platform === 'darwin' && (!/^Adobe After Effects/i.test(path.basename(app)) || /Render Engine/i.test(path.basename(app)))) {
+        throw new CliError(CLI_CODES.usage, `${app} is not an After Effects app: ${want}`);
+      }
+      writePin(pinFile, app);
+      return { items: [], payload: { app, pinFile, installs: unpinnedChoice(platform).installs }, text: `pinned ${app} (${pinFile}): aeb ae run and aeb probe run address it unless --ae-path names another`, reportDir: null };
+    }
+    const pin = readPin(pinFile);
+    const now = unpinnedChoice(platform);
+    if (pin === null) return { items: [], payload: { app: null, pinFile, installs: now.installs }, text: `no pin; ${now.text}. Pin one with aeb ae pin <app>`, reportDir: null };
+    const app = pinnedApp(pinFile) as string; // throws LAUNCH_FAILED on a pin that cannot be read or a gone app, as a launch would
+    const since = typeof pin === 'object' && pin.pinnedAt !== undefined ? ` since ${pin.pinnedAt}` : '';
+    return { items: [], payload: { app, pinFile, installs: now.installs }, text: `pinned: ${app}${since} (${pinFile}); aeb ae run and aeb probe run address it unless --ae-path names another`, reportDir: null };
+  } catch (err) {
+    if (err instanceof LaunchError) return { items: [err.item], payload: null, text: err.message, reportDir: null, exitCode: 1 };
+    throw err;
+  }
+}
+
 /** aeb ae clear-lock: frees a lock with nothing launched. It writes no report: there is no output folder, as with aeb ls. */
 export function runAeClearLock(ctx: CommandContext): CommandResult {
   try {
@@ -108,7 +176,7 @@ export function runAeClearLock(ctx: CommandContext): CommandResult {
 /**
  * aeb ae run <bundle-dir|entry.jsx>: hands the path to run() unchanged, because run() resolves a bundle folder or an
  * entry's companions itself and gates the data chunks the entry evals as well as the entry (6.9). A refusal
- * (SCRIPT_PARSE_ERROR, LAUNCH_BUSY, LAUNCH_FAILED, LAUNCH_TIMEOUT) is reported beside the bundle.
+ * (SCRIPT_PARSE_ERROR, LAUNCH_BUSY, LAUNCH_FAILED, LAUNCH_NO_ANSWER, LAUNCH_OTHER_AE, LAUNCH_TIMEOUT) is reported beside the bundle.
  * osascript exits 0 even when AE refused the script, so the AppleEvent's own result decides: DoScriptFile returns 0
  * after a script that ran (measured 2026-10-28 on 26.5x89, the Phase 0 bundle) and 1 when AE refused it (a
  * second-script or parse-error modal on screen, measured during the probe suite). Anything but 0 (or a runtime status

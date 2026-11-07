@@ -718,8 +718,8 @@ test('the preamble says what a mark means, for a flag and for a row, and which c
   const doc = renderCommandsDoc();
   assert.doesNotMatch(doc, /does nothing yet/);
   assert.match(doc, /A row marked not built refuses the command, so its `--json` column gives the error envelope\. A flag marked not built either warns and changes nothing \(.*\) or refuses the command \(.*\)\./);
-  assert.match(doc, /`aeb ae clear-lock`, `aeb figma mcp` without `--next` or `--record` or with `--next` on a folder that does not exist yet, and the not built command `aeb import figma-motion` have no output and write no report/);
-  assert.match(globalHelp(), /aeb ae clear-lock, aeb figma mcp without --next or --record or with --next on a folder that does not exist yet, and the not built aeb import figma-motion have none, so they write no report/);
+  assert.match(doc, /`aeb ae clear-lock`, `aeb ae pin`, `aeb figma mcp` without `--next` or `--record` or with `--next` on a folder that does not exist yet, and the not built command `aeb import figma-motion` have no output and write no report/);
+  assert.match(globalHelp(), /aeb ae clear-lock, aeb ae pin, aeb figma mcp without --next or --record or with --next on a folder that does not exist yet, and the not built aeb import figma-motion have none, so they write no report/);
 });
 
 test('a not built row\'s --json is what --json prints', async () => {

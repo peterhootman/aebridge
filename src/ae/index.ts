@@ -24,8 +24,10 @@ export type { DecodedPng } from './png.ts';
 // ingestEvidence; the rest are the pieces the CLI needs (busy check, gate, probe ingest, the evidence detail).
 export {
   run, checkBusy, clearLaunchLock, resolveEntry, defaultLockFile, appleScriptProgram, osascriptArgs, LaunchError,
-  evidenceFiles, stoppedFiles, AE_BUNDLE_ID, DEFAULT_TIMEOUT_S,
+  evidenceFiles, stoppedFiles, AE_BUNDLE_ID, DEFAULT_TIMEOUT_S, macAppPath, macInstalls, chooseMacApp, pinnedApp,
 } from './launch.ts';
+export { defaultPinFile, readPin, writePin, clearPin } from './pin.ts';
+export type { Pin } from './pin.ts';
 export type { RunOptions, RunResult, RunPath, LaunchErrorCode, LaunchDeps, BusyState, LockInfo } from './launch.ts';
 
 export { gateScript, gateText, formatProblems } from './gate.ts';
