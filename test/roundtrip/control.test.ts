@@ -8,6 +8,7 @@ import { validate, validateContract } from '../../src/ir/index.ts';
 import { corpus } from './corpus.ts';
 import { compareExports, flattenProps } from '../fake-ae/compare.ts';
 import type { AeKeyData, ExportDoc } from '../../src/ir/types.ts';
+import { seededDoc } from './mutate.ts';
 
 const entries = corpus();
 
@@ -53,6 +54,19 @@ for (const e of entries) {
     assert.deepEqual(r.items.filter((i) => i.level === 'error' || i.code === 'HUMAN_NOT_TYPED'), []);
     const source = r.doc.meta.source;
     assert.equal(source.kind === 'ae' ? source.notHeld : 'not ae', undefined);
+  });
+
+  test(`control ${e.name}, provenance: an ancestor with \`unbaked\` on every keyed track reads untouched as no change, keeps every track's authored, baked and unbaked, and says each unbaked track at warn`, () => {
+    // no corpus track holds `unbaked` (0 of 11 entries): this is the half of P3-4 that says a leaf that did not move keeps it, which the harness's seeded moves need to stand on
+    const ancestor = seededDoc(e.snapshot.doc);
+    const tracks = JSON.stringify(ancestor.comps).split('"unbaked"').length - 1;
+    assert.ok(tracks > 0, 'the seed reached a track');
+    const r = ingestExport(ancestor, e.expected, e.export, e.gradients, { ...(e.records !== undefined ? { records: e.records } : {}), ...(e.solved !== undefined ? { solved: e.solved } : {}) });
+    assert.deepEqual(r.changes, []);
+    assert.deepEqual(r.doc.comps, ancestor.comps, 'nothing moved, so every track keeps what the pipeline said of it');
+    assert.equal(r.doc.meta.source.kind === 'ae' ? r.doc.meta.source.notHeld : 'not ae', undefined);
+    assert.deepEqual(r.items.filter((i) => i.level === 'error' || i.code === 'INGEST_LINT' || i.code === 'HUMAN_NOT_TYPED'), []);
+    assert.equal(r.items.filter((i) => i.code === 'TRACK_UNBAKED' && i.level === 'warn').length, tracks, 'the ingest says each one');
   });
 
   test(`${e.name}: the export is inside its schema`, () => {

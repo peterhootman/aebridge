@@ -243186,23 +243186,24 @@ function groupPointer(path47) {
   }
   return out2 === "" ? null : out2;
 }
-function distance(e, a) {
+function distance(e, a, path47, moved2) {
   if (isGroup2(e) !== isGroup2(a)) return 1;
-  if (!isGroup2(e) || !isGroup2(a)) {
-    const x = e, y = a;
-    if (x.type === "NoValue" || x.type === "Custom") return 0;
-    if (x.keys === void 0 && y.keys === void 0) return x.value === void 0 || sameValue2(x.type, y.value, x.value) ? 0 : 1;
-    if (x.keys === void 0 || y.keys === void 0 || x.keys.length !== y.keys.length) return 1;
-    return x.keys.every((k, i2) => sameValue2(x.type, y.keys[i2]?.v, k.v)) ? 0 : 1;
-  }
+  if (!isGroup2(e) || !isGroup2(a)) return moved2(e, a, [...path47]) ? 1 : 0;
   const kids = a.children.filter((c) => c.mn !== "ADBE Marker");
   const used = /* @__PURE__ */ new Set();
-  return e.children.filter((c) => c.mn !== "ADBE Marker").reduce((n, c) => {
+  const indexed2 = lookup(e.mn)?.indexed === true;
+  const paired = e.children.filter((c) => c.mn !== "ADBE Marker").reduce((n, c) => {
     const j = kids.findIndex((k, at2) => !used.has(at2) && k.mn === c.mn);
     if (j < 0) return n + 1;
     used.add(j);
-    return n + distance(c, kids[j]);
+    return n + distance(c, kids[j], [...path47, indexed2 ? `${c.mn}:${e.children.indexOf(c) + 1 - markerShift(e)}` : c.mn], moved2);
   }, 0);
+  return paired + kids.filter((k, at2) => !used.has(at2) && readsAlone(k)).length;
+}
+function readsAlone(a) {
+  if (isGroup2(a)) return a.mn !== MATERIALS && (a.enabled === false || holdsItems(a.mn) && a.children.some(isGroup2) || a.children.some(readsAlone));
+  if (a.type === "NoValue" || a.mn === "ADBE Vector Grad Colors") return false;
+  return a.keys !== void 0 || a.expression !== void 0 || atDefault(a.mn, a.type, a.value, lookup(a.mn)?.default) !== true;
 }
 function defaultName(mn, name) {
   const base2 = lookup(mn)?.name;
@@ -243388,7 +243389,10 @@ var Overlay = class {
       const held = this.byId.get(id);
       const stays = (reason) => {
         this.uncompared.push({ id, pointer: "", reason });
-        if (held && stood.has(comp.id)) held.comp.layers.splice(Math.min(comp.layers.indexOf(layer2), held.comp.layers.length), 0, held.layer);
+        if (!held || !stood.has(comp.id)) return;
+        const list5 = held.comp.layers;
+        const above = comp.layers.slice(0, comp.layers.indexOf(layer2)).map((l) => list5.findIndex((x) => x.id === this.idOf(l.identity.token))).filter((i2) => i2 >= 0).pop();
+        list5.splice(above === void 0 ? 0 : above + 1, 0, held.layer);
       };
       if (this.failed.has(token)) stays("the run could not build this layer, so After Effects never held it");
       else if (notWalked.has(comp.id)) stays(`its comp ${comp.id} stands in the project and was not walked, which says nothing about it`);
@@ -243441,6 +243445,12 @@ var Overlay = class {
     };
     if (ac.comment) comp.comment = ac.comment;
     if (ac.label !== void 0) comp.label = ac.label;
+    for (const [name, fallback2] of Object.entries(EXPORT_DEFAULTS.comp)) {
+      const now = ac.settings[name] ?? fallback2;
+      if (!sameAttr(now, fallback2)) (comp.extra ??= []).push({ mn: ATTRIBUTES, children: [{ mn: `settings/${name}`, type: "Custom", value: now }] });
+    }
+    const marked = ac.markers.filter(markerNotHeld);
+    if (marked.length > 0) (comp.extra ??= []).push({ mn: ATTRIBUTES, children: [{ mn: "markers/attributes", type: "Custom", value: marked }] });
     this.doc.comps.push(comp);
     const copyOf = this.identity.copies.get(ac.id);
     this.items.push(item6("info", "HUMAN_COMP_ADDED", `comp "${ac.name}" is a human's${copyOf !== void 0 ? `: it holds the comment and marker of ${copyOf}, so it is a copy of that comp or a precompose's comp` : ""}`, ac.id, copyOf !== void 0 ? { copyOf } : void 0));
@@ -243509,9 +243519,15 @@ var Overlay = class {
         if (layer2.kind !== "precomp" || layer2.comp !== comp.id || layer2.timeRemap === void 0) continue;
         const remap2 = layer2.timeRemap;
         if ("k" in remap2) remap2.k *= f;
-        else for (const key of remap2.keys) {
-          key.v *= f;
-          if (key.ae) for (const e of [...key.ae.easeIn, ...key.ae.easeOut]) e.speed *= f;
+        else {
+          for (const key of remap2.keys) {
+            key.v *= f;
+            if (key.ae) for (const e of [...key.ae.easeIn, ...key.ae.easeOut]) e.speed *= f;
+          }
+          const held2 = remap2;
+          delete held2.authored;
+          delete held2.baked;
+          delete held2.unbaked;
         }
       }
     }
@@ -243719,7 +243735,9 @@ var Overlay = class {
     const eKids = e.children.filter((c) => c.mn !== "ADBE Marker");
     const aKids = a.children.filter((c) => c.mn !== "ADBE Marker" && c.mn !== MATERIALS);
     if (a.children.some((c) => c.mn === MATERIALS)) this.counts.filtered++;
-    const { pairs, added, removed } = align(eKids, aKids, indexed2 ? (i2, j) => distance(eKids[i2], aKids[j]) : void 0);
+    const eAt = (c) => [...ePath, `${c.mn}:${e.children.indexOf(c) + 1 - markerShift(e)}`];
+    const moved2 = (x, y, p) => this.leafMoved(x, y, p, w2);
+    const { pairs, added, removed } = align(eKids, aKids, indexed2 ? (i2, j) => distance(eKids[i2], aKids[j], eAt(eKids[i2]), moved2) : void 0);
     if (indexed2) this.compareOrder(pairs, ePath, aPath, w2);
     for (const [i2, j] of pairs) {
       const ec = eKids[i2], ac = aKids[j];
@@ -243752,6 +243770,7 @@ var Overlay = class {
     const at2 = listPointer(ePath);
     const held = at2 === null ? void 0 : resolve(w2.layer, at2)?.value;
     this.change(w2.id, at2 ?? ePath.join("/"), aPath, "stack");
+    if (at2 === "/masks") notDerived(w2.layer);
     if (!Array.isArray(held)) return;
     const ordered = [...pairs].sort((x, y) => x[1] - y[1]).map(([i2]) => held[i2]);
     this.reorders.push(() => void held.splice(0, held.length, ...ordered));
@@ -243850,30 +243869,28 @@ var Overlay = class {
     }
     return null;
   }
-  compareLeaf(e, whole, ePath, aPath, w2) {
-    if (e.type === "NoValue" || e.mn === "ADBE Vector Grad Colors") return;
-    if (e.type === "Custom") {
-      this.uncompared.push({ id: w2.id, pointer: ePath.join("/"), reason: "a Custom value has no readable form" });
-      return;
-    }
-    this.counts.leaves++;
+  /**
+   * What the compare reads of a pair of leaves, with no side effect: the leaf as compared (a parked remap as its value, a Z as the expected's), whether its Z moved, the keys that
+   * moved ([] for a static that moved, or keys on one side alone), whether what moved is a member the IR holds, and the expression's state. compareLeaf acts on this, and a
+   * pairing of items goes by it (leafMoved), so the two cannot read a leaf apart (P3-29, P3-42). null: a leaf with no value to compare.
+   */
+  readLeaf(e, whole, ePath, w2) {
+    if (e.type === "NoValue" || e.mn === "ADBE Vector Grad Colors" || e.type === "Custom") return null;
     const pointer = this.pointerOf(ePath, w2.layer);
-    const shown = pointer ?? this.rawStyleOf(ePath, w2.layer) ?? ePath.join("/");
     const type = e.type;
-    const row = lookup(e.mn);
     const depth = type === "ThreeD" || type === "ThreeDSpatial" ? flatten2(whole, e, type === "ThreeD" ? 100 : 0) : null;
     const a = oneRemapKey(e, depth?.flat ?? whole, w2.live.flags.startTime, timeRule(w2.place));
-    if (depth?.moved === true) this.untyped(whole, aPath, w2, "its third dimension", shown);
     const stretch = w2.layer.stretch;
     const limit = e.mn === "ADBE Time Remapping" ? this.actual.comps.find((c) => c.id === w2.live.source?.comp)?.settings.duration : void 0;
     const clamp2 = (v) => limit !== void 0 && typeof v === "number" ? Math.min(v, limit) : v;
     let keys = null;
     let typed = true;
+    let compared = 0;
     if (e.keys === void 0 !== (a.keys === void 0)) keys = [];
     else if (e.keys !== void 0 && a.keys !== void 0) {
       const want = inCompOrder(e, w2.expectedStretch).keys.map((k) => ({ ...k, v: clamp2(k.v) }));
       const got = inCompOrder(a, stretch).keys;
-      this.counts.keys += want.length;
+      compared = want.length;
       const info = rawTypeInfo(type);
       const at2 = pointer ?? "";
       const unit = pointer === null ? 1 : trackSpeedUnit(at2, w2.layer, w2.ac.settings.height);
@@ -243888,6 +243905,26 @@ var Overlay = class {
     }
     const off = a.expressionOff !== void 0;
     const expressionMoved = !off && (e.expression ?? null) !== (a.expression ?? null);
+    return { pointer, a, depthMoved: depth?.moved === true, keys, typed, compared, off, expressionMoved };
+  }
+  /** Whether compareLeaf would give this pair a row: what a pairing of two items goes by. */
+  leafMoved(e, whole, ePath, w2) {
+    const r = this.readLeaf(e, whole, ePath, w2);
+    return r !== null && (r.depthMoved || r.off || r.expressionMoved || r.keys !== null);
+  }
+  compareLeaf(e, whole, ePath, aPath, w2) {
+    if (e.type === "NoValue" || e.mn === "ADBE Vector Grad Colors") return;
+    if (e.type === "Custom") {
+      this.uncompared.push({ id: w2.id, pointer: ePath.join("/"), reason: "a Custom value has no readable form" });
+      return;
+    }
+    this.counts.leaves++;
+    const { pointer, a, depthMoved, keys, typed, compared, off, expressionMoved } = this.readLeaf(e, whole, ePath, w2);
+    this.counts.keys += compared;
+    const shown = pointer ?? this.rawStyleOf(ePath, w2.layer) ?? ePath.join("/");
+    const type = e.type;
+    const row = lookup(e.mn);
+    if (depthMoved) this.untyped(whole, aPath, w2, "its third dimension", shown);
     if (off) this.untyped(a, aPath, w2, "its expression is switched off, which the document keeps,", shown);
     if (keys === null && !expressionMoved) return;
     const members = type === "TextDocument" && keys !== null && a.keys === void 0 && e.keys === void 0 && !expressionMoved ? this.textMembers(e, a) : void 0;
@@ -243908,12 +243945,12 @@ var Overlay = class {
     if (type === "TextDocument" && a.keys === void 0 && e.keys === void 0 && isAnimated4(held.value) && "k" in held.value) {
       const fields = textDiff(a.value, e.value, this.reading).fields;
       if (fields.length > 0) held.value.k = textFromNative(a.value, this.ctx(w2.fps), held.value.k, fields);
-      if (fields.includes("box") && w2.layer.kind === "text") this.unplaced(w2.layer, w2);
+      if (w2.layer.kind === "text" && placeMoved(fields, a.value, e.value)) this.unplaced(w2.layer, w2);
       if (a.expression !== void 0) held.value.expression = a.expression;
       else if (e.expression !== void 0) delete held.value.expression;
       return;
     }
-    if (type === "TextDocument" && w2.layer.kind === "text" && a.keys !== void 0 && this.textBoxMoved(e, a)) this.unplaced(w2.layer, w2);
+    if (type === "TextDocument" && w2.layer.kind === "text" && a.keys !== void 0 && this.textPlaceMoved(e, a)) this.unplaced(w2.layer, w2);
     held.parent[held.key] = this.animated(row, a, held.value, pointer, w2, e);
   }
   /** The values of a text leaf, side by side: key by key where both hold as many, and each key of AE's against the static or the first of the other where not. */
@@ -243933,10 +243970,13 @@ var Overlay = class {
   textNotHeld(e, a) {
     return [...new Set(this.textPairs(e, a).flatMap(([x, y]) => textDiff(x, y, this.reading).notHeld))];
   }
-  textBoxMoved(e, a) {
-    return this.textPairs(e, a).some(([x, y]) => textDiff(x, y, this.reading).fields.includes("box"));
+  textPlaceMoved(e, a) {
+    return this.textPairs(e, a).some(([x, y]) => placeMoved(textDiff(x, y, this.reading).fields, x, y));
   }
-  /** What placed a box was the importer's prediction, and a human's box says nothing of it: a build would work the anchor out from a pin AE does not hold, so the anchor is AE's from here. */
+  /**
+   * What placed a box was the importer's prediction, and a human's box or justification says nothing of it: a build would work the anchor out from a pin AE does not hold, or
+   * from a justification AE moved no anchor for (10.13), so the anchor is AE's from here, and the second read builds it where AE holds it.
+   */
   unplaced(layer2, w2) {
     delete layer2.place;
     const anchor = w2.live.props.children.find((c) => c.mn === "ADBE Transform Group")?.children.find((c) => c.mn === "ADBE Anchor Point");
@@ -244139,7 +244179,7 @@ var Overlay = class {
       if (layer2.kind === "text" && row.ir === "/transform/anchor" && c.keys !== void 0) {
         this.counts.notTyped++;
         this.items.push(item6("warn", "HUMAN_NOT_TYPED", `"${layer2.name}" ADBE Anchor Point: keys changed in After Effects and the IR has no field for them, so they stay there, kept in extra`, `${layer2.id} /transform/anchor`));
-        held.parent[held.key] = { k: fromNative(row, c.keys[0]?.v, this.ctx(fps), [0, 0]) };
+        held.parent[held.key] = { k: fromNative(row, inComp(c.keys, layer2.stretch ?? 100)[0]?.v, this.ctx(fps), [0, 0]) };
         continue;
       }
       if (row.ir.endsWith("/x") || row.ir.endsWith("/y")) {
@@ -244163,6 +244203,12 @@ var Overlay = class {
     if (root === void 0) return [];
     const fps = ac.settings.fps;
     const ctx = this.ctx(fps);
+    const stretch = a.flags.stretch;
+    const back = (row, type) => {
+      const kind = rawTypeInfo(type).kind;
+      const unit = stretch !== 0 && stretch !== 100 && kind !== "shape" ? 100 / stretch : 1;
+      return (kind === "spatial" || kind === "color" ? Math.abs(unit) : unit) / valueScale(row, ctx);
+    };
     const items = (group4, at2) => {
       const out2 = [];
       for (const [n, c] of group4.children.entries()) {
@@ -244179,7 +244225,7 @@ var Overlay = class {
         const row = lookup(c.mn);
         const field = row?.ir?.split("/").pop();
         if (row === void 0 || field === void 0) continue;
-        into[field] = c.keys !== void 0 ? { keys: inComp(c.keys, a.flags.stretch).map((k) => ({ t: toFrames(k.t, fps), v: fromNative(row, k.v, ctx), ...k.ae ? { ae: k.ae } : {} })), owner: "human" } : { k: fromNative(row, c.value, ctx) };
+        into[field] = c.keys !== void 0 ? { keys: inComp(c.keys, a.flags.stretch).map((k) => ({ t: toFrames(k.t, fps), v: fromNative(row, k.v, ctx), ...k.ae ? { ae: scaleSpeeds(k.ae, back(row, c.type)) } : {} })), owner: "human" } : { k: fromNative(row, c.value, ctx) };
       }
     };
     const plain3 = (o, f, fallback2) => {
@@ -244246,6 +244292,10 @@ function oneRemapKey(e, a, start, rule) {
   if (Math.abs(key.t - start) > rule || ae?.interpIn !== "LINEAR" || ae.interpOut !== "LINEAR" || ae.temporalContinuous === true || ae.temporalAutoBezier === true) return a;
   const { keys: _keys, ...rest } = a;
   return { ...rest, value: key.v };
+}
+function placeMoved(fields, a, e) {
+  const boxed = (v) => v !== null && typeof v === "object" && v.box !== void 0;
+  return fields.includes("box") || fields.includes("justification") && (boxed(a) || boxed(e));
 }
 function inComp(keys, stretch) {
   return keysReversed(stretch) ? flipKeys(keys) : keys;

@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import type { ExportComp, ExportDoc, ExportLayer, ExportMarker, GradientStops, Keyframe, Layer, Mask, PropertyGroup, RawProperty } from '../../src/ir/types.ts';
-import { validate } from '../../src/ir/index.ts';
+import { lint, validate } from '../../src/ir/index.ts';
 import { ingestExport, merge, ownMarker, readExport, type ReadExportResult } from '../../src/roundtrip/index.ts';
 import { aeLayerId } from '../../src/ir/ids.ts';
 import { CORPUS_DIR, readEntry, type CorpusEntry } from './corpus.ts';
-import { recordsOf } from './mutate.ts';
+import { builtFrom, keyedHumanOf, recordsOf, typedHuman, typedPart } from './mutate.ts';
 
 const records = new WeakMap<CorpusEntry, ReturnType<typeof recordsOf>>();
 const entry = (name: string): CorpusEntry => {
@@ -223,7 +223,25 @@ test('gradients: stops join a paint by token and order, a keyed stream is reject
   assert.deepEqual(r.changes.map((c) => [c.kind, c.pointer.endsWith('/stops')]), [['stops', true]]);
   (stops.color[0] as { rgb: number[] }).rgb[0] = was;
   stream.keyed = true;
-  assert.ok(read(e).items.some((i) => i.code === 'GRADIENT_ANIM_REJECTED' && i.level === 'loss'));
+  const keyed = read(e);
+  assert.ok(keyed.items.some((i) => i.code === 'GRADIENT_ANIM_REJECTED' && i.level === 'loss'));
+  assert.deepEqual(keyed.changes, [], 'keyed, its first key\'s stops as built: nothing moved');
+  // keyed, and the first key's stops moved: the loss row and the stops, a colour stop or an alpha stop alike
+  const alpha = (stops.alpha[0] as { a: number }).a;
+  for (const [what, move] of [
+    ['a colour stop', () => void ((stops.color[0] as { rgb: number[] }).rgb[0] = 0.123)],
+    ['an alpha stop', () => void ((stops.alpha[0] as { a: number }).a = alpha > 0.5 ? alpha - 0.25 : alpha + 0.25)],
+  ] as const) {
+    move();
+    const r = read(e);
+    assert.deepEqual(r.changes.map((c) => c.kind), ['stops'], what);
+    assert.ok(r.items.some((i) => i.code === 'GRADIENT_ANIM_REJECTED' && i.level === 'loss'), what);
+    const change = r.changes[0] as ReadExportResult['changes'][number];
+    const paint = change.pointer.split('/').slice(1, -1).reduce<unknown>((o, seg) => (o as Record<string, unknown>)[seg], irLayer(r, change.id)) as { stops: GradientStops };
+    assert.deepEqual(paint.stops, stops, `${what}: the document holds the stream's stops`);
+    (stops.color[0] as { rgb: number[] }).rgb[0] = was;
+    (stops.alpha[0] as { a: number }).a = alpha;
+  }
   stream.keyed = false;
   stream.error = 'prop.map blob has no Color Stops section';
   const bad = read(e);
@@ -238,6 +256,16 @@ test('P3-18: the markers the pipeline wrote are nobody\'s, wherever a slide took
   for (const c of ['aeb', 'aeb conflict: /opacity', 'needs-human: add the style', 'AEB FAILED AT x/y', 'spring k=170 c=26 m=1 v=0 settle=30']) assert.equal(ownMarker(c), true, c);
   assert.equal(ownMarker('intro'), false);
   assert.equal(ownMarker('aeb2'), false);
+  // a prefix of the pipeline's opens the comment, in its own case: one a human quotes, or types after a space, is the human's
+  for (const p of ['aeb conflict:', 'needs-human:', 'AEB FAILED AT', 'spring k=']) {
+    assert.equal(ownMarker(`${p}x`), true, p);
+    assert.equal(ownMarker(`x ${p}`), false, `x ${p}`);
+    assert.equal(ownMarker(` ${p}x`), false, ` ${p}`);
+  }
+  assert.equal(ownMarker('aeb '), false);
+  assert.equal(ownMarker(' aeb'), false);
+  assert.equal(ownMarker('AEB conflict: x'), false, 'case kept');
+  assert.equal(ownMarker('Needs-human: x'), false, 'case kept');
   const e = entry('motion-example-80');
   const l = layerNamed(e, 'Fab');
   const markers = l.props.children.find((c) => c.mn === 'ADBE Marker') as RawProperty;
@@ -734,4 +762,272 @@ test('a matte a human moved below its consumer, which AE takes since 23.0, reads
   const selector = ingestExport(three.snapshot.doc, three.expected, three.export, three.gradients, on_(three));
   assert.deepEqual(selector.changes.map((c) => c.kind), ['untyped'], 'a selector has no name in the IR');
   assert.deepEqual(selector.items.filter((i) => i.level === 'error'), []);
+});
+
+test('a layer that stays uncompared keeps its place among the ancestor\'s layers, whatever else the human did to its comp: a run that failed it, no run read, or no record of it, beside a human\'s layer added at the top or a layer deleted above it (P3-34)', () => {
+  let cases = 0;
+  for (const [name, compIndex] of [['motion-example-80', 0], ['live-kitchen', 0]] as const) {
+    const base = entry(name);
+    const untouched = recordsOf(base.export); // taken before any edit: a record of a layer a human deleted stays on record (run.json is the run's)
+    const ec = base.expected.comps[compIndex] as ExportComp;
+    const ancestor = base.snapshot.doc.comps.find((c) => c.id === ec.id) as NonNullable<ReturnType<typeof base.snapshot.doc.comps.find>>;
+    const leaning = (comp: ExportComp, t: string): boolean => comp.layers.some((l) => l.flags.parent === t || l.flags.matte?.source === t || JSON.stringify(l.props).includes(`"${t}"`));
+    for (let i = 0; i < ec.layers.length; i++) {
+      const token = (ec.layers[i] as ExportLayer).identity.token;
+      const id = token.slice(4);
+      const above = ec.layers.slice(0, i).map((l) => l.identity.token).filter((t) => !leaning(base.export.comps[compIndex] as ExportComp, t)).at(-1);
+      for (const reason of ['failed', 'no run read', 'no record of it'] as const) {
+        for (const beside of ['alone', 'a human layer at the top', 'a layer above it deleted'] as const) {
+          if (beside === 'a layer above it deleted' && above === undefined) continue;
+          const e = { ...base, export: structuredClone(base.export) };
+          const comp = e.export.comps[compIndex] as ExportComp;
+          comp.layers = comp.layers.filter((l) => l.identity.token !== token);
+          if (beside === 'a human layer at the top') {
+            const human = structuredClone(comp.layers[0] as ExportLayer);
+            human.identity = { token: '', layerId: 900001, name: 'A human layer', comment: '' };
+            human.props.children = human.props.children.filter((c) => c.mn !== 'ADBE Marker');
+            comp.layers.unshift(human);
+          }
+          if (beside === 'a layer above it deleted') comp.layers = comp.layers.filter((l) => l.identity.token !== above);
+          const rec = structuredClone(untouched);
+          if (reason === 'no record of it') delete rec.layers[id];
+          const r = readExport(e.snapshot.doc, e.expected, e.export, e.gradients, { records: reason === 'no run read' ? null : rec, ...(reason === 'failed' ? { failed: new Set([token]) } : {}) });
+          const what = `${name} ${id} (${i}), ${reason}, ${beside}`;
+          const held = r.doc.comps.find((c) => c.id === ec.id) as typeof ancestor;
+          const shared = (list: readonly Layer[], other: readonly Layer[]): string[] => list.map((l) => l.id).filter((x) => other.some((o) => o.id === x));
+          assert.deepEqual(shared(held.layers, ancestor.layers), shared(ancestor.layers, held.layers), `${what}: the order of what both hold`);
+          assert.ok(held.layers.some((l) => l.id === id), `${what}: the document keeps it`);
+          assert.ok(r.uncompared.some((u) => u.id === id && u.pointer === ''), `${what}: uncompared`);
+          assert.ok(!Object.keys(merge(e.snapshot.doc, r.doc, null).doc.merge?.changed ?? {}).includes(`${ec.id}/layers`), `${what}: the merge reads no restack`);
+          cases++;
+        }
+      }
+    }
+  }
+  assert.ok(cases > 300, `${cases} cases`);
+});
+
+test('P3-29, 10.11: every touch of a derived mask list leaves no mask of it derived, a reorder of two included, and the ingest lints clean; a rename and a switch-off keep it, as the product reads them', () => {
+  const ID = 'fig:6:32'; // live-ui-card: a mask derived from the fill geometry
+  const parade = (l: ExportLayer): PropertyGroup => group(l, 'ADBE Mask Parade');
+  const atoms = (l: ExportLayer): PropertyGroup[] => parade(l).children.filter((c) => c.mn === 'ADBE Mask Atom') as PropertyGroup[];
+  const leafOf = (atom: PropertyGroup, mn: string): RawProperty => atom.children.find((c) => c.mn === mn) as RawProperty;
+  const setup = (two: boolean): { e: CorpusEntry; live: ExportLayer } => {
+    const e = entry('live-ui-card');
+    if (two) {
+      // a second derived subpath, a hole: SUBTRACT and smaller, in the ancestor, the expected export and the export alike
+      const anc = e.snapshot.doc.comps.flatMap((c) => c.layers).find((l) => l.id === ID) as Layer;
+      const m2 = structuredClone(anc.masks[0] as Mask) as Mask & { path: { k?: { v: number[][] }; v?: number[][] } };
+      m2.id = `${m2.id}-2`;
+      m2.name = 'Mask 2';
+      m2.mode = 'SUBTRACT';
+      const p = (m2.path.k ?? m2.path) as { v?: number[][] };
+      if (p.v) p.v = p.v.map((v) => [(v[0] as number) * 0.5, (v[1] as number) * 0.5]);
+      anc.masks.push(m2);
+      for (const doc of [e.expected, e.export]) {
+        const l = allLayers(doc).find((x) => x.identity.token === `aeb:${ID}`) as ExportLayer;
+        const a2 = structuredClone(atoms(l)[0] as PropertyGroup);
+        a2.name = 'Mask 2';
+        a2.attrs = { ...a2.attrs, maskMode: 'SUBTRACT' };
+        const shape = leafOf(a2, 'ADBE Mask Shape');
+        const v = (shape.value ?? shape.keys?.[0]?.v) as { v?: number[][] } | undefined;
+        if (v?.v) v.v = v.v.map((x) => [(x[0] as number) * 0.5, (x[1] as number) * 0.5]);
+        parade(l).children.push(a2);
+      }
+    }
+    return { e, live: allLayers(e.export).find((x) => x.identity.token === `aeb:${ID}`) as ExportLayer };
+  };
+  const derived = (r: ReadExportResult): boolean[] => irLayer(r, ID).masks.map((m) => m.derivedFrom !== undefined);
+  const clean = (r: ReadExportResult, what: string): void => {
+    assert.deepEqual(r.items.filter((i) => i.level === 'error' || i.code === 'INGEST_LINT').map((i) => `${i.code} ${i.message}`), [], what);
+    assert.deepEqual(validate(r.doc, 'ae'), [], what);
+  };
+  {
+    const { e } = setup(true);
+    const r = ingestExport(e.snapshot.doc, e.expected, e.export, e.gradients, on_(e));
+    assert.deepEqual(r.changes, [], 'the control: two derived masks, untouched');
+    assert.deepEqual(derived(r), [true, true]);
+  }
+  const touches: [string, boolean, (l: ExportLayer) => void][] = [
+    ['mode', false, (l) => void ((atoms(l)[0] as PropertyGroup).attrs = { ...(atoms(l)[0] as PropertyGroup).attrs, maskMode: 'SUBTRACT' })],
+    ['inverted', false, (l) => void ((atoms(l)[0] as PropertyGroup).attrs = { ...(atoms(l)[0] as PropertyGroup).attrs, inverted: true })],
+    ['locked', false, (l) => void ((atoms(l)[0] as PropertyGroup).attrs = { ...(atoms(l)[0] as PropertyGroup).attrs, locked: true })],
+    ['opacity', false, (l) => void (leafOf(atoms(l)[0] as PropertyGroup, 'ADBE Mask Opacity').value = 50)],
+    ['feather', false, (l) => void (leafOf(atoms(l)[0] as PropertyGroup, 'ADBE Mask Feather').value = [4, 4])],
+    ['expansion', false, (l) => void (leafOf(atoms(l)[0] as PropertyGroup, 'ADBE Mask Offset').value = 3)],
+    ['path', false, (l) => {
+      const shape = leafOf(atoms(l)[0] as PropertyGroup, 'ADBE Mask Shape');
+      const v = (shape.value ?? shape.keys?.[0]?.v) as { v: number[][] };
+      (v.v[0] as number[])[0] = ((v.v[0] as number[])[0] as number) + 5;
+    }],
+    ['the second removed', true, (l) => void parade(l).children.splice(parade(l).children.indexOf(atoms(l)[1] as PropertyGroup), 1)],
+    ['two swapped', true, (l) => {
+      const g = parade(l);
+      const [a, b] = atoms(l) as [PropertyGroup, PropertyGroup];
+      const i = g.children.indexOf(a), j = g.children.indexOf(b);
+      g.children[i] = b;
+      g.children[j] = a;
+    }],
+  ];
+  for (const [what, two, touch] of touches) {
+    const { e, live } = setup(two);
+    touch(live);
+    const r = ingestExport(e.snapshot.doc, e.expected, e.export, e.gradients, on_(e));
+    assert.ok(r.changes.length > 0, `${what}: a row`);
+    assert.ok(derived(r).every((d) => !d), `${what}: ${JSON.stringify(derived(r))}`);
+    clean(r, what);
+  }
+  for (const [what, touch] of [['renamed', (l: ExportLayer) => void ((atoms(l)[0] as PropertyGroup).name = 'Renamed')], ['switched off', (l: ExportLayer) => void ((atoms(l)[0] as PropertyGroup).enabled = false)]] as const) {
+    const { e, live } = setup(false);
+    touch(live);
+    const r = ingestExport(e.snapshot.doc, e.expected, e.export, e.gradients, on_(e));
+    assert.ok(r.changes.length > 0, `${what}: a row`);
+    assert.deepEqual(derived(r), [true], `${what}: the list still lints as derived, which the product keeps (a judgment for Peter, triage C alsoFound 5)`);
+    clean(r, what);
+  }
+});
+
+test('P3-29: every reference followRefs owns, a crop\'s matte layer, a helper\'s primary and a Set Matte\'s source, goes with the layer it names and stands while that layer does', () => {
+  const leaning = (comp: ExportComp, t: string): boolean => comp.layers.some((l) => l.flags.parent === t || l.flags.matte?.source === t || JSON.stringify(l.props).includes(`"${t}"`));
+  /** A layer of another comp that nothing names, and no precomp: what a human may delete beside the edit, which says nothing of the reference. */
+  const unrelated = (e: CorpusEntry, notComp: string): string => {
+    for (const c of e.export.comps) {
+      if (c.id === notComp) continue;
+      const l = c.layers.find((x) => x.source?.kind !== 'precomp' && !leaning(c, x.identity.token));
+      if (l !== undefined) return l.identity.token;
+    }
+    throw new Error('no layer to delete');
+  };
+  const refs: { name: string; entry: string; setup: (e: CorpusEntry) => { holder: string; target: string }; named: (r: ReadExportResult, holder: string) => string | undefined }[] = [
+    {
+      name: 'a crop by matte',
+      entry: 'live-ui-card',
+      setup: (e) => {
+        // no corpus layer holds a crop by matte, so the ancestor is given one: the Avatar photo by its mask, which an untouched read keeps
+        const avatar = e.snapshot.doc.comps.find((c) => c.name === 'Avatar') as NonNullable<ReturnType<typeof e.snapshot.doc.comps.find>>;
+        const photo = avatar.layers.find((l) => l.kind === 'footage') as Extract<Layer, { kind: 'footage' }>;
+        const mask = avatar.layers.find((l) => l.id !== photo.id) as Layer;
+        photo.crop = { ...(photo.crop ?? {}), by: 'matte', matteLayer: mask.id } as NonNullable<typeof photo.crop>;
+        return { holder: photo.id, target: mask.id };
+      },
+      named: (r, holder) => (irLayer(r, holder) as Extract<Layer, { kind: 'footage' }>).crop?.matteLayer,
+    },
+    {
+      name: 'a helper',
+      entry: 'ui-card-80',
+      setup: (e) => {
+        const helper = e.snapshot.doc.comps.flatMap((c) => c.layers).find((x) => x.helperOf !== undefined) as Layer;
+        return { holder: helper.id, target: helper.helperOf as string };
+      },
+      named: (r, holder) => irLayer(r, holder).helperOf,
+    },
+    {
+      name: 'a Set Matte',
+      entry: 'live-kitchen',
+      setup: () => ({ holder: 'fig:90:16', target: 'fig:90:15' }),
+      named: (r, holder) => (irLayer(r, holder).effects.find((fx) => fx.kind === 'setMatte') as { source?: string } | undefined)?.source,
+    },
+  ];
+  for (const ref of refs) {
+    const fresh = (): { e: CorpusEntry; holder: string; target: string } => {
+      const e = entry(ref.entry);
+      return { e, ...ref.setup(e) };
+    };
+    const ingest = (e: CorpusEntry): ReadExportResult => ingestExport(e.snapshot.doc, e.expected, e.export, e.gradients, { ...on_(e), ...(e.solved !== undefined ? { solved: e.solved } : {}) });
+    const clean = (r: ReadExportResult, what: string): void => {
+      assert.deepEqual(r.items.filter((i) => i.level === 'error' || i.code === 'INGEST_LINT').map((i) => `${i.code} ${i.message}`), [], what);
+      assert.deepEqual(lint(r.doc, 'ae', { stage: 'ae' }).filter((i) => i.code === 'IR_DANGLING_REF' || i.level === 'error').map((i) => `${i.code} ${i.at}`), [], what);
+    };
+    {
+      const { e, holder, target } = fresh();
+      const r = ingest(e);
+      assert.deepEqual(r.changes, [], `${ref.name}: untouched`);
+      assert.equal(ref.named(r, holder), target, `${ref.name}: untouched, it stands`);
+      clean(r, `${ref.name} untouched`);
+    }
+    {
+      const { e, holder, target } = fresh();
+      const other = unrelated(e, (e.export.comps.find((c) => c.layers.some((l) => l.identity.token === `aeb:${target}`)) as ExportComp).id);
+      for (const c of e.export.comps) c.layers = c.layers.filter((l) => l.identity.token !== other);
+      const r = ingest(e);
+      assert.ok(r.deleted.includes(other.slice(4)), `${ref.name}: the other layer is deleted`);
+      assert.equal(ref.named(r, holder), target, `${ref.name}: a layer of another comp gone, it stands`);
+      clean(r, `${ref.name} beside another deletion`);
+    }
+    {
+      // records come from the untouched export (on_), so the deletion is one: a record taken after the edit would say the layer was never built
+      const { e, holder, target } = fresh();
+      for (const c of e.export.comps) {
+        c.layers = c.layers.filter((l) => l.identity.token !== `aeb:${target}`);
+        for (const l of c.layers) {
+          if (l.flags.parent === `aeb:${target}`) l.flags.parent = null;
+          if (l.flags.matte?.source === `aeb:${target}`) l.flags.matte = null;
+        }
+      }
+      const r = ingest(e);
+      assert.ok(r.deleted.includes(target), `${ref.name}: the layer it names is deleted`);
+      assert.equal(ref.named(r, holder), undefined, `${ref.name}: the document names no layer that is gone`);
+      if (ref.name === 'a Set Matte') assert.ok(r.items.some((i) => i.code === 'HUMAN_NOT_TYPED' && i.at === holder && /Set Matte read is gone/.test(i.message)), 'and the effect it was has its row');
+      clean(r, `${ref.name} gone`);
+    }
+  }
+});
+
+test('P3-34: comps a human deleted together, nested or not, each read deleted, in any order of the build\'s list, and one a layer still in the document shows stays', () => {
+  const NAMES = ['Actions', 'Button Message']; // live-ui-card: UI Card shows Actions, and Actions shows Button Message
+  const cut = (e: CorpusEntry, gone: string[], failedHolders = false): Set<string> => {
+    const items = e.export.comps.filter((c) => gone.includes(c.id)).map((c) => c.itemId);
+    const holders = new Set(e.export.comps.flatMap((c) => c.layers).filter((l) => gone.includes(l.source?.comp as string)).map((l) => l.identity.token));
+    e.export.comps = e.export.comps.filter((c) => !gone.includes(c.id));
+    if (e.export.projectComps !== undefined) e.export.projectComps = e.export.projectComps.filter((x) => !items.includes(x.itemId));
+    for (const c of e.export.comps) c.layers = c.layers.filter((l) => !holders.has(l.identity.token));
+    return failedHolders ? holders : new Set();
+  };
+  for (const reversed of [false, true]) {
+    const e = entry('live-ui-card'); // records from the untouched export, taken before the edit
+    const gone = e.export.comps.filter((c) => NAMES.includes(c.name)).map((c) => c.id);
+    assert.equal(gone.length, 2);
+    if (reversed) e.expected = { ...e.expected, comps: [...e.expected.comps].reverse() };
+    const layersOf = e.snapshot.doc.comps.filter((c) => gone.includes(c.id)).flatMap((c) => c.layers.map((l) => l.id));
+    cut(e, gone);
+    const r = ingestExport(e.snapshot.doc, e.expected, e.export, e.gradients, on_(e));
+    const what = reversed ? 'the build\'s list reversed' : 'the build\'s list';
+    assert.deepEqual(r.items.filter((i) => i.code === 'HUMAN_COMP_DELETED').map((i) => i.at).sort(), [...gone].sort(), what);
+    assert.deepEqual(r.doc.comps.filter((c) => gone.includes(c.id)).map((c) => c.id), [], what);
+    for (const id of layersOf) assert.ok(r.deleted.includes(id), `${what}: ${id} is deleted with its comp`);
+    const changed = Object.keys(merge(e.snapshot.doc, r.doc, null).doc.merge?.changed ?? {});
+    for (const id of gone) assert.ok(changed.some((k) => k.startsWith(id)), `${what}: the merge has ${id}`);
+    assert.deepEqual(validate(r.doc, 'ae'), [], what);
+  }
+  // the kept side: Button Message alone gone, and the Actions layer that shows it gone from the export too, but as a layer the run failed to build, so it stays and shows it
+  const e = entry('live-ui-card');
+  const message = (e.export.comps.find((c) => c.name === 'Button Message') as ExportComp).id;
+  const failed = cut(e, [message], true);
+  assert.equal(failed.size, 1);
+  const r = ingestExport(e.snapshot.doc, e.expected, e.export, e.gradients, { ...on_(e), failed });
+  assert.deepEqual(r.items.filter((i) => i.code === 'HUMAN_COMP_DELETED').map((i) => i.at), []);
+  assert.ok(r.doc.comps.some((c) => c.id === message), 'a layer still in the document shows it');
+  assert.ok(r.uncompared.some((u) => u.id === message && u.pointer === ''));
+  assert.deepEqual(validate(r.doc, 'ae'), []);
+});
+
+test('P3-16, P3-25: a human\'s keyed shape run backwards holds its key speeds per comp second, as a built track does, and its typed part builds back as AE holds it', () => {
+  let held = 0;
+  for (const which of ['final-expr-03', 'live-kitchen', 'motion-example-80', 'ui-card-80']) {
+    const base = entry(which);
+    const speeds = (l: ExportLayer): boolean => JSON.stringify(l.props).includes('"speed":') && /"speed":-?[1-9]/.test(JSON.stringify(l.props));
+    const from = allLayers(base.export).find((l) => l.source?.kind === 'shape' && l.flags.stretch === 100 && speeds(l));
+    if (from === undefined) continue;
+    for (const reversed of [false, true]) {
+      const e = entry(which);
+      const what: string = `${which} ${from.identity.name}${reversed ? ', reversed' : ''}`;
+      const human = keyedHumanOf(allLayers(e.export).find((l) => l.identity.token === from.identity.token) as ExportLayer, 1, `A keyed human shape${reversed ? ', reversed' : ''}`, reversed);
+      (e.export.comps[0] as ExportComp).layers.unshift(human);
+      const r = ingestExport(e.snapshot.doc, e.expected, e.export, e.gradients, on_(e));
+      assert.deepEqual(r.items.filter((i) => i.level === 'error' || i.code === 'INGEST_LINT'), [], what);
+      assert.equal(typedHuman(human, human.identity.name)(builtFrom(typedPart(r.doc)), r), null, what);
+      held++;
+    }
+  }
+  assert.ok(held >= 4, `${held} held`);
 });

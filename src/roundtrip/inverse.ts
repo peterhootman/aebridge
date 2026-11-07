@@ -115,7 +115,7 @@ export function fromNative(row: MatchRow, v: unknown, ctx: InverseContext, was?:
   return v;
 }
 
-function scaleSpeeds(ae: AeKeyData, f: number): AeKeyData {
+export function scaleSpeeds(ae: AeKeyData, f: number): AeKeyData {
   if (f === 1) return ae;
   const scaled = (list: AeEase[]): AeEase[] => list.map((e) => ({ ...e, speed: e.speed * f }));
   return { ...ae, easeIn: scaled(ae.easeIn), easeOut: scaled(ae.easeOut) };

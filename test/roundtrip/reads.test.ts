@@ -247,6 +247,49 @@ test('contract [8] a: an expression switched off reads a row that says so, and t
   assert.equal(JSON.stringify(layerIn(r.doc, id)).split(JSON.stringify(text)).length, 3, 'the document\'s own, and the leaf in extra');
 });
 
+test('contract [8] a, P3-29: an expression switched off beside a value or a key moved keeps its text in the document, with the value moved, as the exporter sends it (off holds the text, and the expression is gone)', () => {
+  // live-kitchen: fig:90:40 holds a static opacity with an expression, fig:90:42 a keyed rotation with one (real AE)
+  for (const [id, mn, pointer] of [['fig:90:40', 'ADBE Opacity', '/opacity'], ['fig:90:42', 'ADBE Rotate Z', '/transform/rotation']] as const) {
+    const e = entry('live-kitchen');
+    const leaf = leaves((all(e.export).find((l) => l.identity.token === `aeb:${id}`) as ExportLayer).props).find((q) => q.mn === mn) as RawProperty;
+    const text = leaf.expression as string;
+    assert.ok(text !== undefined, `${id}: AE holds an expression there`);
+    leaf.expressionOff = text;
+    delete leaf.expression;
+    if (leaf.keys !== undefined) (leaf.keys[0] as Keyframe<number>).v += 5;
+    else leaf.value = (leaf.value as number) + 5;
+    const r = read(e);
+    noErrors(r);
+    const track = (layerIn(r.doc, id) as unknown as Record<string, unknown>);
+    const held = pointer.split('/').slice(1).reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], track) as { k?: number; keys?: Keyframe<number>[]; expression?: string };
+    assert.equal(held.expression, text, `${id}: the document keeps the text`);
+    assert.ok(r.changes.some((c) => c.id === id && c.pointer === pointer && c.kind === 'untyped') && r.changes.some((c) => c.id === id && c.pointer === pointer && c.kind !== 'untyped'), `${id}: ${r.changes.map((c) => `${c.kind} ${c.pointer}`).join(', ')}`);
+  }
+});
+
+test('P3-29: a text member no field holds, beside an expression typed on that text, is a row, and the document takes the expression all the same, static or keyed', () => {
+  // the members of a document the IR has no field for, off AE's default as blind-rules spells them, each under `ae` where the exporter sends it
+  const members: [string, unknown][] = [['fauxBold', true], ['horizontalScale', 0.5], ['tsume', 0.5], ['ligature', true], ['kerning', 40], ['autoLeading', true]];
+  const text = 'text.sourceText + "?"';
+  // live-kitchen: fig:90:41 holds an expression the ancestor has and no build wrote, on a static document; fig:90:25 keys its Source Text and holds none
+  for (const [id, keyed] of [['fig:90:41', false], ['fig:90:25', true]] as const) {
+    for (const [member, value] of members) {
+      const e = entry('live-kitchen');
+      const leaf = child(child((all(e.export).find((l) => l.identity.token === `aeb:${id}`) as ExportLayer).props, 'ADBE Text Properties'), 'ADBE Text Document');
+      assert.equal(leaf.keys !== undefined, keyed, id);
+      const docs = (keyed ? (leaf.keys as Keyframe<unknown>[]).map((k) => k.v) : [leaf.value]) as { ae?: Record<string, unknown> }[];
+      for (const d of docs) d.ae = { ...(d.ae ?? {}), [member]: value };
+      leaf.expression = text;
+      const r = read(e);
+      noErrors(r);
+      const what = `${id} ${member}`;
+      assert.equal((layerIn(r.doc, id) as unknown as { doc: { expression?: string } }).doc.expression, text, `${what}: the document holds AE's expression`);
+      assert.ok(r.changes.some((c) => c.id === id && c.pointer === '/doc' && c.kind === 'untyped'), `${what}: ${r.changes.map((c) => `${c.kind} ${c.pointer}`).join(', ')}`);
+      assert.ok(rows(r).includes(`${id} /doc`), `${what}: a HUMAN_NOT_TYPED row at /doc`);
+    }
+  }
+});
+
 test('secondread [6]: Noise on a built style and Shadow Only on a built effect read a row, on what p53 and the table of matchnames say they read', () => {
   const e = entry('ui-card-80');
   const l = all(e.export).find((x) => leaves(x.props).some((p) => p.mn === 'innerShadow/noise')) as ExportLayer;
@@ -277,7 +320,7 @@ test('P3-39: AE_FILTERED names what no export reads', () => {
 // ---------------------------------------------------------------------------- P3-36
 
 const blurs = `
-  var s = compBy('Home').layers.addSolid([1, 0, 0], 'Human solid', 100, 100, 1);
+  var s = compBy('Home').layers.addSolid([1, 0, 0], 'Human solid', 160, 90, 1);
   s.property('ADBE Effect Parade').addProperty('ADBE Gaussian Blur 2'); s.property('ADBE Effect Parade').addProperty('ADBE Gaussian Blur 2');`;
 
 test('P3-36: two Gaussian Blurs on a solid a human added read a layer, and no IR_GROUP_ORDER', () => {
@@ -287,6 +330,9 @@ test('P3-36: two Gaussian Blurs on a solid a human added read a layer, and no IR
     noErrors(r);
     assert.equal(r.added.length, 1);
     assert.deepEqual(rows(r, 'INGEST_LINT'), []);
+    // a solid that is not square holds its own width and height, the way round AE holds them
+    const solid = layerIn(r.doc, (r.added[0] as { id: string }).id) as Extract<Layer, { kind: 'solid' }>;
+    assert.deepEqual(r.doc.footage.find((f) => f.id === solid.footage)?.source, { kind: 'solid', color: [1, 0, 0], width: 160, height: 90 });
   });
 });
 
@@ -332,7 +378,11 @@ test('contract [2]: a human layer takes the overlay\'s rules: reversed keys in c
       var t = c.layers.addText('words'); t.name = 'Reversed text';
       var p = t.property('ADBE Text Properties').property('ADBE Text Document'), d = p.value; p.setValueAtTime(0, d); d.text = 'other'; p.setValueAtTime(1, d); t.stretch = -100;
       var a = c.layers.addText('anchored'); a.name = 'Anchored'; a.property('ADBE Transform Group').property('ADBE Anchor Point').setValueAtTime(0, [0, 0, 0]);
-      a.property('ADBE Transform Group').property('ADBE Anchor Point').setValueAtTime(1, [10, 0, 0]);`);
+      a.property('ADBE Transform Group').property('ADBE Anchor Point').setValueAtTime(1, [10, 0, 0]);
+      var b = c.layers.addText('anchored back'); b.name = 'Anchored reversed'; b.property('ADBE Transform Group').property('ADBE Anchor Point').setValueAtTime(0, [0, 0, 0]);
+      b.property('ADBE Transform Group').property('ADBE Anchor Point').setValueAtTime(1, [10, 0, 0]); b.stretch = -100;
+      var k = c.layers.addText('first'); k.name = 'Keyed text';
+      var q = k.property('ADBE Text Properties').property('ADBE Text Document'), e = q.value; q.setValueAtTime(0.5, e); e.text = 'second'; q.setValueAtTime(1, e);`);
     const r = ingest(run);
     noErrors(r);
     assert.deepEqual(rows(r, 'INGEST_LINT'), [], 'IR_KEY_ORDER and TEXT_ANCHOR_LOCKED read nothing');
@@ -341,9 +391,24 @@ test('contract [2]: a human layer takes the overlay\'s rules: reversed keys in c
     assert.ok(rows(r).includes(`${anchored.id} /transform/anchor`));
     assert.ok('k' in anchored.transform.anchor, 'the IR\'s text anchor takes no keys');
     assert.ok(JSON.stringify(anchored.extra).includes('ADBE Anchor Point'));
+    // the static anchor the IR holds is the comp's first key, as AE plays it from the start: on a negative stretch AE lists that one last (p43, P3-36)
+    assert.deepEqual(anchored.transform.anchor, { k: [0, 0] });
+    const back = held.find((l) => l.name === 'Anchored reversed') as Layer;
+    assert.ok(rows(r).includes(`${back.id} /transform/anchor`));
+    assert.deepEqual(back.transform.anchor, { k: [10, 0] }, 'at -100 the last key AE lists is the comp\'s first');
     const doc = (held.find((l) => l.name === 'Reversed text') as Extract<Layer, { kind: 'text' }>).doc as { keys: Keyframe<TextDocument>[] };
     assert.ok((doc.keys[0] as Keyframe<TextDocument>).t < (doc.keys[1] as Keyframe<TextDocument>).t);
     assert.deepEqual(doc.keys.map((k) => k.v.text), ['other', 'words'], 'at -100 the last key AE lists is the comp\'s first');
+    // a key's time in the comp's frames, read off what AE holds, forward and reversed
+    const live = run.s.export(run.dir).export;
+    const comp = live.comps[0] as ExportComp;
+    for (const name of ['Reversed text', 'Keyed text']) {
+      const exported = child(child((comp.layers.find((l) => l.identity.name === name) as ExportLayer).props, 'ADBE Text Properties'), 'ADBE Text Document').keys as Keyframe<unknown>[];
+      const typed = ((held.find((l) => l.name === name) as Extract<Layer, { kind: 'text' }>).doc as { keys: Keyframe<TextDocument>[] }).keys;
+      const want = exported.map((k) => k.t).sort((x, y) => x - y).map((t) => t * comp.settings.fps);
+      assert.ok(typed.length === want.length && typed.every((k, i) => Math.abs(k.t - (want[i] as number)) < 1e-6), `${name}: ${JSON.stringify(typed.map((k) => k.t))} against ${JSON.stringify(want)}`);
+    }
+    assert.deepEqual(((held.find((l) => l.name === 'Keyed text') as Extract<Layer, { kind: 'text' }>).doc as { keys: Keyframe<TextDocument>[] }).keys.map((k) => [k.t, k.v.text]), [[15, 'first'], [30, 'second']]);
   });
 });
 
@@ -359,6 +424,38 @@ test('P3-36: any other lint error at ingest is a warn and the ingest says ok, an
   (s.export.comps[0] as ExportComp).settings.fps = 'thirty' as unknown as number;
   const bad = read(s);
   assert.ok(bad.items.some((i) => i.level === 'error'), 'what the document cannot say');
+});
+
+test('P3-36: a warn of lint on the document read is the ingest\'s to say, at its place: a key past the comp\'s end, a scale keyed through its sign, an unbaked track', () => {
+  const edits: [string, (e: CorpusEntry) => void][] = [
+    ['KEY_OUTSIDE_COMP', (e) => {
+      const c = e.export.comps[0] as ExportComp;
+      const leaf = c.layers.flatMap((x) => leaves(x.props)).find((q) => (q.keys?.length ?? 0) >= 2) as RawProperty;
+      (leaf.keys?.at(-1) as Keyframe<unknown>).t = c.settings.duration + 2;
+    }],
+    ['FLIP_SIGN_CHANGED', (e) => {
+      const l = all(e.export).find((x) => x.source?.kind === 'shape' && leaves(x.props).some((q) => q.mn === 'ADBE Scale' && q.value !== undefined)) as ExportLayer;
+      const p = leaves(l.props).find((q) => q.mn === 'ADBE Scale') as RawProperty;
+      const ae = { interpIn: 'LINEAR', interpOut: 'LINEAR', easeIn: [0, 1, 2].map(() => ({ speed: 0, influence: 16.666666667 })), easeOut: [0, 1, 2].map(() => ({ speed: 0, influence: 16.666666667 })) } as const;
+      const v = p.value as number[];
+      delete p.value;
+      p.keys = [{ t: l.flags.inPoint, v, ae: structuredClone(ae) as never }, { t: l.flags.inPoint + 0.5, v: [-(v[0] as number), v[1], v[2]], ae: structuredClone(ae) as never }];
+    }],
+    ['TRACK_UNBAKED', (e) => {
+      const layer = e.snapshot.doc.comps.flatMap((c) => c.layers).find((l) => JSON.stringify(l.transform).includes('"keys"')) as Layer;
+      const track = Object.values(layer.transform).find((t) => Array.isArray((t as { keys?: unknown }).keys)) as { keys: Keyframe<unknown>[]; unbaked?: unknown };
+      track.unbaked = { kind: 'spring', from: (track.keys[0] as Keyframe<unknown>).t, to: (track.keys.at(-1) as Keyframe<unknown>).t, everyFrame: 1, smooth: false };
+    }],
+  ];
+  for (const [code, edit] of edits) {
+    const e = entry('motion-example-80');
+    edit(e);
+    const r = read(e);
+    noErrors(r);
+    const want = lint(r.doc, 'ae', { stage: 'ae' }).filter((i) => i.code === code);
+    assert.ok(want.length > 0 && want.every((i) => i.level === 'warn'), `${code}: lint warns on the document read`);
+    for (const w of want) assert.ok(r.items.some((i) => i.code === code && i.level === 'warn' && i.at === w.at), `${code} at ${w.at}: the ingest says it`);
+  }
 });
 
 // ---------------------------------------------------------------------------- P3-37, P3-38
@@ -383,6 +480,55 @@ test('P3-37: a rate moved reads one row: frames by the ratio, comp fields up to 
     const r = ingest(run);
     assert.deepEqual(r.changes, [], 'a trip back is a tick off, which is no row');
   });
+  // a work area that starts off a frame of the new rate (0.1 s to 1.9 s): AE snaps its start and its length apart (p54), so at 24 the two carries add to more than a frame and at
+  // 25, 60 and 29.97 they do not, and what a human then does to the comp reads at the new rate
+  const ir = corpusDoc('motion-example-80');
+  (ir.comps[0] as AeirProject['comps'][number]).workArea = [3, 57];
+  const up = (seconds: number, fps: number): number => Math.ceil(seconds * fps - 1e-6);
+  for (const fps of [24, 25, 60, 29.97]) {
+    for (const more of [false, true]) {
+      withRun(ir, (run) => {
+        const comp = run.s.export(run.dir).export.comps[0] as ExportComp;
+        run.s.edit(`${FIND} var c = compBy(${JSON.stringify(comp.name)}); c.frameRate = ${fps};${more ? ` c.duration = 3; c.markerProperty.setValueAtTime(0.5, new MarkerValue('a human comp marker'));` : ''}`);
+        const r = ingest(run);
+        const what = `${fps}${more ? ', then a duration and a marker' : ''}`;
+        noErrors(r);
+        assert.deepEqual(r.changes.map((c) => `${c.id}${c.pointer}`).sort(), (more ? ['/durationFrames', '/fps', '/markers'] : ['/fps']).map((p) => `${comp.id}${p}`).sort(), what);
+        assert.deepEqual(notHeld(r), [], what);
+        const held = r.doc.comps.find((c) => c.id === comp.id) as AeirProject['comps'][number];
+        const start = up(0.1, fps);
+        assert.deepEqual(held.workArea, [start, start + up(1.8, fps)], `${what}: the work area`);
+        assert.ok(Math.abs(held.fps - fps) < 1e-5, `${what}: ${held.fps} fps, float32 as AE reads it`);
+        if (more) {
+          // in frames of the rate the document holds: AE snaps a duration up to whole frames, 90 of them at 29.97, read back through float32
+          assert.ok(Math.abs(held.durationFrames - up(3, fps)) < 1e-4, `${what}: ${held.durationFrames} frames`);
+          const marks = held.markers.filter((m) => m.comment === 'a human comp marker').map((m) => m.t);
+          assert.ok(marks.length === 1 && Math.abs((marks[0] as number) - 0.5 * held.fps) < 1e-6, `${what}: the marker at ${JSON.stringify(marks)}`);
+        }
+      });
+    }
+  }
+});
+
+test('P3-5, p33: an untouched build at 29.97, 23.976 and 59.94 reads no change, since AE reads a rate as float32, and a rate moved off one to 30 reads that', () => {
+  for (const rate of [29.97, 23.976, 59.94]) {
+    const ir = corpusDoc('motion-example-80');
+    for (const c of ir.comps) c.fps = rate;
+    withRun(ir, (run) => {
+      const live = run.s.export(run.dir).export;
+      assert.ok(live.comps.every((c) => c.settings.fps !== rate && Math.abs(c.settings.fps - rate) < 1e-5), `${rate}: AE reads ${live.comps.map((c) => c.settings.fps).join(', ')}, float32`);
+      const r = ingest(run);
+      noErrors(r);
+      assert.deepEqual(r.changes, [], String(rate));
+      assert.deepEqual(notHeld(r), [], String(rate));
+      assert.deepEqual(r.doc.comps, run.snapshot.doc.comps, `${rate}: nothing was rescaled`);
+      const home = live.comps[0] as ExportComp;
+      run.s.edit(`${FIND} compBy(${JSON.stringify(home.name)}).frameRate = 30;`);
+      const moved = ingest(run);
+      assert.deepEqual(moved.changes.map((c) => `${c.id}${c.pointer}`), [`${home.id}/fps`], `${rate} to 30`);
+      assert.deepEqual(notHeld(moved), [], `${rate} to 30`);
+    });
+  }
 });
 
 test('P3-37, sabotage [17]: a rate raised on a reversed layer reads the rate, and no track becomes a human\'s', () => {

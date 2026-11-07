@@ -21,10 +21,18 @@ export const NOT_HELD = new Set<string>([
   // Auto leading: the IR has no field, and a build writes leading and autoLeading false (REPORT line 72 measures it writable, so one field would hold it).
   "key auto leading: /doc",
   "static auto leading: /doc",
+  // and an expression typed on that text at once: the document holds the expression, and auto leading still has no field
+  "key auto leading and expression: /doc",
+  "static auto leading and expression: /doc",
   // An expression switched off plays nothing and stands in the project: the document keeps its text, and no field says it is off.
   "expression off: /opacity",
   "expression off: /transform/rotation",
   "expression off: /transform/scale",
+  // and a value or a key moved beside it: the document holds the value, and the text, which a build writes on
+  "expression off, key moved: /transform/rotation",
+  "expression off, key moved: /transform/scale",
+  "expression off, value moved: /opacity",
+  "expression off, value moved: /transform/scale",
   // A selector has no name in the schema.
   "selector name: /animators/n/selectors/n/name",
   // A footage file's size: a new file is no field of the document.
@@ -37,15 +45,9 @@ export const NOT_HELD = new Set<string>([
   "static box vAlign BOTTOM: /doc",
   "static box vAlign CENTER: /doc",
   "static box width: /doc",
-  // A text anchor: a build works it out from the box and the justification, and it takes no keys (TEXT_ANCHOR_LOCKED).
+  // A text anchor takes no keys and no expression (TEXT_ANCHOR_LOCKED), and a value a human set on a box a build places stands in AE alone. A human's justification on a box is none of
+  // these: AE moves no anchor for it, and the document holds AE's anchor from then on, as it does for a box a human moved (the seven "static justification" causes were that false row).
   "expression added: /transform/anchor",
-  "static justification 0: /transform/anchor",
-  "static justification 1: /transform/anchor",
-  "static justification 2: /transform/anchor",
-  "static justification 3: /transform/anchor",
-  "static justification 4: /transform/anchor",
-  "static justification 5: /transform/anchor",
-  "static justification 6: /transform/anchor",
   "static plain: /transform/anchor",
   "static to keyed: /transform/anchor",
   // Keys or an expression on a plain field, a style's or an effect's dropdown: a plain field holds neither.
@@ -109,8 +111,34 @@ export const UNHELD = new Map<string, string>([
   ['own marker added', 'the same, typed as a human would meet it'],
 ]);
 
+/** A rate moved alone and with each other comp edit after it, at each rate a corpus comp moves to: the kitchen's 30 to 24, 25, 29.97 and 60, and its nested 24 to 48 (P3-37). */
+const RATE_KINDS = [24, 25, 29.97, 48, 60].flatMap((to) => [`comp fps to ${to}`, ...['background', 'duration', 'marker added', 'marker moved', 'name', 'size', 'work area end', 'work area start'].map((then) => `comp fps to ${to}, then ${then}`)]);
+/** A copy of a build's item set above it that differs in one thing a key or an expression holds, by every list whose items the corpus keys (P3-29, P3-42). */
+const COPY_FORMS = ['a key\'s time', 'an ease', 'an expression on a static leaf', 'an expression on its keys', 'an interpolation', 'one key fewer', 'one key more'];
+const COPY_KINDS = [
+  ...COPY_FORMS.flatMap((form) => ['ADBE Effect Parade', 'ADBE Mask Parade', 'ADBE Root Vectors Group', 'ADBE Text Animators', 'ADBE Vectors Group'].map((list) => `insert same name, ${form} ${list}`)),
+  ...COPY_FORMS.flatMap((form) => ['ADBE Effect Parade', 'ADBE Text Selectors'].map((list) => `insert unnamed, ${form} ${list}`)),
+  'insert unnamed, its keys alone moved ADBE Effect Parade',
+];
+
 /** The kinds of a run, from one over every move, so a family that goes quiet fails. */
 export const KINDS: readonly string[] = [
+  ...RATE_KINDS,
+  ...COPY_KINDS,
+  "expression off, key moved",
+  "expression off, value moved",
+  "identity name, figmaName held",
+  "key auto leading and expression",
+  "layer added keyed",
+  "layer added keyed reversed",
+  "layer deleted under a human layer",
+  "own marker quoted",
+  "parked key flag",
+  "parked key interp",
+  "static auto leading and expression",
+  "stops keyed",
+  "stops keyed unchanged",
+  "unnamed item, AE number",
   "dimensions joined",
   "dimensions separated",
   "comp added",

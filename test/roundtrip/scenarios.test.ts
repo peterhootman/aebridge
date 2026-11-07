@@ -41,6 +41,38 @@ test('kitchen: the anchor of a box the run placed by its readback reads what the
   assert.ok(go({ ...none }).uncompared.some((u) => u.id === 'fig:90:21' && u.pointer === '/transform/anchor'), 'with no run read, nothing says what it should read, and that is said');
 });
 
+test('kitchen: a human\'s justification on any box text, pinned at the top or placed by the run\'s readback, reads the document and no anchor, at the first read and the second, and the document builds the anchor where AE holds it; a human who moves the anchor too reads it', () => {
+  const anchorOf = (l: ExportLayer): number[] | undefined => child(child(l.props, 'ADBE Transform Group'), 'ADBE Anchor Point').value as number[] | undefined;
+  // Box top and Box fit pin a first baseline at the top, and Box centre is placed by what the run read (live-kitchen, real AE)
+  let reads = 0;
+  for (const id of ['fig:90:20', 'fig:90:21', 'fig:90:22']) {
+    const was = (textOf(byToken(load('live-kitchen').export, `aeb:${id}`)).value as { justification: number }).justification;
+    for (const j of [0, 1, 2, 3, 4, 5, 6]) {
+      if (j === was) continue;
+      const e = load('live-kitchen');
+      const live = byToken(e.export, `aeb:${id}`);
+      (textOf(live).value as { justification: number }).justification = j;
+      const r = go(e);
+      const what = `${id} justification ${was} to ${j}`;
+      assert.deepEqual(said(r), [`leaf ${id} /doc`], what);
+      assert.deepEqual(notHeld(r) ?? [], [], what);
+      assert.deepEqual(r.items.filter((i) => i.code === 'HUMAN_NOT_TYPED').map((i) => i.at), [], what);
+      assert.deepEqual(r.uncompared, [], what);
+      assert.equal(((inDoc(r, id) as Extract<Layer, { kind: 'text' }>).doc as { k: { justification: number } }).k.justification, j, what);
+      assert.deepEqual(inDoc(r, id).transform.anchor, { k: (anchorOf(live) as number[]).slice(0, 2) }, `${what}: the document holds the anchor AE holds`);
+      const moved = load('live-kitchen');
+      const both = byToken(moved.export, `aeb:${id}`);
+      (textOf(both).value as { justification: number }).justification = j;
+      const leaf = child(child(both.props, 'ADBE Transform Group'), 'ADBE Anchor Point');
+      leaf.value = [((leaf.value as number[])[0] as number) + 12, (leaf.value as number[])[1], 0];
+      const m = go(moved);
+      assert.ok(said(m).some((c) => c.endsWith(' /transform/anchor')), `${what}, the anchor moved too: ${said(m).join(', ')}`);
+      reads++;
+    }
+  }
+  assert.equal(reads, 18);
+});
+
 test('kitchen: a reversed layer lists its markers last first and 0.01 frame early, and that is no change', () => {
   const e = load('live-kitchen');
   const marks = (child(byToken(e.export, 'aeb:fig:90:27').props, 'ADBE Marker').value as { t: number; comment: string }[]).map((m) => m.comment);
@@ -265,6 +297,53 @@ test('a copy of Claude\'s keyed shadow, its keys moved to other values and set a
   assert.deepEqual(said(r), ['item-added fig:90:14 ADBE Effect Parade/ADBE Drop Shadow:1']);
   const opacity = (inDoc(r, 'fig:90:14').effects[0] as { opacity: { keys: { v: number }[] } }).opacity.keys.map((k) => k.v);
   assert.deepEqual(opacity, [0.2, 0.6], 'Shadow A keeps the values the build wrote');
+});
+
+test('a copy of Claude\'s shadow set above it that differs only in what a key or an expression holds takes nothing of Claude\'s: a pairing reads every leaf as the compare does (P3-29, P3-42)', () => {
+  // each a copy of Shadow A, which keys its opacity twice, BEZIER both ways (live-kitchen, real AE), with one thing of its own; the expected pairing is the copy as the human's and Shadow A as Claude's
+  const forms: [string, (copy: PropertyGroup) => void][] = [
+    ['one key more', (copy) => {
+      const keys = child(copy, 'ADBE Drop Shadow-0002').keys ?? [];
+      keys.push({ ...structuredClone(keys.at(-1) as NonNullable<typeof keys[number]>), t: (keys.at(-1)?.t as number) + 10 / 30, v: (keys.at(-1)?.v as number) + 20 });
+    }],
+    ['one key fewer', (copy) => void (child(copy, 'ADBE Drop Shadow-0002').keys?.pop())],
+    ['a key\'s time', (copy) => void ((child(copy, 'ADBE Drop Shadow-0002').keys?.[1] as { t: number }).t += 3 / 30)],
+    ['an ease', (copy) => void (((child(copy, 'ADBE Drop Shadow-0002').keys?.[1]?.ae as { easeIn: { influence: number }[] }).easeIn[0] as { influence: number }).influence += 10)],
+    ['an interpolation', (copy) => void ((child(copy, 'ADBE Drop Shadow-0002').keys?.[0]?.ae as { interpOut: string }).interpOut = 'LINEAR')],
+    ['an expression on a keyed leaf', (copy) => void (child(copy, 'ADBE Drop Shadow-0002').expression = 'value * 2')],
+    ['an expression on a static leaf', (copy) => void (child(copy, 'ADBE Drop Shadow-0003').expression = 'time * 10')],
+  ];
+  for (const [how, make] of forms) {
+    const e = load('live-kitchen');
+    const list = shadows(e);
+    const copy = structuredClone(list.children[0] as PropertyGroup);
+    make(copy);
+    list.children.unshift(copy);
+    const r = go(e);
+    assert.deepEqual(said(r), ['item-added fig:90:14 ADBE Effect Parade/ADBE Drop Shadow:1'], how);
+    const claude = inDoc(r, 'fig:90:14').effects[0] as { opacity: { owner?: string; keys: { t: number; v: number }[]; expression?: string }; direction: { k: number; expression?: string } };
+    assert.equal(claude.opacity.owner, 'motion', how);
+    assert.deepEqual(claude.opacity.keys.map((k) => [k.t, k.v]), [[0, 0.2], [30, 0.6]], how);
+    assert.equal(claude.opacity.expression, undefined, how);
+    assert.equal(claude.direction.expression, undefined, how);
+  }
+  // a leaf AE holds and no build wrote (the Fill effect's 0007, which expected leaves out) reads a row off AE's default, so a copy that differs there alone is the human's too
+  for (const [how, make] of [
+    ['an expression on a leaf no build wrote', (leaf: RawProperty) => void (leaf.expression = 'value + 1')],
+    ['a leaf no build wrote off its default', (leaf: RawProperty) => void (leaf.value = 1)],
+  ] as const) {
+    const e = load('live-kitchen');
+    const list = shadows(e);
+    const at = list.children.findIndex((c) => c.mn === 'ADBE Fill');
+    const fill = list.children[at] as PropertyGroup;
+    assert.equal(child(fill, 'ADBE Fill-0007').value, 0, 'what AE holds');
+    assert.equal(child(child(byToken(e.expected, 'aeb:fig:90:14').props, 'ADBE Effect Parade').children[at] as PropertyGroup, 'ADBE Fill-0007'), undefined, 'and no build wrote');
+    const copy = structuredClone(fill);
+    make(child(copy, 'ADBE Fill-0007'));
+    list.children.splice(at, 0, copy);
+    const r = go(e);
+    assert.deepEqual(said(r), [`item-added fig:90:14 ADBE Effect Parade/ADBE Fill:${at + 1}`], how);
+  }
 });
 
 test('a keyed shadow a human added above an unnamed one leaves the unnamed one\'s track Claude\'s', () => {

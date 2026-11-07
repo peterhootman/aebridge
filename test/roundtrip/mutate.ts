@@ -273,14 +273,14 @@ function sameLeaf(built: RawProperty | undefined, s: LeafSides, tol: number, sla
   return near(built.value, moved.value, tol) ? null : `reads ${JSON.stringify(built.value)} against ${JSON.stringify(moved.value)}`;
 }
 
-function builtFrom(doc: AeirProject): ExportDoc {
+export function builtFrom(doc: AeirProject): ExportDoc {
   const work = compileAe(doc, { kindOf: trackInfoOf });
   expressionPolicy(work, true); // what a build writes of what the document holds
   return expectedExport(toBuildDoc(work, { buildId: doc.meta.buildId ?? 'x', allowExpressions: true }), { aeTarget: doc.meta.aeTarget ?? '26.5' });
 }
 
 /** The document without what it holds raw, since the question is what the typed part holds. */
-function typedPart(doc: AeirProject): AeirProject {
+export function typedPart(doc: AeirProject): AeirProject {
   const out = structuredClone(doc);
   for (const c of out.comps) for (const l of c.layers) delete l.extra;
   return out;
@@ -313,6 +313,12 @@ function holdsTrack(holds: Move['holds'], id: string, pointer: string | null): M
     return holds(again, read);
   };
 }
+
+/** A mask list a human touched is no longer what it was derived from, and lint reads the list as a whole (10.11, P3-29): no mask of the layer keeps derivedFrom. */
+const underived = (id: string): NonNullable<Move['holds']> => (_again, read) => {
+  const kept = (layerOfDoc(read, id)?.masks ?? []).filter((m) => m.derivedFrom !== undefined).map((m) => m.id);
+  return kept.length === 0 ? null : `derivedFrom stands on ${kept.join(', ')}`;
+};
 
 /** A retime leaves no track saying what it was baked or authored from: its frames are not those any more. */
 function noProvenance(layer: Layer): string | null {
@@ -379,20 +385,51 @@ function holdsComp(id: string, live: ExportComp, was: ExportComp, expected: Expo
 /** Times a comp holds, which a rate snaps up to whole frames: its duration and work area in frames of its own, what `AE keeps seconds` does not say of these (P3-37). */
 const compSpan = (c: ExportComp): Record<string, unknown> => ({ duration: c.settings.duration, workArea: c.settings.workArea });
 
-/** What stands in `extra` for a move the IR has no field for: the moved leaf, its value and its keys, a key's time in frames. */
-function staysIn(id: string, leaf: () => RawProperty, fps: number): NonNullable<Move['stays']> {
+/**
+ * The trees of a layer's `extra` that spell a live path: groups of path[0] to path[n-2] in order, each the one child of the last (an indexed one as `mn:n`, as a row's path writes it),
+ * ending in what stands at the last, by its matchName. A path of one is a layer's own leaf, which stands in a group of its mn.
+ */
+function inExtraAt(layer: Layer | undefined, path: readonly string[]): (PropertyGroup | RawProperty)[] {
+  const mn = (seg: string): string => seg.replace(/:\d+$/, '');
+  // a group of the path is named as the path writes it, `mn:n` where it is indexed, and what stands at its end by its own matchName (overlay extraAt)
+  const groups = path.length === 1 ? [path[0] as string] : path.slice(0, -1);
+  const out: (PropertyGroup | RawProperty)[] = [];
+  for (const tree of layer?.extra ?? []) {
+    let cur: PropertyGroup | RawProperty = tree;
+    let ok = true;
+    for (const [i, g] of groups.entries()) {
+      if (!isGroup(cur) || cur.mn !== g) {
+        ok = false;
+        break;
+      }
+      if (i < groups.length - 1) {
+        if (cur.children.length !== 1) {
+          ok = false;
+          break;
+        }
+        cur = cur.children[0] as PropertyGroup | RawProperty;
+      }
+    }
+    if (ok && isGroup(cur)) out.push(...cur.children.filter((x) => x.mn === mn(path.at(-1) as string)));
+  }
+  return out;
+}
+
+/** What stands in `extra` for a move the IR has no field for: the moved leaf at its live path (`path`), its value and its keys, a key's time in frames. */
+function staysIn(id: string, leaf: () => RawProperty, fps: number, path?: readonly string[]): NonNullable<Move['stays']> {
   return (read) => {
     const layer = layerOfDoc(read, id);
     const moved = leaf();
     const held: RawProperty[] = [];
-    const stack: (PropertyGroup | RawProperty)[] = [...(layer?.extra ?? [])];
+    if (path !== undefined) for (const n of inExtraAt(layer, path)) if (!isGroup(n)) held.push(n);
+    const stack: (PropertyGroup | RawProperty)[] = path !== undefined ? [] : [...(layer?.extra ?? [])];
     while (stack.length) {
       const n = stack.pop() as PropertyGroup | RawProperty;
       if (isGroup(n)) stack.push(...n.children);
       else if (n.mn === moved.mn) held.push(n);
     }
     const hit = held[held.length - 1];
-    if (hit === undefined) return `${moved.mn} is not in extra`;
+    if (hit === undefined) return `${moved.mn} is not in extra${path !== undefined ? ` at ${path.join('/')}` : ''}`;
     if (moved.keys !== undefined) {
       const same = hit.keys?.length === moved.keys.length && moved.keys.every((k, i) => Math.abs((hit.keys?.[i]?.t as number) - k.t * fps) < 1e-6 * Math.max(1, fps));
       return same ? null : `the keys in extra read ${JSON.stringify(hit.keys?.map((k) => k.t))}, and frames at ${fps} of ${JSON.stringify(moved.keys.map((k) => k.t))} are what stands`;
@@ -440,7 +477,7 @@ function fieldMove(kind: string, rows: Row[], o: Record<string, unknown>, key: s
 }
 
 /** Every attribute of a text document AE reports, listed by the expected side or not. */
-function* textMoves(kind: string, rows: Row[], t: Record<string, unknown>, holds: Partial<Move>): Generator<Move> {
+function* textMoves(kind: string, rows: Row[], t: Record<string, unknown>, holds: Partial<Move>, stays?: Move['stays']): Generator<Move> {
   const ae = t['ae'] as Record<string, unknown> | undefined;
   const size = t['size'] as number | undefined;
   yield fieldMove(`${kind} text`, rows, t, 'text', `${t['text'] as string}x`, holds);
@@ -535,7 +572,7 @@ function* textMoves(kind: string, rows: Row[], t: Record<string, unknown>, holds
     }
     yield fieldMove(`${kind} box autoFit`, rows, box, 'autoFit', box['autoFit'] === 'HEIGHT' ? 'NONE' : 'HEIGHT', holds);
   } else yield fieldMove(`${kind} point to box`, rows, t, 'box', { size: [300, 80], vAlign: 'TOP' }, holds);
-  if (ae !== undefined) yield fieldMove(`${kind} auto leading`, rows, ae, 'autoLeading', true, { notTyped: true });
+  if (ae !== undefined) yield fieldMove(`${kind} auto leading`, rows, ae, 'autoLeading', true, { notTyped: true, ...(stays !== undefined ? { stays } : {}) });
 }
 
 function* pathMoves(kind: string, rows: Row[], p: Record<string, unknown>, e: Record<string, unknown>, mn: string, holds: Partial<Move>): Generator<Move> {
@@ -560,7 +597,7 @@ function* keyMoves(leaf: RawProperty, e: RawProperty, c: LeafContext, t: Tally):
     const ek = eKeys[k];
     if (ae?.roving === true) t.limited++; // AE gives a roving key its time (6.5 step 8)
     else yield* numberMoves('key t', rows, key as unknown as Record<string, unknown>, 't', '', () => pastTime(stretch), () => timeNoise(stretch), holds, ek?.t);
-    if (text) yield* textMoves('key', rows, key.v as Record<string, unknown>, holds);
+    if (text) yield* textMoves('key', rows, key.v as Record<string, unknown>, holds, c.depth.stays);
     else if (leaf.type === 'Shape') yield* pathMoves('key v', rows, key.v as Record<string, unknown>, ek?.v as Record<string, unknown>, leaf.mn, holds);
     else yield* colorless(numberMoves('key v', rows, key as unknown as Record<string, unknown>, 'v', leaf.mn, pastFloat, relFloat, holds, ek?.v), leaf, c.depth);
     if (!ae) continue;
@@ -656,11 +693,12 @@ function* leafMoves(c: LayerMoves, leaf: RawProperty, e: RawProperty, path: stri
   const plain = anchorOfText || (held !== undefined && !(held !== null && typeof held === 'object' && !Array.isArray(held) && ('k' in held || 'keys' in held)));
   const base = structuredClone(leaf);
   const sides = (ease?: number): LeafSides => ({ moved: leaf, base, expected: e, ...(ease !== undefined ? { ease } : {}) });
-  const holds = typed ? holdsLeaf(token, path, () => sides(), stretch) : undefined;
-  const stays = staysIn(id, () => leaf, fps);
+  const masked = pointer?.startsWith('/masks/') === true;
+  const holds = typed ? (masked ? all(holdsLeaf(token, path, () => sides(), stretch), underived(id)) : holdsLeaf(token, path, () => sides(), stretch)) : undefined;
+  const stays = staysIn(id, () => leaf, fps, path);
   const hold: Partial<Move> = holds !== undefined ? { holds } : { notTyped: true, stays };
   const keyedHold: Partial<Move> = typed ? { holds: holdsTrack(holds, id, pointer) as NonNullable<Move['holds']> } : { notTyped: true, stays };
-  const literal: Partial<Move> = typed ? { holds: holdsTrack(holdsLeaf(token, path, () => sides(1e-11), stretch), id, pointer) as NonNullable<Move['holds']> } : { notTyped: true, stays };
+  const literal: Partial<Move> = typed ? { holds: holdsTrack(masked ? all(holdsLeaf(token, path, () => sides(1e-11), stretch), underived(id)) : holdsLeaf(token, path, () => sides(1e-11), stretch), id, pointer) as NonNullable<Move['holds']> } : { notTyped: true, stays };
   const keyable = lookup(leaf.mn)?.keyable === true;
   // an expression, on every leaf that takes one
   if (leaf.type !== 'Shape' && keyable && leaf.type !== 'LayerIndex' && leaf.type !== 'MaskIndex') {
@@ -672,7 +710,34 @@ function* leafMoves(c: LayerMoves, leaf: RawProperty, e: RawProperty, path: stri
     else {
       yield fieldMove('expression edited', rows, leaf as unknown as Record<string, unknown>, 'expression', `${leaf.expression} + 1`, said);
       yield fieldMove('expression removed', rows, leaf as unknown as Record<string, unknown>, 'expression', undefined, said);
-      yield fieldMove('expression off', rows, leaf as unknown as Record<string, unknown>, 'expressionOff', leaf.expression, { notTyped: true });
+      yield* offMoves(c, leaf, e, path, row);
+    }
+  }
+  // a member no field holds (auto leading) and an expression, on one text at once: the row and extra for the one, and the document takes the expression all the same
+  if (leaf.type === 'TextDocument' && keyable) {
+    const doc = (leaf.value ?? leaf.keys?.[0]?.v) as { ae?: Record<string, unknown> } | undefined;
+    if (doc?.ae !== undefined && doc.ae['autoLeading'] !== true) {
+      const ae = doc.ae;
+      const had = leaf.expression;
+      const leading = 'autoLeading' in ae ? ae['autoLeading'] : undefined;
+      const text = 'text.sourceText + "?"';
+      const keeps: NonNullable<Move['stays']> = (read) => stays(read) ?? (((irAt(layerOfDoc(read, id) as Layer, '/doc') as { expression?: string }).expression === text) ? null : `the document's expression reads ${JSON.stringify((irAt(layerOfDoc(read, id) as Layer, '/doc') as { expression?: string }).expression)}`);
+      yield {
+        kind: `${leaf.keys !== undefined ? 'key' : 'static'} auto leading and expression`,
+        rows: [{ ...row, kind: 'untyped' }, { ...row, kind: leaf.keys !== undefined ? 'keys' : 'leaf' }],
+        notTyped: true,
+        stays: keeps,
+        apply: () => {
+          ae['autoLeading'] = true;
+          leaf.expression = text;
+        },
+        undo: () => {
+          if (leading === undefined) delete ae['autoLeading'];
+          else ae['autoLeading'] = leading;
+          if (had === undefined) delete leaf.expression;
+          else leaf.expression = had;
+        },
+      };
     }
   }
   // a build parks one key on a static remap (AEB.writeTimeRemap): its value is the document's, and moved anywhere else it is a human's key
@@ -680,6 +745,12 @@ function* leafMoves(c: LayerMoves, leaf: RawProperty, e: RawProperty, path: stri
     const key = leaf.keys[0] as Keyframe<unknown>;
     yield* numberMoves('static remap', rows, key as unknown as Record<string, unknown>, 'v', leaf.mn, pastFloat, relFloat, hold);
     yield fieldMove('parked key moved', [{ ...row, kind: 'keys' }], key as unknown as Record<string, unknown>, 't', key.t + pastTime(stretch), keyedHold);
+    // a parked key is LINEAR both ways with no flag (AEB.writeTimeRemap): any other shape of it, on either side, is a human's key
+    const ae = key.ae as unknown as Record<string, unknown> | undefined;
+    if (ae !== undefined) {
+      for (const side of ['interpIn', 'interpOut']) for (const to of ['HOLD', 'BEZIER']) yield fieldMove('parked key interp', [{ ...row, kind: 'keys' }], ae, side, to, keyedHold);
+      for (const flag of ['temporalContinuous', 'temporalAutoBezier']) yield fieldMove('parked key flag', [{ ...row, kind: 'keys' }], ae, flag, true, keyedHold);
+    }
     return;
   }
   if (leaf.keys !== undefined) {
@@ -723,7 +794,7 @@ function* leafMoves(c: LayerMoves, leaf: RawProperty, e: RawProperty, path: stri
     };
   }
   if (leaf.type === 'Shape') yield* pathMoves('static', rows, leaf.value as Record<string, unknown>, e.value as Record<string, unknown>, leaf.mn, hold);
-  else if (leaf.type === 'TextDocument') yield* textMoves('static', rows, leaf.value as Record<string, unknown>, hold);
+  else if (leaf.type === 'TextDocument') yield* textMoves('static', rows, leaf.value as Record<string, unknown>, hold, stays);
   else if (leaf.type === 'LayerIndex' || leaf.type === 'MaskIndex') tallyOf(tallies, 'index leaf').limited++; // a reference, moved with the stack
   else if (leaf.value !== undefined) {
     const list = Array.isArray(leaf.value);
@@ -743,6 +814,80 @@ function* leafMoves(c: LayerMoves, leaf: RawProperty, e: RawProperty, path: stri
 }
 
 const isIndexType = (l: RawProperty): boolean => l.type === 'LayerIndex' || l.type === 'MaskIndex' || l.type === 'NoValue' || l.type === 'Custom';
+
+/**
+ * An expression switched off, as the exporter sends it: `expressionOff` holds the text and `expression` is gone (runtime/src/export/30-props.jsx writes one or the other). The document
+ * keeps the text, with the row; and a value or a key moved beside it is held through a build, which writes the expression on (P3-29).
+ */
+function* offMoves(c: LayerMoves, leaf: RawProperty, e: RawProperty, path: string[], row: Row): Generator<Move> {
+  const { id, token, layer, fps, stretch } = c;
+  const text = leaf.expression as string;
+  const pointer = pointerOf(path);
+  const keeps: NonNullable<Move['stays']> = (read) => {
+    const inExtra = staysIn(id, () => leaf, fps, path)(read);
+    if (inExtra !== null) return inExtra;
+    if (pointer === null) return null;
+    const held = (irAt(layerOfDoc(read, id) as Layer, pointer) as { expression?: string } | undefined)?.expression;
+    return held === text ? null : `the document's expression reads ${JSON.stringify(held)} against ${JSON.stringify(text)}`;
+  };
+  const off = (also: () => () => void): Pick<Move, 'apply' | 'undo'> => {
+    let back: () => void = () => undefined;
+    return {
+      apply: () => {
+        leaf.expressionOff = text;
+        delete leaf.expression;
+        back = also();
+      },
+      undo: () => {
+        back();
+        delete leaf.expressionOff;
+        leaf.expression = text;
+      },
+    };
+  };
+  yield { kind: 'expression off', rows: [row], notTyped: true, stays: keeps, ...off(() => () => undefined) };
+  const typed = pointer !== null && irAt(layer, pointer) !== undefined;
+  // what the build writes: the expression on, and the value moved
+  const on = (): RawProperty => {
+    const { expressionOff: _off, ...rest } = structuredClone(leaf);
+    return { ...rest, expression: text };
+  };
+  const base = structuredClone(leaf);
+  const step = (o: Record<string | number, unknown>, k: string | number): (() => void) | null => {
+    const v = o[k];
+    const at = Array.isArray(v) ? 0 : null;
+    const was = at === null ? v : (v as number[])[0];
+    if (typeof was !== 'number') return null;
+    const moved = stepped(was, pastFloat(was), leaf.mn);
+    if (at === null) o[k] = moved;
+    else (v as number[])[0] = moved;
+    return () => {
+      if (at === null) o[k] = was;
+      else (o[k] as number[])[0] = was;
+    };
+  };
+  if (leaf.keys === undefined && leaf.value !== undefined && (typeof leaf.value === 'number' || (Array.isArray(leaf.value) && typeof leaf.value[0] === 'number'))) {
+    yield {
+      kind: 'expression off, value moved',
+      rows: [{ ...row, kind: 'untyped' }, { ...row, kind: 'leaf' }],
+      notTyped: true,
+      stays: keeps,
+      ...(typed ? { holds: holdsLeaf(token, path, () => ({ moved: on(), base, expected: e }), stretch) as NonNullable<Move['holds']> } : {}),
+      ...off(() => step(leaf as unknown as Record<string, unknown>, 'value') ?? (() => undefined)),
+    };
+  }
+  const first = leaf.keys?.[0];
+  if (first !== undefined && (typeof first.v === 'number' || (Array.isArray(first.v) && typeof first.v[0] === 'number'))) {
+    yield {
+      kind: 'expression off, key moved',
+      rows: [{ ...row, kind: 'untyped' }, { ...row, kind: 'keys' }],
+      notTyped: true,
+      stays: keeps,
+      ...(typed ? { holds: holdsTrack(holdsLeaf(token, path, () => ({ moved: on(), base, expected: e }), stretch), id, pointer) as NonNullable<Move['holds']> } : {}),
+      ...off(() => step(first as unknown as Record<string, unknown>, 'v') ?? (() => undefined)),
+    };
+  }
+}
 
 /** What the ancestor holds at a plain pointer, styles by kind, as the IR keeps them. */
 function irAt(layer: Layer, pointer: string): unknown {
@@ -779,7 +924,7 @@ function firstNumber(g: PropertyGroup): RawProperty | undefined {
 }
 
 /** An item a human added beside one of a build, in every form a list of like items can take (another name, the same name or none, keyed, and the same with its keys alone moved), each of which must take nothing from what it stands by (P3-29, P3-42). */
-function humanCopies(child: PropertyGroup, unnamed: boolean): { kind: string; copy: PropertyGroup }[] {
+function humanCopies(child: PropertyGroup, unnamed: boolean, fps: number, stretch: number): { kind: string; copy: PropertyGroup }[] {
   const moved = (): PropertyGroup => {
     const copy = structuredClone(child);
     const bump = (v: unknown): unknown => (typeof v === 'number' ? v + 7 : Array.isArray(v) ? v.map((x, i) => (i === 0 ? bump(x) : x)) : v);
@@ -813,6 +958,56 @@ function humanCopies(child: PropertyGroup, unnamed: boolean): { kind: string; co
     if (JSON.stringify(n.keys) !== before) keyedLeaves++;
   }
   if (keyedLeaves > 0) out.push({ kind: `${unnamed ? 'insert unnamed' : 'insert same name'}, its keys alone moved`, copy: keysOnly });
+  // the same name, or none, and one thing of a key or an expression its own: every one of these is a row the compare gives, so a pairing that reads less takes the copy for the build's
+  const base = unnamed ? 'insert unnamed' : 'insert same name';
+  const one = (how: string, edit: (leaf: RawProperty) => boolean, keyed: boolean): void => {
+    const copy = structuredClone(child);
+    const leaf = [...walked(copy)].map(({ node }) => node).find((n): n is RawProperty => !isGroup(n) && n.type !== 'LayerIndex' && n.type !== 'MaskIndex' && n.type !== 'NoValue' && n.type !== 'Custom' && n.type !== 'TextDocument' && lookup(n.mn)?.keyable === true && (keyed ? (n.keys?.length ?? 0) > 0 : n.value !== undefined && n.expression === undefined));
+    if (leaf !== undefined && edit(leaf)) out.push({ kind: `${base}, ${how}`, copy });
+  };
+  one('one key more', (leaf) => {
+    const keys = leaf.keys as Keyframe<unknown>[];
+    const last = structuredClone(keys.at(-1) as Keyframe<unknown>);
+    const bump = (v: unknown): unknown => (typeof v === 'number' ? v + 7 : Array.isArray(v) && typeof v[0] === 'number' ? v.map((x, i) => (i === 0 ? (x as number) + 7 : x)) : v);
+    keys.push({ ...last, t: last.t + 10 / fps, v: bump(last.v) });
+    return true;
+  }, true);
+  one('one key fewer', (leaf) => {
+    const keys = leaf.keys as Keyframe<unknown>[];
+    if (keys.length < 2) return false;
+    keys.pop();
+    return true;
+  }, true);
+  one('a key\'s time', (leaf) => {
+    const keys = leaf.keys as Keyframe<unknown>[];
+    const k = keys.findIndex((x, i) => (x.ae as AeKeyData | undefined)?.roving !== true && i === keys.length - 1);
+    if (k < 0) return false;
+    (keys[k] as Keyframe<unknown>).t += pastTime(stretch);
+    return true;
+  }, true);
+  one('an ease', (leaf) => {
+    const key = (leaf.keys as Keyframe<unknown>[]).find((x) => (x.ae as AeKeyData | undefined)?.roving !== true && ((x.ae as AeKeyData | undefined)?.interpIn === 'BEZIER' || (x.ae as AeKeyData | undefined)?.interpOut === 'BEZIER'));
+    const ae = key?.ae as AeKeyData | undefined;
+    if (ae === undefined) return false;
+    const ease = (ae.interpIn === 'BEZIER' ? ae.easeIn : ae.easeOut)[0] as { influence: number } | undefined;
+    if (ease === undefined) return false;
+    ease.influence = ease.influence < 50 ? ease.influence + 10 : ease.influence - 10;
+    return true;
+  }, true);
+  one('an interpolation', (leaf) => {
+    const ae = (leaf.keys as Keyframe<unknown>[])[0]?.ae as AeKeyData | undefined;
+    if (ae === undefined) return false;
+    ae.interpOut = ae.interpOut === 'BEZIER' ? 'LINEAR' : 'BEZIER';
+    return true;
+  }, true);
+  one('an expression on its keys', (leaf) => {
+    leaf.expression = leaf.expression === undefined ? 'value + 1' : `${leaf.expression} + 1`;
+    return true;
+  }, true);
+  one('an expression on a static leaf', (leaf) => {
+    leaf.expression = 'value + 1';
+    return true;
+  }, false);
   return out;
 }
 
@@ -846,18 +1041,22 @@ function* structureMoves(c: LayerMoves, a: ExportLayer, was: ExportLayer, expect
           const g = l === undefined ? undefined : (at(l.props, path) as PropertyGroup | undefined);
           const left = wasKids.length - 1;
           if ((g?.children.length ?? 0) !== left) return `the build holds ${g?.children.length ?? 0} of ${left}`;
+          if (group.mn === 'ADBE Mask Parade') {
+            const why = underived(id)(again, read);
+            if (why !== null) return why;
+          }
           return whole(again, read); // and it is the rest that stands, leaf by leaf, not any n of them
         },
       };
       const eChild = eGroup !== undefined && isGroup(eGroup) ? eGroup.children[i] : undefined;
       const unnamed = eChild !== undefined && (eChild as PropertyGroup).name === undefined;
-      for (const { kind, copy } of humanCopies(child, unnamed)) {
+      for (const { kind, copy } of humanCopies(child, unnamed, c.fps, c.stretch)) {
         yield {
           kind: `${kind} ${group.mn}`,
           rows: [{ id, path: [...path, name], kind: 'item-added' }],
           apply: () => void kids.splice(i, 0, copy),
           undo: () => void kids.splice(0, kids.length, ...wasKids),
-          holds: (again, read) => (JSON.stringify(layerOfDoc(read, id)?.extra ?? []).includes(firstNumber(copy)?.mn ?? copy.mn) ? null : 'the new item is not in extra'),
+          holds: (_again, read) => (inExtraAt(layerOfDoc(read, id), [...path, name]).some((g) => isGroup(g) && g.mn === copy.mn && g.name === copy.name) ? null : `the new item is not in extra at ${[...path, name].join('/')}`),
         };
       }
     }
@@ -873,7 +1072,8 @@ function* structureMoves(c: LayerMoves, a: ExportLayer, was: ExportLayer, expect
         undo: () => void kids.splice(0, kids.length, ...wasKids),
         holds: (again, read) => {
           const k = (at(layerIn(again, token)?.props as PropertyGroup, path) as PropertyGroup | undefined)?.children.map((x) => x.mn);
-          return JSON.stringify(k) === JSON.stringify(kids.map((x) => x.mn)) ? null : `the build's order reads ${JSON.stringify(k)}`;
+          if (JSON.stringify(k) !== JSON.stringify(kids.map((x) => x.mn))) return `the build's order reads ${JSON.stringify(k)}`;
+          return group.mn === 'ADBE Mask Parade' && !twin(kids[0], kids[1]) ? underived(id)(again, read) : null;
         },
       };
     }
@@ -1021,7 +1221,14 @@ function* separationMoves(c: LayerMoves, a: ExportLayer): Generator<Move> {
 function* identityMoves(c: LayerMoves, a: ExportLayer, compsToPoint: string[]): Generator<Move> {
   const { id, token } = c;
   const who = a.identity as unknown as Record<string, unknown>;
-  yield fieldMove('identity name', [{ id, pointer: '/name' }], who, 'name', `${a.identity.name}x`, { holds: (again) => (layerIn(again, token)?.identity.name === a.identity.name ? null : `the name reads ${layerIn(again, token)?.identity.name}`) });
+  // Figma's name stays the one Figma gave: a layer the pipeline renamed keeps what it holds, a Figma layer takes its build name, and a script layer has none
+  const figma = c.layer.figmaName ?? (c.layer.origin?.figma !== undefined ? c.layer.name : undefined);
+  const named: NonNullable<Move['holds']> = (again, read) => {
+    if (layerIn(again, token)?.identity.name !== a.identity.name) return `the name reads ${layerIn(again, token)?.identity.name}`;
+    const got = layerOfDoc(read, id)?.figmaName;
+    return got === figma ? null : `figmaName reads ${got} against ${figma}`;
+  };
+  yield fieldMove(c.layer.figmaName !== undefined ? 'identity name, figmaName held' : 'identity name', [{ id, pointer: '/name' }], who, 'name', `${a.identity.name}x`, { holds: named });
   yield fieldMove('identity comment', [{ id, pointer: '/ae/comment' }], who, 'comment', `${a.identity.comment}x`, { holds: (_again, read) => (layerOfDoc(read, id)?.ae.comment === a.identity.comment ? null : `the comment reads ${layerOfDoc(read, id)?.ae.comment}`) });
   // a note typed with white space at a line's ends, which the document holds as typed: only a line a token came out of is trimmed (11.2)
   yield fieldMove('identity comment spaced', [{ id, pointer: '/ae/comment' }], who, 'comment', `  ${a.identity.comment}x\t\r\tsecond `, { holds: (_again, read) => (layerOfDoc(read, id)?.ae.comment === a.identity.comment ? null : `the comment reads ${JSON.stringify(layerOfDoc(read, id)?.ae.comment)}`) });
@@ -1061,6 +1268,11 @@ function* markerMoves(list: ExportMarker[], rows: Row[], holds: NonNullable<Move
     const own: ExportMarker = { t: 0.25, comment };
     yield { kind: 'own marker added', rows: [], apply: () => void list.push(own), undo: () => void list.pop() };
   }
+  // a prefix of the pipeline's opens its comment and nowhere else: one a human quotes, or types after a space, and a word that only starts with aeb, are the human's (P3-18)
+  for (const comment of [...OWN_TYPED.flatMap((c) => [`client said: ${c}`, ` ${c}`]), 'aeb notes', 'not aeb']) {
+    const human: ExportMarker = { t: 0.25, comment };
+    yield { kind: 'own marker quoted', rows, apply: () => void list.push(human), undo: () => void list.pop(), holds };
+  }
 }
 
 function* stopMoves(c: LayerMoves, a: ExportLayer, paints: readonly PaintStops[] | undefined): Generator<Move> {
@@ -1087,18 +1299,116 @@ function* stopMoves(c: LayerMoves, a: ExportLayer, paints: readonly PaintStops[]
     const held = { holds };
     const unit = (v: number): number => (v + MEASURED.stops * PAST <= 1 ? MEASURED.stops * PAST : -MEASURED.stops * PAST);
     const noise = (): number => MEASURED.stops;
+    // a human who keys the gradient: no script writes Grad Colors, so that is a loss row (11.1), and the first key's stops, which the stream holds, are still read
+    const keyed = (stream as PaintStops).keyed;
+    const loss: NonNullable<Move['holds']> = (_again, read) => (read.items.some((i) => i.code === 'GRADIENT_ANIM_REJECTED' && i.level === 'loss' && i.at === id) ? null : 'no GRADIENT_ANIM_REJECTED row');
+    const twins = function* (moves: Generator<Move>): Generator<Move> {
+      for (const m of moves) {
+        yield m;
+        const { inside: _inside, ...rest } = m;
+        yield { ...rest, kind: 'stops keyed', apply: () => { m.apply(); (stream as PaintStops).keyed = true; }, undo: () => { m.undo(); (stream as PaintStops).keyed = keyed; }, holds: all(holds, loss) };
+      }
+    };
     for (const [i, stop] of stops.color.entries()) {
       const o = stop as unknown as Record<string, unknown>, w = built.color[i];
-      yield* numberMoves('stops', rows, o, 'rgb', '', unit, noise, held, w?.rgb);
-      yield* numberMoves('stop position', rows, o, 'pos', '', unit, noise, held, w?.pos);
-      yield* numberMoves('stop middle', rows, o, 'mid', '', unit, noise, held, w?.mid);
+      yield* twins(numberMoves('stops', rows, o, 'rgb', '', unit, noise, held, w?.rgb));
+      yield* twins(numberMoves('stop position', rows, o, 'pos', '', unit, noise, held, w?.pos));
+      yield* twins(numberMoves('stop middle', rows, o, 'mid', '', unit, noise, held, w?.mid));
     }
     for (const [i, stop] of stops.alpha.entries()) {
       const o = stop as unknown as Record<string, unknown>, w = built.alpha[i];
-      yield* numberMoves('stops', rows, o, 'a', '', unit, noise, held, w?.a);
-      yield* numberMoves('stop alpha position', rows, o, 'pos', '', unit, noise, held, w?.pos);
-      yield* numberMoves('stop alpha middle', rows, o, 'mid', '', unit, noise, held, w?.mid);
+      yield* twins(numberMoves('stops', rows, o, 'a', '', unit, noise, held, w?.a));
+      yield* twins(numberMoves('stop alpha position', rows, o, 'pos', '', unit, noise, held, w?.pos));
+      yield* twins(numberMoves('stop alpha middle', rows, o, 'mid', '', unit, noise, held, w?.mid));
     }
+    const ancestor = structuredClone(built);
+    yield {
+      kind: 'stops keyed unchanged',
+      rows: [],
+      apply: () => void ((stream as PaintStops).keyed = true),
+      undo: () => void ((stream as PaintStops).keyed = keyed),
+      holds: all(loss, (_again, read) => (near((irAt(layerOfDoc(read, id) as Layer, group) as { stops?: unknown }).stops, ancestor, 0) ? null : 'the document\'s stops moved')),
+    };
+  }
+}
+
+/**
+ * A rate change as AE makes one (p54), in this file's own words and nothing of tolerance.ts: seconds kept, and the duration and the work area's start and length each snapped up to
+ * whole frames of the new rate, the start and the length apart, as the fake does. 29.97 reads back as float32 (p33).
+ */
+function rated(s: ExportComp['settings'], to: number): void {
+  const up = (t: number): number => Math.ceil(t * to - 1e-6) / to;
+  const start = up(s.workArea[0]);
+  const length = up(s.workArea[1] - s.workArea[0]);
+  s.fps = to === 29.97 ? Math.fround(29.97) : to;
+  s.duration = up(s.duration);
+  s.workArea = [start, start + length];
+}
+
+/** A rate moved, alone and with each other edit of a comp after it, every edit on a whole frame of the new rate: what a rate does by itself is no human's, and nothing after it reads at the old one (P3-37). */
+function* rateMoves(a: ExportComp, was: ExportComp, e: ExportComp): Generator<Move> {
+  const id = a.id;
+  const s = a.settings;
+  const fps = was.settings.fps;
+  const back = (): void => void Object.assign(s, structuredClone(was.settings));
+  const human = a.markers.find((m) => !ownOnFixture(m.comment));
+  for (const to of [24, 25, 2 * fps, 29.97]) {
+    if (Math.abs(to - fps) < 1e-3) continue;
+    const kind = `comp fps to ${to}`;
+    const rows = (...more: string[]): Row[] => [{ id, pointer: '/fps' }, ...more.map((pointer) => ({ id, pointer }))];
+    const then = (what: string, more: string[], edit: () => () => void): Move => {
+      let undo: () => void = () => undefined;
+      return {
+        kind: what === '' ? kind : `${kind}, then ${what}`,
+        rows: rows(...more),
+        apply: () => {
+          rated(s, to);
+          undo = edit();
+        },
+        undo: () => {
+          undo();
+          back();
+        },
+        holds: holdsComp(id, a, was, e),
+      };
+    };
+    yield then('', [], () => () => undefined);
+    yield then('duration', ['/durationFrames'], () => {
+      s.duration += 1 / to;
+      return () => undefined;
+    });
+    yield then('work area start', ['/workArea'], () => {
+      s.workArea = [s.workArea[0] + 1 / to, s.workArea[1]];
+      return () => undefined;
+    });
+    yield then('work area end', ['/workArea'], () => {
+      s.workArea = [s.workArea[0], s.workArea[1] - 1 / to];
+      return () => undefined;
+    });
+    yield then('marker added', ['/markers'], () => {
+      a.markers.push({ t: 0.5, comment: 'a human comp marker' });
+      return () => void a.markers.pop();
+    });
+    if (human !== undefined) {
+      yield then('marker moved', ['/markers'], () => {
+        const t = human.t;
+        human.t = t + 1 / to;
+        return () => void (human.t = t);
+      });
+    }
+    yield then('name', ['/name'], () => {
+      const name = a.name;
+      a.name = `${name}x`;
+      return () => void (a.name = name);
+    });
+    yield then('size', ['/width'], () => {
+      s.width += 1;
+      return () => undefined;
+    });
+    yield then('background', ['/bgColor'], () => {
+      s.bgColor = s.bgColor.map((v, i) => (i === 0 ? (v > 0.5 ? v - 0.1 : v + 0.1) : v)) as typeof s.bgColor;
+      return () => undefined;
+    });
   }
 }
 
@@ -1124,6 +1434,7 @@ function* compMoves(a: ExportComp, e: ExportComp): Generator<Move> {
   yield* numberMoves('comp work area', row('/workArea'), s, 'workArea', '', () => pastTime(100), () => timeNoise(100), held, e.settings.workArea);
   yield* numberMoves('comp background', row('/bgColor'), s, 'bgColor', '', () => MEASURED.bg * PAST, () => MEASURED.bg, held, e.settings.bgColor);
   yield* markerMoves(a.markers, row('/markers'), holds, 100);
+  yield* rateMoves(a, was, e);
 }
 
 /** A layer of a kind, as a human leaves one: no token, no marker of the build, an id nothing holds. */
@@ -1141,6 +1452,72 @@ function humanLayerOf(from: ExportLayer, n: number, name: string, source?: Expor
   }
   if (source !== undefined) out.source = source;
   return out;
+}
+
+/** A human's keyed layer from one of the build's: its keys kept, its token, marker, parent, matte and expressions gone, and on `reversed` its stretch negated, its keys at the same comp times listed against the comp as AE lists them (p43), each key's sides swapped and its speeds, per layer second, turned. A text keys its anchor too. */
+export function keyedHumanOf(from: ExportLayer, n: number, name: string, reversed: boolean): ExportLayer {
+  const out = structuredClone(from);
+  out.identity = { token: '', layerId: 910000 + n, name, comment: '' };
+  out.props.children = out.props.children.filter((c) => c.mn !== 'ADBE Marker');
+  Object.assign(out.flags, { parent: null, matte: null });
+  for (const { node } of walked(out.props)) {
+    if (isGroup(node)) continue;
+    delete node.expression;
+    delete node.expressionOff;
+    delete node.played;
+  }
+  if (out.source?.kind === 'text') {
+    const anchor = [...walked(out.props)].map(({ node }) => node).find((x): x is RawProperty => !isGroup(x) && x.mn === 'ADBE Anchor Point');
+    if (anchor !== undefined) {
+      const v = (anchor.value ?? anchor.keys?.[0]?.v) as number[];
+      const ae = (): AeKeyData => ({ interpIn: 'LINEAR', interpOut: 'LINEAR', easeIn: [{ speed: 0, influence: 16.666666667 }], easeOut: [{ speed: 0, influence: 16.666666667 }] });
+      delete anchor.value;
+      anchor.keys = [{ t: out.flags.inPoint, v, ae: ae() }, { t: out.flags.inPoint + 0.5, v: [(v[0] as number) + 10, v[1], v[2]], ae: ae() }];
+    }
+  }
+  if (reversed) {
+    out.flags.stretch = -out.flags.stretch;
+    for (const { node } of walked(out.props)) {
+      if (isGroup(node) || node.keys === undefined) continue;
+      node.keys = [...node.keys].reverse().map((k) => {
+        const ae = k.ae as AeKeyData | undefined;
+        if (ae === undefined) return k;
+        const { tanIn, tanOut, ...rest } = ae;
+        // the same comp picture, run backwards in layer time: a speed per layer second turns its sign
+        const turn = (list: AeKeyData['easeIn']): AeKeyData['easeIn'] => list.map((x) => ({ ...x, speed: -x.speed }));
+        return { ...k, ae: { ...rest, interpIn: ae.interpOut, interpOut: ae.interpIn, easeIn: turn(ae.easeOut), easeOut: turn(ae.easeIn), ...(tanOut !== undefined ? { tanIn: tanOut } : {}), ...(tanIn !== undefined ? { tanOut: tanIn } : {}) } };
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * What the typed part of a human's layer builds back to, held to what AE holds (P3-16): its source, a solid's, an adjustment's or a footage's size and color included, and every leaf the
+ * typed part writes. Stated, each with its reason: a camera or a light, which a null stands for; a precomp's time remap, which no human layer's typed part holds (its export is in extra);
+ * a text's keyed anchor, which the IR holds static at the comp's first key, as AE plays it from the start (P3-36), and the rest of that layer is held with that leaf so.
+ */
+export function typedHuman(h: ExportLayer, name: string): NonNullable<Move['holds']> {
+  return (again, read) => {
+    const got = read.doc.comps.flatMap((c) => c.layers).find((l) => l.name === name);
+    if (got === undefined) return 'the layer is not in the document';
+    const token = `aeb:${got.id}`;
+    const built = layerIn(again, token), live = layerIn(read.identity.export, token);
+    if (built === undefined || live === undefined) return 'the layer is not in the build';
+    if (h.source?.kind === 'camera' || h.source?.kind === 'light') return null;
+    if (!near(built.source, h.source, 1e-6)) return `its source builds as ${JSON.stringify(built.source)} against ${JSON.stringify(h.source)}`;
+    if (h.source?.kind === 'precomp' && h.flags.timeRemapEnabled === true) return null;
+    const held = structuredClone(live);
+    const anchor = [...walked(held.props)].map(({ node }) => node).find((x): x is RawProperty => !isGroup(x) && x.mn === 'ADBE Anchor Point');
+    if (h.source?.kind === 'text' && anchor?.keys !== undefined) {
+      const first = ([...anchor.keys].sort((x, y) => x.t - y.t)[0] as Keyframe<unknown>).v as number[];
+      const b = [...walked(built.props)].map(({ node }) => node).find((x): x is RawProperty => !isGroup(x) && x.mn === 'ADBE Anchor Point');
+      if (b === undefined || b.keys !== undefined || !near((b.value as number[]).slice(0, 2), first.slice(0, 2), 1e-6)) return `its anchor builds as ${JSON.stringify(b?.value ?? b?.keys)} against the comp's first key ${JSON.stringify(first)}`;
+      anchor.value = b.value;
+      delete anchor.keys;
+    }
+    return holdsLayer(token, held, held, held)(again, read);
+  };
 }
 
 /** Moves that need the whole document: a comp's rate, the stack, a layer gone, added or moved, a copy, a layer gone with a look-alike the unclaimed rule must not take (P3-34), a comp added, references by id, and every way a human types over a token (P3-28). */
@@ -1165,8 +1542,8 @@ function* documentMoves(entry: CorpusEntry, actual: ExportDoc): Generator<Move> 
         const why = holdsLayer(l.identity.token, l, l, byToken(l.identity.token))(again, read);
         if (why !== null) return `${l.identity.name}: ${why}`;
       }
-      // a rate moves every frame of the comp, so nothing a pipeline said of its frames stands
-      for (const l of comp.layers) {
+      // a rate moves every frame of the comp, and a time remap that reads it holds them too, so nothing a pipeline said of those frames stands
+      for (const l of [...comp.layers, ...hosts]) {
         const stale = held(l) ? noProvenance(layerOfDoc(read, l.identity.token.slice(4)) as Layer) : null;
         if (stale !== null) return `${l.identity.name}: ${stale}`;
       }
@@ -1189,18 +1566,35 @@ function* documentMoves(entry: CorpusEntry, actual: ExportDoc): Generator<Move> 
         holds: (again) => (again.comps.find((c) => c.id === comp.id)?.layers[0]?.identity.token === second.identity.token ? null : 'the document kept the old stack'),
       };
     }
-    const last = [...comp.layers].reverse().find((l) => !leaning(comp, l.identity.token));
+    // a layer deleted at the top, in the middle and at the bottom of what nothing leans on: with no record it stays, in its place among the rest (run's stack check)
+    const free = comp.layers.filter((l) => !leaning(comp, l.identity.token));
+    for (const gone of [...new Set([free[0], free[Math.floor(free.length / 2)], free.at(-1)])]) {
+      if (gone === undefined) continue;
+      const id = gone.identity.token.slice(4);
+      const at_ = comp.layers.indexOf(gone);
+      const holds: NonNullable<Move['holds']> = (again, read) => (read.deleted.includes(id) && layerIn(again, gone.identity.token) === undefined ? null : 'the layer is still in the document');
+      yield { kind: 'layer deleted', rows: [{ id, pointer: '' }], unrecorded: [], apply: () => void comp.layers.splice(at_, 1), undo: () => void comp.layers.splice(at_, 0, gone), holds };
+      // and a human's layer added at the top of the comp: a layer that stays keeps its place among the build's, whatever stands above it
+      const top = humanLayerOf(gone, lookAlike++, 'A human layer on top');
+      yield {
+        kind: 'layer deleted under a human layer',
+        rows: [{ id, pointer: '' }],
+        unrecorded: [],
+        apply: () => {
+          comp.layers.splice(at_, 1);
+          comp.layers.unshift(top);
+        },
+        undo: () => {
+          comp.layers.shift();
+          comp.layers.splice(at_, 0, gone);
+        },
+        holds,
+      };
+    }
+    const last = free.at(-1);
     if (last !== undefined) {
       const id = last.identity.token.slice(4);
       const at_ = comp.layers.indexOf(last);
-      yield {
-        kind: 'layer deleted',
-        rows: [{ id, pointer: '' }],
-        unrecorded: [],
-        apply: () => void comp.layers.splice(at_, 1),
-        undo: () => void comp.layers.splice(at_, 0, last),
-        holds: (again, read) => (read.deleted.includes(id) && layerIn(again, last.identity.token) === undefined ? null : 'the layer is still in the document'),
-      };
       // a copy of a layer, as AE makes one: the token and the marker go with it, the name takes a number, and the original keeps its id
       const copy = structuredClone(last);
       copy.identity.layerId += 700000;
@@ -1282,6 +1676,13 @@ function* documentMoves(entry: CorpusEntry, actual: ExportDoc): Generator<Move> 
   const main = actual.comps[0] as ExportComp;
   const sample = main.layers[0] as ExportLayer;
   const humans = [...[...kinds].map(([kind, l]) => ({ name: `A human ${kind}`, from: l, source: l.source as ExportLayer['source'] })), { name: 'A human camera', from: sample, source: { kind: 'camera' } as ExportLayer['source'] }, { name: 'A human light', from: sample, source: { kind: 'light' } as ExportLayer['source'] }];
+  const asHuman = (name: string): NonNullable<Move['holds']> => (_again, read) => {
+    const got = read.doc.comps.flatMap((c) => c.layers).find((l) => l.name === name);
+    if (got === undefined || !read.added.some((a) => a.id === got.id)) return 'the layer is not in the document as a human\'s';
+    if (!/^ae:A/.test(got.id)) return `its id reads ${got.id}`;
+    if ((got.extra?.length ?? 0) === 0) return 'its export is not in extra';
+    return got.createdBy?.stage === 'ae' ? null : 'nothing says it is a human\'s';
+  };
   for (const [n, h] of humans.entries()) {
     const layer = humanLayerOf(h.from, n, h.name, h.source);
     const fps = main.settings.fps;
@@ -1290,17 +1691,32 @@ function* documentMoves(entry: CorpusEntry, actual: ExportDoc): Generator<Move> 
       rows: [],
       apply: () => void main.layers.unshift(layer),
       undo: () => void main.layers.shift(),
-      holds: (_again, read) => {
-        const got = read.doc.comps.flatMap((c) => c.layers).find((l) => l.name === h.name);
-        if (got === undefined || !read.added.some((a) => a.id === got.id)) return 'the layer is not in the document as a human\'s';
-        if (!/^ae:A/.test(got.id)) return `its id reads ${got.id}`;
-        if (!near(got.inPoint, 0.2 * fps, 1e-9) || !near(got.outPoint, 1.1 * fps, 1e-9) || got.startTime !== 0) return `its times read ${got.inPoint}, ${got.outPoint}, ${got.startTime}`;
-        if ((got.extra?.length ?? 0) === 0) return 'its export is not in extra';
-        return got.createdBy?.stage === 'ae' ? null : 'nothing says it is a human\'s';
-      },
+      holds: all(asHuman(h.name), (_again, read) => {
+        const got = read.doc.comps.flatMap((c) => c.layers).find((l) => l.name === h.name) as Layer;
+        return near(got.inPoint, 0.2 * fps, 1e-9) && near(got.outPoint, 1.1 * fps, 1e-9) && got.startTime === 0 ? null : `its times read ${got.inPoint}, ${got.outPoint}, ${got.startTime}`;
+      }, typedHuman(layer, h.name)),
     };
   }
-  const human: ExportComp = { id: '', itemId: 900001, name: 'A human comp', settings: { width: 300, height: 200, fps: 25, duration: 2, bgColor: [0.1, 0.2, 0.3], workArea: [0.2, 1.8], hideShyLayers: true }, markers: [{ t: 0.5, comment: 'a human comp marker', duration: 0.2 }], layers: [humanLayerOf(sample, 90, 'Inside a human comp')] } as ExportComp;
+  // a human's layer that keys what it holds, forward and run backwards as AE lists it (p43): a text keys its Source Text and its anchor, and every other kind a leaf of its own
+  const keyedOf = new Map<string, ExportLayer>();
+  const keys = (l: ExportLayer, mn?: string): boolean => [...walked(l.props)].some(({ node }) => !isGroup(node) && (mn === undefined || node.mn === mn) && (node.keys?.length ?? 0) > 1);
+  // of a layer at stretch 100, so its reversal is at -100, a stretch whose time noise is measured
+  const forward = actual.comps.flatMap((c) => c.layers).filter((l) => l.flags.stretch === 100);
+  for (const l of forward) if (l.source?.kind === 'text' && !keyedOf.has('text') && keys(l, 'ADBE Text Document')) keyedOf.set('text', l);
+  // stated: a human precomp's time remap is no field of its typed part, its export is in extra (P3-16), so a precomp that remaps is left out here
+  for (const l of forward) if (l.source !== undefined && !keyedOf.has(l.source.kind) && keys(l) && !(l.source.kind === 'precomp' && l.flags.timeRemapEnabled === true)) keyedOf.set(l.source.kind, l);
+  for (const [kind, from] of keyedOf) {
+    for (const reversed of [false, true]) {
+      const name = `A keyed human ${kind}${reversed ? ', reversed' : ''}`;
+      const layer = keyedHumanOf(from, 800 + lookAlike++, name, reversed);
+      yield { kind: reversed ? 'layer added keyed reversed' : 'layer added keyed', rows: [], apply: () => void main.layers.unshift(layer), undo: () => void main.layers.shift(), holds: all(asHuman(name), typedHuman(layer, name)) };
+    }
+  }
+  // a human's comp and its layer, each member AE sends off its default (blind-rules' values, spelled here): no human's comp or layer is rebuilt, so the second read asks nothing of them (P3-16)
+  const inside = humanLayerOf(sample, 90, 'Inside a human comp');
+  Object.assign(inside.flags, { threeDLayer: true, threeDPerChar: true, autoOrient: 'ALONG_PATH', quality: 'DRAFT', samplingQuality: 'BICUBIC', frameBlendingType: 'FRAME_MIX', preserveTransparency: true, effectsActive: false, audioEnabled: false });
+  const offDefault = { motionBlur: true, frameBlending: true, pixelAspect: 2, shutterAngle: 90, shutterPhase: -45, displayStartTime: 1, dropFrame: true, resolutionFactor: [2, 2], preserveNestedFrameRate: true, preserveNestedResolution: true, renderer: 'ADBE Calder', motionBlurSamplesPerFrame: 8, motionBlurAdaptiveSampleLimit: 64 };
+  const human: ExportComp = { id: '', itemId: 900001, name: 'A human comp', label: 5, comment: 'a human comp note', settings: { width: 300, height: 200, fps: 25, duration: 2, bgColor: [0.1, 0.2, 0.3], workArea: [0.2, 1.8], hideShyLayers: true, ...offDefault }, markers: [{ t: 0.5, comment: 'a human comp marker', duration: 0.2 }, { t: 1, comment: 'a chaptered marker', chapter: 'c1' }], layers: [inside] } as ExportComp;
   yield {
     kind: 'comp added',
     rows: [],
@@ -1309,7 +1725,11 @@ function* documentMoves(entry: CorpusEntry, actual: ExportDoc): Generator<Move> 
     holds: (_again, read) => {
       const c = read.doc.comps.find((x) => x.name === 'A human comp');
       if (c === undefined || !/^ae:C/.test(c.id)) return 'the comp is not in the document as a human\'s';
-      return near({ w: c.width, h: c.height, fps: c.fps, d: c.durationFrames, bg: c.bgColor, area: c.workArea, shy: c.hideShyLayers, marker: c.markers[0]?.t, length: c.markers[0]?.duration }, { w: 300, h: 200, fps: 25, d: 50, bg: [0.1, 0.2, 0.3], area: [5, 45], shy: true, marker: 12.5, length: 5 }, 1e-9) ? null : `it reads ${JSON.stringify({ ...c, layers: [] })}`;
+      if (!near({ w: c.width, h: c.height, fps: c.fps, d: c.durationFrames, bg: c.bgColor, area: c.workArea, shy: c.hideShyLayers, marker: c.markers[0]?.t, length: c.markers[0]?.duration, label: c.label, comment: c.comment }, { w: 300, h: 200, fps: 25, d: 50, bg: [0.1, 0.2, 0.3], area: [5, 45], shy: true, marker: 12.5, length: 5, label: 5, comment: 'a human comp note' }, 1e-9)) return `it reads ${JSON.stringify({ ...c, layers: [] })}`;
+      // and what the IR has no field for stands in its extra, each member as AE sent it, and the marker's chapter with it
+      const kept = new Map((c.extra ?? []).flatMap((g) => g.children).map((x) => [x.mn, (x as RawProperty).value]));
+      for (const [member, value] of Object.entries(offDefault)) if (!near(kept.get(`settings/${member}`), value, 0)) return `extra holds ${JSON.stringify(kept.get(`settings/${member}`))} for ${member}`;
+      return JSON.stringify(kept.get('markers/attributes') ?? null).includes('"chapter":"c1"') ? null : 'the marker\'s chapter is not in extra';
     },
   };
   // a reference a token cannot say, since two layers or comps hold it, reads by AE's own id (P3-28): the same document, every reference spelled so
@@ -1379,7 +1799,8 @@ function* documentMoves(entry: CorpusEntry, actual: ExportDoc): Generator<Move> 
         const id = goer.identity.token.slice(4);
         if (!read.moved.some((m) => m.id === id && m.to === nested.id)) return 'the move has no row';
         if (again.comps.find((c) => c.id === nested.id)?.layers.every((l) => l.identity.token !== goer.identity.token) !== false) return 'the build holds it in the old comp';
-        return holdsLayer(goer.identity.token, goer, goer, byToken(goer.identity.token))(again, read);
+        // its frames are another rate's now, so nothing a pipeline said of the old ones stands
+        return holdsLayer(goer.identity.token, goer, goer, byToken(goer.identity.token))(again, read) ?? noProvenance(layerOfDoc(read, id) as Layer);
       },
     };
   }
@@ -1403,7 +1824,10 @@ function checks(read: ReadExportResult): string[] {
   if (said.length > 0) return said;
   const invalid = validate(read.doc, 'ae');
   if (invalid.length > 0) return invalid.map(bad);
-  return lint(read.doc, 'ae', { stage: 'ae' }).filter((i) => i.level === 'error').map(bad);
+  const linted = lint(read.doc, 'ae', { stage: 'ae' });
+  // a warn of lint is the ingest's to say, at its place: what the animator reads of the document (P3-36)
+  const unsaid = linted.filter((i) => i.level === 'warn' && !read.items.some((x) => x.code === i.code && x.at === i.at && x.level === 'warn')).map((i) => `unsaid ${bad(i)}`);
+  return [...linted.filter((i) => i.level === 'error').map(bad), ...unsaid];
 }
 
 interface Runner {
@@ -1461,9 +1885,17 @@ function run(tallies: Tallies, move: Move, r: Runner): void {
     r.second[cause] = (r.second[cause] ?? 0) + 1;
   }
   r.afterRead?.(read, r.ancestor, move.kind);
+  // a move that says nothing of the stack leaves the layers both hold in the ancestor's order, a layer that stays uncompared among them (P3-34)
+  const stacked = move.rows.some((row) => row.kind === 'stack' && row.pointer === '/layers');
+  if (!stacked) {
+    const why = stackMoved(read, r.ancestor);
+    if (why !== null) t.lost.push({ want, why: `recorded: ${why}` });
+  }
   if (move.unrecorded !== null) {
     const again = r.overlay(null);
     if (!matches(again, move.unrecorded ?? move.rows)) t.unrecorded.push({ want, got: named(again) });
+    const why = stacked ? null : stackMoved(again, r.ancestor);
+    if (why !== null) t.lost.push({ want, why: `unrecorded: ${why}` });
   }
   move.undo();
   if (move.inside === undefined) return;
@@ -1472,6 +1904,18 @@ function run(tallies: Tallies, move: Move, r: Runner): void {
   const none = r.overlay(r.records);
   move.undo();
   if (none.changes.length > 0) t.falseRows.push({ want, got: named(none) });
+}
+
+/** Where a comp of the document holds the layers its ancestor holds in another order: a stack the move did not ask for. */
+function stackMoved(read: ReadExportResult, ancestor: AeirProject): string | null {
+  for (const comp of read.doc.comps) {
+    const was = ancestor.comps.find((c) => c.id === comp.id);
+    if (was === undefined) continue;
+    const now = comp.layers.map((l) => l.id).filter((id) => was.layers.some((l) => l.id === id));
+    const before = was.layers.map((l) => l.id).filter((id) => now.includes(id));
+    if (now.some((id, i) => id !== before[i])) return `the stack of ${comp.id} moved: ${JSON.stringify(now)} against ${JSON.stringify(before)}`;
+  }
+  return null;
 }
 
 /** The layers a layer cannot be without, for a document of that layer alone to validate: its parents, its matte, what it was made a helper of. */
@@ -1540,11 +1984,31 @@ function streamsNow(live: ExportLayer, was: ReadonlyMap<PropertyGroup, PaintStop
   return out;
 }
 
+/**
+ * The ancestor with `unbaked` on every keyed track that holds none, by this file's own walk: no corpus track holds one (0 of 11 entries), so a read that kept it where a track moved, or
+ * dropped it where none did, would show nowhere. Never `baked`, which writes spring markers into a build. A build drops `unbaked` (build-doc), so an untouched read of this ancestor
+ * reads what the plain one does, each such track with a TRACK_UNBAKED warn, which `checks` then requires of the ingest (mutation.test.ts holds the control).
+ */
+export function seededDoc(doc: AeirProject): AeirProject {
+  const out = structuredClone(doc);
+  const walk = (o: unknown, at: string): void => {
+    if (Array.isArray(o)) o.forEach((x, i) => walk(x, `${at}/${i}`));
+    else if (isPlain(o) && at !== '/extra' && at !== '/origin') {
+      const keys = o['keys'];
+      if (Array.isArray(keys) && keys.length > 0) {
+        if (o['unbaked'] === undefined) o['unbaked'] = { kind: 'spring', from: (keys[0] as Keyframe<unknown>).t, to: (keys.at(-1) as Keyframe<unknown>).t, everyFrame: 1, smooth: false };
+      } else for (const [k, v] of Object.entries(o)) walk(v, `${at}/${k}`);
+    }
+  };
+  for (const comp of out.comps) for (const layer of comp.layers) walk(layer, '');
+  return out;
+}
+
 /** Every move of a corpus entry: each runs on a document of that layer and what it cannot be without, which is what makes it possible to run them all. */
 export function mutateEntry(entry: CorpusEntry, tallies: Tallies, opts: MutateOptions): void {
   const stride = opts.stride ?? 1;
   const strata = opts.strata ?? new Map<string, number>();
-  const doc = entry.snapshot.doc;
+  const doc = seededDoc(entry.snapshot.doc);
   const records = recordsOf(entry.export);
   const solved = entry.solved ?? {};
   const take = (move: Move, reversed: boolean): boolean => {
@@ -1644,7 +2108,7 @@ export function mutateEntry(entry: CorpusEntry, tallies: Tallies, opts: MutateOp
 function* unwritten(id: string, node: PropertyGroup | RawProperty, path: string[], fps: number): Generator<Move> {
   if (isGroup(node) || typeof node.value !== 'number' || lookup(node.mn) === undefined || lookup(node.mn)?.default === undefined || lookup(node.mn)?.default === null) return;
   const was = node.value;
-  yield { kind: 'unwritten leaf', rows: [{ id, path, kind: 'untyped' }], notTyped: true, stays: staysIn(id, () => node, fps), apply: () => void (node.value = stepped(was, 1, node.mn)), undo: () => void (node.value = was) };
+  yield { kind: 'unwritten leaf', rows: [{ id, path, kind: 'untyped' }], notTyped: true, stays: staysIn(id, () => node, fps, path), apply: () => void (node.value = stepped(was, 1, node.mn)), undo: () => void (node.value = was) };
 }
 
 function* groupMoves(c: LayerMoves, node: PropertyGroup, eNode: PropertyGroup, path: string[]): Generator<Move> {
@@ -1659,11 +2123,21 @@ function* groupMoves(c: LayerMoves, node: PropertyGroup, eNode: PropertyGroup, p
   const row = (field: string, kind = 'group'): Row[] => [{ id, path, kind, ...(pointer === null ? {} : { pointer: `${pointer}/${field}` }) }];
   const o = node as unknown as Record<string, unknown>;
   const selector = node.mn === 'ADBE Text Selector';
-  const staysGroup: NonNullable<Move['stays']> = (read) => (JSON.stringify(layerOfDoc(read, id)?.extra ?? []).includes(`"${node.mn}`) ? null : `${node.mn} is not in extra`);
+  const staysGroup: NonNullable<Move['stays']> = (read) => (inExtraAt(layerOfDoc(read, id), path).some((g) => isGroup(g) && g.mn === node.mn) ? null : `${node.mn} is not in extra at ${path.join('/')}`);
   if (eNode.name !== undefined) yield fieldMove('group name', row('name'), o, 'name', `${node.name ?? ''}x`, { holds: inBuild((g) => g.name, () => node.name) });
   else if (pointer !== null && node.name !== undefined) {
     if (selector) yield fieldMove('selector name', row('name', 'untyped'), o, 'name', `${node.name}x`, { notTyped: true, stays: staysGroup });
     else yield fieldMove('unnamed item named', row('name'), o, 'name', `${node.name}x`, { holds: inBuild((g) => g.name, () => node.name) });
+    // the name AE numbers an unnamed item by, of one, two or three digits, is no name of the human's; one a digit or a space off it is
+    const base = lookup(node.mn)?.name;
+    if (base !== undefined) {
+      const unnamed: NonNullable<Move['holds']> = (_again, read) => (irAt(layerOfDoc(read, id) as Layer, `${pointer}/name`) === undefined ? null : `the document names it ${JSON.stringify(irAt(layerOfDoc(read, id) as Layer, `${pointer}/name`))}`);
+      for (const n of [2, 10, 123]) yield fieldMove('unnamed item, AE number', [], o, 'name', `${base} ${n}`, { holds: unnamed });
+      for (const name of [`${base}10`, `${base} 1a`]) {
+        if (selector) yield fieldMove('selector name', row('name', 'untyped'), o, 'name', name, { notTyped: true, stays: staysGroup });
+        else yield fieldMove('unnamed item named', row('name'), o, 'name', name, { holds: inBuild((g) => g.name, () => name) });
+      }
+    }
   }
   if (node.enabled !== undefined && pointer !== null) {
     const shape = path[0] === 'ADBE Root Vectors Group';
@@ -1671,7 +2145,7 @@ function* groupMoves(c: LayerMoves, node: PropertyGroup, eNode: PropertyGroup, p
   }
   if (eNode.attrs !== undefined && node.attrs !== undefined) {
     const attrs = node.attrs as Record<string, unknown>;
-    const attr = (name: 'maskMode' | 'inverted' | 'locked'): NonNullable<Move['holds']> => inBuild((g) => g.attrs?.[name] ?? false, () => attrs[name] ?? false);
+    const attr = (name: 'maskMode' | 'inverted' | 'locked'): NonNullable<Move['holds']> => all(inBuild((g) => g.attrs?.[name] ?? false, () => attrs[name] ?? false), underived(id));
     yield fieldMove('mask attrs', [{ id, pointer: `${pointer as string}/mode` }], attrs, 'maskMode', attrs['maskMode'] === 'ADD' ? 'SUBTRACT' : 'ADD', { holds: attr('maskMode') });
     yield fieldMove('mask attrs', [{ id, pointer: `${pointer as string}/inverted` }], attrs, 'inverted', !attrs['inverted'], { holds: attr('inverted') });
     yield fieldMove('mask attrs', [{ id, pointer: `${pointer as string}/locked` }], attrs, 'locked', !attrs['locked'], { holds: attr('locked') });

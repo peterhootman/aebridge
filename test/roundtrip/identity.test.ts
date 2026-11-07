@@ -588,6 +588,25 @@ test('P3-34, p55: with a record a comp removed takes its layers with it, in the 
   });
 });
 
+test('P3-34: with its layers on record and the comp not, a comp removed is no deletion: it stays uncompared with its layers, and the layer that showed it goes by its own record', () => {
+  withRun((run) => {
+    const rec = structuredClone(run.records);
+    delete rec.comps[SPINNER];
+    const own = (run.snapshot.doc.comps.find((c) => c.id === SPINNER) as AeirProject['comps'][number]).layers.map((l) => l.id);
+    const holders = run.snapshot.doc.comps.flatMap((c) => c.layers).filter((l) => l.kind === 'precomp' && l.comp === SPINNER).map((l) => l.id);
+    assert.equal(own.length, 2);
+    assert.ok(holders.length > 0 && holders.every((h) => rec.layers[h] !== undefined), 'the layer that shows it is on record');
+    run.session.edit(`${HELP} compBy('Spinner').remove();`);
+    const r = read(run, rec);
+    assert.deepEqual(rows(r, 'HUMAN_COMP_DELETED'), []);
+    assert.deepEqual(r.doc.comps.find((c) => c.id === SPINNER)?.layers.map((l) => l.id), own, 'the comp stands with both its layers');
+    assert.ok(r.uncompared.some((u) => u.id === SPINNER && u.pointer === ''));
+    assert.deepEqual(r.deleted.filter((id) => own.includes(id)), [], 'no layer of it is deleted');
+    for (const h of holders) assert.ok(r.deleted.includes(h), `${h}, which showed it, is deleted by its own record`);
+    assert.deepEqual(validate(r.doc, 'ae'), []);
+  });
+});
+
 test('P3-34, identity [11]: a token with no entry in a run that was read is treated like a layer that failed: no deletion', () => {
   withRun((run) => {
     const { [DIM]: _gone, ...layers } = run.records.layers;

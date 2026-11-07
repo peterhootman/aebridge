@@ -18,7 +18,7 @@ import type { PaintStops } from '../ae/rifx.ts';
 import { flipKeys, keysReversed, pointSpeedTrip, trackSpeedUnit } from '../ae/track-info.ts';
 import { fromMatchPath, plainPointer, parsePointer, qualifyPointer, STYLE_GROUP, TypedMapError } from '../ae/typed-map.ts';
 import { scaleFor, targetMeasured } from '../build/expected.ts';
-import { boxAnchorX } from '../build/leaves.ts';
+import { boxAnchorX, valueScale } from '../build/leaves.ts';
 import type { AeirProject, Comp, ExportComp, ExportDoc, ExportLayer, ExportMarker, FontRef, GradientStops, IdMap, Keyframe, Layer, LayerStyle, Marker, Mask, PropertyGroup, RawProperty, ReportItem, ShapeItem, SourceInfo, TextDocument } from '../ir/types.ts';
 import { inCompOrder } from '../motion/check.ts';
 import { derivedId } from '../plan/util.ts';
@@ -26,7 +26,7 @@ import { walkTracks } from '../shared/compile.ts';
 import { rawTypeInfo } from '../shared/kinds.ts';
 import { align } from './align.ts';
 import { decideIdentity, type Identity } from './identity.ts';
-import { fromNative, keysFromNative, textFromNative, toFrames, type InverseContext } from './inverse.ts';
+import { fromNative, keysFromNative, scaleSpeeds, textFromNative, toFrames, type InverseContext } from './inverse.ts';
 import { atDefault, FROM_EXPORT, keysThatDiffer, type KeyPlace, type Reading, sameBackground, sameNumber, sameStops, sameValue, textDiff, timeRule, wholeFrames } from './tolerance.ts';
 
 export interface OverlayChange {
@@ -150,25 +150,32 @@ function groupPointer(path: readonly string[]): string | null {
   return out === '' ? null : out;
 }
 
-/** How far a pairing of two items of one kind reads: the leaves that differ between them. Two unnamed items pair by this, or an item added above one takes its place (P3-29). */
-function distance(e: PropertyGroup | RawProperty, a: PropertyGroup | RawProperty): number {
+/**
+ * How far a pairing of two items of one kind reads: the leaves that differ between them, each read as the compare reads it (`moved`), so two items pair at no distance only where
+ * no leaf of theirs would row. Two unnamed items pair by this, or an item added above one takes its place (P3-29). `path` is the expected path of `e`.
+ */
+function distance(e: PropertyGroup | RawProperty, a: PropertyGroup | RawProperty, path: readonly string[], moved: (e: RawProperty, a: RawProperty, path: string[]) => boolean): number {
   if (isGroup(e) !== isGroup(a)) return 1;
-  if (!isGroup(e) || !isGroup(a)) {
-    const x = e as RawProperty, y = a as RawProperty;
-    if (x.type === 'NoValue' || x.type === 'Custom') return 0;
-    if (x.keys === undefined && y.keys === undefined) return x.value === undefined || sameValue(x.type, y.value, x.value) ? 0 : 1;
-    if (x.keys === undefined || y.keys === undefined || x.keys.length !== y.keys.length) return 1;
-    return x.keys.every((k, i) => sameValue(x.type, (y.keys as Keyframe<unknown>[])[i]?.v, k.v)) ? 0 : 1;
-  }
+  if (!isGroup(e) || !isGroup(a)) return moved(e as RawProperty, a as RawProperty, [...path]) ? 1 : 0;
   // by matchName: AE's Fill opens with a Blend and a Composite no build wrote, so a place says nothing (P3-42)
   const kids = a.children.filter((c) => c.mn !== 'ADBE Marker');
   const used = new Set<number>();
-  return e.children.filter((c) => c.mn !== 'ADBE Marker').reduce((n, c) => {
+  const indexed = lookup(e.mn)?.indexed === true;
+  const paired = e.children.filter((c) => c.mn !== 'ADBE Marker').reduce((n, c) => {
     const j = kids.findIndex((k, at) => !used.has(at) && k.mn === c.mn);
     if (j < 0) return n + 1;
     used.add(j);
-    return n + distance(c, kids[j] as PropertyGroup | RawProperty);
+    return n + distance(c, kids[j] as PropertyGroup | RawProperty, [...path, indexed ? `${c.mn}:${e.children.indexOf(c) + 1 - markerShift(e)}` : c.mn], moved);
   }, 0);
+  // what AE holds and no build wrote reads a row where it is off AE's default (notTyped), so it tells two items apart too
+  return paired + kids.filter((k, at) => !used.has(at) && readsAlone(k)).length;
+}
+
+/** Whether what AE holds and the build did not expect reads a row (notTyped): a leaf keyed, with an expression or off AE's default, an item, or a group holding one of these. */
+function readsAlone(a: PropertyGroup | RawProperty): boolean {
+  if (isGroup(a)) return a.mn !== MATERIALS && (a.enabled === false || (holdsItems(a.mn) && a.children.some(isGroup)) || a.children.some(readsAlone));
+  if (a.type === 'NoValue' || a.mn === 'ADBE Vector Grad Colors') return false;
+  return a.keys !== undefined || a.expression !== undefined || atDefault(a.mn, a.type, a.value, lookup(a.mn)?.default) !== true;
 }
 
 /** Whether a group reads the name AE gave it, where the IR gave it none: a row's name, numbered from the second of a kind ('Range Selector 1', 'Drop Shadow 2'). */
@@ -371,7 +378,11 @@ class Overlay {
       const held = this.byId.get(id);
       const stays = (reason: string): void => {
         this.uncompared.push({ id, pointer: '', reason });
-        if (held && stood.has(comp.id)) held.comp.layers.splice(Math.min(comp.layers.indexOf(layer), held.comp.layers.length), 0, held.layer);
+        if (!held || !stood.has(comp.id)) return;
+        // below the nearest layer above it in the build that the document holds now, and at the top where none is: a layer a human added or deleted moves it nowhere
+        const list = held.comp.layers;
+        const above = comp.layers.slice(0, comp.layers.indexOf(layer)).map((l) => list.findIndex((x) => x.id === this.idOf(l.identity.token))).filter((i) => i >= 0).pop();
+        list.splice(above === undefined ? 0 : above + 1, 0, held.layer);
       };
       if (this.failed.has(token)) stays('the run could not build this layer, so After Effects never held it');
       else if (notWalked.has(comp.id)) stays(`its comp ${comp.id} stands in the project and was not walked, which says nothing about it`);
@@ -426,6 +437,13 @@ class Overlay {
     };
     if (ac.comment) comp.comment = ac.comment;
     if (ac.label !== undefined) comp.label = ac.label;
+    // what the export sends of it that the IR has no field for stands in `extra`, as a built comp's does (P3-39), with no row of its own: the comp is a human's (P3-16)
+    for (const [name, fallback] of Object.entries(EXPORT_DEFAULTS.comp)) {
+      const now = ac.settings[name as keyof typeof EXPORT_DEFAULTS.comp] ?? fallback;
+      if (!sameAttr(now, fallback)) (comp.extra ??= []).push({ mn: ATTRIBUTES, children: [{ mn: `settings/${name}`, type: 'Custom', value: now }] });
+    }
+    const marked = ac.markers.filter(markerNotHeld);
+    if (marked.length > 0) (comp.extra ??= []).push({ mn: ATTRIBUTES, children: [{ mn: 'markers/attributes', type: 'Custom', value: marked }] });
     this.doc.comps.push(comp);
     const copyOf = this.identity.copies.get(ac.id);
     this.items.push(item('info', 'HUMAN_COMP_ADDED', `comp "${ac.name}" is a human's${copyOf !== undefined ? `: it holds the comment and marker of ${copyOf}, so it is a copy of that comp or a precompose's comp` : ''}`, ac.id, copyOf !== undefined ? { copyOf } : undefined));
@@ -498,9 +516,16 @@ class Overlay {
         if (layer.kind !== 'precomp' || layer.comp !== comp.id || layer.timeRemap === undefined) continue;
         const remap = layer.timeRemap;
         if ('k' in remap) remap.k *= f;
-        else for (const key of remap.keys) {
-          key.v *= f;
-          if (key.ae) for (const e of [...key.ae.easeIn, ...key.ae.easeOut]) e.speed *= f;
+        else {
+          for (const key of remap.keys) {
+            key.v *= f;
+            if (key.ae) for (const e of [...key.ae.easeIn, ...key.ae.easeOut]) e.speed *= f;
+          }
+          // its values are frames of the other rate now, so what a bake or an unbake said of the old ones goes, as on the comp's own tracks (rescaleLayer)
+          const held = remap as unknown as { authored?: unknown; baked?: unknown; unbaked?: unknown };
+          delete held.authored;
+          delete held.baked;
+          delete held.unbaked;
         }
       }
     }
@@ -724,7 +749,9 @@ class Overlay {
     const eKids = e.children.filter((c) => c.mn !== 'ADBE Marker');
     const aKids = a.children.filter((c) => c.mn !== 'ADBE Marker' && c.mn !== MATERIALS);
     if (a.children.some((c) => c.mn === MATERIALS)) this.counts.filtered++;
-    const { pairs, added, removed } = align(eKids, aKids, indexed ? (i, j) => distance(eKids[i] as PropertyGroup | RawProperty, aKids[j] as PropertyGroup | RawProperty) : undefined);
+    const eAt = (c: PropertyGroup | RawProperty): string[] => [...ePath, `${c.mn}:${e.children.indexOf(c) + 1 - markerShift(e)}`];
+    const moved = (x: RawProperty, y: RawProperty, p: string[]): boolean => this.leafMoved(x, y, p, w);
+    const { pairs, added, removed } = align(eKids, aKids, indexed ? (i, j) => distance(eKids[i] as PropertyGroup | RawProperty, aKids[j] as PropertyGroup | RawProperty, eAt(eKids[i] as PropertyGroup | RawProperty), moved) : undefined);
     if (indexed) this.compareOrder(pairs, ePath, aPath, w);
     for (const [i, j] of pairs) {
       const ec = eKids[i] as PropertyGroup | RawProperty, ac = aKids[j] as PropertyGroup | RawProperty;
@@ -758,6 +785,7 @@ class Overlay {
     const at = listPointer(ePath);
     const held = at === null ? undefined : resolve(w.layer, at)?.value;
     this.change(w.id, at ?? ePath.join('/'), aPath, 'stack');
+    if (at === '/masks') notDerived(w.layer); // a derived list in a new order is a human's, and lint reads the list as a whole (10.11)
     if (!Array.isArray(held)) return;
     const ordered = [...pairs].sort((x, y) => x[1] - y[1]).map(([i]) => held[i] as unknown);
     this.reorders.push(() => void held.splice(0, held.length, ...ordered));
@@ -865,32 +893,30 @@ class Overlay {
     return null;
   }
 
-  compareLeaf(e: RawProperty, whole: RawProperty, ePath: string[], aPath: string[], w: LayerWalk): void {
-    if (e.type === 'NoValue' || e.mn === 'ADBE Vector Grad Colors') return; // Grad Colors has no value through the API: the stream is read with its paint (p02)
-    if (e.type === 'Custom') {
-      this.uncompared.push({ id: w.id, pointer: ePath.join('/'), reason: 'a Custom value has no readable form' });
-      return;
-    }
-    this.counts.leaves++;
+  /**
+   * What the compare reads of a pair of leaves, with no side effect: the leaf as compared (a parked remap as its value, a Z as the expected's), whether its Z moved, the keys that
+   * moved ([] for a static that moved, or keys on one side alone), whether what moved is a member the IR holds, and the expression's state. compareLeaf acts on this, and a
+   * pairing of items goes by it (leafMoved), so the two cannot read a leaf apart (P3-29, P3-42). null: a leaf with no value to compare.
+   */
+  readLeaf(e: RawProperty, whole: RawProperty, ePath: readonly string[], w: LayerWalk): LeafRead | null {
+    if (e.type === 'NoValue' || e.mn === 'ADBE Vector Grad Colors' || e.type === 'Custom') return null;
     const pointer = this.pointerOf(ePath, w.layer);
-    const shown = pointer ?? this.rawStyleOf(ePath, w.layer) ?? ePath.join('/');
     const type = e.type;
-    const row = lookup(e.mn);
     // Z has no IR field: it has its row, and the document's X and Y are read as if it had not moved
     const depth = type === 'ThreeD' || type === 'ThreeDSpatial' ? flatten(whole, e, type === 'ThreeD' ? 100 : 0) : null;
     const a = oneRemapKey(e, depth?.flat ?? whole, w.live.flags.startTime, timeRule(w.place));
-    if (depth?.moved === true) this.untyped(whole, aPath, w, 'its third dimension', shown);
     const stretch = w.layer.stretch;
     // a read of Time Remapping clamps to the nested comp's length, so what stands past a shortened comp reads as that length with no key touched: that is the human's duration edit, read on the comp (P3-38)
     const limit = e.mn === 'ADBE Time Remapping' ? this.actual.comps.find((c) => c.id === w.live.source?.comp)?.settings.duration : undefined;
     const clamp = (v: unknown): unknown => (limit !== undefined && typeof v === 'number' ? Math.min(v, limit) : v);
     let keys: number[] | null = null;
     let typed = true; // whether what moved is something the IR has a field for
+    let compared = 0;
     if ((e.keys === undefined) !== (a.keys === undefined)) keys = [];
     else if (e.keys !== undefined && a.keys !== undefined) {
       const want = ((inCompOrder(e, w.expectedStretch) as RawProperty).keys as Keyframe<unknown>[]).map((k) => ({ ...k, v: clamp(k.v) }));
       const got = (inCompOrder(a, stretch) as RawProperty).keys as Keyframe<unknown>[];
-      this.counts.keys += want.length;
+      compared = want.length;
       const info = rawTypeInfo(type);
       const at = pointer ?? '';
       const unit = pointer === null ? 1 : trackSpeedUnit(at, w.layer, w.ac.settings.height);
@@ -905,6 +931,28 @@ class Overlay {
     }
     const off = a.expressionOff !== undefined;
     const expressionMoved = !off && (e.expression ?? null) !== (a.expression ?? null);
+    return { pointer, a, depthMoved: depth?.moved === true, keys, typed, compared, off, expressionMoved };
+  }
+
+  /** Whether compareLeaf would give this pair a row: what a pairing of two items goes by. */
+  leafMoved(e: RawProperty, whole: RawProperty, ePath: readonly string[], w: LayerWalk): boolean {
+    const r = this.readLeaf(e, whole, ePath, w);
+    return r !== null && (r.depthMoved || r.off || r.expressionMoved || r.keys !== null);
+  }
+
+  compareLeaf(e: RawProperty, whole: RawProperty, ePath: string[], aPath: string[], w: LayerWalk): void {
+    if (e.type === 'NoValue' || e.mn === 'ADBE Vector Grad Colors') return; // Grad Colors has no value through the API: the stream is read with its paint (p02)
+    if (e.type === 'Custom') {
+      this.uncompared.push({ id: w.id, pointer: ePath.join('/'), reason: 'a Custom value has no readable form' });
+      return;
+    }
+    this.counts.leaves++;
+    const { pointer, a, depthMoved, keys, typed, compared, off, expressionMoved } = this.readLeaf(e, whole, ePath, w) as LeafRead;
+    this.counts.keys += compared;
+    const shown = pointer ?? this.rawStyleOf(ePath, w.layer) ?? ePath.join('/');
+    const type = e.type;
+    const row = lookup(e.mn);
+    if (depthMoved) this.untyped(whole, aPath, w, 'its third dimension', shown);
     if (off) this.untyped(a, aPath, w, 'its expression is switched off, which the document keeps,', shown);
     if (keys === null && !expressionMoved) return;
     // a static document on both sides says which of its members moved, so a row there locks those and no more (P3-41); keys or an expression lock it whole
@@ -927,13 +975,13 @@ class Overlay {
     if (type === 'TextDocument' && a.keys === undefined && e.keys === undefined && isAnimated(held.value) && 'k' in held.value) {
       const fields = textDiff(a.value as Record<string, unknown>, e.value as Record<string, unknown>, this.reading).fields;
       if (fields.length > 0) held.value.k = textFromNative(a.value as Record<string, unknown>, this.ctx(w.fps), held.value.k as TextDocument, fields);
-      if (fields.includes('box') && w.layer.kind === 'text') this.unplaced(w.layer, w);
+      if (w.layer.kind === 'text' && placeMoved(fields, a.value, e.value)) this.unplaced(w.layer, w);
       // one the ancestor holds and a build never sent stays, as on every other leaf (animated): no build writes an expression on Source Text, so AE cannot say it went
       if (a.expression !== undefined) held.value.expression = a.expression;
       else if (e.expression !== undefined) delete held.value.expression;
       return;
     }
-    if (type === 'TextDocument' && w.layer.kind === 'text' && a.keys !== undefined && this.textBoxMoved(e, a)) this.unplaced(w.layer, w);
+    if (type === 'TextDocument' && w.layer.kind === 'text' && a.keys !== undefined && this.textPlaceMoved(e, a)) this.unplaced(w.layer, w);
     held.parent[held.key] = this.animated(row, a, held.value, pointer as string, w, e);
   }
 
@@ -957,11 +1005,14 @@ class Overlay {
     return [...new Set(this.textPairs(e, a).flatMap(([x, y]) => textDiff(x, y, this.reading).notHeld))];
   }
 
-  textBoxMoved(e: RawProperty, a: RawProperty): boolean {
-    return this.textPairs(e, a).some(([x, y]) => textDiff(x, y, this.reading).fields.includes('box'));
+  textPlaceMoved(e: RawProperty, a: RawProperty): boolean {
+    return this.textPairs(e, a).some(([x, y]) => placeMoved(textDiff(x, y, this.reading).fields, x, y));
   }
 
-  /** What placed a box was the importer's prediction, and a human's box says nothing of it: a build would work the anchor out from a pin AE does not hold, so the anchor is AE's from here. */
+  /**
+   * What placed a box was the importer's prediction, and a human's box or justification says nothing of it: a build would work the anchor out from a pin AE does not hold, or
+   * from a justification AE moved no anchor for (10.13), so the anchor is AE's from here, and the second read builds it where AE holds it.
+   */
   unplaced(layer: Extract<Layer, { kind: 'text' }>, w: LayerWalk): void {
     delete layer.place;
     const anchor = (w.live.props.children.find((c) => c.mn === 'ADBE Transform Group') as PropertyGroup | undefined)?.children.find((c) => c.mn === 'ADBE Anchor Point') as RawProperty | undefined;
@@ -1040,7 +1091,8 @@ class Overlay {
    */
   solvedAnchor(a: RawProperty, aPath: string[], layer: Extract<Layer, { kind: 'text' }>, w: LayerWalk): void {
     const y = this.solved[w.id];
-    // the document the run placed, not this one: a human's justification stands in the IR by now, and it moved no anchor
+    // the document the run placed, not this one: a human's justification stands in the IR by now, and it moved no anchor. On the second read such a box is unplaced (placeMoved), so
+    // the rebuild holds AE's anchor and nothing reaches here
     const leaf = (w.built.props.children.find((c) => c.mn === 'ADBE Text Properties') as PropertyGroup | undefined)?.children.find((c) => c.mn === 'ADBE Text Document') as RawProperty | undefined;
     const doc = (leaf?.value ?? leaf?.keys?.[0]?.v) as { box?: { size: number[] }; justification?: number } | undefined;
     const box = doc?.box;
@@ -1185,7 +1237,8 @@ class Overlay {
         // the export in extra holds them: the IR's text anchor takes no keys, and a built layer's goes the same way (P3-36)
         this.counts.notTyped++;
         this.items.push(item('warn', 'HUMAN_NOT_TYPED', `"${layer.name}" ADBE Anchor Point: keys changed in After Effects and the IR has no field for them, so they stay there, kept in extra`, `${layer.id} /transform/anchor`));
-        held.parent[held.key] = { k: fromNative(row, c.keys[0]?.v, this.ctx(fps), [0, 0]) };
+        // the comp's first key, as AE plays it from the start: on a negative stretch AE lists that one last (p43), as the rest of this layer's keys are read
+        held.parent[held.key] = { k: fromNative(row, inComp(c.keys, layer.stretch ?? 100)[0]?.v, this.ctx(fps), [0, 0]) };
         continue;
       }
       if (row.ir.endsWith('/x') || row.ir.endsWith('/y')) {
@@ -1211,6 +1264,13 @@ class Overlay {
     if (root === undefined) return [];
     const fps = ac.settings.fps;
     const ctx = this.ctx(fps);
+    // a speed back in IR units per comp second, as keysFromNative takes a built track's: AE keeps one per layer second, signed on a negative stretch (L-40, P3-25), a path's per segment
+    const stretch = a.flags.stretch;
+    const back = (row: MatchRow, type: string): number => {
+      const kind = rawTypeInfo(type).kind;
+      const unit = stretch !== 0 && stretch !== 100 && kind !== 'shape' ? 100 / stretch : 1;
+      return (kind === 'spatial' || kind === 'color' ? Math.abs(unit) : unit) / valueScale(row, ctx);
+    };
     const items = (group: PropertyGroup, at: string): ShapeItem[] | null => {
       const out: ShapeItem[] = [];
       for (const [n, c] of group.children.entries()) {
@@ -1227,7 +1287,7 @@ class Overlay {
         const row = lookup(c.mn);
         const field = row?.ir?.split('/').pop();
         if (row === undefined || field === undefined) continue;
-        into[field] = c.keys !== undefined ? { keys: inComp(c.keys, a.flags.stretch).map((k) => ({ t: toFrames(k.t, fps), v: fromNative(row, k.v, ctx), ...(k.ae ? { ae: k.ae } : {}) })), owner: 'human' } : { k: fromNative(row, c.value, ctx) };
+        into[field] = c.keys !== undefined ? { keys: inComp(c.keys, a.flags.stretch).map((k) => ({ t: toFrames(k.t, fps), v: fromNative(row, k.v, ctx), ...(k.ae ? { ae: scaleSpeeds(k.ae, back(row, c.type)) } : {}) })), owner: 'human' } : { k: fromNative(row, c.value, ctx) };
       }
     };
     const plain = (o: Record<string, unknown>, f: string, fallback: unknown): void => {
@@ -1288,6 +1348,18 @@ class Overlay {
   }
 }
 
+/** What the compare reads of one pair of leaves (Overlay.readLeaf). */
+interface LeafRead {
+  pointer: string | null;
+  a: RawProperty; // AE's leaf as compared
+  depthMoved: boolean;
+  keys: number[] | null; // null: nothing moved
+  typed: boolean;
+  compared: number; // keys compared
+  off: boolean; // its expression is switched off
+  expressionMoved: boolean;
+}
+
 interface LayerWalk {
   id: string;
   layer: Layer;
@@ -1316,6 +1388,12 @@ function oneRemapKey(e: RawProperty, a: RawProperty, start: number, rule: number
   if (Math.abs(key.t - start) > rule || ae?.interpIn !== 'LINEAR' || ae.interpOut !== 'LINEAR' || ae.temporalContinuous === true || ae.temporalAutoBezier === true) return a;
   const { keys: _keys, ...rest } = a;
   return { ...rest, value: key.v };
+}
+
+/** Whether a text's members that move what a build makes of its anchor moved: its box, or the justification of a box text, from which a build works the anchor's x out (10.13). */
+function placeMoved(fields: readonly string[], a: unknown, e: unknown): boolean {
+  const boxed = (v: unknown): boolean => v !== null && typeof v === 'object' && (v as { box?: unknown }).box !== undefined;
+  return fields.includes('box') || (fields.includes('justification') && (boxed(a) || boxed(e)));
 }
 
 /** Keys as the IR holds them: on a negative stretch AE's list runs against the comp (p43), and a human's layer takes the same rule as a built one (P3-36). */
