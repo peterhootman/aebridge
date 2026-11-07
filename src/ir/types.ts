@@ -92,8 +92,8 @@ export type SourceInfo =
   // merged document keeps its fileKey, version and renderBounds; shifted, on an ae document: by layer id, where a human's item moved a group of
   // the build, the expected match path joined by '/' to the live one (P3-9), since the document's pointers are the build's; ids: the Layer.id and CompItem.id
   // the export read for every id, which is what an op addresses (P3-28); notHeld: what the second read found the document does not hold, by id and
-  // pointer, which AE keeps and a merge must not write over (P3-30)
-  | { kind: 'ae'; appVersion: string; project?: string; exportedAt: string; base?: string; next?: string; from?: SourceInfo; shifted?: Record<string, Record<string, string[]>>; ids?: IdMap; notHeld?: { id: string; pointer: string }[] }
+  // pointer, which AE keeps and a merge must not write over (P3-30), with `members` where the row is on a static text document and names the ones it locks (P3-41)
+  | { kind: 'ae'; appVersion: string; project?: string; exportedAt: string; base?: string; next?: string; from?: SourceInfo; shifted?: Record<string, Record<string, string[]>>; ids?: IdMap; notHeld?: { id: string; pointer: string; members?: string[] }[] }
   // from: the scene's own source, kept through a motion pass (P2-22: build reads fileKey and version from it, the compare renderBounds)
   | { kind: 'motion'; script: string; base: string; from?: SourceInfo };
 

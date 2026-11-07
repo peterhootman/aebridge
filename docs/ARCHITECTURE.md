@@ -681,7 +681,7 @@ Every command, in the full form the workflows above use. `<ir>` is an `.aeir.jso
 | `aeb ae clear-lock` | none | none | nothing | `{ cleared }` |
 | `aeb ae ingest` | `<export.aep\|.json\|.txt>` | `-o <ir>`, `--build <dir>` | `<stem>.export.json` for an `.aep`, `<ir>` with `-o`, `report.*` | `AeirProject` |
 | `aeb evidence ingest` | `<bundle-dir>` | `--preview dir\|none`, `--figma png`, `--compare-frame n\|last`, `--text-pixels`, `--timeout s` | `EVIDENCE/summary.md`, `EVIDENCE/compare-<n>/compare.json`, `EVIDENCE/verify-figma/compare.json`, `EVIDENCE/compare-index.json` | `ReportItem[]` |
-| `aeb merge` | none | `--ae <ir>`, `--base <build-dir>`, `--next <ir>`, `-o <ir>`, `--prefer ae\|next`, `--keyed add` (not built) | `<ir>`, `<stem>.merge.md`, `report.*` | `AeirProject` |
+| `aeb merge` | none | `--ae <ir>`, `--base <build-dir>`, `--next <ir>`, `-o <ir>`, `--prefer ae\|next`, `--resolve <file.json>`, `--keyed add` (not built) | `<ir>`, `<stem>.merge.md`, `report.*` | `AeirProject` |
 | `aeb diff` | `<ir> <ir>` | none | nothing | `Change[]` |
 | `aeb probe run` / `ingest` | `<name>` / none | `--ae-path`, `--dry-run` | `probes/results/<version>-<os>/` / `calibration.json`, `matchnames.json`, `probes/results/<target>/ingest-report.json` | `ReportItem[]` |
 | `aeb doctor` | none | `--figma`, `--file key`, `--ae` | `.aeb/doctor/report.*` | `ReportItem[]` |

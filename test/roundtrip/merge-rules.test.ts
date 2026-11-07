@@ -179,21 +179,27 @@ test('P3-10: a key differs by its value, its time and its ease alike', () => {
 });
 
 test('P3-10: a baked track is one atom, on any side: a nudge never splices into re-baked samples', () => {
-  const dense = (shift: number): Keyframe<unknown>[] => [k(0, 0), k(1, 10 + shift), k(2, 20 + shift), k(3, 30 + shift), k(4, 40)];
   const bake = { kind: 'spring', from: 0, to: 4, everyFrame: 1, smooth: false };
-  const a = { keys: dense(0), baked: bake };
-  const nudged = { keys: [k(0, 0), k(1, 12), k(2, 20), k(3, 30), k(4, 40)] }; // the overlay took `baked` off this one
-  const rebaked = { keys: [k(0, 0), k(1, 10), k(2, 20), k(3, 31), k(4, 40)], baked: bake }; // key 3 alone, so a per-key read would splice them
-  const m = leafCase(a, nudged, rebaked);
-  assert.equal(change(m, KEY).result, 'ae');
-  assert.deepEqual((held(m) as { keys: { v: number }[] }).keys.map((x) => x.v), [0, 12, 20, 30, 40]);
-  assert.deepEqual(codes(m, 'conflict'), ['HUMAN_KEYS_KEPT']);
-  const flip = leafCase(a, nudged, rebaked, { prefer: 'next' });
-  assert.deepEqual((held(flip) as { keys: { v: number }[] }).keys.map((x) => x.v), [0, 10, 20, 31, 40]);
-  const onNext = leafCase({ keys: dense(0) }, nudged, rebaked);
-  assert.equal(change(onNext, KEY).result, 'ae', 'baked on next alone is the same atom');
-  const control = leafCase({ keys: dense(0) }, nudged, { keys: [k(0, 0), k(1, 10), k(2, 20), k(3, 31), k(4, 40)] });
+  const dense = [k(0, 0), k(1, 10), k(2, 20), k(3, 30), k(4, 40)];
+  const nudged = [k(0, 0), k(1, 12), k(2, 20), k(3, 30), k(4, 40)];
+  const rebaked = [k(0, 0), k(1, 10), k(2, 20), k(3, 31), k(4, 40)]; // key 3 alone, so a per-key read would splice them
+  const values = (m: MergeResult): number[] => (held(m) as { keys: { v: number }[] }).keys.map((x) => x.v);
+  // the overlay takes `baked` off a track the human nudged, and a next may set dense samples with no bake: whichever side still says it was baked, it is one atom
+  for (const on of [['ancestor'], ['ae'], ['next'], ['ancestor', 'ae', 'next']]) {
+    const tr = (keys: Keyframe<unknown>[], side: string): unknown => (on.includes(side) ? { keys, baked: bake } : { keys });
+    const m = leafCase(tr(dense, 'ancestor'), tr(nudged, 'ae'), tr(rebaked, 'next'));
+    assert.equal(change(m, KEY).result, 'ae', on.join('+'));
+    assert.deepEqual(values(m), [0, 12, 20, 30, 40], on.join('+'));
+    assert.deepEqual(codes(m, 'conflict'), ['HUMAN_KEYS_KEPT'], on.join('+'));
+    assert.equal(layerOf(m.doc, LEAF).markers.length, 1, on.join('+'));
+    const flip = leafCase(tr(dense, 'ancestor'), tr(nudged, 'ae'), tr(rebaked, 'next'), { prefer: 'next' });
+    assert.equal(change(flip, KEY).result, 'next', on.join('+'));
+    assert.deepEqual(values(flip), [0, 10, 20, 31, 40], on.join('+'));
+    assert.deepEqual(codes(flip, 'conflict'), ['HUMAN_KEYS_OVERRIDDEN'], on.join('+'));
+  }
+  const control = leafCase({ keys: dense }, { keys: nudged }, { keys: rebaked });
   assert.equal(change(control, KEY).result, 'perKey', 'control: the same lists with no bake merge per key');
+  assert.deepEqual(values(control), [0, 12, 20, 31, 40]);
 });
 
 test('P3-10: a slide in AE is one change to startTime, and no key of it reads as moved', () => {
@@ -741,4 +747,373 @@ test('P3-2: ae against the ancestor shows it all on any round: a change the huma
   layerOf(ae2, 'other').ae.label = 3;
   const m2 = merge(n1, ae2, structuredClone(n1));
   assert.deepEqual(Object.keys(m2.doc.merge?.changed ?? {}).sort(), ['ae:HUMAN', 'gone', 'hero/transform/rotation', 'other/ae/label']);
+});
+
+// ---------------------------------------------------------------------------- what the document cannot hold (P3-30, P3-41), and a person's answers (section 6)
+
+/** An ae document whose second read left rows: AE holds a human's value at each pointer that the document cannot say. */
+function notHeldAt(doc: AeirProject, rows: { id: string; pointer: string; members?: string[] }[]): AeirProject {
+  (doc.meta.source as { notHeld?: unknown }).notHeld = rows;
+  return doc;
+}
+const rotated = (v: unknown): Layer => {
+  const l = shape(LEAF);
+  (l.transform as { rotation: unknown }).rotation = v;
+  return l;
+};
+
+test('P3-30: next over a value the document cannot hold is a conflict kept as AE, on a static and on a track, and --prefer next flips it', () => {
+  for (const [a, n] of [[{ k: 0 }, { k: 45 }], [keyed(k(0, 0), k(18, 90)), keyed(k(0, 0), k(20, 90))]] as [unknown, unknown][]) {
+    const ae = (): AeirProject => notHeldAt(fromAe(project(rotated(a))), [{ id: LEAF, pointer: '/transform/rotation' }]);
+    const kept = merge(project(rotated(a)), ae(), project(rotated(n)));
+    assert.deepEqual(held(kept), a, 'AE\'s, which the document reads as the ancestor\'s');
+    assert.deepEqual(change(kept, KEY), { ae: true, next: true, result: 'ae', other: n, path: ['ADBE Transform Group', 'ADBE Rotate Z'] });
+    assert.deepEqual(codes(kept, 'conflict'), ['MERGE_CONFLICT']);
+    assert.equal(layerOf(kept.doc, LEAF).markers.length, 1);
+    assert.deepEqual(held(merge(project(rotated(a)), ae(), project(rotated(n)), { prefer: 'ae' })), a, '--prefer ae is the default here');
+    const flipped = merge(project(rotated(a)), ae(), project(rotated(n)), { prefer: 'next' });
+    assert.deepEqual(held(flipped), n);
+    assert.deepEqual(change(flipped, KEY), { ae: true, next: true, result: 'next', other: a, path: ['ADBE Transform Group', 'ADBE Rotate Z'] });
+    assert.deepEqual(codes(flipped, 'conflict'), ['MERGE_CONFLICT']);
+    assert.match(row(flipped, 'MERGE_CONFLICT').message, /what the human did there is lost/);
+    const quiet = merge(project(rotated(a)), ae(), project(rotated(a)));
+    assert.deepEqual(change(quiet, KEY), { ae: true, next: false, result: 'ae', path: ['ADBE Transform Group', 'ADBE Rotate Z'] }, 'next left it: the human\'s, with no row');
+    assert.deepEqual(codes(quiet, 'conflict'), []);
+  }
+});
+
+test('P3-41: a row on a field only next holds, a leaf no build wrote, keeps AE\'s too, and the merge finds it by the document\'s pointer alone', () => {
+  const grouped = (blend?: string): Layer => shape(LEAF, { contents: [{ id: `${LEAF}#g`, name: 'Group 1', enabled: true, kind: 'group', ...(blend !== undefined ? { blend } : {}), items: [{ id: `${LEAF}#fill`, name: 'Fill 1', enabled: true, kind: 'fill', color: { k: [1, 0, 0] }, opacity: { k: 100 }, fillRule: 1 }] }] });
+  const at = `${LEAF}/contents/0/blend`;
+  const m = merge(project(grouped()), notHeldAt(fromAe(project(grouped())), [{ id: LEAF, pointer: '/contents/0/blend' }]), project(grouped('MULTIPLY')));
+  assert.equal((layerOf(m.doc, LEAF) as unknown as { contents: { blend?: string }[] }).contents[0]?.blend, undefined);
+  assert.deepEqual(change(m, at), { ae: true, next: true, result: 'ae', other: 'MULTIPLY', path: ['ADBE Root Vectors Group', 'ADBE Vector Group:1', 'ADBE Vector Blend Mode'] });
+  const matchPath = merge(project(grouped()), notHeldAt(fromAe(project(grouped())), [{ id: LEAF, pointer: 'ADBE Root Vectors Group/ADBE Vector Group:1/ADBE Vector Blend Mode' }]), project(grouped('MULTIPLY')));
+  assert.equal(change(matchPath, at).result, 'next', 'control: a row on its match path is one the merge never finds, which is why the read names the document\'s pointer');
+});
+
+/** A text layer whose document is `doc` on one side: the members a lock can name, and the rest. */
+const DOC = { text: 'Hello', font: 'font:inter-regular', size: 24, tracking: 0, leading: 30, justification: 0, runs: [] };
+const texted = (over: Record<string, unknown> = {}, track?: unknown): Layer => ({ ...shape(LEAF), kind: 'text', contents: undefined, doc: track ?? { k: { ...DOC, ...over } } }) as unknown as Layer;
+const docOf = (r: MergeResult): unknown => (layerOf(r.doc, LEAF) as unknown as { doc: unknown }).doc;
+const DOC_AT = `${LEAF}/doc`;
+
+interface Lock {
+  rule: string;
+  members?: string[];
+  h?: Record<string, unknown>; // what AE holds of the document that the IR does say, as the overlay typed it
+  n: Record<string, unknown>;
+  prefer?: 'ae' | 'next';
+  through: boolean; // next's members land, the human's stay in AE
+  value: Record<string, unknown>;
+}
+
+const LOCKS: Lock[] = [
+  { rule: 'Auto Leading locks leading: next\'s text change lands', members: ['autoLeading'], n: { text: 'Hello world' }, through: true, value: { text: 'Hello world' } },
+  { rule: 'Auto Leading locks leading: next\'s leading is a conflict', members: ['autoLeading'], n: { leading: 32 }, through: false, value: {} },
+  { rule: 'Auto Leading and a leading next changed beside its text: the conflict takes the whole', members: ['autoLeading'], n: { text: 'Hello world', leading: 32 }, through: false, value: {} },
+  { rule: 'a box member locks the box: next\'s text change lands', members: ['boxTextSize'], n: { text: 'Hello world' }, through: true, value: { text: 'Hello world' } },
+  { rule: 'a box member locks the box: next\'s box is a conflict', members: ['boxAutoFitPolicy'], n: { box: { size: [100, 40], vAlign: 'TOP' } }, through: false, value: {} },
+  { rule: 'a member the IR has no field for and no rule couples locks the whole', members: ['fauxBold'], n: { text: 'Hello world' }, through: false, value: {} },
+  { rule: 'a row with no members locks the whole', n: { text: 'Hello world' }, through: false, value: {} },
+  { rule: 'the human typed a change to the member next changed too: a conflict', members: ['autoLeading'], h: { text: 'Hi' }, n: { text: 'Hello world' }, through: false, value: { text: 'Hi' } },
+  { rule: 'the human typed another member: both stand, next\'s and AE\'s', members: ['autoLeading'], h: { size: 30 }, n: { text: 'Hello world' }, through: true, value: { size: 30, text: 'Hello world' } },
+  { rule: '--prefer next flips a locked member\'s conflict to next\'s document', members: ['autoLeading'], n: { leading: 32 }, prefer: 'next', through: false, value: { leading: 32 } },
+];
+
+for (const l of LOCKS) {
+  test(`P3-41, a row on a text document locks what it names: ${l.rule}`, () => {
+    const ae = notHeldAt(fromAe(project(texted(l.h))), [{ id: LEAF, pointer: '/doc', ...(l.members !== undefined ? { members: l.members } : {}) }]);
+    const m = merge(project(texted()), ae, project(texted(l.n)), l.prefer !== undefined ? { prefer: l.prefer } : {});
+    assert.deepEqual(docOf(m), { k: { ...DOC, ...l.value } });
+    const entry = change(m, DOC_AT);
+    assert.equal(entry.ae, true, 'the human changed it, whatever the document can say');
+    assert.equal(entry.next, true);
+    if (l.through) {
+      assert.equal(entry.result, 'next');
+      assert.deepEqual(codes(m, 'conflict'), []);
+      assert.equal(row(m, 'HUMAN_MEMBERS_KEPT').level, 'info');
+      assert.deepEqual(layerOf(m.doc, LEAF).markers, []);
+    } else {
+      assert.equal(entry.result, l.prefer === 'next' ? 'next' : 'ae');
+      assert.deepEqual(codes(m, 'conflict'), ['MERGE_CONFLICT']);
+      assert.equal(codes(m).includes('HUMAN_MEMBERS_KEPT'), false);
+    }
+  });
+}
+
+test('P3-41: keys on a text document lock the whole of it, whatever a row names', () => {
+  const keys = { keys: [k(0, { ...DOC }), k(30, { ...DOC, text: 'Bye' })] };
+  const ae = notHeldAt(fromAe(project(texted({}, keys))), [{ id: LEAF, pointer: '/doc', members: ['autoLeading'] }]);
+  const m = merge(project(texted({}, keys)), ae, project(texted({}, { keys: [k(0, { ...DOC, text: 'Hello world' }), k(30, { ...DOC, text: 'Bye' })] })));
+  assert.deepEqual(codes(m, 'conflict'), ['MERGE_CONFLICT']);
+  assert.equal(change(m, DOC_AT).result, 'ae');
+});
+
+test('section 6: --resolve answers a conflict by its pointer, beside --prefer, on every kind of conflict', () => {
+  const two = (rotation: unknown, opacity: unknown): Layer => {
+    const l = rotated(rotation);
+    l.opacity = opacity as Layer['opacity'];
+    return l;
+  };
+  const a = project(two({ k: 0 }, { k: 100 }));
+  const h = fromAe(project(two({ k: 30 }, { k: 50 })));
+  const n = project(two({ k: 45 }, { k: 80 }));
+  const m = merge(a, h, n, { resolve: { [KEY]: 'ae' } });
+  assert.deepEqual(held(m), { k: 30 }, 'the answer');
+  assert.deepEqual(layerOf(m.doc, LEAF).opacity, { k: 80 }, 'the default for the one not answered');
+  assert.deepEqual(m.items.filter((i) => i.level === 'conflict').map((i) => [i.at, (i.data as { kept: string }).kept]).sort(), [[`${LEAF}/opacity`, 'next'], [KEY, 'ae']]);
+  const both = merge(a, h, n, { prefer: 'ae', resolve: { [`${LEAF}/opacity`]: 'next' } });
+  assert.deepEqual([held(both), layerOf(both.doc, LEAF).opacity], [{ k: 30 }, { k: 80 }], 'an answer beats --prefer, and --prefer takes the rest');
+  // what --prefer cannot flip, an answer does: a human's label (11.3), keys against a static, the same keys on both sides, a value the document cannot hold
+  const labeled = fromAe(project(shape(LEAF)));
+  layerOf(labeled, LEAF).ae.label = 3;
+  const relabeled = project(shape(LEAF));
+  layerOf(relabeled, LEAF).ae.label = 5;
+  assert.equal(layerOf(merge(project(shape(LEAF)), labeled, relabeled, { prefer: 'next' }).doc, LEAF).ae.label, 3, '--prefer does not flip the human\'s');
+  const rename = merge(project(shape(LEAF)), labeled, relabeled, { resolve: { [`${LEAF}/ae/label`]: 'next' } });
+  assert.equal(layerOf(rename.doc, LEAF).ae.label, 5);
+  assert.equal(change(rename, `${LEAF}/ae/label`).other, 3);
+  const keyedStatic = leafCase({ k: 0 }, keyed(k(0, 0), k(18, 90)), { k: 45 }, { resolve: { [KEY]: 'next' } });
+  assert.deepEqual(held(keyedStatic), { k: 45 });
+  assert.deepEqual(codes(keyedStatic, 'conflict'), ['HUMAN_KEYS_OVERRIDDEN']);
+  const sameKeys = leafCase(keyed(k(0, 0), k(18, 90)), keyed(k(0, 0), k(24, 90)), keyed(k(0, 0), k(20, 90)), { resolve: { [KEY]: 'next' } });
+  assert.deepEqual(times(held(sameKeys)), [0, 20]);
+  const lockedDoc = merge(project(texted()), notHeldAt(fromAe(project(texted())), [{ id: LEAF, pointer: '/doc' }]), project(texted({ text: 'Hello world' })), { resolve: { [DOC_AT]: 'next' } });
+  assert.deepEqual(docOf(lockedDoc), { k: { ...DOC, text: 'Hello world' } });
+  for (const r of [m, both, rename, keyedStatic, sameKeys, lockedDoc]) assert.deepEqual(codes(r, 'error'), []);
+});
+
+test('section 6: an answer to a pointer that is no conflict of this merge is refused, naming the conflicts there are', () => {
+  const m = leafCase({ k: 0 }, { k: 30 }, { k: 45 }, { resolve: { [`${LEAF}/opacity`]: 'ae', [KEY]: 'next' } });
+  assert.deepEqual(m.items.filter((i) => i.level === 'error').map((i) => [i.code, i.at]), [['MERGE_RESOLVE_INVALID', `${LEAF}/opacity`]]);
+  assert.deepEqual((row(m, 'MERGE_RESOLVE_INVALID').data as { conflicts: string[] }).conflicts, [KEY]);
+  const quiet = leafCase({ k: 0 }, { k: 30 }, { k: 0 }, { resolve: { [KEY]: 'next' } });
+  assert.deepEqual(codes(quiet, 'error'), ['MERGE_RESOLVE_INVALID'], 'a leaf only one side changed is no conflict');
+});
+
+// ---------------------------------------------------------------------------- group E of attack-2: rules no test held
+
+test('11.3 keys pair by ordinal: a key moved to its neighbour\'s value on a list of one length is no deletion, on either side and at every key', () => {
+  const ANC = [0, 50, 100, 150];
+  const list = (vals: (number | null)[]): { keys: Keyframe<unknown>[] } => keyed(...vals.flatMap((v, i) => (v === null ? [] : [k(i * 10, v)])));
+  for (const collider of ['ae', 'next'] as const) {
+    for (let i = 0; i <= 2; i++) {
+      for (let j = 0; j <= 3; j++) {
+        if (j === i) continue;
+        const c = ANC.map((v, x) => (x === i ? (ANC[i + 1] as number) : v)), o = ANC.map((v, x) => (x === j ? v + 7 : v));
+        const want = ANC.map((v, x) => (x === i ? (ANC[i + 1] as number) : x === j ? v + 7 : v));
+        const [h, n] = collider === 'ae' ? [c, o] : [o, c];
+        const m = leafCase(list(ANC), list(h), list(n));
+        const label = `${collider} sets key ${i} to key ${i + 1}'s value, the other moves key ${j}`;
+        assert.equal(change(m, KEY).result, 'perKey', label);
+        assert.deepEqual(codes(m).filter((x) => x !== 'MERGE_SUMMARY'), ['KEYS_MERGED'], label);
+        assert.deepEqual(held(m), { ...list(want), owner: 'human' }, label);
+      }
+    }
+  }
+  // one key fewer is a real deletion, read by value: the side that deleted key i keeps it deleted, and the other side's key 0 lands
+  for (const deleter of ['ae', 'next'] as const) {
+    for (const i of [1, 2]) {
+      const d = ANC.map((v, x) => (x === i ? null : v)), o = ANC.map((v, x) => (x === 0 ? v + 7 : v));
+      const [h, n] = deleter === 'ae' ? [d, o] : [o, d];
+      const m = leafCase(list(ANC), list(h), list(n));
+      assert.equal(change(m, KEY).result, 'perKey', `${deleter} deletes key ${i}`);
+      assert.deepEqual(times(held(m)), [0, 10, 20, 30].filter((_, x) => x !== i), `${deleter} deletes key ${i}`);
+      assert.deepEqual((held(m) as { keys: { v: number }[] }).keys.map((x) => x.v), [7, 50, 100, 150].filter((_, x) => x !== i), `${deleter} deletes key ${i}`);
+    }
+  }
+  // a hold, two keys of one value: an end deletion stays one, and the key that holds its own value is no interior deletion
+  const HOLD = [0, 50, 50, 150];
+  const m = leafCase(list(HOLD), list([0, 50, 50, null]), list([0, 57, 50, 150]));
+  assert.equal(change(m, KEY).result, 'perKey', 'next\'s key 1 and the human\'s end deletion are apart');
+  assert.deepEqual((held(m) as { keys: Keyframe<number>[] }).keys.map((x) => [x.t, x.v]), [[0, 0], [10, 57], [20, 50]]);
+});
+
+test('P3-9: a raw effect\'s param names its live path by its place among the effects, as AE counts them from 1', () => {
+  const raw = (v: number): unknown => ({ kind: 'raw', matchName: 'ADBE Gaussian Blur 2', params: [{ matchName: 'ADBE Gaussian Blur 2-0001', value: { k: v } }] });
+  const fill = (v: number): unknown => ({ kind: 'fill', color: { k: [1, 0, 0] }, opacity: { k: v } });
+  const on = (effects: unknown[]): Layer => shape(LEAF, { effects });
+  const first = merge(project(on([raw(5)])), fromAe(project(on([raw(5)]))), project(on([raw(9)])));
+  assert.deepEqual(change(first, `${LEAF}/effects/0/params/0/value`).path, ['ADBE Effect Parade', 'ADBE Gaussian Blur 2:1', 'ADBE Gaussian Blur 2-0001']);
+  const below = merge(project(on([fill(1), raw(5)])), fromAe(project(on([fill(1), raw(5)]))), project(on([fill(1), raw(9)])));
+  assert.deepEqual(change(below, `${LEAF}/effects/1/params/0/value`).path, ['ADBE Effect Parade', 'ADBE Gaussian Blur 2:2', 'ADBE Gaussian Blur 2-0001'], 'next\'s side');
+  const human = merge(project(on([fill(1), raw(5)])), fromAe(project(on([fill(1), raw(7)]))), project(on([fill(1), raw(5)])));
+  assert.deepEqual(change(human, `${LEAF}/effects/1/params/0/value`).path, ['ADBE Effect Parade', 'ADBE Gaussian Blur 2:2', 'ADBE Gaussian Blur 2-0001'], 'ae\'s side');
+  const typed = merge(project(on([raw(5), fill(1)])), fromAe(project(on([raw(5), fill(1)]))), project(on([raw(5), fill(0.5)])));
+  assert.deepEqual(change(typed, `${LEAF}/effects/1/opacity`).path, ['ADBE Effect Parade', 'ADBE Fill:2', 'ADBE Fill-0005'], 'a typed effect second, the same count');
+});
+
+test('a separated Position against a joint one, either way round, and both separated over a joint ancestor read per axis', () => {
+  const on = (position: unknown): Layer => shape(LEAF, { transform: { anchor: { k: [0, 0] }, scale: { k: [100, 100] }, rotation: { k: 0 }, position } });
+  const at = `${LEAF}/transform/position`;
+  const pos = (m: MergeResult): unknown => layerOf(m.doc, LEAF).transform.position;
+  const sepX = { separated: true, x: keyed(k(0, 10), k(20, 200)), y: { k: 20 } };
+  // (a) the human separated and keyed X, next moved the joint value
+  const a = merge(project(on({ k: [10, 20] })), fromAe(project(on(sepX))), project(on({ k: [30, 20] })));
+  assert.deepEqual(pos(a), sepX);
+  assert.deepEqual(change(a, at), { ae: true, next: true, result: 'ae', other: { k: [30, 20] }, path: ['ADBE Transform Group', 'ADBE Position'] });
+  assert.deepEqual(a.items.filter((i) => i.code !== 'MERGE_SUMMARY').map((i) => [i.level, i.code, i.at]), [['needs-human', 'UPDATE_NO_OP', at]]);
+  assert.deepEqual(layerOf(a.doc, LEAF).markers, []);
+  // (b) the human moved the joint value, next separated
+  const b = merge(project(on({ k: [10, 20] })), fromAe(project(on({ k: [40, 20] }))), project(on({ separated: true, x: { k: 10 }, y: { k: 20 } })));
+  assert.deepEqual(pos(b), { k: [40, 20] });
+  assert.equal(change(b, at).result, 'ae');
+  assert.deepEqual(codes(b, 'needs-human'), ['UPDATE_NO_OP']);
+  // (c) next separated, the human left it
+  const c = merge(project(on({ k: [10, 20] })), fromAe(project(on({ k: [10, 20] }))), project(on({ separated: true, x: { k: 30 }, y: { k: 20 } })));
+  assert.deepEqual(pos(c), { k: [10, 20] });
+  assert.equal(change(c, at).result, 'base');
+  assert.deepEqual(codes(c, 'needs-human'), ['UPDATE_NO_OP']);
+  // (d) both separated over a joint ancestor: each axis as the all-separated path reads it, so the human's keyed X stands (alsoFound 1)
+  const d1 = merge(project(on({ k: [10, 20] })), fromAe(project(on(sepX))), project(on({ separated: true, x: { k: 30 }, y: { k: 20 } })));
+  assert.deepEqual((pos(d1) as { x: unknown }).x, { keys: [k(0, 10), k(20, 200)], owner: 'human' });
+  assert.deepEqual(d1.items.filter((i) => i.level === 'conflict').map((i) => [i.code, i.at]), [['KEYED_NOT_UPDATED', `${at}/x`]]);
+  const d2 = merge(project(on({ k: [10, 20] })), fromAe(project(on(sepX))), project(on({ separated: true, x: keyed(k(0, 10), k(20, 150)), y: { k: 20 } })));
+  assert.deepEqual((pos(d2) as { x: unknown }).x, { keys: [k(0, 10), k(20, 200)], owner: 'human' });
+  assert.deepEqual(d2.items.filter((i) => i.level === 'conflict').map((i) => [i.code, i.at]), [['HUMAN_KEYS_KEPT', `${at}/x`]]);
+  const d3 = merge(project(on({ k: [10, 20] })), fromAe(project(on({ separated: true, x: { k: 10 }, y: { k: 20 } }))), project(on({ separated: true, x: { k: 10 }, y: { k: 50 } })));
+  assert.deepEqual(pos(d3), { separated: true, x: { k: 10 }, y: { k: 50 } }, 'the human only separated, next moved Y: next\'s Y lands');
+  assert.equal(change(d3, `${at}/y`).result, 'next');
+  // control: all three separated reads per axis, as it did
+  const sep = (x: unknown, y: unknown): unknown => ({ separated: true, x, y });
+  const all = merge(project(on(sep({ k: 10 }, { k: 20 }))), fromAe(project(on(sepX))), project(on(sep({ k: 30 }, { k: 20 }))));
+  assert.deepEqual(all.items.filter((i) => i.level === 'conflict').map((i) => [i.code, i.at]), [['KEYED_NOT_UPDATED', `${at}/x`]]);
+});
+
+/** A comp's settings by hand: each of them and the value a side moves it to. */
+const COMP_SETTINGS: [keyof Comp, unknown][] = [
+  ['name', 'Renamed'],
+  ['folder', 'cl:FOLDER2'],
+  ['comment', 'a note'],
+  ['label', 4],
+  ['width', 640],
+  ['height', 480],
+  ['fps', 24],
+  ['durationFrames', 90],
+  ['bgColor', [1, 1, 1]],
+  ['workArea', [0, 30]],
+  ['hideShyLayers', true],
+];
+
+test('P3-15: every comp setting next changes is said and kept from AE, every one AE changed is AE\'s, and the table holds the schema\'s every one', () => {
+  const schema = JSON.parse(readFileSync(path.resolve(import.meta.dirname, '..', '..', 'src', 'ir', 'schema.json'), 'utf8')) as { $defs: Record<string, { properties: Record<string, unknown> }> };
+  const fields = Object.keys(schema.$defs['Comp']?.properties ?? {}).filter((f) => !['id', 'layers', 'markers', 'origin', 'extra'].includes(f)).sort();
+  assert.deepEqual(COMP_SETTINGS.map(([f]) => f).sort(), fields, 'a setting the schema added is one this table and the merge must name');
+  const base = (): AeirProject => project(shape(LEAF));
+  const set = (doc: AeirProject, f: keyof Comp, v: unknown): AeirProject => {
+    (doc.comps[0] as unknown as Record<string, unknown>)[f] = v;
+    return doc;
+  };
+  for (const [f, v] of COMP_SETTINGS) {
+    const at = `${COMP}/${f}`;
+    const asked = merge(base(), fromAe(base()), set(base(), f, v));
+    assert.deepEqual((asked.doc.comps[0] as unknown as Record<string, unknown>)[f], (base().comps[0] as unknown as Record<string, unknown>)[f], `${f}: AE keeps its own`);
+    assert.deepEqual(change(asked, at), { ae: false, next: true, result: 'base', other: v }, f);
+    assert.deepEqual(asked.items.filter((i) => i.level === 'needs-human').map((i) => [i.code, i.at]), [['UPDATE_NO_OP', at]], f);
+    const human = merge(base(), fromAe(set(base(), f, v)), base());
+    assert.deepEqual(change(human, at), { ae: true, next: false, result: 'ae' }, f);
+    assert.deepEqual(codes(human, 'needs-human'), [], f);
+    const other = f === 'name' || f === 'comment' || f === 'folder' ? `${String(v)}2` : typeof v === 'number' ? v + 1 : typeof v === 'boolean' ? v : Array.isArray(v) ? v.map((x) => (x as number) / 2) : v;
+    if (typeof v !== 'boolean') {
+      const both = merge(base(), fromAe(set(base(), f, v)), set(base(), f, other));
+      assert.deepEqual(change(both, at), { ae: true, next: true, result: 'ae', other }, f);
+      assert.deepEqual(codes(both, 'needs-human'), ['UPDATE_NO_OP'], f);
+    }
+    const same = merge(base(), fromAe(set(base(), f, v)), set(base(), f, v));
+    assert.deepEqual(change(same, at), { ae: true, next: true, result: 'ae' }, `${f}: both made one change, so nothing is owed (alsoFound 2b)`);
+    assert.deepEqual(codes(same, 'needs-human'), [], f);
+  }
+});
+
+test('markers add up: one both sides added is held once, on a layer, on a comp and on a layer the human slid, and one the human deleted stays deleted', () => {
+  const a = project(shape(LEAF));
+  const h = fromAe(a);
+  layerOf(h, LEAF).markers.push({ t: 9, comment: 'cue' });
+  const n = structuredClone(a);
+  layerOf(n, LEAF).markers.push({ t: 9, comment: 'cue' });
+  const m = merge(a, h, n);
+  assert.deepEqual(layerOf(m.doc, LEAF).markers, [{ t: 9, comment: 'cue' }]);
+  assert.equal(change(m, `${LEAF}/markers`).result, 'ae');
+  const hc = fromAe(a);
+  (hc.comps[0] as Comp).markers.push({ t: 3, comment: 'intro' });
+  const nc = structuredClone(a);
+  (nc.comps[0] as Comp).markers.push({ t: 3, comment: 'intro' });
+  const c = merge(a, hc, nc);
+  assert.deepEqual((c.doc.comps[0] as Comp).markers, [{ t: 3, comment: 'intro' }]);
+  assert.equal(change(c, `${COMP}/markers`).result, 'ae');
+  const slid = fromAe(project(shape(LEAF, { startTime: 15, inPoint: 15, outPoint: 75, markers: [{ t: 24, comment: 'cue' }] })));
+  const s = merge(a, slid, n);
+  assert.deepEqual(layerOf(s.doc, LEAF).markers, [{ t: 24, comment: 'cue' }], 'the human\'s, where the human holds it');
+  const old = project(shape(LEAF, { markers: [{ t: 4, comment: 'old' }] }));
+  const kept = structuredClone(old);
+  layerOf(kept, LEAF).markers.push({ t: 12, comment: 'new' });
+  const d = merge(old, fromAe(project(shape(LEAF))), kept);
+  assert.deepEqual(layerOf(d.doc, LEAF).markers, [{ t: 12, comment: 'new' }], 'old is not back, and new joins');
+  // both removed one marker: nothing to write, so nothing owed (alsoFound 2c)
+  const gone = merge(old, fromAe(project(shape(LEAF))), project(shape(LEAF)));
+  assert.deepEqual(codes(gone, 'needs-human'), []);
+  assert.deepEqual(change(gone, `${LEAF}/markers`), { ae: true, next: true, result: 'ae' });
+  const onlyNext = merge(old, fromAe(old), project(shape(LEAF)));
+  assert.deepEqual(onlyNext.items.filter((i) => i.code === 'UPDATE_NO_OP').map((i) => i.at), [`${LEAF}/markers`], 'control: next alone removed it, which no op does');
+});
+
+test('P3-10: next\'s keys on a layer the human stretched carry speeds per comp second, both ways, and next\'s stretch carries the human\'s', () => {
+  const ease = (speed: number): Keyframe<unknown>['ae'] => ({ interpIn: 'BEZIER', interpOut: 'BEZIER', easeIn: [{ speed, influence: 33 }], easeOut: [{ speed, influence: 33 }] });
+  const on = (over: Record<string, unknown>, r: unknown): Layer => {
+    const l = shape(LEAF, over);
+    (l.transform as { rotation: unknown }).rotation = r;
+    return l;
+  };
+  const anc = keyed(k(0, 0, ease(0)), k(30, 90, ease(20)), k(60, 180, ease(0)));
+  for (const stretch of [200, 50]) {
+    const r = stretch / 100;
+    const stretched = (s1: number, v0 = 0): unknown => keyed(k(0, v0, ease(0)), k(30 * r, 90, ease(s1 / r)), k(60 * r, 180, ease(0)));
+    const ae = fromAe(project(on({ stretch, outPoint: 60 * r }, stretched(20))));
+    const next = project(on({}, keyed(k(0, 0, ease(0)), k(30, 90, ease(40)), k(60, 180, ease(0)))));
+    const m = merge(project(on({}, anc)), ae, next);
+    assert.equal(change(m, KEY).result, 'next', `stretch ${stretch}`);
+    const key1 = (held(m) as { keys: Keyframe<unknown>[] }).keys[1] as Keyframe<unknown>;
+    assert.equal(key1.t, 30 * r, `stretch ${stretch}`);
+    assert.equal(key1.ae?.easeIn[0]?.speed, 40 / r, `stretch ${stretch}: 40 per comp second on a layer at ${stretch}`);
+    const both = merge(project(on({}, anc)), fromAe(project(on({ stretch, outPoint: 60 * r }, stretched(20, 5)))), next);
+    assert.equal(change(both, KEY).result, 'perKey', `stretch ${stretch}, per key`);
+    assert.equal(((held(both) as { keys: Keyframe<unknown>[] }).keys[1] as Keyframe<unknown>).ae?.easeIn[0]?.speed, 40 / r, `stretch ${stretch}, per key`);
+  }
+  // the human re-eased key 1 at 100, and next stretched the layer to 200: the human's key goes with the layer, its speed per comp second halved
+  const human = fromAe(project(on({}, keyed(k(0, 0, ease(0)), k(30, 90, ease(60)), k(60, 180, ease(0))))));
+  const m = merge(project(on({}, anc)), human, project(on({ stretch: 200, outPoint: 120 }, keyed(k(0, 0, ease(0)), k(60, 90, ease(10)), k(120, 180, ease(0))))));
+  assert.equal(change(m, `${LEAF}/stretch`).result, 'next');
+  assert.equal(change(m, KEY).result, 'ae');
+  const k1 = (held(m) as { keys: Keyframe<unknown>[] }).keys[1] as Keyframe<unknown>;
+  assert.deepEqual([k1.t, k1.ae?.easeIn[0]?.speed], [60, 30]);
+});
+
+test('P3-15: next\'s parent, set, changed or taken off, writes, and a human\'s stands', () => {
+  const trio = (parent?: string): AeirProject => project(shape('p'), shape('q'), shape(LEAF, parent !== undefined ? { parent } : {}));
+  for (const [from, to] of [[undefined, 'p'], ['p', 'q'], ['p', undefined]] as [string | undefined, string | undefined][]) {
+    const m = merge(trio(from), fromAe(trio(from)), trio(to));
+    assert.equal(layerOf(m.doc, LEAF).parent, to, `${from ?? 'none'} to ${to ?? 'none'}`);
+    assert.deepEqual(change(m, `${LEAF}/parent`), { ae: false, next: true, result: 'next' }, `${from ?? 'none'} to ${to ?? 'none'}`);
+    assert.deepEqual(codes(m, 'needs-human'), [], `${from ?? 'none'} to ${to ?? 'none'}`);
+  }
+  const human = merge(trio('p'), fromAe(trio('q')), trio(undefined));
+  assert.equal(layerOf(human.doc, LEAF).parent, 'q', 'a human\'s reparenting is the human\'s (11.3)');
+  assert.equal(change(human, `${LEAF}/parent`).result, 'ae');
+});
+
+test('alsoFound 2: one change on both sides is nothing to write, so no no-op is owed: a blend and an expression', () => {
+  const a = project(shape(LEAF));
+  const h = fromAe(a);
+  layerOf(h, LEAF).blend = 'MULTIPLY';
+  const n = structuredClone(a);
+  layerOf(n, LEAF).blend = 'MULTIPLY';
+  const blend = merge(a, h, n);
+  assert.deepEqual(change(blend, `${LEAF}/blend`), { ae: true, next: true, result: 'ae' });
+  assert.deepEqual(codes(blend, 'needs-human'), []);
+  const expr = leafCase({ k: 0 }, { k: 0, expression: 'time * 10' }, { k: 0, expression: 'time * 10' });
+  assert.deepEqual(change(expr, KEY), { ae: true, next: true, result: 'ae', path: ['ADBE Transform Group', 'ADBE Rotate Z'] });
+  assert.deepEqual(codes(expr, 'needs-human'), []);
+  const differ = leafCase({ k: 0 }, { k: 0, expression: 'time * 10' }, { k: 0, expression: 'time * 20' });
+  assert.deepEqual(codes(differ, 'needs-human'), ['UPDATE_NO_OP'], 'control: two expressions, and no op writes next\'s');
 });

@@ -109,7 +109,7 @@ function bundleOf(input: string): string {
   return path.basename(dir) === 'EVIDENCE' ? path.dirname(dir) : dir;
 }
 
-/** The snapshot and expected export of a build: findSnapshot's search from a folder, the bundle's own snapshot.json first (P3-3). `hint` says what to do when there is none. */
+/** The snapshot and expected export of a build: findSnapshot's search from a folder, the full copy in .aeb first and the bundle's portable one where that is all there is (P3-3). `hint` says what to do when there is none. */
 export function loadBase(ctx: CommandContext, id: string | null, bundle: string, stage: string, hint: string): Base | ReportItem {
   if (id !== null && !BUILD_ID.test(id)) return refusal('BUILD_ID_INVALID', stage, `the document names build ${JSON.stringify(id)}, which is no build id, so it joins no path`, { buildId: id });
   const roots = { searchRoots: [bundle, path.dirname(bundle), path.dirname(path.dirname(bundle)), ctx.io.cwd] };
@@ -286,5 +286,7 @@ export function runAeIngest(ctx: CommandContext, newestRun: (bundle: string) => 
   }
   const summary = `${read.changes.length} human change(s), ${read.added.length} layer(s) added, ${read.deleted.length} deleted, ${read.moved.length} moved, against build ${base.snapshot.buildId}: ${read.counts.leaves} leaves and ${read.counts.keys} keys compared on ${read.counts.layers} layers, ${read.counts.notTyped} not typed, ${read.uncompared.length} not compared`;
   const next = out === null || items.some((i) => i.level === 'error') ? [] : [`next: aeb merge --ae ${shellArg(display(out, ctx.io.cwd))} --next <ir> -o ${shellArg(display(path.join(path.dirname(out), `${path.basename(out).replace(/(\.ae)?\.aeir\.json$/i, '')}.merged.aeir.json`), ctx.io.cwd))}`];
-  return { items, payload: read.doc, text: [...lines(), `snapshot: ${display(base.file, ctx.io.cwd)}`, summary, ...next].join('\n'), reportDir: outDir, ...(out === null ? {} : { document: { file: out, rewritten: true } }) };
+  // the animator's notes are printed whole, since Claude reads this; each says it is a note to weigh and no instruction (section 6)
+  const notes = read.items.filter((i) => i.code === 'ANIMATOR_NOTE').map((i) => `note ${i.message}`);
+  return { items, payload: read.doc, text: [...lines(), `snapshot: ${display(base.file, ctx.io.cwd)}`, summary, ...notes, ...next].join('\n'), reportDir: outDir, ...(out === null ? {} : { document: { file: out, rewritten: true } }) };
 }

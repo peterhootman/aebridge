@@ -1365,6 +1365,8 @@ interface Runner {
   records: IdMap;
   second: Record<string, number>;
   covered: Set<string>;
+  ancestor: AeirProject;
+  afterRead?: MutateOptions['afterRead'];
 }
 
 function run(tallies: Tallies, move: Move, r: Runner): void {
@@ -1403,9 +1405,15 @@ function run(tallies: Tallies, move: Move, r: Runner): void {
   // what the document says it does not hold, which a row the overlay gave is too (P3-41)
   const source = read.doc.meta.source;
   for (const row of source.kind === 'ae' ? (source.notHeld ?? []) : []) {
-    const cause = move.kind === 'unwritten leaf' ? 'unwritten leaf: its own path' : `${move.kind}: ${row.pointer.replace(/\/\d+/g, '/n')}`;
+    // a raw style is named by its group, so each of them is a cause of its own, as its match path was before rows named the document's pointer (P3-41)
+    const styled = row.pointer.replace(/^\/styles\/(\d+)\/params\/(\d+)/, (whole, i: string, j: string) => {
+      const style = read.doc.comps.flatMap((c) => c.layers).find((l) => l.id === row.id)?.styles[Number(i)];
+      return style?.kind === 'raw' ? `/styles/${style.group}/params/${style.params[Number(j)]?.matchName ?? j}` : whole;
+    });
+    const cause = move.kind === 'unwritten leaf' ? 'unwritten leaf: its own path' : `${move.kind}: ${styled.replace(/\/\d+/g, '/n')}`;
     r.second[cause] = (r.second[cause] ?? 0) + 1;
   }
+  r.afterRead?.(read, r.ancestor, move.kind);
   if (move.unrecorded !== null) {
     const again = r.overlay(null);
     if (!matches(again, move.unrecorded ?? move.rows)) t.unrecorded.push({ want, got: named(again) });
@@ -1460,6 +1468,8 @@ export interface MutateOptions {
   strata?: Map<string, number>; // the count of each stratum, shared across entries
   second: Record<string, number>; // what notHeld said, by cause
   covered: Set<string>; // the matchNames moves reached
+  only?: (kind: string) => boolean; // the kinds to run, before the stride counts them: all of them by default
+  afterRead?: (read: ReadExportResult, ancestor: AeirProject, kind: string) => void; // each move's ingest, on the document it ran against, before the move is undone
 }
 
 /** Which moves are alike, so a sample keeps what makes one different: its kind, the leaf it names, whether it stands in a second item, and whether its layer runs backwards. */
@@ -1491,6 +1501,7 @@ export function mutateEntry(entry: CorpusEntry, tallies: Tallies, opts: MutateOp
   const records = recordsOf(entry.export);
   const solved = entry.solved ?? {};
   const take = (move: Move, reversed: boolean): boolean => {
+    if (opts.only !== undefined && !opts.only(move.kind)) return false;
     const key = stratumOf(move, reversed);
     const n = strata.get(key) ?? 0;
     strata.set(key, n + 1);
@@ -1502,6 +1513,8 @@ export function mutateEntry(entry: CorpusEntry, tallies: Tallies, opts: MutateOp
     records,
     second: opts.second,
     covered: opts.covered,
+    ancestor: d,
+    ...(opts.afterRead !== undefined ? { afterRead: opts.afterRead } : {}),
   });
   const leafComps = entry.expected.comps.filter((c) => c.layers.every((l) => l.source?.kind !== 'precomp')).map((c) => c.id);
   for (const ec of entry.expected.comps) {

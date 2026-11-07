@@ -180,7 +180,7 @@ test('P3-39: a document\'s members read one row at /doc, with the document in ex
     assert.match(r.items.find((i) => i.code === 'HUMAN_NOT_TYPED')?.message ?? '', /fauxBold, horizontalScale, ligature, fontBaselineOption, firstLineIndent/);
     assert.deepEqual((layerIn(r.doc, id) as Extract<Layer, { kind: 'text' }>).doc, before, 'nothing the IR holds moved, so nothing is written');
     assert.deepEqual(r.changes.map((c) => c.kind), ['untyped']);
-    assert.deepEqual(notHeld(r), [{ id, pointer: '/doc' }]);
+    assert.deepEqual(notHeld(r), [{ id, pointer: '/doc', members: ['fauxBold', 'firstLineIndent', 'fontBaselineOption', 'horizontalScale', 'ligature'] }], 'the row names what it locks (P3-41)');
     const kept = leaves({ mn: '', children: layerIn(r.doc, id).extra ?? [] }).find((x) => x.mn === 'ADBE Text Document')?.value as { ae: Record<string, unknown> };
     assert.equal(kept.ae['fauxBold'], true);
     run.s.edit(`${FIND} var p = layerBy(${JSON.stringify(l.identity.token)}).property('ADBE Text Properties').property('ADBE Text Document'), d = p.value; d.tracking = 77; p.setValue(d);`);

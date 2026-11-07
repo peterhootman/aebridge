@@ -300,6 +300,12 @@
                   },
                   "pointer": {
                     "type": "string"
+                  },
+                  "members": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   }
                 },
                 "required": [

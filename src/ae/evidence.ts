@@ -344,10 +344,13 @@ export function findExpected(bundleDir: string, buildId: string | null, manifest
   return null;
 }
 
-/** The build snapshot (.aeb/builds/<buildId>/snapshot.json) beside the expected export, or found the same way. */
+/**
+ * The build snapshot: .aeb/builds/<buildId>/snapshot.json where the machine that built still has it, and only then the copy beside the expected export. The copy a bundle
+ * carries is portableDoc (P3-3), a font by its base name, so on the machine that built it would read every prediction as stale and every face as missing: that machine
+ * judges with what it built from, as it did before bundles carried one (a2e8151), and another machine with the bundle alone reads the bundle's, which merges.
+ */
 export function findSnapshot(bundleDir: string, buildId: string | null, manifest: NodeManifest | null, expectedFile: string | null, opts: Pick<EvidenceOptions, 'searchRoots'> = {}): string | null {
   const candidates: string[] = [];
-  if (expectedFile) candidates.push(path.join(path.dirname(expectedFile), 'snapshot.json'));
   if (typeof manifest?.snapshot === 'string') {
     // the manifest stores it relative to the folder the build ran in: try the bundle's ancestors
     for (const r of ancestors(bundleDir)) candidates.push(path.resolve(r, manifest.snapshot));
@@ -356,6 +359,7 @@ export function findSnapshot(bundleDir: string, buildId: string | null, manifest
     const roots = opts.searchRoots ?? [...ancestors(bundleDir), ...ancestors(process.cwd())];
     for (const r of roots) candidates.push(path.join(r, '.aeb', 'builds', buildId, 'snapshot.json'));
   }
+  if (expectedFile) candidates.push(path.join(path.dirname(expectedFile), 'snapshot.json'));
   for (const c of candidates) if (existsSync(c)) return c;
   return null;
 }

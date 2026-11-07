@@ -8,6 +8,7 @@
 // AE is one change to startTime, and a value that comes from next lands where AE holds the layer. Only `next` and `perKey` write (P3-11): what next
 // asked that no op can write stays out of the document and is said (P3-15), and a lock the ancestor did not have means no (P3-26).
 import { createHash } from 'node:crypto';
+import { lookup } from '../ae/matchnames.ts';
 import { trackInfoOf } from '../ae/track-info.ts';
 import { qualifyPointer, toMatchPath, TypedMapError } from '../ae/typed-map.ts';
 import type { AeEase, AeKeyData, AeirProject, Comp, Keyframe, Layer, LayerStyle, Marker, MergeChange, MergeInfo, PlanDecision, ReportItem, SourceInfo, TextLayer } from '../ir/types.ts';
@@ -16,10 +17,12 @@ import { walkTracks } from '../shared/compile.ts';
 import { trackKind, type TrackInfo } from '../shared/kinds.ts';
 import { align } from './align.ts';
 import { toFrames } from './inverse.ts';
+import { noteItems } from './notes.ts';
 import { irKeysThatDiffer, type KeyPlace, sameIr, timeRule } from './tolerance.ts';
 
 export interface MergeOptions {
   prefer?: 'ae' | 'next'; // which side a conflict's flip takes: statics go to next and keys to ae unless this says the other
+  resolve?: Readonly<Record<string, 'ae' | 'next'>>; // a conflict's pointer, as merge.md lists it, to the side it takes, whatever --prefer says: an answer for every kind of conflict (section 6)
   base?: string; // the buildId of the snapshot, by default what the ae document names
   aeSha256?: string; // the sha256 of the ae document as ingested, by default of its JSON
   next?: string; // the name of the next input, for source.next
@@ -42,8 +45,10 @@ const ATOMS = new Set(['matte', 'stops', 'crop', 'extra']);
 const HUMAN_FIRST = /^\/(name|parent|matte|ae\/.*)$/;
 /** Plan kinds that only add or take helper layers, which the layer rules carry, or move a value, which the leaves carry: anything else changes what stands, and no op does that (P3-15). */
 const NOT_STRUCTURE = new Set(['helperBundle', 'framePaints', 'groupOpacity']);
-const COMP_FIELDS = ['name', 'width', 'height', 'fps', 'durationFrames', 'bgColor', 'workArea', 'hideShyLayers', 'comment', 'label'] as const;
+const COMP_FIELDS = ['name', 'folder', 'width', 'height', 'fps', 'durationFrames', 'bgColor', 'workArea', 'hideShyLayers', 'comment', 'label'] as const;
 const CARRIED = ['folders', 'footage', 'fonts', 'assets'] as const;
+/** The members of a TextDocument (src/ir/types.ts), each of which setText writes on its own. */
+const TEXT_FIELDS = new Set(['text', 'font', 'size', 'fill', 'stroke', 'tracking', 'leading', 'baselineShift', 'justification', 'caps', 'spaceAfter', 'spaceBefore', 'box', 'runs']);
 
 type Obj = Record<string, unknown>;
 type Key = Keyframe<unknown>;
@@ -100,6 +105,25 @@ function put(holder: Obj, key: string, value: unknown): void {
 function short(v: unknown): string {
   const text = JSON.stringify(v) ?? 'nothing';
   return text.length > 64 ? `${text.slice(0, 61)}...` : text;
+}
+
+/** A value as a person reads it beside its pointer (section 6): a key list as its times and values, a static as its value, a document as its text. */
+function readable(v: unknown): string {
+  const round = (x: number): number => Math.round(x * 1000) / 1000;
+  const of = (x: unknown): string => {
+    if (x === undefined) return 'nothing';
+    if (isSeparated(x)) return `x ${of(x.x)}; y ${of(x.y)}`;
+    const keys = keysOf(x);
+    if (keys !== null) return `${keys.length} key(s) ${keys.map((k) => `${round(k.t)}: ${of({ k: k.v })}`).join(', ')}${expressionOf(x) !== undefined ? ', with an expression' : ''}`;
+    if (isObject(x) && 'k' in x) {
+      const k = x['k'];
+      const text = isObject(k) && typeof k['text'] === 'string' ? JSON.stringify(k['text']) : JSON.stringify(k);
+      return `${text}${expressionOf(x) !== undefined ? ' with an expression' : ''}`;
+    }
+    return JSON.stringify(x) ?? 'nothing';
+  };
+  const text = of(v);
+  return text.length > 100 ? `${text.slice(0, 97)}...` : text;
 }
 
 const placeOf = (s: Side): KeyPlace => ({ fps: s.comp.fps, stretch: s.layer.stretch ?? 100, startTime: s.layer.startTime });
@@ -204,7 +228,9 @@ class Merger {
   readonly byH = new Map<string, Side>();
   readonly links: Map<string, string>;
   readonly shifted: Record<string, Record<string, string[]>>;
-  readonly notHeld: Set<string>; // what the second read found the document does not hold: AE has a human's value there that the IR cannot say (P3-30)
+  readonly notHeld: Map<string, Set<string> | null>; // what the second read found the document does not hold: AE has a human's value there that the IR cannot say (P3-30), by the members of a text document it locks, or null for the whole value
+  readonly answered = new Set<string>(); // the pointers of `resolve` a conflict asked about
+  readonly notes: ReportItem[]; // the animator's notes AE holds and the ancestor does not (section 6), before next adds a marker of its own
   changed: Record<string, MergeChange> = {};
   items: ReportItem[] = [];
   readonly human: string[] = [];
@@ -217,9 +243,10 @@ class Merger {
     this.next = next;
     this.opts = opts;
     this.out = structuredClone(ae);
+    this.notes = noteItems(ae, STAGE, ancestor);
     const source = ae.meta.source;
     this.shifted = source.kind === 'ae' ? (source.shifted ?? {}) : {};
-    this.notHeld = new Set(source.kind === 'ae' ? (source.notHeld ?? []).map((r) => `${r.id}${r.pointer}`) : []);
+    this.notHeld = new Map(source.kind === 'ae' ? (source.notHeld ?? []).map((r) => [`${r.id}${r.pointer}`, r.members === undefined ? null : new Set(r.members)] as const) : []);
     this.links = plannerLinks(ancestor);
     for (const comp of ancestor.comps) for (const layer of comp.layers) this.byA.set(layer.id, { layer, comp });
     for (const comp of next?.comps ?? []) for (const layer of comp.layers) this.byN.set(layer.id, { layer, comp });
@@ -254,7 +281,29 @@ class Merger {
     this.entry(c.t, c.ap, c.mp, { ae: true, next: true, result, other, ...(keys !== undefined ? { keys } : {}) });
     const layer = c.t.h.layer;
     layer.markers.push({ t: layer.inPoint, comment: `aeb conflict: ${at}`, params: { kept: result, other: short(other) } });
-    this.items.push(item('conflict', code, message, at, { kept: result }));
+    // what a person needs to answer it (section 6): the layer by both its names, the property by AE's, and each side's value beside the one kept, short, since merge.changed holds them whole
+    const path = this.changed[at]?.path;
+    const last = path?.[path.length - 1];
+    const property = (last !== undefined ? lookup(last)?.name : undefined) ?? c.ap.split('/').filter((s) => s !== '' && !/^\d+$/.test(s)).join(' ');
+    const values = { base: readable(c.a), ae: readable(c.h), next: readable(c.n), result: readable(c.holder[c.key]) };
+    this.items.push(item('conflict', code, message, at, { kept: result, layer: { ae: layer.name, figma: c.t.a.layer.figmaName ?? c.t.a.layer.name }, property, values }));
+  }
+
+  /** The side a conflict takes where the person answered it, by its pointer, and otherwise --prefer. */
+  preferAt(c: Leaf): 'ae' | 'next' | undefined {
+    const at = `${c.t.id}${c.mp}`;
+    const answer = this.opts.resolve?.[at];
+    if (answer === undefined) return this.opts.prefer;
+    this.answered.add(at);
+    return answer;
+  }
+
+  /** The side a conflict 11.3 gives to one side whatever --prefer says takes, which only an answer by its pointer changes. */
+  answeredAt(c: Leaf): 'ae' | 'next' | undefined {
+    const at = `${c.t.id}${c.mp}`;
+    const answer = this.opts.resolve?.[at];
+    if (answer !== undefined) this.answered.add(at);
+    return answer;
   }
 
   // ---------------------------------------------------------------------------- one value
@@ -275,6 +324,11 @@ class Merger {
       this.entry(t, ap, mp, { ae: true, next: false, result: 'ae' });
       return;
     }
+    // both sides made one change: AE holds next's value already, so nothing is to write and nothing is owed, whether an op could write it or not
+    if (changedAe && sameIr(c.h, c.n)) {
+      this.entry(t, ap, mp, { ae: true, next: true, result: 'ae' });
+      return;
+    }
     if (t.locked) {
       this.keptByLock(c);
       return;
@@ -289,18 +343,18 @@ class Merger {
       this.entry(t, ap, mp, { ae: false, next: true, result: 'next' });
       return;
     }
-    if (sameIr(c.h, c.n)) {
-      this.entry(t, ap, mp, { ae: true, next: true, result: 'ae' });
-      return;
-    }
-    if (HUMAN_FIRST.test(ap)) this.conflict(c, 'ae', c.n, 'MERGE_CONFLICT', `"${t.h.layer.name}" ${ap}: changed on both sides, and this one is the human's (11.3)`);
-    else this.staticConflict(c);
+    if (!HUMAN_FIRST.test(ap)) this.staticConflict(c);
+    else if (this.answeredAt(c) === 'next') {
+      const other = c.h;
+      put(c.holder, c.key, c.n);
+      this.conflict(c, 'next', other, 'MERGE_CONFLICT', `"${t.h.layer.name}" ${ap}: changed on both sides, and --resolve took next's over the human's (11.3 gives it to the human), which the marker's entry holds`);
+    } else this.conflict(c, 'ae', c.n, 'MERGE_CONFLICT', `"${t.h.layer.name}" ${ap}: changed on both sides, and this one is the human's (11.3)`);
   }
 
   /** Changed on both sides with nothing of the human's keys at stake: next wins with a marker carrying the ae value, and --prefer ae flips. */
   staticConflict(c: Leaf, keys?: number[]): void {
     const name = c.t.h.layer.name;
-    if (this.opts.prefer === 'ae') {
+    if (this.preferAt(c) === 'ae') {
       this.conflict(c, 'ae', c.n, 'MERGE_CONFLICT', `"${name}" ${c.ap}: changed on both sides, ae kept by --prefer ae, next's value in the marker`, keys);
       return;
     }
@@ -394,9 +448,10 @@ class Merger {
     const c: Leaf = { holder, key, a: av, h: hv, n: nv, ap, mp, t, changedAe, changedNext };
     const at = `${t.id}${mp}`;
     if (expressionOf(hv) !== undefined) this.items.push(item('info', 'EXPRESSION_KEPT', `"${t.h.layer.name}" ${ap}: an expression stays in the document, and an update neither writes nor takes one away`, at));
-    if (expressionOf(av) !== expressionOf(nv) && !t.locked) this.noOp(at, `"${t.h.layer.name}" ${ap}: next changed the expression, and an update never writes one`, { next: expressionOf(nv) ?? null });
+    // an expression next changed as the human did stands in AE already: nothing to write, so nothing owed
+    if (expressionOf(av) !== expressionOf(nv) && expressionOf(hv) !== expressionOf(nv) && !t.locked) this.noOp(at, `"${t.h.layer.name}" ${ap}: next changed the expression, and an update never writes one`, { next: expressionOf(nv) ?? null });
     if (changedAe || changedNext) this.decideTrack(c);
-    else if (expressionOf(av) !== expressionOf(hv)) this.entry(t, ap, mp, { ae: true, next: false, result: 'ae' });
+    else if (expressionOf(av) !== expressionOf(hv)) this.entry(t, ap, mp, { ae: true, next: expressionOf(av) !== expressionOf(nv), result: 'ae' });
     // a track whose ae keys differ from the ancestor is the human's, whichever side's keys the document ends up holding (11.3)
     const final = holder[key];
     if (changedAe && keysOf(hv) !== null && keysOf(final) !== null) (final as { owner?: string }).owner = 'human';
@@ -432,7 +487,17 @@ class Merger {
       this.entry(t, ap, mp, { ae: true, next: true, result: 'ae', ...named });
       return;
     }
+    if (isSeparated(c.h) && isSeparated(c.n)) {
+      this.axes(c);
+      return;
+    }
     if (h !== null && n === null) {
+      if (this.answeredAt(c) === 'next') {
+        const other = c.h;
+        put(c.holder, c.key, this.fromNext(c));
+        this.conflict(c, 'next', other, 'HUMAN_KEYS_OVERRIDDEN', `"${name}" ${ap}: keyed in After Effects and static in next, and --resolve took next's static over the human's keys, which the marker's entry holds`, keys);
+        return;
+      }
       this.conflict(c, 'ae', c.n, 'KEYED_NOT_UPDATED', `"${name}" ${ap}: keyed in After Effects and static in next, so the keys win and the marker carries next's value`, keys);
       return;
     }
@@ -451,7 +516,7 @@ class Merger {
       this.items.push(item('info', 'KEYS_MERGED', `"${name}" ${ap}: ${merged.length} keys, each from the side that changed it (11.3)`, `${t.id}${mp}`));
       return;
     }
-    if (this.opts.prefer === 'next') {
+    if (this.preferAt(c) === 'next') {
       const other = c.h;
       put(c.holder, c.key, this.fromNext(c));
       this.conflict(c, 'next', other, 'HUMAN_KEYS_OVERRIDDEN', `"${name}" ${ap}: the same keys changed on both sides, and --prefer next took next's list over the human's, which the marker's entry holds`, keys);
@@ -460,12 +525,36 @@ class Merger {
     this.conflict(c, 'ae', c.n, 'HUMAN_KEYS_KEPT', `"${name}" ${ap}: the same keys changed on both sides, so the human's list stands whole and the marker's entry holds next's (--prefer next flips it)`, keys);
   }
 
+  /**
+   * Both sides separated what the ancestor holds joint (the guard above takes one of each): a static ancestor splits per axis, and each axis is decided as the all-separated
+   * path decides it, so a human's keyed X stands (alsoFound 1 of attack-2). Keys on a joint ancestor carry one spatial ease for both axes, which no axis reads alike, so those
+   * keep AE's whole, as a conflict --prefer next or an answer flips.
+   */
+  axes(c: Leaf): void {
+    const { t, ap, mp } = c;
+    const h = c.h as Obj, n = c.n as Obj;
+    const joint = isObject(c.a) && Array.isArray(c.a['k']) ? (c.a['k'] as unknown[]) : null;
+    if (joint !== null) {
+      ['x', 'y'].forEach((axis, i) => this.track(h, axis, { k: joint[i] }, h[axis], n[axis], `${ap}/${axis}`, `${mp}/${axis}`, t));
+      return;
+    }
+    if (this.preferAt(c) === 'next') {
+      const other = c.h;
+      put(c.holder, c.key, this.fromNext(c));
+      this.conflict(c, 'next', other, 'HUMAN_KEYS_OVERRIDDEN', `"${t.h.layer.name}" ${ap}: both sides separated keys the ancestor holds joint, and next's axes were taken over the human's, which the marker's entry holds`);
+      return;
+    }
+    this.conflict(c, 'ae', c.n, 'HUMAN_KEYS_KEPT', `"${t.h.layer.name}" ${ap}: both sides separated keys the ancestor holds joint, which no axis reads alike, so the human's axes stand whole and the marker's entry holds next's (--prefer next flips it)`);
+  }
+
   value(holder: Obj, key: string, av: unknown, hv: unknown, nv: unknown, ap: string, mp: string, t: Case): void {
     const all = [av, hv, nv];
     const held = all.filter((v) => v !== undefined);
     if (held.length === 0) return;
-    if (this.notHeld.has(`${t.id}${mp}`)) {
-      this.heldInAe({ holder, key, a: av, h: hv, n: nv, ap, mp, t, changedAe: true, changedNext: held.some(isTrack) ? !this.sameTrack(av, nv, ap, t, t.a, t.n) : !sameIr(av, nv) });
+    const lock = this.notHeld.get(`${t.id}${mp}`);
+    if (lock !== undefined) {
+      const c: Leaf = { holder, key, a: av, h: hv, n: nv, ap, mp, t, changedAe: true, changedNext: held.some(isTrack) ? !this.sameTrack(av, nv, ap, t, t.a, t.n) : !sameIr(av, nv) };
+      if (lock === null || !this.membersApart(c, lock)) this.heldInAe(c);
       return;
     }
     if (!ATOMS.has(key)) {
@@ -485,10 +574,47 @@ class Merger {
     this.settle({ holder, key, a: av, h: hv, n: nv, ap, mp, t, changedAe: !sameIr(av, hv), changedNext: !sameIr(av, nv) });
   }
 
-  /** A value of the human's the document cannot say: it reads as the ancestor's, and an op written from next would take it away with no one knowing (P3-30). */
+  /** A value of the human's the document cannot say: it reads as the ancestor's, and an op written from next would take it away with no one knowing (P3-30). --prefer next, or an answer, takes next's all the same, and says what it costs. */
   heldInAe(c: Leaf): void {
-    if (c.changedNext) this.conflict(c, 'ae', c.n, 'MERGE_CONFLICT', `"${c.t.h.layer.name}" ${c.ap}: a human changed this in a way the document cannot hold, so After Effects keeps it, and next's change is in the marker`);
-    else this.entry(c.t, c.ap, c.mp, { ae: true, next: false, result: 'ae' });
+    if (!c.changedNext) {
+      this.entry(c.t, c.ap, c.mp, { ae: true, next: false, result: 'ae' });
+      return;
+    }
+    if (this.preferAt(c) === 'next') {
+      const other = c.h;
+      put(c.holder, c.key, this.fromNext(c));
+      this.conflict(c, 'next', other, 'MERGE_CONFLICT', `"${c.t.h.layer.name}" ${c.ap}: a human changed this in a way the document cannot hold, and next's change was taken over it, so the update writes next's and what the human did there is lost (the marker's entry holds what the document said of it)`);
+      return;
+    }
+    this.conflict(c, 'ae', c.n, 'MERGE_CONFLICT', `"${c.t.h.layer.name}" ${c.ap}: a human changed this in a way the document cannot hold, so After Effects keeps it, and next's change is in the marker (--prefer next flips it)`);
+  }
+
+  /**
+   * A text document whose row locks some members only: where next changed others, which the human did not change either, AE's document takes next's members and the human's
+   * stay in After Effects, since setText writes only what changed (contract, what the update stage takes from p49 to p55). Auto Leading goes with leading, which is written
+   * beside it, and every box member with the box. A member the IR has no field for and that is not one of those locks the whole document, as keys or an expression do.
+   */
+  membersApart(c: Leaf, lock: ReadonlySet<string>): boolean {
+    if (c.key !== 'doc' || !c.changedNext) return false;
+    const docOf = (v: unknown): Obj | null => (isObject(v) && !('keys' in v) && isObject(v['k']) ? (v['k'] as Obj) : null);
+    const a = docOf(c.a), h = docOf(c.h), n = docOf(c.n);
+    if (a === null || h === null || n === null || expressionOf(c.a) !== expressionOf(c.n) || expressionOf(c.h) !== expressionOf(c.a)) return false;
+    const locked = new Set<string>();
+    for (const m of lock) {
+      if (m === 'autoLeading') locked.add('leading');
+      else if (/^box/.test(m)) locked.add('box');
+      else if (TEXT_FIELDS.has(m)) locked.add(m);
+      else return false;
+    }
+    const differ = (x: Obj, y: Obj): string[] => [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((f) => !sameIr(x[f], y[f]));
+    const asked = differ(a, n), done = differ(a, h);
+    if (asked.length === 0 || asked.some((f) => locked.has(f) || done.includes(f) || !TEXT_FIELDS.has(f))) return false;
+    const merged: Obj = { ...h };
+    for (const f of asked) put(merged, f, n[f]);
+    put(c.holder, c.key, { ...(c.h as Obj), k: merged });
+    this.entry(c.t, c.ap, c.mp, { ae: true, next: true, result: 'next' });
+    this.items.push(item('info', 'HUMAN_MEMBERS_KEPT', `"${c.t.h.layer.name}" ${c.ap}: a human changed ${[...lock].sort().join(', ')} here, which the document cannot hold, and next changed ${asked.sort().join(', ')} alone, which an update writes on its own: After Effects keeps the human's`, `${c.t.id}${c.mp}`, { kept: [...lock].sort(), next: asked }));
+    return true;
   }
 
   objects(a: Obj, h: Obj, n: Obj, ap: string, mp: string, t: Case): void {
@@ -534,7 +660,8 @@ class Merger {
     const changedAe = differ(aSet, hSet), changedNext = differ(aSet, nSet);
     if (!changedAe && !changedNext) return;
     const added = n.filter((m) => !aSet.has(key(m, pn)) && !hSet.has(key(m, pn)));
-    for (const m of a) if (!nSet.has(key(m, pa))) this.noOp(`${at}/markers`, `"${name}": next removed the marker ${JSON.stringify(m.comment)} and no op takes one away`);
+    // a marker next removed that the human removed too is gone from AE already: nothing to take away, so nothing owed
+    for (const m of a) if (!nSet.has(key(m, pa)) && hSet.has(key(m, pa))) this.noOp(`${at}/markers`, `"${name}": next removed the marker ${JSON.stringify(m.comment)} and no op takes one away`);
     if (locked && added.length > 0) refused.push('/markers');
     else for (const m of added) holder.markers.push({ ...m, t: framesOn(m.t, pn, ph) });
     this.changed[`${at}/markers`] = { ae: changedAe, next: changedNext, result: added.length > 0 && !locked ? 'next' : changedAe ? 'ae' : 'base' };
@@ -722,8 +849,9 @@ class Merger {
         const changedAe = !sameIr(ac[key], oc[key]), changedNext = !sameIr(ac[key], nc[key]);
         if (!changedAe && !changedNext) continue;
         const at = `${oc.id}/${key}`;
-        this.changed[at] = { ae: changedAe, next: changedNext, result: changedAe ? 'ae' : 'base', ...(changedNext ? { other: nc[key] ?? null } : {}) };
-        if (changedNext) this.noOp(at, `comp "${oc.name}" ${key}: next changed this and no op writes a comp's settings, so After Effects keeps its own`, { next: nc[key] ?? null });
+        const owed = changedNext && !(changedAe && sameIr(oc[key], nc[key])); // one change on both sides stands in AE already
+        this.changed[at] = { ae: changedAe, next: changedNext, result: changedAe ? 'ae' : 'base', ...(owed ? { other: nc[key] ?? null } : {}) };
+        if (owed) this.noOp(at, `comp "${oc.name}" ${key}: next changed this and no op writes a comp's settings, so After Effects keeps its own`, { next: nc[key] ?? null });
       }
       const place = (c: Comp): KeyPlace => ({ fps: c.fps, stretch: 100, startTime: 0 });
       this.markers(oc, ac.markers, nc.markers, place(ac), place(oc), place(nc), oc.id, oc.name, false, []);
@@ -766,6 +894,11 @@ class Merger {
     this.added();
     this.comps();
     this.drift();
+    this.items.push(...this.notes);
+    const conflicts = this.items.filter((i) => i.level === 'conflict').map((i) => i.at ?? '');
+    for (const at of Object.keys(this.opts.resolve ?? {})) {
+      if (!this.answered.has(at)) this.items.push(item('error', 'MERGE_RESOLVE_INVALID', `${at} is no conflict of this merge, so an answer to it answers nothing: the conflicts are ${conflicts.length > 0 ? conflicts.join(', ') : 'none'}`, at, { conflicts }));
+    }
     const was = this.out.meta.source;
     const base = this.opts.base ?? (was.kind === 'ae' ? was.base : undefined) ?? this.ancestor.meta.buildId ?? '';
     const merge: MergeInfo = { base, aeSha256: this.opts.aeSha256 ?? aeHash, changed: this.changed, humanLayers: this.human, deletedLayers: this.deleted, removedLayers: this.removed };

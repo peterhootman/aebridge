@@ -8,6 +8,8 @@ export type { ChannelRead } from './ingest.ts';
 export { fromNative, keysFromNative, textFromNative, toFrames } from './inverse.ts';
 export type { InverseContext } from './inverse.ts';
 export { merge } from './merge.ts';
+export { animatorNotes, noteItems } from './notes.ts';
+export type { AnimatorNote } from './notes.ts';
 export type { MergeOptions, MergeResult } from './merge.ts';
 export { overlaid, ownMarker, readExport } from './overlay.ts';
 export { ingestExport, secondRead } from './second-read.ts';

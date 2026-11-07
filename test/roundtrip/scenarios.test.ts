@@ -321,7 +321,7 @@ test('two layers that hold what no field can say are two rows, and one layer wit
   const pos = child(child(byToken(e.export, 'aeb:fig:90:20').props, 'ADBE Transform Group'), 'ADBE Position');
   (pos.value as number[])[2] = 40;
   const r = go(e);
-  assert.deepEqual(notHeld(r), [{ id: 'fig:90:20', pointer: '/doc' }, { id: 'fig:90:20', pointer: '/transform/position' }, { id: 'fig:90:23', pointer: '/doc' }]);
+  assert.deepEqual(notHeld(r), [{ id: 'fig:90:20', pointer: '/doc', members: ['autoLeading'] }, { id: 'fig:90:20', pointer: '/transform/position' }, { id: 'fig:90:23', pointer: '/doc', members: ['autoLeading'] }], 'a text\'s row names what it locks, and a Z locks the whole (P3-41)');
   assert.equal(r.items.filter((i) => i.code === 'HUMAN_NOT_TYPED' && i.at?.startsWith('fig:90:20')).length, 2, 'the Z and the auto leading');
 });
 

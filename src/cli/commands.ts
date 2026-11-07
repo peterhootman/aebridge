@@ -431,6 +431,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       str('next', '<ir>', 'the new motion pass, run from the imported scene (two-way merge without it); it must lint clean'),
       out('<ir>', 'merged IR document to write (required); refused in a bundle or under .aeb/builds'),
       str('prefer', 'ae|next', 'which side a conflict flips to: ae keeps the human\'s static value, next takes next\'s keys'),
+      str('resolve', '<file.json>', 'a JSON object of a conflict\'s pointer, as merge.md lists it, to ae or next: an answer for that conflict whatever --prefer says, and a pointer that is no conflict refuses'),
       str('keyed', 'add', 'insert next\'s value as a key at the playhead', NOT_BUILT),
     ],
     writes: '`<ir>`, `<stem>.merge.md`, `report.*`',

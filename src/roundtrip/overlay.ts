@@ -16,10 +16,10 @@ import { EXPORT_DEFAULTS } from '../ae/export-defaults.ts';
 import { lookup, type MatchRow } from '../ae/matchnames.ts';
 import type { PaintStops } from '../ae/rifx.ts';
 import { flipKeys, keysReversed, pointSpeedTrip, trackSpeedUnit } from '../ae/track-info.ts';
-import { fromMatchPath, plainPointer, parsePointer, STYLE_GROUP, TypedMapError } from '../ae/typed-map.ts';
+import { fromMatchPath, plainPointer, parsePointer, qualifyPointer, STYLE_GROUP, TypedMapError } from '../ae/typed-map.ts';
 import { scaleFor, targetMeasured } from '../build/expected.ts';
 import { boxAnchorX } from '../build/leaves.ts';
-import type { AeirProject, Comp, ExportComp, ExportDoc, ExportLayer, ExportMarker, FontRef, GradientStops, IdMap, Keyframe, Layer, Marker, Mask, PropertyGroup, RawProperty, ReportItem, ShapeItem, SourceInfo, TextDocument } from '../ir/types.ts';
+import type { AeirProject, Comp, ExportComp, ExportDoc, ExportLayer, ExportMarker, FontRef, GradientStops, IdMap, Keyframe, Layer, LayerStyle, Marker, Mask, PropertyGroup, RawProperty, ReportItem, ShapeItem, SourceInfo, TextDocument } from '../ir/types.ts';
 import { inCompOrder } from '../motion/check.ts';
 import { derivedId } from '../plan/util.ts';
 import { walkTracks } from '../shared/compile.ts';
@@ -35,6 +35,7 @@ export interface OverlayChange {
   path: string[]; // the live AE path as exported (P3-9); empty for what is no property
   kind: 'leaf' | 'keys' | 'flag' | 'identity' | 'group' | 'comp' | 'stack' | 'untyped' | 'item-added' | 'item-removed' | 'stops';
   keys?: number[]; // the ordinals that moved, in the comp's order
+  members?: string[]; // a static text document's members that differ, by the export's names: all a notHeld row there locks (P3-41)
 }
 
 export interface OverlayUncompared {
@@ -265,8 +266,8 @@ class Overlay {
     for (const comp of this.doc.comps) for (const layer of comp.layers) this.byId.set(layer.id, { layer, comp });
   }
 
-  change(id: string, pointer: string, path: readonly string[], kind: OverlayChange['kind'], keys?: number[]): void {
-    this.changes.push({ id, pointer, path: [...path], kind, ...(keys !== undefined ? { keys } : {}) });
+  change(id: string, pointer: string, path: readonly string[], kind: OverlayChange['kind'], keys?: number[], members?: string[]): void {
+    this.changes.push({ id, pointer, path: [...path], kind, ...(keys !== undefined ? { keys } : {}), ...(members !== undefined ? { members } : {}) });
   }
 
   idOf(token: string): string {
@@ -742,7 +743,7 @@ class Overlay {
       if (sep(ac)) continue;
       const aNext = [...aPath, indexed ? `${ac.mn}:${a.children.indexOf(ac) + 1 - markerShift(a)}` : ac.mn];
       if (holdsItems(e.mn) && isGroup(ac)) this.humanItem(ac, aPath, aNext, w);
-      else this.notTyped(ac, aNext, w);
+      else this.notTyped(ac, aNext, w, indexed ? undefined : [...ePath, ac.mn]);
     }
     for (const i of removed) {
       const ec = eKids[i] as PropertyGroup | RawProperty;
@@ -834,6 +835,36 @@ class Overlay {
     return null;
   }
 
+  /**
+   * The document's pointer for a leaf the expected export left out, where the IR has a field for it on this layer: a kind the path names that is this layer's (no Index Start
+   * on a percent selector) and a holder that stands. That is the one form notHeld takes, so the merge finds the row and next is not written over the human's value (P3-41).
+   */
+  fieldOf(ePath: readonly string[] | undefined, layer: Layer): string | null {
+    if (ePath === undefined) return null;
+    const pointer = this.pointerOf(ePath, layer);
+    if (pointer === null) return null; // a raw style's param a build left out is in no list of the document's, so it is no field of it
+    try {
+      const qualified = fromMatchPath([...ePath]);
+      if (qualifyPointer(layer as never, plainPointer(qualified)) !== qualified) return null;
+    } catch (err) {
+      if (!(err instanceof TypedMapError)) throw err; // a raw effect's param, which pointerOf found by its matchName on this layer
+    }
+    const holder = resolve(layer, pointer.slice(0, pointer.lastIndexOf('/')));
+    return holder !== undefined && holder.value !== null && typeof holder.value === 'object' ? pointer : null;
+  }
+
+  /** A raw style's param as the document holds it, by its group and matchName: a field of the IR's that no op writes, so it is only ever named, never typed (P3-41). */
+  rawStyleOf(path: readonly string[], layer: Layer): string | null {
+    if (path[0] !== 'ADBE Layer Styles' || path.length !== 3) return null;
+    for (let i = 0; i < layer.styles.length; i++) {
+      const style = layer.styles[i] as LayerStyle;
+      if (style.kind !== 'raw' || style.group !== path[1]) continue;
+      const j = style.params.findIndex((p) => p.matchName === path[2]);
+      if (j >= 0) return `/styles/${i}/params/${j}/value`;
+    }
+    return null;
+  }
+
   compareLeaf(e: RawProperty, whole: RawProperty, ePath: string[], aPath: string[], w: LayerWalk): void {
     if (e.type === 'NoValue' || e.mn === 'ADBE Vector Grad Colors') return; // Grad Colors has no value through the API: the stream is read with its paint (p02)
     if (e.type === 'Custom') {
@@ -842,7 +873,7 @@ class Overlay {
     }
     this.counts.leaves++;
     const pointer = this.pointerOf(ePath, w.layer);
-    const shown = pointer ?? ePath.join('/');
+    const shown = pointer ?? this.rawStyleOf(ePath, w.layer) ?? ePath.join('/');
     const type = e.type;
     const row = lookup(e.mn);
     // Z has no IR field: it has its row, and the document's X and Y are read as if it had not moved
@@ -876,9 +907,11 @@ class Overlay {
     const expressionMoved = !off && (e.expression ?? null) !== (a.expression ?? null);
     if (off) this.untyped(a, aPath, w, 'its expression is switched off, which the document keeps,', shown);
     if (keys === null && !expressionMoved) return;
+    // a static document on both sides says which of its members moved, so a row there locks those and no more (P3-41); keys or an expression lock it whole
+    const members = type === 'TextDocument' && keys !== null && a.keys === undefined && e.keys === undefined && !expressionMoved ? this.textMembers(e, a) : undefined;
     if (type === 'TextDocument' && keys !== null) {
       const names = this.textNotHeld(e, a);
-      if (names.length > 0) this.untyped(a, aPath, w, `its ${names.join(', ')}`, shown, keys.length > 0 ? keys : undefined);
+      if (names.length > 0) this.untyped(a, aPath, w, `its ${names.join(', ')}`, shown, keys.length > 0 ? keys : undefined, members);
       if (!typed && !expressionMoved) return;
     }
     const held = pointer === null ? undefined : resolve(w.layer, pointer);
@@ -888,7 +921,7 @@ class Overlay {
       this.untyped(a, aPath, w, a.keys !== undefined ? 'keys' : a.expression !== undefined ? 'an expression' : 'a value', shown, keys !== null && keys.length > 0 ? keys : undefined);
       return;
     }
-    this.change(w.id, shown, aPath, a.keys !== undefined || e.keys !== undefined ? 'keys' : 'leaf', keys !== null && keys.length > 0 ? keys : undefined);
+    this.change(w.id, shown, aPath, a.keys !== undefined || e.keys !== undefined ? 'keys' : 'leaf', keys !== null && keys.length > 0 ? keys : undefined, members);
     if (pointer?.startsWith('/masks/') === true) notDerived(w.layer);
     if (pointer?.endsWith('/path') === true) delete held.parent['squircle']; // the parameters it was baked from say nothing of a path a human moved
     if (type === 'TextDocument' && a.keys === undefined && e.keys === undefined && isAnimated(held.value) && 'k' in held.value) {
@@ -911,6 +944,13 @@ class Overlay {
     if (a.keys === undefined) return a.value === undefined ? [] : [[a.value as Record<string, unknown>, was]];
     const same = e.keys?.length === a.keys.length;
     return a.keys.map((k, i) => [k.v as Record<string, unknown>, (same ? e.keys?.[i]?.v : was) as Record<string, unknown>]);
+  }
+
+  /** Every member of a static document that differs, the IR's and the rest by the export's names. */
+  textMembers(e: RawProperty, a: RawProperty): string[] | undefined {
+    if (a.value === null || typeof a.value !== 'object' || e.value === null || typeof e.value !== 'object') return undefined;
+    const d = textDiff(a.value as Record<string, unknown>, e.value as Record<string, unknown>, this.reading);
+    return [...new Set([...d.fields, ...d.notHeld])].sort();
   }
 
   textNotHeld(e: RawProperty, a: RawProperty): string[] {
@@ -955,15 +995,16 @@ class Overlay {
   }
 
   /** A leaf or a fixed group nothing expected: at AE's default it is nobody's work, and otherwise a human's, kept in `extra` (P3-9). */
-  notTyped(a: PropertyGroup | RawProperty, aPath: string[], w: LayerWalk): void {
+  notTyped(a: PropertyGroup | RawProperty, aPath: string[], w: LayerWalk, ePath?: string[]): void {
     if (isGroup(a)) {
       if (a.mn === MATERIALS) return;
       if (a.enabled === false) this.untyped(a, aPath, w);
       else {
+        const indexed = lookup(a.mn)?.indexed === true;
         a.children.forEach((c, i) => {
-          const next = [...aPath, lookup(a.mn)?.indexed === true ? `${c.mn}:${i + 1}` : c.mn];
+          const next = [...aPath, indexed ? `${c.mn}:${i + 1}` : c.mn];
           if (holdsItems(a.mn) && isGroup(c)) this.humanItem(c, aPath, next, w);
-          else this.notTyped(c, next, w);
+          else this.notTyped(c, next, w, ePath === undefined || indexed ? undefined : [...ePath, c.mn]);
         });
       }
       return;
@@ -990,7 +1031,7 @@ class Overlay {
         return;
       }
     }
-    this.untyped(a, aPath, w);
+    this.untyped(a, aPath, w, 'its value', this.fieldOf(ePath, w.layer) ?? aPath.join('/'));
   }
 
   /**
@@ -1011,10 +1052,10 @@ class Overlay {
     if (a.expression !== undefined || !sameValue(a.type, a.value, [boxAnchorX(box.size[0] as number, doc?.justification ?? 0), y, 0])) this.untyped(a, aPath, w, a.expression !== undefined ? 'an expression' : 'a value', '/transform/anchor');
   }
 
-  untyped(a: PropertyGroup | RawProperty, aPath: string[], w: LayerWalk, what = 'its value', pointer = aPath.join('/'), keys?: number[]): void {
+  untyped(a: PropertyGroup | RawProperty, aPath: string[], w: LayerWalk, what = 'its value', pointer = aPath.join('/'), keys?: number[], members?: string[]): void {
     this.counts.notTyped++;
     this.keepInExtra(a, aPath, w);
-    this.change(w.id, pointer, aPath, 'untyped', keys);
+    this.change(w.id, pointer, aPath, 'untyped', keys, members);
     this.items.push(item('warn', 'HUMAN_NOT_TYPED', `"${w.layer.name}" ${aPath[aPath.length - 1] as string}: ${what} changed in After Effects and the IR has no field for it, so it stays there, kept in extra`, `${w.id} ${pointer}`, { path: aPath }));
   }
 

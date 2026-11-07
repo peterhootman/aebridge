@@ -70,3 +70,16 @@ test('a split project reads its gradient streams from its first part, each part 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a page wrapped inside its body reads whole, in every line ending a mail client or an editor puts there (E-pages-lf-only)', () => {
+  const json = JSON.stringify({ aebExport: 1, comps: [{ name: 'Home page', layers: Array.from({ length: 6 }, (_, i) => ({ name: `Layer ${i} of the home page`, v: [i, i * 2.5] })) }] });
+  const sum = (p: string): string => crc32(p).toString(16).padStart(8, '0');
+  const pages = [json.slice(0, 90), json.slice(90)];
+  const wrap = (p: string, width: number, eol: string): string => (p.match(new RegExp(`.{1,${width}}`, 'g')) as string[]).join(eol);
+  for (const eol of ['\n', '\r\n', '\r', '\n\r']) {
+    for (const width of [7, 76]) {
+      const paste = pages.map((p, i) => `${wrap(p, width, eol)}${eol}#aeb-page ${i + 1}/2 ${sum(p)}`).join(eol);
+      assert.equal(readPages(paste), json, `${JSON.stringify(eol)} every ${width}`);
+    }
+  }
+});

@@ -457,3 +457,43 @@ test('P3-36: only the id grammar is a token: a line that opens like one and does
     assert.equal(codes(lint(doc)).includes('IR_EMITTER_MARK'), code, comment);
   }
 });
+
+test('P3-16, P3-36: what After Effects holds and a build would refuse lints clean on a document from AE, merged or not, and errors on a Figma one (E-lint-merged-strict)', () => {
+  const doc0 = loadPhase0();
+  const ease = { interpIn: 'BEZIER', interpOut: 'BEZIER', easeIn: [{ speed: 0, influence: 0 }], easeOut: [{ speed: 0, influence: 0 }] };
+  const eased = { interpIn: 'BEZIER', interpOut: 'BEZIER', easeIn: [{ speed: 0, influence: 33 }], easeOut: [{ speed: 0, influence: 33 }] };
+  const sq = (n: number): BezierPath => ({ closed: true, v: Array.from({ length: n }, (_, i) => [i, i] as Vec2), i: Array.from({ length: n }, () => [0, 0] as Vec2), o: Array.from({ length: n }, () => [0, 0] as Vec2) });
+  type Doc = ReturnType<typeof loadPhase0>;
+  const layersOf = (d: Doc): Doc['comps'][number]['layers'] => (d.comps[0] as Doc['comps'][number]).layers;
+  const card = (d: Doc): Record<string, unknown> => layersOf(d).find((l) => l.kind === 'shape') as unknown as Record<string, unknown>;
+  const constructs: [string, string, (d: Doc) => void][] = [
+    ['a matte source below its consumer', 'IR_MATTE_ORDER', (d) => {
+      const ls = layersOf(d);
+      (ls[0] as { matte?: unknown }).matte = { source: (ls[ls.length - 1] as { id: string }).id, type: 'ALPHA' };
+    }],
+    ['a side at influence 0', 'IR_INFLUENCE_RANGE', (d) => void (card(d)['opacity'] = { keys: [{ t: 0, v: 50, ae: ease }, { t: 10, v: 60, ae: ease }] })],
+    ['a keyed path of unequal vertex counts', 'IR_PATH_VERTEX_COUNT', (d) => void (card(d)['contents'] = [{ id: 'b', name: 'b', enabled: true, kind: 'path', direction: 1, path: { keys: [{ t: 0, v: sq(4), ae: eased }, { t: 10, v: sq(3), ae: eased }] } }])],
+    ['a path of one vertex', 'IR_PATH_TOO_SHORT', (d) => void (card(d)['contents'] = [{ id: 'a', name: 'a', enabled: true, kind: 'path', direction: 1, path: { k: sq(1) } }])],
+    ['a group order of a human\'s in extra', 'IR_GROUP_ORDER', (d) => void (card(d)['extra'] = [{ mn: 'ADBE Effect Parade', children: [{ mn: 'ADBE Gaussian Blur 2', children: [] }, { mn: 'ADBE Gaussian Blur 2', children: [] }] }])],
+    ['a Set Matte on its own layer', 'IR_DANGLING_REF', (d) => void (card(d)['effects'] = [{ kind: 'setMatte', source: card(d)['id'], channel: 4, invert: false }])],
+  ];
+  const forms: [string, (d: Doc) => void][] = [
+    ['from AE', (d) => void (d.meta.source = { kind: 'ae', appVersion: '26.5', exportedAt: '', from: doc0.meta.source })],
+    ['merged', (d) => {
+      d.meta.source = { kind: 'ae', appVersion: '26.5', exportedAt: '', base: 'B1', next: 'next.aeir.json', from: doc0.meta.source };
+      d.merge = { base: 'B1', aeSha256: '', changed: {}, humanLayers: [], deletedLayers: [], removedLayers: [] };
+    }],
+  ];
+  const all = constructs.map(([, code]) => code);
+  for (const [what, code, make] of constructs) {
+    const figma = loadPhase0();
+    make(figma);
+    assert.ok(codes(lint(figma, 'ae').filter((i) => i.level === 'error')).includes(code), `${what}: ${code} on a Figma document`);
+    for (const [form, as] of forms) {
+      const d = loadPhase0();
+      make(d);
+      as(d);
+      assert.deepEqual(lint(d, 'ae').filter((i) => i.level === 'error' && all.includes(i.code)).map((i) => i.code), [], `${what}, ${form}`);
+    }
+  }
+});

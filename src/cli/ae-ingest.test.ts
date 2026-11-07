@@ -190,6 +190,8 @@ test('P3-16: the layers the last merge disabled read as kept at ingest: no human
   const noisy = await run(['ae', 'ingest', exportFile(b, held), '-o', 'work/before.aeir.json'], cwd);
   assert.equal(noisy.code, 0, noisy.stderr);
   assert.ok(report(path.join(cwd, 'work')).some((i) => i.code === 'IDENTITY_LOW_CONFIDENCE'), 'control: unlisted, it reads as a stranger');
+  // an update build's snapshot: its ancestor is next, with no merge block, and the list stands on the merged document alone (P3-2, P3-3)
+  (snapshot as { ancestor?: AeirProject }).ancestor = structuredClone(snapshot.doc);
   snapshot.doc.merge = { base: 'B0', aeSha256: '', changed: {}, humanLayers: [], deletedLayers: [], removedLayers: ['fig:99:9'] };
   writeFileSync(file, JSON.stringify(snapshot));
   writeFileSync(path.join(b.dir, 'snapshot.json'), JSON.stringify(snapshot));
@@ -398,4 +400,48 @@ test('replay [11]: pages indented as a quoted mail leaves them read whole with a
   writeFileSync(path.join(b.dir, 'EVIDENCE', 'pages.txt'), paste);
   const r = await run(['ae', 'ingest', 'handoff/home-01/EVIDENCE/pages.txt', '-o', 'work/pages.ae.aeir.json'], cwd);
   assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
+});
+
+test('the printed summary and HUMAN_CHANGES count what the human did, each in its place: two layers added, one deleted', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  const home = b.exported.comps.find((c) => c.name === 'Home') as ExportDoc['comps'][number];
+  const stranger = (n: number): ExportDoc['comps'][number]['layers'][number] => {
+    const l = structuredClone(home.layers[0]) as ExportDoc['comps'][number]['layers'][number];
+    l.identity = { token: '', layerId: 900000 + n, name: `Mine ${n}`, comment: '' };
+    l.props.children = l.props.children.filter((c) => c.mn !== 'ADBE Marker');
+    return l;
+  };
+  const cut: ExportDoc = { ...b.exported, comps: b.exported.comps.map((c) => (c === home ? { ...c, layers: [stranger(1), stranger(2), ...c.layers.slice(0, -1)] } : c)) };
+  const r = await run(['ae', 'ingest', exportFile(b, cut, 'export-02.json'), '-o', 'work/home.ae.aeir.json'], cwd);
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(r.stdout, /\b2 layer\(s\) added, 1 deleted, 0 moved, against build 01JBSESSI0N000000000000000/);
+  const rows = report(path.join(cwd, 'work'));
+  assert.match(rows.find((i) => i.code === 'HUMAN_CHANGES')?.message ?? '', /\b2 layer\(s\) added, 1 deleted, 0 moved\b/);
+  assert.equal(rows.filter((i) => i.code === 'HUMAN_LAYER_ADDED').length, 2);
+  assert.equal(rows.filter((i) => i.code === 'HUMAN_LAYER_DELETED').length, 1);
+});
+
+test('P3-28: the run read is this build\'s: another build\'s run is no record, beside the export or in the bundle', async () => {
+  const cwd = tempDir();
+  const b = bundled(cwd);
+  const home = b.exported.comps.find((c) => c.name === 'Home') as ExportDoc['comps'][number];
+  const gone = home.layers[home.layers.length - 1] as ExportDoc['comps'][number]['layers'][number];
+  const cut: ExportDoc = { ...b.exported, comps: b.exported.comps.map((c) => (c === home ? { ...c, layers: c.layers.slice(0, -1) } : c)) };
+  // (a) the bundle holds only another build's run: nothing on record, so a missing layer is no deletion
+  runRecord(b.dir, b.exported, '01JBOTHER00000000000000000');
+  assert.equal((await run(['ae', 'ingest', exportFile(b, cut, 'export-02.json'), '-o', 'work/a.aeir.json'], cwd)).code, 0);
+  const a = report(path.join(cwd, 'work'));
+  assert.ok(a.some((i) => i.code === 'IDENTITY_UNRECORDED' && i.level === 'warn'));
+  assert.deepEqual(a.filter((i) => i.code === 'HUMAN_LAYER_DELETED'), []);
+  // (b) another build's run beside a loose export says the gone layer failed, and this build's run stands in the bundle the snapshot names: the human's deletion reads
+  runRecord(b.dir, b.exported);
+  mkdirSync(path.join(cwd, 'loose', 'EVIDENCE'), { recursive: true });
+  const layers = Object.fromEntries(b.exported.comps.flatMap((c) => c.layers).map((l) => [l.identity.token, l.identity.token === gone.identity.token ? { layerId: 0, ms: 0, failed: { step: 'x', error: 'y', line: 1 } } : { layerId: l.identity.layerId, ms: 0 }]));
+  for (const dir of [path.join(cwd, 'loose'), path.join(cwd, 'loose', 'EVIDENCE')]) writeFileSync(path.join(dir, 'run.json'), JSON.stringify({ buildId: '01JBOTHER00000000000000000', layers, comps: {} }));
+  writeFileSync(path.join(cwd, 'loose', 'export-04.json'), JSON.stringify(cut));
+  assert.equal((await run(['ae', 'ingest', 'loose/export-04.json', '-o', 'work/b.aeir.json'], cwd)).code, 0);
+  const bb = report(path.join(cwd, 'work'));
+  assert.deepEqual(bb.filter((i) => i.code === 'HUMAN_LAYER_DELETED').map((i) => i.at), [gone.identity.token.slice(4)]);
+  assert.deepEqual(bb.filter((i) => i.code === 'IDENTITY_UNRECORDED'), []);
 });

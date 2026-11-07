@@ -4,6 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { lookup } from '../../src/ae/matchnames.ts';
+import { fromMatchPath, plainPointer, TypedMapError } from '../../src/ae/typed-map.ts';
 import type { AeirProject, IdMap, Keyframe, Layer, MergeChange } from '../../src/ir/types.ts';
 import { validate } from '../../src/ir/index.ts';
 import { merge, readExport, type MergeResult } from '../../src/roundtrip/index.ts';
@@ -156,4 +158,89 @@ test('the replay, read twice: the second round starts from ae against the new an
   assert.equal(changed(m2)[`${CLOSE}/transform/position`]?.result, 'ae');
   assert.equal(changed(m2)[`${HERO}/transform/scale`], undefined, 'Claude\'s key is the ancestor\'s now');
   assert.equal(changed(m2)[`${BAR}/transform/position`], undefined);
+});
+
+// ---------------------------------------------------------------------------- P3-9 on every corpus entry: the live path a change names
+
+const MATERIALS = 'ADBE Vector Materials Group';
+type Node = { mn: string; children?: Node[]; value?: unknown; keys?: unknown[] };
+const kidsOf = (g: Node): Node[] => (g.children ?? []).filter((c) => c.mn !== 'ADBE Marker' && c.mn !== MATERIALS);
+const segOf = (g: Node, c: Node): string => (lookup(g.mn)?.indexed === true ? `${c.mn}:${kidsOf(g).indexOf(c) + 1}` : c.mn);
+function* walkedLeaves(g: Node, p: string[] = []): Generator<{ node: Node; path: string[] }> {
+  for (const c of kidsOf(g)) {
+    const next = [...p, segOf(g, c)];
+    if (Array.isArray(c.children)) yield* walkedLeaves(c, next);
+    else yield { node: c, path: next };
+  }
+}
+/** The document's pointer of an export path, by typed-map, and by hand for a raw effect: ADBE Effect Parade / <mn>:<n> / <param> is effect n-1, its param by matchName. */
+function pointerAt(layer: Layer, p: string[]): string | null {
+  const raw = p.length === 3 && p[0] === 'ADBE Effect Parade' ? /^(.*):(\d+)$/.exec(p[1] as string) : null;
+  if (raw !== null) {
+    const fx = layer.effects[Number(raw[2]) - 1];
+    if (fx?.kind === 'raw') {
+      if (fx.matchName !== raw[1]) return null;
+      const j = fx.params.findIndex((x) => x.matchName === p[2]);
+      return j < 0 ? null : `/effects/${Number(raw[2]) - 1}/params/${j}/value`;
+    }
+  }
+  try {
+    return plainPointer(fromMatchPath(p)).replace(/^\/styles\/([A-Za-z]+)/, (w, kind: string) => {
+      const i = layer.styles.findIndex((s) => s.kind === kind);
+      return i < 0 ? w : `/styles/${i}`;
+    });
+  } catch (err) {
+    if (err instanceof TypedMapError) return null;
+    throw err;
+  }
+}
+function trackAt(layer: Layer, pointer: string): { k: number } | null {
+  let cur: unknown = layer;
+  for (const seg of pointer.split('/').slice(1)) cur = cur !== null && typeof cur === 'object' ? (cur as Record<string, unknown>)[seg] : undefined;
+  const t = cur as { k?: unknown; expression?: unknown; keys?: unknown } | undefined;
+  return t !== undefined && t !== null && typeof t.k === 'number' && t.expression === undefined && t.keys === undefined ? (t as { k: number }) : null;
+}
+const asAe = (d: AeirProject): AeirProject => {
+  const o = structuredClone(d);
+  o.meta.source = { kind: 'ae', appVersion: '26.5', exportedAt: '', base: 'B1', from: d.meta.source };
+  return o;
+};
+
+test('P3-9: on every corpus entry, a static leaf moved on either side names, in merge.changed, the path the export holds it at, effects past the first included', () => {
+  let tried = 0, raw = 0, later = 0;
+  const bad: string[] = [];
+  for (const e of corpus()) {
+    const doc = e.snapshot.doc;
+    const seen = new Set<string>();
+    for (const el of e.expected.comps.flatMap((c) => c.layers)) {
+      const id = el.identity.token.slice(4);
+      const layer = layers(doc).find((l) => l.id === id);
+      if (layer === undefined) continue;
+      for (const { node, path: p } of walkedLeaves(el.props as Node)) {
+        if (node.keys !== undefined || typeof node.value !== 'number') continue;
+        // one leaf per kind of layer and shape of path, an effect's place kept, so the first effect and the ones past it are both held
+        const shape = `${layer.kind}|${p.map((s, i) => (p[0] === 'ADBE Effect Parade' && i === 1 ? s : s.replace(/:\d+$/, ':n'))).join('/')}`;
+        if (seen.has(shape)) continue;
+        const pointer = pointerAt(layer, p);
+        if (pointer === null || trackAt(layer, pointer) === null) continue;
+        seen.add(shape);
+        tried++;
+        if (pointer.includes('/params/')) raw++;
+        if (p[0] === 'ADBE Effect Parade' && !/:1$/.test(p[1] as string)) later++;
+        for (const side of ['next', 'ae'] as const) {
+          const moved = structuredClone(doc);
+          const t = trackAt(layers(moved).find((l) => l.id === id) as Layer, pointer) as { k: number };
+          t.k += 1;
+          const m = side === 'next' ? merge(doc, asAe(doc), moved) : merge(doc, asAe(moved), structuredClone(doc));
+          const keys = Object.keys(changed(m));
+          const entry = changed(m)[`${id}${pointer}`];
+          if (keys.length !== 1 || entry === undefined) bad.push(`${e.name} ${side} ${id}${pointer}: ${keys.join(', ')}`);
+          else if (entry.result !== side || JSON.stringify(entry.path) !== JSON.stringify(p)) bad.push(`${e.name} ${side} ${id}${pointer}: ${entry.result} ${JSON.stringify(entry.path)} against ${JSON.stringify(p)}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+  assert.ok(tried > 200, `${tried} leaves`);
+  assert.ok(raw > 0 && later > 0, `${raw} raw effect params and ${later} effects past the first`);
 });
