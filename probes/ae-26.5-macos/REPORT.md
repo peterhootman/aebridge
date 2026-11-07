@@ -947,15 +947,34 @@ Implications for the bridge: a human's delete of a nested comp deletes every lay
 
 A real Delete key or a drag in the UI; the Composition Settings dialog; a layer with audio; what the bytes of an `.aep` hold for a clamped remap key, beyond reading them back; a remap on a live stretched layer (L-38 and L-40 together, still open from section 20); why a key's value moved at stretch 50; a rate of 59.94 or 23.976; copy and paste with AE frontmost, or with the Timeline panel focused; a `pasteFrom` on a character range; a Character panel state other than this machine's.
 
-## 23. Written, not yet run (stage D, 2026-11-07)
+## 23. Comp motion blur and a broken expression (p56, p57, 2026-11-07)
 
-After Effects sat at its startup screen from 01:39 with p56's launch lock held (`aeStillRunning`), so no script could be sent and none was. Each probe here is ES3-gated, holds every call in its own try and the whole in one more, reports through the saved project, and closes the open project unsaved: run it alone with `aeb probe run <name>` once AE is free, and commit its JSON here.
+After Effects sat at its startup screen from 01:39 with p56's first launch lock held (`aeStillRunning`), so nothing was sent then. It came up idle at 08:11, its project empty, so the DoScriptFile queued at 01:38 never ran. Both probes then ran alone with `aeb probe run <name> --ae-path "/Applications/Adobe After Effects 2026/Adobe After Effects 2026.app"` (why the path, below), each in under a second (`app_version` 26.5x89, `elapsed_ms` 547 and 339). Results: `probes/results/26.5-mac/p56_comp_motionblur.json` and `p57_expression_error.json`.
 
-| Probe | Question | What the code does until it runs | Confidence |
-|---|---|---|---|
-| p57, expression error (`scripts/p57_expression_error.jsx`) | What `expressionError` reads, and when: before anything evaluates the expression, after `valueAtTime(0, true)`, after `valueAtTime(0, false)`, after `value` and after `valueAtTime(2, false)`, each read timed, on an expression naming a layer the comp lacks, one that does not parse, one that fails only after a second, one that runs, one switched off, one on Source Text and one on a keyed Opacity; then after the layer an expression named is deleted, and after a save, close and open; and whether any read raises a modal under `beginSuppressDialogs` (a run that ends says none did) | The exporter evaluates each enabled expression with `valueAtTime(0, false)` and then reads `expressionError` (`AEB.X.expressionError`, 30-props.jsx), each in its own try, under the export's `beginSuppressDialogs`; the ingest says each non-empty one at warn as `EXPRESSION_ERROR`. The fake fills the text only once a value read runs the expression, the pessimistic reading, and models p55's one failure, a layer named and missing. An expression that fails only after time 0 is not seen | failed (not run) |
+**p56, `CompItem.motionBlur` written on one comp** (stage D W4, why every comp of the edited kitchen reads true). Comps `before` (made first), `inner` (a layer of `main`), `main`, `outer` (holding `main`), then `later` and `pre` (a precompose from `main` after the write, its rate set to 24).
 
-`scripts/p56_comp_motionblur.jsx` (stage D W4, why every comp of the edited kitchen reads motionBlur) waits in the same way; its header says what it asks.
+| step | motionBlur true on |
+|---|---|
+| fresh | none |
+| `main.motionBlur = true` (with `main` open in the viewer) | `main`, `inner` |
+| a new comp `later` | `main`, `inner` |
+| `inner`'s rate to 30, then a layer of `main` precomposed into `pre` | `main`, `inner`, `pre` |
+| `main.motionBlur = false` | none |
+| `later.motionBlur = true` | `later` |
+| save, close, open | `later` |
+
+A write goes down to every comp the written comp nests, true and false alike, and a comp precomposed from it reads it too. It does not go up to a comp nesting the written one, nor to a comp made later or one unrelated, and the project keeps it through a save and reopen. p49's write left another comp false because those two comps nested neither way. frameBlending and shutterAngle never moved. The edited kitchen's four comps are the main comp, two comps it nests (Nested 24 and Human comp) and one precomposed from it (Human pre 24), so the four rows are what AE holds after the human's one write. Not measured: a comp nested two deep, and AE's General preference Switches Affect Nested Comps, which this Mac's preference files hold no entry for (so it stands at AE's default, on) and which may be what spreads it. For the update stage: a motionBlur write on a comp overwrites the value of every comp it nests, and the fake does not model it.
+
+**p57, `Property.expressionError`** (P3-61). Eight expressions on one comp, each read before anything evaluates it and after `valueAtTime(0, true)`, `valueAtTime(0, false)`, `value` and `valueAtTime(2, false)`: one naming a missing layer, one that does not parse (`value +`), one that fails only after 1 s, one that runs, one switched off, one on a keyed Opacity, one naming a layer that is deleted later, and one on Source Text; then the two naming that layer after it is deleted, and five after a save, close and open.
+
+| when | what `expressionError` holds |
+|---|---|
+| just after the script sets them | the failure, at once, for the missing layer, the syntax error, the keyed Opacity and Source Text; empty for the one failing after 1 s until `valueAtTime(2, false)` |
+| after the named layer is deleted | empty until `valueAtTime(0, false)`, then the failure; `valueAtTime(0, true)` leaves it empty |
+| after a save, close and open | empty until `valueAtTime(0, false)`, then the failure; on Source Text `valueAtTime(0, true)` already fills it |
+| switched off | empty at every step, though it names a missing layer |
+
+`expressionEnabled` stays true on every broken expression, though AE's text opens "Expression disabled". The keyed Opacity under its broken expression plays its keys (0 at 0 s, 100 at 2 s). No read raised a modal under `beginSuppressDialogs`: the run ended, saved and reopened. Each read took 0 to 4 ms, 36 ms once (the first evaluation after the reopen). The texts: "Expression disabled. Error at line 1 in property ‘Position’ of layer 8 (‘missing’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. ...", with curly quotes and a lone `\r`; a syntax error's starts "Expression Disabled\nError at line 2" (one line further than the source's) and ends with `SyntaxError: Unexpected token '}'` and the source under a `▶` marker. So the exporter's evaluation at 0 before its read is needed, the fake's reading (filled once a value read runs it) is AE's after a reopen, and a failure after time 0 is not seen.
 
 ## Launcher requirement learned the hard way (applies to every probe and to the bridge CLI)
 
@@ -967,6 +986,12 @@ After Effects sat at its startup screen from 01:39 with p56's launch lock held (
 
 - `app.beginSuppressDialogs()` only covers runtime dialogs. A syntax error in the `.jsx` is reported by AE itself before any statement runs, as a modal on the user's screen: `Unable to execute script at line 91. Unterminated string constant` (seen once, from the first p03 draft: the shell heredoc had turned the backslash-u-2028 escape into a raw U+2028 character inside a string literal, and ExtendScript treats U+2028 as a line terminator even when written as an escape; acorn with `ecmaVersion: 3` reports exactly the same position, `91:76`). The osascript call returned result `1` after 25 s, the project was left untouched, and the probe had to be fixed and rerun.
 - Bridge rule: every generated script must be parsed with a strict ES3 parser before launch (`lint.mjs` here: acorn `ecmaVersion: 3` on the file with `#include` lines removed, plus rejection of raw non-ASCII, U+2028/U+2029, arrow functions, const/let, trailing commas and ES5 array methods). Keep all string data ASCII with `\uXXXX` escapes or `String.fromCharCode`, and never write `.jsx` through a shell heredoc that may interpret escapes.
+
+## Third launcher requirement: two installs share one bundle id (2026-11-07)
+
+- Creative Cloud installed After Effects 27.0 beside 26.5 on the morning of 2026-11-07 (`/Applications/Adobe After Effects 2027`, 07:10), and both answer to `com.adobe.AfterEffects.application`. With two installs and no `--ae-path`, `aeb` addresses the newest by name (`chooseMacApp`, 6.10 rule 5), so every bare `aeb ae run` and `aeb probe run` on this Mac now goes to 27.0, a version no probe has run on.
+- Rule 8's question (`count windows`, `requireAnswer` in `src/ae/launch.ts`) asks whether any After Effects is running and then asks the chosen app. With 26.5 running and 27.0 chosen, the question launched 27.0 (an AppleEvent to an app that is not running starts it), waited out its 30 s while 27.0 started, and refused with `LAUNCH_NO_ANSWER`, naming the AE that was running. Nothing was sent to either AE. The 27.0 it started was quit with a plain `quit` event inside `with timeout`.
+- With `--ae-path` to the 26.5 app, the by-name form (`using terms from application id`, then `tell application "Adobe After Effects 2026"`) ran p56 and p57, its first live use. Until the launcher changes, pass `--ae-path` on this Mac.
 
 ## Deliverables present
 

@@ -108,9 +108,10 @@ test('UI Card: the worst of what the readers found, on real AE: the original pre
 // Every step of kitchenEdit (edit-kitchen.ts) on real AE, by the rows the ingest gives: the edited kitchen is the only real-AE ground truth for most edit kinds, so its whole list is held, and a row
 // dropped or one beside them fails here (closures audit, live-edit.test.ts:54).
 // settings/motionBlur: kitchenEdit writes it on the main comp alone, and every comp of the export reads true, Nested 24 (a row here) and the two human comps (in their extra) too. The exporter
-// reads each CompItem's own member (runtime/src/export/20-walk.jsx AEB.X.settings), so this is what AE held on each. p49 read a write on one comp leave another comp of the project false
-// after a save and a reopen (p49_attrs.json reopened_comp against reopened_comp_2997), so it is not the write alone; the kitchen wrote it on the comp in the viewer and precomposed from it
-// after. probes/ae-26.5-macos/scripts/p56_comp_motionblur.jsx asks AE in that order; until it runs, the row stands as a true reading of what AE holds on Nested 24.
+// reads each CompItem's own member (runtime/src/export/20-walk.jsx AEB.X.settings), so this is what AE held on each. p56 (probes/results/26.5-mac/p56_comp_motionblur.json, 2026-11-07) says why:
+// on 26.5 a write of CompItem.motionBlur goes down to every comp the written comp nests, true and false alike, and a comp precomposed from it after the write reads it too; a comp that nests
+// the written one, one made later and one unrelated keep their own, and a save and reopen keeps all of it (p49's two comps nested neither way). Nested 24 and Human comp are layers of the main
+// comp and Human pre 24 is precomposed from it, so the row is what AE holds, made by the human's one write.
 const KITCHEN_CHANGES = [
   // a comp's settings and rates: the name, the background, the work area start, motion blur, a human comp marker; the nested comp's rate moved to 30
   'comp fig:90:1 /name',

@@ -1,0 +1,596 @@
+{
+ "probe": "p57_expression_error",
+ "app_version": "26.5x89",
+ "engine": "javascript-1.0",
+ "set": {
+  "missing": "ok",
+  "syntax": "ok",
+  "late": "ok",
+  "good": "ok",
+  "off": "ok",
+  "keyed": "ok",
+  "named": "ok",
+  "text": "ok"
+ },
+ "first": {
+  "missing": {
+   "fresh": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 8 (‘missing’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "pre": {
+    "value": "object",
+    "ms": 4
+   },
+   "after_pre": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 8 (‘missing’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "post": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_post": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 8 (‘missing’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "value": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_value": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 8 (‘missing’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "later": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_later": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 8 (‘missing’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   }
+  },
+  "syntax": {
+   "fresh": {
+    "enabled": true,
+    "error": "Expression Disabled\nError at line 2 in property ‘Position’ of layer 7 (‘syntax’) in comp ‘host’. \rSyntaxError: Unexpected token '}'\n\n\tvalue +\n▶\t\n\t"
+   },
+   "pre": {
+    "value": "object",
+    "ms": 1
+   },
+   "after_pre": {
+    "enabled": true,
+    "error": "Expression Disabled\nError at line 2 in property ‘Position’ of layer 7 (‘syntax’) in comp ‘host’. \rSyntaxError: Unexpected token '}'\n\n\tvalue +\n▶\t\n\t"
+   },
+   "post": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_post": {
+    "enabled": true,
+    "error": "Expression Disabled\nError at line 2 in property ‘Position’ of layer 7 (‘syntax’) in comp ‘host’. \rSyntaxError: Unexpected token '}'\n\n\tvalue +\n▶\t\n\t"
+   },
+   "value": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_value": {
+    "enabled": true,
+    "error": "Expression Disabled\nError at line 2 in property ‘Position’ of layer 7 (‘syntax’) in comp ‘host’. \rSyntaxError: Unexpected token '}'\n\n\tvalue +\n▶\t\n\t"
+   },
+   "later": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_later": {
+    "enabled": true,
+    "error": "Expression Disabled\nError at line 2 in property ‘Position’ of layer 7 (‘syntax’) in comp ‘host’. \rSyntaxError: Unexpected token '}'\n\n\tvalue +\n▶\t\n\t"
+   }
+  },
+  "late": {
+   "fresh": {
+    "enabled": true,
+    "error": ""
+   },
+   "pre": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_pre": {
+    "enabled": true,
+    "error": ""
+   },
+   "post": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_post": {
+    "enabled": true,
+    "error": ""
+   },
+   "value": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_value": {
+    "enabled": true,
+    "error": ""
+   },
+   "later": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_later": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 6 (‘late’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   }
+  },
+  "good": {
+   "fresh": {
+    "enabled": true,
+    "error": ""
+   },
+   "pre": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_pre": {
+    "enabled": true,
+    "error": ""
+   },
+   "post": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_post": {
+    "enabled": true,
+    "error": ""
+   },
+   "value": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_value": {
+    "enabled": true,
+    "error": ""
+   },
+   "later": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_later": {
+    "enabled": true,
+    "error": ""
+   }
+  },
+  "off": {
+   "fresh": {
+    "enabled": false,
+    "error": ""
+   },
+   "pre": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_pre": {
+    "enabled": false,
+    "error": ""
+   },
+   "post": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_post": {
+    "enabled": false,
+    "error": ""
+   },
+   "value": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_value": {
+    "enabled": false,
+    "error": ""
+   },
+   "later": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_later": {
+    "enabled": false,
+    "error": ""
+   }
+  },
+  "keyed": {
+   "fresh": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Opacity’ of layer 3 (‘keyed’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "pre": {
+    "value": 0,
+    "ms": 0
+   },
+   "after_pre": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Opacity’ of layer 3 (‘keyed’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "post": {
+    "value": 0,
+    "ms": 0
+   },
+   "after_post": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Opacity’ of layer 3 (‘keyed’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "value": {
+    "value": 0,
+    "ms": 0
+   },
+   "after_value": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Opacity’ of layer 3 (‘keyed’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "later": {
+    "value": 100,
+    "ms": 0
+   },
+   "after_later": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Opacity’ of layer 3 (‘keyed’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   }
+  },
+  "named": {
+   "fresh": {
+    "enabled": true,
+    "error": ""
+   },
+   "pre": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_pre": {
+    "enabled": true,
+    "error": ""
+   },
+   "post": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_post": {
+    "enabled": true,
+    "error": ""
+   },
+   "value": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_value": {
+    "enabled": true,
+    "error": ""
+   },
+   "later": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_later": {
+    "enabled": true,
+    "error": ""
+   }
+  },
+  "text": {
+   "fresh": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Source Text’ of layer 1 (‘text’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "pre": {
+    "value": "object",
+    "ms": 3
+   },
+   "after_pre": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Source Text’ of layer 1 (‘text’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "post": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_post": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Source Text’ of layer 1 (‘text’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "value": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_value": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Source Text’ of layer 1 (‘text’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "later": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_later": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Source Text’ of layer 1 (‘text’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   }
+  }
+ },
+ "delete": "ok",
+ "after_delete": {
+  "good": {
+   "fresh": {
+    "enabled": true,
+    "error": ""
+   },
+   "pre": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_pre": {
+    "enabled": true,
+    "error": ""
+   },
+   "post": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_post": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 5 (‘good’) in comp ‘host’. \rError: layer named ‘target’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "value": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_value": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 5 (‘good’) in comp ‘host’. \rError: layer named ‘target’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "later": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_later": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 5 (‘good’) in comp ‘host’. \rError: layer named ‘target’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   }
+  },
+  "named": {
+   "fresh": {
+    "enabled": true,
+    "error": ""
+   },
+   "pre": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_pre": {
+    "enabled": true,
+    "error": ""
+   },
+   "post": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_post": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 2 (‘named’) in comp ‘host’. \rError: layer named ‘target’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "value": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_value": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 2 (‘named’) in comp ‘host’. \rError: layer named ‘target’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "later": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_later": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 2 (‘named’) in comp ‘host’. \rError: layer named ‘target’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   }
+  }
+ },
+ "save": "ok",
+ "close_open": "ok",
+ "reopened": {
+  "missing": {
+   "fresh": {
+    "enabled": true,
+    "error": ""
+   },
+   "pre": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_pre": {
+    "enabled": true,
+    "error": ""
+   },
+   "post": {
+    "value": "object",
+    "ms": 36
+   },
+   "after_post": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 8 (‘missing’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "value": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_value": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 8 (‘missing’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "later": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_later": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 8 (‘missing’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   }
+  },
+  "syntax": {
+   "fresh": {
+    "enabled": true,
+    "error": ""
+   },
+   "pre": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_pre": {
+    "enabled": true,
+    "error": ""
+   },
+   "post": {
+    "value": "object",
+    "ms": 1
+   },
+   "after_post": {
+    "enabled": true,
+    "error": "Expression Disabled\nError at line 2 in property ‘Position’ of layer 7 (‘syntax’) in comp ‘host’. \rSyntaxError: Unexpected token '}'\n\n\tvalue +\n▶\t\n\t"
+   },
+   "value": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_value": {
+    "enabled": true,
+    "error": "Expression Disabled\nError at line 2 in property ‘Position’ of layer 7 (‘syntax’) in comp ‘host’. \rSyntaxError: Unexpected token '}'\n\n\tvalue +\n▶\t\n\t"
+   },
+   "later": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_later": {
+    "enabled": true,
+    "error": "Expression Disabled\nError at line 2 in property ‘Position’ of layer 7 (‘syntax’) in comp ‘host’. \rSyntaxError: Unexpected token '}'\n\n\tvalue +\n▶\t\n\t"
+   }
+  },
+  "good": {
+   "fresh": {
+    "enabled": true,
+    "error": ""
+   },
+   "pre": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_pre": {
+    "enabled": true,
+    "error": ""
+   },
+   "post": {
+    "value": "object",
+    "ms": 1
+   },
+   "after_post": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 5 (‘good’) in comp ‘host’. \rError: layer named ‘target’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "value": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_value": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 5 (‘good’) in comp ‘host’. \rError: layer named ‘target’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "later": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_later": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Position’ of layer 5 (‘good’) in comp ‘host’. \rError: layer named ‘target’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   }
+  },
+  "off": {
+   "fresh": {
+    "enabled": false,
+    "error": ""
+   },
+   "pre": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_pre": {
+    "enabled": false,
+    "error": ""
+   },
+   "post": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_post": {
+    "enabled": false,
+    "error": ""
+   },
+   "value": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_value": {
+    "enabled": false,
+    "error": ""
+   },
+   "later": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_later": {
+    "enabled": false,
+    "error": ""
+   }
+  },
+  "text": {
+   "fresh": {
+    "enabled": true,
+    "error": ""
+   },
+   "pre": {
+    "value": "object",
+    "ms": 1
+   },
+   "after_pre": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Source Text’ of layer 1 (‘text’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "post": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_post": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Source Text’ of layer 1 (‘text’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "value": {
+    "value": "object",
+    "ms": 0
+   },
+   "after_value": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Source Text’ of layer 1 (‘text’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   },
+   "later": {
+    "value": "object",
+    "ms": 1
+   },
+   "after_later": {
+    "enabled": true,
+    "error": "Expression disabled. Error at line 1 in property ‘Source Text’ of layer 1 (‘text’) in comp ‘host’. \rError: layer named ‘nobody’ is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped"
+   }
+  }
+ },
+ "elapsed_ms": 339,
+ "png_files_at_end": {}
+}

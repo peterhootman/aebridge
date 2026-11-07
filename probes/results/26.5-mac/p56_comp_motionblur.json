@@ -1,0 +1,287 @@
+{
+ "probe": "p56_comp_motionblur",
+ "app_version": "26.5x89",
+ "fresh": {
+  "before": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 25,
+   "id": 1
+  },
+  "inner": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 24,
+   "id": 16
+  },
+  "main": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 30
+  },
+  "outer": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 45
+  }
+ },
+ "open": "ok",
+ "write_main": "ok",
+ "after_write_main": {
+  "before": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 25,
+   "id": 1
+  },
+  "inner": {
+   "motionBlur": true,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 24,
+   "id": 16
+  },
+  "main": {
+   "motionBlur": true,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 30
+  },
+  "outer": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 45
+  }
+ },
+ "after_new_comp": {
+  "before": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 25,
+   "id": 1
+  },
+  "inner": {
+   "motionBlur": true,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 24,
+   "id": 16
+  },
+  "later": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 58
+  },
+  "main": {
+   "motionBlur": true,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 30
+  },
+  "outer": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 45
+  }
+ },
+ "rate_inner": "ok",
+ "precompose": "ok",
+ "after_precompose": {
+  "before": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 25,
+   "id": 1
+  },
+  "inner": {
+   "motionBlur": true,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 16
+  },
+  "later": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 58
+  },
+  "main": {
+   "motionBlur": true,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 30
+  },
+  "outer": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 45
+  },
+  "pre": {
+   "motionBlur": true,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 24,
+   "id": 70
+  }
+ },
+ "write_main_false": "ok",
+ "after_write_main_false": {
+  "before": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 25,
+   "id": 1
+  },
+  "inner": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 16
+  },
+  "later": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 58
+  },
+  "main": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 30
+  },
+  "outer": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 45
+  },
+  "pre": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 24,
+   "id": 70
+  }
+ },
+ "write_later": "ok",
+ "after_write_later": {
+  "before": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 25,
+   "id": 1
+  },
+  "inner": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 16
+  },
+  "later": {
+   "motionBlur": true,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 58
+  },
+  "main": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 30
+  },
+  "outer": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 45
+  },
+  "pre": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 24,
+   "id": 70
+  }
+ },
+ "save": "ok",
+ "close_open": "ok",
+ "reopened": {
+  "before": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 25,
+   "id": 1
+  },
+  "inner": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 16
+  },
+  "later": {
+   "motionBlur": true,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 58
+  },
+  "main": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 30
+  },
+  "outer": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 30,
+   "id": 45
+  },
+  "pre": {
+   "motionBlur": false,
+   "frameBlending": false,
+   "shutterAngle": 180,
+   "fps": 24,
+   "id": 70
+  }
+ },
+ "elapsed_ms": 547,
+ "png_files_at_end": {}
+}
