@@ -8,7 +8,9 @@
 //   that noise through, which is a miss. tolerance.test.ts pins each constant just past and just inside, since a move here is ten times the noise.
 // - Every move runs through `ingestExport`, the second read included, so what it reads is what `aeb ae ingest` reads: the exact rows, then the document. Its report may hold no error and no INGEST_LINT,
 //   and what the second read leaves is `notHeld`, which mutation.test.ts requires and allows by exact string. Every move then runs again with no record of AE's ids.
-// - Held to the document: a move with `holds` is compiled and built and read back, what it moved held to the moved value and what it left held to what the build expected, by this file's own `near`.
+// - Held to the document: a move with `holds` is compiled and built and read back, what it moved held to the moved value and what it left held to what the build expected, by this file's own `near`,
+//   and a number it moved held nearer the moved value than the one it moved from (`tookTheMove`), since the move is under `near`'s tolerance; a path, which a build rounds past such a move, is
+//   held in the document itself (`pathInDoc`).
 //   That is every kind but those `UNHELD` names in mutation.test.ts, each with its reason, and a move the IR has no field for: that one has HUMAN_NOT_TYPED, and its moved value must stand in `extra`,
 //   a key's time in frames. A second read shares tolerance.ts and the overlay's walk (P3-43): it sees what the compare sees and no more, which is what blind.test.ts is for.
 // - Beside one number at a time in place: insert, delete and reorder at each indexed level, an item of one kind, one name, unnamed or keyed added beside another, or one that differs from it only in what its keys hold, an untouched pair that ties, a static
@@ -289,12 +291,66 @@ export function typedPart(doc: AeirProject): AeirProject {
 const layerIn = (e: ExportDoc, token: string): ExportLayer | undefined => e.comps.flatMap((c) => c.layers).find((l) => l.identity.token === token);
 const layerOfDoc = (read: ReadExportResult, id: string): Layer | undefined => read.doc.comps.flatMap((c) => c.layers).find((l) => l.id === id);
 
+/**
+ * Where a move moved a number, the build stands nearer the moved value than the one it moved from. A move here is ten times AE's noise (1.2e-6 of the number, or FLOOR), which is
+ * under what `near` lets through on its way through a build (LEAF, 1e-5 of the number), so `near` alone reads a document that kept the ancestor's value as held: this is the
+ * measure that tells the two apart, whatever the step (loosen audit, mutate.ts:406). Numbers the move left are `near`'s.
+ */
+function tookTheMove(built: unknown, moved: unknown, base: unknown, at = ''): string | null {
+  if (typeof moved === 'number' && typeof base === 'number') {
+    if (moved === base) return null;
+    if (typeof built !== 'number') return `${at} reads ${JSON.stringify(built)} against the move to ${moved}`;
+    return Math.abs(built - moved) * 2 < Math.abs(moved - base) ? null : `${at} reads ${built}, no nearer the move to ${moved} than the ${base} it moved from`;
+  }
+  if (Array.isArray(moved) && Array.isArray(base) && moved.length === base.length) {
+    if (!Array.isArray(built)) return `${at} reads ${JSON.stringify(built)}`;
+    for (const [i, y] of moved.entries()) {
+      const why = tookTheMove(built[i], y, base[i], `${at}/${i}`);
+      if (why !== null) return why;
+    }
+    return null;
+  }
+  if (isPlain(moved) && isPlain(base)) {
+    if (!isPlain(built)) return `${at} reads ${JSON.stringify(built)}`;
+    for (const k of Object.keys(moved)) {
+      const why = tookTheMove(built[k], moved[k], base[k], `${at}/${k}`);
+      if (why !== null) return why;
+    }
+  }
+  return null;
+}
+
+/** A leaf's value and keys, side by side for tookTheMove: what a build writes of it, a key's ease and tangents in its `ae` block. */
+const valuesOf = (p: RawProperty): unknown => (p.keys !== undefined ? p.keys.map((k) => ({ t: k.t, v: k.v, ae: k.ae })) : { value: p.value });
+
+/**
+ * A path goes through a build to 3 decimals (build-doc roundPath), up to 5e-4 off, which a move of ten times its noise (3.3e-4) is under: no build can tell that move from none, so the
+ * document itself is held to it. The IR holds a path as AE does (fromNative), so a document that took the move holds the moved path exactly, as a static or as one of its keys.
+ */
+function pathInDoc(read: ReadExportResult, id: string, pointer: string | null, s: LeafSides): string | null {
+  if (pointer === null) return 'a path with no pointer';
+  const track = irAt(layerOfDoc(read, id) as Layer, pointer) as { k?: unknown; keys?: { v: unknown }[] } | undefined;
+  const held = track?.keys !== undefined ? track.keys.map((k) => k.v) : track?.k !== undefined ? [track.k] : [];
+  const moved = s.moved.keys !== undefined ? s.moved.keys.map((k) => k.v) : [s.moved.value];
+  const base = s.base.keys !== undefined ? s.base.keys.map((k) => k.v) : [s.base.value];
+  for (const [i, v] of moved.entries()) if (!near(v, base[i], 0) && !held.some((h) => near(h, v, 0))) return `the document holds no path the move made at ${pointer}`;
+  return null;
+}
+
 function holdsLeaf(token: string, path: string[], sides: () => LeafSides, stretch: number): Move['holds'] {
-  return (again) => {
+  const pointer = pointerOf(path);
+  return (again, read) => {
     const l = layerIn(again, token);
     if (l === undefined) return 'the layer is gone from the build';
     const s = sides();
-    return sameLeaf(at(l.props, path) as RawProperty | undefined, s, s.moved.type === 'Shape' ? BUILD_GRAIN : LEAF, slackOf(stretch, stretch));
+    const built = at(l.props, path) as RawProperty | undefined;
+    const why = sameLeaf(built, s, s.moved.type === 'Shape' ? BUILD_GRAIN : LEAF, slackOf(stretch, stretch));
+    if (why !== null || built === undefined) return why;
+    if (s.moved.type === 'Shape') return pathInDoc(read, token.slice(4), pointer, s);
+    if (s.moved.type === 'TextDocument') return null; // a text's every move is a whole step of a member, which heldText holds character by character
+    // a parked remap is held to the value its key holds, which a build writes static (sameLeaf)
+    if (built.keys === undefined && s.moved.keys?.length === 1 && s.moved.mn === 'ADBE Time Remapping') return tookTheMove(built.value, s.moved.keys[0]?.v, s.base.keys?.[0]?.v);
+    return tookTheMove(valuesOf(built), valuesOf(s.moved), valuesOf(s.base));
   };
 }
 
@@ -476,6 +532,14 @@ function fieldMove(kind: string, rows: Row[], o: Record<string, unknown>, key: s
   return { kind, rows, apply: () => (past === undefined ? void delete o[key] : void (o[key] = past)), undo: () => (had ? void (o[key] = was) : void delete o[key]), ...extra };
 }
 
+/** A character's own members moved off what `o` holds: its size, font, tracking and fill, the four a run says. */
+function restyles(o: Record<string, unknown>): [string, unknown][] {
+  const out: [string, unknown][] = [['size', (o['size'] as number) + 2], ['font', `${String(o['font'])}x`], ['tracking', (o['tracking'] as number) + 10]];
+  const fill = o['fill'];
+  if (Array.isArray(fill)) out.push(['fill', fill.map((c: number, i) => (i === 0 ? (c > 0.5 ? c - 0.5 : c + 0.5) : c))]);
+  return out;
+}
+
 /** Every attribute of a text document AE reports, listed by the expected side or not. */
 function* textMoves(kind: string, rows: Row[], t: Record<string, unknown>, holds: Partial<Move>, stays?: Move['stays']): Generator<Move> {
   const ae = t['ae'] as Record<string, unknown> | undefined;
@@ -497,11 +561,22 @@ function* textMoves(kind: string, rows: Row[], t: Record<string, unknown>, holds
       const members = { ...(t['baselineShift'] ? { baselineShift: t['baselineShift'] } : {}), ...(t['caps'] === 'ALL' ? { fontCapsOption: 'FONT_ALL_CAPS' } : t['caps'] === 'SMALL' ? { fontCapsOption: 'FONT_SMALL_CAPS' } : {}), ...(onText ? { applyStroke: true, strokeWidth: onText.width, strokeOverFill: onText.overFill } : {}) };
       const style = (from: number, to: number, sized: number): Record<string, unknown> => ({ start: from, end: to, font: t['font'], size: sized, ...(t['fill'] !== undefined ? { fill: t['fill'] } : {}), tracking: t['tracking'], leading: t['leading'], autoLeading: false, ...members });
       yield fieldMove(`${kind} run added`, rows, t, 'runs', [style(0, half, size), style(half, end, size + 2)], holds);
+      // one character restyled, the first and the last before a closing CR, each of a character's own members (D-text-last-char)
+      const last = String(t['text']).endsWith('\r') ? end - 1 : end;
+      for (const [field, value] of restyles(t)) {
+        yield fieldMove(`${kind} char restyled first`, rows, t, 'runs', [{ ...style(0, 1, size), [field]: value }, style(1, last, size)], holds);
+        yield fieldMove(`${kind} char restyled last`, rows, t, 'runs', [style(0, last - 1, size), { ...style(last - 1, last, size), [field]: value }], holds);
+      }
     }
   } else {
     for (const r of runs) {
       yield fieldMove(`${kind} run size`, rows, r, 'size', (r['size'] as number) + 1, holds);
       yield fieldMove(`${kind} run tracking`, rows, r, 'tracking', (r['tracking'] as number) + 10, holds);
+    }
+    // the last run's last character split off and restyled (D-text-last-char)
+    const tail = runs.at(-1) as Record<string, unknown>;
+    if ((tail['end'] as number) - (tail['start'] as number) >= 2) {
+      for (const [field, value] of restyles({ ...t, ...tail })) yield fieldMove(`${kind} char restyled last`, rows, t, 'runs', [...runs.slice(0, -1), { ...tail, end: (tail['end'] as number) - 1 }, { ...tail, start: (tail['end'] as number) - 1, [field]: value }], holds);
     }
     // two characters typed at the start: every run stands two further on, and the first takes them, as AE keeps them (p03)
     const was = { text: t['text'], runs };
@@ -575,6 +650,22 @@ function* textMoves(kind: string, rows: Row[], t: Record<string, unknown>, holds
   if (ae !== undefined) yield fieldMove(`${kind} auto leading`, rows, ae, 'autoLeading', true, { notTyped: true, ...(stays !== undefined ? { stays } : {}) });
 }
 
+/**
+ * A vertex a human added at the end, as the pen tool does on a closed path's last segment or an open path extended, 7 px past the last with no tangents, or the last taken away where more
+ * than two stand. On a keyed path, on every key, as the pen tool adds it (D-path-appended-vertex).
+ */
+function* vertexMoves(kind: string, rows: Row[], paths: Record<string, unknown>[], holds: Partial<Move>): Generator<Move> {
+  type Lists = { v: number[][]; i: number[][]; o: number[][] };
+  const was = paths.map((p) => ({ v: p['v'], i: p['i'], o: p['o'] }) as Lists);
+  if (was.some((w) => !Array.isArray(w.v) || w.v.length === 0)) return;
+  const each = (f: (w: Lists) => Lists): Pick<Move, 'apply' | 'undo'> => ({
+    apply: () => paths.forEach((p, n) => Object.assign(p, f(was[n] as Lists))),
+    undo: () => paths.forEach((p, n) => Object.assign(p, was[n] as Lists)),
+  });
+  yield { kind: `${kind} path vertex added`, rows, ...holds, ...each((w) => ({ v: [...w.v, [(w.v.at(-1)?.[0] ?? 0) + 7, (w.v.at(-1)?.[1] ?? 0) + 7]], i: [...w.i, [0, 0]], o: [...w.o, [0, 0]] })) };
+  if (was.every((w) => w.v.length > 2)) yield { kind: `${kind} path vertex removed`, rows, ...holds, ...each((w) => ({ v: w.v.slice(0, -1), i: w.i.slice(0, -1), o: w.o.slice(0, -1) })) };
+}
+
 function* pathMoves(kind: string, rows: Row[], p: Record<string, unknown>, e: Record<string, unknown>, mn: string, holds: Partial<Move>): Generator<Move> {
   for (const f of ['v', 'i', 'o']) yield* numberMoves(`${kind} path`, rows, p, f, mn, () => MEASURED.path * PAST, () => MEASURED.path, holds, e[f]);
 }
@@ -585,6 +676,29 @@ interface LeafContext {
   literal: Partial<Move>; // the same, held to a literal speed's bits
   depth: Partial<Move>; // a Z, which has a row and no field
   stretch: number;
+}
+
+/**
+ * A hold is the IR's own field of a key, beside the ae block: on the document's track, `hold` is true exactly on each key with one after it whose out side, in the comp's order, is HOLD. A layer
+ * run backwards is the limit, counted: AE's out HOLD is the comp's in side there, which `aeToHandles` does not read, so no IR hold is set on one (triage D alsoFound 1, a ruling for Peter).
+ */
+function heldInIr(holds: Partial<Move>, row: Row, stretch: number, t: Tally): Partial<Move> {
+  const built = holds.holds;
+  if (built === undefined || row.pointer === undefined) return holds;
+  if (stretch < 0) {
+    t.limited++;
+    return holds;
+  }
+  const pointer = row.pointer;
+  return {
+    ...holds,
+    holds: (again, read) => {
+      const track = irAt(layerOfDoc(read, row.id) as Layer, pointer) as { keys?: Keyframe<unknown>[] } | undefined;
+      const keys = track?.keys ?? [];
+      const wrong = keys.slice(0, -1).map((k, i) => [i, k.hold === true, k.ae?.interpOut === 'HOLD'] as const).filter(([, hold, out]) => hold !== out);
+      return wrong.length === 0 ? built(again, read) : `hold reads ${JSON.stringify(wrong.map(([i, hold]) => [i, hold]))} against the out sides AE holds`;
+    },
+  };
 }
 
 function* keyMoves(leaf: RawProperty, e: RawProperty, c: LeafContext, t: Tally): Generator<Move> {
@@ -603,6 +717,8 @@ function* keyMoves(leaf: RawProperty, e: RawProperty, c: LeafContext, t: Tally):
     if (!ae) continue;
     if (text) continue; // a text key holds and takes no other (p04)
     for (const side of ['interpIn', 'interpOut'] as const) yield fieldMove('key interp', rows, ae as unknown as Record<string, unknown>, side, ae[side] === 'BEZIER' ? 'LINEAR' : 'BEZIER', holds);
+    // a hold on a key with one after it, which the IR says as `hold` (D-hold-flag-dropped); a hold already there goes LINEAR
+    if (k < keys.length - 1) yield fieldMove('key interp HOLD', rows, ae as unknown as Record<string, unknown>, 'interpOut', ae.interpOut === 'HOLD' ? 'LINEAR' : 'HOLD', heldInIr(holds, rows[0] as Row, stretch, t));
     for (const flag of ['temporalContinuous', 'temporalAutoBezier', 'spatialContinuous', 'spatialAutoBezier'] as const) {
       if (ae[flag] === undefined) continue; // AE has no such flag on this family
       yield fieldMove('key flag', rows, ae as unknown as Record<string, unknown>, flag, ae[flag] !== true, holds);
@@ -690,6 +806,7 @@ function* leafMoves(c: LayerMoves, leaf: RawProperty, e: RawProperty, path: stri
   const rows = [row];
   const typed = held !== undefined;
   const anchorOfText = layer.kind === 'text' && pointer === '/transform/anchor'; // importer-owned, and a build works it out (TEXT_ANCHOR_LOCKED)
+  const placed = anchorOfText && (layer as { place?: unknown }).place !== undefined; // a box a build places: its anchor is the place's, and a human's stands in AE alone
   const plain = anchorOfText || (held !== undefined && !(held !== null && typeof held === 'object' && !Array.isArray(held) && ('k' in held || 'keys' in held)));
   const base = structuredClone(leaf);
   const sides = (ease?: number): LeafSides => ({ moved: leaf, base, expected: e, ...(ease !== undefined ? { ease } : {}) });
@@ -756,6 +873,7 @@ function* leafMoves(c: LayerMoves, leaf: RawProperty, e: RawProperty, path: stri
   if (leaf.keys !== undefined) {
     const t = tallyOf(tallies, 'key t');
     yield* keyMoves(leaf, e, { rows, extra: keyedHold, literal, depth: { stays }, stretch }, t);
+    if (leaf.type === 'Shape') yield* vertexMoves('key v', rows, leaf.keys.map((k) => k.v as Record<string, unknown>), keyedHold);
     if (e.keys !== undefined && keyable && leaf.keys.length > 0 && leaf.type !== 'TextDocument') {
       // keyed made static: the keys go and the first value stands, as AE leaves it
       const was = leaf.keys;
@@ -793,7 +911,10 @@ function* leafMoves(c: LayerMoves, leaf: RawProperty, e: RawProperty, path: stri
       },
     };
   }
-  if (leaf.type === 'Shape') yield* pathMoves('static', rows, leaf.value as Record<string, unknown>, e.value as Record<string, unknown>, leaf.mn, hold);
+  if (leaf.type === 'Shape') {
+    yield* pathMoves('static', rows, leaf.value as Record<string, unknown>, e.value as Record<string, unknown>, leaf.mn, hold);
+    yield* vertexMoves('static', rows, [leaf.value as Record<string, unknown>], hold);
+  }
   else if (leaf.type === 'TextDocument') yield* textMoves('static', rows, leaf.value as Record<string, unknown>, hold, stays);
   else if (leaf.type === 'LayerIndex' || leaf.type === 'MaskIndex') tallyOf(tallies, 'index leaf').limited++; // a reference, moved with the stack
   else if (leaf.value !== undefined) {
@@ -808,9 +929,24 @@ function* leafMoves(c: LayerMoves, leaf: RawProperty, e: RawProperty, path: stri
       else if (leaf.mn === 'ADBE Text Range Units') tallyOf(tallies, 'selector units').limited++; // Units swaps which triple AE lists (p17), which one leaf cannot say
       else if (leaf.mn === 'ADBE Vector Blend Mode') yield fieldMove('static blend', rows, leaf as unknown as Record<string, unknown>, 'value', leaf.value === 3 ? 4 : 3, hold); // DARKEN or MULTIPLY: the integers enums.json lists, and 1 is NORMAL, which no build writes
       else if (plain && Number.isInteger(leaf.value)) yield fieldMove('static choice', rows, leaf as unknown as Record<string, unknown>, 'value', nextChoice(leaf), anchorOfText ? { notTyped: true, stays } : hold); // a popup or a checkbox: its steps are all there is
+      else if (placed && holds !== undefined) yield { ...m, kind: 'static plain, box anchor', holds: placedOrHeld(holds, id, pointer as string) };
       else yield plain ? { ...m, kind: 'static plain' } : m;
     }
   }
+}
+
+/**
+ * A text's anchor, which a build works out from where it places a box (`place`): a human's anchor on such a box stands in AE alone, so the second read leaves it in notHeld, and that row
+ * is what keeps it from an op (NOT_HELD "static plain: /transform/anchor"). Where the build holds the move there is no row, and where it does not there is one: either way exactly one.
+ */
+function placedOrHeld(holds: NonNullable<Move['holds']>, id: string, pointer: string): NonNullable<Move['holds']> {
+  return (again, read) => {
+    const built = holds(again, read);
+    const source = read.doc.meta.source;
+    const kept = (source.kind === 'ae' ? (source.notHeld ?? []) : []).some((r) => r.id === id && r.pointer === pointer);
+    if (built === null) return kept ? 'the build holds the move, and a notHeld row locks it all the same' : null;
+    return kept ? null : `${built}, and no notHeld row keeps it from an op`;
+  };
 }
 
 const isIndexType = (l: RawProperty): boolean => l.type === 'LayerIndex' || l.type === 'MaskIndex' || l.type === 'NoValue' || l.type === 'Custom';
@@ -1542,9 +1678,15 @@ function* documentMoves(entry: CorpusEntry, actual: ExportDoc): Generator<Move> 
         const why = holdsLayer(l.identity.token, l, l, byToken(l.identity.token))(again, read);
         if (why !== null) return `${l.identity.name}: ${why}`;
       }
-      // a rate moves every frame of the comp, and a time remap that reads it holds them too, so nothing a pipeline said of those frames stands
-      for (const l of [...comp.layers, ...hosts]) {
+      // a rate moves every frame of the comp, and a time remap that reads it holds them too, so nothing a pipeline said of those frames stands. A host's own tracks are frames of the
+      // comp it stands in, whose rate did not move, so what was said of them stands (final-sq-02's Motion Card, live-ui-card's Avatar: their keyed position and opacity)
+      for (const l of comp.layers) {
         const stale = held(l) ? noProvenance(layerOfDoc(read, l.identity.token.slice(4)) as Layer) : null;
+        if (stale !== null) return `${l.identity.name}: ${stale}`;
+      }
+      for (const l of hosts) {
+        const remap = held(l) ? (layerOfDoc(read, l.identity.token.slice(4)) as { timeRemap?: unknown } | undefined)?.timeRemap : undefined;
+        const stale = remap === undefined ? null : noProvenance({ timeRemap: remap } as unknown as Layer);
         if (stale !== null) return `${l.identity.name}: ${stale}`;
       }
       return null;
@@ -1881,7 +2023,8 @@ function run(tallies: Tallies, move: Move, r: Runner): void {
       const style = read.doc.comps.flatMap((c) => c.layers).find((l) => l.id === row.id)?.styles[Number(i)];
       return style?.kind === 'raw' ? `/styles/${style.group}/params/${style.params[Number(j)]?.matchName ?? j}` : whole;
     });
-    const cause = move.kind === 'unwritten leaf' ? 'unwritten leaf: its own path' : `${move.kind}: ${styled.replace(/\/\d+/g, '/n')}`;
+    // a leaf no build wrote is named as every row is: the document's pointer where the IR holds that field (P3-41), its match path where it holds none, places as n
+    const cause = `${move.kind}: ${styled.replace(/\/\d+/g, '/n').replace(/:\d+/g, ':n')}`;
     r.second[cause] = (r.second[cause] ?? 0) + 1;
   }
   r.afterRead?.(read, r.ancestor, move.kind);
@@ -1963,12 +2106,23 @@ export interface MutateOptions {
   afterRead?: (read: ReadExportResult, ancestor: AeirProject, kind: string) => void; // each move's ingest, on the document it ran against, before the move is undone
 }
 
-/** Which moves are alike, so a sample keeps what makes one different: its kind, the leaf it names, whether it stands in a second item, and whether its layer runs backwards. */
-function stratumOf(move: Move, reversed: boolean): string {
+/** Where a move stands: its layer's stretch (its size and sign, each a rule of its own, L-47 and p43), its comp's rate, and the kind of its layer ('comp' for a comp's or the document's own). */
+interface Place {
+  stretch: number;
+  fps: number;
+  layer: string;
+}
+
+/**
+ * Which moves are alike, so a sample keeps what makes one different: its kind, the leaf it names, whether it stands in a second item, and its place, so every stretch, every rate and
+ * every kind of layer the corpus holds has its first move run whatever the stride (loosen audit, mutation.test.ts:11: a sign alone left 1 of 75 'key t' moves at 150 to stand for all).
+ */
+function stratumOf(move: Move, place: Place): string {
   const row = move.rows[0];
-  const leaf = row?.path?.at(-1)?.replace(/:\d+$/, '') ?? row?.pointer?.replace(/\/\d+/g, '/n') ?? '';
+  // a leaf the IR has no field for is named by its whole path, as its row and its cause of the second read name it: one matchName stands in many groups no field tells apart
+  const leaf = (row?.pointer === undefined && row?.path !== undefined ? row.path.join('/').replace(/:\d+/g, ':n') : row?.path?.at(-1)?.replace(/:\d+$/, '')) ?? row?.pointer?.replace(/\/\d+/g, '/n') ?? '';
   const second = row === undefined ? false : (row.path ?? []).some((s) => /:([2-9]|\d\d+)$/.test(s)) || /\/([1-9]|\d\d+)(\/|$)/.test(row.pointer ?? '');
-  return `${move.kind}|${leaf}|${second ? 2 : 1}|${reversed ? 'r' : 'f'}`;
+  return `${move.kind}|${leaf}|${second ? 2 : 1}|${place.stretch}|${place.fps}|${place.layer}`;
 }
 
 /** The gradient streams of a layer as a project holds them after a move: a paint keeps its stream, whatever stands above it, and a new one has none until a human gives it one. */
@@ -2011,9 +2165,9 @@ export function mutateEntry(entry: CorpusEntry, tallies: Tallies, opts: MutateOp
   const doc = seededDoc(entry.snapshot.doc);
   const records = recordsOf(entry.export);
   const solved = entry.solved ?? {};
-  const take = (move: Move, reversed: boolean): boolean => {
+  const take = (move: Move, place: Place): boolean => {
     if (opts.only !== undefined && !opts.only(move.kind)) return false;
-    const key = stratumOf(move, reversed);
+    const key = stratumOf(move, place);
     const n = strata.get(key) ?? 0;
     strata.set(key, n + 1);
     return n % stride === 0;
@@ -2038,7 +2192,7 @@ export function mutateEntry(entry: CorpusEntry, tallies: Tallies, opts: MutateOp
     const noTokens = new Set<string>();
     const emptyE = emptied(entry.expected, ec, noTokens), emptyA = emptied(entry.export, ac, noTokens);
     const shell = runner(compDoc, emptyE, emptyA, () => ({}));
-    for (const move of compMoves(emptyA.comps.find((c) => c.id === ec.id) as ExportComp, ec)) if (take(move, false)) run(tallies, move, shell);
+    for (const move of compMoves(emptyA.comps.find((c) => c.id === ec.id) as ExportComp, ec)) if (take(move, { stretch: 100, fps, layer: 'comp' })) run(tallies, move, shell);
     for (const el of ec.layers) {
       const al = ac.layers.find((l) => l.identity.token === el.identity.token) as ExportLayer;
       const id = el.identity.token.slice(4);
@@ -2051,7 +2205,6 @@ export function mutateEntry(entry: CorpusEntry, tallies: Tallies, opts: MutateOp
       const was = structuredClone(live);
       const flat = el.source?.kind === 'shape' || el.source?.kind === 'text';
       const keyed = [...walked(al.props)].some(({ node }) => !isGroup(node) && (node.keys?.length ?? 0) > 0);
-      const reversed = live.flags.stretch < 0;
       const c: LayerMoves = { id, token: el.identity.token, layer, stretch: live.flags.stretch, fps, tallies };
       const streams = entry.gradients[el.identity.token];
       const paintNodes = new Map<PropertyGroup, PaintStops>();
@@ -2096,12 +2249,22 @@ export function mutateEntry(entry: CorpusEntry, tallies: Tallies, opts: MutateOp
         yield* stopMoves(c, live, streams);
       };
       const r = runner(layerDoc, e, a, gradients);
-      for (const move of moves()) if (take(move, reversed)) run(tallies, move, r);
+      const place: Place = { stretch: live.flags.stretch, fps, layer: el.source?.kind ?? 'none' };
+      for (const move of moves()) if (take(move, place)) run(tallies, move, r);
     }
   }
   const whole = structuredClone(entry.export);
   const w = runner(doc, entry.expected, whole, () => entry.gradients);
-  for (const move of documentMoves(entry, whole)) if (take(move, false)) run(tallies, move, w);
+  // a move of the whole document stands where its first row does: a comp's own, at the comp's rate, a comp some layer shows apart from one none does, and a layer's as a layer's moves stand
+  const docPlace = (move: Move): Place => {
+    const id = move.rows[0]?.id;
+    const comp = entry.expected.comps.find((c) => c.id === id);
+    if (comp !== undefined) return { stretch: 100, fps: comp.settings.fps, layer: entry.expected.comps.some((c) => c.layers.some((l) => l.source?.comp === comp.id)) ? 'nested comp' : 'comp' };
+    const home = entry.expected.comps.find((c) => c.layers.some((l) => l.identity.token === `aeb:${id ?? ''}`));
+    const layer = home?.layers.find((l) => l.identity.token === `aeb:${id ?? ''}`);
+    return { stretch: layer?.flags.stretch ?? 100, fps: (home ?? entry.expected.comps[0])?.settings.fps ?? 0, layer: layer?.source?.kind ?? 'comp' };
+  };
+  for (const move of documentMoves(entry, whole)) if (take(move, docPlace(move))) run(tallies, move, w);
 }
 
 /** A leaf AE reports and the expected export lacks: no build wrote it, so it is held to AE's default, and off that it is a human's, kept in extra (P3-39). */

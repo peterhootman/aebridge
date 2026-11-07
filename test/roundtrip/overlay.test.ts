@@ -1031,3 +1031,64 @@ test('P3-16, P3-25: a human\'s keyed shape run backwards holds its key speeds pe
   }
   assert.ok(held >= 4, `${held} held`);
 });
+
+test('a comp built at a broadcast rate reads back as float32, and a 1.5-tick nudge on it is still a human\'s, on every time a rate rules (D-rate-tick-float32)', () => {
+  const TICK = 1 / 23976;
+  const markerOf = (l: ExportLayer): RawProperty => l.props.children.find((x) => x.mn === 'ADBE Marker') as RawProperty;
+  // the section 7 example at r: the build wrote r, AE reads it back as float32 (29.9700012207031, REPORT.md line 98), and a human marker stands on Hero at 0.5 s on every side
+  const rated = (r: number): CorpusEntry => {
+    const e = entry('motion-example-80');
+    for (const c of e.expected.comps) c.settings.fps = r;
+    for (const c of e.export.comps) c.settings.fps = Math.fround(r);
+    for (const c of e.snapshot.doc.comps) c.fps = r;
+    (e.snapshot.doc.comps.flatMap((c) => c.layers).find((l) => l.id === 'fig:12:50') as Layer).markers.push({ t: 0.5 * r, comment: 'a human marker' });
+    for (const doc of [e.expected, e.export]) (markerOf((doc.comps[0] as ExportComp).layers.find((l) => l.identity.token === 'aeb:fig:12:50') as ExportLayer).value as ExportMarker[]).push({ t: 0.5, comment: 'a human marker' });
+    return e;
+  };
+  const hero = (e: CorpusEntry): ExportLayer => (e.export.comps[0] as ExportComp).layers.find((l) => l.identity.token === 'aeb:fig:12:50') as ExportLayer;
+  const nudge = 1.5 * TICK;
+  const scaleKey = (e: CorpusEntry): Keyframe<unknown> => ((group(hero(e), 'ADBE Transform Group').children.find((c) => c.mn === 'ADBE Scale') as RawProperty).keys as Keyframe<unknown>[])[1] as Keyframe<unknown>;
+  const humanMarker = (e: CorpusEntry): ExportMarker => (markerOf(hero(e)).value as ExportMarker[]).find((m) => m.comment === 'a human marker') as ExportMarker;
+  const home = (e: CorpusEntry): ExportComp => e.export.comps[0] as ExportComp;
+  const moves: [string, (e: CorpusEntry) => void][] = [
+    ['fig:12:50/transform/scale', (e) => { scaleKey(e).t += nudge; }],
+    ['fig:12:50/inPoint', (e) => { hero(e).flags.inPoint += nudge; }],
+    ['fig:12:50/outPoint', (e) => { hero(e).flags.outPoint -= nudge; }],
+    ['fig:12:50/markers', (e) => { humanMarker(e).t += nudge; }],
+    ['fig:12:1/workArea', (e) => { const area = home(e).settings.workArea; home(e).settings.workArea = [area[0] + nudge, area[1]]; }],
+    ['fig:12:1/durationFrames', (e) => { home(e).settings.duration -= nudge; }],
+    ['fig:12:1/markers', (e) => { (home(e).markers.find((m) => m.comment === 'intro') as ExportMarker).t += nudge; }],
+  ];
+  for (const r of [29.97, 23.976, 59.94]) {
+    assert.deepEqual(pointers(read(rated(r))), [], `untouched at ${r}`);
+    for (const [want, move] of moves) {
+      const e = rated(r);
+      move(e);
+      assert.deepEqual(pointers(read(e)), [want], `${want} moved 1.5 ticks at ${r}`);
+    }
+  }
+});
+
+test('P3-37: a new rate snaps a comp\'s duration and work area up to whole frames, and that is no human\'s: the rate is the one row, and the document holds the frames AE does (D-whole-frames-round)', () => {
+  // AE's own snap (p54), spelled here: up to the whole frame, with a double's noise
+  const up = (seconds: number, fps: number): number => Math.ceil(seconds * fps - 1e-6);
+  // the kitchen's home comp: 2 s, work area 0.1 s to 1.9 s at 30. At 24 its work area is 2.4 and 43.2 frames, and at 24.1 its duration is 48.2 too: fractions under a half, which go up
+  for (const [fps, durationFrames, workArea] of [[24, 48, [3, 47]], [24.1, 49, [3, 47]]] as const) {
+    const e = entry('live-kitchen');
+    const s = (e.export.comps.find((c) => c.id === 'fig:90:1') as ExportComp).settings;
+    const [start, end] = s.workArea as [number, number];
+    const d = s.duration;
+    s.fps = fps;
+    s.duration = up(d, fps) / fps;
+    const first = up(start, fps);
+    s.workArea = [first / fps, (first + up(end - start, fps)) / fps];
+    const r = read(e);
+    assert.deepEqual(pointers(r), ['fig:90:1/fps'], `at ${fps}`);
+    const comp = r.doc.comps.find((c) => c.id === 'fig:90:1');
+    assert.equal(comp?.durationFrames, durationFrames, `duration at ${fps}`);
+    assert.deepEqual(comp?.workArea, workArea, `work area at ${fps}`);
+    const second = ingestExport(e.snapshot.doc, e.expected, e.export, e.gradients, on_(e));
+    assert.deepEqual(second.changes.map((c) => `${c.id}${c.pointer}`), ['fig:90:1/fps'], `the second read at ${fps}`);
+    assert.deepEqual(second.doc.meta.source.kind === 'ae' ? second.doc.meta.source.notHeld ?? [] : null, [], `nothing the document cannot hold at ${fps}`);
+  }
+});

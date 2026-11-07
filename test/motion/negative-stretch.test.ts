@@ -161,3 +161,26 @@ test('P3-33: the gate\'s derived slack takes the size of the unit, so a track th
     }
   }
 });
+
+test('P3-33 by family: the stretch\'s unit is signed wherever AE stores a negative speed, and a size where it clamps one (D-reversed-multid-magnitude)', () => {
+  // REPORT.md section 16, p16 d_speeds: negative speeds are stored on OneD, ThreeD Scale and TwoD Rect Size, and clamped to 0 on COLOR and on spatial, which p47 reads as the magnitude
+  const shape = (stretch: number): Layer => ({ kind: 'shape', stretch, effects: [], contents: [{ kind: 'group', id: 'g', items: [{ kind: 'rect' }, { kind: 'fill' }, { kind: 'path' }], transform: {} }], transform: {} }) as unknown as Layer;
+  const signed = ['/transform/rotation', '/opacity', '/transform/scale', '/contents/0/items/0/size', '/contents/0/transform/scale'];
+  const size = ['/transform/position', '/transform/anchor', '/contents/0/transform/position', '/contents/0/items/1/color'];
+  for (const stretch of [-50, -100, -200, 50, 200]) {
+    const layer = shape(stretch);
+    for (const p of signed) assert.equal(trackSpeedUnit(p, layer, 300), 100 / stretch, `${p} at ${stretch}`);
+    for (const p of size) assert.equal(trackSpeedUnit(p, layer, 300), Math.abs(100 / stretch), `${p} at ${stretch}`);
+    assert.equal(trackSpeedUnit('/contents/0/items/2/path', layer, 300), 1, `a path at ${stretch}`);
+  }
+  // read back by hand: in AE's order on a layer at -50 a Scale grows from 50 to 100 in layer time, so AE stores a positive 25 on it; in the comp's order it falls, at -50 per comp second
+  const scale = lookup('ADBE Scale') as MatchRow;
+  const e = (s: number): { speed: number; influence: number }[] => [{ speed: s, influence: 33 }, { speed: s, influence: 33 }, { speed: 0, influence: 33 }];
+  const stored: Keyframe<unknown>[] = [
+    { t: 2, v: [50, 50, 100], ae: { interpIn: 'BEZIER', interpOut: 'BEZIER', easeIn: e(0), easeOut: e(25) } },
+    { t: 1, v: [100, 100, 100], ae: { interpIn: 'BEZIER', interpOut: 'BEZIER', easeIn: e(25), easeOut: e(0) } },
+  ];
+  const back = keysFromNative(scale, stored, shape(-50), '/transform/scale', 300, ctx(30));
+  assert.deepEqual(back.map((k) => k.t), [30, 60]);
+  assert.deepEqual(back[0]?.ae?.easeOut.map((x) => x.speed + 0), [-50, -50, 0], 'a falling segment reads a negative speed (a Z of 0 reads -0, as 0 x -2 does)');
+});

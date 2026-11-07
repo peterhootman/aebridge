@@ -2,8 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { align, atDefault, floatStep, irKeysThatDiffer, keysThatDiffer, sameBackground, sameIr, sameNumber, sameStops, sameValue, timeRule } from '../../src/roundtrip/index.ts';
-import { FROM_BUILD, RATE_TICK, textDiff, wholeFrames } from '../../src/roundtrip/tolerance.ts';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { FROM_BUILD, FROM_EXPORT, RATE_TICK, textDiff, wholeFrames } from '../../src/roundtrip/tolerance.ts';
 import { derivedNoise } from '../../src/motion/check.ts';
+import { KEY_TICK } from '../../src/motion/played.ts';
 import { rawTypeInfo } from '../../src/shared/kinds.ts';
 import type { GradientStops, Keyframe } from '../../src/ir/types.ts';
 
@@ -113,6 +116,15 @@ test('irKeysThatDiffer: the export\'s rule in seconds, and handles where a key h
   assert.deepEqual(irKeysThatDiffer([key(0, 0), key(0.6, 90)], [key(0, 0), key(0.8, 90)], info, place), [1]);
   assert.deepEqual(irKeysThatDiffer([key(0, 0), key(0.6, 90)], [key(0, 1), key(0.6, 90)], info, place), [0]);
   assert.deepEqual(irKeysThatDiffer([key(0, 0, { easeOut: { x: 0.3, y: 0 } }), key(0.6, 90)], [key(0, 0, { easeOut: { x: 0.5, y: 0 } }), key(0.6, 90)], info, place), [0]);
+  // each field the IR alone holds of a key, on key 0 and on an interior one, on either side; a hold false is no hold (D-handles-hold-dropped)
+  const three = (at: number, extra: Record<string, unknown>): Keyframe<unknown>[] => [key(0, 0), key(0.6, 90), key(1, 10)].map((k, i) => (i === at ? { ...k, ...extra } : k));
+  for (const field of [{ hold: true }, { easeIn: { x: 0.5, y: 1 } }, { easeOut: { x: 0.5, y: 0 } }]) {
+    for (const at of [0, 1]) {
+      assert.deepEqual(irKeysThatDiffer(three(-1, {}), three(at, field), info, place), [at], `${JSON.stringify(field)} on key ${at}, ae's side`);
+      assert.deepEqual(irKeysThatDiffer(three(at, field), three(-1, {}), info, place), [at], `${JSON.stringify(field)} on key ${at}, the other side`);
+    }
+  }
+  assert.deepEqual(irKeysThatDiffer(three(0, { hold: false }), three(-1, {}), info, place), []);
 });
 
 test('a text document is read by the union of what either side lists, an absent attribute held to AE\'s default', () => {
@@ -142,6 +154,13 @@ test('P3-39: a box in its layer is held to the middle of the size a build wrote,
   assert.equal(wholeFrames(10, 24), 240);
   assert.equal(wholeFrames(4 / 3, 30), 40, 'and a product a double puts past the frame stays on it');
   assert.equal(wholeFrames(0, 30), 0);
+  // snapped up, whatever the fraction: one under a half goes up as one over it does, and a product just past FRAME_NOISE above a frame is the next frame (D-whole-frames-round)
+  assert.equal(wholeFrames(2.1, 24), 51, '50.4 frames');
+  assert.equal(wholeFrames(0.1, 24), 3, '2.4 frames, the kitchen\'s work area start at 24');
+  assert.equal(wholeFrames(1.8, 24), 44, '43.2 frames, the kitchen\'s work area length at 24');
+  assert.equal(wholeFrames(2.1, 30), 63, 'on a frame stays on it');
+  assert.equal(wholeFrames((40 + 3e-6) / 30, 30), 41, 'past FRAME_NOISE above a frame');
+  assert.equal(wholeFrames((40 + 5e-7) / 30, 30), 40, 'inside FRAME_NOISE');
 });
 
 test('P3-37: a key on a comp whose rate moved gains a tick, read at the rate it was built at', () => {
@@ -151,6 +170,105 @@ test('P3-37: a key on a comp whose rate moved gains a tick, read at the rate it 
   assert.ok(reversed > 6.67e-4, 'the keys of a reversed layer sit where its own rate put them, 6.67e-4 s off at -200 and 30 (sabotage [17])');
   assert.ok(timeRule({ fps: 60, stretch: -200, startTime: 0 }) < 6.67e-4);
   assert.ok(RATE_TICK >= 3.26e-5 && RATE_TICK >= 2.07e-5, 'the widest p54 reads: a trip back to 30, and half of 29.97\'s tick on the way');
+});
+
+test('a rate AE reads back as float32 is the rate it was built at: no tick gained, and a key 1.5 ticks off is a human\'s (D-rate-tick-float32)', () => {
+  // AE reads 29.97 as 29.9700012207031 and 23.976 as 23.9759979248047 (REPORT.md line 98): what the overlay hands timeRule beside the expected comp's double
+  for (const r of [29.97, 23.976, 59.94, 25, 30]) {
+    for (const stretch of [100, 730, -100]) {
+      const plain = timeRule({ fps: r, stretch, startTime: 0 });
+      assert.ok(Math.abs(timeRule({ fps: Math.fround(r), stretch, startTime: 0, builtAt: r }) - plain) < 1e-9, `${r} read as float32, built at ${r}, stretch ${stretch}`);
+      assert.ok(Math.abs(timeRule({ fps: r, stretch, startTime: 0, builtAt: Math.fround(r) }) - plain) < 1e-9, `${r}, built at its float32, stretch ${stretch}`);
+    }
+    const at = (t: number): Keyframe<unknown>[] => [key(t, 1, {})];
+    assert.deepEqual(keysThatDiffer('OneD', at(1), at(1 + 1.5 / 23976), oneD, { fps: Math.fround(r), stretch: 100, startTime: 0, builtAt: r }, 1, null), [0], `1.5 ticks at ${r}`);
+  }
+  assert.ok(Math.abs(timeRule({ fps: 24, stretch: 100, startTime: 0, builtAt: 30 }) - (KEY_TICK + RATE_TICK)) < 1e-12, 'a rate that truly moved still gains its tick');
+});
+
+test('L-47: an auto-Bezier speed takes the length share of both segments beside its key, and of no other (D-lengthshare-one-segment)', () => {
+  const auto = (t: number, v: number, sIn: number, sOut: number): Keyframe<unknown> => key(t, v, { interpIn: 'BEZIER', interpOut: 'BEZIER', temporalAutoBezier: true, easeIn: [{ speed: sIn, influence: 33 }], easeOut: [{ speed: sOut, influence: 33 }] });
+  const where = { fps: 30, stretch: 730, startTime: 0 };
+  const want = [auto(0, 0, 0, 50), auto(1, 50, 50, 50), auto(2, 100, 50, 50), auto(3, 150, 50, 0)];
+  const drift = 0.6 * timeRule(where); // a key AE's ticks moved inside the rule
+  const share = drift / (1 - drift); // the length share of a 1 s segment that drift changes
+  const got = (drifted: number, side: 'easeIn' | 'easeOut', by: number): Keyframe<unknown>[] => {
+    const out = structuredClone(want);
+    (out[drifted] as Keyframe<unknown>).t += drift;
+    ((out[1] as Keyframe<unknown>).ae as NonNullable<Keyframe<unknown>['ae']>)[side] = [{ speed: 50 * (1 + by), influence: 33 }];
+    return out;
+  };
+  for (const side of ['easeIn', 'easeOut'] as const) {
+    for (const drifted of [0, 1, 2]) assert.deepEqual(keysThatDiffer('OneD', want, got(drifted, side, share + 0.9e-3), oneD, where, 1, null), [], `key ${drifted} drifted, key 1's ${side}: a segment beside key 1`);
+    assert.deepEqual(keysThatDiffer('OneD', want, got(3, side, share + 0.9e-3), oneD, where, 1, null), [1], `key 3 drifted, key 1's ${side}: no segment beside key 1`);
+    assert.deepEqual(keysThatDiffer('OneD', want, got(0, side, share + 1.1e-3), oneD, where, 1, null), [1], `key 0 drifted, key 1's ${side} past the share and the chord`);
+  }
+});
+
+test('a path with one vertex more or fewer is another path, on either side and by any reading (D-path-appended-vertex)', () => {
+  const zero = (n: number): number[][] => Array.from({ length: n }, () => [0, 0]);
+  for (const closed of [true, false]) {
+    const three = { closed, v: [[0, 0], [10, 0], [5, 5]], i: zero(3), o: zero(3) };
+    const others = [
+      { closed, v: [...three.v, [12, 7]], i: zero(4), o: zero(4) }, // appended at the end, as the pen tool on the last segment or an open path extended
+      { closed, v: [[-3, -3], ...three.v], i: zero(4), o: zero(4) }, // inserted at 0
+      { closed, v: three.v.slice(0, 2), i: zero(2), o: zero(2) }, // the last dropped
+      { ...three, i: zero(4) }, // a tangent list alone one longer
+      { ...three, o: zero(4) },
+    ];
+    for (const [n, other] of others.entries()) {
+      for (const [a, b] of [[three, other], [other, three]]) {
+        assert.equal(sameValue('Shape', a, b, FROM_EXPORT), false, `${closed ? 'closed' : 'open'} ${n}, as the export reads`);
+        assert.equal(sameValue('Shape', a, b, FROM_BUILD), false, `${closed ? 'closed' : 'open'} ${n}, as the second read reads`);
+        assert.equal(sameIr(a, b), false, `${closed ? 'closed' : 'open'} ${n}, as the merge reads`);
+      }
+    }
+  }
+});
+
+test('a style on any one character is a change of runs, the last one too, with or without the closing CR (D-text-last-char)', () => {
+  for (const text of ['Hello', 'Hello\r']) {
+    const base = { text, font: 'F', size: 20, tracking: 0, leading: 24, justification: 0, fill: [0, 0, 0], runs: [] as unknown[] };
+    for (const style of [{ size: 30 }, { font: 'G' }, { fill: [1, 0, 0] }, { tracking: 50 }]) {
+      for (const at of [0, 2, 4]) {
+        const actual = { ...base, runs: [{ start: at, end: at + 1, ...style }] };
+        const said = `${JSON.stringify(style)} on character ${at} of ${JSON.stringify(text)}`;
+        assert.ok(textDiff(actual, base).fields.includes('runs'), said);
+        assert.equal(sameIr(actual, base), false, said);
+        assert.equal(sameIr(base, actual), false, said);
+        assert.deepEqual(keysThatDiffer('TextDocument', [key(0, base, {})], [key(0, actual, {})], rawTypeInfo('TextDocument'), place, 1, null), [0], said);
+      }
+    }
+  }
+});
+
+test('a derived speed\'s slack is the derived noise over the size of the unit the export\'s speeds are in, whatever its size and sign (D-slack-unit-inverted)', () => {
+  const A = (t: number, v: unknown, out: number): Keyframe<unknown> => key(t, v, { interpIn: 'BEZIER', interpOut: 'BEZIER', temporalAutoBezier: true, easeIn: [{ speed: 0, influence: 33 }], easeOut: [{ speed: out, influence: 33 }] });
+  // a large point unit (an effect Point on a shape layer, in comp heights), a small one (stretch 730), a negative one (stretch -200) and a colour track
+  for (const [type, a, b, unit, compSpeed] of [['TwoDSpatial', [100, 100], [200, 100], 800, 50], ['TwoDSpatial', [100, 100], [200, 100], 100 / 730, 50], ['OneD', 0, 100, -0.5, 50], ['Color', [0, 0, 1, 1], [1, 0, 0, 1], 2, 300]] as const) {
+    const info = rawTypeInfo(type);
+    const w = compSpeed / unit;
+    const keys = (s: number): Keyframe<unknown>[] => [A(0, a, s), A(2, b, 0)];
+    const noise = derivedNoise(info.kind, keys(w) as never, 0) / Math.abs(unit);
+    const rule = 1e-3 * Math.max(1, Math.abs(w)) + noise;
+    const h = 0.01 * noise;
+    assert.ok(h > 0, `${type} at ${unit} has a noise to scale`);
+    assert.deepEqual(keysThatDiffer(type, keys(w), keys(w + Math.sign(w) * (rule - h)), info, place, unit, null), [], `${type} at unit ${unit}, inside`);
+    assert.deepEqual(keysThatDiffer(type, keys(w), keys(w + Math.sign(w) * (rule + h)), info, place, unit, null), [0], `${type} at unit ${unit}, past`);
+  }
+});
+
+test('p43: a reversed layer\'s keys sit 0.01 frame x |S|/100 early, read at -50, -100 and -200 (D-reversed-early-floor)', () => {
+  const p43 = JSON.parse(readFileSync(path.resolve(import.meta.dirname, '..', '..', 'probes', 'results', '26.5-mac', 'p43_stretched.json'), 'utf8')) as Record<string, { timing: { stretch: number }; stretched: { t: number }[] }>;
+  for (const name of ['neg50_before_same', 'neg100_before_same', 'neg200_before_same']) {
+    const run = p43[name] as { timing: { stretch: number }; stretched: { t: number }[] };
+    const S = run.timing.stretch;
+    // written on the comp's whole seconds (T1 1 s and T2 2 s at 30 fps) before the stretch, and read back early by what the stretch did
+    for (const k of run.stretched) {
+      const early = Math.round(k.t) - k.t;
+      assert.ok(Math.abs(timeRule({ fps: 30, stretch: S, startTime: 0 }) - Math.max(1, Math.abs(S) / 100) * KEY_TICK - early) < 1e-9, `${name}: ${early} s early`);
+    }
+  }
 });
 
 /**
@@ -183,7 +301,7 @@ test('every tolerance, one hair either side of its line', () => {
   }
   // a key's time: one tick at 100, the stretch's ticks, and 0.01 frame early on a negative stretch
   const at = (t: number): Keyframe<unknown>[] => [key(t, 1, {})];
-  for (const [stretch, rule] of [[100, 1 / 23976], [730, 7.3 / 23976], [-100, 1 / 23976 + 0.01 / 30], [-200, 2 / 23976 + 0.02 / 30]] as const) {
+  for (const [stretch, rule] of [[100, 1 / 23976], [730, 7.3 / 23976], [-100, 1 / 23976 + 0.01 / 30], [-200, 2 / 23976 + 0.02 / 30], [-50, 1 / 23976 + 0.005 / 30], [-25, 1 / 23976 + 0.0025 / 30]] as const) {
     const where = { ...place, stretch };
     assert.deepEqual(keysThatDiffer('OneD', at(1), at(1 + rule - hair), oneD, where, 1, null), [], `inside at ${stretch}`);
     assert.deepEqual(keysThatDiffer('OneD', at(1), at(1 + rule + hair), oneD, where, 1, null), [0], `past at ${stretch}`);
@@ -195,6 +313,17 @@ test('every tolerance, one hair either side of its line', () => {
   assert.deepEqual(keysThatDiffer('OneD', auto(50), auto(50 + 50 * 1e-3 + slack + 1e-7), oneD, place, 1, null), [0]);
   assert.deepEqual(keysThatDiffer('OneD', auto(50, 33), auto(50, 33 + 33e-3 - 1e-7), oneD, place, 1, null), []);
   assert.deepEqual(keysThatDiffer('OneD', auto(50, 33), auto(50, 33 + 33e-3 + 1e-7), oneD, place, 1, null), [0]);
+  // under 1 unit/s the chord is absolute: 1e-3, not 1e-3 of the speed (L-4, D-derived-speed-floor), on both sides of a slow key, a still one and a backwards one, and relative above it
+  const slow = (speed: number, influence = 33): Keyframe<unknown>[] => [key(0, 0, { interpOut: 'BEZIER', interpIn: 'BEZIER', temporalAutoBezier: true, easeIn: [{ speed: 0, influence: 33 }], easeOut: [{ speed, influence }] }), key(2, 0.4, { interpIn: 'BEZIER', interpOut: 'BEZIER', temporalAutoBezier: true, easeIn: [{ speed: 0, influence: 33 }], easeOut: [{ speed: 0, influence: 33 }] })];
+  for (const want of [0, 0.2, 0.5, -0.5, 2]) {
+    const chord = 1e-3 * Math.max(1, Math.abs(want)) + derivedNoise('oneD', slow(want) as never, 0);
+    for (const sign of [1, -1]) {
+      assert.deepEqual(keysThatDiffer('OneD', slow(want), slow(want + sign * (chord - 1e-7)), oneD, place, 1, null), [], `${want} ${sign > 0 ? '+' : '-'} inside`);
+      assert.deepEqual(keysThatDiffer('OneD', slow(want), slow(want + sign * (chord + 1e-7)), oneD, place, 1, null), [0], `${want} ${sign > 0 ? '+' : '-'} past`);
+    }
+  }
+  assert.deepEqual(keysThatDiffer('OneD', slow(0.2, 0.5), slow(0.2, 0.5 + 1e-3 - 1e-7), oneD, place, 1, null), [], 'an influence under 1 is held to 1e-3 of 1');
+  assert.deepEqual(keysThatDiffer('OneD', slow(0.2, 0.5), slow(0.2, 0.5 + 1e-3 + 1e-7), oneD, place, 1, null), [0]);
   // a value AE keeps: one float32 step
   assert.equal(sameNumber(1 + 2 ** -23, 1), true);
   assert.equal(sameNumber(1 + 2 ** -22, 1), false);

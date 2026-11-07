@@ -25,8 +25,9 @@ export const resultFileOf = (script: string): string => script.replace(/\.jsx$/i
 
 /**
  * ES3 text for a body that may throw anywhere. The body sees `step(name)` to say what it starts, `done()` to say that finished, and `home`, the project file it found, or null. `helpers` are
- * function declarations, which stand outside the try, where ES3 has them. `reopen` is a file to open first and stand on, closing whatever stands there unsaved, so a run never starts on what an
- * earlier one left.
+ * function declarations and the vars they read. Both run in a function of their own inside the try, where ES3 has a declaration at the top of a function body, so a name the body or a helper
+ * declares is theirs alone: edit-script's precompose declares `home` as a comp, which in guarded's own scope put the project back on a CompItem (closures audit, guarded.ts:91). `reopen` is a
+ * file to open first and stand on, closing whatever stands there unsaved, so a run never starts on what an earlier one left.
  */
 export function guarded(result: string, script: { helpers?: string; body: string; reopen?: string }): string {
   return `var RESULT = ${JSON.stringify(result)}, REOPEN = ${JSON.stringify(script.reopen ?? null)};
@@ -73,7 +74,6 @@ export function guarded(result: string, script: { helpers?: string; body: string
       app.open(home);
     } catch (e2) { home = null; }
   }
-  ${script.helpers ?? ''}
   var outcome = '';
   try {
     app.beginSuppressDialogs();
@@ -88,7 +88,10 @@ export function guarded(result: string, script: { helpers?: string; body: string
     home = app.project.file;
     app.beginUndoGroup('a scripted human');
     undo = true;
+    (function () {
+  ${script.helpers ?? ''}
     ${script.body}
+    }());
   } catch (err) {
     failure = err.toString();
   }

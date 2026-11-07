@@ -6,6 +6,8 @@ import { flipKeys } from '../../src/ae/track-info.ts';
 import { qualifyPointer, toMatchPath } from '../../src/ae/typed-map.ts';
 import { scaleFor } from '../../src/build/expected.ts';
 import { toNative, type LeafContext } from '../../src/build/leaves.ts';
+import { cubicAt } from '../../src/motion/played.ts';
+import { MAX_HANDLE_X, MIN_HANDLE_X } from '../../src/shared/ease.ts';
 import type { Keyframe, Layer, PropertyGroup, RawProperty } from '../../src/ir/types.ts';
 import { fromNative, keysFromNative, toFrames, type InverseContext } from '../../src/roundtrip/index.ts';
 import { walkTracks } from '../../src/shared/compile.ts';
@@ -119,4 +121,115 @@ test('a key list off a negative stretch comes back in the comp\'s order, with it
   assert.deepEqual(back[0]?.ae?.easeOut, [{ speed: 156.2, influence: 40 }], 'p43: the comp\'s out speed at its first key is the in side of the higher index');
   assert.deepEqual(back[1]?.ae?.easeIn, [{ speed: 45, influence: 70 }]);
   assert.deepEqual(flipKeys(flipKeys(stored)), stored, 'the same call either way');
+});
+
+/** One dimension of a handle, as the IR holds one: x and y a number, or a list by dimension. */
+const handleAt = (h: unknown, d: number): { x: number; y: number } => {
+  const { x, y } = h as { x: number | number[]; y: number | number[] };
+  return { x: Array.isArray(x) ? ((x[d] ?? x[0]) as number) : x, y: Array.isArray(y) ? ((y[d] ?? y[0]) as number) : y };
+};
+const arityOf = (h: unknown): number => (Array.isArray((h as { x: unknown }).x) ? ((h as { x: unknown[] }).x).length : 1);
+
+test('every keyed track of the corpus comes back with the IR\'s own curve and its hold: what a preview, a motion pass and a merge read of a key (D-remap-handles-nested-rate, D-hold-flag-dropped)', () => {
+  let segments = 0, compared = 0, flat = 0, clamped = 0, unauthored = 0, holds = 0;
+  const remaps = new Set<string>();
+  for (const e of corpus()) {
+    for (const comp of e.snapshot.doc.comps) {
+      const ec = e.expected.comps.find((c) => c.id === comp.id);
+      if (ec === undefined) continue;
+      for (const layer of comp.layers) {
+        const el = ec.layers.find((l) => l.identity.token === `aeb:${layer.id}`);
+        if (el === undefined) continue;
+        walkTracks(layer, (track, pointer) => {
+          if (pointer.startsWith('/doc') || track.keys.length === 0) return;
+          let path: string[];
+          try {
+            path = toMatchPath(qualifyPointer(layer as never, pointer));
+          } catch {
+            return;
+          }
+          const native = leaf(el.props, path);
+          if (native?.keys === undefined) return;
+          const r = row((path[path.length - 1] as string).replace(/:\d+$/, ''));
+          const nested = layer.kind === 'precomp' ? e.snapshot.doc.comps.find((c) => c.id === layer.comp)?.fps : undefined;
+          const back = keysFromNative(r, native.keys, layer, pointer, comp.height, { ...ctxOf(comp.fps), ...(nested !== undefined ? { nestedFps: nested } : {}) }, track.keys[0]?.v);
+          const where = `${e.name} "${layer.name}" ${pointer}`;
+          for (let i = 0; i + 1 < track.keys.length; i++) {
+            const ir = track.keys[i] as Keyframe<unknown>, next = track.keys[i + 1] as Keyframe<unknown>;
+            const k = back[i] as Keyframe<unknown>, kn = back[i + 1] as Keyframe<unknown>;
+            // a hold is the IR's own: a key that holds reads as one, and one that does not reads none (the last key's says nothing, since no segment follows it)
+            assert.equal(k.hold === true, ir.hold === true, `${where} key ${i} hold`);
+            if (ir.hold === true) {
+              holds++;
+              continue;
+            }
+            if (ir.easeOut === undefined || next.easeIn === undefined) {
+              unauthored++; // ae-authored: the ae block alone says the curve
+              continue;
+            }
+            segments++;
+            for (let d = 0; d < arityOf(ir.easeOut); d++) {
+              const value = (v: unknown): unknown => (Array.isArray(v) ? v[d] : v);
+              // a dimension that does not move has no curve of its own (addHandles calls it lossy), a Z the IR's value has none of, and a handle past AE's influence is clamped by the build
+              if ((Array.isArray(ir.v) && d >= ir.v.length) || (typeof value(ir.v) === 'number' && value(ir.v) === value(next.v))) {
+                flat++;
+                continue;
+              }
+              const [o, n] = [handleAt(ir.easeOut, d), handleAt(next.easeIn, d)];
+              if ([o.x, n.x].some((x) => x < MIN_HANDLE_X || x > MAX_HANDLE_X)) {
+                clamped++;
+                continue;
+              }
+              assert.ok(k.easeOut !== undefined && kn.easeIn !== undefined, `${where} seg ${i}: no handles back`);
+              for (let s = 1; s < 30; s++) {
+                const want = cubicAt(o, n, s / 30), got = cubicAt(handleAt(k.easeOut, d), handleAt(kn.easeIn, d), s / 30);
+                assert.ok(Math.abs(got - want) <= 1e-6, `${where} seg ${i} dim ${d} at ${s}/30: ${got} for ${want}`);
+              }
+              compared++;
+              if (r.mn === 'ADBE Time Remapping') remaps.add(`${e.name} ${layer.name}${nested !== comp.fps ? ` nested ${nested} in ${comp.fps}` : ''}`);
+            }
+          }
+        });
+      }
+    }
+  }
+  // 1098 segments with the IR's handles on both sides, 367 of their dimensions moving inside AE's influence, each held at 29 points of its curve (502 dimensions flat, 1252 clamped, 104
+  // segments with no IR handles, 4 held keys, when this was written)
+  assert.ok(segments > 1000 && compared > 300, `${segments} segments, ${compared} dimensions compared`);
+  assert.ok([...remaps].some((x) => x === 'live-kitchen Remap keyed nested 24 in 30'), `the kitchen's keyed remap, at 24 in 30: ${[...remaps].join('; ')}`);
+  assert.ok(holds >= 4, `${holds} held keys`);
+  assert.ok(flat > 0 && clamped > 0 && unauthored > 0, `counted and left out: ${flat} flat, ${clamped} clamped, ${unauthored} with no IR handles`);
+});
+
+test('a remap ease\'s y depends on neither rate: speed in nested seconds per host second over a value in nested seconds (D-remap-handles-nested-rate)', () => {
+  const layer = { kind: 'precomp', comp: 'c2', stretch: 100, effects: [], contents: [], transform: {} } as unknown as Layer;
+  // 0 s to 1 s of the nested comp over 1 s of the host, out at 0.5 s/s and influence 33: y = 0.5 x 1 s x 0.33 / 1 s
+  const keys: Keyframe<unknown>[] = [
+    { t: 0, v: 0, ae: { interpIn: 'BEZIER', interpOut: 'BEZIER', easeIn: [{ speed: 0, influence: 33 }], easeOut: [{ speed: 0.5, influence: 33 }] } },
+    { t: 1, v: 1, ae: { interpIn: 'BEZIER', interpOut: 'BEZIER', easeIn: [{ speed: 0.5, influence: 33 }], easeOut: [{ speed: 0, influence: 33 }] } },
+  ];
+  for (const [host, nested] of [[30, 24], [24, 60], [30, 30]] as const) {
+    const back = keysFromNative(row('ADBE Time Remapping'), keys, layer, '/timeRemap', 300, { ...ctxOf(host), nestedFps: nested });
+    const out = back[0]?.easeOut as { x: number[]; y: number[] };
+    assert.ok(Math.abs((out.x[0] as number) - 0.33) < 1e-12 && Math.abs((out.y[0] as number) - 0.165) < 1e-12, `nested ${nested} in ${host}: ${JSON.stringify(out)}`);
+    assert.deepEqual(back.map((k) => k.v), [0, nested], 'the values are frames of the nested comp');
+  }
+});
+
+test('a key AE holds, by interpOut HOLD at key 0, at an interior key or both, reads hold on exactly those keys, on every kind of track a forward layer holds (D-hold-flag-dropped)', () => {
+  const layer = { kind: 'shape', stretch: 100, effects: [], contents: [], transform: {} } as unknown as Layer;
+  for (const [mn, pointer, values] of [
+    ['ADBE Rotate Z', '/transform/rotation', [0, 90, 180]],
+    ['ADBE Scale', '/transform/scale', [[100, 100, 100], [50, 50, 100], [80, 80, 100]]],
+    ['ADBE Position', '/transform/position', [[0, 0, 0], [100, 0, 0], [100, 100, 0]]],
+    ['ADBE Vector Fill Color', '/contents/0/items/0/color', [[1, 0, 0, 1], [0, 1, 0, 1], [0, 0, 1, 1]]],
+  ] as const) {
+    const arity = Math.max(1, row(mn).arity ?? 1);
+    const ease = (): { speed: number; influence: number }[] => Array.from({ length: arity }, () => ({ speed: 0, influence: 16.667 }));
+    for (const held of [[0], [1], [0, 1]]) {
+      const keys: Keyframe<unknown>[] = values.map((v, i) => ({ t: i, v: structuredClone(v), ae: { interpIn: 'LINEAR', interpOut: held.includes(i) ? 'HOLD' : 'LINEAR', easeIn: ease(), easeOut: ease(), ...(mn === 'ADBE Position' ? { tanIn: [0, 0, 0], tanOut: [0, 0, 0] } : {}) } }));
+      const back = keysFromNative(row(mn), keys, layer, pointer, 300, ctxOf());
+      assert.deepEqual(back.map((k, i) => [i, k.hold === true]), values.map((_, i) => [i, held.includes(i) && i < values.length - 1]), `${mn}, HOLD on ${held.join(' and ')}`);
+    }
+  }
 });
