@@ -1344,11 +1344,13 @@ function commentToken(comment) {
   return TOKEN_TEXT.exec(comment.replace(/\r\n|\r/g, "\n").split("\n").find((line) => TOKEN_TEXT.test(line)) ?? "")?.[2] ?? null;
 }
 function noteOf(comment) {
-  return comment.split(/\r\n|\r|\n/).map((line) => {
+  return comment.split(/\r\n|\r|\n/).flatMap((line) => {
     let out2 = line;
     for (let m = TOKEN_TEXT.exec(out2); m !== null; m = TOKEN_TEXT.exec(out2)) out2 = `${out2.slice(0, m.index)}${m[1]}${out2.slice(m.index + m[0].length)}`;
-    return out2 === line ? line : out2.trim();
-  }).filter((line, i2, all) => line !== "" || all.length === 1 || i2 > 0).join("\r");
+    if (out2 === line) return [line];
+    const rest = out2.trim();
+    return rest === "" ? [] : [rest];
+  }).join("\r");
 }
 function aeLayerId(layerId) {
   return `ae:A${String(layerId).padStart(25, "0")}`;
@@ -239140,6 +239142,25 @@ var Decide = class {
     this.items.push(item4("warn", "IDENTITY_LOW_CONFIDENCE", `"${w2.layer.identity.name}": ${w2.layer.identity.token} is on no layer and the Layer.id on record, ${this.record?.layers[id]}, is gone, so Layer.id ${hit.layer.identity.layerId} in comp "${hit.comp.name}", the one layer in reach with its name and kind and neither token nor marker, is read as it`, id, { token: w2.layer.identity.token, chosen: hit.layer.identity.layerId }));
     return hit;
   }
+  /**
+   * A layer the last merge disabled (P3-16), which stands in AE and in no ancestor: decided as a token of the build is, since a human may copy it too. Its Layer.id on record is that
+   * layer, whatever its comment says; with none, of the layers that hold its token, the oldest, since AE never reuses a Layer.id and a copy takes a higher one, above its original in
+   * the stack (p52), with a row where that was a choice.
+   */
+  keptHolder(id, taken, byLayerId) {
+    const token = `aeb:${id}`;
+    const recorded = this.record?.layers[id];
+    const onRecord = recorded === void 0 ? void 0 : byLayerId.get(recorded);
+    if (onRecord !== void 0 && !taken.has(onRecord.layer)) return onRecord;
+    const holders = this.all.filter((h) => !taken.has(h.layer) && tokenOf(h.layer) === token).sort((x, y) => x.layer.identity.layerId - y.layer.identity.layerId);
+    const chosen = holders[0];
+    if (chosen === void 0) return null;
+    if (holders.length > 1) {
+      const said = recorded === void 0 ? "no Layer.id on record" : `the Layer.id on record, ${recorded}, is on none of them`;
+      this.items.push(item4("warn", "IDENTITY_LOW_CONFIDENCE", `"${chosen.layer.identity.name}": ${token}, a layer the last merge disabled, has ${holders.length} holders and ${said}, so Layer.id ${chosen.layer.identity.layerId} in comp "${chosen.comp.name}" is read as it, the oldest, since a copy takes a higher Layer.id (p52), and any other as a human copy`, id, { token, chosen: chosen.layer.identity.layerId, holders: holders.map((h) => h.layer.identity.layerId) }));
+    }
+    return chosen;
+  }
   layers() {
     const { expected, kept } = this.input;
     const byLayerId = new Map(this.all.map((h) => [h.layer.identity.layerId, h]));
@@ -239174,14 +239195,15 @@ var Decide = class {
       const hit = this.unclaimed(w2, taken);
       if (hit !== null) assign(w2.layer.identity.token, hit);
     }
-    const known = new Set(wanted.map((w2) => w2.layer.identity.token));
+    for (const id of [...kept].sort()) {
+      if (decided.has(id)) continue;
+      const hit = this.keptHolder(id, taken, byLayerId);
+      if (hit !== null) assign(`aeb:${id}`, hit);
+    }
+    const known = /* @__PURE__ */ new Set([...wanted.map((w2) => w2.layer.identity.token), ...[...kept].map((id) => `aeb:${id}`)]);
     for (const { layer: layer2, comp } of this.all) {
       if (taken.has(layer2)) continue;
       const token = tokenOf(layer2);
-      if (token !== null && kept.has(idOfToken(token)) && !decided.has(idOfToken(token))) {
-        assign(token, { layer: layer2, comp });
-        continue;
-      }
       const id = aeLayerId(layer2.identity.layerId);
       this.layerId.set(layer2, id);
       if (token === null) continue;

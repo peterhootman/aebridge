@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newId, uuid5, svgId, lottieId, idPrefix, isValidId, isFigId, isClId, isAeId, isSvgId, isLottieId, toToken, fromToken, SVG_ID_NAMESPACE } from './ids.ts';
+import { newId, uuid5, svgId, lottieId, idPrefix, isValidId, isFigId, isClId, isAeId, isSvgId, isLottieId, toToken, fromToken, commentToken, noteOf, SVG_ID_NAMESPACE } from './ids.ts';
 
 test('newId mints cl: and ae: ids with a ulid', () => {
   const cl = newId();
@@ -51,4 +51,36 @@ test('lottie ids and identity tokens', () => {
   assert.equal(fromToken('aeb:nope'), null);
   assert.equal(fromToken('fig:1:2'), null);
   assert.throws(() => toToken('nope'));
+});
+
+// the exporter's rule (AEB.X.splitComment in runtime/src/export/20-walk.jsx): the first line that holds a token, and on it the first token after the line start or white space
+const TOKENS: [string, string, string | null][] = [
+  ['a token alone', 'aeb:fig:1:2', 'aeb:fig:1:2'],
+  ['a token after a note', 'client wants aeb:fig:1:2', 'aeb:fig:1:2'],
+  ['a token after a tab', '\taeb:fig:1:2', 'aeb:fig:1:2'],
+  ['a token with a note after it', 'aeb:cl:01ARZ3NDEKTSV4RRFFQ69G5FAV bigger', 'aeb:cl:01ARZ3NDEKTSV4RRFFQ69G5FAV'],
+  ['two tokens on a line: the first', 'see aeb:fig:1:3 and aeb:fig:1:2', 'aeb:fig:1:3'],
+  ['a token quoted on the line above: the first line that holds one', 'match aeb:fig:1:3\raeb:fig:1:2', 'aeb:fig:1:3'],
+  ['a note above it, lines split by LF', 'a note\naeb:fig:1:2', 'aeb:fig:1:2'],
+  ['a note above it, lines split by CRLF', 'a note\r\naeb:fig:1:2', 'aeb:fig:1:2'],
+  ['a token glued to text is no token, and the next line holds one', 'a note\rxaeb:fig:1:2\raeb:fig:1:4', 'aeb:fig:1:4'],
+  ['glued to text', 'xaeb:fig:1:2', null],
+  ['an id that holds to no grammar', 'aeb:fig:1', null],
+  ['nothing', '', null],
+];
+for (const [name, comment, want] of TOKENS) {
+  test(`commentToken: ${name}`, () => assert.equal(commentToken(comment), want));
+}
+
+test('noteOf leaves a note with no token as it stands, white space and empty lines and all, an empty first line too', () => {
+  for (const note of ['', '  - keep the arc\rsecond line', ' trailing ', '\tnote\t', '  - keep the arc\r\tsecond line\t\r\rlast  ', ' a comp note \r  indented', 'x  \r\r\r  y', '\rafter an empty line', '\r\r  two empty lines first', 'last line empty\r']) assert.equal(noteOf(note), note, JSON.stringify(note));
+});
+
+test('noteOf trims only a line it took a token out of, and drops that line, wherever it stands, where the token was all of it, as the exporter does with its own', () => {
+  assert.equal(noteOf('  first \r  second aeb:fig:1:2  '), '  first \rsecond');
+  assert.equal(noteOf('aeb:fig:1:2\r  indented'), '  indented');
+  assert.equal(noteOf('aeb:fig:1:2  bigger '), 'bigger');
+  assert.equal(noteOf('aeb:fig:1:2'), '');
+  assert.equal(noteOf('note\raeb:fig:1:2'), 'note');
+  assert.equal(noteOf('\rnote\r aeb:fig:1:2 \r\rlast'), '\rnote\r\rlast');
 });

@@ -3,16 +3,22 @@
 // AE's order (test/fake-ae/probe-replay.test.ts holds them to p41, and traps.json tags what p52 and p55 measured), and each scenario runs with its run on record and with none.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { paintsByToken } from '../../src/ae/rifx.ts';
+import { genFfx } from '../../src/build/ffx.ts';
 import { buildAe } from '../../src/build/index.ts';
 import { aeCompId, aeLayerId } from '../../src/ir/ids.ts';
 import { validate, type AeirProject, type ExportDoc, type ExportLayer, type IdMap, type Layer, type Snapshot } from '../../src/ir/index.ts';
 import { readExport, type ReadExportResult } from '../../src/roundtrip/index.ts';
+import { ingestExport } from '../../src/roundtrip/second-read.ts';
 import { importLottie } from '../../src/lottie/import.ts';
 import { FakeSession } from '../fake-ae/session.ts';
 import { buildAndRun } from '../fake-ae/test-helpers.ts';
+import { realToVirtual } from '../fake-ae/vfs.ts';
+import { CORPUS_DIR, readEntry } from './corpus.ts';
+import { HUMAN_STOPS } from './edit-kitchen.ts';
 import { editOnFake } from './edit-script.ts';
 import { exampleIr } from './helpers.ts';
 import { recordsOf } from './mutate.ts';
@@ -260,6 +266,54 @@ test('P3-34, identity [1]: a bundle older than the marker\'s id: a token with no
   });
 });
 
+// The unclaimed rule (P3-34) takes the ONE layer in reach with the lost layer's name and source kind, no token and no marker. Each row leaves a layer that misses one of those beside a
+// layer of the build that lost both or went: none is taken, so what went reads deleted and the look-alike a human's. The last two rows are the rule taking the one it should.
+const LOST_DIM = `var l = find('aeb:${DIM}'), c = l.containingComp; nudge(l); l.comment = 'a note'; l.property('ADBE Marker').removeKey(1); c.layers.precompose([l.index], 'G', true);`;
+const UNMARK_LAYER = `function unmarkLayer(l) { var m = l.property('ADBE Marker'), i; for (i = m.numKeys; i > 0; i--) { if (m.keyValue(i).comment === 'aeb') { m.removeKey(i); } } }`;
+const solids = (n: number): string => Array.from({ length: n }, () => `compBy('Home').layers.addSolid([0, 0, 0], 'Dim', 10, 10, 1);`).join(' ');
+for (const [name, id, script, look, copyOf] of [
+  ['Dim lost both and was precomposed, and a solid named Dim was added: two of its name and kind', DIM, `${LOST_DIM} ${solids(1)}`, 'Dim', undefined],
+  ['Dim lost both and was precomposed, and two solids named Dim were added', DIM, `${LOST_DIM} ${solids(2)}`, 'Dim', undefined],
+  ['Dim lost both and was precomposed, and three solids named Dim were added', DIM, `${LOST_DIM} ${solids(3)}`, 'Dim', undefined],
+  ['Close, a shape, was removed and a solid named Close added', CLOSE, `find('aeb:${CLOSE}').remove(); compBy('Home').layers.addSolid([1, 0, 0], 'Close', 10, 10, 1);`, 'Close', undefined],
+  ['Close, a shape, was removed and a null named Close added', CLOSE, `find('aeb:${CLOSE}').remove(); compBy('Home').layers.addNull().name = 'Close';`, 'Close', undefined],
+  ['Dim, a solid, was removed and a shape named Dim added', DIM, `find('aeb:${DIM}').remove(); compBy('Home').layers.addShape().name = 'Dim';`, 'Dim', undefined],
+  ['Close was removed and a copy of Menu renamed Close, its comment cleared and its marker kept', CLOSE, `find('aeb:${CLOSE}').remove(); var d = find('aeb:${MENU}').duplicate(); d.name = 'Close'; d.comment = '';`, 'Close', `aeb:${MENU}`],
+  ['Close was removed and a copy of Menu renamed Close, its marker removed and its comment holding Menu\'s token', CLOSE, `${UNMARK_LAYER} find('aeb:${CLOSE}').remove(); var d = find('aeb:${MENU}').duplicate(); d.name = 'Close'; unmarkLayer(d);`, 'Close', `aeb:${MENU}`],
+  ['Dim was removed and a solid named Dim stands in a backup of Spinner, which the export walks and the home comp does not show', DIM, `find('aeb:${DIM}').remove(); compBy('Spinner').duplicate().layers.addSolid([0, 0, 0], 'Dim', 10, 10, 1);`, 'Dim', undefined],
+] as const) {
+  test(`P3-34, identity [1], the unclaimed rule: ${name}: none is the layer, so it reads deleted, and the look-alike a human's`, () => {
+    withRun((run) => {
+      run.session.edit(`${HELP} ${script}`);
+      const e = run.session.export(run.dir).export;
+      const r = read(run);
+      assert.deepEqual(r.deleted, [id]);
+      assert.equal(r.identity.ids.layers[id], undefined, 'no op addresses a look-alike');
+      assert.deepEqual(rows(r, 'IDENTITY_LOW_CONFIDENCE').filter((at) => at === id), [], 'no guess is made');
+      const alike = e.comps.flatMap((c) => c.layers).filter((l) => l.identity.name === look);
+      assert.ok(alike.length > 0);
+      for (const l of alike) assert.ok(r.added.some((a) => a.id === aeLayerId(l.identity.layerId) && a.copyOf === copyOf), `Layer.id ${l.identity.layerId} "${look}" is a human's${copyOf === undefined ? '' : ` copy of ${copyOf}`}: ${JSON.stringify(r.added)}`);
+      assert.deepEqual(r.changes.filter((c) => c.id === id).map((c) => c.pointer), [''], 'the deletion, and no change on what went');
+      assert.deepEqual(validate(r.doc, 'ae'), []);
+    });
+  });
+}
+
+test('P3-34, identity [1], the unclaimed rule: Dim lost both and was precomposed, and a shape named Dim was added: Dim is the one of its name and kind, and the shape a human\'s', () => {
+  withRun((run) => {
+    run.session.edit(`${HELP} ${LOST_DIM} compBy('Home').layers.addShape().name = 'Dim';`);
+    const e = run.session.export(run.dir).export;
+    const r = read(run);
+    const inG = e.comps.find((c) => c.name === 'G')?.layers.find((l) => l.identity.name === 'Dim') as ExportLayer;
+    const shape = e.comps.find((c) => c.name === 'Home')?.layers.find((l) => l.identity.name === 'Dim') as ExportLayer;
+    assert.deepEqual(r.deleted, []);
+    assert.equal(r.identity.ids.layers[DIM], inG.identity.layerId);
+    assert.deepEqual(rows(r, 'IDENTITY_LOW_CONFIDENCE'), [DIM]);
+    assert.ok(pointers(r).includes(`${DIM}/transform/position`));
+    assert.ok(r.added.some((a) => a.id === aeLayerId(shape.identity.layerId)));
+  });
+});
+
 test('P3-34, identity [1]: a copy made first and a note over the original, kicked and precomposed: the original is the holder outside the home comp, not its copy', () => {
   withRun((run) => {
     run.session.edit(`${HELP} var l = find('aeb:${DIM}'), c = l.containingComp; l.duplicate(); nudge(l); l.comment = 'a note'; c.layers.precompose([l.index], 'G', true);`);
@@ -462,6 +516,35 @@ test('P3-34, identity [8]: a root comp with neither marker nor comment stands in
   });
 });
 
+const UNMARK = (v: string): string => `${v}.comment = 'typed over'; while (${v}.markerProperty.numKeys > 0) { ${v}.markerProperty.removeKey(1); }`;
+const REHOME = `var h = compBy('Home'), i; for (i = 1; i <= h.numLayers; i++) { if (h.layer(i).source === s) { h.layer(i).replaceSource(d, false); break; } }`;
+for (const [name, comp, script] of [
+  ['the root comp duplicated as a backup, then typed over and unmarked', 'fig:12:1', `var h = compBy('Home'); h.duplicate(); ${UNMARK('h')}`],
+  ['a nested comp backed up and shown in its place, then typed over and unmarked', SPINNER, `var s = compBy('Spinner'), d = s.duplicate(); d.name = 'Backup'; ${REHOME} ${UNMARK('s')}`],
+  ['a layer of the root comp copied into a comp of the build, then the root comp unmarked', 'fig:12:1', `find('aeb:${CLOSE}').copyToComp(compBy('Spinner')); var h = compBy('Home'); ${UNMARK('h')}`],
+] as const) {
+  test(`P3-34, identity [8]: ${name}: COMP_NOT_WALKED, and every layer of it stays uncompared, on no holder elsewhere: each holder a walked comp has is a human's copy`, () => {
+    withRun((run) => {
+      run.session.edit(`${HELP} ${script}`);
+      const e = run.session.export(run.dir).export;
+      const r = read(run);
+      assert.deepEqual(rows(r, 'COMP_NOT_WALKED'), [comp]);
+      const tokens = (run.expected.comps.find((c) => c.id === comp) as ExportDoc['comps'][number]).layers.map((l) => l.identity.token);
+      assert.ok(tokens.length > 0);
+      for (const token of tokens) {
+        const id = token.slice(4);
+        assert.equal(r.identity.ids.layers[id], undefined, `${id} is on no holder: its comp was not walked`);
+        assert.deepEqual(r.moved.filter((m) => m.id === id), [], `${id} moved nowhere`);
+        assert.ok(r.uncompared.some((u) => u.id === id && /not walked/.test(u.reason)), `${id} is not compared`);
+        assert.deepEqual(rows(r, 'IDENTITY_LOW_CONFIDENCE').filter((at) => at === id), [], `${id} is no guess`);
+        for (const h of holdersOf(e, token)) assert.ok(r.added.some((a) => a.id === aeLayerId(h.identity.layerId) && a.copyOf === token), `Layer.id ${h.identity.layerId}, a holder of ${token}, is a human's copy`);
+      }
+      assert.ok(tokens.some((t) => holdersOf(e, t).length > 0), 'a walked comp holds a token of it');
+      assert.deepEqual(validate(r.doc, 'ae'), []);
+    });
+  });
+}
+
 test('P3-34, replay [4]: with no record a comp whose comment was typed over is that comp, by its name, with a row, and none of it reads deleted', () => {
   withRun((run) => {
     run.session.edit(`${HELP} compBy('Spinner').comment = 'client: loop this'; compBy('Spinner').duration = 3.5;`);
@@ -515,6 +598,83 @@ test('P3-34, identity [11]: a token with no entry in a run that was read is trea
   });
 });
 
+// ---------------------------------------------------------------------------- the layers the last merge disabled (P3-16)
+
+const KEPT = 'fig:99:9';
+const holdersOf = (e: ExportDoc, token: string): ExportLayer[] => e.comps.flatMap((c) => c.layers).filter((l) => l.identity.token === token);
+
+/** A layer the last merge disabled stands in Home, in no ancestor, with its token: the export of it with `script` run after, and the original's Layer.id. */
+const keptRun = (run: Run, script: string): { e: ExportDoc; original: number } => {
+  run.session.edit(`${HELP} var k = compBy('Home').layers.addSolid([1, 0, 0], 'Removed', 10, 10, 1); k.comment = 'aeb:${KEPT}'; k.enabled = false;`);
+  const original = (holdersOf(run.session.export(run.dir).export, `aeb:${KEPT}`)[0] as ExportLayer).identity.layerId;
+  if (script !== '') run.session.edit(`${HELP} var k = find('aeb:${KEPT}'); ${script}`);
+  return { e: run.session.export(run.dir).export, original };
+};
+
+/** One holder takes the kept id, `want`, and every other holder is a human's copy of it: no two layers on one id, no stranger, nothing the second read lints. */
+function keptHolds(run: Run, e: ExportDoc, records: IdMap, want: number, label: string): ReadExportResult {
+  const opts = { records, kept: new Set([KEPT]) };
+  const r = readExport(run.snapshot.doc, run.expected, e, {}, opts);
+  const holders = holdersOf(e, `aeb:${KEPT}`);
+  assert.equal(r.doc.comps.flatMap((c) => c.layers).filter((l) => l.id === KEPT).length, 1, `${label}: one layer holds the kept id`);
+  assert.equal(r.identity.ids.layers[KEPT], want, `${label}: and it is the original`);
+  for (const h of holders.filter((x) => x.identity.layerId !== want)) {
+    assert.ok(r.added.some((a) => a.id === aeLayerId(h.identity.layerId) && a.copyOf === `aeb:${KEPT}`), `${label}: Layer.id ${h.identity.layerId} is a human's copy of the kept layer, ${JSON.stringify(r.added)}`);
+  }
+  assert.ok(!r.added.some((a) => a.id === KEPT), `${label}: the kept layer is no human's`);
+  assert.deepEqual(r.items.filter((i) => i.code === 'IDENTITY_LOW_CONFIDENCE' && /no layer of the ancestor holds/.test(i.message)), [], `${label}: no holder reads as a stranger's paste`);
+  assert.deepEqual(validate(r.doc, 'ae'), [], label);
+  assert.deepEqual(ingestExport(run.snapshot.doc, run.expected, e, {}, opts).items.filter((i) => i.code === 'INGEST_LINT' || i.level === 'error').map((i) => i.message), [], `${label}: the second read lints clean`);
+  return r;
+}
+
+for (const [name, script, copies] of [['duplicated once', 'k.duplicate();', 1], ['copied into a comp the home comp shows', `k.copyToComp(compBy('Spinner'));`, 1], ['duplicated twice', 'k.duplicate(); k.duplicate();', 2]] as const) {
+  test(`P3-16, P3-34: a layer the last merge disabled, ${name}: the original keeps the kept id, by its Layer.id on record or with none the lowest, and every copy reads as a human's copy of it`, () => {
+    withRun((run) => {
+      const { e, original } = keptRun(run, script);
+      const holders = holdersOf(e, `aeb:${KEPT}`);
+      assert.equal(holders.length, copies + 1, 'the fake copied it as AE does');
+      assert.ok(holders.every((h) => h.identity.layerId >= original), 'p52: a copy holds a higher Layer.id');
+      for (const [label, records] of [['the record holds it', { ...run.records, layers: { ...run.records.layers, [KEPT]: original } }], ['the record lacks it', run.records]] as const) {
+        const r = keptHolds(run, e, records, original, `${name}, ${label}`);
+        assert.equal(r.added.filter((a) => a.copyOf === `aeb:${KEPT}`).length, copies, `${name}, ${label}: every copy is said`);
+        assert.deepEqual(rows(r, 'IDENTITY_LOW_CONFIDENCE').filter((at) => at === KEPT), label === 'the record holds it' ? [] : [KEPT], `${name}, ${label}: with no record, the lowest Layer.id is a choice, and the row says so`);
+      }
+    });
+  });
+}
+
+test('P3-16, P3-34: a layer the last merge disabled is the holder its Layer.id on record names, though another holder stands on a lower Layer.id, and with no record the lowest, with a row', () => {
+  withRun((run) => {
+    const { e, original } = keptRun(run, '');
+    // the record names a holder on a higher Layer.id than another, above it in the stack: no fake edit makes that, since a copy's id is higher (p52)
+    const home = e.comps.find((c) => c.id === 'fig:12:1') as ExportDoc['comps'][number];
+    const named = structuredClone(holdersOf(e, `aeb:${KEPT}`)[0] as ExportLayer);
+    named.identity.layerId = 99999;
+    named.identity.name = 'Removed 2';
+    home.layers.unshift(named);
+    keptHolds(run, e, { ...run.records, layers: { ...run.records.layers, [KEPT]: 99999 } }, 99999, 'on record');
+    const blind = keptHolds(run, e, run.records, original, 'not on record');
+    assert.deepEqual(rows(blind, 'IDENTITY_LOW_CONFIDENCE').filter((at) => at === KEPT), [KEPT]);
+    assert.deepEqual((blind.items.find((i) => i.code === 'IDENTITY_LOW_CONFIDENCE' && i.at === KEPT)?.data as { chosen: number; holders: number[] }).chosen, original);
+  });
+});
+
+test('P3-16, P3-34: a layer the last merge disabled, its token typed over, is that layer by its Layer.id on record, and with none a human\'s, as any layer that lost both is', () => {
+  withRun((run) => {
+    const { e, original } = keptRun(run, `k.comment = 'a note';`);
+    assert.deepEqual(holdersOf(e, `aeb:${KEPT}`), []);
+    const opts = (records: IdMap): { records: IdMap; kept: Set<string> } => ({ records, kept: new Set([KEPT]) });
+    const r = readExport(run.snapshot.doc, run.expected, e, {}, opts({ ...run.records, layers: { ...run.records.layers, [KEPT]: original } }));
+    assert.equal(r.identity.ids.layers[KEPT], original);
+    assert.deepEqual(r.added, [], 'no human layer');
+    assert.equal(layerOf(r.doc, KEPT).ae.comment, 'a note');
+    const blind = readExport(run.snapshot.doc, run.expected, e, {}, opts(run.records));
+    assert.equal(blind.identity.ids.layers[KEPT], undefined);
+    assert.deepEqual(blind.added.map((a) => a.id), [aeLayerId(original)]);
+  });
+});
+
 test('identity [10]: a comp a precompose made is said to hold the comment and marker it copied, not to be a copy of that comp', () => {
   withRun((run) => {
     run.session.edit(`${HELP} var l = find('aeb:${CLOSE}'); l.containingComp.layers.precompose([l.index], 'G', true);`);
@@ -552,6 +712,40 @@ for (const [name, layers, comps] of [['every id shifted up', 5000, 5000], ['ever
       const r = readOf(run, shifted(run.session.export(run.dir).export, layers, comps));
       assert.equal(renumbered(r), 1);
       assert.equal(r.items.find((i) => i.code === 'IDENTITY_IDS_RENUMBERED')?.level, 'warn');
+      assert.equal(r.identity.record, null);
+      assert.deepEqual([r.changes, r.added, r.deleted, r.moved], [[], [], [], []]);
+    });
+  });
+}
+
+// both sides of `other > own` (P3-34), for layers, for comps and for their sum, on records made of the untouched export's own ids: a hit on another token of the build counts other, a
+// hit on its own token own, and a Layer.id no layer holds neither
+const HERO = 'fig:12:50';
+const FITS: [string, boolean, number, number, (l: (t: string) => number, c: (id: string) => number) => IdMap][] = [
+  ['own 1, other 2 by a pair of layers swapped', false, 1, 2, (l) => ({ layers: { [MENU]: l(CLOSE), [CLOSE]: l(MENU), [FAB]: l(FAB) }, comps: {} })],
+  ['own 2, other 2', true, 2, 2, (l) => ({ layers: { [MENU]: l(CLOSE), [CLOSE]: l(MENU), [FAB]: l(FAB), [DIM]: l(DIM) }, comps: {} })],
+  ['own 2, other 3 by three layers in a cycle', false, 2, 3, (l) => ({ layers: { [MENU]: l(CLOSE), [CLOSE]: l(FAB), [FAB]: l(MENU), [DIM]: l(DIM), [HERO]: l(HERO) }, comps: {} })],
+  ['own 3, other 3', true, 3, 3, (l) => ({ layers: { [MENU]: l(CLOSE), [CLOSE]: l(FAB), [FAB]: l(MENU), [DIM]: l(DIM), [HERO]: l(HERO), [CTRL]: l(CTRL) }, comps: {} })],
+  ['own 1 layer, other 2 by two comps swapped', false, 1, 2, (l, c) => ({ layers: { [FAB]: l(FAB) }, comps: { 'fig:12:1': c(SPINNER), [SPINNER]: c('fig:12:1') } })],
+  ['own 3 by a layer and two comps, other 2 by a pair of layers swapped', true, 3, 2, (l, c) => ({ layers: { [MENU]: l(CLOSE), [CLOSE]: l(MENU), [FAB]: l(FAB) }, comps: { 'fig:12:1': c('fig:12:1'), [SPINNER]: c(SPINNER) } })],
+  ['own 1, five Layer.ids no layer holds', true, 1, 0, (l) => ({ layers: { [FAB]: l(FAB), [MENU]: 70001, [CLOSE]: 70002, [DIM]: 70003, [HERO]: 70004, [CTRL]: 70005 }, comps: {} })],
+];
+for (const [name, fit, own, other, recordOf] of FITS) {
+  test(`P3-34, the fit of the record: ${name} ${fit ? 'fits' : 'is dropped'}`, () => {
+    withRun((run) => {
+      const e = run.session.export(run.dir).export;
+      const l = (id: string): number => (holdersOf(e, `aeb:${id}`)[0] as ExportLayer).identity.layerId;
+      const c = (id: string): number => e.comps.find((x) => x.id === id)?.itemId as number;
+      const record = recordOf(l, c);
+      const r = readOf(run, e, record);
+      const said = r.items.filter((i) => i.code === 'IDENTITY_IDS_RENUMBERED');
+      if (fit) {
+        assert.deepEqual(said, []);
+        assert.equal(r.identity.record, record);
+        return;
+      }
+      assert.equal(said.length, 1);
+      assert.deepEqual(said[0]?.data, { own, other, twice: 0 });
       assert.equal(r.identity.record, null);
       assert.deepEqual([r.changes, r.added, r.deleted, r.moved], [[], [], [], []]);
     });
@@ -620,6 +814,82 @@ test('contract [7]: a Lottie comp ref with a space mints an id with none, so an 
     }
   } finally {
     b.cleanup();
+  }
+});
+
+// ---------------------------------------------------------------------------- what a gradient stream is filed under, and a note as typed
+
+// a note around a gradient layer's token, then its stops replaced through a preset (as edit-kitchen.ts does): paintsByToken files the streams by the token Node reads off the comment,
+// identity.held keeps the one the exporter read, and the two agree on every shape a note takes, so the stop edit reads on the layer it was made on
+const GRAD = 'fig:6:7';
+const OTHER_GRAD = 'fig:6:6';
+for (const note of [`client wants aeb:${GRAD}`, `aeb:${GRAD} bigger`, `a line above\raeb:${GRAD}`, `\taeb:${GRAD}`, `see aeb:${GRAD} and aeb:${OTHER_GRAD}`, `match aeb:${OTHER_GRAD}\raeb:${GRAD}`, 'a note']) {
+  test(`P3-17, P3-40: a gradient layer's note ${JSON.stringify(note)} files its streams where the exporter reads its token, and a stop edit reads on that layer`, () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'aeb-identity-grad-'));
+    try {
+      const res = buildAe(readEntry(path.join(CORPUS_DIR, 'ui-card-80.json.gz')).snapshot.doc, { out: path.join(tmp, 'handoff', 'card-01'), stateDir: path.join(tmp, '.aeb'), buildId: '01JB1DENT1TY000000000000AB', aeTarget: '26.5', assetRoot: tmp, planner: null, force: true });
+      const preset = path.join(tmp, 'human-stops.ffx');
+      writeFileSync(preset, genFfx(HUMAN_STOPS, 'fill'));
+      const s = new FakeSession({ appVersion: '26.5', failOnViolation: false });
+      s.build(res.dir);
+      const rd = <T>(f: string): T => JSON.parse(readFileSync(path.join(res.dir, f), 'utf8')) as T;
+      const records = recordsOf(s.export(res.dir).export);
+      s.edit(`
+        function fill(g) { var i, p, f; for (i = 1; i <= g.numProperties; i++) { p = g.property(i); if (p.matchName === 'ADBE Vector Graphic - G-Fill') { return p; } if (p.numProperties !== undefined && p.propertyType !== PropertyType.PROPERTY) { f = fill(p); if (f) { return f; } } } return null; }
+        var i, j, c, l = null; for (i = 1; i <= app.project.numItems; i++) { c = app.project.item(i); if (c instanceof CompItem) { for (j = 1; j <= c.numLayers; j++) { if (c.layer(j).id === ${records.layers[GRAD]}) { l = c.layer(j); } } } }
+        l.comment = ${JSON.stringify(note)};
+        l.containingComp.openInViewer(); app.executeCommand(2004); fill(l.property('ADBE Root Vectors Group')).selected = true; l.applyPreset(new File(${JSON.stringify(realToVirtual(preset))})); app.executeCommand(2004);`);
+      const x = s.export(res.dir);
+      const streams = paintsByToken(x.chunks);
+      const r = readExport(rd<Snapshot>('snapshot.json').doc, rd<ExportDoc>('expected.export.json'), x.export, streams, { records });
+      assert.ok(r.changes.some((c) => c.id === GRAD && c.pointer.endsWith('/stops')), `the stop edit reads on ${GRAD}: ${pointers(r).join(', ')}`);
+      assert.deepEqual(r.uncompared.filter((u) => u.id === GRAD && /stops/.test(u.pointer)), [], 'and its stops are compared');
+      assert.deepEqual(r.changes.filter((c) => c.id === OTHER_GRAD), [], `nothing reads on ${OTHER_GRAD}`);
+      const layer = x.export.comps.flatMap((c) => c.layers).find((l) => l.identity.layerId === records.layers[GRAD]) as ExportLayer;
+      const comp = x.export.comps.find((c) => c.layers.includes(layer))?.name;
+      const filed = Object.entries(streams).filter(([, list]) => list.some((p) => p.comp === comp && p.name === layer.identity.name)).map(([token]) => token);
+      assert.deepEqual(filed, [r.identity.held.get(GRAD) ?? ''], 'its streams stand under the token the exporter read off the comment, and under no other');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+}
+
+test('11.2: a note of the ancestor with white space at a line\'s ends, an empty line, an indented one or an empty first line, on a layer and a comp, reads no change untouched and stands byte for byte, and a note typed so is held as typed', () => {
+  const LAYER_NOTE = '  - keep the arc\r\tsecond line\t\r\rlast  ';
+  const COMP_NOTE = ' a comp note \r  indented';
+  const OPENS_EMPTY = '\r  after an empty line';
+  const ir = exampleIr();
+  (ir.comps.flatMap((c) => c.layers).find((l) => l.id === CLOSE) as Layer).ae.comment = LAYER_NOTE;
+  (ir.comps.flatMap((c) => c.layers).find((l) => l.id === MENU) as Layer).ae.comment = OPENS_EMPTY;
+  (ir.comps.find((c) => c.id === SPINNER) as AeirProject['comps'][number]).comment = COMP_NOTE;
+  const header = ir.comps.find((c) => c.name === 'Header') as AeirProject['comps'][number];
+  header.comment = `\r${OPENS_EMPTY}`;
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'aeb-identity-note-'));
+  try {
+    const res = buildAe(ir, { out: path.join(tmp, 'handoff', 'home-01'), stateDir: path.join(tmp, '.aeb'), buildId: '01JB1DENT1TY000000000000AA', aeTarget: '26.5' });
+    const s = new FakeSession({ appVersion: '26.5' });
+    s.build(res.dir);
+    const rd = <T>(f: string): T => JSON.parse(readFileSync(path.join(res.dir, f), 'utf8')) as T;
+    const snapshot = rd<Snapshot>('snapshot.json'), expected = rd<ExportDoc>('expected.export.json');
+    const records = recordsOf(s.export(res.dir).export);
+    for (const rec of [records, null]) {
+      const r = readExport(snapshot.doc, expected, s.export(res.dir).export, {}, rec === null ? {} : { records: rec });
+      assert.deepEqual(pointers(r), [], `untouched, ${rec === null ? 'with no record' : 'with the record'}`);
+      assert.equal(layerOf(r.doc, CLOSE).ae.comment, LAYER_NOTE);
+      assert.equal(layerOf(r.doc, MENU).ae.comment, OPENS_EMPTY);
+      assert.equal(r.doc.comps.find((c) => c.id === SPINNER)?.comment, COMP_NOTE);
+      assert.equal(r.doc.comps.find((c) => c.id === header.id)?.comment, `\r${OPENS_EMPTY}`);
+    }
+    // typed over the token, and on a line of its own below it, which the exporter takes out
+    for (const typed of ['  typed by hand\\t', `aeb:${FAB}\\r  typed by hand\\t`]) {
+      s.edit(`var i, j, c; for (i = 1; i <= app.project.numItems; i++) { c = app.project.item(i); if (c instanceof CompItem) { for (j = 1; j <= c.numLayers; j++) { if (c.layer(j).id === ${records.layers[FAB]}) { c.layer(j).comment = '${typed}'; } } } }`);
+      const r = readExport(snapshot.doc, expected, s.export(res.dir).export, {}, { records });
+      assert.deepEqual(pointers(r), [`${FAB}/ae/comment`], typed);
+      assert.equal(layerOf(r.doc, FAB).ae.comment, '  typed by hand\t', typed);
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
 });
 

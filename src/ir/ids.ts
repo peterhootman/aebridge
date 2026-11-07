@@ -110,16 +110,20 @@ export function commentToken(comment: string): string | null {
   return TOKEN_TEXT.exec(comment.replace(/\r\n|\r/g, '\n').split('\n').find((line) => TOKEN_TEXT.test(line)) ?? '')?.[2] ?? null;
 }
 
-/** A human's note with any token out of it: a build writes the first line, and the IR holds no token (11.2). */
+/**
+ * A human's note with any token out of it: a build writes the first line, and the IR holds no token (11.2). As the exporter's splitComment does with the token it reads, a line a token
+ * came out of is trimmed, and goes where nothing else stood on it; every other line stands as typed, an empty one or one at the head included.
+ */
 export function noteOf(comment: string): string {
   return comment
     .split(/\r\n|\r|\n/)
-    .map((line) => {
+    .flatMap((line) => {
       let out = line;
       for (let m = TOKEN_TEXT.exec(out); m !== null; m = TOKEN_TEXT.exec(out)) out = `${out.slice(0, m.index)}${m[1] as string}${out.slice(m.index + m[0].length)}`;
-      return out === line ? line : out.trim();
+      if (out === line) return [line];
+      const rest = out.trim();
+      return rest === '' ? [] : [rest];
     })
-    .filter((line, i, all) => line !== '' || all.length === 1 || i > 0)
     .join('\r');
 }
 

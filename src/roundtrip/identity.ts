@@ -16,7 +16,8 @@
 // stayed in its comp kept its id, so of those in reach one in the home comp is a copy whenever one stands outside it. Then a name kept, then the fewest leaves differing
 // from the ancestor, then the older id, so one export reads one way. Where that was a choice, or the one holder of a recorded token stands in the home comp under another
 // name, or the home comp is gone, IDENTITY_LOW_CONFIDENCE says so. A token with no holder and a record takes the one unclaimed layer in reach with its name and source kind, no token and
-// no marker, with that row.
+// no marker, with that row. A layer the last merge disabled (P3-16) is its Layer.id on record, or with none its oldest holder, since a copy takes a higher id (p52), with a row on
+// a choice, and its other holders are copies.
 //
 // Everything the decision leaves over is a human's and takes an id derived from its AE id, which reads the same on every ingest of one export: a human layer
 // is never in an ancestor (P3-2), so nothing needs its identity to persist in the project. What comes out is the export with one holder to each id and every
@@ -230,6 +231,26 @@ class Decide {
     return hit;
   }
 
+  /**
+   * A layer the last merge disabled (P3-16), which stands in AE and in no ancestor: decided as a token of the build is, since a human may copy it too. Its Layer.id on record is that
+   * layer, whatever its comment says; with none, of the layers that hold its token, the oldest, since AE never reuses a Layer.id and a copy takes a higher one, above its original in
+   * the stack (p52), with a row where that was a choice.
+   */
+  keptHolder(id: string, taken: ReadonlySet<ExportLayer>, byLayerId: ReadonlyMap<number, Holder>): Holder | null {
+    const token = `aeb:${id}`;
+    const recorded = this.record?.layers[id];
+    const onRecord = recorded === undefined ? undefined : byLayerId.get(recorded);
+    if (onRecord !== undefined && !taken.has(onRecord.layer)) return onRecord;
+    const holders = this.all.filter((h) => !taken.has(h.layer) && tokenOf(h.layer) === token).sort((x, y) => x.layer.identity.layerId - y.layer.identity.layerId);
+    const chosen = holders[0];
+    if (chosen === undefined) return null;
+    if (holders.length > 1) {
+      const said = recorded === undefined ? 'no Layer.id on record' : `the Layer.id on record, ${recorded}, is on none of them`;
+      this.items.push(item('warn', 'IDENTITY_LOW_CONFIDENCE', `"${chosen.layer.identity.name}": ${token}, a layer the last merge disabled, has ${holders.length} holders and ${said}, so Layer.id ${chosen.layer.identity.layerId} in comp "${chosen.comp.name}" is read as it, the oldest, since a copy takes a higher Layer.id (p52), and any other as a human copy`, id, { token, chosen: chosen.layer.identity.layerId, holders: holders.map((h) => h.layer.identity.layerId) }));
+    }
+    return chosen;
+  }
+
   layers(): void {
     const { expected, kept } = this.input;
     const byLayerId = new Map(this.all.map((h) => [h.layer.identity.layerId, h]));
@@ -265,14 +286,16 @@ class Decide {
       const hit = this.unclaimed(w, taken);
       if (hit !== null) assign(w.layer.identity.token, hit);
     }
-    const known = new Set(wanted.map((w) => w.layer.identity.token));
+    for (const id of [...kept].sort()) {
+      if (decided.has(id)) continue;
+      const hit = this.keptHolder(id, taken, byLayerId);
+      if (hit !== null) assign(`aeb:${id}`, hit);
+    }
+    // a holder of a token of the build, or of a layer the last merge disabled, that is not that layer is a human's copy of it
+    const known = new Set([...wanted.map((w) => w.layer.identity.token), ...[...kept].map((id) => `aeb:${id}`)]);
     for (const { layer, comp } of this.all) {
       if (taken.has(layer)) continue;
       const token = tokenOf(layer);
-      if (token !== null && kept.has(idOfToken(token)) && !decided.has(idOfToken(token))) {
-        assign(token, { layer, comp });
-        continue;
-      }
       const id = aeLayerId(layer.identity.layerId);
       this.layerId.set(layer, id);
       if (token === null) continue;

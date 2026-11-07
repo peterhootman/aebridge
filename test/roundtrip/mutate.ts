@@ -1023,6 +1023,8 @@ function* identityMoves(c: LayerMoves, a: ExportLayer, compsToPoint: string[]): 
   const who = a.identity as unknown as Record<string, unknown>;
   yield fieldMove('identity name', [{ id, pointer: '/name' }], who, 'name', `${a.identity.name}x`, { holds: (again) => (layerIn(again, token)?.identity.name === a.identity.name ? null : `the name reads ${layerIn(again, token)?.identity.name}`) });
   yield fieldMove('identity comment', [{ id, pointer: '/ae/comment' }], who, 'comment', `${a.identity.comment}x`, { holds: (_again, read) => (layerOfDoc(read, id)?.ae.comment === a.identity.comment ? null : `the comment reads ${layerOfDoc(read, id)?.ae.comment}`) });
+  // a note typed with white space at a line's ends, which the document holds as typed: only a line a token came out of is trimmed (11.2)
+  yield fieldMove('identity comment spaced', [{ id, pointer: '/ae/comment' }], who, 'comment', `  ${a.identity.comment}x\t\r\tsecond `, { holds: (_again, read) => (layerOfDoc(read, id)?.ae.comment === a.identity.comment ? null : `the comment reads ${JSON.stringify(layerOfDoc(read, id)?.ae.comment)}`) });
   const source = a.source;
   if (source === undefined) return;
   const s = source as unknown as Record<string, unknown>;
@@ -1113,6 +1115,7 @@ function* compMoves(a: ExportComp, e: ExportComp): Generator<Move> {
   const held = { holds };
   yield fieldMove('comp name', row('/name'), a as unknown as Record<string, unknown>, 'name', `${a.name}x`, held);
   if (a.comment !== undefined) yield fieldMove('comp comment', row('/comment'), a as unknown as Record<string, unknown>, 'comment', `${a.comment}x`, { holds: holdsComp(id, a, was, e, inDoc('comment')) });
+  if (a.comment !== undefined) yield fieldMove('comp comment spaced', row('/comment'), a as unknown as Record<string, unknown>, 'comment', ` ${a.comment}x  `, { holds: holdsComp(id, a, was, e, inDoc('comment')) });
   if (a.label !== undefined) yield fieldMove('comp label', row('/label'), a as unknown as Record<string, unknown>, 'label', (a.label + 1) % 16, { holds: holdsComp(id, a, was, e, inDoc('label')) });
   yield fieldMove('comp size', row('/width'), s, 'width', a.settings.width + 1, held);
   yield fieldMove('comp size', row('/height'), s, 'height', a.settings.height + 1, held);
@@ -1140,11 +1143,16 @@ function humanLayerOf(from: ExportLayer, n: number, name: string, source?: Expor
   return out;
 }
 
-/** Moves that need the whole document: a comp's rate, the stack, a layer gone, added or moved, a copy, a comp added, references by id, and every way a human types over a token (P3-28). */
+/** Moves that need the whole document: a comp's rate, the stack, a layer gone, added or moved, a copy, a layer gone with a look-alike the unclaimed rule must not take (P3-34), a comp added, references by id, and every way a human types over a token (P3-28). */
 function* documentMoves(entry: CorpusEntry, actual: ExportDoc): Generator<Move> {
   const byToken = (t: string): ExportLayer => entry.expected.comps.flatMap((c) => c.layers).find((l) => l.identity.token === t) as ExportLayer;
   const held = (l: ExportLayer): boolean => entry.expected.comps.some((c) => c.layers.some((x) => x.identity.token === l.identity.token));
   const leaning = (comp: ExportComp, t: string): boolean => comp.layers.some((l) => l.flags.parent === t || l.flags.matte?.source === t || [...walked(l.props)].some(({ node }) => !isGroup(node) && node.value === t));
+  const kinds = new Map<string, ExportLayer>();
+  for (const l of actual.comps.flatMap((c) => c.layers)) if (l.source !== undefined && !kinds.has(l.source.kind)) kinds.set(l.source.kind, l);
+  // a marker that says whose it is: a script layer's says nothing on an export older than the marker's id, so a copy of one has truly lost both and is rightly taken
+  const marked = (l: ExportLayer): boolean => markerLeaf(l).some((m) => m.comment === 'aeb' && (m.params?.['id'] || m.params?.['nodeId']));
+  let lookAlike = 500;
   for (const comp of actual.comps) {
     const ec = entry.expected.comps.find((c) => c.id === comp.id) as ExportComp;
     const s = comp.settings as unknown as Record<string, unknown>;
@@ -1204,11 +1212,52 @@ function* documentMoves(entry: CorpusEntry, actual: ExportDoc): Generator<Move> 
         undo: () => void comp.layers.splice(at_, 1),
         holds: (_again, read) => (read.added.length === 1 && read.added[0]?.copyOf === last.identity.token && read.identity.ids.layers[id] === last.identity.layerId ? null : `read as ${JSON.stringify(read.added)}, ${read.identity.ids.layers[id]}`),
       };
+      // a layer deleted and a human's layer like it left where the unclaimed rule of P3-34 could take it: none is the one layer in reach with its name and kind and neither token nor
+      // marker, so the deletion stands, the look-alike is a human's, and no op addresses it
+      const name = last.identity.name;
+      const deletedWith = (kind: string, made: ExportLayer[], copyOf?: string, into?: ExportComp): Move => ({
+        kind,
+        rows: [{ id, pointer: '' }],
+        unrecorded: [],
+        apply: () => {
+          comp.layers.splice(at_, 1);
+          if (into === undefined) comp.layers.splice(at_, 0, ...made);
+          else actual.comps.push(into);
+        },
+        undo: () => {
+          if (into === undefined) comp.layers.splice(at_, made.length);
+          else actual.comps.pop();
+          comp.layers.splice(at_, 0, last);
+        },
+        holds: (again, read) => {
+          if (!read.deleted.includes(id) || layerIn(again, last.identity.token) !== undefined) return `not deleted: ${id} reads on Layer.id ${read.identity.ids.layers[id]}`;
+          if (read.identity.ids.layers[id] !== undefined) return `the deleted ${id} is on record as ${read.identity.ids.layers[id]}`;
+          const got = read.doc.comps.flatMap((c) => c.layers).filter((l) => l.name === name && read.added.some((a) => a.id === l.id && (copyOf === undefined || a.copyOf === copyOf)));
+          return got.length === made.length ? null : `${got.length} of ${made.length} look-alikes read as a human's${copyOf !== undefined ? ` copy of ${copyOf}` : ''}: ${JSON.stringify(read.added)}`;
+        },
+      });
+      // two of its kind with its name: the rule takes one or none, never the first or the ranked one
+      yield deletedWith('layer deleted, two like it added', [humanLayerOf(last, lookAlike++, name), humanLayerOf(last, lookAlike++, name)]);
+      // another kind with its name: a precomp look-alike could show the comp it stands in, so none is one
+      const other = [...kinds].find(([k]) => k !== last.source?.kind && k !== 'precomp')?.[1];
+      yield deletedWith('layer deleted, another kind with its name added', [other !== undefined ? humanLayerOf(other, lookAlike++, name, other.source) : humanLayerOf(last, lookAlike++, name, { kind: last.source?.kind === 'camera' ? 'light' : 'camera' } as ExportLayer['source'])]);
+      // a copy of another build layer, its marker kept, renamed to the deleted layer and its comment cleared: of its kind where one stands, so that only the marker tells them apart
+      const donors = [...comp.layers, ...actual.comps.flatMap((c) => c.layers)].filter((l) => l !== last && marked(l) && l.source?.kind !== 'precomp');
+      const donor = donors.find((l) => l.source?.kind === last.source?.kind) ?? donors[0];
+      if (donor !== undefined) {
+        const copy = structuredClone(donor);
+        copy.identity = { token: '', comment: '', layerId: 900000 + lookAlike++, name };
+        Object.assign(copy.flags, { parent: null, matte: null });
+        yield deletedWith('layer deleted, a marked copy renamed to it', [copy], donor.identity.token);
+      }
+      // its kind and its name, in a comp nothing shows: out of reach of its home comp
+      const away = { id: '', itemId: 900000 + lookAlike++, name: 'A comp nothing shows', settings: structuredClone(comp.settings), markers: [], layers: [humanLayerOf(last, lookAlike++, name)] } as ExportComp;
+      yield deletedWith('layer deleted, one like it out of reach', away.layers, undefined, away);
     }
     for (const l of comp.layers.slice(0, 3)) {
       const id = l.identity.token.slice(4);
       const who = l.identity as unknown as Record<string, unknown>;
-      const hasMarker = markerLeaf(l).some((m) => m.comment === 'aeb' && (m.params?.['id'] || m.params?.['nodeId'])); // a script layer's says nothing on an older export
+      const hasMarker = marked(l);
       const note = (kind: string, token: string, comment: string, unrecorded?: null): Move => ({
         kind,
         rows: [{ id, pointer: '/ae/comment' }],
@@ -1231,8 +1280,6 @@ function* documentMoves(entry: CorpusEntry, actual: ExportDoc): Generator<Move> 
     }
   }
   const main = actual.comps[0] as ExportComp;
-  const kinds = new Map<string, ExportLayer>();
-  for (const l of actual.comps.flatMap((c) => c.layers)) if (l.source !== undefined && !kinds.has(l.source.kind)) kinds.set(l.source.kind, l);
   const sample = main.layers[0] as ExportLayer;
   const humans = [...[...kinds].map(([kind, l]) => ({ name: `A human ${kind}`, from: l, source: l.source as ExportLayer['source'] })), { name: 'A human camera', from: sample, source: { kind: 'camera' } as ExportLayer['source'] }, { name: 'A human light', from: sample, source: { kind: 'light' } as ExportLayer['source'] }];
   for (const [n, h] of humans.entries()) {

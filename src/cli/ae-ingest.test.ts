@@ -199,6 +199,14 @@ test('P3-16: the layers the last merge disabled read as kept at ingest: no human
   assert.deepEqual(report(path.join(cwd, 'work')).filter((i) => ['IDENTITY_LOW_CONFIDENCE', 'HUMAN_LAYER_ADDED'].includes(i.code)), []);
   const doc = JSON.parse(readFileSync(path.join(cwd, 'work', 'x.aeir.json'), 'utf8')) as AeirProject;
   assert.ok(doc.comps.flatMap((c) => c.layers).some((l) => l.id === 'fig:99:9'), 'it stands in AE, so it stands in the document');
+  // a human's copy of it stands above it on a higher Layer.id, as AE duplicates (p52): the copy is the human's, and the kept id stays on the original
+  const copied: ExportDoc = { ...held, comps: held.comps.map((c) => (c.name === 'Home' ? { ...c, layers: [{ ...(c.layers[0] as typeof strays), identity: { ...strays.identity, layerId: 100000, token: 'aeb:fig:99:9', name: 'Removed 2' } }, ...c.layers] } : c)) };
+  assert.equal((await run(['ae', 'ingest', exportFile(b, copied), '-o', 'work/y.aeir.json'], cwd)).code, 0);
+  const added = report(path.join(cwd, 'work')).filter((i) => i.code === 'HUMAN_LAYER_ADDED');
+  assert.deepEqual(added.map((i) => [i.at, (i.data as { copyOf?: string }).copyOf]), [['ae:A0000000000000000000100000', 'aeb:fig:99:9']], 'one human layer, the copy, and it says whose');
+  assert.deepEqual(report(path.join(cwd, 'work')).filter((i) => i.code === 'INGEST_LINT' || /no layer of the ancestor holds/.test(i.message)), []);
+  const two = JSON.parse(readFileSync(path.join(cwd, 'work', 'y.aeir.json'), 'utf8')) as AeirProject;
+  assert.deepEqual(two.comps.flatMap((c) => c.layers).filter((l) => l.id === 'fig:99:9').map((l) => l.name), ['Removed'], 'one fig:99:9 in the document, the original');
 });
 
 test('an export the schema refuses is refused here, and -o may not be the export itself', async () => {

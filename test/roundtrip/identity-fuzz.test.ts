@@ -1,6 +1,7 @@
 // The ground truth of who is who (P3-43): seeded runs of random edits on the fake, each read against what the script knows it did, which is no copy of the code under test. A
 // wrong answer with a row is a guess that says so, and one with no row fails the test. A layer the home comp can no longer reach reads deleted (P3-34), wherever it stands, and a
-// copy pasted and its original deleted is a cut and paste, the same layer on a new id (p52). One build and one saved project serve every seed: a reopen is what makes this quick.
+// copy pasted and its original deleted is a cut and paste, the same layer on a new id (p52). A layer of a comp on record that the walk cannot reach, since a human cleared its comment and
+// marker and no walked comp shows it, is on no holder, and a row is no excuse there (COMP_NOT_WALKED). One build and one saved project serve every seed: a reopen is what makes this quick.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -79,6 +80,8 @@ function runSeed(base: Base, seed: number, tally: Tally): void {
   const truth = new Map<string, number | 'deleted'>(Object.entries(base.records.layers));
   const pasted = new Map<string, Set<number>>(); // what a paste or copyToComp made of a token: the same layer once the original goes
   const home = new Map(base.expected.comps.flatMap((c) => c.layers.map((l) => [l.identity.token.slice(4), base.records.comps[c.id] as number] as const)));
+  // the comps the exporter walks from: a build's comps hold its marker and root token, a copy of a comp or a precompose's comp copies both, and a comp typed over and cleared of its marker holds neither
+  const rooted = new Set<number>(Object.values(base.records.comps));
   const log: string[] = [];
   const newIn = (before: State, after: State): number[] => [...after.layers.values()].flat().filter((x) => ![...before.layers.values()].flat().includes(x));
   const steps = 1 + Math.floor(r() * 5);
@@ -86,7 +89,7 @@ function runSeed(base: Base, seed: number, tally: Tally): void {
     const live = [...truth].filter(([, v]) => v !== 'deleted') as [string, number][];
     if (live.length === 0) break;
     const [tok, id] = pick(live);
-    const op = pick(['dup', 'dup', 'rm', 'rename', 'noteover', 'noteafter', 'noteabove', 'pre', 'pre', 'pre2', 'compdup', 'copyto', 'paste', 'cut', 'kick', 'rmcopy', 'rmleft']);
+    const op = pick(['dup', 'dup', 'rm', 'rename', 'noteover', 'noteafter', 'noteabove', 'pre', 'pre', 'pre2', 'compdup', 'copyto', 'paste', 'cut', 'kick', 'rmcopy', 'rmleft', 'unmark', 'unmark']);
     const here = compOf(st, id) as number;
     const originals = new Set(live.map(([, v]) => v));
     const spare = [...st.layers.values()].flat().filter((x) => !originals.has(x));
@@ -100,7 +103,19 @@ function runSeed(base: Base, seed: number, tally: Tally): void {
         case 'noteafter': st = edit(`var l = byId(${id}); l.comment = l.comment + ' bigger'`); break;
         case 'noteabove': st = edit(`var l = byId(${id}); l.comment = 'see aeb:${pick(live)[0]}\\r' + l.comment`); break;
         case 'kick': st = edit(`kick(byId(${id}))`); break;
-        case 'compdup': st = edit(`compId(${here}).duplicate()`); break;
+        case 'compdup': {
+          const after = edit(`compId(${here}).duplicate()`);
+          const fresh = [...after.layers.keys()].find((x) => !st.layers.has(x)) as number;
+          if (rooted.has(here)) rooted.add(fresh);
+          st = after;
+          break;
+        }
+        case 'unmark': {
+          if (!rooted.has(here) || rooted.size < 2) break;
+          st = edit(`var c = compId(${here}); c.comment = 'typed ${k}'; while (c.markerProperty.numKeys > 0) { c.markerProperty.removeKey(1); }`);
+          rooted.delete(here);
+          break;
+        }
         case 'copyto':
         case 'paste': {
           const to = pick([...st.layers.keys()]);
@@ -126,6 +141,7 @@ function runSeed(base: Base, seed: number, tally: Tally): void {
           const idx = sel.map((x) => list.indexOf(x) + 1).sort((a, b) => a - b);
           const after = edit(`compId(${here}).layers.precompose([${idx.join(',')}], 'G${k}', true)`);
           const fresh = [...after.layers.keys()].find((x) => !st.layers.has(x)) as number;
+          if (rooted.has(here)) rooted.add(fresh);
           const inner = after.layers.get(fresh) as number[];
           idx.forEach((n, i) => {
             const old = list[n - 1] as number;
@@ -147,7 +163,15 @@ function runSeed(base: Base, seed: number, tally: Tally): void {
   const addresses = Object.values(res.identity.ids.layers);
   assert.equal(new Set(addresses).size, addresses.length, `seed ${seed}: two ids on one Layer.id`);
   assert.deepEqual(validate(res.doc, 'ae'), [], `seed ${seed} [${log.join(', ')}]`);
+  const walked = new Set([...rooted].filter((c) => st.layers.has(c)).flatMap((c) => [...reach(st, c)]));
   for (const [tok, did] of truth) {
+    // a layer whose home comp stands and was not walked is not compared, whoever holds its token: no guess, with a row or without (P3-34)
+    const homeComp = home.get(tok) as number;
+    if (st.layers.has(homeComp) && !walked.has(homeComp)) {
+      if (res.identity.ids.layers[tok] === undefined) tally.right++;
+      else tally.wrong.push(`seed ${seed} ${tok} [${log.join(', ')}] its comp was not walked, and it reads on ${res.identity.ids.layers[tok]}`);
+      continue;
+    }
     const at = did === 'deleted' ? undefined : compOf(st, did);
     const gone = did === 'deleted' || at === undefined || !reach(st, home.get(tok) as number).has(at);
     const got = res.identity.ids.layers[tok];
