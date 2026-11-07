@@ -16,8 +16,11 @@ SVG or PNG export.
 2. **Claude animates in code.** Claude writes motion against the imported scene with a small TypeScript API
    (selectors by Figma name or id, keyframes, eases, staggers, springs), previews it as PNG frames, contact
    sheets and an HTML player, then builds an After Effects project with real keyframes and eases.
-3. **Round trip (planned, Phase 3).** Human edits in After Effects will be exported back (without plugins) and
-   merged with the next Claude pass without clobbering the animator's keyframes. Only the export exists today.
+3. **Round trip (Phase 3, in progress).** An animator's edits in After Effects come back without plugins: the bundle's
+   exporter saves them, `aeb ae ingest` reads them onto the build that made the project, and `aeb merge` merges them three
+   ways with Claude's next pass, reporting every conflict in a `merge.md` a person can answer. The update build, which writes
+   the merge back into the animator's project without clobbering their keyframes, is not built yet: `aeb build ae --update`
+   answers `UPDATE_UNSUPPORTED`.
 
 ## Requirements
 
@@ -43,7 +46,7 @@ SVG or PNG export.
 ## Status
 
 Phases 0, 1 and 2 are built. Phase 2's exit, Claude animating in code with every ease round-tripping through After Effects, is met
-on After Effects 26.5 on macOS (`docs/ARCHITECTURE.md` sections 13 and 21). Phase 3, the round trip of a human's edits, is not built. Today: a Figma frame becomes an editable After Effects project, and Claude can animate it in code. Phase 1's exit criterion as written is met
+on After Effects 26.5 on macOS (`docs/ARCHITECTURE.md` sections 13 and 21). Phase 3, the round trip of a human's edits, is half built on the branch `phase3-wip`: the read side (the exporter and `aeb ae ingest`) and the three-way merge (`aeb merge`) are built and under review, and the update build, its gate and the exit run on real After Effects are not (`docs/dev-notes/phase3-contracts.md`, `docs/dev-notes/phase3-review/README.md`). Today: a Figma frame becomes an editable After Effects project, Claude can animate it in code, and an animator's edits read back and merge with Claude's next pass. Phase 1's exit criterion as written is met
 (2026-10-30, `docs/ARCHITECTURE.md` section 13): the four fixture frames with a Figma export build live on After Effects 26.5 with no
 failed layer, each passes `aeb evidence ingest --preview none --figma` with exit 0 (all 25 text layers), and no text reads back another
 style or string. The fifth frame, Root, has no Figma export and is checked against the preview. The preview is not the gate. From a clone it
@@ -57,7 +60,7 @@ After Effects measurements are under `probes/ae-26.5-macos/`.
 ```
 bin/aeb.js            CLI entry (uses dist/aeb.cjs, falls back to src/ in development)
 src/                  Node side: ir, shared, figma, svg, lottie, plan, fonts, motion, raster, render,
-                      build, ae, cli, canvaskit
+                      build, ae, roundtrip, cli, canvaskit
 runtime/              hand-written ES3 ExtendScript: builder, exporter, lib (shim, stringify, evidence)
 probes/               live After Effects probe scripts and their committed results per AE version
 dist/                 committed bundle, built runtime and vendored CanvasKit and lottie-web
