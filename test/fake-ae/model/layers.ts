@@ -107,6 +107,10 @@ export abstract class LayerApi extends ApiObject implements Owner {
   _compFps(): number {
     return this._comp._fps;
   }
+  _expressionScope(): { index: number; name: string; comp: string; hasLayer(name: string): boolean } {
+    const comp = this._comp;
+    return { index: this.index, name: this._name, comp: comp._name, hasLayer: (n) => comp._layers.some((l) => !l._removed && l._name === n) };
+  }
   _stretchOf(): number {
     return this._stretch;
   }

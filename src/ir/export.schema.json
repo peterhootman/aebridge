@@ -600,6 +600,9 @@
         "expressionOff": {
           "type": "string"
         },
+        "expressionError": {
+          "type": "string"
+        },
         "played": {
           "$ref": "#/$defs/PlayedReadings"
         }

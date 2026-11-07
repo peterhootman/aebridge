@@ -1139,7 +1139,7 @@ AEB.X.value = function (ctx, v, pvtName, layer) {
 
 AEB.X.readProp = function (ctx, p, layer) {
   var pvtName = AEB.X.pvt(p), out = { mn: String(p.matchName), type: AEB.X.has(AEB.X.TYPE_NAMES, pvtName) ? AEB.X.TYPE_NAMES[pvtName] : 'Custom' };
-  var nk = 0, k, played, expression = null;
+  var nk = 0, k, played, expression = null, v;
   try {
     nk = p.numKeys;
   } catch (e) {
@@ -1184,9 +1184,31 @@ AEB.X.readProp = function (ctx, p, layer) {
   }
   if (expression !== null) {
     out.expression = expression;
+    v = AEB.X.expressionError(p);
+    if (v !== '') {
+      out.expressionError = v;
+    }
   }
   ctx.propCount++;
   return out;
+};
+
+// What AE says of an enabled expression once it has run: '' where it runs, AE's text where it fails (p55: an expression naming a layer a comp delete took
+// reads expressionEnabled true and 'Expression disabled. Error at line 1 ...'). It is evaluated first, at the comp's time 0, under the export's
+// beginSuppressDialogs (99-main.jsx), so the text is this run's and no error dialog stops the export; a read that throws says nothing.
+AEB.X.expressionError = function (p) {
+  var s = '';
+  try {
+    p.valueAtTime(0, false);
+  } catch (e) {
+    // the error is read below
+  }
+  try {
+    s = p.expressionError;
+  } catch (e2) {
+    return '';
+  }
+  return typeof s === 'string' ? s : (s === null || s === undefined ? '' : String(s));
 };
 
 
@@ -1320,8 +1342,11 @@ AEB.X.readPlayed = function (ctx, p, pvtName, layer) {
 //   text ('\r' paragraph breaks), font (the PostScript name AE holds), size, fill (only when applyFill),
 //   stroke { color, width, overFill } (only when applyStroke), tracking, leading, baselineShift,
 //   justification (the index of section 3.2, -1 for MULTIPLE_JUSTIFICATIONS), caps (24.0+), spaceAfter and
-//   spaceBefore (24.0+), box { size, vAlign, firstBaselineFromTop, autoFit } for box text (vAlign and the pin on
-//   24.6+), and runs (24.3+, [] when the text has one style).
+//   spaceBefore (24.0+), box { size, vAlign, firstBaselineFromTop, autoFit } for box text (vAlign, the pin and autoFit on
+//   24.6+, autoFit by the IR's name of each policy: HEIGHT is HEIGHT_CURSOR, what a build writes for Figma's auto height), and runs
+//   ([] when the text has one style). Where the runs cannot be read (AE below 24.3, a characterRange that throws, or a scan past
+//   RUN_SCAN_LIMIT) the document holds no runs at all and `ae.runsUnread` says why: [] would say one style, which a reader
+//   takes for a human's edit of every run a build wrote, and the reason would stay in AE (ctx.notes reach no export).
 // Everything AE reports beyond the IR goes into `ae`: autoLeading, composedLineCount, baselineLocs, boxTextPos,
 // pointText, the enum names (justification, fontCapsOption, boxVerticalAlignment, boxAutoFitPolicy), the
 // fontObject facts (postScriptName, familyName, styleName, isSubstitute) and, where one differs from AE's default, the
@@ -1329,13 +1354,19 @@ AEB.X.readPlayed = function (ctx, p, pvtName, layer) {
 // Runs: a CharacterRange reads a mixed attribute as undefined, so ranges are split in halves (explicit stack,
 // left half first) until each range is uniform or one character long, then neighbours with equal styles are
 // merged. A range may not span the final carriage return, so the scan stops before it. All 25 members of a range go through this (P3-39): the four of
-// RUN_FIELDS on every run, and those of AEB.X.ATTRS.run where they differ from AE's default. Leading and kerning read undefined with no mix (p49), so they
-// do not split a range, and a written number is found through autoLeading and autoKernType, which it moves. strokeColor reads undefined on every range and
-// is not read.
+// RUN_FIELDS on every run, and those of AEB.X.ATTRS.run where they differ from AE's default. Leading and kerning read undefined where no number was
+// written (p49), so undefined alone is no mix, and a written number is found through autoLeading and autoKernType, which it moves. On a range where every
+// character holds a written number (autoLeading false, autoKernType NO_AUTO_KERN, which a build leaves on every character it writes), undefined is a mix of
+// two numbers, and the range splits (AEB.X.WRITTEN_BY). strokeColor reads undefined on every range and is not read.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
 
 AEB.X.RUN_FIELDS = [['font', 'font'], ['fontSize', 'size'], ['fillColor', 'fill'], ['tracking', 'tracking']];
+// The pops of the halving scan: 2,000 characters alternating in style take 3,999, so a list of runs stays near 2,000 members, far under the 10,000 member rule.
 AEB.X.RUN_SCAN_LIMIT = 4000;
+// The member a written number moves, and what it reads where every character of a range holds one (p49).
+AEB.X.WRITTEN_BY = { leading: ['autoLeading', false], kerning: ['autoKernType', 'NO_AUTO_KERN'] };
+// The IR's name of each BoxAutoFitPolicy: HEIGHT is HEIGHT_CURSOR, which a build writes for Figma's auto height (builder 60-text.jsx AEB.AUTOFIT).
+AEB.X.AUTOFIT_NAMES = { NONE: 'NONE', HEIGHT_CURSOR: 'HEIGHT', HEIGHT_PRECISE_BOUNDS: 'HEIGHT_PRECISE_BOUNDS', HEIGHT_BASELINE: 'HEIGHT_BASELINE' };
 AEB.X.CAPS_NAMES = { FONT_NORMAL_CAPS: 'NORMAL', FONT_ALL_CAPS: 'ALL', FONT_SMALL_CAPS: 'SMALL', FONT_ALL_SMALL_CAPS: 'ALL_SMALL' };
 AEB.X.JUSTIFICATION = ['LEFT_JUSTIFY', 'RIGHT_JUSTIFY', 'CENTER_JUSTIFY', 'FULL_JUSTIFY_LASTLINE_LEFT',
   'FULL_JUSTIFY_LASTLINE_RIGHT', 'FULL_JUSTIFY_LASTLINE_CENTER', 'FULL_JUSTIFY_LASTLINE_FULL'];
@@ -1446,7 +1477,8 @@ AEB.X.textOut = function (ctx, td) {
         }
         if (typeof td['boxAutoFitPolicy'] !== 'undefined') {
           ae.boxAutoFitPolicy = AEB.X.enumName('BoxAutoFitPolicy', td['boxAutoFitPolicy']);
-          box.autoFit = ae.boxAutoFitPolicy === 'NONE' ? 'NONE' : 'HEIGHT';
+          // a policy this table does not know goes out by AE's name, which the IR cannot hold and a reader rows
+          box.autoFit = AEB.X.has(AEB.X.AUTOFIT_NAMES, ae.boxAutoFitPolicy) ? AEB.X.AUTOFIT_NAMES[ae.boxAutoFitPolicy] : ae.boxAutoFitPolicy;
         }
       } catch (e4) {
         // an older build
@@ -1454,15 +1486,27 @@ AEB.X.textOut = function (ctx, td) {
     }
     o.box = box;
   }
-  o.runs = [];
-  if (ctx.caps.characterRange) {
+  v = null;
+  if (!ctx.caps.characterRange) {
+    ae.runsUnread = 'no characterRange below After Effects 24.3';
+  } else {
     try {
       if (typeof td['characterRange'] === 'function') {
-        o.runs = AEB.X.textRuns(ctx, td);
+        v = AEB.X.textRuns(ctx, td);
+        if (v === null) {
+          ae.runsUnread = 'scan limit: more than ' + AEB.X.RUN_SCAN_LIMIT + ' ranges read, so its runs are not exported';
+        }
+      } else {
+        ae.runsUnread = 'no characterRange on this document';
       }
     } catch (e5) {
-      ctx.notes.push('text runs unreadable: ' + AEB.X.errText(e5));
+      ae.runsUnread = 'unreadable: ' + AEB.X.errText(e5);
     }
+  }
+  if (v !== null) {
+    o.runs = v;
+  } else {
+    ctx.notes.push('text runs of one document not exported: ' + ae.runsUnread);
   }
   o.ae = ae;
   return o;
@@ -1481,7 +1525,7 @@ AEB.X.runRows = function (td) {
 
 // The style of a character range, and whether any attribute reads as mixed (undefined): all the run's fields, what differs from AE's default among those of the table.
 AEB.X.rangeStyle = function (cr, rows) {
-  var st = { mixed: false, values: {} }, i, v;
+  var st = { mixed: false, values: {} }, unwritten = {}, i, v, k, by;
   for (i = 0; i < AEB.X.RUN_FIELDS.length; i++) {
     v = AEB.X.member(cr, AEB.X.RUN_FIELDS[i][0]);
     if (v === undefined) {
@@ -1494,8 +1538,17 @@ AEB.X.rangeStyle = function (cr, rows) {
     v = AEB.X.attr(cr, rows[i]);
     if (v === undefined) {
       st.mixed = st.mixed || rows[i][1] !== null;
+      unwritten[rows[i][0]] = true;
     } else if (!AEB.X.sameAttr(v, rows[i][1])) {
       st.values[rows[i][0]] = v;
+    }
+  }
+  for (k in AEB.X.WRITTEN_BY) {
+    if (AEB.X.has(AEB.X.WRITTEN_BY, k) && AEB.X.has(unwritten, k)) {
+      by = AEB.X.WRITTEN_BY[k];
+      if (AEB.X.has(st.values, by[0]) && st.values[by[0]] === by[1]) {
+        st.mixed = true;
+      }
     }
   }
   return st;
@@ -1517,7 +1570,7 @@ AEB.X.sameStyle = function (a, b) {
   return true;
 };
 
-// Returns the runs ([] when the whole text has one style).
+// Returns the runs ([] when the whole text has one style), or null where the scan ran past its budget.
 AEB.X.textRuns = function (ctx, td) {
   var text = String(td.text), end = text.length, stack, runs = [], merged = [], rows = AEB.X.runRows(td), r, st, mid, guard = 0, i, k, last, out = [];
   if (end && text.charAt(end - 1) === '\r') {
@@ -1540,8 +1593,7 @@ AEB.X.textRuns = function (ctx, td) {
     }
   }
   if (stack.length) {
-    ctx.notes.push('text runs: scan limit reached, runs not exported for one document');
-    return out;
+    return null;
   }
   for (i = 0; i < runs.length; i++) {
     last = merged.length ? merged[merged.length - 1] : null;

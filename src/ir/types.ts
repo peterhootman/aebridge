@@ -95,7 +95,8 @@ export type SourceInfo =
   // pointer, which AE keeps and a merge must not write over (P3-30), with `members` where the row is on a static text document and names the ones it locks (P3-41)
   | { kind: 'ae'; appVersion: string; project?: string; exportedAt: string; base?: string; next?: string; from?: SourceInfo; shifted?: Record<string, Record<string, string[]>>; ids?: IdMap; notHeld?: { id: string; pointer: string; members?: string[] }[] }
   // from: the scene's own source, kept through a motion pass (P2-22: build reads fileKey and version from it, the compare renderBounds)
-  | { kind: 'motion'; script: string; base: string; from?: SourceInfo };
+  // seed: what Math.random was seeded from, written where the script drew from it or gave one (section 6), so a rerun can say it drew the same
+  | { kind: 'motion'; script: string; base: string; from?: SourceInfo; seed?: string };
 
 export interface Folder {
   id: string;
@@ -571,7 +572,8 @@ export interface TextDocument {
   spaceAfter?: number;
   spaceBefore?: number;
   // firstBaselineFromTop: absolute px, written to boxFirstBaselineAlignmentMinimum on 24.6+ (measured p03)
-  box?: { size: Vec2; vAlign: 'TOP' | 'CENTER' | 'BOTTOM'; firstBaselineFromTop?: number; autoFit?: 'NONE' | 'HEIGHT' };
+  // autoFit: HEIGHT is Figma's auto height, which a build writes as HEIGHT_CURSOR; the other two policies are AE's names, which a human sets and a round trip keeps
+  box?: { size: Vec2; vAlign: 'TOP' | 'CENTER' | 'BOTTOM'; firstBaselineFromTop?: number; autoFit?: 'NONE' | 'HEIGHT' | 'HEIGHT_PRECISE_BOUNDS' | 'HEIGHT_BASELINE' };
   // characterRange on AE 24.3+; decorations become helper shapes
   runs: {
     start: number;
@@ -715,6 +717,7 @@ export interface RawProperty {
   keys?: Keyframe<unknown>[];
   expression?: string;
   expressionOff?: string; // exports only: an expression a human switched off, which plays nothing and stands in the project (P3-39)
+  expressionError?: string; // exports only: what AE says of an enabled expression it evaluated, where it fails (section 6, p55): the ingest's EXPRESSION_ERROR
   played?: PlayedReadings; // exports only: what AE plays between the keys, read by the exporter (L-39)
 }
 
@@ -1447,6 +1450,7 @@ export interface ExportLayer {
 // what `motion(name, fn)` returns and the loader of section 7.1 executes
 export interface MotionScript {
   name: string;
+  seed?: string; // what motion(name, fn, { seed }) gave, as a string: it seeds Math.random for the callback
   apply(doc: AeirProject, api: MotionApi): { doc: AeirProject; report: ReportItem[] };
 }
 

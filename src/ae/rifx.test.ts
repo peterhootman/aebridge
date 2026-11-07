@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  assertWhole,
   chunkMatchName,
   chunkText,
   paintsByToken,
@@ -350,4 +351,60 @@ test('P3-17: a stream joins its paint by the layer\'s cmta and the paint tdmn it
   assert.equal(paints['aeb:fig:1:2']?.[1]?.stops, null);
   assert.match(paints['aeb:fig:1:2']?.[1]?.error as string, /no Color Stops/);
   assert.equal(readGradients(chunks)[0]?.comment, 'aeb:fig:1:2\rsecond line');
+});
+
+// Group F of the second attack: the reader's three survivors, each held on the general case.
+
+const RED = (r: number): string => gradientXml([[0, 0.5, r, 0, 0, 1], [1, 0.5, 0, 0, 1, 1]], [[0, 0.5, 1], [1, 0.5, 1]]);
+const G_FILL = 'ADBE Vector Graphic - G-Fill', G_STROKE = 'ADBE Vector Graphic - G-Stroke';
+const comp = (name: string, ...layers: Buffer[]): Buffer => list('Item', [chunk('idta', Buffer.alloc(16)), utf8(name), ...layers]);
+const cmta = (text: string): Buffer => chunk('cmta', Buffer.from(text, 'utf8'));
+/** A property of a paint as AE saves one inside a tdgp, keyed `n` times or static. */
+const prop = (mn: string, n: number): Buffer[] => {
+  const tdbs: Buffer[] = [chunk('tdsb', Buffer.alloc(4)), chunk('cdat', Buffer.alloc(8))];
+  if (n > 0) tdbs.push(list('list', [chunk('lhd3', Buffer.alloc(52)), ...Array.from({ length: n }, () => chunk('ldat', Buffer.alloc(64)))]));
+  return [tdmn(mn), list('tdbs', tdbs)];
+};
+
+test('F-rifx-comp-is-layer-name: a stream names the comp that holds its layer, two comps of one layer name apart, a folder between them', () => {
+  const buf = rifx('Egg!', [
+    comp('Comp A', layer('L', cmta('aeb:fig:1:2'), tdmn(G_FILL), ...gradStream([RED(0.25)], 0))),
+    list('Item', [chunk('idta', Buffer.alloc(16)), utf8('Solids')]),
+    comp('Comp B', layer('L', cmta('aeb:fig:1:3'), tdmn(G_FILL), ...gradStream([RED(0.75)], 0))),
+  ]);
+  const stops = (r: number): unknown => ({ color: [{ pos: 0, mid: 0.5, rgb: [r, 0, 0] }, { pos: 1, mid: 0.5, rgb: [0, 0, 1] }], alpha: [{ pos: 0, mid: 0.5, a: 1 }, { pos: 1, mid: 0.5, a: 1 }] });
+  assert.deepEqual(paintsByToken(walkRifx(buf)), {
+    'aeb:fig:1:2': [{ paint: 0, keyed: false, stops: stops(0.25), layer: 0, comp: 'Comp A', name: 'L' }],
+    'aeb:fig:1:3': [{ paint: 0, keyed: false, stops: stops(0.75), layer: 1, comp: 'Comp B', name: 'L' }],
+  });
+});
+
+test('F-rifx-stream-scan-past-siblings: a stream reads only its own LIST, a keyed sibling after a static one or before it, on the flat layout and on AE\'s tdgp layout', () => {
+  const read = (...layers: Buffer[]): unknown[] => readGradients(walkRifx(rifx('Egg!', [comp('C', ...layers)]))).map((g) => [g.keyed, g.keyCount, g.stops?.color[0]?.rgb[0] ?? null]);
+  // the fake's save: every child of the layer at one depth
+  assert.deepEqual(read(layer('L', tdmn(G_FILL), ...gradStream([RED(0.25)], 0), tdmn(G_STROKE), ...gradStream([RED(0.75)], 2))), [[false, 0, 0.25], [true, 2, 0.75]]);
+  assert.deepEqual(read(layer('L', tdmn(G_FILL), ...gradStream([RED(0.75)], 2), tdmn(G_STROKE), ...gradStream([RED(0.25)], 0))), [[true, 2, 0.75], [false, 0, 0.25]]);
+  assert.deepEqual(read(layer('L', tdmn(G_FILL), ...gradStream([], 1), tdmn(G_STROKE), ...gradStream([RED(0.75)], 0))), [[true, 1, null], [false, 0, 0.75]], 'a stream with no blob takes none of the next one\'s');
+  assert.deepEqual(read(layer('L', tdmn(G_FILL), ...gradStream([RED(0.25)], 0), tdmn(G_STROKE), ...gradStream([], 1))), [[false, 0, 0.25], [true, 1, null]]);
+  // AE's save: the paint's properties in a tdgp, Colors among them
+  const paint = (colors: Buffer[], opacityKeys: number): Buffer => list('tdgp', [tdmn('ADBE Root Vectors Group'), list('tdgp', [tdmn(G_FILL), list('tdgp', [...prop('ADBE Vector Blend Mode', 0), ...colors, ...prop('ADBE Vector Fill Opacity', opacityKeys), tdmn('ADBE Group End')])])]);
+  assert.deepEqual(read(layer('L', paint(gradStream([RED(0.25)], 0), 3))), [[false, 0, 0.25]], 'a static stream followed by a keyed Opacity is static');
+  assert.deepEqual(read(layer('L', paint(gradStream([RED(0.25)], 2), 0))), [[true, 2, 0.25]], 'a keyed stream counts its own keys');
+  assert.deepEqual(read(layer('L', paint(gradStream([RED(0.25)], 2), 3))), [[true, 2, 0.25]], 'and none of its sibling\'s');
+});
+
+test('F-rifx-truncation-ignores-header: a project cut short by any number of bytes is refused, the whole file and one with bytes past its end are read', () => {
+  const whole = rifx('Egg!', [comp('C', layer('L', tdmn(G_FILL), ...gradStream([RED(0.5)], 0)))]);
+  assert.equal(whole.readUInt32BE(4) + 8, whole.length);
+  for (const cut of [1, 2, 7, 8, 9, 64]) {
+    const short = whole.subarray(0, whole.length - cut);
+    assert.throws(() => assertWhole(short, 'short.aep'), (e: unknown) => {
+      assert.ok(e instanceof RifxError);
+      assert.equal(e.code, 'RIFX_TRUNCATED');
+      assert.deepEqual(e.details, { bytes: whole.length - cut, declared: whole.length }, `cut by ${cut}`);
+      return true;
+    });
+  }
+  assertWhole(whole, 'whole.aep');
+  assertWhole(Buffer.concat([whole, Buffer.alloc(16)]), 'longer.aep');
 });

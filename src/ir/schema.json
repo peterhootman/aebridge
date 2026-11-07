@@ -338,6 +338,9 @@
             },
             "from": {
               "$ref": "#/$defs/SourceInfo"
+            },
+            "seed": {
+              "type": "string"
             }
           },
           "required": [
@@ -2773,6 +2776,9 @@
         "expressionOff": {
           "type": "string"
         },
+        "expressionError": {
+          "type": "string"
+        },
         "played": {
           "$ref": "#/$defs/PlayedReadings"
         }
@@ -4187,7 +4193,9 @@
               "type": "string",
               "enum": [
                 "NONE",
-                "HEIGHT"
+                "HEIGHT",
+                "HEIGHT_PRECISE_BOUNDS",
+                "HEIGHT_BASELINE"
               ]
             }
           },

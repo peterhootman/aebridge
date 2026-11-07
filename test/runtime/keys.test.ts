@@ -15,7 +15,7 @@ import type { AeirProject, BezierPath, FontRef, Layer } from '../../src/ir/types
 import { compareExports, runBundle } from '../fake-ae/index.ts';
 import type { ExportDoc } from '../fake-ae/types.ts';
 import { decodeChannel, installBundle, runBuild } from './bundle.ts';
-import { everyTrack, selector, track } from './keys-fixture.ts';
+import { everyTrack, flaggedSpatial, selector, track } from './keys-fixture.ts';
 import { ENUMS, MockAE, ShapeM, TextDocumentM, type Key } from './mock-ae.ts';
 
 type AnyRec = Record<string, any>;
@@ -144,6 +144,27 @@ test('the same document through the real build, the fake AE and the exporter: no
     assert.equal(fr.run.summary.built, 5);
     const expected = JSON.parse(readFileSync(r.expected, 'utf8')) as ExportDoc;
     assert.deepEqual(compareExports(fr.export, expected), []);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('F-spatial-continuous-from-temporal: spatial keys continuous in time and not in space, and the reverse, go through the real build, the fake AE and the exporter with no export diff', () => {
+  const base = mkdtempSync(path.join(os.tmpdir(), 'aeb-keys-'));
+  try {
+    const out = path.join(base, 'handoff', 'keys-01');
+    const r = buildAe(flaggedSpatial() as unknown as AeirProject, { out, stateDir: path.join(base, '.aeb'), buildId: '01JBKEYS000000000000000000', aeTarget: '26.5', assetRoot: base });
+    const fr = runBundle(out, { appVersion: '26.5x89' });
+    assert.deepEqual([fr.calls.violations, fr.calls.internalErrors, fr.calls.uncaught], [[], [], []]);
+    const expected = JSON.parse(readFileSync(r.expected, 'utf8')) as ExportDoc;
+    assert.deepEqual(compareExports(fr.export, expected), []);
+    const flags = (e: ExportDoc): unknown[] => {
+      const l = e.comps.flatMap((c) => c.layers).find((x) => x.identity.token === 'aeb:fig:2:5');
+      const pos = JSON.parse(JSON.stringify(l?.props)).children.find((c: { mn: string }) => c.mn === 'ADBE Transform Group').children.find((c: { mn: string }) => c.mn === 'ADBE Position');
+      return pos.keys.map((k: { ae: { temporalContinuous: boolean; spatialContinuous: boolean } }) => [k.ae.temporalContinuous, k.ae.spatialContinuous]);
+    };
+    assert.deepEqual(flags(fr.export), [[false, false], [true, false], [false, true], [false, false]], 'what the export reads, flag by flag');
+    assert.deepEqual(flags(expected), flags(fr.export));
   } finally {
     rmSync(base, { recursive: true, force: true });
   }

@@ -90,7 +90,7 @@
           "$ref": "#/$defs/Record%3Cstring%2Cnumber%3E"
         },
         "layers": {
-          "$ref": "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-74074-75361-src_ir_types.ts-74054-75365-src_ir_types.ts-73953-75366-src_ir_types.ts-73293-77009-src_ir_types.ts-0-84745%3E"
+          "$ref": "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-74713-76000-src_ir_types.ts-74693-76004-src_ir_types.ts-74592-76005-src_ir_types.ts-73932-77648-src_ir_types.ts-0-85384%3E"
         },
         "warnings": {
           "type": "array",
@@ -410,7 +410,7 @@
         "type": "number"
       }
     },
-    "Record<string,structure-src_ir_types.ts-74074-75361-src_ir_types.ts-74054-75365-src_ir_types.ts-73953-75366-src_ir_types.ts-73293-77009-src_ir_types.ts-0-84745>": {
+    "Record<string,structure-src_ir_types.ts-74713-76000-src_ir_types.ts-74693-76004-src_ir_types.ts-74592-76005-src_ir_types.ts-73932-77648-src_ir_types.ts-0-85384>": {
       "type": "object",
       "additionalProperties": {
         "type": "object",

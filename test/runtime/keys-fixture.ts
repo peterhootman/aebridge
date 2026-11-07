@@ -113,3 +113,26 @@ export function everyTrack(): AnyRec {
   doc['footage'] = [];
   return doc;
 }
+
+/**
+ * Spatial keys whose flags stand apart, as AE allows and the corpus never holds (every spatial key of it reads temporal and spatial continuity alike): a key continuous in time and
+ * not in space, and the reverse, on a layer's Position and a shape group's, each with the block a read of AE writes, so the build writes the flags as they stand (F-spatial-continuous-from-temporal).
+ */
+export function flaggedSpatial(): AnyRec {
+  const doc = everyTrack();
+  const ease = [{ speed: 0, influence: 33.33 }];
+  // a layer's Position holds three tangent elements and a group's two, as AE reports them (p04)
+  const key = (t: number, v: number[], dims: number, flags: AnyRec): AnyRec => ({ t, v, ae: { interpIn: 'BEZIER', interpOut: 'BEZIER', easeIn: ease, easeOut: ease, tanIn: new Array(dims).fill(0), tanOut: new Array(dims).fill(0), temporalAutoBezier: false, spatialAutoBezier: false, ...flags } });
+  const keys = (dims: number): AnyRec => ({ owner: 'human', keys: [
+    key(0, [0, 0], dims, { temporalContinuous: false, spatialContinuous: false }),
+    key(15, [50, 0], dims, { temporalContinuous: true, spatialContinuous: false }),
+    key(30, [50, 50], dims, { temporalContinuous: false, spatialContinuous: true }),
+    key(45, [0, 50], dims, { temporalContinuous: false, spatialContinuous: false }),
+  ] });
+  const flagged = layer('fig:2:5', 'shape', 'Flagged', {
+    transform: { anchor: k([0, 0]), position: keys(3), scale: k([100, 100]), rotation: k(0) },
+    contents: [{ kind: 'group', id: 'g5', name: 'Group', enabled: true, items: [], transform: { anchor: k([0, 0]), position: keys(2), scale: k([100, 100]), rotation: k(0), skew: k(0), skewAxis: k(0), opacity: k(100) } }],
+  });
+  (doc['comps'][0]['layers'] as AnyRec[]).push(flagged);
+  return doc;
+}

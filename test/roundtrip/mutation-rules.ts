@@ -125,6 +125,8 @@ export const NOT_HELD = new Set<string>([
   "unwritten leaf: ADBE Text Properties/ADBE Text Animators/ADBE Text Animator:n/ADBE Text Selectors/ADBE Text Selector:n/ADBE Text Range Advanced/ADBE Text Selector Smoothness",
   // A box is where a human leaves it: the IR holds no place for one in its layer, and a first baseline is pinned at TOP alone, so a resize, a fit or another alignment reads a row of the second read and no more.
   "static box autoFit: /doc",
+  "static box autoFit HEIGHT_PRECISE_BOUNDS: /doc",
+  "static box autoFit HEIGHT_BASELINE: /doc",
   "static box size: /doc",
   "static box vAlign BOTTOM: /doc",
   "static box vAlign CENTER: /doc",
@@ -383,6 +385,8 @@ export const KINDS: readonly string[] = [
   "static baseline shift",
   "static blend",
   "static box autoFit",
+  "static box autoFit HEIGHT_PRECISE_BOUNDS",
+  "static box autoFit HEIGHT_BASELINE",
   "static box size",
   "static box to point",
   "static box vAlign BOTTOM",

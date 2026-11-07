@@ -131,10 +131,14 @@ const BOX_DEFAULT: Readonly<Record<string, unknown>> = { vAlign: 'TOP', autoFit:
 
 const withDefault = (table: Readonly<Record<string, unknown>>, field: string, v: unknown): unknown => v ?? table[field];
 
+/** The IR's names of BoxAutoFitPolicy (the exporter's AEB.X.AUTOFIT_NAMES): HEIGHT is HEIGHT_CURSOR, and every policy but NONE fits the box's height to its text. */
+export const BOX_AUTOFIT = ['NONE', 'HEIGHT', 'HEIGHT_PRECISE_BOUNDS', 'HEIGHT_BASELINE'] as const;
+export const fitsHeight = (autoFit: unknown): boolean => autoFit !== undefined && autoFit !== 'NONE' && (BOX_AUTOFIT as readonly unknown[]).includes(autoFit);
+
 /** A box AE fits to its text keeps the width alone: lc-remap-03 built [139, 45] and reads [139, 30.8351402282715], on 4 of 4 box texts of a real export. */
 function sameBox(a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined): boolean {
   if (a === undefined || b === undefined) return a === b;
-  const fitted = a['autoFit'] === 'HEIGHT' && b['autoFit'] === 'HEIGHT';
+  const fitted = fitsHeight(a['autoFit']) && fitsHeight(b['autoFit']);
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => {
     if (k === 'size' && fitted) return sameNumber((a[k] as number[])[0] as number, (b[k] as number[])[0] as number);
     return sameList('plain', withDefault(BOX_DEFAULT, k, a[k]), withDefault(BOX_DEFAULT, k, b[k]));
@@ -217,9 +221,13 @@ export interface TextDiff {
   notHeld: string[]; // what AE reports and no field can say
 }
 
-/** Whether the IR can say this value of an attribute: a text of two justifications reads -1, and ALL_SMALL is no caps of the schema's. */
+/** Whether the IR can say this value of an attribute: a text of two justifications reads -1, ALL_SMALL is no caps of the schema's, and a fit policy AE names that the exporter's table does not is none of the IR's. */
 function holds(field: string, value: unknown): boolean {
   if (field === 'caps') return value === undefined || (TEXT_CAPS as readonly unknown[]).includes(value);
+  if (field === 'box') {
+    const fit = (value as { autoFit?: unknown } | undefined)?.autoFit;
+    return fit === undefined || (BOX_AUTOFIT as readonly unknown[]).includes(fit);
+  }
   return field !== 'justification' || (typeof value === 'number' && value >= 0);
 }
 
@@ -232,6 +240,8 @@ const TEXT_CAPS = ['NORMAL', 'ALL', 'SMALL'] as const;
 export function textDiff(actual: Record<string, unknown>, expected: Record<string, unknown>, reading: Reading = FROM_EXPORT): TextDiff {
   const fields: string[] = [];
   const notHeld = documentMembersThatDiffer(actual, expected);
+  // the exporter could not read this text's runs (50-text.jsx textOut): no run is compared, and the document keeps the ones it held (TEXT_RUNS_UNREAD)
+  const unread = runsUnread(actual) !== undefined;
   const text = typeof actual['text'] === 'string' ? (actual['text'] as string) : '';
   for (const f of new Set([...Object.keys(expected), ...Object.keys(actual)])) {
     if (f === 'runs' || f === 'ae' || overRun(f, expected)) continue;
@@ -239,8 +249,8 @@ export function textDiff(actual: Record<string, unknown>, expected: Record<strin
   }
   if ((actual['ae'] as { autoLeading?: unknown } | undefined)?.autoLeading === true) notHeld.push('autoLeading');
   if (boxMoved(actual, expected)) notHeld.push('boxTextPos');
-  if (reading.runs === true) notHeld.push(...runMembersThatDiffer(actual, expected));
-  if (fields.includes('text')) return { fields, notHeld: [...new Set(notHeld)] };
+  if (reading.runs === true && !unread) notHeld.push(...runMembersThatDiffer(actual, expected));
+  if (fields.includes('text') || unread) return { fields, notHeld: [...new Set(notHeld)] };
   const end = text.endsWith('\r') ? text.length - 1 : text.length;
   const a = perChar(actual, end), b = perChar(expected, end);
   for (let i = 0; i < end; i++) {
@@ -251,6 +261,12 @@ export function textDiff(actual: Record<string, unknown>, expected: Record<strin
     }
   }
   return { fields, notHeld: [...new Set(notHeld)] };
+}
+
+/** Why the exporter sent no runs for a text document, where it could not read them: below 24.3, a scan past its budget, a range that threw. */
+export function runsUnread(native: unknown): string | undefined {
+  const why = ((native as { ae?: { runsUnread?: unknown } } | null | undefined)?.ae)?.runsUnread;
+  return typeof why === 'string' ? why : undefined;
 }
 
 /** A leaf's value on both sides, by its RawProperty type. */

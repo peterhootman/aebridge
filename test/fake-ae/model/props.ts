@@ -100,6 +100,8 @@ export interface Owner {
   /** The comp's current time in seconds (what Property.value reads). */
   _time(): number;
   _ownerKind(): 'shape' | 'text' | 'av' | 'comp' | 'camera' | 'light';
+  /** Where an expression on this owner runs, for the text of AE's error: a layer's index, name and comp, and whether its comp holds a layer of a name. */
+  _expressionScope?(): { index: number; name: string; comp: string; hasLayer(name: string): boolean };
   /**
    * Why a key time written now would be ambiguous, or null. Whether setValuesAtTimes takes layer or composition time
    * on a layer with a non-zero startTime (or a stretch) is unmeasured (3.1, probe P12), so the bridge writes keys only
@@ -330,6 +332,8 @@ export class PropNode extends TreeNode {
   keys: Key[] = [];
   expression = '';
   expressionEnabled = false;
+  /** AE's error for the expression as it last ran: an expression is run by value and by valueAtTime under it, and '' until then (a model: p57 measures it). */
+  expressionErrorText = '';
   /** Dashes children before addProperty: setValue throws and the stroke renders solid (measured p12). */
   hidden = false;
   /** Position only. */
@@ -871,7 +875,19 @@ export class PropertyApi extends PropertyBaseApi {
     this._p.expressionEnabled = Boolean(v);
   }
   get expressionError(): string {
-    return '';
+    return this._p.expressionEnabled && this._p.expression !== '' ? this._p.expressionErrorText : '';
+  }
+  /**
+   * The one failure the fake models, p55's: an expression naming a layer its comp does not hold, as `thisComp.layer("name")`, reads expressionEnabled true, falls back to the
+   * value under it and says AE's text. Every other expression runs. The text is filled when AE runs the expression, which a value read does; whether AE fills it before is p57's.
+   */
+  _runExpression(): boolean {
+    const p = this._p;
+    const scope = p.owner._expressionScope?.();
+    const named = [...p.expression.matchAll(/thisComp\.layer\(\s*(["'])((?:(?!\1).)*)\1\s*\)/g)].map((m) => m[2] as string);
+    const missing = scope === undefined ? undefined : named.find((n) => !scope.hasLayer(n));
+    p.expressionErrorText = missing === undefined || scope === undefined ? '' : `Expression disabled. Error at line 1 in property \u2018${p.name}\u2019 of layer ${scope.index} (\u2018${scope.name}\u2019) in comp \u2018${scope.comp}\u2019. Error: layer named \u2018${missing}\u2019 is missing or does not exist. It may have been renamed, moved, or deleted, or the name may have been mistyped`;
+    return missing === undefined;
   }
 
   // ---- separation (ADBE Position and its followers)
@@ -935,7 +951,8 @@ export class PropertyApi extends PropertyBaseApi {
   // text `value` is the identity, and p06 reads a static property through it.
   _afterExpression(v: unknown): unknown {
     const p = this._p;
-    if (!p.expressionEnabled || p.expression === '' || p.expression === 'value') return v;
+    if (!p.expressionEnabled || p.expression === '') return v;
+    if (!this._runExpression() || p.expression === 'value') return v;
     if (typeof v === 'number') return v + EXPRESSION_OFFSET;
     return Array.isArray(v) ? v.map((x) => (typeof x === 'number' ? x + EXPRESSION_OFFSET : x)) : v;
   }

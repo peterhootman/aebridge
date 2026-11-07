@@ -1,6 +1,6 @@
 // What every layer style leaf reads where no build wrote it (P3-39): the 97 leaves of p53, on a style never applied, a style applied and untouched, on a solid, a shape and a text
 // layer alike, 0 differing (probes/results/26.5-mac/p53_styles.json, probes/ae-26.5-macos/REPORT.md section 22). Generated once from that file and committed, so nothing reads a probe
-// at run time; test/roundtrip/style-defaults.test.ts holds the two equal. null is a leaf with no value to read, NO_VALUE, whose `value` throws (p53). A leaf a build does write is held
+// at run time; test/roundtrip/reads.test.ts "the 97 leaves of a layer style are p53's" holds the two equal. null is a leaf with no value to read, NO_VALUE, whose `value` throws (p53). A leaf a build does write is held
 // to what it wrote, and this table is for the ones it does not: Noise on a built Drop Shadow, which read as nothing until a table said what it should read (secondread [6]).
 export const STYLE_DEFAULTS: Readonly<Record<string, number | readonly number[] | null>> = {
   'ADBE Global Angle2': 120, // Global Light Angle

@@ -484,6 +484,62 @@ test('styled runs: applied through characterRange on 24.3+ and read back as runs
   assert.ok(codes(old.run).includes('TEXT_RUNS_SKIPPED'));
 });
 
+/** The text document the exporter sends for the Phase 0 build's first text, built with `text` and `runs` on `version`. */
+function exportedText(text: string, runs: AnyRec[], version?: string): AnyRec {
+  const { ae, b, run } = build({
+    ...(version !== undefined ? { version } : {}),
+    mutate: (ir) => {
+      const k = ir['comps'][0]['layers'][0]['doc']['k'];
+      k['text'] = text;
+      k['runs'] = runs;
+    },
+  });
+  assert.equal((run['summary'] as AnyRec)['failed'], 0, JSON.stringify(run['warnings']));
+  const before = ae.saves.length;
+  ae.runFile(`${b.dir}/aeb-export.jsx`);
+  const doc = JSON.parse(decodeChannel(ae.saves[before]!.folders, 'export')) as AnyRec;
+  return doc['comps'][0]['layers'][0]['props']['children'].find((c: AnyRec) => c['mn'] === 'ADBE Text Properties')['children'][0]['value'] as AnyRec;
+}
+
+/** Every other character from the second sized 48 over a text of `n` characters: a run boundary at every character. */
+const alternating = (n: number): AnyRec[] => Array.from({ length: Math.floor(n / 2) }, (_, i) => ({ start: 2 * i + 1, end: 2 * i + 2, size: 48 }));
+const spans = (t: AnyRec): number[][] => (t['runs'] as AnyRec[]).map((r) => [r['start'] as number, r['end'] as number]);
+
+test('styled runs: the scan reads a text of 2,000 alternating characters whole, and on one character more it says the runs went unread, never runs [] (F-run-scan-limit-drift)', () => {
+  // 2,000 alternating characters take 3,999 pops of the halving scan and 2,001 take 4,001: the two sides of RUN_SCAN_LIMIT 4000, which bounds a list near 2,000 runs, far under the 10,000 member rule
+  const whole = exportedText('a'.repeat(2000), alternating(2000));
+  assert.equal((whole['runs'] as AnyRec[]).length, 2000);
+  assert.deepEqual(spans(whole).slice(-2), [[1998, 1999], [1999, 2000]]);
+  assert.deepEqual([(whole['runs'] as AnyRec[])[1]?.['size'], (whole['runs'] as AnyRec[])[0]?.['size']], [48, 36]);
+  assert.equal(whole['ae']['runsUnread'], undefined);
+  const past = exportedText('a'.repeat(2001), alternating(2001));
+  assert.ok(!('runs' in past), 'no runs list, which would read as one style');
+  assert.match(String(past['ae']['runsUnread']), /^scan limit/);
+});
+
+test('styled runs: AE 24.3 and later read the runs, 24.2 says they went unread (F-characterrange-gate-24-4)', () => {
+  for (const version of ['24.3x55', '24.4x1', '25.0x1', '26.5x89']) {
+    const t = exportedText('Hello world', [{ start: 6, end: 11, size: 48 }], version);
+    assert.deepEqual(spans(t), [[0, 6], [6, 11]], version);
+    assert.equal((t['runs'] as AnyRec[])[1]?.['size'], 48, version);
+    assert.equal(t['ae']['runsUnread'], undefined, version);
+  }
+  const old = exportedText('Hello world', [], '24.2x10');
+  assert.ok(!('runs' in old), 'a version with no characterRange cannot say the text has one style');
+  assert.match(String(old['ae']['runsUnread']), /24\.3/);
+});
+
+test('styled runs: a text that ends in a paragraph break scans to the character before it, and one that does not scans to its end (F-final-cr-guard-newline)', () => {
+  // the mock refuses a range over the final carriage return, as the scan's guard says AE does (mock-ae.ts characterRange)
+  const title = exportedText('Title\r', [{ start: 0, end: 2, size: 48 }]);
+  assert.deepEqual(spans(title), [[0, 2], [2, 5]]);
+  assert.equal(title['ae']['runsUnread'], undefined);
+  const two = exportedText('a\rb\r', [{ start: 2, end: 3, size: 48 }]);
+  assert.deepEqual(spans(two), [[0, 2], [2, 3]]);
+  const last = exportedText('Hello world', [{ start: 10, end: 11, size: 48 }]);
+  assert.deepEqual(spans(last), [[0, 10], [10, 11]], 'the last character of a text with no final break is scanned too');
+});
+
 test('exporter pages channel: one-line JSON pages with a crc32 trailer, nothing saved', () => {
   const ae = new MockAE();
   const b = installBundle(ae, loadFixture() as AnyRec, { exportConfig: { buildId: null, scope: 'full', full: true, channel: 'pages' } });

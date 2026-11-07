@@ -76,7 +76,8 @@ export function runScript(file: string, doc: AeirProject, opts: RunOptions = {},
   const helpers = bindHelpers(() => bound, (code, message) => void report.push(motionItem('info', code, message)));
   const script = opts.script ?? file;
   try {
-    const loaded = loadScript(file, helpers, load);
+    // the seed follows the script's name without its extension, as a cl: id does (P3-32): a .ts and a .js copy draw the same
+    const loaded = loadScript(file, helpers, { seed: path.parse(script).name, ...load });
     const comp = work.comps.find((c) => c.name === loaded.script.name);
     if (comp === undefined) {
       throw new MotionError('MOTION_COMP_NOT_FOUND', `${path.basename(file)} animates comp ${JSON.stringify(loaded.script.name)}, and this document holds ${work.comps.map((c) => JSON.stringify(c.name)).join(', ')}`);
@@ -101,6 +102,8 @@ export function runScript(file: string, doc: AeirProject, opts: RunOptions = {},
     const finished = finishMotion(work, report, { noSeparate: opts.noSeparate === true, rebased, scene: doc });
     reportGuides(finished, shownGuides, report);
     finished.meta.source = { kind: 'motion', script, base: doc.id, from: doc.meta.source };
+    // written only where it says something, so a script that draws nothing writes the document it wrote before (the Phase 2 identity)
+    if (loaded.random.drawn() > 0 || loaded.script.seed !== undefined) finished.meta.source.seed = loaded.random.seed;
     // what a caller gets for report.json: the scene's own report, then this run's, which already holds what the planner said
     finished.report = [...doc.report, ...report];
     return finished;

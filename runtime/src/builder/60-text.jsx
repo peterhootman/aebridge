@@ -35,7 +35,9 @@ AEB.TEXT_DOC = 'ADBE Text Document';
 AEB.JUSTIFICATION = ['LEFT_JUSTIFY', 'RIGHT_JUSTIFY', 'CENTER_JUSTIFY', 'FULL_JUSTIFY_LASTLINE_LEFT',
   'FULL_JUSTIFY_LASTLINE_RIGHT', 'FULL_JUSTIFY_LASTLINE_CENTER', 'FULL_JUSTIFY_LASTLINE_FULL'];
 AEB.CAPS = { NORMAL: 'FONT_NORMAL_CAPS', ALL: 'FONT_ALL_CAPS', SMALL: 'FONT_SMALL_CAPS' };
-AEB.AUTOFIT = { NONE: ['NONE'], HEIGHT: ['HEIGHT', 'HEIGHT_CURSOR'] };
+// The IR's box.autoFit to BoxAutoFitPolicy, each tried in turn: HEIGHT is Figma's auto height, HEIGHT_CURSOR on 24.6 and later, and the two other policies
+// are a human's, kept by their own names through the round trip (the exporter's AEB.X.AUTOFIT_NAMES is this table backwards).
+AEB.AUTOFIT = { NONE: ['NONE'], HEIGHT: ['HEIGHT', 'HEIGHT_CURSOR'], HEIGHT_PRECISE_BOUNDS: ['HEIGHT_PRECISE_BOUNDS'], HEIGHT_BASELINE: ['HEIGHT_BASELINE'] };
 
 AEB.textFirstDoc = function (L) {
   var d = L.doc;

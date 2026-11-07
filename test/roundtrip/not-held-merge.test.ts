@@ -172,6 +172,6 @@ test('every kind the second read leaves a row for ran here, and next met the mer
   assert.ok(met > 3000, `${met} merges kept AE over a next that changed the field`);
   // heldInAe medium (attack-2): a lock on a text document covers what its row names, so Claude's next copy change is no conflict over a human's Auto Leading or box
   const through = [...verdicts].filter(([, by]) => [...by.keys()].some((v) => v.startsWith('next\'s own members land'))).map(([kind]) => kind).sort();
-  assert.deepEqual(through, ['static auto leading', 'static box autoFit', 'static box size', 'static box vAlign BOTTOM', 'static box vAlign CENTER', 'static box width']);
+  assert.deepEqual(through, ['static auto leading', 'static box autoFit', 'static box autoFit HEIGHT_BASELINE', 'static box autoFit HEIGHT_PRECISE_BOUNDS', 'static box size', 'static box vAlign BOTTOM', 'static box vAlign CENTER', 'static box width']);
   assert.ok((verdicts.get('unwritten leaf')?.get('a conflict, AE kept') ?? 0) > 100, 'the family the audit found: a leaf no build wrote, which the IR has a field for');
 });

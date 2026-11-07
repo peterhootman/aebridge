@@ -31,6 +31,9 @@ import { ingestExport } from '../../src/roundtrip/second-read.ts';
 import { compileAe } from '../../src/shared/compile.ts';
 import { CORPUS_DIR, readEntry, type CorpusEntry } from './corpus.ts';
 
+/** Every BoxAutoFitPolicy but NONE fits a box's height to its text, by the IR's names (HEIGHT is HEIGHT_CURSOR): AE's height there is its own. */
+const FITTED = new Set(['HEIGHT', 'HEIGHT_PRECISE_BOUNDS', 'HEIGHT_BASELINE']);
+
 /**
  * What an untouched export reads against the build, measured on real exports, which is what a tolerance must let through and nothing more.
  * float: half a float32 step (p17 b_values, every static and key value of 104 exports), as a share of the number. path: 3.3e-5 on 3-decimal vertices (UI Card).
@@ -636,7 +639,7 @@ function* textMoves(kind: string, rows: Row[], t: Record<string, unknown>, holds
   const box = t['box'] as Record<string, unknown> | undefined;
   if (box !== undefined) {
     const vAlignOf = box['vAlign'];
-    if (box['autoFit'] !== 'HEIGHT') yield fieldMove(`${kind} box size`, rows, box, 'size', (box['size'] as number[]).map((x) => x + 7), holds);
+    if (!FITTED.has(box['autoFit'] as string)) yield fieldMove(`${kind} box size`, rows, box, 'size', (box['size'] as number[]).map((x) => x + 7), holds);
     else yield fieldMove(`${kind} box width`, rows, box, 'size', (box['size'] as number[]).map((x, i) => (i === 0 ? x + 7 : x)), holds);
     yield fieldMove(`${kind} box to point`, rows, t, 'box', undefined, holds);
     for (const v of ['TOP', 'CENTER', 'BOTTOM']) {
@@ -646,6 +649,8 @@ function* textMoves(kind: string, rows: Row[], t: Record<string, unknown>, holds
       yield { ...fieldMove(`${kind} box vAlign ${v}`, rows, box, 'vAlign', v, holds), apply: () => { box['vAlign'] = v; if (v !== 'TOP') delete box['firstBaselineFromTop']; }, undo: () => { box['vAlign'] = vAlignOf; if (baseline !== undefined) box['firstBaselineFromTop'] = baseline; } };
     }
     yield fieldMove(`${kind} box autoFit`, rows, box, 'autoFit', box['autoFit'] === 'HEIGHT' ? 'NONE' : 'HEIGHT', holds);
+    // the two policies only a human sets, which the IR holds by AE's names (the exempt audit's boxAutoFitPolicy): from a fitted box and from one that is not
+    for (const v of ['HEIGHT_PRECISE_BOUNDS', 'HEIGHT_BASELINE']) if (v !== box['autoFit']) yield fieldMove(`${kind} box autoFit ${v}`, rows, box, 'autoFit', v, holds);
   } else yield fieldMove(`${kind} point to box`, rows, t, 'box', { size: [300, 80], vAlign: 'TOP' }, holds);
   if (ae !== undefined) yield fieldMove(`${kind} auto leading`, rows, ae, 'autoLeading', true, { notTyped: true, ...(stays !== undefined ? { stays } : {}) });
 }

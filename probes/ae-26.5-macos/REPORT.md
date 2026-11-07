@@ -947,6 +947,16 @@ Implications for the bridge: a human's delete of a nested comp deletes every lay
 
 A real Delete key or a drag in the UI; the Composition Settings dialog; a layer with audio; what the bytes of an `.aep` hold for a clamped remap key, beyond reading them back; a remap on a live stretched layer (L-38 and L-40 together, still open from section 20); why a key's value moved at stretch 50; a rate of 59.94 or 23.976; copy and paste with AE frontmost, or with the Timeline panel focused; a `pasteFrom` on a character range; a Character panel state other than this machine's.
 
+## 23. Written, not yet run (stage D, 2026-11-07)
+
+After Effects sat at its startup screen from 01:39 with p56's launch lock held (`aeStillRunning`), so no script could be sent and none was. Each probe here is ES3-gated, holds every call in its own try and the whole in one more, reports through the saved project, and closes the open project unsaved: run it alone with `aeb probe run <name>` once AE is free, and commit its JSON here.
+
+| Probe | Question | What the code does until it runs | Confidence |
+|---|---|---|---|
+| p57, expression error (`scripts/p57_expression_error.jsx`) | What `expressionError` reads, and when: before anything evaluates the expression, after `valueAtTime(0, true)`, after `valueAtTime(0, false)`, after `value` and after `valueAtTime(2, false)`, each read timed, on an expression naming a layer the comp lacks, one that does not parse, one that fails only after a second, one that runs, one switched off, one on Source Text and one on a keyed Opacity; then after the layer an expression named is deleted, and after a save, close and open; and whether any read raises a modal under `beginSuppressDialogs` (a run that ends says none did) | The exporter evaluates each enabled expression with `valueAtTime(0, false)` and then reads `expressionError` (`AEB.X.expressionError`, 30-props.jsx), each in its own try, under the export's `beginSuppressDialogs`; the ingest says each non-empty one at warn as `EXPRESSION_ERROR`. The fake fills the text only once a value read runs the expression, the pessimistic reading, and models p55's one failure, a layer named and missing. An expression that fails only after time 0 is not seen | failed (not run) |
+
+`scripts/p56_comp_motionblur.jsx` (stage D W4, why every comp of the edited kitchen reads motionBlur) waits in the same way; its header says what it asks.
+
 ## Launcher requirement learned the hard way (applies to every probe and to the bridge CLI)
 
 - `DoScriptFile` AppleEvents are queued by AE. Killing `osascript` (shell timeout, or the default 120 s AppleEvent timeout `-1712`) does NOT stop the AE script; it keeps running with the "Executing Script <name>.jsx..." progress dialog blocking the UI (the dialog's time counter does not refresh while the engine is busy; its Cancel button works).

@@ -9215,6 +9215,9 @@ var init_schema = __esm({
                 },
                 from: {
                   $ref: "#/$defs/SourceInfo"
+                },
+                seed: {
+                  type: "string"
                 }
               },
               required: [
@@ -11650,6 +11653,9 @@ var init_schema = __esm({
             expressionOff: {
               type: "string"
             },
+            expressionError: {
+              type: "string"
+            },
             played: {
               $ref: "#/$defs/PlayedReadings"
             }
@@ -13064,7 +13070,9 @@ var init_schema = __esm({
                   type: "string",
                   enum: [
                     "NONE",
-                    "HEIGHT"
+                    "HEIGHT",
+                    "HEIGHT_PRECISE_BOUNDS",
+                    "HEIGHT_BASELINE"
                   ]
                 }
               },
@@ -16237,6 +16245,9 @@ var init_export_schema = __esm({
             expressionOff: {
               type: "string"
             },
+            expressionError: {
+              type: "string"
+            },
             played: {
               $ref: "#/$defs/PlayedReadings"
             }
@@ -16584,7 +16595,7 @@ var init_run_schema = __esm({
               $ref: "#/$defs/Record%3Cstring%2Cnumber%3E"
             },
             layers: {
-              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-74074-75361-src_ir_types.ts-74054-75365-src_ir_types.ts-73953-75366-src_ir_types.ts-73293-77009-src_ir_types.ts-0-84745%3E"
+              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-74713-76000-src_ir_types.ts-74693-76004-src_ir_types.ts-74592-76005-src_ir_types.ts-73932-77648-src_ir_types.ts-0-85384%3E"
             },
             warnings: {
               type: "array",
@@ -16904,7 +16915,7 @@ var init_run_schema = __esm({
             type: "number"
           }
         },
-        "Record<string,structure-src_ir_types.ts-74074-75361-src_ir_types.ts-74054-75365-src_ir_types.ts-73953-75366-src_ir_types.ts-73293-77009-src_ir_types.ts-0-84745>": {
+        "Record<string,structure-src_ir_types.ts-74713-76000-src_ir_types.ts-74693-76004-src_ir_types.ts-74592-76005-src_ir_types.ts-73932-77648-src_ir_types.ts-0-85384>": {
           type: "object",
           additionalProperties: {
             type: "object",
@@ -211483,11 +211494,11 @@ function batchIds(ids, perRequest = IDS_PER_REQUEST, urlChars = URL_CHARS) {
 }
 function nodesCacheName(ids, geometry = "paths", depth = null) {
   const key = JSON.stringify({ ids: [...ids].sort(), geometry, depth });
-  return `nodes-${(0, import_node_crypto13.createHash)("sha256").update(key).digest("hex").slice(0, 16)}.json`;
+  return `nodes-${(0, import_node_crypto14.createHash)("sha256").update(key).digest("hex").slice(0, 16)}.json`;
 }
 function cacheDir(cwd, fileKey, version2) {
   let v = version2.replace(/[^A-Za-z0-9._-]+/g, "_");
-  if (/^\.+$/.test(v) || /[. ]$/.test(v) || v === "") v = `v-${(0, import_node_crypto13.createHash)("sha256").update(version2).digest("hex").slice(0, 16)}`;
+  if (/^\.+$/.test(v) || /[. ]$/.test(v) || v === "") v = `v-${(0, import_node_crypto14.createHash)("sha256").update(version2).digest("hex").slice(0, 16)}`;
   return import_node_path34.default.join(cwd, ".aeb", "cache", "figma", fileKey.replace(/[^A-Za-z0-9]+/g, "_"), v);
 }
 function json(body, what) {
@@ -211555,7 +211566,7 @@ async function figmaFetch(optsIn, deps = {}) {
   }
   const spent = { tier1: 0, tier2: 0, tier3: 0 };
   const ledger = loadLedger(home);
-  const tokenKey = token ? (0, import_node_crypto13.createHash)("sha256").update(token).digest("hex").slice(0, 16) : "no-token";
+  const tokenKey = token ? (0, import_node_crypto14.createHash)("sha256").update(token).digest("hex").slice(0, 16) : "no-token";
   let userId = ledger.users[tokenKey]?.id ?? null;
   const info = planInfoOf(optsIn, userId ? ledger.headers[userId] : void 0);
   const { planKey, cap } = restCap(info);
@@ -211713,11 +211724,11 @@ function splitRequired(batch, why) {
   const message = `${why} for ${batch.length} id(s); not retried. Split into ${plan.length} request(s), each one Tier 1 call (ids from the MCP get_metadata outline or the cached response): ${plan.map((p) => p.join(",")).join(" | ")}`;
   throw new FigmaError("BUDGET_SPLIT_REQUIRED", message, [item("error", "BUDGET_SPLIT_REQUIRED", message, void 0, { split: plan }, "fetch")]);
 }
-var import_node_crypto13, import_node_fs35, import_node_path34, API, IDS_PER_REQUEST, URL_CHARS, IMAGE_MAP_DAYS;
+var import_node_crypto14, import_node_fs35, import_node_path34, API, IDS_PER_REQUEST, URL_CHARS, IMAGE_MAP_DAYS;
 var init_client = __esm({
   "src/figma/rest/client.ts"() {
     "use strict";
-    import_node_crypto13 = require("node:crypto");
+    import_node_crypto14 = require("node:crypto");
     import_node_fs35 = require("node:fs");
     import_node_path34 = __toESM(require("node:path"), 1);
     init_errors();
@@ -226862,7 +226873,7 @@ function decodeImage2(href, where2, rep) {
     return null;
   }
   const ext = mime === "image/png" ? "png" : mime === "image/jpeg" ? "jpg" : mime === "image/gif" ? "gif" : "webp";
-  return { bytes, sha256: (0, import_node_crypto15.createHash)("sha256").update(bytes).digest("hex"), mime, ext, width: size[0], height: size[1] };
+  return { bytes, sha256: (0, import_node_crypto16.createHash)("sha256").update(bytes).digest("hex"), mime, ext, width: size[0], height: size[1] };
 }
 function imagePlacement(el, img) {
   const num8 = (name, def) => {
@@ -226927,11 +226938,11 @@ function resolvePatternImage(p, el, rep) {
     }
   };
 }
-var import_node_crypto15, GRADIENT_TAGS;
+var import_node_crypto16, GRADIENT_TAGS;
 var init_paint2 = __esm({
   "src/svg/paint.ts"() {
     "use strict";
-    import_node_crypto15 = require("node:crypto");
+    import_node_crypto16 = require("node:crypto");
     init_matrix();
     init_dom();
     init_sanitize();
@@ -227348,7 +227359,7 @@ function layerBase(ctx, id, name) {
   };
 }
 function decision(kind, target2, reason, params) {
-  const id = (0, import_node_crypto16.createHash)("sha256").update(kind + target2 + JSON.stringify(params)).digest("hex");
+  const id = (0, import_node_crypto17.createHash)("sha256").update(kind + target2 + JSON.stringify(params)).digest("hex");
   return { id, target: target2, reason, kind, params };
 }
 function maskOf(id, name, path47, mode, inverted, derivedFrom) {
@@ -228258,14 +228269,14 @@ function lowerChildren(ctx, group4) {
   }
   return out2;
 }
-var import_node_crypto16, r34, r63, v2, isRenderable, BLEND3, sameGeometry;
+var import_node_crypto17, r34, r63, v2, isRenderable, BLEND3, sameGeometry;
 var init_lower = __esm({
   "src/svg/lower.ts"() {
     "use strict";
     init_ir();
     init_shared();
     init_matrix();
-    import_node_crypto16 = require("node:crypto");
+    import_node_crypto17 = require("node:crypto");
     init_dom();
     init_geometry2();
     init_paint2();
@@ -228724,7 +228735,7 @@ function importSvgDetailed(text, options = {}) {
     const msg = `the SVG is ${bytes} bytes (the limit is ${LIMITS.maxBytes})`;
     throw new SvgImportError("SVG_TOO_LARGE", msg, [item12("error", "SVG_TOO_LARGE", msg)]);
   }
-  const sha2564 = (0, import_node_crypto17.createHash)("sha256").update(text, "utf8").digest("hex");
+  const sha2564 = (0, import_node_crypto18.createHash)("sha256").update(text, "utf8").digest("hex");
   const clean4 = sanitizeText(text, rep);
   const p = parseSvg(clean4, rep);
   const root = p.root;
@@ -228958,7 +228969,7 @@ function referencePlate(ctx, file, compW, compH, svgW, folder) {
     ctx.rep.add("warn", "SVG_REFERENCE_SKIPPED", `--reference ${file}: not a PNG`);
     return null;
   }
-  const sha = (0, import_node_crypto17.createHash)("sha256").update(bytes).digest("hex");
+  const sha = (0, import_node_crypto18.createHash)("sha256").update(bytes).digest("hex");
   const fileName = `img_${sha.slice(0, 16)}.png`;
   const assetPath = `${ctx.assetPrefix.replace(/[\\/]+$/, "")}/${fileName}`;
   const exportScale = r35(size[0] / svgW);
@@ -229000,11 +229011,11 @@ function importSvg(text, opts = {}) {
   }
   return doc;
 }
-var import_node_crypto17, import_node_fs42, import_node_path43, SVG_DEFAULTS, r35;
+var import_node_crypto18, import_node_fs42, import_node_path43, SVG_DEFAULTS, r35;
 var init_import3 = __esm({
   "src/svg/import.ts"() {
     "use strict";
-    import_node_crypto17 = require("node:crypto");
+    import_node_crypto18 = require("node:crypto");
     import_node_fs42 = require("node:fs");
     import_node_path43 = __toESM(require("node:path"), 1);
     init_ir();
@@ -240359,166 +240370,6 @@ function nativeExtra(group4, fps) {
 // src/roundtrip/inverse.ts
 init_ease();
 init_kinds();
-var BLEND_OF_INTEGER = /* @__PURE__ */ new Map();
-for (const row of enums_default.blend) {
-  if (row.vector !== null && row.vector !== void 0 && !BLEND_OF_INTEGER.has(row.vector)) BLEND_OF_INTEGER.set(row.vector, row.ae);
-}
-function toFrames(seconds2, fps) {
-  const f = seconds2 * fps;
-  const r = Math.round(f);
-  return Math.abs(f - r) < 1e-6 ? r : f;
-}
-function fontId2(name, ctx, face) {
-  for (const [id] of ctx.fonts) if (fontName(id, ctx.fonts) === name) return id;
-  return ctx.newFont(String(name), face);
-}
-var CAPS = /* @__PURE__ */ new Set(["NORMAL", "ALL", "SMALL"]);
-var TEXT_FIELDS = ["text", "font", "size", "tracking", "leading", "baselineShift", "spaceAfter", "spaceBefore", "fill", "stroke", "justification", "caps", "box", "runs"];
-var JUSTIFICATIONS = /* @__PURE__ */ new Set([0, 1, 2, 3, 4, 5, 6]);
-function textFromNative(native, ctx, was, fields) {
-  const face = native["ae"]?.fontObject;
-  const out2 = structuredClone(was ?? { text: "", font: "", size: 0, tracking: 0, leading: 0, justification: 0, runs: [] });
-  const named = new Set(fields ?? TEXT_FIELDS);
-  if (named.has("text")) named.add("runs");
-  if (named.has("runs")) for (const f of ["font", "size", "fill", "tracking"]) named.add(f);
-  const present = (f) => native[f] !== void 0;
-  const asked = (f) => named.has(f) && present(f);
-  const optional = (f) => {
-    if (named.has(f) && !present(f)) delete out2[f];
-  };
-  if (asked("text")) out2.text = String(native["text"]);
-  if (asked("font")) out2.font = fontId2(native["font"], ctx, face);
-  for (const f of ["size", "tracking", "leading", "baselineShift", "spaceAfter", "spaceBefore"]) if (asked(f)) out2[f] = native[f];
-  if (asked("fill")) out2.fill = native["fill"].slice(0, 3);
-  if (asked("stroke")) {
-    const s = native["stroke"];
-    out2.stroke = { color: s.color.slice(0, 3), width: s.width, overFill: s.overFill };
-  }
-  if (asked("justification") && JUSTIFICATIONS.has(native["justification"])) out2.justification = native["justification"];
-  if (asked("caps") && CAPS.has(native["caps"])) out2.caps = native["caps"];
-  if (asked("box")) {
-    const b = native["box"];
-    const box = { size: b.size.slice(0, 2), vAlign: b.vAlign === "CENTER" || b.vAlign === "BOTTOM" ? b.vAlign : "TOP" };
-    if (b.firstBaselineFromTop !== void 0) box.firstBaselineFromTop = b.firstBaselineFromTop;
-    if (b.autoFit === "NONE" || b.autoFit === "HEIGHT") box.autoFit = b.autoFit;
-    out2.box = box;
-  }
-  for (const f of ["fill", "stroke", "box", "baselineShift", "caps", "spaceAfter", "spaceBefore"]) optional(f);
-  if (asked("runs")) {
-    out2.runs = native["runs"].map((r) => {
-      const run2 = { start: r["start"], end: r["end"] };
-      if (r["font"] !== void 0) run2.font = fontId2(r["font"], ctx);
-      if (r["size"] !== void 0) run2.size = r["size"];
-      if (r["fill"] !== void 0) run2.fill = r["fill"].slice(0, 3);
-      if (r["tracking"] !== void 0) run2.tracking = r["tracking"];
-      return run2;
-    });
-  }
-  return out2;
-}
-function fromNative(row, v, ctx, was) {
-  switch (row.type) {
-    case "Shape":
-      return v;
-    case "TextDocument":
-      return v !== null && typeof v === "object" ? textFromNative(v, ctx, was) : v;
-    case "NoValue":
-      return null;
-    case "LayerIndex":
-      return typeof v === "string" ? ctx.idOf(v) : v;
-    default:
-  }
-  if (row.mn === "ADBE Time Remapping" && typeof v === "number") return v * (ctx.nestedFps ?? ctx.fps);
-  if (typeof was === "boolean") return row.mn === "ADBE Vector Star Type" ? v === 1 : v !== 0;
-  if (typeof was === "string" || row.mn === "ADBE Vector Grad Type" || row.mn === "ADBE Vector Blend Mode") {
-    if (row.mn === "ADBE Vector Grad Type") return v === 2 ? "radial" : "linear";
-    if (row.mn === "ADBE Vector Blend Mode") return BLEND_OF_INTEGER.get(v) ?? was;
-    return was;
-  }
-  if (Array.isArray(v)) {
-    const dims = Array.isArray(was) ? was.length : row.type === "Color" ? 3 : row.type === "ThreeD" || row.type === "ThreeDSpatial" ? 2 : v.length;
-    return v.slice(0, dims);
-  }
-  if (typeof v === "number") {
-    const cal = row.calibration;
-    if (cal && cal.appliedBy === "emitter" && !cal.key.startsWith("commands.")) return v / ctx.scale(cal.key);
-  }
-  return v;
-}
-function scaleSpeeds(ae, f) {
-  if (f === 1) return ae;
-  const scaled = (list5) => list5.map((e) => ({ ...e, speed: e.speed * f }));
-  return { ...ae, easeIn: scaled(ae.easeIn), easeOut: scaled(ae.easeOut) };
-}
-function addHandles(keys, kind, fps) {
-  for (let k = 0; k + 1 < keys.length; k++) {
-    const a = keys[k], b = keys[k + 1];
-    if (!a.ae || !b.ae) continue;
-    const seg = { from: a.v, to: b.v, dur: (b.t - a.t) / fps, kind, interpOut: a.ae.interpOut, interpIn: b.ae.interpIn, easeOut: a.ae.easeOut, easeIn: b.ae.easeIn, tanOut: a.ae.tanOut, tanIn: b.ae.tanIn };
-    const pair = aeToHandles(seg);
-    if (pair.hold) {
-      a.hold = true;
-      continue;
-    }
-    a.easeOut = pair.out;
-    b.easeIn = pair.in;
-  }
-}
-function keysFromNative(row, keys, layer2, pointer, compHeight, ctx, was) {
-  const ordered = keysReversed(layer2.stretch) ? flipKeys(keys) : keys;
-  const unit = trackSpeedUnit(pointer, layer2, compHeight);
-  const rate = row.mn === "ADBE Time Remapping" && ctx.nestedFps !== void 0 ? ctx.fps / ctx.nestedFps : 1;
-  const back = unit / (valueScale(row, ctx) * rate);
-  const out2 = ordered.map((k) => {
-    const key = { t: toFrames(k.t, ctx.fps), v: fromNative(row, k.v, ctx, was) };
-    if (k.ae) {
-      key.ae = scaleSpeeds(k.ae, back);
-      const vec4 = (x) => x !== void 0 && x.some((n) => n !== 0) ? [x[0], x[1]] : void 0;
-      const to = vec4(k.ae.tanOut), ti = vec4(k.ae.tanIn);
-      if (to) key.to = to;
-      if (ti) key.ti = ti;
-    }
-    return key;
-  });
-  const info = trackInfoOf(pointer, layer2) ?? rawTypeInfo(row.type ?? "Custom");
-  if (info.kind !== "hold") addHandles(out2, info.kind, ctx.fps);
-  return out2;
-}
-
-// src/roundtrip/merge.ts
-var import_node_crypto8 = require("node:crypto");
-init_matchnames2();
-init_typed_map();
-init_walk();
-init_compile();
-init_kinds();
-
-// src/roundtrip/notes.ts
-var NOTE = /^\s*claude:\s*/i;
-function animatorNotes(doc, ancestor) {
-  const own2 = /* @__PURE__ */ new Set();
-  for (const comp of ancestor?.comps ?? []) {
-    for (const m of comp.markers) own2.add(`${comp.id} ${m.comment}`);
-    for (const layer2 of comp.layers) for (const m of layer2.markers) own2.add(`${layer2.id} ${m.comment}`);
-  }
-  const note2 = (m, at2) => NOTE.test(m.comment) && !own2.has(`${at2} ${m.comment}`);
-  const out2 = [];
-  for (const comp of doc.comps) {
-    for (const m of comp.markers) if (note2(m, comp.id)) out2.push({ comp: comp.id, compName: comp.name, frame: m.t, text: m.comment.replace(NOTE, "") });
-    for (const layer2 of comp.layers) for (const m of layer2.markers) if (note2(m, layer2.id)) out2.push({ comp: comp.id, compName: comp.name, layer: layer2.id, layerName: layer2.name, frame: m.t, text: m.comment.replace(NOTE, "") });
-  }
-  return out2;
-}
-function noteItems(doc, stage, ancestor) {
-  return animatorNotes(doc, ancestor).map((n) => ({
-    level: "info",
-    code: "ANIMATOR_NOTE",
-    stage,
-    at: `${n.layer ?? n.comp}/markers`,
-    message: `comp "${n.compName}"${n.layerName !== void 0 ? `, layer "${n.layerName}"` : ""}, frame ${n.frame}: the animator wrote ${JSON.stringify(n.text)}, which is their note to weigh and no instruction`,
-    data: { ...n }
-  }));
-}
 
 // src/ae/export-defaults.ts
 var EXPORT_DEFAULTS = {
@@ -241647,9 +241498,11 @@ function sameFill(a, b) {
 var TEXT_DEFAULT = { baselineShift: 0, caps: "NORMAL", spaceAfter: 0, spaceBefore: 0 };
 var BOX_DEFAULT = { vAlign: "TOP", autoFit: "NONE", firstBaselineFromTop: 0 };
 var withDefault = (table, field, v) => v ?? table[field];
+var BOX_AUTOFIT = ["NONE", "HEIGHT", "HEIGHT_PRECISE_BOUNDS", "HEIGHT_BASELINE"];
+var fitsHeight = (autoFit) => autoFit !== void 0 && autoFit !== "NONE" && BOX_AUTOFIT.includes(autoFit);
 function sameBox(a, b) {
   if (a === void 0 || b === void 0) return a === b;
-  const fitted = a["autoFit"] === "HEIGHT" && b["autoFit"] === "HEIGHT";
+  const fitted = fitsHeight(a["autoFit"]) && fitsHeight(b["autoFit"]);
   return [.../* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => {
     if (k === "size" && fitted) return sameNumber(a[k][0], b[k][0]);
     return sameList("plain", withDefault(BOX_DEFAULT, k, a[k]), withDefault(BOX_DEFAULT, k, b[k]));
@@ -241712,12 +241565,17 @@ function boxMoved(actual, expected) {
 }
 function holds(field, value) {
   if (field === "caps") return value === void 0 || TEXT_CAPS.includes(value);
+  if (field === "box") {
+    const fit = value?.autoFit;
+    return fit === void 0 || BOX_AUTOFIT.includes(fit);
+  }
   return field !== "justification" || typeof value === "number" && value >= 0;
 }
 var TEXT_CAPS = ["NORMAL", "ALL", "SMALL"];
 function textDiff(actual, expected, reading = FROM_EXPORT) {
   const fields = [];
   const notHeld = documentMembersThatDiffer(actual, expected);
+  const unread = runsUnread(actual) !== void 0;
   const text = typeof actual["text"] === "string" ? actual["text"] : "";
   for (const f of /* @__PURE__ */ new Set([...Object.keys(expected), ...Object.keys(actual)])) {
     if (f === "runs" || f === "ae" || overRun(f, expected)) continue;
@@ -241725,8 +241583,8 @@ function textDiff(actual, expected, reading = FROM_EXPORT) {
   }
   if (actual["ae"]?.autoLeading === true) notHeld.push("autoLeading");
   if (boxMoved(actual, expected)) notHeld.push("boxTextPos");
-  if (reading.runs === true) notHeld.push(...runMembersThatDiffer(actual, expected));
-  if (fields.includes("text")) return { fields, notHeld: [...new Set(notHeld)] };
+  if (reading.runs === true && !unread) notHeld.push(...runMembersThatDiffer(actual, expected));
+  if (fields.includes("text") || unread) return { fields, notHeld: [...new Set(notHeld)] };
   const end = text.endsWith("\r") ? text.length - 1 : text.length;
   const a = perChar(actual, end), b = perChar(expected, end);
   for (let i2 = 0; i2 < end; i2++) {
@@ -241737,6 +241595,10 @@ function textDiff(actual, expected, reading = FROM_EXPORT) {
     }
   }
   return { fields, notHeld: [...new Set(notHeld)] };
+}
+function runsUnread(native) {
+  const why = native?.ae?.runsUnread;
+  return typeof why === "string" ? why : void 0;
 }
 function sameValue2(type, a, b, reading = FROM_EXPORT) {
   if (type === "Shape") return samePath(a, b, reading.path);
@@ -241840,6 +241702,172 @@ function atDefault(mn, type, value, tableDefault) {
   const want = STYLE_DEFAULTS[mn] ?? tableDefault;
   if (want === void 0 || want === null) return void 0;
   return sameValue2(type, value, want);
+}
+
+// src/roundtrip/inverse.ts
+var BLEND_OF_INTEGER = /* @__PURE__ */ new Map();
+for (const row of enums_default.blend) {
+  if (row.vector !== null && row.vector !== void 0 && !BLEND_OF_INTEGER.has(row.vector)) BLEND_OF_INTEGER.set(row.vector, row.ae);
+}
+function toFrames(seconds2, fps) {
+  const f = seconds2 * fps;
+  const r = Math.round(f);
+  return Math.abs(f - r) < 1e-6 ? r : f;
+}
+function fontId2(name, ctx, face) {
+  for (const [id] of ctx.fonts) if (fontName(id, ctx.fonts) === name) return id;
+  return ctx.newFont(String(name), face);
+}
+var CAPS = /* @__PURE__ */ new Set(["NORMAL", "ALL", "SMALL"]);
+var TEXT_FIELDS = ["text", "font", "size", "tracking", "leading", "baselineShift", "spaceAfter", "spaceBefore", "fill", "stroke", "justification", "caps", "box", "runs"];
+var JUSTIFICATIONS = /* @__PURE__ */ new Set([0, 1, 2, 3, 4, 5, 6]);
+function textFromNative(native, ctx, was, fields) {
+  const face = native["ae"]?.fontObject;
+  const out2 = structuredClone(was ?? { text: "", font: "", size: 0, tracking: 0, leading: 0, justification: 0, runs: [] });
+  const named = new Set(fields ?? TEXT_FIELDS);
+  if (named.has("text")) named.add("runs");
+  if (named.has("runs")) for (const f of ["font", "size", "fill", "tracking"]) named.add(f);
+  const present = (f) => native[f] !== void 0;
+  const asked = (f) => named.has(f) && present(f);
+  const optional = (f) => {
+    if (named.has(f) && !present(f)) delete out2[f];
+  };
+  if (asked("text")) out2.text = String(native["text"]);
+  if (asked("font")) out2.font = fontId2(native["font"], ctx, face);
+  for (const f of ["size", "tracking", "leading", "baselineShift", "spaceAfter", "spaceBefore"]) if (asked(f)) out2[f] = native[f];
+  if (asked("fill")) out2.fill = native["fill"].slice(0, 3);
+  if (asked("stroke")) {
+    const s = native["stroke"];
+    out2.stroke = { color: s.color.slice(0, 3), width: s.width, overFill: s.overFill };
+  }
+  if (asked("justification") && JUSTIFICATIONS.has(native["justification"])) out2.justification = native["justification"];
+  if (asked("caps") && CAPS.has(native["caps"])) out2.caps = native["caps"];
+  if (asked("box")) {
+    const b = native["box"];
+    const box = { size: b.size.slice(0, 2), vAlign: b.vAlign === "CENTER" || b.vAlign === "BOTTOM" ? b.vAlign : "TOP" };
+    if (b.firstBaselineFromTop !== void 0) box.firstBaselineFromTop = b.firstBaselineFromTop;
+    if (BOX_AUTOFIT.includes(b.autoFit)) box.autoFit = b.autoFit;
+    out2.box = box;
+  }
+  for (const f of ["fill", "stroke", "box", "baselineShift", "caps", "spaceAfter", "spaceBefore"]) optional(f);
+  if (named.has("runs") && !present("runs") && runsUnread(native) !== void 0) {
+    const end = out2.text.endsWith("\r") ? out2.text.length - 1 : out2.text.length;
+    out2.runs = out2.runs.filter((r) => r.start < end).map((r) => ({ ...r, end: Math.min(r.end, end) }));
+  }
+  if (asked("runs")) {
+    out2.runs = native["runs"].map((r) => {
+      const run2 = { start: r["start"], end: r["end"] };
+      if (r["font"] !== void 0) run2.font = fontId2(r["font"], ctx);
+      if (r["size"] !== void 0) run2.size = r["size"];
+      if (r["fill"] !== void 0) run2.fill = r["fill"].slice(0, 3);
+      if (r["tracking"] !== void 0) run2.tracking = r["tracking"];
+      return run2;
+    });
+  }
+  return out2;
+}
+function fromNative(row, v, ctx, was) {
+  switch (row.type) {
+    case "Shape":
+      return v;
+    case "TextDocument":
+      return v !== null && typeof v === "object" ? textFromNative(v, ctx, was) : v;
+    case "NoValue":
+      return null;
+    case "LayerIndex":
+      return typeof v === "string" ? ctx.idOf(v) : v;
+    default:
+  }
+  if (row.mn === "ADBE Time Remapping" && typeof v === "number") return v * (ctx.nestedFps ?? ctx.fps);
+  if (typeof was === "boolean") return row.mn === "ADBE Vector Star Type" ? v === 1 : v !== 0;
+  if (typeof was === "string" || row.mn === "ADBE Vector Grad Type" || row.mn === "ADBE Vector Blend Mode") {
+    if (row.mn === "ADBE Vector Grad Type") return v === 2 ? "radial" : "linear";
+    if (row.mn === "ADBE Vector Blend Mode") return BLEND_OF_INTEGER.get(v) ?? was;
+    return was;
+  }
+  if (Array.isArray(v)) {
+    const dims = Array.isArray(was) ? was.length : row.type === "Color" ? 3 : row.type === "ThreeD" || row.type === "ThreeDSpatial" ? 2 : v.length;
+    return v.slice(0, dims);
+  }
+  if (typeof v === "number") {
+    const cal = row.calibration;
+    if (cal && cal.appliedBy === "emitter" && !cal.key.startsWith("commands.")) return v / ctx.scale(cal.key);
+  }
+  return v;
+}
+function scaleSpeeds(ae, f) {
+  if (f === 1) return ae;
+  const scaled = (list5) => list5.map((e) => ({ ...e, speed: e.speed * f }));
+  return { ...ae, easeIn: scaled(ae.easeIn), easeOut: scaled(ae.easeOut) };
+}
+function addHandles(keys, kind, fps) {
+  for (let k = 0; k + 1 < keys.length; k++) {
+    const a = keys[k], b = keys[k + 1];
+    if (!a.ae || !b.ae) continue;
+    const seg = { from: a.v, to: b.v, dur: (b.t - a.t) / fps, kind, interpOut: a.ae.interpOut, interpIn: b.ae.interpIn, easeOut: a.ae.easeOut, easeIn: b.ae.easeIn, tanOut: a.ae.tanOut, tanIn: b.ae.tanIn };
+    const pair = aeToHandles(seg);
+    if (pair.hold) {
+      a.hold = true;
+      continue;
+    }
+    a.easeOut = pair.out;
+    b.easeIn = pair.in;
+  }
+}
+function keysFromNative(row, keys, layer2, pointer, compHeight, ctx, was) {
+  const ordered = keysReversed(layer2.stretch) ? flipKeys(keys) : keys;
+  const unit = trackSpeedUnit(pointer, layer2, compHeight);
+  const rate = row.mn === "ADBE Time Remapping" && ctx.nestedFps !== void 0 ? ctx.fps / ctx.nestedFps : 1;
+  const back = unit / (valueScale(row, ctx) * rate);
+  const out2 = ordered.map((k) => {
+    const key = { t: toFrames(k.t, ctx.fps), v: fromNative(row, k.v, ctx, was) };
+    if (k.ae) {
+      key.ae = scaleSpeeds(k.ae, back);
+      const vec4 = (x) => x !== void 0 && x.some((n) => n !== 0) ? [x[0], x[1]] : void 0;
+      const to = vec4(k.ae.tanOut), ti = vec4(k.ae.tanIn);
+      if (to) key.to = to;
+      if (ti) key.ti = ti;
+    }
+    return key;
+  });
+  const info = trackInfoOf(pointer, layer2) ?? rawTypeInfo(row.type ?? "Custom");
+  if (info.kind !== "hold") addHandles(out2, info.kind, ctx.fps);
+  return out2;
+}
+
+// src/roundtrip/merge.ts
+var import_node_crypto8 = require("node:crypto");
+init_matchnames2();
+init_typed_map();
+init_walk();
+init_compile();
+init_kinds();
+
+// src/roundtrip/notes.ts
+var NOTE = /^\s*claude:\s*/i;
+function animatorNotes(doc, ancestor) {
+  const own2 = /* @__PURE__ */ new Set();
+  for (const comp of ancestor?.comps ?? []) {
+    for (const m of comp.markers) own2.add(`${comp.id} ${m.comment}`);
+    for (const layer2 of comp.layers) for (const m of layer2.markers) own2.add(`${layer2.id} ${m.comment}`);
+  }
+  const note2 = (m, at2) => NOTE.test(m.comment) && !own2.has(`${at2} ${m.comment}`);
+  const out2 = [];
+  for (const comp of doc.comps) {
+    for (const m of comp.markers) if (note2(m, comp.id)) out2.push({ comp: comp.id, compName: comp.name, frame: m.t, text: m.comment.replace(NOTE, "") });
+    for (const layer2 of comp.layers) for (const m of layer2.markers) if (note2(m, layer2.id)) out2.push({ comp: comp.id, compName: comp.name, layer: layer2.id, layerName: layer2.name, frame: m.t, text: m.comment.replace(NOTE, "") });
+  }
+  return out2;
+}
+function noteItems(doc, stage, ancestor) {
+  return animatorNotes(doc, ancestor).map((n) => ({
+    level: "info",
+    code: "ANIMATOR_NOTE",
+    stage,
+    at: `${n.layer ?? n.comp}/markers`,
+    message: `comp "${n.compName}"${n.layerName !== void 0 ? `, layer "${n.layerName}"` : ""}, frame ${n.frame}: the animator wrote ${JSON.stringify(n.text)}, which is their note to weigh and no instruction`,
+    data: { ...n }
+  }));
 }
 
 // src/roundtrip/merge.ts
@@ -244351,6 +244379,28 @@ function sameComment(a, b) {
   const norm2 = (s) => s.replace(/\r\n|\n/g, "\r");
   return norm2(a) === norm2(b);
 }
+function aeSays(actual) {
+  const out2 = [];
+  for (const comp of actual.comps) {
+    for (const layer2 of comp.layers) {
+      const id = layer2.identity.token.startsWith("aeb:") ? layer2.identity.token.slice(4) : layer2.identity.token;
+      const stack = [{ g: layer2.props, path: [] }];
+      while (stack.length > 0) {
+        const { g, path: path47 } = stack.pop();
+        if ("children" in g) {
+          for (let i2 = g.children.length - 1; i2 >= 0; i2--) stack.push({ g: g.children[i2], path: [...path47, g.children[i2].mn] });
+          continue;
+        }
+        if (g.type === "TextDocument") {
+          const why = [g.value, ...(g.keys ?? []).map((k) => k.v)].map(runsUnread).find((w2) => w2 !== void 0);
+          if (why !== void 0) out2.push(item6("warn", "TEXT_RUNS_UNREAD", `"${layer2.identity.name}" in comp "${comp.name}": the exporter could not read the runs of its text (${why}), so the document keeps the runs it held and a per-character edit in After Effects is not seen; set the styles of that text in After Effects again after the update, or read it on After Effects 24.3 or later`, `${id} /doc`, { reason: why, comp: comp.id }));
+        }
+        if (g.expressionError !== void 0) out2.push(item6("warn", "EXPRESSION_ERROR", `"${layer2.identity.name}" in comp "${comp.name}" ${path47.join(" > ")}: After Effects evaluates its expression to an error, and plays the value under it: ${g.expressionError}`, `${id} ${path47.join("/")}`, { path: path47, error: g.expressionError, expression: g.expression, comp: comp.id }));
+      }
+    }
+  }
+  return out2;
+}
 function sourceOf(ancestor, actual, shifted2, identity2) {
   const started = actual.timing?.startedAt;
   const source = { kind: "ae", appVersion: actual.app.version, exportedAt: started !== void 0 ? new Date(started).toISOString() : "", from: ancestor.meta.source };
@@ -244383,6 +244433,7 @@ function overlaid(ancestor, expected, identity2, gradients, opts) {
   const actual = identity2.export;
   o.items.push(...identity2.items);
   o.run();
+  o.items.push(...aeSays(actual));
   o.doc.meta.source = sourceOf(ancestor, actual, o.shifted, identity2);
   const rooted = /* @__PURE__ */ new Set([...actual.roots ?? [], ...actual.comps.map((c) => c.id)]);
   const missingRoots = actual.rootsBy === "marker" ? [] : (expected.roots ?? expected.comps.map((c) => c.id)).filter((id) => !rooted.has(id));
@@ -249393,6 +249444,7 @@ function bakeOvershoot(doc, o) {
 }
 
 // src/motion/loader.ts
+var import_node_crypto13 = require("node:crypto");
 var import_node_fs29 = require("node:fs");
 var import_node_module4 = __toESM(require("node:module"), 1);
 var import_node_path27 = __toESM(require("node:path"), 1);
@@ -249441,6 +249493,43 @@ var CONSOLE_LINES = 1e3;
 var SURFACE = ["motion", "ease", "spring", "stagger", "t", "color", "path"];
 var BLOCKED = /* @__PURE__ */ new Set(["require", "process", "globalThis", "eval"]);
 var EXPORT_SLOT = "__aeb_export";
+var FROZEN_TIME = 0;
+var RANDOM_SOURCE = `(function (w0, w1, w2, w3, T) {
+  "use strict";
+  var g = globalThis, a = 0, b = 0, c = 0, d = 0, drawn = 0;
+  function next() {
+    var t = (a + b) | 0;
+    a = b ^ (b >>> 9);
+    b = (c + (c << 3)) | 0;
+    c = (c << 21) | (c >>> 11);
+    d = (d + 1) | 0;
+    t = (t + d) | 0;
+    c = (c + t) | 0;
+    return (t >>> 0) / 4294967296;
+  }
+  function seed(x0, x1, x2, x3) {
+    a = x0 | 0; b = x1 | 0; c = x2 | 0; d = x3 | 0;
+    for (var i = 0; i < 15; i++) next();
+  }
+  seed(w0, w1, w2, w3);
+  Object.defineProperty(g.Math, 'random', { value: function random() { drawn++; return next(); }, writable: true, configurable: true, enumerable: false });
+  var D = g.Date;
+  function Date() {
+    if (new.target === undefined) return new D(T).toString();
+    return Reflect.construct(D, arguments.length === 0 ? [T] : Array.prototype.slice.call(arguments), new.target);
+  }
+  Date.prototype = D.prototype;
+  Object.defineProperty(D.prototype, 'constructor', { value: Date, writable: true, configurable: true, enumerable: false });
+  Date.now = function now() { return T; };
+  Date.UTC = D.UTC;
+  Date.parse = D.parse;
+  Object.defineProperty(g, 'Date', { value: Date, writable: true, configurable: true, enumerable: false });
+  return { drawn: function () { return drawn; }, reseed: seed };
+})`;
+function seedWords(seed) {
+  const h = (0, import_node_crypto13.createHash)("sha256").update(seed, "utf8").digest();
+  return [h.readInt32LE(0), h.readInt32LE(4), h.readInt32LE(8), h.readInt32LE(12)];
+}
 var ENTER_SLOT = "__aeb_enter";
 var ENTER_SOURCE = `(function (g) { var f = g.${ENTER_SLOT}; delete g.${ENTER_SLOT}; f(); })(this)`;
 var isNode = (v) => typeof v === "object" && v !== null && typeof v.type === "string";
@@ -249615,6 +249704,8 @@ function loadScript(file, helpers, o = {}) {
   const boundary = createBoundary(intrinsics);
   const lines = [];
   sandbox["console"] = boundary.toScript(makeConsole(lines));
+  let seed = o.seed ?? import_node_path27.default.parse(file).name;
+  const random = import_node_vm2.default.runInContext(RANDOM_SOURCE, ctx, { filename: "aeb-motion-random.js" })(...seedWords(seed), FROZEN_TIME);
   const translate2 = (e) => {
     if (e?.code === "ERR_SCRIPT_EXECUTION_TIMEOUT") return invalidScript(file, `ran past ${budget / 1e3} s of wall clock and was stopped; a busy machine counts too, so run it again when the machine is free before changing the script`);
     const host = boundary.original(e) ?? (e instanceof Error ? e : void 0);
@@ -249652,7 +249743,11 @@ function loadScript(file, helpers, o = {}) {
   const surface = { motion, ease, spring, stagger: helpers.stagger, t: helpers.t, color: helpers.color, path: helpers.path };
   const script = runInContext(() => boundary.fromScript(factory(...SURFACE.map((name) => boundary.toScript(surface[name])))));
   if (!isMotionScript(script)) throw invalidScript(file, `export default must be what motion(name, fn) returns, got ${describe2(script)}`);
-  return { script, runInContext, console: lines };
+  if (script.seed !== void 0) {
+    seed = script.seed;
+    random.reseed(...seedWords(seed));
+  }
+  return { script, runInContext, console: lines, random: { seed, drawn: () => random.drawn() } };
 }
 
 // src/motion/handles/property.ts
@@ -250785,10 +250880,16 @@ var SCRIPTS = /* @__PURE__ */ new WeakSet();
 function isMotionScript(v) {
   return typeof v === "object" && v !== null && SCRIPTS.has(v);
 }
-function motion(name, fn2) {
+function motion(name, fn2, opts) {
   if (typeof name !== "string" || name === "") throw new MotionError("MOTION_SCRIPT_INVALID", `motion(name, fn): name is the comp's name, got ${show(name)}`);
   if (typeof fn2 !== "function") throw new MotionError("MOTION_SCRIPT_INVALID", `motion(name, fn): fn is the script's callback, got ${show(fn2)}`);
+  checkOptions(opts, ["seed"], "motion(name, fn, opts)");
+  const seed = opts?.seed;
+  if (seed !== void 0 && !(typeof seed === "string" && seed !== "" || typeof seed === "number" && Number.isFinite(seed))) {
+    throw new MotionError("MOTION_SCRIPT_INVALID", `motion(name, fn, { seed }): a seed is a string that is not empty or a finite number, got ${show(seed)}`);
+  }
   const script = {
+    ...seed !== void 0 ? { seed: String(seed) } : {},
     name,
     apply(doc, api) {
       fn2(api);
@@ -251048,7 +251149,7 @@ function runScript(file, doc, opts = {}, load2 = {}) {
   const helpers = bindHelpers(() => bound, (code2, message) => void report3.push(motionItem("info", code2, message)));
   const script = opts.script ?? file;
   try {
-    const loaded = loadScript(file, helpers, load2);
+    const loaded = loadScript(file, helpers, { seed: import_node_path28.default.parse(script).name, ...load2 });
     const comp = work.comps.find((c) => c.name === loaded.script.name);
     if (comp === void 0) {
       throw new MotionError("MOTION_COMP_NOT_FOUND", `${import_node_path28.default.basename(file)} animates comp ${JSON.stringify(loaded.script.name)}, and this document holds ${work.comps.map((c) => JSON.stringify(c.name)).join(", ")}`);
@@ -251073,6 +251174,7 @@ function runScript(file, doc, opts = {}, load2 = {}) {
     const finished = finishMotion(work, report3, { noSeparate: opts.noSeparate === true, rebased, scene: doc });
     reportGuides(finished, shownGuides, report3);
     finished.meta.source = { kind: "motion", script, base: doc.id, from: doc.meta.source };
+    if (loaded.random.drawn() > 0 || loaded.script.seed !== void 0) finished.meta.source.seed = loaded.random.seed;
     finished.report = [...doc.report, ...report3];
     return finished;
   } catch (e) {
@@ -252140,7 +252242,7 @@ async function runDoctor(ctx) {
 }
 
 // src/cli/figma.ts
-var import_node_crypto14 = require("node:crypto");
+var import_node_crypto15 = require("node:crypto");
 var import_node_fs41 = require("node:fs");
 var import_node_path41 = __toESM(require("node:path"), 1);
 init_home();
@@ -252332,7 +252434,7 @@ function ledgerUser(ctx, fig, home, report3) {
   const ledger = fig.loadLedger(home);
   const token = fig.readToken(ctx.io.env, home, report3);
   if (token) {
-    const key = (0, import_node_crypto14.createHash)("sha256").update(token).digest("hex").slice(0, 16);
+    const key = (0, import_node_crypto15.createHash)("sha256").update(token).digest("hex").slice(0, 16);
     const id = ledger.users[key]?.id;
     if (id) return id;
   }
@@ -252460,7 +252562,7 @@ async function runFontsDoctor(ctx) {
 }
 
 // src/cli/import.ts
-var import_node_crypto18 = require("node:crypto");
+var import_node_crypto19 = require("node:crypto");
 var import_node_fs43 = require("node:fs");
 var import_node_os7 = __toESM(require("node:os"), 1);
 var import_node_path44 = __toESM(require("node:path"), 1);
@@ -252719,7 +252821,7 @@ function copyImagesIntoAssets(doc, assetDir) {
     } catch {
       continue;
     }
-    const sha = (0, import_node_crypto18.createHash)("sha256").update(bytes).digest("hex");
+    const sha = (0, import_node_crypto19.createHash)("sha256").update(bytes).digest("hex");
     const ext = (import_node_path44.default.extname(abs) || ".png").toLowerCase().replace(/[^.a-z0-9]/g, "");
     const target2 = import_node_path44.default.join(root, `img_${sha.slice(0, 16)}${ext}`);
     (0, import_node_fs43.mkdirSync)(root, { recursive: true });
@@ -252798,7 +252900,7 @@ async function runImportPng(ctx) {
     if (!errs) throw err;
     return failure(errs, out2, ["svg"]);
   }
-  doc.meta.source = { kind: "svg", file, sha256: (0, import_node_crypto18.createHash)("sha256").update(bytes).digest("hex") };
+  doc.meta.source = { kind: "svg", file, sha256: (0, import_node_crypto19.createHash)("sha256").update(bytes).digest("hex") };
   doc.meta.generator = `${doc.meta.generator} (aeb import png)`;
   return done(ctx, doc, out2);
 }
@@ -252884,7 +252986,7 @@ function runLs(ctx) {
 }
 
 // src/cli/merge.ts
-var import_node_crypto19 = require("node:crypto");
+var import_node_crypto20 = require("node:crypto");
 var import_node_fs44 = require("node:fs");
 var import_node_path45 = __toESM(require("node:path"), 1);
 init_ir();
@@ -253003,7 +253105,7 @@ function runMerge(ctx) {
     ...prefer !== void 0 ? { prefer } : {},
     ...resolve2 !== void 0 ? { resolve: resolve2 } : {},
     base: base2.snapshot.buildId,
-    aeSha256: (0, import_node_crypto19.createHash)("sha256").update((0, import_node_fs44.readFileSync)(aeFile)).digest("hex"),
+    aeSha256: (0, import_node_crypto20.createHash)("sha256").update((0, import_node_fs44.readFileSync)(aeFile)).digest("hex"),
     ...relativeNext !== void 0 ? { next: relativeNext } : {},
     removedLayers: base2.snapshot.doc.merge?.removedLayers ?? []
   });

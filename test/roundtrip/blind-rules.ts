@@ -22,8 +22,8 @@ export const RULES: Rules = {
     'leaf.keys.v.caps': ['NORMAL', 'ALL', 'SMALL'],
     'leaf.value.box.vAlign': ['TOP', 'CENTER', 'BOTTOM'],
     'leaf.keys.v.box.vAlign': ['TOP', 'CENTER', 'BOTTOM'],
-    'leaf.value.box.autoFit': ['NONE', 'HEIGHT'],
-    'leaf.keys.v.box.autoFit': ['NONE', 'HEIGHT'],
+    'leaf.value.box.autoFit': ['NONE', 'HEIGHT', 'HEIGHT_PRECISE_BOUNDS', 'HEIGHT_BASELINE'],
+    'leaf.keys.v.box.autoFit': ['NONE', 'HEIGHT', 'HEIGHT_PRECISE_BOUNDS', 'HEIGHT_BASELINE'],
     'source.kind': ['solid', 'adjustment', 'footage', 'shape', 'text', 'precomp', 'null'],
     'flags.quality': ['BEST', 'DRAFT', 'WIREFRAME'],
     'flags.samplingQuality': ['BILINEAR', 'BICUBIC'],
@@ -33,19 +33,19 @@ export const RULES: Rules = {
   off: {
     layer: { threeDLayer: true, threeDPerChar: true, autoOrient: 'ALONG_PATH', quality: 'DRAFT', samplingQuality: 'BICUBIC', frameBlendingType: 'FRAME_MIX', preserveTransparency: true, effectsActive: false, audioEnabled: false, timeRemapEnabled: true },
     comp: {
-      motionBlur: true, frameBlending: true, pixelAspect: 2, shutterAngle: 90, shutterPhase: -45, displayStartTime: 1, dropFrame: true, resolutionFactor: [2, 2], preserveNestedFrameRate: true, preserveNestedResolution: true,
+      motionBlur: true, frameBlending: true, pixelAspect: 2, shutterAngle: 90, shutterPhase: -45, displayStartTime: 1, dropFrame: true, resolutionFactor: [1, 2], preserveNestedFrameRate: true, preserveNestedResolution: true,
       renderer: 'ADBE Calder', motionBlurSamplesPerFrame: 8, motionBlurAdaptiveSampleLimit: 64,
     },
     marker: { chapter: 'a chapter', cuePointName: 'a cue', eventCuePoint: false, url: 'https://example.com', frameTarget: '_blank' },
     mask: { rotoBezier: true, maskFeatherFalloff: 'FFO_LINEAR', maskMotionBlur: 'ON' },
     document: {
       fauxBold: true, fauxItalic: true, horizontalScale: 0.5, verticalScale: 0.5, superscript: true, subscript: true, allCaps: true, smallCaps: true, tsume: 0.5, ligature: true, kerning: 40, digitSet: 'ARABIC_DIGITS',
-      fontBaselineOption: 'FONT_SUPERSCRIPT', autoKernType: 'NO_AUTO_KERN', lineJoinType: 'LINE_JOIN_ROUND', baselineDirection: 'BASELINE_VERTICAL_ROTATED', noBreak: true, lineOrientation: 'VERTICAL', firstLineIndent: 8,
+      fontBaselineOption: 'FONT_FAUXED_SUPERSCRIPT', autoKernType: 'NO_AUTO_KERN', lineJoinType: 'LINE_JOIN_ROUND', baselineDirection: 'BASELINE_VERTICAL_ROTATED', noBreak: true, lineOrientation: 'VERTICAL_RIGHT_TO_LEFT', firstLineIndent: 8,
       startIndent: 8, endIndent: 8, direction: 'DIRECTION_RIGHT_TO_LEFT', leadingType: 'JAPANESE_LEADING_TYPE', autoHyphenate: false, everyLineComposer: true, hangingRoman: true,
     },
     run: {
       fauxBold: true, fauxItalic: true, horizontalScale: 0.5, verticalScale: 0.5, baselineShift: 6, tsume: 0.5, leading: 99, autoLeading: false, ligature: true, kerning: 40, digitSet: 'ARABIC_DIGITS', fontCapsOption: 'FONT_ALL_CAPS',
-      fontBaselineOption: 'FONT_SUPERSCRIPT', autoKernType: 'NO_AUTO_KERN', applyFill: false, applyStroke: true, strokeWidth: 3, strokeOverFill: false, lineJoinType: 'LINE_JOIN_ROUND', baselineDirection: 'BASELINE_VERTICAL_ROTATED', noBreak: true,
+      fontBaselineOption: 'FONT_FAUXED_SUPERSCRIPT', autoKernType: 'NO_AUTO_KERN', applyFill: false, applyStroke: true, strokeWidth: 3, strokeOverFill: false, lineJoinType: 'LINE_JOIN_ROUND', baselineDirection: 'BASELINE_VERTICAL_ROTATED', noBreak: true,
     },
   },
   whole: ['leaf.value.runs.start', 'leaf.value.runs.end', 'leaf.keys.v.runs.start', 'leaf.keys.v.runs.end'],
@@ -154,7 +154,7 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'leaf.value.ae.justification': 'AE\'s name of justification, which is compared',
   'leaf.value.ae.fontCapsOption': 'AE\'s name of caps, which is compared',
   'leaf.value.ae.boxVerticalAlignment': 'AE\'s name of box.vAlign, which is compared',
-  'leaf.value.ae.boxAutoFitPolicy': 'AE\'s name of box.autoFit, which is compared',
+  'leaf.value.ae.boxAutoFitPolicy': 'AE\'s name of box.autoFit, which holds every policy by the IR\'s name (HEIGHT for HEIGHT_CURSOR, HEIGHT_PRECISE_BOUNDS, HEIGHT_BASELINE, NONE) and is compared, so the policy is flipped there',
   'off.document.superscript': 'follows fontBaselineOption, which is compared, and is read-only (p49)',
   'off.document.subscript': 'follows fontBaselineOption, which is compared, and is read-only (p49)',
   'off.document.allCaps': 'follows fontCapsOption, which is compared, and is read-only (p49)',
@@ -182,7 +182,7 @@ export function exemptOf(f: Flip): string | undefined {
   const split = (doc?.runs?.length ?? 0) > 0;
   if (split && /^off\.document\./.test(f.field) && f.field.slice('off.document.'.length) in RULES.off.run) return 'on a text of several runs this member stands per run, and off.run moves each of them';
   if (split && /^leaf\.(value|keys\.v)\.(font|size|fill|tracking)/.test(f.field)) return 'a run at the first character stands over this: the character is compared, and the run\'s own flip moves it (nativeTextDoc)';
-  if (doc?.box?.autoFit === 'HEIGHT' && /\.box\.size\[1\]$/.test(f.where)) return 'a box AE fits to its text keeps the width alone (tolerance.ts sameBox)';
+  if (doc?.box?.autoFit !== undefined && ['HEIGHT', 'HEIGHT_PRECISE_BOUNDS', 'HEIGHT_BASELINE'].includes(doc.box.autoFit) && /\.box\.size\[1\]$/.test(f.where)) return 'a box AE fits to its text, under any policy but NONE, keeps the width alone (tolerance.ts sameBox)';
   if (key?.ae !== undefined && /^leaf\.keys\.ae\.(easeIn|easeOut)\./.test(f.field)) {
     const inSide = f.field.startsWith('leaf.keys.ae.easeIn');
     if ((inSide ? key.ae.interpIn : key.ae.interpOut) !== 'BEZIER') return 'a side that is not BEZIER reads a chord AE works out (P3-5)';

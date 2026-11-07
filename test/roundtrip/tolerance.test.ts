@@ -144,6 +144,18 @@ test('a text document is read by the union of what either side lists, an absent 
   assert.deepEqual(textFieldsThatDiffer({ ...base, ae: { autoLeading: false, composedLineCount: 3 } }, base), [], 'the rest of `ae` is AE\'s reading of the same document');
 });
 
+test('exempt audit, boxAutoFitPolicy: every policy but NONE fits a box\'s height to its text, so the height is no change there and the policy is, and one AE names that the IR cannot is a row', () => {
+  const base = { text: 'x', font: 'F', size: 12, tracking: 0, leading: 14, justification: 0, runs: [] };
+  const box = (autoFit: string | undefined, h: number): Record<string, unknown> => ({ ...base, box: { size: [139, h], vAlign: 'TOP', ...(autoFit === undefined ? {} : { autoFit }) } });
+  for (const fit of ['HEIGHT', 'HEIGHT_PRECISE_BOUNDS', 'HEIGHT_BASELINE']) {
+    assert.deepEqual(textDiff(box(fit, 30.8351402282715), box(fit, 45)), { fields: [], notHeld: [] }, `${fit}: AE fits the height`);
+    assert.deepEqual(textDiff(box(fit, 45), box('NONE', 45)), { fields: ['box'], notHeld: [] }, `${fit} against NONE`);
+    for (const other of ['HEIGHT', 'HEIGHT_PRECISE_BOUNDS', 'HEIGHT_BASELINE']) if (other !== fit) assert.deepEqual(textDiff(box(other, 45), box(fit, 45)).fields, ['box'], `${other} against ${fit}`);
+  }
+  for (const fit of ['NONE', undefined]) assert.deepEqual(textDiff(box(fit, 30), box('NONE', 45)), { fields: ['box'], notHeld: [] }, `${String(fit)}: a box that does not fit keeps its height`);
+  assert.deepEqual(textDiff(box('HEIGHT_SOMETHING_NEW', 45), box('HEIGHT', 45)), { fields: [], notHeld: ['box'] }, 'a policy the exporter\'s table does not know is one the IR cannot hold');
+});
+
 test('P3-39: a box in its layer is held to the middle of the size a build wrote, and P3-37: a duration goes up to whole frames with its noise', () => {
   const base = { text: 'x', font: 'F', size: 12, tracking: 0, leading: 14, justification: 0, runs: [], box: { size: [139, 45], vAlign: 'TOP', autoFit: 'HEIGHT' } };
   // what lc-remap-03 reads: AE fits the height, and the box stays where the build centred it, on 4 of 4 box texts

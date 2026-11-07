@@ -27,7 +27,7 @@ import { rawTypeInfo } from '../shared/kinds.ts';
 import { align } from './align.ts';
 import { decideIdentity, type Identity } from './identity.ts';
 import { fromNative, keysFromNative, scaleSpeeds, textFromNative, toFrames, type InverseContext } from './inverse.ts';
-import { atDefault, FROM_EXPORT, keysThatDiffer, type KeyPlace, type Reading, sameBackground, sameNumber, sameStops, sameValue, textDiff, timeRule, wholeFrames } from './tolerance.ts';
+import { atDefault, FROM_EXPORT, keysThatDiffer, type KeyPlace, type Reading, runsUnread, sameBackground, sameNumber, sameStops, sameValue, textDiff, timeRule, wholeFrames } from './tolerance.ts';
 
 export interface OverlayChange {
   id: string; // the layer's or comp's id
@@ -1467,6 +1467,33 @@ function sameComment(a: string, b: string): boolean {
   return norm(a) === norm(b);
 }
 
+/**
+ * What AE said of a leaf it could not give whole, on every layer of the export, a human's included: a text whose runs the exporter could not read (the document keeps the runs it held,
+ * and a human's per-character edit there is not seen), and an enabled expression AE evaluated to an error (section 6, p55). Both are warns: neither is a refusal of the animator's project.
+ */
+function aeSays(actual: ExportDoc): ReportItem[] {
+  const out: ReportItem[] = [];
+  for (const comp of actual.comps) {
+    for (const layer of comp.layers) {
+      const id = layer.identity.token.startsWith('aeb:') ? layer.identity.token.slice(4) : layer.identity.token;
+      const stack: { g: PropertyGroup | RawProperty; path: string[] }[] = [{ g: layer.props, path: [] }];
+      while (stack.length > 0) {
+        const { g, path } = stack.pop() as { g: PropertyGroup | RawProperty; path: string[] };
+        if ('children' in g) {
+          for (let i = g.children.length - 1; i >= 0; i--) stack.push({ g: g.children[i] as PropertyGroup | RawProperty, path: [...path, (g.children[i] as RawProperty).mn] });
+          continue;
+        }
+        if (g.type === 'TextDocument') {
+          const why = [g.value, ...(g.keys ?? []).map((k) => k.v)].map(runsUnread).find((w) => w !== undefined);
+          if (why !== undefined) out.push(item('warn', 'TEXT_RUNS_UNREAD', `"${layer.identity.name}" in comp "${comp.name}": the exporter could not read the runs of its text (${why}), so the document keeps the runs it held and a per-character edit in After Effects is not seen; set the styles of that text in After Effects again after the update, or read it on After Effects 24.3 or later`, `${id} /doc`, { reason: why, comp: comp.id }));
+        }
+        if (g.expressionError !== undefined) out.push(item('warn', 'EXPRESSION_ERROR', `"${layer.identity.name}" in comp "${comp.name}" ${path.join(' > ')}: After Effects evaluates its expression to an error, and plays the value under it: ${g.expressionError}`, `${id} ${path.join('/')}`, { path, error: g.expressionError, expression: g.expression, comp: comp.id }));
+      }
+    }
+  }
+  return out;
+}
+
 function sourceOf(ancestor: AeirProject, actual: ExportDoc, shifted: Record<string, Record<string, string[]>>, identity: Identity): SourceInfo {
   const started = actual.timing?.startedAt;
   const source: SourceInfo = { kind: 'ae', appVersion: actual.app.version, exportedAt: started !== undefined ? new Date(started).toISOString() : '', from: ancestor.meta.source };
@@ -1506,6 +1533,7 @@ export function overlaid(ancestor: AeirProject, expected: ExportDoc, identity: I
   const actual = identity.export;
   o.items.push(...identity.items);
   o.run();
+  o.items.push(...aeSays(actual));
   o.doc.meta.source = sourceOf(ancestor, actual, o.shifted, identity);
   const rooted = new Set([...(actual.roots ?? []), ...actual.comps.map((c) => c.id)]);
   const missingRoots = actual.rootsBy === 'marker' ? [] : (expected.roots ?? expected.comps.map((c) => c.id)).filter((id) => !rooted.has(id));

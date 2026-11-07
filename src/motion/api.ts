@@ -23,11 +23,20 @@ export function isMotionScript(v: unknown): v is MotionScript {
   return typeof v === 'object' && v !== null && SCRIPTS.has(v);
 }
 
-/** `name` is the comp the script animates (P2-4). */
-export function motion(name: string, fn: (api: MotionApi) => void): MotionScript {
+/**
+ * `name` is the comp the script animates (P2-4). `opts.seed`, a string or a finite number, seeds Math.random for the callback in place of the script's file name (section 6 of
+ * docs/dev-notes/phase3-contracts.md), and the document's source records it.
+ */
+export function motion(name: string, fn: (api: MotionApi) => void, opts?: { seed?: string | number }): MotionScript {
   if (typeof name !== 'string' || name === '') throw new MotionError('MOTION_SCRIPT_INVALID', `motion(name, fn): name is the comp's name, got ${show(name)}`);
   if (typeof fn !== 'function') throw new MotionError('MOTION_SCRIPT_INVALID', `motion(name, fn): fn is the script's callback, got ${show(fn)}`);
+  checkOptions(opts, ['seed'], 'motion(name, fn, opts)');
+  const seed = opts?.seed;
+  if (seed !== undefined && !((typeof seed === 'string' && seed !== '') || (typeof seed === 'number' && Number.isFinite(seed)))) {
+    throw new MotionError('MOTION_SCRIPT_INVALID', `motion(name, fn, { seed }): a seed is a string that is not empty or a finite number, got ${show(seed)}`);
+  }
   const script: MotionScript = {
+    ...(seed !== undefined ? { seed: String(seed) } : {}),
     name,
     apply(doc: AeirProject, api: MotionApi): { doc: AeirProject; report: ReportItem[] } {
       fn(api);

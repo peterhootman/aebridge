@@ -323,6 +323,11 @@ test('an .aep cut short is refused, though its channel, which a save puts first,
   const cut = await run(['ae', 'ingest', path.join('handoff', 'home-01', 'EVIDENCE', 'export-03.aep'), '-o', 'work/b.aeir.json'], cwd);
   assert.equal(cut.code, 1);
   assert.deepEqual(codes(path.join(cwd, 'work')), ['RIFX_TRUNCATED']);
+  // one byte short, inside the header's own eight (F-rifx-truncation-ignores-header)
+  writeFileSync(path.join(b.dir, 'EVIDENCE', 'export-04.aep'), whole.subarray(0, whole.length - 1));
+  const byte = await run(['ae', 'ingest', path.join('handoff', 'home-01', 'EVIDENCE', 'export-04.aep'), '-o', 'work/c.aeir.json'], cwd);
+  assert.equal(byte.code, 1);
+  assert.deepEqual(codes(path.join(cwd, 'work')), ['RIFX_TRUNCATED']);
 });
 
 test('a split export is read from its stem, the name README-RUN prints', async () => {

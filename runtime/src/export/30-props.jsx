@@ -282,7 +282,7 @@ AEB.X.value = function (ctx, v, pvtName, layer) {
 
 AEB.X.readProp = function (ctx, p, layer) {
   var pvtName = AEB.X.pvt(p), out = { mn: String(p.matchName), type: AEB.X.has(AEB.X.TYPE_NAMES, pvtName) ? AEB.X.TYPE_NAMES[pvtName] : 'Custom' };
-  var nk = 0, k, played, expression = null;
+  var nk = 0, k, played, expression = null, v;
   try {
     nk = p.numKeys;
   } catch (e) {
@@ -327,7 +327,29 @@ AEB.X.readProp = function (ctx, p, layer) {
   }
   if (expression !== null) {
     out.expression = expression;
+    v = AEB.X.expressionError(p);
+    if (v !== '') {
+      out.expressionError = v;
+    }
   }
   ctx.propCount++;
   return out;
+};
+
+// What AE says of an enabled expression once it has run: '' where it runs, AE's text where it fails (p55: an expression naming a layer a comp delete took
+// reads expressionEnabled true and 'Expression disabled. Error at line 1 ...'). It is evaluated first, at the comp's time 0, under the export's
+// beginSuppressDialogs (99-main.jsx), so the text is this run's and no error dialog stops the export; a read that throws says nothing.
+AEB.X.expressionError = function (p) {
+  var s = '';
+  try {
+    p.valueAtTime(0, false);
+  } catch (e) {
+    // the error is read below
+  }
+  try {
+    s = p.expressionError;
+  } catch (e2) {
+    return '';
+  }
+  return typeof s === 'string' ? s : (s === null || s === undefined ? '' : String(s));
 };

@@ -14,6 +14,11 @@ import { align, ingestExport, merge, type ReadExportResult } from '../../src/rou
 import { atDefault } from '../../src/roundtrip/tolerance.ts';
 import { FakeSession } from '../fake-ae/session.ts';
 import { REPO } from '../fake-ae/test-helpers.ts';
+import { kitchenDoc } from '../fixtures/ir/build-kitchen.ts';
+import { genFfx } from '../../src/build/ffx.ts';
+import { realToVirtual } from '../fake-ae/vfs.ts';
+import { HUMAN_STOPS } from './edit-kitchen.ts';
+import { writeFileSync } from 'node:fs';
 import { CORPUS_DIR, readEntry, type CorpusEntry } from './corpus.ts';
 import { recordsOf } from './mutate.ts';
 
@@ -27,11 +32,11 @@ interface Run {
 
 const corpusDoc = (name: string): AeirProject => readEntry(path.join(CORPUS_DIR, `${name}.json.gz`)).snapshot.doc;
 
-function withRun(ir: AeirProject, f: (run: Run) => void): void {
+function withRun(ir: AeirProject, f: (run: Run) => void, o: { appVersion?: string } = {}): void {
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'aeb-reads-'));
   try {
     const res = buildAe(ir, { out: path.join(tmp, 'handoff', 'home-01'), stateDir: path.join(tmp, '.aeb'), buildId: '01JBREADS00000000000000000', aeTarget: '26.5', assetRoot: tmp, planner: null, force: true });
-    const s = new FakeSession({ appVersion: '26.5', failOnViolation: false });
+    const s = new FakeSession({ appVersion: o.appVersion ?? '26.5', failOnViolation: false });
     s.build(res.dir);
     const read = <T>(file: string): T => JSON.parse(readFileSync(path.join(res.dir, file), 'utf8')) as T;
     f({ s, dir: res.dir, snapshot: read<Snapshot>('snapshot.json'), expected: read<ExportDoc>('expected.export.json'), records: recordsOf(s.export(res.dir).export) });
@@ -713,4 +718,249 @@ test('P3-44, secondread [9]: a keyed text made box text drops `place`, as a stat
   noErrors(r);
   assert.equal((layerIn(r.doc, l.identity.token.slice(4)) as { place?: unknown }).place, undefined);
   assert.deepEqual(notHeld(r), []);
+});
+
+// Group F of the second attack: what an edit only AE can make reads as, through the real exporter on the fake, and what the read keeps where AE could not say.
+
+const HOME_ID = 'fig:12:12';
+const TEXT_IDS = [HOME_ID, 'fig:12:31', 'fig:12:32'];
+const textDoc = (doc: AeirProject, id: string): TextDocument => ((layerIn(doc, id) as Extract<Layer, { kind: 'text' }>).doc as { k: TextDocument }).k;
+const onDoc = (id: string, body: string): string => `(function () { var p = layerBy(${JSON.stringify(`aeb:${id}`)}).property('ADBE Text Properties').property('ADBE Text Document'), d = p.value; ${body} p.setValue(d); }());`;
+const changesOf = (r: ReadExportResult, id: string): string[] => r.changes.filter((c) => c.id === id).map((c) => `${c.kind} ${c.id}${c.pointer}`);
+/** The build of motion-example-80 with Home's text set to 'Hello world' and a run of size 33 over its last word. */
+const withRuns = (): AeirProject => {
+  const ir = structuredClone(corpusDoc('motion-example-80'));
+  const k = textDoc(ir, HOME_ID);
+  k.text = 'Hello world';
+  k.runs = [{ start: 6, end: 11, size: 33 }];
+  return ir;
+};
+/** An export whose text documents say their runs went unread, as the exporter sends one past its scan budget. */
+function unread(x: ExportDoc, why: string): ExportDoc {
+  const e = structuredClone(x);
+  for (const l of all(e)) {
+    const tp = l.props.children.find((c) => c.mn === 'ADBE Text Properties') as PropertyGroup | undefined;
+    const td = tp?.children.find((c) => c.mn === 'ADBE Text Document') as RawProperty | undefined;
+    for (const v of [td?.value, ...(td?.keys ?? []).map((k) => k.v)] as Record<string, unknown>[]) {
+      if (v === undefined || v === null) continue;
+      delete v['runs'];
+      (v['ae'] as Record<string, unknown>)['runsUnread'] = why;
+    }
+  }
+  return e;
+}
+
+test('F-run-scan-limit-drift: a text whose runs went unread reads no change of its runs and keeps the build\'s, at warn, past the scan budget and on AE 24.2, and what else moved still reads', () => {
+  withRun(withRuns(), (run) => {
+    const x = run.s.export(run.dir);
+    const before = ingestExport(run.snapshot.doc, run.expected, x.export, paintsByToken(x.chunks), { records: run.records });
+    assert.deepEqual(before.changes, [], 'read whole, the runs are the build\'s');
+    const r = ingestExport(run.snapshot.doc, run.expected, unread(x.export, 'scan limit: more than 4000 ranges read, so its runs are not exported'), paintsByToken(x.chunks), { records: run.records });
+    noErrors(r);
+    assert.deepEqual(r.changes, [], 'one style is no reading of a text whose runs were not read');
+    assert.deepEqual(textDoc(r.doc, HOME_ID).runs, [{ start: 6, end: 11, size: 33 }]);
+    assert.deepEqual(rows(r, 'TEXT_RUNS_UNREAD').sort(), TEXT_IDS.map((id) => `${id} /doc`).sort());
+    assert.ok(r.items.filter((i) => i.code === 'TEXT_RUNS_UNREAD').every((i) => i.level === 'warn' && /scan limit/.test(i.message)));
+    assert.match(r.items.find((i) => i.code === 'TEXT_RUNS_UNREAD' && i.at === `${HOME_ID} /doc`)?.message ?? '', /Header title/);
+    // a change the document holds beside the unread runs still reads, and the runs stay the build's
+    run.s.edit(`${FIND} ${onDoc(HOME_ID, 'd.tracking = 77;')}`);
+    const y = run.s.export(run.dir);
+    const moved = ingestExport(run.snapshot.doc, run.expected, unread(y.export, 'scan limit'), paintsByToken(y.chunks), { records: run.records });
+    assert.deepEqual(changesOf(moved, HOME_ID), [`leaf ${HOME_ID}/doc`]);
+    assert.equal(textDoc(moved.doc, HOME_ID).tracking, 77);
+    assert.deepEqual(textDoc(moved.doc, HOME_ID).runs, [{ start: 6, end: 11, size: 33 }]);
+    // a text a human shortened keeps the runs it held on the characters it still has, so the document stays one a build can write
+    for (const [text, runs] of [['Hello wor', [{ start: 6, end: 9, size: 33 }]], ['Hello', []], ['Hello world\r', [{ start: 6, end: 11, size: 33 }]]] as const) {
+      run.s.edit(`${FIND} ${onDoc(HOME_ID, `d.text = ${JSON.stringify(text)};`)}`);
+      const z = run.s.export(run.dir);
+      const cut = ingestExport(run.snapshot.doc, run.expected, unread(z.export, 'scan limit'), paintsByToken(z.chunks), { records: run.records });
+      noErrors(cut);
+      assert.deepEqual(rows(cut, 'INGEST_LINT'), [], JSON.stringify(text));
+      assert.deepEqual([textDoc(cut.doc, HOME_ID).text, textDoc(cut.doc, HOME_ID).runs], [text, runs], JSON.stringify(text));
+    }
+  });
+  withRun(withRuns(), (run) => {
+    const r = ingest(run);
+    noErrors(r);
+    assert.deepEqual(r.changes, [], 'AE 24.2 has no characterRange: the build\'s run stands unread, no human\'s edit');
+    assert.deepEqual(textDoc(r.doc, HOME_ID).runs, [{ start: 6, end: 11, size: 33 }]);
+    assert.ok(rows(r, 'TEXT_RUNS_UNREAD').includes(`${HOME_ID} /doc`));
+    assert.match(r.items.find((i) => i.code === 'TEXT_RUNS_UNREAD')?.message ?? '', /24\.3/);
+  }, { appVersion: '24.2' });
+});
+
+test('F-run-merge-reverse-key, P3-39: each of the 25 members of a range set alone on the tail of an unchanged text reads at /doc: the four a run holds as a change, the rest as a row naming it', () => {
+  const values: Record<string, string> = {
+    fauxBold: 'true', fauxItalic: 'true', horizontalScale: '0.5', verticalScale: '0.5', baselineShift: '6', tsume: '0.5', leading: '99', autoLeading: 'true', ligature: 'true', kerning: '40',
+    digitSet: 'DigitSet.ARABIC_DIGITS', fontCapsOption: 'FontCapsOption.FONT_ALL_CAPS', fontBaselineOption: 'FontBaselineOption.FONT_FAUXED_SUPERSCRIPT', autoKernType: 'AutoKernType.OPTICAL_KERN',
+    applyFill: 'false', applyStroke: 'true', strokeWidth: '3', strokeOverFill: 'false', lineJoinType: 'LineJoinType.LINE_JOIN_ROUND', baselineDirection: 'BaselineDirection.BASELINE_VERTICAL_ROTATED',
+    noBreak: 'true', font: '"Georgia-Bold"', fontSize: '33', fillColor: '[1, 0, 0]', tracking: '40',
+  };
+  const typed: Record<string, keyof TextDocument['runs'][number]> = { font: 'font', fontSize: 'size', fillColor: 'fill', tracking: 'tracking' };
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    const failures: string[] = [];
+    const members = Object.keys(values);
+    for (let i = 0; i < members.length; i += TEXT_IDS.length) {
+      const batch = members.slice(i, i + TEXT_IDS.length).map((m, j) => ({ m, id: TEXT_IDS[j] as string }));
+      run.s.edit(`${FIND} ${TEXT_IDS.map((id) => onDoc(id, `d.text = ${JSON.stringify(textDoc(run.snapshot.doc, id).text)}; p.setValue(d); d = p.value;`)).join(' ')}
+        ${batch.map(({ m, id }) => onDoc(id, `d.characterRange(2, 4).${m} = ${values[m] as string};`)).join(' ')}`);
+      const r = ingest(run);
+      for (const { m, id } of batch) {
+        const said = r.items.filter((x) => x.code === 'HUMAN_NOT_TYPED' && x.at === `${id} /doc`);
+        if (m in typed) {
+          const runs = textDoc(r.doc, id).runs;
+          if (JSON.stringify(changesOf(r, id)) !== JSON.stringify([`leaf ${id}/doc`]) || said.length > 0) failures.push(`${m} on ${id}: ${JSON.stringify(changesOf(r, id))} ${said.map((x) => x.message).join('; ')}`);
+          else if (!runs.some((x) => x.start === 2 && x.end === 4 && x[typed[m] as 'size'] !== undefined)) failures.push(`${m} on ${id}: runs ${JSON.stringify(runs)}`);
+        } else if (said.length !== 1 || !new RegExp(`\\b${m}\\b`).test(said[0]?.message ?? '') || changesOf(r, id).some((c) => !c.startsWith('untyped '))) {
+          failures.push(`${m} on ${id}: ${JSON.stringify(changesOf(r, id))} ${said.map((x) => x.message).join('; ')}`);
+        }
+      }
+    }
+    assert.deepEqual(failures, []);
+  });
+});
+
+test('F-caps-small-swapped: a human\'s small caps is the document\'s caps SMALL, and all small caps, which the IR cannot say, a row that keeps the old caps', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    run.s.edit(`${FIND} ${onDoc(HOME_ID, 'd.fontCapsOption = FontCapsOption.FONT_SMALL_CAPS;')}`);
+    const small = ingest(run);
+    noErrors(small);
+    assert.deepEqual(changesOf(small, HOME_ID), [`leaf ${HOME_ID}/doc`]);
+    assert.equal(textDoc(small.doc, HOME_ID).caps, 'SMALL');
+    assert.deepEqual(rows(small), []);
+    run.s.edit(`${FIND} ${onDoc(HOME_ID, 'd.fontCapsOption = FontCapsOption.FONT_ALL_SMALL_CAPS;')}`);
+    const allSmall = ingest(run);
+    assert.deepEqual(rows(allSmall), [`${HOME_ID} /doc`]);
+    assert.equal(textDoc(allSmall.doc, HOME_ID).caps, textDoc(run.snapshot.doc, HOME_ID).caps);
+  });
+});
+
+test('F-justify-list-one-short: a human\'s justification, each of the seven, reads at /doc and the document holds its index', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    const names = ['LEFT_JUSTIFY', 'RIGHT_JUSTIFY', 'CENTER_JUSTIFY', 'FULL_JUSTIFY_LASTLINE_LEFT', 'FULL_JUSTIFY_LASTLINE_RIGHT', 'FULL_JUSTIFY_LASTLINE_CENTER', 'FULL_JUSTIFY_LASTLINE_FULL'];
+    const was = textDoc(run.snapshot.doc, HOME_ID).justification;
+    names.forEach((name, index) => {
+      run.s.edit(`${FIND} ${onDoc(HOME_ID, `d.justification = ParagraphJustification.${name};`)}`);
+      const r = ingest(run);
+      assert.deepEqual(changesOf(r, HOME_ID), index === was ? [] : [`leaf ${HOME_ID}/doc`], name);
+      assert.equal(textDoc(r.doc, HOME_ID).justification, index, name);
+      assert.deepEqual(rows(r).filter((x) => x.startsWith(HOME_ID)), [], name);
+    });
+  });
+});
+
+test('F-sameattr-first-element: a fill on the tail of an unchanged text that differs from its own at one channel reads, and so does a resolution factor that differs past its first', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    // Home is white: [0, 1, 1] differs at the first channel alone, [1, 0, 1] and [1, 1, 0] past it
+    for (const fill of [[0, 1, 1], [1, 0, 1], [1, 1, 0]]) {
+      run.s.edit(`${FIND} ${onDoc(HOME_ID, `d.text = 'Home'; p.setValue(d); d = p.value; d.characterRange(2, 4).fillColor = ${JSON.stringify(fill)};`)}`);
+      const r = ingest(run);
+      assert.deepEqual(changesOf(r, HOME_ID), [`leaf ${HOME_ID}/doc`], JSON.stringify(fill));
+      assert.deepEqual(textDoc(r.doc, HOME_ID).runs.map((x) => [x.start, x.end, x.fill]), [[0, 2, [1, 1, 1]], [2, 4, fill]], JSON.stringify(fill));
+    }
+    const { id, name } = run.s.export(run.dir).export.comps[0] as ExportComp;
+    run.s.edit(`${FIND} ${onDoc(HOME_ID, `d.text = 'Home'; p.setValue(d); d = p.value;`)} compBy(${JSON.stringify(name)}).resolutionFactor = [1, 2];`);
+    const r = ingest(run);
+    assert.deepEqual(rows(r), [`${id} settings/resolutionFactor`]);
+  });
+});
+
+test('F-final-cr-guard-newline: a human\'s run on a text that ends in a paragraph break reads, and lints clean', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    run.s.edit(`${FIND} ${onDoc(HOME_ID, `d.text = 'Title\\r'; p.setValue(d); d = p.value; d.characterRange(0, 2).fontSize = 33;`)}`);
+    const r = ingest(run);
+    noErrors(r);
+    assert.deepEqual(rows(r, 'INGEST_LINT'), []);
+    assert.deepEqual(changesOf(r, HOME_ID), [`leaf ${HOME_ID}/doc`]);
+    assert.deepEqual(textDoc(r.doc, HOME_ID).runs.map((x) => [x.start, x.end, x.size]), [[0, 2, 33], [2, 5, 20]]);
+  });
+});
+
+test('F-spatial-continuous-from-temporal: a lone flip of any flag on a built spatial key reads as the keys of that track', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    const pos = child(child(pick(run, (l) => l.identity.token === 'aeb:fig:12:40').props, 'ADBE Transform Group'), 'ADBE Position');
+    const n = pos.keys?.length ?? 0;
+    assert.ok(n >= 2, 'Fab\'s Position is keyed');
+    const at = n > 2 ? 2 : 1;
+    const ae = (pos.keys?.[at - 1]?.ae ?? {}) as Record<string, unknown>;
+    const flips: [string, string][] = [
+      ['setSpatialContinuousAtKey', 'spatialContinuous'], ['setSpatialAutoBezierAtKey', 'spatialAutoBezier'], ['setTemporalContinuousAtKey', 'temporalContinuous'],
+    ];
+    for (const [verb, flag] of flips) {
+      run.s.edit(`${FIND} var p = layerBy('aeb:fig:12:40').property('ADBE Transform Group').property('ADBE Position'); p.${verb}(${at}, ${String(ae[flag] !== true)});`);
+      const r = ingest(run);
+      assert.deepEqual(changesOf(r, 'fig:12:40'), ['keys fig:12:40/transform/position'], `${flag} to ${String(ae[flag] !== true)}`);
+      run.s.edit(`${FIND} var p = layerBy('aeb:fig:12:40').property('ADBE Transform Group').property('ADBE Position'); p.${verb}(${at}, ${String(ae[flag] === true)});`);
+      assert.deepEqual(changesOf(ingest(run), 'fig:12:40'), [], `${flag} back`);
+    }
+  });
+});
+
+test('exempt audit, boxAutoFitPolicy: a human\'s fit policy on a fitted box reads at /doc, every one of AE\'s, the document holds it, and the merge holds it: kept, or a conflict that carries it', () => {
+  const FIT = 'fig:90:22';
+  const policies: [string, string][] = [['HEIGHT_PRECISE_BOUNDS', 'HEIGHT_PRECISE_BOUNDS'], ['HEIGHT_BASELINE', 'HEIGHT_BASELINE'], ['NONE', 'NONE']];
+  withRun(kitchenDoc(), (run) => {
+    for (const [policy, name] of policies) {
+      run.s.edit(`${FIND} ${onDoc(FIT, `d.boxAutoFitPolicy = BoxAutoFitPolicy.${policy};`)}`);
+      const r = ingest(run);
+      assert.deepEqual(changesOf(r, FIT), [`leaf ${FIT}/doc`], policy);
+      assert.equal(textDoc(r.doc, FIT).box?.autoFit, name, policy);
+      const next = structuredClone(run.snapshot.doc);
+      textDoc(next, FIT).text = 'Box fit, typo fixed';
+      // one document changed on both sides is one conflict (11.3): next's text wins and the marker carries AE's document, policy and all, which --prefer ae keeps
+      const m = merge(run.snapshot.doc, r.doc, next);
+      const entry = m.doc.merge?.changed[`${FIT}/doc`];
+      assert.deepEqual([entry?.ae, entry?.next, entry?.result], [true, true, 'next'], `${policy}: the merge says the human changed this document`);
+      assert.ok(m.items.some((i) => i.code === 'MERGE_CONFLICT' && i.at === `${FIT}/doc`), `${policy}: and says what it did not keep`);
+      assert.equal((entry?.other as { k: TextDocument } | undefined)?.k.box?.autoFit, name, `${policy}: the conflict carries the human's policy`);
+      const kept = merge(run.snapshot.doc, r.doc, next, { prefer: 'ae' });
+      assert.equal(textDoc(kept.doc, FIT).box?.autoFit, name, `${policy}: --prefer ae keeps it, for the update to write`);
+      const alone = merge(run.snapshot.doc, r.doc, run.snapshot.doc);
+      assert.equal(textDoc(alone.doc, FIT).box?.autoFit, name, `${policy}: a next that leaves the text alone keeps the human's policy with no conflict`);
+      assert.ok(!alone.items.some((i) => i.level === 'conflict'), policy);
+    }
+    run.s.edit(`${FIND} ${onDoc(FIT, 'd.boxAutoFitPolicy = BoxAutoFitPolicy.HEIGHT_CURSOR;')}`);
+    assert.deepEqual(changesOf(ingest(run), FIT), [], 'back to the build\'s policy');
+  });
+});
+
+test('section 6, a broken expression is seen: the ingest says each expression AE evaluates to an error at warn, on a built layer and a human\'s, and an untouched build says none', () => {
+  withRun(corpusDoc('motion-example-80'), (run) => {
+    assert.deepEqual(rows(ingest(run), 'EXPRESSION_ERROR'), []);
+    run.s.edit(`${FIND} layerBy('aeb:fig:12:12').property('ADBE Transform Group').property('ADBE Position').expression = 'thisComp.layer("Header bar").transform.position';
+      var c = compBy('Card'), s = c.layers.addShape(); s.name = 'Human shape'; s.property('ADBE Transform Group').property('ADBE Opacity').expression = 'thisComp.layer("Nobody").transform.opacity';`);
+    const runs = ingest(run);
+    noErrors(runs);
+    assert.deepEqual(rows(runs, 'EXPRESSION_ERROR').filter((x) => x.startsWith(HOME_ID)), [], 'an expression that runs says nothing');
+    const human = runs.items.filter((i) => i.code === 'EXPRESSION_ERROR');
+    assert.equal(human.length, 1);
+    assert.ok(human[0]?.level === 'warn' && /"Human shape"/.test(human[0].message) && /layer named .Nobody. is missing/.test(human[0].message), human[0]?.message ?? 'no row');
+    assert.match(human[0]?.at ?? '', /^ae:\S+ ADBE Transform Group\/ADBE Opacity$/);
+    run.s.edit(`${FIND} layerBy('aeb:fig:12:11').remove();`);
+    const broken = ingest(run);
+    noErrors(broken);
+    const row = broken.items.find((i) => i.code === 'EXPRESSION_ERROR' && i.at === `${HOME_ID} ADBE Transform Group/ADBE Position`);
+    assert.equal(row?.level, 'warn');
+    assert.match(row?.message ?? '', /"Header title" in comp "Header" ADBE Transform Group > ADBE Position: .*layer named .Header bar. is missing/);
+    assert.deepEqual((row?.data as { expression?: string } | undefined)?.expression, 'thisComp.layer("Header bar").transform.position');
+  });
+});
+
+test('F-rifx-comp-is-layer-name: a human\'s stops on the kitchen, by a preset as edit-kitchen does on AE, read on the stream of that layer in its comp, and the document holds them', () => {
+  const GRAD = 'fig:90:12';
+  withRun(kitchenDoc(), (run) => {
+    const preset = path.join(run.dir, 'human-stops.ffx');
+    writeFileSync(preset, genFfx(HUMAN_STOPS, 'fill'));
+    // the fake kitchen reads false style rows untouched (its style leaves are not p53's), so only the stops are read here
+    const stops = (r: ReadExportResult): string[] => r.changes.filter((c) => c.pointer.endsWith('/stops')).map((c) => `${c.kind} ${c.id} ${c.pointer}`);
+    assert.deepEqual(stops(ingest(run)), []);
+    run.s.edit(`${FIND} var l = layerBy('aeb:${GRAD}'), g = l.property('ADBE Root Vectors Group').property(1).property('ADBE Vectors Group'), i, paint = null;
+      for (i = 1; i <= g.numProperties; i++) { if (g.property(i).matchName === 'ADBE Vector Graphic - G-Fill') { paint = g.property(i); } }
+      l.containingComp.openInViewer(); app.executeCommand(2004); paint.selected = true; l.applyPreset(new File(${JSON.stringify(realToVirtual(preset))})); app.executeCommand(2004);`);
+    const r = ingest(run);
+    assert.deepEqual(stops(r), [`stops ${GRAD} /contents/0/items/1/stops`]);
+    assert.deepEqual(r.uncompared.filter((u) => u.id === GRAD), [], 'every stream of it joined its paint');
+    const items = (layerIn(r.doc, GRAD) as unknown as { contents: { items: { stops?: unknown }[] }[] }).contents[0]?.items;
+    assert.deepEqual(items?.[1]?.stops, HUMAN_STOPS);
+  });
 });

@@ -143,9 +143,9 @@ function containsText(actual: unknown, expected: Record<string, unknown>, at: st
     return;
   }
   const { runs: _er, ...rest } = expected;
-  // a box AE fits to its text keeps the width alone (lc-remap-03, and the kitchen fixture on real AE)
+  // a box AE fits to its text keeps the width alone (lc-remap-03, and the kitchen fixture on real AE), under any policy but NONE
   const box = rest['box'] as { autoFit?: string; size?: number[] } | undefined;
-  if (box?.autoFit === 'HEIGHT' && Array.isArray(box.size)) {
+  if (box?.autoFit !== undefined && ['HEIGHT', 'HEIGHT_PRECISE_BOUNDS', 'HEIGHT_BASELINE'].includes(box.autoFit) && Array.isArray(box.size)) {
     const got = (actual as { box?: { size?: number[] } }).box?.size;
     rest['box'] = { ...box, size: [box.size[0], got?.[1] ?? box.size[1]] };
   }

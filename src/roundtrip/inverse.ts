@@ -9,6 +9,7 @@ import { fontName, valueScale, type LeafContext } from '../build/leaves.ts';
 import { aeToHandles } from '../shared/ease.ts';
 import type { EaseKind } from '../shared/index.ts';
 import { rawTypeInfo } from '../shared/kinds.ts';
+import { BOX_AUTOFIT, runsUnread } from './tolerance.ts';
 
 const BLEND_OF_INTEGER = new Map<number, string>();
 for (const row of (enums as unknown as { blend: { ae: string; vector: number | null }[] }).blend) {
@@ -67,10 +68,15 @@ export function textFromNative(native: Record<string, unknown>, ctx: InverseCont
     const b = native['box'] as { size: Vec2; vAlign?: string; firstBaselineFromTop?: number; autoFit?: string };
     const box: NonNullable<TextDocument['box']> = { size: b.size.slice(0, 2) as Vec2, vAlign: b.vAlign === 'CENTER' || b.vAlign === 'BOTTOM' ? b.vAlign : 'TOP' };
     if (b.firstBaselineFromTop !== undefined) box.firstBaselineFromTop = b.firstBaselineFromTop;
-    if (b.autoFit === 'NONE' || b.autoFit === 'HEIGHT') box.autoFit = b.autoFit;
+    if ((BOX_AUTOFIT as readonly unknown[]).includes(b.autoFit)) box.autoFit = b.autoFit as NonNullable<NonNullable<TextDocument['box']>['autoFit']>;
     out.box = box;
   }
   for (const f of ['fill', 'stroke', 'box', 'baselineShift', 'caps', 'spaceAfter', 'spaceBefore'] as const) optional(f);
+  if (named.has('runs') && !present('runs') && runsUnread(native) !== undefined) {
+    // the exporter could not read the runs: the document keeps what it held, on the characters the text still has (a run may not reach past it, nor over a final break)
+    const end = out.text.endsWith('\r') ? out.text.length - 1 : out.text.length;
+    out.runs = out.runs.filter((r) => r.start < end).map((r) => ({ ...r, end: Math.min(r.end, end) }));
+  }
   if (asked('runs')) {
     out.runs = (native['runs'] as Record<string, unknown>[]).map((r) => {
       const run: TextDocument['runs'][number] = { start: r['start'] as number, end: r['end'] as number };
