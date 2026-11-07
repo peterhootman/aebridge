@@ -434,6 +434,63 @@ test('P3-34: a cut and paste into a comp the home comp shows reads as a move, an
   });
 });
 
+// A-home-copy-list: the attack's fuzz seeds that held this lost the case when stage D gave the fuzz a new edit, so it is held here by name, on three kinds of holder out of reach.
+// The copy is made after the cut where find() could take it for the original.
+const cutPaste = (t: string, comp: string): string => `var l = find('aeb:${t}'); compBy('${comp}').openInViewer(); app.executeCommand(2004); l.selected = true; app.executeCommand(18); compBy('${comp}').openInViewer(); app.executeCommand(20);`;
+for (const [what, token, home, script] of [
+  ['a backup of the root comp', CLOSE, 'Home', `compBy('Home').duplicate(); ${cutPaste(CLOSE, 'Home')}`],
+  ['a backup of a nested comp', 'fig:12:12', 'Header', `compBy('Header').duplicate(); ${cutPaste('fig:12:12', 'Header')}`],
+  ['a copy in the comp that shows its home comp', 'fig:12:31', 'Card', `${cutPaste('fig:12:31', 'Card')} find('aeb:fig:12:31').copyToComp(compBy('Home'));`],
+] as const) {
+  test(`P3-34: a holder the home comp cannot reach never makes the one in it a copy: cut and pasted within its home comp beside ${what}, the layer is the holder in its home comp on its new id`, () => {
+    withRun((run) => {
+      run.session.edit(`${HELP} ${script}`);
+      const e = run.session.export(run.dir).export;
+      const holders = e.comps.flatMap((c) => c.layers.filter((l) => l.identity.token === `aeb:${token}`).map((l) => ({ comp: c.name, id: l.identity.layerId })));
+      const original = holders.filter((h) => h.comp === home);
+      assert.equal(holders.length, 2, 'the original and its copy');
+      assert.equal(original.length, 1);
+      const id = (original[0] as { id: number }).id;
+      assert.notEqual(id, run.records.layers[token], 'the cut and paste gave it a new Layer.id');
+      const r = readExport(run.snapshot.doc, run.expected, e, {}, { records: run.records });
+      assert.equal(r.identity.ids.layers[token], id, 'the holder in its home comp is the layer');
+      assert.equal(inComp(r, token), home);
+      assert.deepEqual(r.deleted, []);
+    });
+  });
+}
+
+// A-reach-one-level: only the fuzz held this, on two seeds, so it is held here by name: reach runs to any depth below the home comp, the root or a nested one
+const nest = (t: string, depth: number): string => `var l = find('aeb:${t}'), c = l.containingComp, g = c.layers.precompose([l.index], 'G0', true), k, i; for (k = 1; k < ${depth}; k++) { for (i = 1; i <= c.numLayers; i++) { if (c.layer(i).source === g) { break; } } g = c.layers.precompose([i], 'G' + k, true); }`;
+for (const [what, token, depth] of [
+  ['twice from the root comp', CLOSE, 2],
+  ['three times from the root comp', CLOSE, 3],
+  ['twice within a nested comp', 'fig:12:12', 2],
+] as const) {
+  test(`P3-34: reach runs to any depth: a layer precomposed ${what} is the layer, in the innermost comp`, () => {
+    withRun((run) => {
+      run.session.edit(`${HELP} ${nest(token, depth)}`);
+      const e = run.session.export(run.dir).export;
+      const holders = e.comps.flatMap((c) => c.layers.filter((l) => l.identity.token === `aeb:${token}`).map((l) => ({ comp: c.name, id: l.identity.layerId })));
+      assert.deepEqual(holders.map((h) => h.comp), ['G0'], 'one holder, in the innermost comp');
+      const r = readExport(run.snapshot.doc, run.expected, e, {}, { records: run.records });
+      assert.equal(r.identity.ids.layers[token], (holders[0] as { id: number }).id);
+      assert.equal(inComp(r, token), 'G0');
+      assert.deepEqual(r.deleted, []);
+    });
+  });
+}
+
+test('P3-34: the other side of reach: a holder in a comp the home comp shows is where a precompose puts the layer, so the one left in the home comp reads as the copy, and the row says so', () => {
+  withRun((run) => {
+    run.session.edit(`${HELP} ${cutPaste(CLOSE, 'Home')} find('aeb:${CLOSE}').copyToComp(compBy('Header'));`);
+    const r = read(run);
+    assert.equal(inComp(r, CLOSE), 'Header');
+    assert.ok(rows(r, 'IDENTITY_LOW_CONFIDENCE').includes(CLOSE));
+    assert.deepEqual(r.deleted, []);
+  });
+});
+
 test('P3-34: a name kept goes before the count: a child precomposed away from its parent reads two leaves off where a copy reads one (the live A3)', () => {
   withRun((run) => {
     run.session.edit(`${HELP} var l = find('aeb:${CLOSE}'), c = l.containingComp, d = l.duplicate(); nudge(l); l.property('ADBE Transform Group').property('ADBE Rotate Z').setValue(9); c.layers.precompose([l.index, d.index], 'Both', true);`);

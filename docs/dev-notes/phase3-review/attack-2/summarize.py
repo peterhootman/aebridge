@@ -16,11 +16,13 @@ out = ['# The fresh sabotages and what caught them', '',
 for g in 'ABCDEF':
     names = [n for n in done if sabs[n]['group'] == g and res[n]['verdict'].startswith('SURVIVES')]
     caught = [n for n in done if sabs[n]['group'] == g and res[n]['verdict'].startswith('CAUGHT')]
+    skipped = [n for n in done if sabs[n]['group'] == g and res[n]['verdict'] == 'NOT RUN']
     todo = [n for n in real if sabs[n]['group'] == g and n not in res]
-    out += [f'### Group {g}: {len(names)} survive, {len(caught)} caught, {len(todo)} not run', '']
+    out += [f'### Group {g}: {len(names)} survive, {len(caught)} caught, {len(skipped)} not applied, {len(todo)} not run', '']
     for n in names:
         out.append(f"- **{n}** ({sabs[n]['file']}): {sabs[n]['bug'][:400]}")
     if caught: out += ['', 'Caught: ' + ', '.join(f"{n} ({res[n]['verdict']})" for n in caught)]
+    if skipped: out += ['', 'Not applied, since the edit no longer fits the code and so says nothing either way: ' + ', '.join(f"{n} ({res[n]['notRun']})" for n in skipped)]
     if todo: out += ['', 'Not run: ' + ', '.join(todo)]
     out.append('')
 open(D + '/results.md', 'w').write('\n'.join(out).replace('\u2014', ', '))
