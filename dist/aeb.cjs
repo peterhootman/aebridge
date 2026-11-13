@@ -239236,7 +239236,7 @@ var Decide = class {
     const listed = new Set((actual.projectComps ?? actual.comps).map((c) => c.itemId));
     const onRecord = Object.values(record.comps);
     const noComp = onRecord.length > 0 && !onRecord.some((id) => listed.has(id)) && this.all.some((h) => built.has(tokenOf(h.layer) ?? ""));
-    const why = twice > 0 ? `${twice} Layer.id(s) stand on two layers, which no project holds` : other > own2 ? `${other} of its Layer.ids stand on a layer of another token of this build, against ${own2} on their own` : noComp ? "no comp on it is in the project, and the tokens of this build are" : null;
+    const why = twice > 0 ? `${twice} Layer.id(s) stand on two layers, which no project holds` : other > 0 && other >= own2 ? `${other} of its Layer.ids stand on a layer of another token of this build, against ${own2} on their own` : noComp ? "no comp on it is in the project, and the tokens of this build are" : null;
     if (why === null) return true;
     this.items.push(item4("warn", "IDENTITY_IDS_RENUMBERED", `the ids on record are not this project's: ${why}. A project import renumbers every id and keeps comments and markers (p52), so the record is dropped: holders join by marker and comment, and nothing missing is called a deletion, comp or layer`, "project", { own: own2, other, twice }));
     return false;
@@ -242046,6 +242046,12 @@ var NOT_STRUCTURE = /* @__PURE__ */ new Set(["helperBundle", "framePaints", "gro
 var COMP_FIELDS = ["name", "folder", "width", "height", "fps", "durationFrames", "bgColor", "workArea", "hideShyLayers", "comment", "label"];
 var CARRIED = ["folders", "footage", "fonts", "assets"];
 var TEXT_FIELDS2 = /* @__PURE__ */ new Set(["text", "font", "size", "fill", "stroke", "tracking", "leading", "baselineShift", "justification", "caps", "spaceAfter", "spaceBefore", "box", "runs"]);
+function docMembers(v) {
+  return isObject2(v) && !("keys" in v) && isObject2(v["k"]) ? v["k"] : null;
+}
+function membersDiffer(x, y) {
+  return [.../* @__PURE__ */ new Set([...Object.keys(x), ...Object.keys(y)])].filter((f) => !sameIr(x[f], y[f]));
+}
 var isObject2 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 var isSeparated = (v) => isObject2(v) && v["separated"] === true;
 var isTrack2 = (v) => isObject2(v) && ("k" in v || Array.isArray(v["keys"]));
@@ -242411,6 +242417,7 @@ var Merger = class {
       return;
     }
     if (h === null) {
+      if (n === null && this.textMembers(c)) return;
       this.staticConflict(c, keys.length > 0 ? keys : void 0);
       return;
     }
@@ -242501,8 +242508,7 @@ var Merger = class {
    */
   membersApart(c, lock) {
     if (c.key !== "doc" || !c.changedNext) return false;
-    const docOf = (v) => isObject2(v) && !("keys" in v) && isObject2(v["k"]) ? v["k"] : null;
-    const a = docOf(c.a), h = docOf(c.h), n = docOf(c.n);
+    const a = docMembers(c.a), h = docMembers(c.h), n = docMembers(c.n);
     if (a === null || h === null || n === null || expressionOf(c.a) !== expressionOf(c.n) || expressionOf(c.h) !== expressionOf(c.a)) return false;
     const locked = /* @__PURE__ */ new Set();
     for (const m of lock) {
@@ -242511,14 +242517,33 @@ var Merger = class {
       else if (TEXT_FIELDS2.has(m)) locked.add(m);
       else return false;
     }
-    const differ = (x, y) => [.../* @__PURE__ */ new Set([...Object.keys(x), ...Object.keys(y)])].filter((f) => !sameIr(x[f], y[f]));
-    const asked = differ(a, n), done2 = differ(a, h);
+    const asked = membersDiffer(a, n), done2 = membersDiffer(a, h);
     if (asked.length === 0 || asked.some((f) => locked.has(f) || done2.includes(f) || !TEXT_FIELDS2.has(f))) return false;
     const merged = { ...h };
     for (const f of asked) put(merged, f, n[f]);
     put(c.holder, c.key, { ...c.h, k: merged });
     this.entry(c.t, c.ap, c.mp, { ae: true, next: true, result: "next" });
     this.items.push(item5("info", "HUMAN_MEMBERS_KEPT", `"${c.t.h.layer.name}" ${c.ap}: a human changed ${[...lock].sort().join(", ")} here, which the document cannot hold, and next changed ${asked.sort().join(", ")} alone, which an update writes on its own: After Effects keeps the human's`, `${c.t.id}${c.mp}`, { kept: [...lock].sort(), next: asked }));
+    return true;
+  }
+  /**
+   * A static text document both sides changed, with nothing the document cannot hold (P3-73, amending P3-52 and 11.3): where they changed different members, the
+   * document takes the human's and next's alike, as AE's document with next's members on it, since setText writes only the members next changed against what AE holds.
+   * It stays one conflict, as 11.3 has it, where a member changed on both sides, where one side changed the words and the other the runs, which style ranges of the
+   * other side's text, where a member is none the IR types, and under an expression on any side.
+   */
+  textMembers(c) {
+    if (c.key !== "doc" || c.t.h.layer.kind !== "text") return false;
+    const a = docMembers(c.a), h = docMembers(c.h), n = docMembers(c.n);
+    if (a === null || h === null || n === null || [c.a, c.h, c.n].some((v) => expressionOf(v) !== void 0)) return false;
+    const asked = membersDiffer(a, n), done2 = membersDiffer(a, h);
+    const words2 = (x, y) => x.includes("text") && y.includes("runs");
+    if (asked.length === 0 || done2.length === 0 || [...asked, ...done2].some((f) => !TEXT_FIELDS2.has(f)) || asked.some((f) => done2.includes(f)) || words2(asked, done2) || words2(done2, asked)) return false;
+    const merged = { ...h };
+    for (const f of asked) put(merged, f, n[f]);
+    put(c.holder, c.key, { ...c.h, k: merged });
+    this.entry(c.t, c.ap, c.mp, { ae: true, next: true, result: "next" });
+    this.items.push(item5("info", "TEXT_MEMBERS_MERGED", `"${c.t.h.layer.name}" ${c.ap}: a human changed ${[...done2].sort().join(", ")} and next changed ${[...asked].sort().join(", ")}, so the document takes each side's, and an update writes next's alone`, `${c.t.id}${c.mp}`, { ae: [...done2].sort(), next: [...asked].sort() }));
     return true;
   }
   objects(a, h, n, ap, mp, t) {
@@ -243985,6 +244010,7 @@ var Overlay = class {
     if (a.enabled !== void 0 && a.enabled !== (e.enabled ?? true)) {
       if (shapeItem) set("enabled", a.enabled);
       else this.untyped({ ...a, children: [] }, aPath, w2, `switched ${a.enabled ? "on" : "off"}`, at2("enabled"));
+      if (pointer?.startsWith("/masks/") === true) notDerived(w2.layer);
     }
     if (e.attrs !== void 0 && a.attrs !== void 0) {
       const moved2 = a.attrs.maskMode !== void 0 && a.attrs.maskMode !== e.attrs.maskMode || a.attrs.inverted !== void 0 && a.attrs.inverted !== e.attrs.inverted || a.attrs.locked !== void 0 && a.attrs.locked !== e.attrs.locked;
@@ -244183,11 +244209,25 @@ var Overlay = class {
     const expression = a.expression ?? (isAnimated4(was) && (e?.expression === void 0 || a.expressionOff !== void 0) ? was.expression : void 0);
     if (a.keys !== void 0) {
       const keys = keysFromNative(row, a.keys, w2.layer, pointer, w2.ac.settings.height, ctx, sample);
+      if (keysReversed(w2.layer.stretch)) this.reversedHold(a, e, pointer, w2);
       return expression !== void 0 ? { keys, owner: "human", expression } : { keys, owner: "human" };
     }
     const value = fromNative(row, a.value, ctx, sample);
     if (was !== void 0 && !isAnimated4(was)) return value;
     return expression !== void 0 ? { k: value, expression } : { k: value };
+  }
+  /**
+   * A hold a human set on a layer that plays backwards (P3-72). AE lists its keys against the comp (p43), so in the comp's order a hold stands on the in side of the
+   * key it ends at, and holds that key's value from the key before: no IR key says that, and how AE plays an in side's hold was never measured. The track is the
+   * human's like every changed one, so its keys stay as AE holds them, and this says the document and the preview read it without the hold. A side the build wrote
+   * says nothing, by its place in the list.
+   */
+  reversedHold(a, e, pointer, w2) {
+    const sides = (p) => (p?.keys ?? []).flatMap((k, i2) => [k.ae?.interpIn === "HOLD" ? `${i2 + 1} in` : "", k.ae?.interpOut === "HOLD" ? `${i2 + 1} out` : ""]).filter((x) => x !== "");
+    const built = new Set(sides(e));
+    const set = sides(a).filter((x) => !built.has(x));
+    if (set.length === 0) return;
+    this.items.push(item6("needs-human", "REVERSED_LAYER_HOLD", `"${w2.layer.name}" ${pointer}: a hold set in After Effects on a layer that plays backwards (stretch ${w2.layer.stretch}%), which the document has no key for, so it and the preview read this track without the hold. Its keys stay as After Effects holds them, the human's track`, `${w2.id} ${pointer}`, { keys: set }));
   }
   nestedFps(layer2, row) {
     if (row.mn !== "ADBE Time Remapping" || layer2.kind !== "precomp") return void 0;

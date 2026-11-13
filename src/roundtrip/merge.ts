@@ -50,6 +50,16 @@ const CARRIED = ['folders', 'footage', 'fonts', 'assets'] as const;
 /** The members of a TextDocument (src/ir/types.ts), each of which setText writes on its own. */
 const TEXT_FIELDS = new Set(['text', 'font', 'size', 'fill', 'stroke', 'tracking', 'leading', 'baselineShift', 'justification', 'caps', 'spaceAfter', 'spaceBefore', 'box', 'runs']);
 
+/** A static text document's members, or null where the value is keys or no document. */
+function docMembers(v: unknown): Record<string, unknown> | null {
+  return isObject(v) && !('keys' in v) && isObject(v['k']) ? (v['k'] as Record<string, unknown>) : null;
+}
+
+/** The members two documents hold apart. */
+function membersDiffer(x: Record<string, unknown>, y: Record<string, unknown>): string[] {
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((f) => !sameIr(x[f], y[f]));
+}
+
 type Obj = Record<string, unknown>;
 type Key = Keyframe<unknown>;
 
@@ -502,6 +512,7 @@ class Merger {
       return;
     }
     if (h === null) {
+      if (n === null && this.textMembers(c)) return;
       this.staticConflict(c, keys.length > 0 ? keys : undefined);
       return;
     }
@@ -596,8 +607,7 @@ class Merger {
    */
   membersApart(c: Leaf, lock: ReadonlySet<string>): boolean {
     if (c.key !== 'doc' || !c.changedNext) return false;
-    const docOf = (v: unknown): Obj | null => (isObject(v) && !('keys' in v) && isObject(v['k']) ? (v['k'] as Obj) : null);
-    const a = docOf(c.a), h = docOf(c.h), n = docOf(c.n);
+    const a = docMembers(c.a), h = docMembers(c.h), n = docMembers(c.n);
     if (a === null || h === null || n === null || expressionOf(c.a) !== expressionOf(c.n) || expressionOf(c.h) !== expressionOf(c.a)) return false;
     const locked = new Set<string>();
     for (const m of lock) {
@@ -606,14 +616,34 @@ class Merger {
       else if (TEXT_FIELDS.has(m)) locked.add(m);
       else return false;
     }
-    const differ = (x: Obj, y: Obj): string[] => [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((f) => !sameIr(x[f], y[f]));
-    const asked = differ(a, n), done = differ(a, h);
+    const asked = membersDiffer(a, n), done = membersDiffer(a, h);
     if (asked.length === 0 || asked.some((f) => locked.has(f) || done.includes(f) || !TEXT_FIELDS.has(f))) return false;
     const merged: Obj = { ...h };
     for (const f of asked) put(merged, f, n[f]);
     put(c.holder, c.key, { ...(c.h as Obj), k: merged });
     this.entry(c.t, c.ap, c.mp, { ae: true, next: true, result: 'next' });
     this.items.push(item('info', 'HUMAN_MEMBERS_KEPT', `"${c.t.h.layer.name}" ${c.ap}: a human changed ${[...lock].sort().join(', ')} here, which the document cannot hold, and next changed ${asked.sort().join(', ')} alone, which an update writes on its own: After Effects keeps the human's`, `${c.t.id}${c.mp}`, { kept: [...lock].sort(), next: asked }));
+    return true;
+  }
+
+  /**
+   * A static text document both sides changed, with nothing the document cannot hold (P3-73, amending P3-52 and 11.3): where they changed different members, the
+   * document takes the human's and next's alike, as AE's document with next's members on it, since setText writes only the members next changed against what AE holds.
+   * It stays one conflict, as 11.3 has it, where a member changed on both sides, where one side changed the words and the other the runs, which style ranges of the
+   * other side's text, where a member is none the IR types, and under an expression on any side.
+   */
+  textMembers(c: Leaf): boolean {
+    if (c.key !== 'doc' || c.t.h.layer.kind !== 'text') return false;
+    const a = docMembers(c.a), h = docMembers(c.h), n = docMembers(c.n);
+    if (a === null || h === null || n === null || [c.a, c.h, c.n].some((v) => expressionOf(v) !== undefined)) return false;
+    const asked = membersDiffer(a, n), done = membersDiffer(a, h);
+    const words = (x: string[], y: string[]): boolean => x.includes('text') && y.includes('runs');
+    if (asked.length === 0 || done.length === 0 || [...asked, ...done].some((f) => !TEXT_FIELDS.has(f)) || asked.some((f) => done.includes(f)) || words(asked, done) || words(done, asked)) return false;
+    const merged: Obj = { ...h };
+    for (const f of asked) put(merged, f, n[f]);
+    put(c.holder, c.key, { ...(c.h as Obj), k: merged });
+    this.entry(c.t, c.ap, c.mp, { ae: true, next: true, result: 'next' });
+    this.items.push(item('info', 'TEXT_MEMBERS_MERGED', `"${c.t.h.layer.name}" ${c.ap}: a human changed ${[...done].sort().join(', ')} and next changed ${[...asked].sort().join(', ')}, so the document takes each side's, and an update writes next's alone`, `${c.t.id}${c.mp}`, { ae: [...done].sort(), next: [...asked].sort() }));
     return true;
   }
 

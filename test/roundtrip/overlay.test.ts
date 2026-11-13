@@ -807,7 +807,7 @@ test('a layer that stays uncompared keeps its place among the ancestor\'s layers
   assert.ok(cases > 300, `${cases} cases`);
 });
 
-test('P3-29, 10.11: every touch of a derived mask list leaves no mask of it derived, a reorder of two included, and the ingest lints clean; a rename and a switch-off keep it, as the product reads them', () => {
+test('P3-29, 10.11: every touch of a derived mask list leaves no mask of it derived, a reorder of two included, and the ingest lints clean, a switch-off included; a rename keeps it (P3-71)', () => {
   const ID = 'fig:6:32'; // live-ui-card: a mask derived from the fill geometry
   const parade = (l: ExportLayer): PropertyGroup => group(l, 'ADBE Mask Parade');
   const atoms = (l: ExportLayer): PropertyGroup[] => parade(l).children.filter((c) => c.mn === 'ADBE Mask Atom') as PropertyGroup[];
@@ -860,6 +860,7 @@ test('P3-29, 10.11: every touch of a derived mask list leaves no mask of it deri
       const v = (shape.value ?? shape.keys?.[0]?.v) as { v: number[][] };
       (v.v[0] as number[])[0] = ((v.v[0] as number[])[0] as number) + 5;
     }],
+    ['switched off', false, (l) => void ((atoms(l)[0] as PropertyGroup).enabled = false)],
     ['the second removed', true, (l) => void parade(l).children.splice(parade(l).children.indexOf(atoms(l)[1] as PropertyGroup), 1)],
     ['two swapped', true, (l) => {
       const g = parade(l);
@@ -877,12 +878,12 @@ test('P3-29, 10.11: every touch of a derived mask list leaves no mask of it deri
     assert.ok(derived(r).every((d) => !d), `${what}: ${JSON.stringify(derived(r))}`);
     clean(r, what);
   }
-  for (const [what, touch] of [['renamed', (l: ExportLayer) => void ((atoms(l)[0] as PropertyGroup).name = 'Renamed')], ['switched off', (l: ExportLayer) => void ((atoms(l)[0] as PropertyGroup).enabled = false)]] as const) {
+  for (const [what, touch] of [['renamed', (l: ExportLayer) => void ((atoms(l)[0] as PropertyGroup).name = 'Renamed')]] as const) {
     const { e, live } = setup(false);
     touch(live);
     const r = ingestExport(e.snapshot.doc, e.expected, e.export, e.gradients, on_(e));
     assert.ok(r.changes.length > 0, `${what}: a row`);
-    assert.deepEqual(derived(r), [true], `${what}: the list still lints as derived, which the product keeps (a judgment for Peter, triage C alsoFound 5)`);
+    assert.deepEqual(derived(r), [true], `${what}: the list still lints as derived, since a name changes nothing a mask does (P3-71)`);
     clean(r, what);
   }
 });

@@ -808,6 +808,7 @@ class Overlay {
     if (a.enabled !== undefined && a.enabled !== (e.enabled ?? true)) {
       if (shapeItem) set('enabled', a.enabled);
       else this.untyped({ ...a, children: [] }, aPath, w, `switched ${a.enabled ? 'on' : 'off'}`, at('enabled'));
+      if (pointer?.startsWith('/masks/') === true) notDerived(w.layer); // a mask switched off no longer does what it was derived for, where a rename does (P3-71)
     }
     if (e.attrs !== undefined && a.attrs !== undefined) {
       const moved = (a.attrs.maskMode !== undefined && a.attrs.maskMode !== e.attrs.maskMode) || (a.attrs.inverted !== undefined && a.attrs.inverted !== e.attrs.inverted) || (a.attrs.locked !== undefined && a.attrs.locked !== e.attrs.locked);
@@ -1027,11 +1028,26 @@ class Overlay {
     const expression = a.expression ?? (isAnimated(was) && (e?.expression === undefined || a.expressionOff !== undefined) ? was.expression : undefined);
     if (a.keys !== undefined) {
       const keys = keysFromNative(row, a.keys, w.layer, pointer, w.ac.settings.height, ctx, sample);
+      if (keysReversed(w.layer.stretch)) this.reversedHold(a, e, pointer, w);
       return expression !== undefined ? { keys, owner: 'human', expression } : { keys, owner: 'human' };
     }
     const value = fromNative(row, a.value, ctx, sample);
     if (was !== undefined && !isAnimated(was)) return value;
     return expression !== undefined ? { k: value, expression } : { k: value };
+  }
+
+  /**
+   * A hold a human set on a layer that plays backwards (P3-72). AE lists its keys against the comp (p43), so in the comp's order a hold stands on the in side of the
+   * key it ends at, and holds that key's value from the key before: no IR key says that, and how AE plays an in side's hold was never measured. The track is the
+   * human's like every changed one, so its keys stay as AE holds them, and this says the document and the preview read it without the hold. A side the build wrote
+   * says nothing, by its place in the list.
+   */
+  reversedHold(a: RawProperty, e: RawProperty | undefined, pointer: string, w: LayerWalk): void {
+    const sides = (p: RawProperty | undefined): string[] => (p?.keys ?? []).flatMap((k, i) => [k.ae?.interpIn === 'HOLD' ? `${i + 1} in` : '', k.ae?.interpOut === 'HOLD' ? `${i + 1} out` : '']).filter((x) => x !== '');
+    const built = new Set(sides(e));
+    const set = sides(a).filter((x) => !built.has(x));
+    if (set.length === 0) return;
+    this.items.push(item('needs-human', 'REVERSED_LAYER_HOLD', `"${w.layer.name}" ${pointer}: a hold set in After Effects on a layer that plays backwards (stretch ${w.layer.stretch}%), which the document has no key for, so it and the preview read this track without the hold. Its keys stay as After Effects holds them, the human's track`, `${w.id} ${pointer}`, { keys: set }));
   }
 
   nestedFps(layer: Layer, row: MatchRow): number | undefined {

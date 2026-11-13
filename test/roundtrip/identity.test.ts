@@ -794,14 +794,14 @@ for (const [name, layers, comps] of [['every id shifted up', 5000, 5000], ['ever
   });
 }
 
-// both sides of `other > own` (P3-34), for layers, for comps and for their sum, on records made of the untouched export's own ids: a hit on another token of the build counts other, a
-// hit on its own token own, and a Layer.id no layer holds neither
+// both sides of `other >= own` with one other at least (P3-34, a tie dropped by P3-70), for layers, for comps and for their sum, on records made of the untouched export's own ids: a hit
+// on another token of the build counts other, a hit on its own token own, and a Layer.id no layer holds neither. A tie that fitted read 15 false human changes with no row (fit-tie)
 const HERO = 'fig:12:50';
 const FITS: [string, boolean, number, number, (l: (t: string) => number, c: (id: string) => number) => IdMap][] = [
   ['own 1, other 2 by a pair of layers swapped', false, 1, 2, (l) => ({ layers: { [MENU]: l(CLOSE), [CLOSE]: l(MENU), [FAB]: l(FAB) }, comps: {} })],
-  ['own 2, other 2', true, 2, 2, (l) => ({ layers: { [MENU]: l(CLOSE), [CLOSE]: l(MENU), [FAB]: l(FAB), [DIM]: l(DIM) }, comps: {} })],
+  ['own 2, other 2', false, 2, 2, (l) => ({ layers: { [MENU]: l(CLOSE), [CLOSE]: l(MENU), [FAB]: l(FAB), [DIM]: l(DIM) }, comps: {} })],
   ['own 2, other 3 by three layers in a cycle', false, 2, 3, (l) => ({ layers: { [MENU]: l(CLOSE), [CLOSE]: l(FAB), [FAB]: l(MENU), [DIM]: l(DIM), [HERO]: l(HERO) }, comps: {} })],
-  ['own 3, other 3', true, 3, 3, (l) => ({ layers: { [MENU]: l(CLOSE), [CLOSE]: l(FAB), [FAB]: l(MENU), [DIM]: l(DIM), [HERO]: l(HERO), [CTRL]: l(CTRL) }, comps: {} })],
+  ['own 3, other 3', false, 3, 3, (l) => ({ layers: { [MENU]: l(CLOSE), [CLOSE]: l(FAB), [FAB]: l(MENU), [DIM]: l(DIM), [HERO]: l(HERO), [CTRL]: l(CTRL) }, comps: {} })],
   ['own 1 layer, other 2 by two comps swapped', false, 1, 2, (l, c) => ({ layers: { [FAB]: l(FAB) }, comps: { 'fig:12:1': c(SPINNER), [SPINNER]: c('fig:12:1') } })],
   ['own 3 by a layer and two comps, other 2 by a pair of layers swapped', true, 3, 2, (l, c) => ({ layers: { [MENU]: l(CLOSE), [CLOSE]: l(MENU), [FAB]: l(FAB) }, comps: { 'fig:12:1': c('fig:12:1'), [SPINNER]: c(SPINNER) } })],
   ['own 1, five Layer.ids no layer holds', true, 1, 0, (l) => ({ layers: { [FAB]: l(FAB), [MENU]: 70001, [CLOSE]: 70002, [DIM]: 70003, [HERO]: 70004, [CTRL]: 70005 }, comps: {} })],

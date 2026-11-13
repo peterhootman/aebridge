@@ -550,6 +550,38 @@ test('P3-37, sabotage [17]: a rate raised on a reversed layer reads the rate, an
   });
 });
 
+test('P3-72: a hold a human sets on a layer that plays backwards says so, and the track stays the human\'s; forwards the hold reaches the document', () => {
+  const doc = (stretch: number): { ir: AeirProject; id: string } => {
+    const ir = corpusDoc('motion-example-80');
+    const layer = ir.comps[0]?.layers.find((l) => 'keys' in (l.transform.rotation ?? {})) as Layer;
+    (layer as { stretch?: number }).stretch = stretch;
+    return { ir, id: layer.id };
+  };
+  const hold = (run: Run, id: string, key: number, sides: string): ReadExportResult => {
+    run.s.edit(`${FIND} var p = layerBy('aeb:${id}').property('ADBE Transform Group').property('ADBE Rotate Z'); p.setInterpolationTypeAtKey(${key}, ${sides});`);
+    return ingest(run);
+  };
+  const OUT = 'p.keyInInterpolationType(K), KeyframeInterpolationType.HOLD', BOTH = 'KeyframeInterpolationType.HOLD, KeyframeInterpolationType.HOLD';
+  const track = (r: ReadExportResult, id: string): { keys: Keyframe<number>[]; owner?: string } => layerIn(r.doc, id).transform.rotation as unknown as { keys: Keyframe<number>[]; owner?: string };
+  for (const [what, key, sides, said] of [['the out side of key 1', 1, OUT, ['1 out']], ['both sides of key 2', 2, BOTH, ['2 in', '2 out']]] as const) {
+    const back = doc(-200);
+    withRun(back.ir, (run) => {
+      assert.deepEqual(rows(ingest(run), 'REVERSED_LAYER_HOLD'), [], 'the control');
+      const r = hold(run, back.id, key, sides.replace('(K)', `(${key})`));
+      const row = r.items.filter((i) => i.code === 'REVERSED_LAYER_HOLD');
+      assert.deepEqual(row.map((i) => [i.level, i.at, (i.data as { keys: string[] }).keys]), [['needs-human', `${back.id} /transform/rotation`, said]], what);
+      assert.equal(track(r, back.id).owner, 'human', what);
+      assert.equal(merge(run.snapshot.doc, r.doc, null).doc.merge?.changed?.[`${back.id}/transform/rotation`]?.result, 'ae', what);
+    });
+  }
+  const on = doc(100);
+  withRun(on.ir, (run) => {
+    const r = hold(run, on.id, 1, OUT.replace('(K)', '(1)'));
+    assert.deepEqual(rows(r, 'REVERSED_LAYER_HOLD'), [], 'forwards');
+    assert.equal(track(r, on.id).keys[0]?.hold, true, 'forwards the hold is a key of the document');
+  });
+});
+
 test('P3-38, p50: a nested comp shortened under a time remap changes a duration, the read that clamps is no change, and the document keeps its keys', () => {
   withRun(corpusDoc('motion-example-80'), (run) => {
     const x = run.s.export(run.dir).export;
@@ -896,7 +928,7 @@ test('F-spatial-continuous-from-temporal: a lone flip of any flag on a built spa
   });
 });
 
-test('exempt audit, boxAutoFitPolicy: a human\'s fit policy on a fitted box reads at /doc, every one of AE\'s, the document holds it, and the merge holds it: kept, or a conflict that carries it', () => {
+test('exempt audit, boxAutoFitPolicy: a human\'s fit policy on a fitted box reads at /doc, every one of AE\'s, the document holds it, and the merge holds it: beside next\'s text (P3-73), or in a conflict on the box that carries it', () => {
   const FIT = 'fig:90:22';
   const policies: [string, string][] = [['HEIGHT_PRECISE_BOUNDS', 'HEIGHT_PRECISE_BOUNDS'], ['HEIGHT_BASELINE', 'HEIGHT_BASELINE'], ['NONE', 'NONE']];
   withRun(kitchenDoc(), (run) => {
@@ -907,13 +939,22 @@ test('exempt audit, boxAutoFitPolicy: a human\'s fit policy on a fitted box read
       assert.equal(textDoc(r.doc, FIT).box?.autoFit, name, policy);
       const next = structuredClone(run.snapshot.doc);
       textDoc(next, FIT).text = 'Box fit, typo fixed';
-      // one document changed on both sides is one conflict (11.3): next's text wins and the marker carries AE's document, policy and all, which --prefer ae keeps
+      // the human's box and next's text are members apart (P3-73): next's text lands, the human's policy stands, and nothing is a conflict
       const m = merge(run.snapshot.doc, r.doc, next);
       const entry = m.doc.merge?.changed[`${FIT}/doc`];
-      assert.deepEqual([entry?.ae, entry?.next, entry?.result], [true, true, 'next'], `${policy}: the merge says the human changed this document`);
-      assert.ok(m.items.some((i) => i.code === 'MERGE_CONFLICT' && i.at === `${FIT}/doc`), `${policy}: and says what it did not keep`);
-      assert.equal((entry?.other as { k: TextDocument } | undefined)?.k.box?.autoFit, name, `${policy}: the conflict carries the human's policy`);
-      const kept = merge(run.snapshot.doc, r.doc, next, { prefer: 'ae' });
+      assert.deepEqual([entry?.ae, entry?.next, entry?.result, entry?.other], [true, true, 'next', undefined], `${policy}: the merge says the human changed this document`);
+      assert.ok(!m.items.some((i) => i.level === 'conflict'), `${policy}: no conflict`);
+      assert.deepEqual(m.items.filter((i) => i.code === 'TEXT_MEMBERS_MERGED' && i.at === `${FIT}/doc`).map((i) => i.data), [{ ae: ['box'], next: ['text'] }], policy);
+      assert.deepEqual([textDoc(m.doc, FIT).box?.autoFit, textDoc(m.doc, FIT).text], [name, 'Box fit, typo fixed'], `${policy}: the human's policy beside next's text`);
+      // next's box too is one member changed on both sides, one conflict (11.3): next's document wins and the marker carries AE's, policy and all, which --prefer ae keeps
+      const boxed = structuredClone(next);
+      textDoc(boxed, FIT).box = { ...(textDoc(boxed, FIT).box as NonNullable<TextDocument['box']>), vAlign: 'CENTER' };
+      const both = merge(run.snapshot.doc, r.doc, boxed);
+      const conflict = both.doc.merge?.changed[`${FIT}/doc`];
+      assert.equal(conflict?.result, 'next', policy);
+      assert.ok(both.items.some((i) => i.code === 'MERGE_CONFLICT' && i.at === `${FIT}/doc`), `${policy}: and says what it did not keep`);
+      assert.equal((conflict?.other as { k: TextDocument } | undefined)?.k.box?.autoFit, name, `${policy}: the conflict carries the human's policy`);
+      const kept = merge(run.snapshot.doc, r.doc, boxed, { prefer: 'ae' });
       assert.equal(textDoc(kept.doc, FIT).box?.autoFit, name, `${policy}: --prefer ae keeps it, for the update to write`);
       const alone = merge(run.snapshot.doc, r.doc, run.snapshot.doc);
       assert.equal(textDoc(alone.doc, FIT).box?.autoFit, name, `${policy}: a next that leaves the text alone keeps the human's policy with no conflict`);

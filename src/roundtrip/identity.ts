@@ -3,9 +3,9 @@
 //
 // The record first. Layer.id and CompItem.id are exact inside the project the build ran in: never reused, new on a cut and paste, a precompose or a copy (p52).
 // A project import renumbers every one and keeps comments and markers verbatim, so an id on record can sit on another layer or on nothing. The record (run.json's
-// map, carried forward in an update's snapshot) fits unless more hits name a different token of the build, comment and marker agreeing, than name their own,
-// or no comp on it is in the project while the build's tokens are held, or one Layer.id stands on two layers, which no project does. One that does not fit is
-// dropped with IDENTITY_IDS_RENUMBERED, and the read goes as it does with no run.
+// map, carried forward in an update's snapshot) fits unless as many hits or more name a different token of the build, comment and marker agreeing, as name their own,
+// one of them at least (a tie is dropped, P3-70), or no comp on it is in the project while the build's tokens are held, or one Layer.id stands on two layers, which no
+// project does. One that does not fit is dropped with IDENTITY_IDS_RENUMBERED, and the read goes as it does with no run.
 //
 // Comps. With a record, by CompItem.id, whatever a comment says. A recorded id the project list still holds and the walk did not reach is COMP_NOT_WALKED, and its
 // layers are not compared. With no record for a comp, its holders go by the expected name, then the oldest, with a row on anything but one holder with the name.
@@ -140,7 +140,7 @@ class Decide {
     const listed = new Set((actual.projectComps ?? actual.comps).map((c) => c.itemId));
     const onRecord = Object.values(record.comps);
     const noComp = onRecord.length > 0 && !onRecord.some((id) => listed.has(id)) && this.all.some((h) => built.has(tokenOf(h.layer) ?? ''));
-    const why = twice > 0 ? `${twice} Layer.id(s) stand on two layers, which no project holds` : other > own ? `${other} of its Layer.ids stand on a layer of another token of this build, against ${own} on their own` : noComp ? 'no comp on it is in the project, and the tokens of this build are' : null;
+    const why = twice > 0 ? `${twice} Layer.id(s) stand on two layers, which no project holds` : other > 0 && other >= own ? `${other} of its Layer.ids stand on a layer of another token of this build, against ${own} on their own` : noComp ? 'no comp on it is in the project, and the tokens of this build are' : null;
     if (why === null) return true;
     this.items.push(item('warn', 'IDENTITY_IDS_RENUMBERED', `the ids on record are not this project's: ${why}. A project import renumbers every id and keeps comments and markers (p52), so the record is dropped: holders join by marker and comment, and nothing missing is called a deletion, comp or layer`, 'project', { own, other, twice }));
     return false;

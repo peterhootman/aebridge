@@ -848,6 +848,61 @@ for (const l of LOCKS) {
   });
 }
 
+interface Members {
+  rule: string;
+  h: Record<string, unknown>; // what the human typed, as the overlay read it
+  n: Record<string, unknown>;
+  prefer?: 'ae' | 'next';
+  merged: boolean; // each side's members stand, and no conflict
+  value: Record<string, unknown>;
+}
+
+const RUN = [{ start: 0, end: 2, size: 30 }];
+const MEMBERS: Members[] = [
+  { rule: 'the human\'s size and next\'s words both stand', h: { size: 30 }, n: { text: 'Hello world' }, merged: true, value: { size: 30, text: 'Hello world' } },
+  { rule: 'the human\'s tracking and next\'s leading and justification all stand', h: { tracking: 50 }, n: { leading: 32, justification: 2 }, merged: true, value: { tracking: 50, leading: 32, justification: 2 } },
+  { rule: 'the human\'s words and next\'s size both stand', h: { text: 'Hi' }, n: { size: 30 }, merged: true, value: { text: 'Hi', size: 30 } },
+  { rule: 'a member the human added and one next added both stand', h: { caps: 'ALL' }, n: { fill: [1, 0, 0] }, merged: true, value: { caps: 'ALL', fill: [1, 0, 0] } },
+  { rule: '--prefer ae finds no conflict to flip where the members are apart', h: { size: 30 }, n: { text: 'Hello world' }, prefer: 'ae', merged: true, value: { size: 30, text: 'Hello world' } },
+  { rule: 'one member changed on both sides: one conflict, next\'s document whole', h: { text: 'Hi' }, n: { text: 'Hello world' }, merged: false, value: { text: 'Hello world' } },
+  { rule: 'one member on both sides beside members apart: the conflict takes the whole, the human\'s size with it', h: { text: 'Hi', size: 30 }, n: { text: 'Hello world' }, merged: false, value: { text: 'Hello world' } },
+  { rule: 'the human styled part of the text and next changed the words: one conflict', h: { runs: RUN }, n: { text: 'Hello world' }, merged: false, value: { text: 'Hello world' } },
+  { rule: 'the human changed the words and next styled part of the text: one conflict', h: { text: 'Hi' }, n: { runs: RUN }, merged: false, value: { runs: RUN } },
+  { rule: '--prefer ae flips a conflict of one member to the human\'s document whole', h: { text: 'Hi', size: 30 }, n: { text: 'Hello world' }, prefer: 'ae', merged: false, value: { text: 'Hi', size: 30 } },
+];
+
+for (const c of MEMBERS) {
+  test(`P3-73, a text document both sides changed: ${c.rule}`, () => {
+    const m = merge(project(texted()), fromAe(project(texted(c.h))), project(texted(c.n)), c.prefer !== undefined ? { prefer: c.prefer } : {});
+    assert.deepEqual(docOf(m), { k: { ...DOC, ...c.value } });
+    const entry = change(m, DOC_AT);
+    assert.deepEqual([entry.ae, entry.next], [true, true]);
+    if (c.merged) {
+      assert.equal(entry.result, 'next');
+      assert.equal(entry.other, undefined);
+      assert.deepEqual(codes(m, 'conflict'), []);
+      assert.deepEqual(layerOf(m.doc, LEAF).markers, []);
+      assert.deepEqual(m.items.filter((i) => i.code === 'TEXT_MEMBERS_MERGED').map((i) => [i.level, i.at, i.data]), [['info', DOC_AT, { ae: Object.keys(c.h).sort(), next: Object.keys(c.n).sort() }]]);
+    } else {
+      assert.equal(entry.result, c.prefer === 'ae' ? 'ae' : 'next');
+      assert.deepEqual(codes(m, 'conflict'), ['MERGE_CONFLICT']);
+      assert.equal(codes(m).includes('TEXT_MEMBERS_MERGED'), false);
+    }
+  });
+}
+
+test('P3-73: an expression on the document, keys on it, or a member the IR does not type keep it one value', () => {
+  const expr = (over: Record<string, unknown>): unknown => ({ k: { ...DOC, ...over }, expression: 'value' });
+  const withExpression = merge(project(texted({}, expr({}))), fromAe(project(texted({}, expr({ size: 30 })))), project(texted({}, expr({ text: 'Hello world' }))));
+  assert.equal(codes(withExpression).includes('TEXT_MEMBERS_MERGED'), false, 'an expression');
+  const keys = (over: Record<string, unknown>): unknown => ({ keys: [k(0, { ...DOC }), k(30, { ...DOC, ...over })] });
+  const keyed = merge(project(texted({}, keys({}))), fromAe(project(texted({}, keys({ size: 30 })))), project(texted({}, keys({ text: 'Hello world' }))));
+  assert.equal(codes(keyed).includes('TEXT_MEMBERS_MERGED'), false, 'keys');
+  const untyped = merge(project(texted()), fromAe(project(texted({ size: 30 }))), project(texted({ text: 'Hello world', wobble: 1 })));
+  assert.equal(codes(untyped).includes('TEXT_MEMBERS_MERGED'), false, 'a member no TEXT_FIELDS names');
+  assert.deepEqual(codes(untyped, 'conflict'), ['MERGE_CONFLICT']);
+});
+
 test('P3-41: keys on a text document lock the whole of it, whatever a row names', () => {
   const keys = { keys: [k(0, { ...DOC }), k(30, { ...DOC, text: 'Bye' })] };
   const ae = notHeldAt(fromAe(project(texted({}, keys))), [{ id: LEAF, pointer: '/doc', members: ['autoLeading'] }]);
