@@ -15,6 +15,7 @@
 // 1-based propertyIndex (IR index + 1, because IR arrays list every child in AE order):
 //   ['ADBE Root Vectors Group', 'ADBE Vector Group:1', 'ADBE Vectors Group', 'ADBE Vector Graphic - Fill:2', 'ADBE Vector Fill Color']
 // Raw effects, raw styles and `extra` property groups carry their own matchNames and never pass through here.
+import type { Layer, LayerStyle } from '../ir/types.ts';
 import { arity, lookup, MATCHNAMES, type Arity, type MatchRow } from './matchnames.ts';
 
 export class TypedMapError extends Error {
@@ -591,4 +592,20 @@ export function arityAt(layer: LayerLike, pointer: string): Arity | undefined {
   }
   const leaf = path[path.length - 1] as string;
   return arity(leaf.replace(/:\d+$/, ''));
+}
+
+/** The match path of a pointer, from the layer that gave it its indices, or nothing where it names no property. */
+export function matchPath(layer: Layer, pointer: string): string[] {
+  const raw = /^\/effects\/(\d+)\/params\/(\d+)\/value$/.exec(pointer);
+  const fx = raw === null ? undefined : layer.effects[Number(raw[1])];
+  const param = fx?.kind === 'raw' ? fx.params[Number((raw as RegExpExecArray)[2])] : undefined;
+  if (fx?.kind === 'raw' && param !== undefined) return ['ADBE Effect Parade', `${fx.matchName}:${Number((raw as RegExpExecArray)[1]) + 1}`, param.matchName];
+  // a style has no index in AE: typed-map takes it by its kind
+  const styled = pointer.replace(/^\/styles\/(\d+)/, (whole, i: string) => (layer.styles[Number(i)] !== undefined ? `/styles/${(layer.styles[Number(i)] as LayerStyle).kind}` : whole));
+  try {
+    return toMatchPath(qualifyPointer(layer as never, styled));
+  } catch (err) {
+    if (err instanceof TypedMapError) return [];
+    throw err;
+  }
 }

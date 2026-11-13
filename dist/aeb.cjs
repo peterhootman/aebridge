@@ -1072,6 +1072,19 @@ function arityAt(layer2, pointer) {
   const leaf = path48[path48.length - 1];
   return arity(leaf.replace(/:\d+$/, ""));
 }
+function matchPath(layer2, pointer) {
+  const raw = /^\/effects\/(\d+)\/params\/(\d+)\/value$/.exec(pointer);
+  const fx = raw === null ? void 0 : layer2.effects[Number(raw[1])];
+  const param = fx?.kind === "raw" ? fx.params[Number(raw[2])] : void 0;
+  if (fx?.kind === "raw" && param !== void 0) return ["ADBE Effect Parade", `${fx.matchName}:${Number(raw[1]) + 1}`, param.matchName];
+  const styled = pointer.replace(/^\/styles\/(\d+)/, (whole, i2) => layer2.styles[Number(i2)] !== void 0 ? `/styles/${layer2.styles[Number(i2)].kind}` : whole);
+  try {
+    return toMatchPath(qualifyPointer(layer2, styled));
+  } catch (err) {
+    if (err instanceof TypedMapError) return [];
+    throw err;
+  }
+}
 var TypedMapError, ITEM_GROUP, EFFECT_GROUP, STYLE_GROUP, ROOT_VECTORS, VECTORS, GROUP_XF, REPEATER_XF, DASHES, TRANSFORM, MASK_PARADE, MASK_ATOM, EFFECT_PARADE, LAYER_STYLES, TEXT_PROPS, TEXT_DOC, ANIMATORS, ANIMATOR, SELECTORS, SELECTOR, RANGE_ADV, ANIM_PROPS, TIME_REMAP, MARKER, invert, KIND_OF_ITEM, KIND_OF_EFFECT, KIND_OF_STYLE, forward, fieldOf, dashIndexOf;
 var init_typed_map = __esm({
   "src/ae/typed-map.ts"() {
@@ -16648,7 +16661,7 @@ var init_run_schema = __esm({
               $ref: "#/$defs/Record%3Cstring%2Cnumber%3E"
             },
             layers: {
-              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-74713-76000-src_ir_types.ts-74693-76004-src_ir_types.ts-74592-76005-src_ir_types.ts-73932-77648-src_ir_types.ts-0-85384%3E"
+              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-75558-76845-src_ir_types.ts-75538-76849-src_ir_types.ts-75437-76850-src_ir_types.ts-74777-78493-src_ir_types.ts-0-86229%3E"
             },
             warnings: {
               type: "array",
@@ -16968,7 +16981,7 @@ var init_run_schema = __esm({
             type: "number"
           }
         },
-        "Record<string,structure-src_ir_types.ts-74713-76000-src_ir_types.ts-74693-76004-src_ir_types.ts-74592-76005-src_ir_types.ts-73932-77648-src_ir_types.ts-0-85384>": {
+        "Record<string,structure-src_ir_types.ts-75558-76845-src_ir_types.ts-75538-76849-src_ir_types.ts-75437-76850-src_ir_types.ts-74777-78493-src_ir_types.ts-0-86229>": {
           type: "object",
           additionalProperties: {
             type: "object",
@@ -242144,19 +242157,6 @@ function plannerLinks(doc) {
   }
   return out2;
 }
-function matchPath(layer2, pointer) {
-  const raw = /^\/effects\/(\d+)\/params\/(\d+)\/value$/.exec(pointer);
-  const fx = raw === null ? void 0 : layer2.effects[Number(raw[1])];
-  const param = fx?.kind === "raw" ? fx.params[Number(raw[2])] : void 0;
-  if (fx?.kind === "raw" && param !== void 0) return ["ADBE Effect Parade", `${fx.matchName}:${Number(raw[1]) + 1}`, param.matchName];
-  const styled = pointer.replace(/^\/styles\/(\d+)/, (whole, i2) => layer2.styles[Number(i2)] !== void 0 ? `/styles/${layer2.styles[Number(i2)].kind}` : whole);
-  try {
-    return toMatchPath(qualifyPointer(layer2, styled));
-  } catch (err) {
-    if (err instanceof TypedMapError) return [];
-    throw err;
-  }
-}
 var Merger = class {
   ancestor;
   next;
@@ -245293,7 +245293,7 @@ function isEmptyDir(dir) {
 function buildAe(doc, opts) {
   if (!opts || typeof opts.out !== "string" || !opts.out) throw new BuildError("BUILD_OPTIONS", "buildAe needs opts.out (the handoff folder)");
   if (opts.update !== void 0) {
-    throw new BuildError("UPDATE_UNSUPPORTED", `update builds (--update ${opts.update}) arrive in Phase 3 (section 11.4); updatePlan is still a stub`);
+    throw new BuildError("UPDATE_UNSUPPORTED", `update builds (--update ${opts.update}) are not built yet: the update stage lands in pieces (docs/dev-notes/phase3-update-plan.md), and buildAe's update path is piece 3`);
   }
   if (doc.merge !== void 0 || doc.meta.source.kind === "ae") throw new BuildError("MERGED_NEEDS_UPDATE", `this document came from ${doc.merge !== void 0 ? "aeb merge" : "aeb ae ingest"}, and it builds only with --update: a new project would drop the human's work the IR cannot hold`);
   const report3 = [];
@@ -252153,6 +252153,11 @@ function runProbeIngest(ctx) {
 // src/cli/build.ts
 var import_node_fs33 = require("node:fs");
 var import_node_path32 = __toESM(require("node:path"), 1);
+
+// src/build/update.ts
+init_typed_map();
+
+// src/cli/build.ts
 init_plan();
 init_compile();
 init_shell();

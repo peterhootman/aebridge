@@ -10,7 +10,7 @@
 import { createHash } from 'node:crypto';
 import { lookup } from '../ae/matchnames.ts';
 import { trackInfoOf } from '../ae/track-info.ts';
-import { qualifyPointer, toMatchPath, TypedMapError } from '../ae/typed-map.ts';
+import { matchPath } from '../ae/typed-map.ts';
 import type { AeEase, AeKeyData, AeirProject, Comp, Keyframe, Layer, LayerStyle, Marker, MergeChange, MergeInfo, PlanDecision, ReportItem, SourceInfo, TextLayer } from '../ir/types.ts';
 import { escapePointer } from '../ir/walk.ts';
 import { walkTracks } from '../shared/compile.ts';
@@ -210,22 +210,6 @@ function plannerLinks(doc: AeirProject): Map<string, string> {
     for (const h of helpers) if (h?.startsWith('cl:')) out.set(h, owner);
   }
   return out;
-}
-
-/** The match path of a pointer, from the layer that gave it its indices, or nothing where it names no property. */
-function matchPath(layer: Layer, pointer: string): string[] {
-  const raw = /^\/effects\/(\d+)\/params\/(\d+)\/value$/.exec(pointer);
-  const fx = raw === null ? undefined : layer.effects[Number(raw[1])];
-  const param = fx?.kind === 'raw' ? fx.params[Number((raw as RegExpExecArray)[2])] : undefined;
-  if (fx?.kind === 'raw' && param !== undefined) return ['ADBE Effect Parade', `${fx.matchName}:${Number((raw as RegExpExecArray)[1]) + 1}`, param.matchName];
-  // a style has no index in AE: typed-map takes it by its kind
-  const styled = pointer.replace(/^\/styles\/(\d+)/, (whole, i: string) => (layer.styles[Number(i)] !== undefined ? `/styles/${(layer.styles[Number(i)] as LayerStyle).kind}` : whole));
-  try {
-    return toMatchPath(qualifyPointer(layer as never, styled));
-  } catch (err) {
-    if (err instanceof TypedMapError) return [];
-    throw err;
-  }
 }
 
 class Merger {

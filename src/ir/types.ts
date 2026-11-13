@@ -1229,7 +1229,8 @@ export interface BuildResult {
   report: ReportItem[];
 }
 
-// buildId = the comp marker's current id (refused on mismatch); newBuildId = the id the last op writes into the marker
+// An update's plan (11.4 as P3-11 to P3-15 and P3-28 amend it, docs/dev-notes/phase3-update-plan.md). buildId = the build every comp's `aeb` marker holds,
+// refused on a mismatch; newBuildId = what the last op writes into each of them. ops is empty when report holds an error: an update writes all of it or nothing (P3-13).
 export interface UpdateOps {
   buildId: string;
   newBuildId: string;
@@ -1237,22 +1238,29 @@ export interface UpdateOps {
   report: ReportItem[];
 }
 
-// layer = the identity token (aeb:fig:..., aeb:cl:..., aeb:ae:...), never an IR id; prop = a matchName path array relative to the layer
-export type UpdateOp = { layer: string } & (
-  | { op: 'setStatic'; prop: string[]; value: unknown } // value in AE units, already padded (third position element, 0..255 shadow opacity)
-  // the runtime clears first (6.5 step 1) and writes the full 6.5 order; keys carry ae blocks
-  | { op: 'setKeys'; prop: string[]; keys: Keyframe<unknown>[]; code: 'KEYS_REPLACED' | 'KEYS_MERGED' }
-  | { op: 'clearKeys'; prop: string[] }
-  | { op: 'setPath'; prop: string[]; value: BezierPath }
-  | { op: 'setText'; value: TextDocument }
-  | { op: 'resolveText'; target: TextPlacement['target']; predicted: TextPlacement['predicted'] } // re-runs the placement of 10.13
-  // after = the token of the layer it goes directly below, null = top of the stack
-  | { op: 'addLayer'; value: BuildDoc['comps'][number]['layers'][number]; after: string | null }
-  | { op: 'disableLayer' }
-  | { op: 'relabel'; value: number }
-  | { op: 'marker'; value: Marker }
-  | { op: 'setBuildId'; value: string } // always the last op; only reached when every op before it succeeded
-);
+// What an op addresses (P3-28): the Layer.id export A read, which is one layer in the whole project (one counter, p52), never the token, which a copy may hold too.
+// comp = the CompItem.id of its comp where export A sent one (P3-12), which an export before P3-34's exporter did not. token and name are for the report and
+// UPDATE_TARGET_MISSING alone.
+export interface OpTarget {
+  layer: number;
+  comp?: number;
+  token: string;
+  name: string;
+}
+
+// What export A read where an op writes, so the run refuses with UPDATE_STALE when the project changed after it (P3-13): the property as the exporter sent it, or null
+// where it sent none. Absent where the plan was made without export A.
+export type OpWas = { value?: unknown; keys?: Keyframe<unknown>[]; expression?: string } | null;
+
+// Ops carry AE's own units (P3-12): values and keys as AE reads them back, which is the merged document's expected export, key times in comp seconds and AE speeds.
+// at = the merged document's pointer, `<id><pointer>`, which the report and `aeb update verify` name; path = the live match path export A holds (P3-9).
+export type UpdateOp =
+  | { op: 'setStatic'; target: OpTarget; at: string; path: string[]; value: unknown; was?: OpWas }
+  // the whole track, every ease restated, since any write at a new time rewrites the neighbours (p42); the runtime clears it first
+  | { op: 'setKeys'; target: OpTarget; at: string; path: string[]; keys: Keyframe<unknown>[]; code: 'KEYS_REPLACED' | 'KEYS_MERGED'; was?: OpWas }
+  // every key removed, then setValue, since a clear leaves the value of the key removed last (p42)
+  | { op: 'clearKeys'; target: OpTarget; at: string; path: string[]; value: unknown; was?: OpWas }
+  | { op: 'setBuildId'; value: string }; // always the last op, written into every comp's `aeb` marker (P3-13, P3-27)
 
 // .aeb/builds/<buildId>/snapshot.json, and snapshot.json in the bundle (P3-3). doc = the IR after compile and plan, which on an update
 // build is the merged document; ancestor = on an update build, the last document Claude produced after the same compile and plan

@@ -8,11 +8,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
-const SOURCE = readFileSync(path.join(ROOT, 'src', 'roundtrip', 'merge.ts'), 'utf8');
+const MERGE = path.join('src', 'roundtrip', 'merge.ts');
 
 interface Mutant {
   name: string;
   edits: [string, string][];
+  file?: string; // what it breaks, from the root, where a rule of the merge stands in another file (matchPath moved to typed-map.ts with the update plan); merge.ts by default
 }
 
 const MUTANTS: Mutant[] = [
@@ -57,7 +58,7 @@ const MUTANTS: Mutant[] = [
   { name: 'E-align-spare-zero, near: a deletion of one key is never read', edits: [['    if (spare > 0 && next !== undefined', '    if (spare > 1 && next !== undefined']] },
   { name: 'E-align-spare-zero, near: a key that holds its own value reads as a deletion', edits: [['!sameIr((ancestor[i] as Key).v, got.v) && ', '']] },
   { name: 'E-baked-ancestor-not-atom: a bake on the ancestor alone is merged per key', edits: [['const merged = baked(c.a) || baked(c.h) || baked(c.n) ? null', 'const merged = baked(c.h) || baked(c.n) ? null']] },
-  { name: 'E-raw-effect-path-index: a raw effect\'s live path one effect up', edits: [['`${fx.matchName}:${Number((raw as RegExpExecArray)[1]) + 1}`', '`${fx.matchName}:${Number((raw as RegExpExecArray)[1])}`']] },
+  { name: 'E-raw-effect-path-index: a raw effect\'s live path one effect up', file: path.join('src', 'ae', 'typed-map.ts'), edits: [['`${fx.matchName}:${Number((raw as RegExpExecArray)[1]) + 1}`', '`${fx.matchName}:${Number((raw as RegExpExecArray)[1])}`']] },
   { name: 'E-separated-guard-one-way: a human\'s separated keys meet only next\'s separation', edits: [['    if (isSeparated(c.h) !== isSeparated(c.n)) {', '    if (!isSeparated(c.h) && isSeparated(c.n)) {']] },
   { name: 'E-separated-guard-one-way, mirror: next\'s separation goes unsaid', edits: [['    if (isSeparated(c.h) !== isSeparated(c.n)) {', '    if (isSeparated(c.h) && !isSeparated(c.n)) {']] },
   { name: 'E-comp-fields-no-fps: a rate change is no comp setting', edits: [["const COMP_FIELDS = ['name', 'folder', 'width', 'height', 'fps', 'durationFrames',", "const COMP_FIELDS = ['name', 'folder', 'width', 'height', 'durationFrames',"]] },
@@ -109,12 +110,13 @@ for (const mutant of MUTANTS) {
   test(`mutant: ${mutant.name}`, { timeout: 300000 }, () => {
     const dir = tree();
     try {
-      let text = SOURCE;
+      const file = mutant.file ?? MERGE;
+      let text = readFileSync(path.join(ROOT, file), 'utf8');
       for (const [from, to] of mutant.edits) {
         assert.ok(text.includes(from), `the mutant no longer applies: ${from}`);
         text = text.replace(from, to);
       }
-      writeFileSync(path.join(dir, 'src', 'roundtrip', 'merge.ts'), text);
+      writeFileSync(path.join(dir, file), text);
       const r = run(dir);
       assert.equal(r.failed, true, 'every rule test passed on a broken merge');
       assert.doesNotMatch(r.out, /SyntaxError|ERR_MODULE_NOT_FOUND|TypeScript/, 'it failed on a rule, not on loading');

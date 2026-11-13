@@ -43,14 +43,14 @@ test('fingerprints are stable under readback noise and change with the value', (
   assert.throws(() => fingerprint({ matchPath: ['x'], type: 'OneD', value: NaN }), RangeError);
 });
 
-test('updatePlan is the Phase 3 stub: an empty plan naming both build ids', () => {
-  const merged = { meta: { buildId: 'NEW' } } as unknown as AeirProject;
+test('updatePlan refuses a document no merge made, naming both build ids (P3-11)', () => {
+  const merged = { meta: { buildId: 'NEW' }, comps: [] } as unknown as AeirProject;
   const base = { buildId: 'OLD' } as unknown as Snapshot;
-  const plan = updatePlan(base, merged);
+  const plan = updatePlan(base, merged, { expected: { comps: [] } as never, newBuildId: 'NEW' });
   assert.equal(plan.buildId, 'OLD');
   assert.equal(plan.newBuildId, 'NEW');
   assert.deepEqual(plan.ops, []);
-  assert.equal(plan.report[0]?.code, 'UPDATE_PLAN_STUB');
+  assert.deepEqual(plan.report.map((r) => [r.level, r.code]), [['error', 'MERGE_REQUIRED']]);
 });
 
 test('test/fixtures/fingerprint-vectors.json: twenty pinned inputs keep their canonical strings and hashes', async () => {

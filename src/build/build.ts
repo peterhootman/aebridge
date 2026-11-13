@@ -12,7 +12,7 @@
 // chunk, write the manifest literal, the exporter config and the entry, copy the runtime from runtime/dist (refused with
 // RUNTIME_MISSING when a file is absent), gate every .jsx and the entry's resolved include concatenation (nothing is
 // written when one fails), write the folder, then the snapshot and expected.export.json under .aeb/builds/<buildId>/.
-// Update builds (opts.update) are Phase 3 and refused here; updatePlan is the stub of update.ts.
+// Update builds (opts.update) are refused here until piece 3 of docs/dev-notes/phase3-update-plan.md; updatePlan (update.ts) plans static and keyed ops so far.
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, realpathSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -301,7 +301,7 @@ interface OutFile {
 export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   if (!opts || typeof opts.out !== 'string' || !opts.out) throw new BuildError('BUILD_OPTIONS', 'buildAe needs opts.out (the handoff folder)');
   if (opts.update !== undefined) {
-    throw new BuildError('UPDATE_UNSUPPORTED', `update builds (--update ${opts.update}) arrive in Phase 3 (section 11.4); updatePlan is still a stub`);
+    throw new BuildError('UPDATE_UNSUPPORTED', `update builds (--update ${opts.update}) are not built yet: the update stage lands in pieces (docs/dev-notes/phase3-update-plan.md), and buildAe's update path is piece 3`);
   }
   // P3-16: what the IR cannot hold is in After Effects and nowhere else, so a fresh build of this document would lose it
   if (doc.merge !== undefined || doc.meta.source.kind === 'ae') throw new BuildError('MERGED_NEEDS_UPDATE', `this document came from ${doc.merge !== undefined ? 'aeb merge' : 'aeb ae ingest'}, and it builds only with --update: a new project would drop the human\'s work the IR cannot hold`);
