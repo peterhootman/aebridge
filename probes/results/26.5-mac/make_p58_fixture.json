@@ -1,0 +1,42 @@
+{
+ "probe": "make_p58_fixture",
+ "app_version": "26.5x89",
+ "png": {
+  "exists": true,
+  "waited_ms": 101
+ },
+ "default": {
+  "font": "MyriadPro-Regular",
+  "postScript": "MyriadPro-Regular",
+  "family": "Myriad Pro",
+  "substitute": false,
+  "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+ },
+ "menlo_installed": 1,
+ "no_such": {
+  "font": "AebProbeNoFont-Regular",
+  "postScript": "AebProbeNoFont-Regular",
+  "family": "AebProbeNoFont",
+  "substitute": true,
+  "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+ },
+ "menlo": {
+  "font": "Menlo-Regular",
+  "postScript": "Menlo-Regular",
+  "family": "Menlo",
+  "substitute": false,
+  "location": "/System/Library/Fonts/Menlo.ttc"
+ },
+ "footage": {
+  "file": "/var/folders/ty/nhdhnyvj7q3273dkg2k5qd5c0000gn/T/aeb-probe-make_p58_fixture-ItZs1L/results/p58_footage.png",
+  "missing": false
+ },
+ "missing_fonts": [
+  "AebProbeNoFont-Regular"
+ ],
+ "save": "/var/folders/ty/nhdhnyvj7q3273dkg2k5qd5c0000gn/T/aeb-probe-make_p58_fixture-ItZs1L/results/p58_src.aep",
+ "elapsed_ms": 307,
+ "png_files_at_end": {
+  "p58_footage.png": 185
+ }
+}

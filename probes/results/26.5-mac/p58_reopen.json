@@ -1,0 +1,325 @@
+{
+ "probe": "p58_reopen",
+ "app_version": "26.5x89",
+ "fixture": true,
+ "open_fixture": "ok",
+ "open_fixture_ms": 106,
+ "fixture_state": {
+  "file": "p58_missing.aep",
+  "dirty": false,
+  "numItems": 4,
+  "footage": {
+   "missing": true,
+   "source": "FileSource",
+   "file": "/var/folders/ty/nhdhnyvj7q3273dkg2k5qd5c0000gn/T/aeb-probe-make_p58_fixture-ItZs1L/results/p58_missing.png",
+   "missingPath": "/var/folders/ty/nhdhnyvj7q3273dkg2k5qd5c0000gn/T/aeb-probe-make_p58_fixture-ItZs1L/results/p58_missing.png"
+  },
+  "texts": {
+   "renamed font": {
+    "text": "renamed font",
+    "font": "AebNoFont-Reg",
+    "postScript": "AebNoFont-Reg",
+    "family": "AebNoFont",
+    "substitute": true,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   },
+   "no such font": {
+    "text": "no such font",
+    "font": "AebProbeNoFont-Regular",
+    "postScript": "AebProbeNoFont-Regular",
+    "family": "AebProbeNoFont",
+    "substitute": true,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   },
+   "default font": {
+    "text": "default font",
+    "font": "MyriadPro-Regular",
+    "postScript": "MyriadPro-Regular",
+    "family": "Myriad Pro",
+    "substitute": false,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   }
+  },
+  "footage_opacity": 100,
+  "missing_fonts": [
+   "AebNoFont-Reg",
+   "AebProbeNoFont-Regular"
+  ]
+ },
+ "save_work": "ok",
+ "reopen_work": "ok",
+ "reopen_work_ms": 96,
+ "work_state": {
+  "file": "p58_work.aep",
+  "dirty": false,
+  "numItems": 4,
+  "footage": {
+   "missing": true,
+   "source": "FileSource",
+   "file": "/var/folders/ty/nhdhnyvj7q3273dkg2k5qd5c0000gn/T/aeb-probe-make_p58_fixture-ItZs1L/results/p58_missing.png",
+   "missingPath": "/var/folders/ty/nhdhnyvj7q3273dkg2k5qd5c0000gn/T/aeb-probe-make_p58_fixture-ItZs1L/results/p58_missing.png"
+  },
+  "texts": {
+   "renamed font": {
+    "text": "renamed font",
+    "font": "AebNoFont-Reg",
+    "postScript": "AebNoFont-Reg",
+    "family": "AebNoFont",
+    "substitute": true,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   },
+   "no such font": {
+    "text": "no such font",
+    "font": "AebProbeNoFont-Regular",
+    "postScript": "AebProbeNoFont-Regular",
+    "family": "AebProbeNoFont",
+    "substitute": true,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   },
+   "default font": {
+    "text": "default font",
+    "font": "MyriadPro-Regular",
+    "postScript": "MyriadPro-Regular",
+    "family": "Myriad Pro",
+    "substitute": false,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   }
+  },
+  "footage_opacity": 100,
+  "missing_fonts": [
+   "AebNoFont-Reg",
+   "AebProbeNoFont-Regular"
+  ]
+ },
+ "save_before": "ok",
+ "save_back": "ok",
+ "saved_state": {
+  "file": "p58_work.aep",
+  "dirty": false,
+  "numItems": 4,
+  "footage": {
+   "missing": true,
+   "source": "FileSource",
+   "file": "/var/folders/ty/nhdhnyvj7q3273dkg2k5qd5c0000gn/T/aeb-probe-make_p58_fixture-ItZs1L/results/p58_missing.png",
+   "missingPath": "/var/folders/ty/nhdhnyvj7q3273dkg2k5qd5c0000gn/T/aeb-probe-make_p58_fixture-ItZs1L/results/p58_missing.png"
+  },
+  "texts": {
+   "renamed font": {
+    "text": "renamed font",
+    "font": "AebNoFont-Reg",
+    "postScript": "AebNoFont-Reg",
+    "family": "AebNoFont",
+    "substitute": true,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   },
+   "no such font": {
+    "text": "no such font",
+    "font": "AebProbeNoFont-Regular",
+    "postScript": "AebProbeNoFont-Regular",
+    "family": "AebProbeNoFont",
+    "substitute": true,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   },
+   "default font": {
+    "text": "default font",
+    "font": "MyriadPro-Regular",
+    "postScript": "MyriadPro-Regular",
+    "family": "Myriad Pro",
+    "substitute": false,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   }
+  },
+  "footage_opacity": 100,
+  "missing_fonts": [
+   "AebNoFont-Reg",
+   "AebProbeNoFont-Regular"
+  ]
+ },
+ "writes": {
+  "footage_opacity": "ok",
+  "renamed font": {
+   "text": "written renamed font",
+   "font": "AebNoFont-Reg",
+   "postScript": "AebNoFont-Reg",
+   "family": "AebNoFont",
+   "substitute": true,
+   "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+  },
+  "no such font": {
+   "text": "written no such font",
+   "font": "AebProbeNoFont-Regular",
+   "postScript": "AebProbeNoFont-Regular",
+   "family": "AebProbeNoFont",
+   "substitute": true,
+   "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+  },
+  "default font": {
+   "text": "written default font",
+   "font": "MyriadPro-Regular",
+   "postScript": "MyriadPro-Regular",
+   "family": "Myriad Pro",
+   "substitute": false,
+   "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+  }
+ },
+ "written_state": {
+  "file": "p58_work.aep",
+  "dirty": true,
+  "numItems": 4,
+  "footage": {
+   "missing": true,
+   "source": "FileSource",
+   "file": "/var/folders/ty/nhdhnyvj7q3273dkg2k5qd5c0000gn/T/aeb-probe-make_p58_fixture-ItZs1L/results/p58_missing.png",
+   "missingPath": "/var/folders/ty/nhdhnyvj7q3273dkg2k5qd5c0000gn/T/aeb-probe-make_p58_fixture-ItZs1L/results/p58_missing.png"
+  },
+  "texts": {
+   "renamed font": {
+    "text": "written renamed font",
+    "font": "AebNoFont-Reg",
+    "postScript": "AebNoFont-Reg",
+    "family": "AebNoFont",
+    "substitute": true,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   },
+   "no such font": {
+    "text": "written no such font",
+    "font": "AebProbeNoFont-Regular",
+    "postScript": "AebProbeNoFont-Regular",
+    "family": "AebProbeNoFont",
+    "substitute": true,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   },
+   "default font": {
+    "text": "written default font",
+    "font": "MyriadPro-Regular",
+    "postScript": "MyriadPro-Regular",
+    "family": "Myriad Pro",
+    "substitute": false,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   }
+  },
+  "footage_opacity": 50,
+  "missing_fonts": [
+   "AebNoFont-Reg",
+   "AebProbeNoFont-Regular"
+  ]
+ },
+ "rollback": "ok",
+ "rollback_ms": 117,
+ "rolled_back_state": {
+  "file": "p58_work.aep",
+  "dirty": false,
+  "numItems": 4,
+  "footage": {
+   "missing": true,
+   "source": "FileSource",
+   "file": "/var/folders/ty/nhdhnyvj7q3273dkg2k5qd5c0000gn/T/aeb-probe-make_p58_fixture-ItZs1L/results/p58_missing.png",
+   "missingPath": "/var/folders/ty/nhdhnyvj7q3273dkg2k5qd5c0000gn/T/aeb-probe-make_p58_fixture-ItZs1L/results/p58_missing.png"
+  },
+  "texts": {
+   "renamed font": {
+    "text": "renamed font",
+    "font": "AebNoFont-Reg",
+    "postScript": "AebNoFont-Reg",
+    "family": "AebNoFont",
+    "substitute": true,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   },
+   "no such font": {
+    "text": "no such font",
+    "font": "AebProbeNoFont-Regular",
+    "postScript": "AebProbeNoFont-Regular",
+    "family": "AebProbeNoFont",
+    "substitute": true,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   },
+   "default font": {
+    "text": "default font",
+    "font": "MyriadPro-Regular",
+    "postScript": "MyriadPro-Regular",
+    "family": "Myriad Pro",
+    "substitute": false,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   }
+  },
+  "footage_opacity": 100,
+  "missing_fonts": [
+   "AebNoFont-Reg",
+   "AebProbeNoFont-Regular"
+  ]
+ },
+ "group_writes": {
+  "footage_opacity": "ok",
+  "renamed font": {
+   "text": "written renamed font",
+   "font": "AebNoFont-Reg",
+   "postScript": "AebNoFont-Reg",
+   "family": "AebNoFont",
+   "substitute": true,
+   "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+  },
+  "no such font": {
+   "text": "written no such font",
+   "font": "AebProbeNoFont-Regular",
+   "postScript": "AebProbeNoFont-Regular",
+   "family": "AebProbeNoFont",
+   "substitute": true,
+   "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+  },
+  "default font": {
+   "text": "written default font",
+   "font": "MyriadPro-Regular",
+   "postScript": "MyriadPro-Regular",
+   "family": "Myriad Pro",
+   "substitute": false,
+   "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+  }
+ },
+ "group_rollback": "ok",
+ "group_rollback_ms": 125,
+ "group_end": "ok",
+ "group_rolled_back_state": {
+  "file": "p58_work.aep",
+  "dirty": false,
+  "numItems": 4,
+  "footage": {
+   "missing": true,
+   "source": "FileSource",
+   "file": "/var/folders/ty/nhdhnyvj7q3273dkg2k5qd5c0000gn/T/aeb-probe-make_p58_fixture-ItZs1L/results/p58_missing.png",
+   "missingPath": "/var/folders/ty/nhdhnyvj7q3273dkg2k5qd5c0000gn/T/aeb-probe-make_p58_fixture-ItZs1L/results/p58_missing.png"
+  },
+  "texts": {
+   "renamed font": {
+    "text": "renamed font",
+    "font": "AebNoFont-Reg",
+    "postScript": "AebNoFont-Reg",
+    "family": "AebNoFont",
+    "substitute": true,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   },
+   "no such font": {
+    "text": "no such font",
+    "font": "AebProbeNoFont-Regular",
+    "postScript": "AebProbeNoFont-Regular",
+    "family": "AebProbeNoFont",
+    "substitute": true,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   },
+   "default font": {
+    "text": "default font",
+    "font": "MyriadPro-Regular",
+    "postScript": "MyriadPro-Regular",
+    "family": "Myriad Pro",
+    "substitute": false,
+    "location": "/Users/peterhootman/Library/Application Support/Adobe/CoreSync/plugins/livetype/.w/.6851.otf"
+   }
+  },
+  "footage_opacity": 100,
+  "missing_fonts": [
+   "AebNoFont-Reg",
+   "AebProbeNoFont-Regular"
+  ]
+ },
+ "elapsed_ms": 766,
+ "png_files_at_end": {}
+}

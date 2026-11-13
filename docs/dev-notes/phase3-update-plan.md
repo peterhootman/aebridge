@@ -37,13 +37,13 @@ The `Layer.id` read in export A (P3-28), from `merged.meta.source.ids`, and the 
 
 `UPDATE_NO_OP` rows come from the merge and pass into the report unchanged. A change both sides made alike owes nothing (P3-53). Before any op: a value past a nested comp's duration on Time Remap refuses (p50), and a document with no `merge` block refuses with `MERGE_REQUIRED` (P3-11). `HUMAN_KEYS_KEPT` and `KEYED_NOT_UPDATED` are the merge's rows and stay there. `EXPRESSION_OVERRIDES_KEYS` is the plan's, on a rewritten track that carries an expression in AE.
 
-## The run in After Effects (P3-13, P3-27), in order
+## The run in After Effects (P3-13, P3-27, P3-75), in order
 
 1. Refuse before the first write: an unsaved project (`UPDATE_PROJECT_DIRTY`, which means save, not edit), a marker naming another build (`BUILD_ID_MISMATCH`), an op that does not resolve (`UPDATE_TARGET_MISSING`), a touched track that no longer matches what export A read (`UPDATE_STALE`), a layer a human locked (`UPDATE_LAYER_LOCKED`).
 2. Save a copy, `EVIDENCE/before-<nn>.aep`, then save back to the original path, since a save moves `app.project.file`.
-3. Run every op inside one undo group named for the update, with a sentinel folder, if probe B below holds.
-4. On any failure: Undo and check the sentinel is gone, if probe B holds; otherwise close without saving and reopen, if probe A says that raises no modal on a project with missing footage or fonts, and refuse up front where it does. A failure disables nothing.
-5. On success write the new buildId into every comp's `aeb` marker, then save. `run.json` through the folder channel as today.
+3. Run every op inside one undo group named for the update, its first write a sentinel folder (P3-75).
+4. On any failure: end the group, Undo once, and check the sentinel is gone; where it is still there, close without saving and reopen, which raises no modal on a project with missing footage or fonts (p58). Then `run.json` through the folder channel, in a group of its own. A failure disables nothing.
+5. On success write the new buildId into every comp's `aeb` marker, write `run.json` through the folder channel and save, all inside the update's group, so the animator's one Undo takes the whole update back (p59).
 
 The display is held awake for the length of the run with a `caffeinate` bound to the launch lock, with a warning on battery and on a closed lid, never a refusal (rival study 1). The window scan that names a modal is report only, and its layer numbers stay unconfirmed until a probe records 26.5's own modals.
 
@@ -52,7 +52,7 @@ The display is held awake for the length of the run with a `caffeinate` bound to
 - **p58 reopen**: p44's close-without-saving and reopen on a project with one missing PNG and one uninstalled font, under `beginSuppressDialogs`: does `open()` raise a modal, and does the script keep running.
 - **p59 one Undo**: inside `app.beginUndoGroup`, add a sentinel folder, write a static, a key list and a text document, end the group, `executeCommand(16)`, and read whether the sentinel and every write are gone; then whether the group survives P3-27's save to a copy and back.
 
-Both rest under step 3 and 4 above, so the runtime's failure path waits for them; nothing in Node does. They need After Effects free on this Mac for a few minutes.
+Both rest under steps 3 to 5 above. They ran on 2026-11-13 (`probes/ae-26.5-macos/REPORT.md` section 24), and P3-75 rules on them: one Undo takes back the whole update, and the reopen raised no modal.
 
 ## Pieces, in order
 
@@ -86,4 +86,12 @@ Both rest under step 3 and 4 above, so the runtime's failure path waits for them
   - `buildAe`'s asset reading, runtime copy and ES3 gate moved into helpers both paths share, the fresh path unchanged (its tests and the byte-identical rebuild hold it).
   - The runtime a bundle carries still refuses mode `update` before its first write, so REPORT.md, README-RUN.txt and the CLI say NOT RUNNABLE YET until piece 5 removes `UPDATE_RUNTIME_PENDING`.
   - Tests: `test/roundtrip/update-build.test.ts` (5, on the fake) and `src/cli/build-update.test.ts` (2, through the CLI: ingest, merge, update, and the refusals).
+- **Piece 4, 2026-11-13**: p59 and p58 ran on After Effects 26.5 (`probes/ae-26.5-macos/REPORT.md` section 24), and P3-75 amends P3-13 on them. Steps 3 to 5 above now say what the runtime does. What piece 5 takes from them:
+  - One Undo took back 20 writes of every kind P3-15 makes, 26 changed fields to 0 and three added layers gone, through P3-27's saves before and inside the group, Deselect All and a layer style's menu command, `applyPreset` (the stops read back through `readGradients`) and a group opened inside it, as the builder's `app.beginUndoGroup('aebridge ' + comp)` in `45-layer.jsx` would be. A write that throws, caught, then `endUndoGroup` and one Undo, took back everything before it.
+  - The sentinel goes first: an empty group is no undo step, and the Undo after one took back a write made outside it. A held reference to the sentinel throws `Object is invalid` once it is gone.
+  - Written after the update's group with no group of its own, `saveChannel` cost ten Undo steps, and the animator's first Undo brought its five folders back; inside the group, nothing came back.
+  - The reopen of a project with a missing footage file and two missing fonts raised no modal under `beginSuppressDialogs` (106 ms, dirty false), and the rollback took every write back. A text written on a layer whose font is missing keeps the font, so `setText` needs nothing for it.
+  - A footage file deleted under an open project raised "A file could not be found ( 3 :: 88 )" as a modal outside any script: the fixture maker's PNG, which the probe runner deleted with its staging folder while the maker's project was still open. The maker now closes its project first. Piece 6's window scan should know this dialog; its window name was not read.
+  - The fixture is committed as `probes/ae-26.5-macos/data/p58_missing.aep`, so `aeb probe run p58_reopen` runs alone on a new version; `aeb probe run make_p58_fixture` then `node probes/ae-26.5-macos/make-p58-fixture.mjs` makes it again. p58, p59 and the maker stop before `PROBE.begin`, touching nothing, where the open project holds unsaved items.
+  - The first launch met a locked Mac and refused with `LAUNCH_NO_ANSWER`; with the display lit by `caffeinate -u`, still locked, After Effects answered at once, which is piece 6's case.
 

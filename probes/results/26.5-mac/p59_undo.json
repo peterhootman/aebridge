@@ -1,0 +1,1181 @@
+{
+ "probe": "p59_undo",
+ "app_version": "26.5x89",
+ "all": {
+  "save_grad_before": "ok",
+  "project_before": {
+   "file": "p59_grad_before.aep",
+   "dirty": false,
+   "numItems": 7,
+   "sentinels": 0
+  },
+  "ops": {
+   "sentinel": "ok",
+   "setStatic": "ok",
+   "setKeys": "ok",
+   "clearKeys": "ok",
+   "path": "ok",
+   "effect": "ok",
+   "text": "ok",
+   "style": true,
+   "styleValue": "ok",
+   "preset": {
+    "start": [
+     0,
+     0
+    ],
+    "end": [
+     100,
+     0
+    ],
+    "type": 1
+   },
+   "addGrad": {
+    "start": [
+     0,
+     0
+    ],
+    "end": [
+     100,
+     0
+    ],
+    "type": 1
+   },
+   "parent": "ok",
+   "timing": "ok",
+   "relabel": "ok",
+   "disable": "ok",
+   "marker": "ok",
+   "compMarker": "ok",
+   "buildId": true,
+   "addShape": 2,
+   "addText": 11
+  },
+  "save_grad_applied": "ok",
+  "ops_ms": 348,
+  "changed": [
+   "comp markers",
+   "text index",
+   "text text",
+   "shape index",
+   "shape parent",
+   "shape markers",
+   "shape position",
+   "shape rotation",
+   "shape opacity",
+   "shape shape",
+   "locked index",
+   "grad index",
+   "styled index",
+   "styled style",
+   "nul index",
+   "timed index",
+   "timed label",
+   "timed start",
+   "timed inP",
+   "timed outP",
+   "bg index",
+   "bg enabled",
+   "bg effect",
+   "added grad",
+   "added shape",
+   "added text"
+  ],
+  "project_after": {
+   "file": "p59_grad_applied.aep",
+   "dirty": false,
+   "numItems": 8,
+   "sentinels": 1
+  },
+  "undo_ms": 29,
+  "left": [],
+  "project_undone": {
+   "file": "p59_grad_applied.aep",
+   "dirty": true,
+   "numItems": 7,
+   "sentinels": 0
+  },
+  "save_grad_undone": "ok",
+  "sentinel_held": "ERR ReferenceError: Object is invalid",
+  "added_shape_held": "ERR ReferenceError: Object is invalid",
+  "added_text_held": "ERR ReferenceError: Object is invalid",
+  "added_grad_held": "ERR ReferenceError: Object is invalid",
+  "comp_held": "p59 8",
+  "second_undo": [
+   {
+    "ms": 12,
+    "items": 7,
+    "sentinels": 0,
+    "left": [
+     "locked locked"
+    ]
+   }
+  ],
+  "before": {
+   "numLayers": 8,
+   "markers": [
+    {
+     "t": 0,
+     "comment": "aeb",
+     "prot": true,
+     "params": {
+      "buildId": "B1",
+      "kind": "aeb"
+     }
+    }
+   ],
+   "layers": [
+    {
+     "name": "text",
+     "id": 26,
+     "index": 1,
+     "enabled": true,
+     "label": 1,
+     "start": 0,
+     "inP": 0,
+     "outP": 4,
+     "parent": null,
+     "comment": "",
+     "locked": false,
+     "markers": [],
+     "position": {
+      "value": [
+       320,
+       180,
+       0
+      ]
+     },
+     "rotation": {
+      "value": 0
+     },
+     "opacity": {
+      "value": 100
+     },
+     "effect": null,
+     "style": {
+      "on": false,
+      "opacity": 75
+     },
+     "text": {
+      "text": "before words",
+      "size": 30,
+      "fill": [
+       0,
+       0,
+       0
+      ],
+      "run": 30
+     },
+     "shape": null
+    },
+    {
+     "name": "shape",
+     "id": 25,
+     "index": 2,
+     "enabled": true,
+     "label": 8,
+     "start": 0,
+     "inP": 0,
+     "outP": 4,
+     "parent": null,
+     "comment": "",
+     "locked": false,
+     "markers": [
+      {
+       "t": 0.5,
+       "comment": "p59 layer marker",
+       "prot": false,
+       "params": {}
+      }
+     ],
+     "position": {
+      "keys": [
+       {
+        "t": 0,
+        "v": [
+         100,
+         100,
+         0
+        ],
+        "inE": [
+         {
+          "speed": 0,
+          "influence": 16.666666667
+         }
+        ],
+        "outE": [
+         {
+          "speed": 234.093998214393,
+          "influence": 16.666666667
+         }
+        ],
+        "it": 6612,
+        "ot": 6612
+       },
+       {
+        "t": 1,
+        "v": [
+         320,
+         180,
+         0
+        ],
+        "inE": [
+         {
+          "speed": 150,
+          "influence": 40
+         }
+        ],
+        "outE": [
+         {
+          "speed": 150,
+          "influence": 60
+         }
+        ],
+        "it": 6613,
+        "ot": 6613
+       },
+       {
+        "t": 2,
+        "v": [
+         540,
+         260,
+         0
+        ],
+        "inE": [
+         {
+          "speed": 234.093998214393,
+          "influence": 16.666666667
+         }
+        ],
+        "outE": [
+         {
+          "speed": 0,
+          "influence": 16.666666667
+         }
+        ],
+        "it": 6612,
+        "ot": 6612
+       }
+      ]
+     },
+     "rotation": {
+      "keys": [
+       {
+        "t": 0,
+        "v": 0,
+        "inE": [
+         {
+          "speed": 0,
+          "influence": 16.666666667
+         }
+        ],
+        "outE": [
+         {
+          "speed": 45,
+          "influence": 16.666666667
+         }
+        ],
+        "it": 6612,
+        "ot": 6612
+       },
+       {
+        "t": 2,
+        "v": 90,
+        "inE": [
+         {
+          "speed": 45,
+          "influence": 16.666666667
+         }
+        ],
+        "outE": [
+         {
+          "speed": 0,
+          "influence": 16.666666667
+         }
+        ],
+        "it": 6612,
+        "ot": 6612
+       }
+      ]
+     },
+     "opacity": {
+      "value": 100
+     },
+     "effect": null,
+     "style": {
+      "on": false,
+      "opacity": 75
+     },
+     "text": null,
+     "shape": {
+      "path": {
+       "closed": true,
+       "v": [
+        [
+         0,
+         0
+        ],
+        [
+         100,
+         0
+        ],
+        [
+         100,
+         100
+        ],
+        [
+         0,
+         100
+        ]
+       ]
+      },
+      "gStart": "ERR TypeError: null is not an object",
+      "gEnd": "ERR TypeError: null is not an object",
+      "gType": "ERR TypeError: null is not an object"
+     }
+    },
+    {
+     "name": "locked",
+     "id": 24,
+     "index": 3,
+     "enabled": true,
+     "label": 1,
+     "start": 0,
+     "inP": 0,
+     "outP": 4,
+     "parent": null,
+     "comment": "",
+     "locked": true,
+     "markers": [],
+     "position": {
+      "value": [
+       320,
+       180,
+       0
+      ]
+     },
+     "rotation": {
+      "value": 0
+     },
+     "opacity": {
+      "value": 100
+     },
+     "effect": null,
+     "style": {
+      "on": false,
+      "opacity": 75
+     },
+     "text": null,
+     "shape": null
+    },
+    {
+     "name": "grad",
+     "id": 22,
+     "index": 4,
+     "enabled": true,
+     "label": 8,
+     "start": 0,
+     "inP": 0,
+     "outP": 4,
+     "parent": null,
+     "comment": "",
+     "locked": false,
+     "markers": [],
+     "position": {
+      "value": [
+       320,
+       180,
+       0
+      ]
+     },
+     "rotation": {
+      "value": 0
+     },
+     "opacity": {
+      "value": 100
+     },
+     "effect": null,
+     "style": {
+      "on": false,
+      "opacity": 75
+     },
+     "text": null,
+     "shape": {
+      "path": "ERR TypeError: null is not an object",
+      "gStart": [
+       0,
+       0
+      ],
+      "gEnd": [
+       100,
+       0
+      ],
+      "gType": 1
+     }
+    },
+    {
+     "name": "styled",
+     "id": 21,
+     "index": 5,
+     "enabled": true,
+     "label": 1,
+     "start": 0,
+     "inP": 0,
+     "outP": 4,
+     "parent": null,
+     "comment": "",
+     "locked": false,
+     "markers": [],
+     "position": {
+      "value": [
+       320,
+       180,
+       0
+      ]
+     },
+     "rotation": {
+      "value": 0
+     },
+     "opacity": {
+      "value": 100
+     },
+     "effect": null,
+     "style": {
+      "on": false,
+      "opacity": 75
+     },
+     "text": null,
+     "shape": null
+    },
+    {
+     "name": "nul",
+     "id": 19,
+     "index": 6,
+     "enabled": true,
+     "label": 1,
+     "start": 0,
+     "inP": 0,
+     "outP": 4,
+     "parent": null,
+     "comment": "",
+     "locked": false,
+     "markers": [],
+     "position": {
+      "value": [
+       320,
+       180,
+       0
+      ]
+     },
+     "rotation": {
+      "value": 0
+     },
+     "opacity": {
+      "value": 0
+     },
+     "effect": null,
+     "style": {
+      "on": false,
+      "opacity": 75
+     },
+     "text": null,
+     "shape": null
+    },
+    {
+     "name": "timed",
+     "id": 17,
+     "index": 7,
+     "enabled": true,
+     "label": 1,
+     "start": 0,
+     "inP": 0,
+     "outP": 4,
+     "parent": null,
+     "comment": "",
+     "locked": false,
+     "markers": [],
+     "position": {
+      "value": [
+       320,
+       180,
+       0
+      ]
+     },
+     "rotation": {
+      "value": 0
+     },
+     "opacity": {
+      "value": 100
+     },
+     "effect": null,
+     "style": {
+      "on": false,
+      "opacity": 75
+     },
+     "text": null,
+     "shape": null
+    },
+    {
+     "name": "bg",
+     "id": 15,
+     "index": 8,
+     "enabled": true,
+     "label": 1,
+     "start": 0,
+     "inP": 0,
+     "outP": 4,
+     "parent": null,
+     "comment": "",
+     "locked": false,
+     "markers": [],
+     "position": {
+      "value": [
+       320,
+       180,
+       0
+      ]
+     },
+     "rotation": {
+      "value": 0
+     },
+     "opacity": {
+      "value": 100
+     },
+     "effect": 5,
+     "style": {
+      "on": false,
+      "opacity": 75
+     },
+     "text": null,
+     "shape": null
+    }
+   ]
+  }
+ },
+ "saved_before": {
+  "save_work": "ok",
+  "save_copy": "p59_before.aep",
+  "save_back": "p59_work.aep",
+  "project_before": {
+   "file": "p59_work.aep",
+   "dirty": false,
+   "numItems": 7,
+   "sentinels": 0
+  },
+  "ops": {
+   "sentinel": "ok",
+   "setStatic": "ok",
+   "setKeys": "ok",
+   "text": "ok",
+   "addShape": 1,
+   "buildId": true
+  },
+  "changed": [
+   "comp markers",
+   "text index",
+   "text text",
+   "shape index",
+   "shape position",
+   "shape opacity",
+   "locked index",
+   "grad index",
+   "styled index",
+   "nul index",
+   "timed index",
+   "bg index",
+   "added shape"
+  ],
+  "undo_ms": 10,
+  "left": [],
+  "project_undone": {
+   "file": "p59_work.aep",
+   "dirty": true,
+   "numItems": 7,
+   "sentinels": 0
+  },
+  "sentinel_held": "ERR ReferenceError: Object is invalid"
+ },
+ "save_inside": {
+  "save_work": "ok",
+  "first": {
+   "sentinel": "ok",
+   "setStatic": "ok"
+  },
+  "save_copy": "p59_before.aep",
+  "save_back": "p59_work.aep",
+  "second": {
+   "setKeys": "ok",
+   "text": "ok",
+   "addShape": 1,
+   "buildId": true
+  },
+  "changed": [
+   "comp markers",
+   "text index",
+   "text text",
+   "shape index",
+   "shape position",
+   "shape opacity",
+   "locked index",
+   "grad index",
+   "styled index",
+   "nul index",
+   "timed index",
+   "bg index",
+   "added shape"
+  ],
+  "undoes": [
+   {
+    "ms": 6,
+    "items": 7,
+    "sentinels": 0,
+    "left": []
+   },
+   {
+    "ms": 8,
+    "items": 7,
+    "sentinels": 0,
+    "left": [
+     "locked locked"
+    ]
+   }
+  ],
+  "project_undone": {
+   "file": "p59_work.aep",
+   "dirty": true,
+   "numItems": 7,
+   "sentinels": 0
+  }
+ },
+ "save_after": {
+  "save_work": "ok",
+  "ops": {
+   "sentinel": "ok",
+   "setStatic": "ok",
+   "setKeys": "ok",
+   "text": "ok",
+   "addShape": 1,
+   "buildId": true
+  },
+  "changed": [
+   "comp markers",
+   "text index",
+   "text text",
+   "shape index",
+   "shape position",
+   "shape opacity",
+   "locked index",
+   "grad index",
+   "styled index",
+   "nul index",
+   "timed index",
+   "bg index",
+   "added shape"
+  ],
+  "save": "ok",
+  "project_saved": {
+   "file": "p59_work.aep",
+   "dirty": false,
+   "numItems": 8,
+   "sentinels": 1
+  },
+  "undoes": [
+   {
+    "ms": 7,
+    "items": 7,
+    "sentinels": 0,
+    "left": []
+   }
+  ],
+  "project_undone": {
+   "file": "p59_work.aep",
+   "dirty": true,
+   "numItems": 7,
+   "sentinels": 0
+  }
+ },
+ "channel_after": {
+  "where": "after",
+  "save_work": "ok",
+  "ops": {
+   "sentinel": "ok",
+   "setStatic": "ok",
+   "setKeys": "ok",
+   "text": "ok",
+   "addShape": 1,
+   "buildId": true
+  },
+  "channel": "ok",
+  "changed": [
+   "comp markers",
+   "text index",
+   "text text",
+   "shape index",
+   "shape position",
+   "shape opacity",
+   "locked index",
+   "grad index",
+   "styled index",
+   "nul index",
+   "timed index",
+   "bg index",
+   "added shape"
+  ],
+  "project_after": {
+   "file": "p59_work.aep",
+   "dirty": false,
+   "numItems": 8,
+   "sentinels": 1
+  },
+  "undoes": [
+   {
+    "ms": 11,
+    "items": 13,
+    "sentinels": 1,
+    "left": [
+     "comp markers",
+     "text index",
+     "text text",
+     "shape index",
+     "shape position",
+     "shape opacity",
+     "locked index",
+     "grad index",
+     "styled index",
+     "nul index",
+     "timed index",
+     "bg index",
+     "added shape"
+    ]
+   },
+   {
+    "ms": 9,
+    "items": 13,
+    "sentinels": 1,
+    "left": [
+     "comp markers",
+     "text index",
+     "text text",
+     "shape index",
+     "shape position",
+     "shape opacity",
+     "locked index",
+     "grad index",
+     "styled index",
+     "nul index",
+     "timed index",
+     "bg index",
+     "added shape"
+    ]
+   },
+   {
+    "ms": 6,
+    "items": 12,
+    "sentinels": 1,
+    "left": [
+     "comp markers",
+     "text index",
+     "text text",
+     "shape index",
+     "shape position",
+     "shape opacity",
+     "locked index",
+     "grad index",
+     "styled index",
+     "nul index",
+     "timed index",
+     "bg index",
+     "added shape"
+    ]
+   },
+   {
+    "ms": 10,
+    "items": 12,
+    "sentinels": 1,
+    "left": [
+     "comp markers",
+     "text index",
+     "text text",
+     "shape index",
+     "shape position",
+     "shape opacity",
+     "locked index",
+     "grad index",
+     "styled index",
+     "nul index",
+     "timed index",
+     "bg index",
+     "added shape"
+    ]
+   },
+   {
+    "ms": 9,
+    "items": 11,
+    "sentinels": 1,
+    "left": [
+     "comp markers",
+     "text index",
+     "text text",
+     "shape index",
+     "shape position",
+     "shape opacity",
+     "locked index",
+     "grad index",
+     "styled index",
+     "nul index",
+     "timed index",
+     "bg index",
+     "added shape"
+    ]
+   },
+   {
+    "ms": 6,
+    "items": 11,
+    "sentinels": 1,
+    "left": [
+     "comp markers",
+     "text index",
+     "text text",
+     "shape index",
+     "shape position",
+     "shape opacity",
+     "locked index",
+     "grad index",
+     "styled index",
+     "nul index",
+     "timed index",
+     "bg index",
+     "added shape"
+    ]
+   },
+   {
+    "ms": 8,
+    "items": 10,
+    "sentinels": 1,
+    "left": [
+     "comp markers",
+     "text index",
+     "text text",
+     "shape index",
+     "shape position",
+     "shape opacity",
+     "locked index",
+     "grad index",
+     "styled index",
+     "nul index",
+     "timed index",
+     "bg index",
+     "added shape"
+    ]
+   },
+   {
+    "ms": 5,
+    "items": 10,
+    "sentinels": 1,
+    "left": [
+     "comp markers",
+     "text index",
+     "text text",
+     "shape index",
+     "shape position",
+     "shape opacity",
+     "locked index",
+     "grad index",
+     "styled index",
+     "nul index",
+     "timed index",
+     "bg index",
+     "added shape"
+    ]
+   },
+   {
+    "ms": 9,
+    "items": 9,
+    "sentinels": 1,
+    "left": [
+     "comp markers",
+     "text index",
+     "text text",
+     "shape index",
+     "shape position",
+     "shape opacity",
+     "locked index",
+     "grad index",
+     "styled index",
+     "nul index",
+     "timed index",
+     "bg index",
+     "added shape"
+    ]
+   },
+   {
+    "ms": 9,
+    "items": 8,
+    "sentinels": 1,
+    "left": [
+     "comp markers",
+     "text index",
+     "text text",
+     "shape index",
+     "shape position",
+     "shape opacity",
+     "locked index",
+     "grad index",
+     "styled index",
+     "nul index",
+     "timed index",
+     "bg index",
+     "added shape"
+    ]
+   },
+   {
+    "ms": 6,
+    "items": 7,
+    "sentinels": 0,
+    "left": []
+   },
+   {
+    "ms": 6,
+    "items": 7,
+    "sentinels": 0,
+    "left": [
+     "locked locked"
+    ]
+   }
+  ],
+  "items_end": [
+   "p59 | Composition",
+   "Solids | Folder",
+   "bg | Footage",
+   "locked | Footage",
+   "Null 1 | Footage",
+   "styled | Footage",
+   "timed | Footage"
+  ]
+ },
+ "channel_own_group": {
+  "where": "own group",
+  "save_work": "ok",
+  "ops": {
+   "sentinel": "ok",
+   "setStatic": "ok",
+   "setKeys": "ok",
+   "text": "ok",
+   "addShape": 1,
+   "buildId": true
+  },
+  "channel": "ok",
+  "changed": [
+   "comp markers",
+   "text index",
+   "text text",
+   "shape index",
+   "shape position",
+   "shape opacity",
+   "locked index",
+   "grad index",
+   "styled index",
+   "nul index",
+   "timed index",
+   "bg index",
+   "added shape"
+  ],
+  "project_after": {
+   "file": "p59_work.aep",
+   "dirty": false,
+   "numItems": 8,
+   "sentinels": 1
+  },
+  "undoes": [
+   {
+    "ms": 11,
+    "items": 8,
+    "sentinels": 1,
+    "left": [
+     "comp markers",
+     "text index",
+     "text text",
+     "shape index",
+     "shape position",
+     "shape opacity",
+     "locked index",
+     "grad index",
+     "styled index",
+     "nul index",
+     "timed index",
+     "bg index",
+     "added shape"
+    ]
+   },
+   {
+    "ms": 9,
+    "items": 7,
+    "sentinels": 0,
+    "left": []
+   }
+  ],
+  "items_end": [
+   "p59 | Composition",
+   "Solids | Folder",
+   "bg | Footage",
+   "locked | Footage",
+   "Null 1 | Footage",
+   "styled | Footage",
+   "timed | Footage"
+  ]
+ },
+ "channel_inside": {
+  "where": "inside",
+  "save_work": "ok",
+  "ops": {
+   "sentinel": "ok",
+   "setStatic": "ok",
+   "setKeys": "ok",
+   "text": "ok",
+   "addShape": 1,
+   "buildId": true
+  },
+  "channel": "ok",
+  "changed": [
+   "comp markers",
+   "text index",
+   "text text",
+   "shape index",
+   "shape position",
+   "shape opacity",
+   "locked index",
+   "grad index",
+   "styled index",
+   "nul index",
+   "timed index",
+   "bg index",
+   "added shape"
+  ],
+  "project_after": {
+   "file": "p59_work.aep",
+   "dirty": false,
+   "numItems": 8,
+   "sentinels": 1
+  },
+  "undoes": [
+   {
+    "ms": 8,
+    "items": 7,
+    "sentinels": 0,
+    "left": []
+   },
+   {
+    "ms": 8,
+    "items": 7,
+    "sentinels": 0,
+    "left": [
+     "locked locked"
+    ]
+   }
+  ],
+  "items_end": [
+   "p59 | Composition",
+   "Solids | Folder",
+   "bg | Footage",
+   "locked | Footage",
+   "Null 1 | Footage",
+   "styled | Footage",
+   "timed | Footage"
+  ]
+ },
+ "failure": {
+  "save_work": "ok",
+  "ops": {
+   "sentinel": "ok",
+   "setStatic": "ok",
+   "setKeys": "ok",
+   "locked": "ERR Error: After Effects error: Can not set attribute “comment” on Layer “locked” because the Layer is locked."
+  },
+  "end": "ok",
+  "changed": [
+   "shape position",
+   "shape opacity"
+  ],
+  "undo_ms": 6,
+  "left": [],
+  "project_undone": {
+   "file": "p59_work.aep",
+   "dirty": true,
+   "numItems": 7,
+   "sentinels": 0
+  },
+  "sentinel_held": "ERR ReferenceError: Object is invalid"
+ },
+ "empty_group": {
+  "outside": "ok",
+  "empty_undo_ms": 19,
+  "empty_left": [],
+  "outside2": "ok",
+  "sentinel": "ok",
+  "sentinel_undo_ms": 7,
+  "sentinel_left": [],
+  "sentinels": 0
+ },
+ "nested": {
+  "outer": {
+   "sentinel": "ok",
+   "setStatic": "ok"
+  },
+  "inner_begin": "ok",
+  "inner": "ok",
+  "inner_end": "ok",
+  "after_inner": "ok",
+  "changed": [
+   "text text",
+   "shape rotation",
+   "shape opacity"
+  ],
+  "undoes": [
+   {
+    "ms": 6,
+    "items": 7,
+    "sentinels": 0,
+    "left": []
+   },
+   {
+    "ms": 6,
+    "items": 7,
+    "sentinels": 0,
+    "left": [
+     "locked locked"
+    ]
+   }
+  ]
+ },
+ "reopen": {
+  "save_work": "ok",
+  "ops": {
+   "sentinel": "ok",
+   "setStatic": "ok"
+  },
+  "save": "ok",
+  "close_open": "ok",
+  "project_before": {
+   "file": "p59_work.aep",
+   "dirty": false,
+   "numItems": 8,
+   "sentinels": 1
+  },
+  "undoes": [
+   {
+    "ms": 6,
+    "items": 8,
+    "sentinels": 1,
+    "left": []
+   }
+  ],
+  "project_undone": {
+   "file": "p59_work.aep",
+   "dirty": false,
+   "numItems": 8,
+   "sentinels": 1
+  }
+ },
+ "elapsed_ms": 3519,
+ "png_files_at_end": {}
+}
