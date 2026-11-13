@@ -12,7 +12,7 @@
 // The layer is the smallest unit: the runtime reassembles comps by layer range and has no way to join a property's keys
 // across chunks, so a key set is never split, however dense. 200 layers of 300 spring keys hold (src/build/motion.test.ts).
 import vm from 'node:vm';
-import type { BezierPath, BuildDoc, Comp } from '../ir/types.ts';
+import type { BezierPath, BuildDoc, Comp, UpdateOp } from '../ir/types.ts';
 import { exactValue, literalLines, memberLines, RawElements, RawMembers, varStatement } from './escape.ts';
 import { bundleName } from './slug.ts';
 
@@ -147,6 +147,78 @@ export function chunk(build: BuildDoc, opts: ChunkOptions = {}): ChunkFile[] {
 
 // A comp too large for one chunk, split by layer ranges: the first part is the comp with layers [0, a), each next part
 // { id, layerFrom, layers } (section 6.3). Every part holds at least one layer.
+/**
+ * An update bundle's chunks (P3-12): chunk 00 is the merged document's build header with `defs` empty, since every addLayer op carries the paths it
+ * names, and as many ops as fit; chunks 01 and up are { ops: [...] } in order, and the runtime appends `ops` in chunk order, so a large update never
+ * refuses where a fresh build would not. An op is never split: one larger than the budget gets a chunk of its own, as a layer does.
+ */
+export function chunkOps(build: BuildDoc, ops: readonly UpdateOp[], opts: ChunkOptions = {}): ChunkFile[] {
+  const name = opts.name ?? bundleName(build.meta.name);
+  const budget = opts.chunkBytes ?? DEFAULT_CHUNK_BYTES;
+  const width = opts.lineChars ?? DEFAULT_LINE_CHARS;
+  if (!Number.isInteger(budget) || budget < 1024) throw new RangeError(`chunkBytes must be an integer >= 1024, got ${budget}`);
+  const w = { lineChars: width };
+  const texts: string[] = [];
+  const emit = (value: unknown): string => varStatement(chunkVarName(texts.length), value, w);
+  const head: Record<string, unknown> = {
+    aeir: build.aeir,
+    buildId: build.buildId,
+    aeTarget: build.aeTarget,
+    pixelScale: build.pixelScale,
+    meta: build.meta,
+    folders: build.folders,
+    footage: build.footage,
+    fonts: build.fonts,
+    assets: build.assets,
+    presets: build.presets,
+    defs: {},
+  };
+  const pieces = ops.map((op) => piece(literalLines(op, w)));
+  // pack from `from` while the chunk stays inside the budget, one op at least where the chunk would hold none: the slack estimate is conservative,
+  // and a chunk that came out over it gives its last ops back
+  const pack = (from: number, wrap: (taken: Piece[]) => string, atLeastOne: boolean): { text: string; to: number } => {
+    let to = from;
+    let size = wrap([]).length;
+    while (to < pieces.length && ((atLeastOne && to === from) || size + (pieces[to] as Piece).size + SLACK <= budget)) {
+      size += (pieces[to] as Piece).size + SLACK;
+      to++;
+    }
+    let text = wrap(pieces.slice(from, to));
+    while (to > from + (atLeastOne ? 1 : 0) && text.length > budget) text = wrap(pieces.slice(from, --to));
+    return { text, to };
+  };
+  const first = pack(0, (taken) => emit({ ...head, ops: new RawElements(taken.map((p) => p.lines)) }), false);
+  texts.push(first.text);
+  let at = first.to;
+  while (at < pieces.length) {
+    const next = pack(at, (taken) => emit({ ops: new RawElements(taken.map((p) => p.lines)) }), true);
+    texts.push(next.text);
+    at = next.to;
+  }
+  return texts.map((text, n) => ({ file: chunkFileName(name, n), text }));
+}
+
+/** The Node model of the runtime's assembly of an update's chunks: chunk 00's header, and `ops` in chunk order. Used by tests and the fake AE. */
+export function unchunkOps(chunks: readonly (string | ChunkFile)[]): { header: Record<string, unknown>; ops: UpdateOp[] } {
+  let header: Record<string, unknown> | null = null;
+  const ops: UpdateOp[] = [];
+  chunks.forEach((c, n) => {
+    const text = typeof c === 'string' ? c : c.text;
+    const ctx = vm.createContext({});
+    new vm.Script(text, { filename: typeof c === 'string' ? `chunk-${n}` : c.file }).runInContext(ctx, { timeout: 600_000 });
+    const data = (ctx as Record<string, unknown>)[chunkVarName(n)] as Record<string, unknown> | undefined;
+    if (!data || typeof data !== 'object') throw new Error(`unchunkOps: chunk ${n} does not declare ${chunkVarName(n)}`);
+    const plain = JSON.parse(JSON.stringify(data)) as Record<string, unknown>;
+    restoreExactNumbers(plain);
+    if (n === 0) header = plain;
+    ops.push(...((plain['ops'] as UpdateOp[] | undefined) ?? []));
+  });
+  if (header === null) throw new Error('unchunkOps: no chunks');
+  const out = header as Record<string, unknown>;
+  delete out['ops'];
+  return { header: out, ops };
+}
+
 function splitComp(comp: Comp, avail: number, w: { lineChars: number }): Piece[] {
   const { layers, ...header } = comp;
   const layerPieces = layers.map((l) => piece(literalLines(l, w)));

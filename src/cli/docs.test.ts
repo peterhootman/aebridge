@@ -65,7 +65,7 @@ test('what does nothing in this build says so in the table, the help and the han
     assert.match(row(name), /not built: exit 2 with `NOT_IMPLEMENTED`, nothing written \| the error envelope of `NOT_IMPLEMENTED` \|$/, name);
     assert.equal(REGISTRY[name]?.available(), false, `${name} has a handler now: take the mark off`);
   }
-  for (const [name, flags] of [['build ae', ['--single-file', '--allow-raw', '--keyed add', '--update <build-dir>']], ['merge', ['--keyed add']], ['render', ['--tint-substituted']], ['import figma', ['--rasters', '--outline-missing', '--hard-wrap']], ['figma fetch', ['--rasters']]] as const) {
+  for (const [name, flags] of [['build ae', ['--single-file', '--allow-raw', '--keyed add']], ['merge', ['--keyed add']], ['render', ['--tint-substituted']], ['import figma', ['--rasters', '--outline-missing', '--hard-wrap']], ['figma fetch', ['--rasters']]] as const) {
     for (const f of flags) assert.ok(row(name).includes(`\`${f}\` (not built)`), `${name} ${f}`);
   }
   assert.match(commandHelp(COMMANDS.find((c) => c.words.join(' ') === 'build ae') as CommandSpec), /--single-file\s+inline every chunk into one \.jsx \[not built\]/);

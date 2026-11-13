@@ -51,6 +51,9 @@ export interface MergeInfo {
   changed: Record<string, MergeChange>;
   humanLayers: string[]; // layers a human added: in the ae document and not in the ancestor
   deletedLayers: string[]; // ids the human deleted; never re-added by an update build
+  // the sha256 of next as aeb merge read it, JSON.stringify of the document before its compile and plan: an update build rebuilds the ancestor from that file (P3-2)
+  // and refuses one that changed since (UPDATE_INPUT_CHANGED). Absent on a merge with no next, and on one made before this field
+  nextSha256?: string;
   // layers kept and disabled because next no longer holds them (NODE_REMOVED, and a planner helper that went): they stay in AE and in no later
   // ancestor, so the next round reads them through this list as kept and not as human-added
   removedLayers: string[];
@@ -92,8 +95,9 @@ export type SourceInfo =
   // merged document keeps its fileKey, version and renderBounds; shifted, on an ae document: by layer id, where a human's item moved a group of
   // the build, the expected match path joined by '/' to the live one (P3-9), since the document's pointers are the build's; ids: the Layer.id and CompItem.id
   // the export read for every id, which is what an op addresses (P3-28); notHeld: what the second read found the document does not hold, by id and
-  // pointer, which AE keeps and a merge must not write over (P3-30), with `members` where the row is on a static text document and names the ones it locks (P3-41)
-  | { kind: 'ae'; appVersion: string; project?: string; exportedAt: string; base?: string; next?: string; from?: SourceInfo; shifted?: Record<string, Record<string, string[]>>; ids?: IdMap; notHeld?: { id: string; pointer: string; members?: string[] }[] }
+  // pointer, which AE keeps and a merge must not write over (P3-30), with `members` where the row is on a static text document and names the ones it locks (P3-41);
+  // exportSha256: the sha256 of JSON.stringify of the export the ingest read, which an update build finds and checks it by, since its ops address what that export read
+  | { kind: 'ae'; appVersion: string; project?: string; exportedAt: string; base?: string; next?: string; from?: SourceInfo; shifted?: Record<string, Record<string, string[]>>; ids?: IdMap; notHeld?: { id: string; pointer: string; members?: string[] }[]; exportSha256?: string }
   // from: the scene's own source, kept through a motion pass (P2-22: build reads fileKey and version from it, the compare renderBounds)
   // seed: what Math.random was seeded from, written where the script drew from it or gave one (section 6), so a rerun can say it drew the same
   | { kind: 'motion'; script: string; base: string; from?: SourceInfo; seed?: string };

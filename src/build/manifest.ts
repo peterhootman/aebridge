@@ -168,13 +168,13 @@ export const ENTRY_LIBS = ['aeb-stringify.jsx', 'aeb-evidence.jsx', 'aeb-runtime
  * included: the runtime evaluates each chunk named in AEB_MANIFEST after checking its byte length (sections 6.3, 15).
  * Every name passed here comes from slug.ts or a fixed list, never from data.
  */
-export function entryText(opts: { name: string; buildId: string; libs: readonly string[] }): string {
-  for (const f of [...opts.libs, opts.name]) {
+export function entryText(opts: { name: string; buildId: string; libs: readonly string[]; entry?: string }): string {
+  for (const f of [...opts.libs, opts.name, ...(opts.entry !== undefined ? [opts.entry] : [])]) {
     if (!/^[A-Za-z0-9._-]+$/.test(f)) throw new Error(`entryText: refusing file name ${JSON.stringify(f)}`);
   }
   if (!/^[0-9A-Z]{26}$/.test(opts.buildId) && !/^[A-Za-z0-9_-]{1,64}$/.test(opts.buildId)) throw new Error('entryText: bad buildId');
   const lines = [
-    `// ${opts.name}.jsx: aebridge build ${opts.buildId}. Run it with File > Scripts > Run Script File; keep this folder together.`,
+    `// ${opts.entry ?? opts.name}.jsx: aebridge ${opts.entry !== undefined ? 'update' : 'build'} ${opts.buildId}. Run it with File > Scripts > Run Script File; keep this folder together.`,
     '// Generated; do not edit. Data chunks are listed in the manifest and evaluated by the runtime after a byte-length check.',
     ...opts.libs.map((f) => `#include "lib/${f}"`),
     `#include "${opts.name}.manifest.jsx"`,

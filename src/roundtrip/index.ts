@@ -11,7 +11,7 @@ export { merge } from './merge.ts';
 export { animatorNotes, noteItems } from './notes.ts';
 export type { AnimatorNote } from './notes.ts';
 export type { MergeOptions, MergeResult } from './merge.ts';
-export { overlaid, ownMarker, readExport } from './overlay.ts';
+export { exportSha256, overlaid, ownMarker, readExport } from './overlay.ts';
 export { ingestExport, secondRead } from './second-read.ts';
 export type { OverlayChange, OverlayCounts, OverlayUncompared, ReadExportOptions, ReadExportResult } from './overlay.ts';
 export { atDefault, floatStep, irKeysThatDiffer, keysThatDiffer, sameBackground, sameIr, sameNumber, sameStops, sameValue, timeRule } from './tolerance.ts';

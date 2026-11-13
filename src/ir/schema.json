@@ -314,6 +314,9 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "exportSha256": {
+              "type": "string"
             }
           },
           "required": [
@@ -6627,6 +6630,9 @@
           "items": {
             "type": "string"
           }
+        },
+        "nextSha256": {
+          "type": "string"
         },
         "removedLayers": {
           "type": "array",

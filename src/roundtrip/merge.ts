@@ -26,6 +26,7 @@ export interface MergeOptions {
   base?: string; // the buildId of the snapshot, by default what the ae document names
   aeSha256?: string; // the sha256 of the ae document as ingested, by default of its JSON
   next?: string; // the name of the next input, for source.next
+  nextSha256?: string; // the sha256 of JSON.stringify of next as read, before its compile and plan: merge.nextSha256, which an update build checks (P3-2)
   removedLayers?: readonly string[]; // merge.removedLayers of the last merge: what stands in AE as kept, in no ancestor, and is no human's
 }
 
@@ -898,6 +899,7 @@ class Merger {
     if (was.kind === 'ae' && was.project !== undefined) out.project = was.project;
     if (was.kind === 'ae' && was.ids !== undefined) out.ids = was.ids;
     if (was.kind === 'ae' && was.notHeld !== undefined) out.notHeld = was.notHeld;
+    if (was.kind === 'ae' && was.exportSha256 !== undefined) out.exportSha256 = was.exportSha256;
     if (this.opts.next !== undefined) out.next = this.opts.next;
     if (from !== undefined) out.from = from;
     return out;
@@ -916,6 +918,7 @@ class Merger {
     const was = this.out.meta.source;
     const base = this.opts.base ?? (was.kind === 'ae' ? was.base : undefined) ?? this.ancestor.meta.buildId ?? '';
     const merge: MergeInfo = { base, aeSha256: this.opts.aeSha256 ?? aeHash, changed: this.changed, humanLayers: this.human, deletedLayers: this.deleted, removedLayers: this.removed };
+    if (this.opts.nextSha256 !== undefined) merge.nextSha256 = this.opts.nextSha256;
     const results = Object.values(this.changed).reduce<Record<string, number>>((n, c) => ({ ...n, [c.result]: (n[c.result] ?? 0) + 1 }), {});
     this.items.push(item('info', 'MERGE_SUMMARY', `${Object.keys(this.changed).length} thing(s) changed, ${results['ae'] ?? 0} kept from After Effects, ${results['next'] ?? 0} from next, ${results['perKey'] ?? 0} per key; ${this.human.length} human layer(s), ${this.deleted.length} deleted, ${this.removed.length} removed, ${this.fresh.length} new`, undefined, { results }));
     this.out.meta.source = this.source(base);

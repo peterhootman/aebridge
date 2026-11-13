@@ -435,12 +435,13 @@ test('hostile names survive: gate words, HTML closers and line separators never 
   assert.ok(build.comps[0]?.layers.every((l) => /^aeb:(fig|cl):/.test(l.ae.comment ?? '')));
 });
 
-test('refusals: a non-empty folder, an update build, an invalid document, and a runtime that fails the gate', () => {
+test('refusals: a non-empty folder, an update of a document no merge made, an invalid document, and a runtime that fails the gate', () => {
   const { out, state } = dirs();
   mkdirSync(out, { recursive: true });
   writeFileSync(path.join(out, 'x.txt'), 'x');
   assert.throws(() => buildAe(phase0(), { out, stateDir: state, runtimeDir: fakeRuntime() }), (e: unknown) => e instanceof BuildError && e.code === 'BUILD_DIR_NOT_EMPTY');
-  assert.throws(() => buildAe(phase0(), { out: dirs().out, update: out }), (e: unknown) => e instanceof BuildError && e.code === 'UPDATE_UNSUPPORTED');
+  // an update of a document no merge made refuses before it reads anything (P3-11); test/roundtrip/update-build.test.ts holds the update path
+  assert.throws(() => buildAe(phase0(), { out: dirs().out, update: out }), (e: unknown) => e instanceof BuildError && e.code === 'MERGE_REQUIRED');
   const bad = phase0() as unknown as { comps: { width: unknown }[] };
   (bad.comps[0] as { width: unknown }).width = 'wide';
   assert.throws(() => buildAe(bad as unknown as AeirProject, { out: dirs().out, runtimeDir: fakeRuntime() }), (e: unknown) => e instanceof BuildError && e.code === 'IR_INVALID' && e.report.length > 0);

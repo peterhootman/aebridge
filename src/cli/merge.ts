@@ -121,8 +121,10 @@ export function runMerge(ctx: CommandContext): CommandResult {
   const ancestor = base.snapshot.ancestor ?? base.snapshot.doc;
 
   let next: AeirProject | null = null;
+  let nextSha256: string | undefined;
   if (nextFile !== null) {
     const raw = readIr(nextFile, stage);
+    nextSha256 = createHash('sha256').update(JSON.stringify(raw)).digest('hex');
     const invalid = validate(raw, stage).filter((i) => i.level === 'error');
     if (invalid.length > 0) return refused(invalid, `${display(nextFile, ctx.io.cwd)} does not match the IR schema; run aeb validate ${shellArg(display(nextFile, ctx.io.cwd))}`);
     // a merged document reads as one from After Effects and lint eases on that (P3-36), and next's values are in it: so they are held here, where they are still Claude's (P3-44)
@@ -159,6 +161,7 @@ export function runMerge(ctx: CommandContext): CommandResult {
     base: base.snapshot.buildId,
     aeSha256: createHash('sha256').update(readFileSync(aeFile)).digest('hex'),
     ...(relativeNext !== undefined ? { next: relativeNext } : {}),
+    ...(nextSha256 !== undefined ? { nextSha256 } : {}),
     removedLayers: base.snapshot.doc.merge?.removedLayers ?? [],
   });
   // an answer to no conflict of this merge answers nothing, and the person meant something by it: nothing is written

@@ -12,14 +12,16 @@
 // chunk, write the manifest literal, the exporter config and the entry, copy the runtime from runtime/dist (refused with
 // RUNTIME_MISSING when a file is absent), gate every .jsx and the entry's resolved include concatenation (nothing is
 // written when one fails), write the folder, then the snapshot and expected.export.json under .aeb/builds/<buildId>/.
-// Update builds (opts.update) are refused here until piece 3 of docs/dev-notes/phase3-update-plan.md; updatePlan (update.ts) plans static and keyed ops so far.
+// Update builds (opts.update) go through buildUpdate below (11.4, docs/dev-notes/phase3-update-plan.md piece 3).
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, realpathSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'acorn';
 import { ulid } from 'ulid';
-import type { AeirProject, BuildDoc, BuildResult, GradientStops, PlanOptions, ReportItem, Snapshot } from '../ir/types.ts';
+import type { AeirProject, BuildDoc, BuildResult, ExportDoc, GradientStops, PlanOptions, ReportItem, Snapshot } from '../ir/types.ts';
+import { findExpected, findSnapshot, readBundleManifest } from '../ae/evidence.ts';
 import { lint, validate } from '../ir/index.ts';
 import { compileAe } from '../shared/index.ts';
 import { curvesLost, expressionsLost, holdsKeys, walkTracks } from '../shared/compile.ts';
@@ -27,7 +29,7 @@ import { trackInfoOf } from '../ae/track-info.ts';
 import { buildRates, get as calibrationGet, targets as calibrationTargets, targetKey } from '../calibration.ts';
 import { astGate, resolveIncludes, type GateResult } from './ast-gate.ts';
 import { figmaSource, portableDoc, toBuildDoc } from './build-doc.ts';
-import { chunk, DEFAULT_CHUNK_BYTES, DEFAULT_LINE_CHARS } from './chunk.ts';
+import { chunk, chunkOps, DEFAULT_CHUNK_BYTES, DEFAULT_LINE_CHARS } from './chunk.ts';
 import { lineSeparatorCount } from './escape.ts';
 import { BuildError } from './errors.ts';
 import { expectedExport, keyIssues, valueRangeIssues, fingerprints } from './expected.ts';
@@ -45,7 +47,8 @@ import {
   type ManifestAsset,
   type ManifestLiteral,
 } from './manifest.ts';
-import { predict, readmeRun, reportMd } from './report.ts';
+import { predict, readmeRun, reportMd, updateReadme, updateReportMd } from './report.ts';
+import { updatePlan } from './update.ts';
 import { assetExt, bundleName, lintPath, nameFromDir, slugFromSha } from './slug.ts';
 
 export type { Planner } from './features.ts';
@@ -53,7 +56,8 @@ export type { Planner } from './features.ts';
 export interface BuildOptions {
   out: string; // handoff/<name>-<nn>
   name?: string; // default: the out folder name without -<nn>, else the IR name
-  update?: string; // base build directory: an update build (Phase 3; refused for now)
+  update?: string; // the base build's handoff folder: an update build (11.4, docs/dev-notes/phase3-update-plan.md)
+  updateFrom?: UpdateInputs; // what the merge read, which an update build needs (src/cli/build.ts finds them)
   buildId?: string; // default a fresh ULID
   aeTarget?: string; // default doc.meta.aeTarget, else '26.5'
   os?: string; // calibration OS for the target: default 'mac'
@@ -79,6 +83,12 @@ export interface BuildOptions {
   lineChars?: number; // default runtime.lineChars for the target
   planner?: Planner | null; // inject the isolation planner (tests); null skips planning (PLAN_SKIPPED); default src/plan
   components?: PlanOptions['components']; // the planner's component policy at build time (default 'shared')
+}
+
+/** What an update's merge read, which the update checks against the hashes the merged document carries. */
+export interface UpdateInputs {
+  exportA: ExportDoc; // the export the merge's ae document came from: its ops address what it read (P3-28), and `meta.source.exportSha256` names it
+  next: AeirProject | null; // next as the merge read it, before its compile and plan, which `merge.nextSha256` names; null where the merge read none
 }
 
 const STAGE = 'build';
@@ -300,9 +310,7 @@ interface OutFile {
 /** Build the handoff bundle for an IR document (section 6.1). Synchronous; throws BuildError on a refusal. */
 export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   if (!opts || typeof opts.out !== 'string' || !opts.out) throw new BuildError('BUILD_OPTIONS', 'buildAe needs opts.out (the handoff folder)');
-  if (opts.update !== undefined) {
-    throw new BuildError('UPDATE_UNSUPPORTED', `update builds (--update ${opts.update}) are not built yet: the update stage lands in pieces (docs/dev-notes/phase3-update-plan.md), and buildAe's update path is piece 3`);
-  }
+  if (opts.update !== undefined) return buildUpdate(doc, opts);
   // P3-16: what the IR cannot hold is in After Effects and nowhere else, so a fresh build of this document would lose it
   if (doc.merge !== undefined || doc.meta.source.kind === 'ae') throw new BuildError('MERGED_NEEDS_UPDATE', `this document came from ${doc.merge !== undefined ? 'aeb merge' : 'aeb ae ingest'}, and it builds only with --update: a new project would drop the human\'s work the IR cannot hold`);
   const report: ReportItem[] = [];
@@ -373,45 +381,7 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   }
 
   // ---- assets: read, hash, size
-  const assetRoot = path.resolve(opts.assetRoot ?? process.cwd());
-  const assetFiles = new Map<string, Buffer>();
-  const manifestAssets: ManifestAsset[] = [];
-  const missingAssets: string[] = [];
-  const rootReal = realOr(assetRoot);
-  for (const a of emit.assets) {
-    if (a.kind !== 'image') continue;
-    const src = path.resolve(assetRoot, a.path);
-    // section 15: the bundle travels to the animator, so an asset is read only from inside the asset root (the IR's own
-    // folder tree); a path that climbs out of it (an untrusted Lottie or SVG naming ../secret) is refused
-    const real = realOr(src);
-    if (real !== rootReal && !real.startsWith(rootReal + path.sep)) {
-      report.push(item('error', 'ASSET_PATH_UNSAFE', `image asset ${a.id} names ${a.path}, which lies outside the asset root ${assetRoot}; it is not read and the runtime imports a placeholder`, a.id));
-      missingAssets.push(a.id);
-      continue;
-    }
-    if (!existsSync(src)) {
-      report.push(item('error', 'ASSET_MISSING', `image asset file not found: ${src}; the runtime will import a placeholder`, a.id));
-      missingAssets.push(a.id);
-      continue;
-    }
-    const bytes = readFileSync(src);
-    const sha = sha256hex(bytes);
-    if (sha !== a.sha256) {
-      report.push(item('warn', 'ASSET_SHA_MISMATCH', `the file's sha256 is ${sha}, the IR says ${a.sha256}; the file's own hash names it`, a.id));
-      a.sha256 = sha;
-    }
-    const size = imageSize(bytes);
-    const footage = emit.footage.find((f) => f.source.kind === 'file' && f.source.asset === a.id);
-    const alpha = footage && footage.source.kind === 'file' ? footage.source.alpha : 'STRAIGHT';
-    const file = 'assets/' + slugFromSha(sha, assetExt(a.mime, a.path));
-    if (size && a.w !== undefined && a.h !== undefined && (size.w !== a.w || size.h !== a.h)) {
-      report.push(item('warn', 'ASSET_SIZE_MISMATCH', `the file is ${size.w}x${size.h} px, the IR says ${a.w}x${a.h}; the footage layer's Scale (100 * pixelScale / exportScale) assumes the IR size`, a.id, { data: { file: size, ir: { w: a.w, h: a.h }, exportScale: a.exportScale ?? 1 } }));
-    }
-    // two assets with the same content share one bundle file and one manifest entry
-    if (assetFiles.has(file)) continue;
-    assetFiles.set(file, bytes);
-    manifestAssets.push({ id: 'img_' + sha.slice(0, 16), file, sha16: sha.slice(0, 16), bytes: bytes.length, w: a.w ?? size?.w ?? 0, h: a.h ?? size?.h ?? 0, alpha });
-  }
+  const { files: assetFiles, manifest: manifestAssets, missing: missingAssets } = loadAssets(emit, path.resolve(opts.assetRoot ?? process.cwd()), report);
 
   // ---- the BuildDoc, presets, chunks
   for (const a of emit.assets) {
@@ -460,31 +430,9 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
 
   // ---- runtime: a bundle with a missing runtime file would die in AE with LIB_MISSING, wasting the one-script slot and
   // leaving a broken hand-carry copy, so it is refused before anything is written.
-  const runtimeDir = findRuntimeDir(opts.runtimeDir);
-  if (!runtimeDir) {
-    throw new BuildError('RUNTIME_MISSING', 'runtime/dist is missing (run npm run build, or set AEB_RUNTIME_DIR); nothing was written', [
-      item('error', 'RUNTIME_MISSING', `no runtime folder found (looked in ${opts.runtimeDir !== undefined ? path.resolve(opts.runtimeDir) : runtimeCandidates().join(', ')})`),
-    ]);
-  }
-  const missing = runtimeMissing(runtimeDir);
-  if (missing.length) {
-    throw new BuildError(
-      'RUNTIME_MISSING',
-      `${runtimeDir} lacks ${missing.join(', ')} (run npm run build); nothing was written`,
-      missing.map((f) => item('error', 'RUNTIME_MISSING', `runtime file ${f} is missing from ${runtimeDir}`)),
-    );
-  }
-  const libDir = path.join(runtimeDir, 'lib');
-  // The entry includes the interpreter's own libs only; es3-shim.jsx ships in lib/ for hand-written helpers but is not
-  // included, because it assigns enumerable Array.prototype members that would persist in AE's main engine.
-  const libs: string[] = [...ENTRY_LIBS];
-  const extra = readdirSync(libDir).filter((f) => f.endsWith('.jsx') && !(LIB_ORDER as readonly string[]).includes(f)).sort();
-  for (const f of LIB_ORDER) {
-    const src = f === 'aeb-runtime.jsx' ? path.join(runtimeDir, f) : path.join(libDir, f);
-    files.push({ rel: `lib/${f}`, data: readFileSync(src, 'latin1'), ascii: true });
-  }
-  for (const f of extra) files.push({ rel: `lib/${f}`, data: readFileSync(path.join(libDir, f), 'latin1'), ascii: true });
-  files.push({ rel: 'aeb-export.jsx', data: readFileSync(path.join(runtimeDir, 'aeb-export.jsx'), 'latin1'), ascii: true });
+  const runtime = runtimeFiles(opts.runtimeDir);
+  const libs = runtime.libs;
+  files.push(...runtime.files);
 
   // ---- manifest, exporter config, entry
   const firstComp = build.comps[0];
@@ -522,27 +470,7 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
   for (const [rel, bytes] of assetFiles) files.push({ rel, data: bytes });
 
   // ---- gate every .jsx and lint every path before anything is written
-  const gates: GateResult[] = [];
-  for (const f of files) {
-    const problems = lintPath(f.rel);
-    if (problems.length) throw new BuildError('PATH_REJECTED', `emitted path ${f.rel}: ${problems.join('; ')}`);
-    if (f.rel.endsWith('.jsx')) gates.push(astGate(f.rel, { text: f.data as string, lineChars, maxBytes: Math.max(1024 * 1024, chunkBytes) }));
-  }
-  // Section 6.9: the fully resolved concatenation of the entry, which is what AE compiles. It is gated as 'lib' (parse,
-  // ASCII, separators, trailing commas): the inlined lib text has no path left to earn the lib/ exemption from the regex
-  // guards, and every part of it already passed its own per-file gate above.
-  const byRel = new Map(files.map((f) => [path.resolve('/bundle', f.rel), f]));
-  const resolved = resolveIncludes(path.resolve('/bundle', entryFile), (abs) => {
-    const f = byRel.get(abs);
-    if (!f || typeof f.data !== 'string') throw new BuildError('SCRIPT_PARSE_ERROR', `${entryFile} includes ${path.relative('/bundle', abs)}, which the bundle does not hold`);
-    return f.data;
-  });
-  gates.push(astGate(`${entryFile} (resolved includes)`, { text: resolved, kind: 'lib', lineChars, maxBytes: 16 * 1024 * 1024 }));
-  const failed = gates.filter((g) => !g.ok);
-  if (failed.length) {
-    const items = failed.flatMap((g) => g.issues.map((i) => item('error', 'SCRIPT_PARSE_ERROR', `${g.file}: ${i.rule}: ${i.message}`, g.file, { data: { line: i.line, column: i.column } })));
-    throw new BuildError('SCRIPT_PARSE_ERROR', `${failed.length} emitted file(s) failed the ES3 gate; nothing was written`, items);
-  }
+  gateFiles(files, entryFile, lineChars, chunkBytes);
 
   // ---- expected export, fingerprints, snapshot
   const expected = expectedExport(build, { os, aeTarget, assumeDefaults: opts.assumeDefaults === true, missingAssets });
@@ -631,6 +559,326 @@ export function buildAe(doc: AeirProject, opts: BuildOptions): BuildResult {
     expected: expectedPath,
     report,
   };
+}
+
+const hashOf = (v: unknown): string => createHash('sha256').update(JSON.stringify(v)).digest('hex');
+
+/**
+ * The update build of 11.4 (docs/dev-notes/phase3-update-plan.md, piece 3). It reads the base build's snapshot, checks that the export and the next pass
+ * it was handed are the ones the merge read, and makes two builds: the ancestor of the next round, which is next after the compile and plan a fresh build
+ * gives it (P3-2, P3-3) and whose expected export the next ingest reads, and the merged document, whose build every op takes its value from. The plan
+ * (update.ts) comes before any file: a refusal there writes nothing. The bundle holds the ops in chunks (chunkOps), the runtime, the exporter for the
+ * next round, `<name>-update.jsx`, REPORT.md with every op, and a snapshot whose `doc` is the merged document, `ancestor` next, and `ids` what export
+ * A read, carried forward since the update's run records only the layers it makes (P3-28).
+ */
+function buildUpdate(doc: AeirProject, opts: BuildOptions): BuildResult {
+  const baseDir = path.resolve(opts.update as string);
+  const merge = doc.merge;
+  const source = doc.meta.source;
+  if (merge === undefined || source.kind !== 'ae') throw new BuildError('MERGE_REQUIRED', 'an update writes only what a merge gave next (P3-11), and this document went through no aeb merge: export the project, ingest it and merge first');
+  const inputs = opts.updateFrom;
+  if (inputs === undefined) throw new BuildError('BUILD_OPTIONS', 'an update build needs opts.updateFrom: the export the merge read and the next pass it merged');
+  const report: ReportItem[] = [];
+  const outDir = path.resolve(opts.out);
+  if (!opts.overwrite && !isEmptyDir(outDir)) throw new BuildError('BUILD_DIR_NOT_EMPTY', `${outDir} is not empty; pick a new handoff folder (handoff/<name>-<nn+1>)`);
+  const stateDir = path.resolve(opts.stateDir ?? path.join(process.cwd(), '.aeb'));
+
+  // ---- the base build, whose snapshot the merge read
+  const held = readBundleManifest(baseDir);
+  const baseId = held?.manifest.buildId;
+  if (held === null || typeof baseId !== 'string') throw new BuildError('UPDATE_INPUT_MISSING', `${baseDir} holds no manifest naming a build: --update takes the handoff folder of the build the merge read`);
+  const roots = { searchRoots: [baseDir, path.dirname(baseDir), path.dirname(path.dirname(baseDir)), path.dirname(stateDir)] };
+  const snapshotFile = findSnapshot(baseDir, baseId, held.manifest, findExpected(baseDir, baseId, held.manifest, roots), roots);
+  if (snapshotFile === null) throw new BuildError('SNAPSHOT_MISSING', `no snapshot.json for build ${baseId} beside ${baseDir} or in its .aeb folder: keep the bundle whole`);
+  const base = JSON.parse(readFileSync(snapshotFile, 'utf8')) as Snapshot;
+  if (base.buildId !== baseId) throw new BuildError('BUILD_ID_MISMATCH', `${snapshotFile} is build ${base.buildId} and ${baseDir} is build ${baseId}`);
+  if (merge.base !== base.buildId) throw new BuildError('BUILD_ID_MISMATCH', `the merge read build ${merge.base} and --update names build ${base.buildId}: update the build the merge read`);
+
+  // ---- what the merge read
+  if (source.exportSha256 === undefined) throw new BuildError('UPDATE_INPUT_MISSING', 'the merged document names no export by its hash, since it was ingested before aeb recorded one: ingest the export again and merge again');
+  if (hashOf(inputs.exportA) !== source.exportSha256) throw new BuildError('UPDATE_INPUT_CHANGED', "the export given is not the one the merge read (its sha256 is not the merged document's exportSha256), and an update addresses what that export read (P3-28)");
+  if (inputs.exportA.buildId !== base.buildId) throw new BuildError('BUILD_ID_MISMATCH', `the export names build ${inputs.exportA.buildId ?? 'null'} and --update names build ${base.buildId}`);
+  if (source.next !== undefined) {
+    if (inputs.next === null) throw new BuildError('UPDATE_INPUT_MISSING', `the merge read a next pass, ${source.next}, and none was given: the update rebuilds the next round's ancestor from it (P3-2)`);
+    if (merge.nextSha256 === undefined) throw new BuildError('UPDATE_INPUT_MISSING', 'the merge recorded no hash of its next pass, since it was made before aeb recorded one: merge again');
+    if (hashOf(inputs.next) !== merge.nextSha256) throw new BuildError('UPDATE_INPUT_CHANGED', `${source.next} changed since the merge read it, and the next round's ancestor must be the document the merge took (P3-2): merge again`);
+  } else if (inputs.next !== null) throw new BuildError('UPDATE_INPUT_CHANGED', 'the merge read no next pass and one was given: an update with no next keeps the ancestor the base build had (P3-2)');
+
+  const name = opts.name !== undefined ? bundleName(opts.name) : (nameFromDir(outDir) ?? bundleName(typeof held.manifest.name === 'string' ? held.manifest.name : doc.meta.name));
+  const buildId = opts.buildId ?? ulid();
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(buildId)) throw new BuildError('BUILD_OPTIONS', `buildId ${JSON.stringify(buildId)} is not a ULID-like token`);
+  const aeTarget = opts.aeTarget ?? doc.meta.aeTarget ?? base.doc.meta.aeTarget ?? '26.5';
+  const os = opts.os ?? 'mac';
+  const chunkBytes = opts.chunkBytes ?? numberCal('runtime.chunkBytes', aeTarget, os, DEFAULT_CHUNK_BYTES);
+  const lineChars = opts.lineChars ?? numberCal('runtime.lineChars', aeTarget, os, DEFAULT_LINE_CHARS);
+  const allow = opts.allowExpressions === true;
+  const assumeDefaults = opts.assumeDefaults === true;
+
+  const invalid = validate(doc, STAGE);
+  if (invalid.length && !opts.force) throw new BuildError('IR_INVALID', `the merged document does not match the IR schema (${invalid.length} problem(s)); run aeb validate <ir>`, invalid);
+  report.push(...invalid);
+  const planner = opts.planner === null ? null : (opts.planner ?? loadPlanner());
+  if (!planner) report.push(item('warn', 'PLAN_SKIPPED', 'src/plan is not available, so planIsolation (stage build) did not run on the next pass or the merged document'));
+  // the compile and plan a fresh build gives a document, the same for both, so the merged build and the ancestor agree wherever the human did nothing
+  const prepare = (d: AeirProject, rows: ReportItem[] | null): AeirProject => {
+    const compiled = compileAe(d, { kindOf: trackInfoOf });
+    if (!planner) return compiled;
+    const planned = planOver(compiled, planner, { force: opts.force ?? false, ...(opts.components ? { components: opts.components } : {}) });
+    if (rows !== null) rows.push(...planned.report);
+    return planned.doc;
+  };
+
+  // ---- the ancestor of the next round: next as a fresh build of it holds it, or the base build's where the merge read no next (P3-2, P3-3)
+  let ancestor: AeirProject;
+  if (inputs.next !== null) {
+    const bad = validate(inputs.next, STAGE).filter((r) => r.level === 'error');
+    if (bad.length && !opts.force) throw new BuildError('IR_INVALID', `the next pass the merge read does not match the IR schema (${bad.length} problem(s), the first: ${bad[0]?.message}); fix the motion script and merge again`, bad);
+    ancestor = prepare(inputs.next, report);
+    const unsound = lint(ancestor, 'ae', { stage: STAGE }).filter((r) => r.level === 'error');
+    if (unsound.length && !opts.force) throw new BuildError('IR_INVALID', `lint found ${unsound.length} error(s) in the next pass the merge read after its compile and plan (the first: ${unsound[0]?.code} ${unsound[0]?.message}); fix the motion script and merge again`, unsound);
+  } else ancestor = structuredClone(base.ancestor ?? base.doc);
+  ancestor.meta.buildId = buildId;
+  ancestor.meta.aeTarget = aeTarget as NonNullable<AeirProject['meta']['aeTarget']>;
+  const emitN = structuredClone(ancestor);
+  expressionPolicy(emitN, allow);
+  const buildN = toBuildDoc(emitN, { buildId, allowExpressions: allow });
+  // a value or a track a fresh build of next would refuse, an update refuses too
+  const outOfRange = valueRangeIssues(buildN, { os, aeTarget });
+  if (outOfRange.length && !opts.force) throw new BuildError('IR_VALUE_RANGE', `${outOfRange.length} value(s) of the next pass lie outside the range After Effects accepts (first: ${outOfRange[0]?.message})`, outOfRange);
+  const keyProblems = keyIssues(buildN, { os, aeTarget });
+  if (keyProblems[0] && !opts.force) throw new BuildError(keyProblems[0].code, `${keyProblems.length} keyed track(s) of the next pass cannot be written (first: ${keyProblems[0].message})`, keyProblems);
+  const expected = expectedExport(buildN, { os, aeTarget, assumeDefaults });
+
+  // ---- the merged document, which every op takes its value from: the human's layers stay, as the second read builds them, and the raw trees of
+  // what the IR cannot hold on Claude's layers go, since no op writes one
+  const work = prepare(doc, null);
+  for (const r of lint(work, 'ae', { stage: STAGE }).filter((x) => x.level === 'error')) {
+    report.push(item('warn', 'UPDATE_LINT', `lint ${r.code} on the merged document: ${r.message}. The update writes only what the merge gave next, which aeb merge linted, so this stands in After Effects as it is`, r.at));
+  }
+  work.meta.buildId = buildId;
+  work.meta.aeTarget = aeTarget as NonNullable<AeirProject['meta']['aeTarget']>;
+  const human = new Set(merge.humanLayers);
+  const emitM = structuredClone(work);
+  for (const comp of emitM.comps) for (const layer of comp.layers) if (!human.has(layer.id)) delete layer.extra;
+  expressionPolicy(emitM, allow);
+  const buildM = toBuildDoc(emitM, { buildId, allowExpressions: allow });
+  const expectedM = expectedExport(buildM, { os, aeTarget, assumeDefaults });
+
+  // ---- the plan, before any file (11.4)
+  const plan = updatePlan(base, doc, { build: buildM, expected: expectedM, newBuildId: buildId, exportA: inputs.exportA });
+  const refusals = plan.report.filter((r) => r.level === 'error');
+  const first = refusals[0];
+  if (first !== undefined) throw new BuildError(first.code, `the update plan refused, ${refusals.length} problem(s), the first: ${first.message}`, plan.report);
+  report.push(...plan.report);
+
+  // ---- what new layers need: their images and their gradient presets
+  const adds = plan.ops.filter((op) => op.op === 'addLayer');
+  const footageIds = new Set(adds.map((op) => (op.value as { footage?: string }).footage).filter((f): f is string => f !== undefined));
+  const assetIds = new Set(emitM.footage.flatMap((f) => (footageIds.has(f.id) && f.source.kind === 'file' ? [f.source.asset] : [])));
+  const assets = loadAssets(emitM, path.resolve(opts.assetRoot ?? process.cwd()), report, assetIds);
+  const addsJson = JSON.stringify(adds);
+  const presets = buildM.presets.filter((p) => addsJson.includes(p.sha));
+  const files: OutFile[] = [];
+  for (const p of presets) {
+    const paint = findPaint(buildM, p.sha);
+    if (!paint) throw new BuildError('PRESET_UNRESOLVED', `preset ${p.sha} has no paint in the BuildDoc`);
+    const buf = genFfx(paint.stops, p.kind);
+    const left = findPlaceholders(buf);
+    if (left.length) throw new BuildError('PRESET_PLACEHOLDER', `preset ${p.file} carries placeholder text ${left.join(', ')}`);
+    files.push({ rel: p.file, data: buf });
+  }
+  const chunks = chunkOps(buildM, plan.ops, { name, chunkBytes, lineChars });
+  const gateBytes = Math.max(1024 * 1024, chunkBytes);
+  for (const c of chunks) {
+    if (c.text.length > gateBytes) {
+      const message = `${c.file} is ${c.text.length} bytes, above the ${gateBytes} the ES3 gate takes: one op alone exceeds the budget, a new layer with very many keys`;
+      throw new BuildError('CHUNK_OVERSIZE', message, [item('error', 'CHUNK_OVERSIZE', message, c.file)]);
+    }
+    if (c.text.length > chunkBytes) report.push(item('warn', 'CHUNK_OVERSIZE', `${c.file} is ${c.text.length} bytes, above runtime.chunkBytes ${chunkBytes}: one op alone exceeds the budget`, c.file));
+    files.push({ rel: c.file, data: c.text, ascii: true });
+  }
+  const runtime = runtimeFiles(opts.runtimeDir);
+  files.push(...runtime.files);
+
+  // ---- manifest, exporter config, entry
+  const firstComp = buildM.comps[0];
+  const lastFrame = firstComp ? Math.max(0, firstComp.durationFrames - 1) : 0;
+  const frames = [...new Set(opts.frames ?? (lastFrame > 0 ? [0, lastFrame] : [0]))].sort((a, b) => a - b);
+  const target = targetKey(aeTarget, os);
+  const measuredTarget = calibrationTargets().includes(target);
+  const manifest: ManifestLiteral = {
+    buildId,
+    aeTarget,
+    mode: 'update',
+    name,
+    chunks: chunks.map((c) => manifestChunk(c.file, c.text)),
+    assets: assets.manifest,
+    presets: presets.map((p) => ({ sha: p.sha, file: p.file, kind: p.kind })),
+    // rollback by delete never applies to an update (P3-14), and one failure is the update's (P3-13)
+    options: { rollback: false, stopOnError: true, assumeDefaults, evidenceAep: true, channel: opts.channel ?? 'auto', anyProject: opts.anyProject ?? false, frames, finalAlert: opts.finalAlert ?? false },
+    calibration: calibrationEntries(),
+  };
+  const manifestFile = `${name}.manifest.jsx`;
+  const entryFile = `${name}-update.jsx`;
+  files.push({ rel: manifestFile, data: manifestText(manifest, lineChars), ascii: true });
+  files.push({
+    rel: 'aeb-export.config.jsx',
+    data: exportConfigText({ buildId, manifest: manifestFile, scope: 'full', full: true, channel: opts.exportChannel ?? 'folders', groupAttrs: true, rootTokens: buildM.comps.filter((c) => !c.id.startsWith('ae:')).map((c) => `aeb:${c.id}`) }, lineChars),
+    ascii: true,
+  });
+  files.push({ rel: entryFile, data: entryText({ name, buildId, libs: runtime.libs, entry: `${name}-update` }), ascii: true });
+  for (const [rel, bytes] of assets.files) files.push({ rel, data: bytes });
+  gateFiles(files, entryFile, lineChars, chunkBytes);
+
+  // ---- the snapshot: the merged document, next as the next round's ancestor, and the ids export A read (P3-3, P3-28)
+  const fp = fingerprints(buildM, { os, aeTarget });
+  const snapDir = path.join(stateDir, 'builds', buildId);
+  const bundleFromState = path.relative(path.dirname(stateDir), outDir).split(path.sep).join('/');
+  const snapshot: Snapshot = { buildId, doc: work, ancestor, build: buildM, fingerprints: fp.fingerprints, bundle: bundleFromState, ...(source.ids !== undefined ? { ids: source.ids } : {}) };
+  const counts: Record<string, number> = {};
+  for (const op of plan.ops) counts[op.op] = (counts[op.op] ?? 0) + 1;
+  const manifestJson = {
+    aebManifest: 1,
+    buildId,
+    name,
+    mode: 'update',
+    base: { buildId: base.buildId, bundle: path.relative(outDir, baseDir).split(path.sep).join('/') },
+    aeTarget,
+    os,
+    irSha256: sha256hex(JSON.stringify(doc)),
+    buildDocSha256: sha256hex(JSON.stringify(buildM)),
+    entry: entryFile,
+    manifest: manifestFile,
+    exportConfig: 'aeb-export.config.jsx',
+    chunks: chunks.map((c) => ({ ...manifestChunk(c.file, c.text), sha256: sha256hex(Buffer.from(c.text, 'latin1')) })),
+    assets: assets.manifest,
+    presets: manifest.presets,
+    calibration: { entryForTarget: measuredTarget ? target : 'default', measuredTargets: calibrationTargets(), embedded: Object.keys(manifest.calibration) },
+    probeResults: measuredTarget ? `probes/results/${target}` : null,
+    runtime: { libs: runtime.libs, files: LIB_ORDER.map((f) => `lib/${f}`) },
+    ops: counts,
+    snapshot: portable(path.join(snapDir, 'snapshot.json')),
+  };
+  files.push({ rel: 'REPORT.md', data: updateReportMd({ name, buildId, base: base.buildId, entry: entryFile, ops: plan.ops, chunks: chunks.length, report, snapshotDir: portable(snapDir) }) });
+  files.push({ rel: 'README-RUN.txt', data: updateReadme({ name, buildId, base: base.buildId, entry: entryFile, aeTarget }) });
+  files.push({ rel: 'manifest.json', data: JSON.stringify(manifestJson, null, 2) + '\n' });
+  files.push({ rel: 'expected.export.json', data: JSON.stringify(expected, null, 2) + '\n' });
+  files.push({ rel: 'snapshot.json', data: JSON.stringify({ ...snapshot, doc: portableDoc(work), ancestor: portableDoc(ancestor) }) + '\n' });
+  files.push({ rel: 'EVIDENCE/README.txt', data: EVIDENCE_README });
+
+  mkdirSync(outDir, { recursive: true });
+  mkdirSync(path.join(outDir, 'EVIDENCE'), { recursive: true });
+  for (const f of files) {
+    const dest = path.join(outDir, ...f.rel.split('/'));
+    mkdirSync(path.dirname(dest), { recursive: true });
+    if (typeof f.data === 'string') writeFileSync(dest, f.data, f.ascii ? 'ascii' : 'utf8');
+    else writeFileSync(dest, f.data);
+  }
+  mkdirSync(snapDir, { recursive: true });
+  const snapshotPath = path.join(snapDir, 'snapshot.json');
+  const expectedPath = path.join(snapDir, 'expected.export.json');
+  writeFileSync(snapshotPath, JSON.stringify(snapshot) + '\n', 'utf8');
+  writeFileSync(expectedPath, JSON.stringify(expected, null, 2) + '\n', 'utf8');
+  return { dir: outDir, buildId, entry: path.join(outDir, entryFile), manifest: path.join(outDir, manifestFile), exportConfig: path.join(outDir, 'aeb-export.config.jsx'), snapshot: snapshotPath, expected: expectedPath, report };
+}
+
+/** Read, hash and size the image assets of a build copy (section 15: only from inside the asset root), one bundle file per content hash. `only` keeps the assets of those ids. */
+function loadAssets(emit: AeirProject, assetRoot: string, report: ReportItem[], only?: ReadonlySet<string>): { files: Map<string, Buffer>; manifest: ManifestAsset[]; missing: string[] } {
+  const assetFiles = new Map<string, Buffer>();
+  const manifestAssets: ManifestAsset[] = [];
+  const missingAssets: string[] = [];
+  const rootReal = realOr(assetRoot);
+  for (const a of emit.assets) {
+    if (a.kind !== 'image' || (only !== undefined && !only.has(a.id))) continue;
+    const src = path.resolve(assetRoot, a.path);
+    // section 15: the bundle travels to the animator, so an asset is read only from inside the asset root (the IR's own
+    // folder tree); a path that climbs out of it (an untrusted Lottie or SVG naming ../secret) is refused
+    const real = realOr(src);
+    if (real !== rootReal && !real.startsWith(rootReal + path.sep)) {
+      report.push(item('error', 'ASSET_PATH_UNSAFE', `image asset ${a.id} names ${a.path}, which lies outside the asset root ${assetRoot}; it is not read and the runtime imports a placeholder`, a.id));
+      missingAssets.push(a.id);
+      continue;
+    }
+    if (!existsSync(src)) {
+      report.push(item('error', 'ASSET_MISSING', `image asset file not found: ${src}; the runtime will import a placeholder`, a.id));
+      missingAssets.push(a.id);
+      continue;
+    }
+    const bytes = readFileSync(src);
+    const sha = sha256hex(bytes);
+    if (sha !== a.sha256) {
+      report.push(item('warn', 'ASSET_SHA_MISMATCH', `the file's sha256 is ${sha}, the IR says ${a.sha256}; the file's own hash names it`, a.id));
+      a.sha256 = sha;
+    }
+    const size = imageSize(bytes);
+    const footage = emit.footage.find((f) => f.source.kind === 'file' && f.source.asset === a.id);
+    const alpha = footage && footage.source.kind === 'file' ? footage.source.alpha : 'STRAIGHT';
+    const file = 'assets/' + slugFromSha(sha, assetExt(a.mime, a.path));
+    if (size && a.w !== undefined && a.h !== undefined && (size.w !== a.w || size.h !== a.h)) {
+      report.push(item('warn', 'ASSET_SIZE_MISMATCH', `the file is ${size.w}x${size.h} px, the IR says ${a.w}x${a.h}; the footage layer's Scale (100 * pixelScale / exportScale) assumes the IR size`, a.id, { data: { file: size, ir: { w: a.w, h: a.h }, exportScale: a.exportScale ?? 1 } }));
+    }
+    // two assets with the same content share one bundle file and one manifest entry
+    if (assetFiles.has(file)) continue;
+    assetFiles.set(file, bytes);
+    manifestAssets.push({ id: 'img_' + sha.slice(0, 16), file, sha16: sha.slice(0, 16), bytes: bytes.length, w: a.w ?? size?.w ?? 0, h: a.h ?? size?.h ?? 0, alpha });
+  }
+  return { files: assetFiles, manifest: manifestAssets, missing: missingAssets };
+}
+
+/** The runtime's files and the libs the entry includes, refused with RUNTIME_MISSING when a file is absent, since a bundle missing one dies in AE. */
+function runtimeFiles(explicit: string | undefined): { files: OutFile[]; libs: string[] } {
+  const runtimeDir = findRuntimeDir(explicit);
+  if (!runtimeDir) {
+    throw new BuildError('RUNTIME_MISSING', 'runtime/dist is missing (run npm run build, or set AEB_RUNTIME_DIR); nothing was written', [
+      item('error', 'RUNTIME_MISSING', `no runtime folder found (looked in ${explicit !== undefined ? path.resolve(explicit) : runtimeCandidates().join(', ')})`),
+    ]);
+  }
+  const missing = runtimeMissing(runtimeDir);
+  if (missing.length) {
+    throw new BuildError(
+      'RUNTIME_MISSING',
+      `${runtimeDir} lacks ${missing.join(', ')} (run npm run build); nothing was written`,
+      missing.map((f) => item('error', 'RUNTIME_MISSING', `runtime file ${f} is missing from ${runtimeDir}`)),
+    );
+  }
+  const libDir = path.join(runtimeDir, 'lib');
+  // The entry includes the interpreter's own libs only; es3-shim.jsx ships in lib/ for hand-written helpers but is not
+  // included, because it assigns enumerable Array.prototype members that would persist in AE's main engine.
+  const libs: string[] = [...ENTRY_LIBS];
+  const files: OutFile[] = [];
+  const extra = readdirSync(libDir).filter((f) => f.endsWith('.jsx') && !(LIB_ORDER as readonly string[]).includes(f)).sort();
+  for (const f of LIB_ORDER) {
+    const src = f === 'aeb-runtime.jsx' ? path.join(runtimeDir, f) : path.join(libDir, f);
+    files.push({ rel: `lib/${f}`, data: readFileSync(src, 'latin1'), ascii: true });
+  }
+  for (const f of extra) files.push({ rel: `lib/${f}`, data: readFileSync(path.join(libDir, f), 'latin1'), ascii: true });
+  files.push({ rel: 'aeb-export.jsx', data: readFileSync(path.join(runtimeDir, 'aeb-export.jsx'), 'latin1'), ascii: true });
+  return { files, libs };
+}
+
+/** Lint every emitted path and gate every .jsx and the entry's resolved include concatenation (section 6.9); nothing is written when one fails. */
+function gateFiles(files: readonly OutFile[], entryFile: string, lineChars: number, chunkBytes: number): void {
+  const gates: GateResult[] = [];
+  for (const f of files) {
+    const problems = lintPath(f.rel);
+    if (problems.length) throw new BuildError('PATH_REJECTED', `emitted path ${f.rel}: ${problems.join('; ')}`);
+    if (f.rel.endsWith('.jsx')) gates.push(astGate(f.rel, { text: f.data as string, lineChars, maxBytes: Math.max(1024 * 1024, chunkBytes) }));
+  }
+  // Section 6.9: the fully resolved concatenation of the entry, which is what AE compiles. It is gated as 'lib' (parse,
+  // ASCII, separators, trailing commas): the inlined lib text has no path left to earn the lib/ exemption from the regex
+  // guards, and every part of it already passed its own per-file gate above.
+  const byRel = new Map(files.map((f) => [path.resolve('/bundle', f.rel), f]));
+  const resolved = resolveIncludes(path.resolve('/bundle', entryFile), (abs) => {
+    const f = byRel.get(abs);
+    if (!f || typeof f.data !== 'string') throw new BuildError('SCRIPT_PARSE_ERROR', `${entryFile} includes ${path.relative('/bundle', abs)}, which the bundle does not hold`);
+    return f.data;
+  });
+  gates.push(astGate(`${entryFile} (resolved includes)`, { text: resolved, kind: 'lib', lineChars, maxBytes: 16 * 1024 * 1024 }));
+  const failed = gates.filter((g) => !g.ok);
+  if (failed.length) {
+    const items = failed.flatMap((g) => g.issues.map((i) => item('error', 'SCRIPT_PARSE_ERROR', `${g.file}: ${i.rule}: ${i.message}`, g.file, { data: { line: i.line, column: i.column } })));
+    throw new BuildError('SCRIPT_PARSE_ERROR', `${failed.length} emitted file(s) failed the ES3 gate; nothing was written`, items);
+  }
 }
 
 const EVIDENCE_README = [

@@ -353,7 +353,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     positional: one('<ir>'),
     flags: [
       out('handoff/<name>-<nn>', 'bundle folder'),
-      str('update', '<build-dir>', 'base build directory; makes this an update build', NOT_BUILT),
+      str('update', '<build-dir>', 'the handoff folder of the build the merge read; makes this an update build of a merged document (11.4)'),
       bool('single-file', 'inline every chunk into one .jsx', NOT_BUILT),
       bool('rollback', 'undo the whole run on the first failure'),
       bool('stop-on-error', 'stop at the first failed layer'),

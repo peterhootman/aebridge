@@ -163,6 +163,7 @@ class Planner {
   readonly built = new Map<string, Layer>();
   readonly exportA = new Map<number, ExportLayer>();
   readonly added = new Set<string>();
+  readonly human: ReadonlySet<string>; // the human's layers (P3-16): AE's, never an op's
   readonly adds: { order: number; op: UpdateOp }[] = [];
   readonly onLayer = new Map<string, { rank: number; key: string; op: UpdateOp }[]>();
   readonly onComp: UpdateOp[] = [];
@@ -181,6 +182,7 @@ class Planner {
     for (const comp of opts.build.comps) for (const layer of comp.layers) this.built.set(layer.id, layer);
     for (const comp of opts.exportA.comps) for (const layer of comp.layers) this.exportA.set(layer.identity.layerId, layer);
     for (const [key, change] of Object.entries(changed)) if (change.comp !== undefined && change.result === 'next') this.added.add(key);
+    this.human = new Set(merged.merge?.humanLayers ?? []);
   }
 
   error(code: string, message: string, at?: string): void {
@@ -387,7 +389,7 @@ class Planner {
   /** Every marker the merged document's build holds that export A does not: next's, a conflict's and a removal's. The `aeb` marker is setBuildId's. */
   markers(): void {
     for (const [id, here] of this.where) {
-      if (this.added.has(id) || this.ids?.layers[id] === undefined) continue; // a new layer's markers come with it, and a human's layer is no build's
+      if (this.added.has(id) || this.human.has(id) || this.ids?.layers[id] === undefined) continue; // a new layer's markers come with it, and a human's layer is AE's
       if (here.layer.ae.locked && this.before.get(id)?.ae.locked !== true) continue; // a human's lock means no (P3-26)
       const built = layerMarkers(this.expected.get(`aeb:${id}`));
       if (built.length === 0) continue;

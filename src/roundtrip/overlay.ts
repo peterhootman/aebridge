@@ -12,6 +12,7 @@
 // Detection is exact, and typing may be lossy with a row (P3-29): the merge needs to know which leaves the human changed and the live path, and AE keeps
 // the human's value whatever the IR holds, because an op writes only where next won. So every field the exporter sends is compared, an absent one held
 // to AE's default, and a change the schema has no place for goes to `extra` with HUMAN_NOT_TYPED, and is never written to a field that refuses it.
+import { createHash } from 'node:crypto';
 import { EXPORT_DEFAULTS } from '../ae/export-defaults.ts';
 import { lookup, type MatchRow } from '../ae/matchnames.ts';
 import type { PaintStops } from '../ae/rifx.ts';
@@ -1517,7 +1518,13 @@ function sourceOf(ancestor: AeirProject, actual: ExportDoc, shifted: Record<stri
   if (base !== undefined) source.base = base;
   if (Object.keys(shifted).length > 0) source.shifted = shifted;
   source.ids = identity.ids;
+  source.exportSha256 = exportSha256(actual);
   return source;
+}
+
+/** What an update build finds export A by and checks it against: the sha256 of the export as read, JSON.stringify of it. */
+export function exportSha256(actual: ExportDoc): string {
+  return createHash('sha256').update(JSON.stringify(actual)).digest('hex');
 }
 
 /**
