@@ -46,7 +46,7 @@ test('fingerprints are stable under readback noise and change with the value', (
 test('updatePlan refuses a document no merge made, naming both build ids (P3-11)', () => {
   const merged = { meta: { buildId: 'NEW' }, comps: [] } as unknown as AeirProject;
   const base = { buildId: 'OLD' } as unknown as Snapshot;
-  const plan = updatePlan(base, merged, { expected: { comps: [] } as never, newBuildId: 'NEW' });
+  const plan = updatePlan(base, merged, { build: { comps: [], defs: {} } as never, expected: { comps: [] } as never, newBuildId: 'NEW', exportA: { comps: [] } as never });
   assert.equal(plan.buildId, 'OLD');
   assert.equal(plan.newBuildId, 'NEW');
   assert.deepEqual(plan.ops, []);

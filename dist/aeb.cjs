@@ -16661,7 +16661,7 @@ var init_run_schema = __esm({
               $ref: "#/$defs/Record%3Cstring%2Cnumber%3E"
             },
             layers: {
-              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-75558-76845-src_ir_types.ts-75538-76849-src_ir_types.ts-75437-76850-src_ir_types.ts-74777-78493-src_ir_types.ts-0-86229%3E"
+              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-78428-79715-src_ir_types.ts-78408-79719-src_ir_types.ts-78307-79720-src_ir_types.ts-77647-81363-src_ir_types.ts-0-89099%3E"
             },
             warnings: {
               type: "array",
@@ -16981,7 +16981,7 @@ var init_run_schema = __esm({
             type: "number"
           }
         },
-        "Record<string,structure-src_ir_types.ts-75558-76845-src_ir_types.ts-75538-76849-src_ir_types.ts-75437-76850-src_ir_types.ts-74777-78493-src_ir_types.ts-0-86229>": {
+        "Record<string,structure-src_ir_types.ts-78428-79715-src_ir_types.ts-78408-79719-src_ir_types.ts-78307-79720-src_ir_types.ts-77647-81363-src_ir_types.ts-0-89099>": {
           type: "object",
           additionalProperties: {
             type: "object",
@@ -252155,6 +252155,7 @@ var import_node_fs33 = require("node:fs");
 var import_node_path32 = __toESM(require("node:path"), 1);
 
 // src/build/update.ts
+init_matchnames2();
 init_typed_map();
 
 // src/cli/build.ts

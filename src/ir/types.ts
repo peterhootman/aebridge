@@ -1246,20 +1246,50 @@ export interface OpTarget {
   comp?: number;
   token: string;
   name: string;
+  locked?: true; // the layer stands locked, by the importer (a human's lock refused every op in the merge, P3-26): the run unlocks around timing, parent and moves
 }
 
 // What export A read where an op writes, so the run refuses with UPDATE_STALE when the project changed after it (P3-13): the property as the exporter sent it, or null
-// where it sent none. Absent where the plan was made without export A.
+// where it sent none. On a layer field, the field as export A's flags held it.
 export type OpWas = { value?: unknown; keys?: Keyframe<unknown>[]; expression?: string } | null;
 
-// Ops carry AE's own units (P3-12): values and keys as AE reads them back, which is the merged document's expected export, key times in comp seconds and AE speeds.
+// A layer an op names besides its target: one export A read, by its Layer.id; one this update adds, by its token, which the run maps to the layer it made; or none.
+export type OpRef = { layer: number } | { added: string } | null;
+
+// A comp an op writes in: its CompItem.id where export A sent one, and otherwise its token, which its comment holds.
+export interface OpComp {
+  item?: number;
+  token: string;
+  name: string;
+}
+
+// Ops carry AE's own units (P3-12): values and keys as AE reads them back, which is the merged document's expected export, times in comp seconds and AE speeds.
 // at = the merged document's pointer, `<id><pointer>`, which the report and `aeb update verify` name; path = the live match path export A holds (P3-9).
+// A path's value is the expected export's `{ closed, v, i, o }`, written as a Shape by the run. Within a layer the run keeps the plan's order: timing first,
+// since keys and markers stand in comp seconds of the layer's final place, then its parent, its properties, its text, its label, its switch and its markers.
 export type UpdateOp =
   | { op: 'setStatic'; target: OpTarget; at: string; path: string[]; value: unknown; was?: OpWas }
   // the whole track, every ease restated, since any write at a new time rewrites the neighbours (p42); the runtime clears it first
   | { op: 'setKeys'; target: OpTarget; at: string; path: string[]; keys: Keyframe<unknown>[]; code: 'KEYS_REPLACED' | 'KEYS_MERGED'; was?: OpWas }
   // every key removed, then setValue, since a clear leaves the value of the key removed last (p42)
   | { op: 'clearKeys'; target: OpTarget; at: string; path: string[]; value: unknown; was?: OpWas }
+  // a static text document: only the members next changed against what export A read, as the expected export names them, null for one next took away
+  // (P3-52, P3-73); leading goes with `autoLeading` false. place = the layer's placement, which the run solves again as a build does (10.13), so a box
+  // resize, which keeps the top left, moves the anchor (P3-27); absent where the human moved the anchor or the document holds none
+  | { op: 'setText'; target: OpTarget; at: string; path: string[]; members: Record<string, unknown>; place?: TextPlacement; was?: OpWas }
+  // the layer's timing as the expected export holds it, seconds and a percent, only the fields next changed; at = the layer id. Unlocked around it where locked
+  | { op: 'setTiming'; target: OpTarget; at: string; value: { startTime?: number; stretch?: number; inPoint?: number; outPoint?: number }; was?: OpWas }
+  // setParentWithJump, since the setter rewrites values (P3-27)
+  | { op: 'setParent'; target: OpTarget; at: string; value: OpRef; was?: OpWas }
+  | { op: 'relabel'; target: OpTarget; at: string; value: number; was?: OpWas }
+  // a layer next no longer holds goes off, never away (P3-14)
+  | { op: 'disableLayer'; target: OpTarget; at: string; was?: OpWas }
+  // one marker added to a layer, as the expected export holds it: next's, a conflict's (P3-18) or a removal's. Nothing takes one away
+  | { op: 'marker'; target: OpTarget; at: string; value: ExportMarker }
+  | { op: 'compMarker'; comp: OpComp; at: string; value: ExportMarker }
+  // a layer new in next, as the merged document's build holds it, with the paths it names; after = what it goes directly below, null on top (11.3).
+  // refs maps the ids it names (parent, matte source, helper owner) to the Layer.id export A read, and the run maps the ones it adds by token
+  | { op: 'addLayer'; comp: OpComp; at: string; value: Layer; defs: Record<string, BezierPath>; after: OpRef; refs: Record<string, number> }
   | { op: 'setBuildId'; value: string }; // always the last op, written into every comp's `aeb` marker (P3-13, P3-27)
 
 // .aeb/builds/<buildId>/snapshot.json, and snapshot.json in the bundle (P3-3). doc = the IR after compile and plan, which on an update
