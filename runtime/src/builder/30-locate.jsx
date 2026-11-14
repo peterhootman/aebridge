@@ -183,7 +183,9 @@ AEB.evalChunk = function (aebChunkText, aebChunkVar) {
 };
 
 // defs may spill over several chunks (`{ defs: {...} }` chunks before the first comp chunk), so defs are
-// merged key by key; the other chunk-00 keys are taken as they come.
+// merged key by key; the other chunk-00 keys are taken as they come. An update's ops spill over chunks too, in order
+// (src/build/chunk.ts chunkOps, P3-12): each chunk's list is kept as it came in data.opLists, so no one array grows with the
+// update (CLAUDE.md, the 10,000 member rule).
 AEB.mergeChunk = function (ctx, data, chunk) {
   var i, j, k, c, target;
   for (i = 0; i < AEB.CHUNK00_KEYS.length; i++) {
@@ -191,7 +193,11 @@ AEB.mergeChunk = function (ctx, data, chunk) {
     if (!AEB.has(chunk, k)) {
       continue;
     }
-    if (k === 'defs') {
+    if (k === 'ops') {
+      if (AEB.isArray(chunk.ops) && chunk.ops.length) {
+        data.opLists.push(chunk.ops);
+      }
+    } else if (k === 'defs') {
       if (!data.defs) {
         data.defs = {};
       }
@@ -229,7 +235,7 @@ AEB.mergeChunk = function (ctx, data, chunk) {
 };
 
 AEB.loadChunks = function (ctx) {
-  var m = ctx.manifest, data = { comps: [] }, i, c, f, picked, text, match, chunk, ms;
+  var m = ctx.manifest, data = { comps: [], opLists: [] }, i, c, f, picked, text, match, chunk, ms;
   for (i = 0; i < m.chunks.length; i++) {
     c = m.chunks[i];
     ctx.step = 'chunk ' + c.file;

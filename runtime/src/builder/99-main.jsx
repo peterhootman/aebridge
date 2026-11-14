@@ -120,26 +120,35 @@ AEB.main = function (manifest) {
     ctx.layersTotal = AEB.countLayers(ctx);
     app.beginSuppressDialogs();
     ctx.suppressed = true;
-    ctx.step = 'project';
-    AEB.setupProject(ctx);
-    ctx.step = 'folders';
-    AEB.buildFolders(ctx);
-    ctx.step = 'footage';
-    AEB.buildFootage(ctx);
-    ctx.step = 'comps';
-    AEB.buildComps(ctx);
-    for (i = 0; i < ctx.data.comps.length && !ctx.stopped; i++) {
-      AEB.buildCompLayers(ctx, ctx.data.comps[i]);
-    }
-    if (ctx.stopped) {
-      AEB.warn(ctx, 'layer', 'BUILD_FAILED_AT', null, 'stopped after the first failure (options.stopOnError)');
+    if (ctx.mode === 'update') {
+      // the open project, as 97-update finds it: no project is made and no comp is built
+      AEB.runUpdate(ctx);
+    } else {
+      ctx.step = 'project';
+      AEB.setupProject(ctx);
+      ctx.step = 'folders';
+      AEB.buildFolders(ctx);
+      ctx.step = 'footage';
+      AEB.buildFootage(ctx);
+      ctx.step = 'comps';
+      AEB.buildComps(ctx);
+      for (i = 0; i < ctx.data.comps.length && !ctx.stopped; i++) {
+        AEB.buildCompLayers(ctx, ctx.data.comps[i]);
+      }
+      if (ctx.stopped) {
+        AEB.warn(ctx, 'layer', 'BUILD_FAILED_AT', null, 'stopped after the first failure (options.stopOnError)');
+      }
     }
   } catch (e) {
     ctx.fatal = { step: String(ctx.step), error: AEB.errText(e), line: AEB.errLine(e) };
     AEB.warn(ctx, 'layer', 'BUILD_FAILED_AT', null, 'fatal at ' + ctx.step + ': ' + AEB.errText(e));
   }
   try {
-    AEB.finalize(ctx);
+    if (ctx.mode === 'update') {
+      AEB.finalizeUpdate(ctx);
+    } else {
+      AEB.finalize(ctx);
+    }
   } catch (e2) {
     ctx.evidenceNotes.push('finalize failed at ' + ctx.step + ': ' + AEB.errText(e2));
     try {
@@ -162,7 +171,11 @@ AEB.main = function (manifest) {
 };
 
 AEB.statusLine = function (ctx) {
-  var s = ctx.run.summary;
+  var s = ctx.run.summary, u = ctx.run.update;
+  if (u) {
+    return 'aebridge ' + AEB.RUNTIME_VERSION + ' update ' + ctx.run.buildId + ' of build ' + u.base + (ctx.fatal ? ' STOPPED at ' + ctx.fatal.step + ': ' + ctx.fatal.error : ' done') +
+      '; ' + u.status + ', ops ' + u.done + ' of ' + u.ops + (u.undone ? ', taken back by ' + u.undone : '') + '; channel ' + ctx.run.channel + '; project ' + ctx.run.projectPath;
+  }
   return 'aebridge ' + AEB.RUNTIME_VERSION + ' build ' + ctx.run.buildId + (ctx.fatal ? ' STOPPED at ' + ctx.fatal.step + ': ' + ctx.fatal.error : ' done') +
     '; layers ' + s.layers + ', built ' + s.built + ', failed ' + s.failed + ', skipped ' + s.skipped + '; channel ' + ctx.run.channel +
     '; project ' + ctx.run.projectPath;

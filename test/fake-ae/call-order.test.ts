@@ -90,7 +90,7 @@ test('writing Position_0 without separating first is the hidden-property error (
 });
 
 test('separating a Position that has eased keys is the measured loss, and the fake records it (6.5 step 2)', () => {
-  withBroken(runtime(/AEB\.readbackKeys\(ctx, getProp, keys, info, setIn, setOut\);/, "if (mn === 'ADBE Rotate Z') { getProp().propertyGroup(1).property('ADBE Position').setValuesAtTimes([0, 1], [[0, 0], [1, 1]]); getProp().propertyGroup(1).property('ADBE Position').setTemporalEaseAtKey(1, [new KeyframeEase(0, 50)], [new KeyframeEase(0, 50)]); getProp().propertyGroup(1).property('ADBE Position').dimensionsSeparated = true; } AEB.readbackKeys(ctx, getProp, keys, info, setIn, setOut);"), (b) => {
+  withBroken(runtime(/AEB\.readbackKeys\(ctx, getProp, keys, info, setIn, setOut, times, ord\);/, "if (mn === 'ADBE Rotate Z') { getProp().propertyGroup(1).property('ADBE Position').setValuesAtTimes([0, 1], [[0, 0], [1, 1]]); getProp().propertyGroup(1).property('ADBE Position').setTemporalEaseAtKey(1, [new KeyframeEase(0, 50)], [new KeyframeEase(0, 50)]); getProp().propertyGroup(1).property('ADBE Position').dimensionsSeparated = true; } AEB.readbackKeys(ctx, getProp, keys, info, setIn, setOut, times, ord);"), (b) => {
     assert.ok(b.run.calls.traps['separate-discards-eases']);
   });
 });

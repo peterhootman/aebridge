@@ -224,7 +224,7 @@ All unattended, on real AE, `p41` up. P names in section 16 and script numbers a
 5. Goldens on the fake, then the exit fixture and harness, then the gate's own mutation.
 6. Review with a stop rule: only a wrong picture, a false gate, or a regression from the baseline stops a commit. Exit live, from a fresh clone.
 
-Where the stages stand after stage D (2026-11-07): 1 is done for p41 to p57 (p56 and p57 run on 2026-11-07); 2 is done; 3 is built and repaired four times (A to D, P3-45 to P3-67), its coordinator's gates passed (`phase3-review/repair-stages/stageD-gates.md`), and it waits on a new blind attack before it is called done; 4, 5 and 6 have not started. On 2026-11-13 stage 4 started, in the pieces of `docs/dev-notes/phase3-update-plan.md`, and p58 and p59 ran (P3-75).
+Where the stages stand after stage D (2026-11-07): 1 is done for p41 to p57 (p56 and p57 run on 2026-11-07); 2 is done; 3 is built and repaired four times (A to D, P3-45 to P3-67), its coordinator's gates passed (`phase3-review/repair-stages/stageD-gates.md`), and it waits on a new blind attack before it is called done; 4, 5 and 6 have not started. On 2026-11-13 stage 4 started, in the pieces of `docs/dev-notes/phase3-update-plan.md`, p58 and p59 ran (P3-75), and the runtime's update mode, piece 5, landed on the fake.
 
 **Added to the phase by Peter, 2026-11-03,** from a study of the closest rival tools (each idea checked against this repo and attacked by a skeptic; the ranked list, sources and the skeptic's notes are in `docs/research/rival-study-2026-11.md`). Each item names its stage. Ideas from a proprietary product are ideas only; code from an MIT or Apache-2.0 repo is adopted only with attribution in the file.
 

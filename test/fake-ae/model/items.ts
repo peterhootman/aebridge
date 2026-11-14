@@ -1016,6 +1016,8 @@ export class ProjectApi extends ApiObject {
   _activeItem: ItemApi | null = null;
   _file: string | null = null;
   _closed = false;
+  /** Unsaved changes: set by any write the host sees (FakeAe._edited), cleared by a save and an open (p44 d_dirty, b_save_copy). */
+  _dirty = false;
   _workingSpace = 'None';
   _linearize = false;
   _linearBlending = false;
@@ -1131,8 +1133,10 @@ export class ProjectApi extends ApiObject {
   get renderQueue(): RenderQueueApi {
     return this._renderQueue;
   }
+  /** False once saved or opened, true after any write, a comment written back as it was or a folder added and removed included (p44 d_dirty). */
   get dirty(): boolean {
-    return true;
+    this._host._trapOnce('dirty-reads-and-writes', 'project', `dirty reads ${this._dirty}`);
+    return this._dirty;
   }
   override _hasMember(name: string): boolean {
     if (name === 'usedFonts') return this._host._version >= 24.5;

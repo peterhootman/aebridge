@@ -37,6 +37,11 @@
 //      eases alone, and the 19.637 p04 read came from turning roving off again, which the bridge never does (p16 h).
 // Dense baked tracks: all keys go in with one setValuesAtTimes (20,001 keys in about 500 ms, measured p04), and a key
 // that is LINEAR on both sides gets no per-key ease call and only its time read back.
+// Native mode (info.asRead, AEB.writeNative, the update's setKeys, P3-12): the keys are an export's, times in comp seconds and values
+// and speeds as After Effects reads them, written on a live layer that may be shifted and stretched, where setValuesAtTimes speaks
+// comp time (p43), so no time is mapped and nothing is scaled. The steps are the same, and the same order. On a layer of negative
+// stretch key 1 is the comp's last and keyTime descends with the index (p43), so the keys AE holds are matched to the ones written
+// by the order of their times (AEB.keyOrder), and every step after setValuesAtTimes addresses a key by the index AE gives it.
 // Speeds are value units per second (COLOR 255 x RGBA norm, SHAPE 1 per segment), influence in [0.1, 100]
 // (0, 0.01 and 101 throw, measured); the runtime clamps a stray influence instead of failing the layer.
 /* eslint no-unused-vars: ["warn", { "args": "none", "caughtErrors": "none" }] */
@@ -216,7 +221,7 @@ AEB.keepOneKey = function (p) {
 
 // Leaves p with a single key that no new key can land on, so the old keys and their eases are gone and the property stays
 // switched on. Measured p17 c_remap: a key past the layer's end is accepted, removing the first of two leaves the other,
-// and the new keys go in beside it. writeKeys removes it again once they are in.
+// and the new keys go in beside it. writeKeys removes it again once they are in, by its time (AEB.keyIndexAt). Returns that time.
 AEB.parkKey = function (p, times) {
   var free, i;
   AEB.keepOneKey(p);
@@ -228,6 +233,35 @@ AEB.parkKey = function (p, times) {
   }
   p.setValueAtTime(free, p.keyValue(1));
   p.removeKey(1);
+  return free;
+};
+
+// The index of the key nearest time t (the parked key is the last on a layer that runs forwards and the first on one that runs
+// backwards, p43).
+AEB.keyIndexAt = function (p, t) {
+  var n = p.numKeys, k, best = n, d, bd = -1;
+  for (k = 1; k <= n; k++) {
+    d = Math.abs(p.keyTime(k) - t);
+    if (bd < 0 || d < bd) {
+      best = k;
+      bd = d;
+    }
+  }
+  return best;
+};
+
+// Which of the keys written AE holds at each index, from 0: the same index on a fresh layer, and in native mode the keys in the order
+// of their times, backwards where the times written and the times AE reads run opposite ways (negative stretch, p43). The readback
+// holds every key to the time this gives it, so keys handed over in no order fail there.
+AEB.keyOrder = function (p, times, info) {
+  var n = times.length, ord = [], rev = false, i;
+  if (info.asRead === true && n > 1) {
+    rev = (times[0] < times[n - 1]) !== (p.keyTime(1) < p.keyTime(n));
+  }
+  for (i = 0; i < n; i++) {
+    ord.push(rev ? n - 1 - i : i);
+  }
+  return ord;
 };
 
 // A speed or an influence out of a chunk. Number(x) and parseFloat(x) are not the identity on a number in ExtendScript: a double whose
@@ -298,31 +332,33 @@ AEB.sameVector = function (a, b) {
   return true;
 };
 
+// times: seconds as written (keySeconds, or the export's own in native mode). ord: AEB.keyOrder, the key written at each index AE holds.
 AEB.writeKeys = function (ctx, getProp, keys, info, pvtName, mn) {
-  var n = keys.length, p, i, k, ae, times = [], values = [], hasBez, hasHold, tanIn, tanOut;
+  var n = keys.length, p, i, k, ae, times = [], values = [], hasBez, hasHold, tanIn, tanOut, parked = null, ord;
   var arity = AEB.easeArity(pvtName), dims = AEB.spatialDims(pvtName), state = {}, setIn = [], setOut = [];
   p = getProp();
   for (i = 0; i < n; i++) {
-    times.push(AEB.keySeconds(keys[i].t, info));
+    times.push(info.asRead === true ? Number(keys[i].t) : AEB.keySeconds(keys[i].t, info));
     values.push(AEB.convertValue(ctx, info, pvtName, mn, keys[i].v));
   }
   if (info.keepOne) {
-    AEB.parkKey(p, times);
+    parked = AEB.parkKey(p, times);
   } else if (ctx.mode === 'update') {
     AEB.clearKeys(p);
   }
   p.setValuesAtTimes(times, values);
   if (info.keepOne) {
-    p.removeKey(p.numKeys);
+    p.removeKey(AEB.keyIndexAt(p, parked));
   }
   AEB.readbackCount(p, n, info);
+  ord = AEB.keyOrder(p, times, info);
   if (pvtName === 'TEXT_DOCUMENT') {
-    AEB.readbackKeys(ctx, getProp, keys, info, null, null);
+    AEB.readbackKeys(ctx, getProp, keys, info, null, null, times, ord);
     return;
   }
   p = getProp();
   for (i = 0; i < n; i++) {
-    ae = keys[i].ae;
+    ae = keys[ord[i]].ae;
     if (!ae) {
       continue;
     }
@@ -333,7 +369,7 @@ AEB.writeKeys = function (ctx, getProp, keys, info, pvtName, mn) {
     }
   }
   for (i = 0; i < n; i++) {
-    ae = keys[i].ae;
+    ae = keys[ord[i]].ae;
     if (!ae || !(ae.interpIn === 'BEZIER' || ae.interpOut === 'BEZIER')) {
       continue;
     }
@@ -358,7 +394,7 @@ AEB.writeKeys = function (ctx, getProp, keys, info, pvtName, mn) {
   }
   if (dims) {
     for (i = 0; i < n; i++) {
-      ae = keys[i].ae;
+      ae = keys[ord[i]].ae;
       if (!ae) {
         continue;
       }
@@ -378,13 +414,24 @@ AEB.writeKeys = function (ctx, getProp, keys, info, pvtName, mn) {
       }
     }
     for (i = 1; i < n - 1; i++) {
-      ae = keys[i].ae;
+      ae = keys[ord[i]].ae;
       if (ae && ae.roving === true) {
         p.setRovingAtKey(i + 1, true);
       }
     }
   }
-  AEB.readbackKeys(ctx, getProp, keys, info, setIn, setOut);
+  AEB.readbackKeys(ctx, getProp, keys, info, setIn, setOut, times, ord);
+};
+
+// The native write of P3-12: an export's keys, in comp seconds, as After Effects reads them, on a live layer (the update's setKeys).
+// The steps and their order are writeKeys'; nothing maps a time or scales a value. An expression on the track stays as it is: an
+// update never writes or removes one (11.3).
+// info: the caller's (97-update), with keepOne on Time Remap and convert on a text document.
+AEB.writeNative = function (ctx, getProp, keys, info) {
+  var p = getProp();
+  info.asRead = true;
+  info.scale = undefined;
+  AEB.writeKeys(ctx, getProp, keys, info, AEB.pvtName(p.propertyValueType), String(p.matchName));
 };
 
 // Step 8. The count is also read right after setValuesAtTimes: every key index after it depends on the count, and two
@@ -395,9 +442,10 @@ AEB.readbackCount = function (p, n, info) {
   }
 };
 
-AEB.isRoving = function (keys, i, spatial) {
-  var ae = keys[i] ? keys[i].ae : null;
-  return spatial && !!ae && ae.roving === true && i > 0 && i < keys.length - 1;
+// key: the key written at AE index i (from 0) of n.
+AEB.isRoving = function (key, i, n, spatial) {
+  var ae = key ? key.ae : null;
+  return spatial && !!ae && ae.roving === true && i > 0 && i < n - 1;
 };
 
 // The types a key reads once written: LINEAR beside BEZIER stays BEZIER on both sides (step 6).
@@ -429,14 +477,16 @@ AEB.readbackEase = function (ctx, got, set, side, k, info, state) {
   }
 };
 
-AEB.readbackKeys = function (ctx, getProp, keys, info, setIn, setOut) {
+// setIn and setOut, times and ord are by AE index (writeKeys); a time is held to what was written, frame-exact where the build wrote
+// a whole frame on a layer not shifted, and to 1e-4 s otherwise, native writes included.
+AEB.readbackKeys = function (ctx, getProp, keys, info, setIn, setOut, times, ord) {
   var p = getProp(), fps = info.fps, n = keys.length, i, k, ae, kt, t, want, path = AEB.matchPath(info.path || []), rov, state = {};
   var spatial = AEB.spatialDims(AEB.pvtName(p.propertyValueType)) > 0;
   AEB.readbackCount(p, n, info);
   for (i = 0; i < n; i++) {
     k = i + 1;
-    ae = keys[i].ae;
-    if (AEB.isRoving(keys, i, spatial)) {
+    ae = keys[ord[i]].ae;
+    if (AEB.isRoving(keys[ord[i]], i, n, spatial)) {
       if (p.keyRoving(k) !== true) {
         throw AEB.error('KEY_READBACK', path + ': key ' + k + ' is not roving after setRovingAtKey');
       }
@@ -451,9 +501,9 @@ AEB.readbackKeys = function (ctx, getProp, keys, info, setIn, setOut) {
       continue;
     }
     kt = p.keyTime(k);
-    t = keys[i].t;
-    want = AEB.keySeconds(t, info);
-    if (t === Math.round(t) && !info.shift && (info.rate === undefined || info.rate === 1)) {
+    t = keys[ord[i]].t;
+    want = times[ord[i]];
+    if (info.asRead !== true && t === Math.round(t) && !info.shift && (info.rate === undefined || info.rate === 1)) {
       if (Math.round(kt * fps) !== t) {
         throw AEB.error('KEY_READBACK', path + ': key ' + k + ' reads frame ' + (kt * fps) + ', expected ' + t);
       }

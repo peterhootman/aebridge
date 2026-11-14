@@ -16667,7 +16667,7 @@ var init_run_schema = __esm({
               $ref: "#/$defs/Record%3Cstring%2Cnumber%3E"
             },
             layers: {
-              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-78940-80227-src_ir_types.ts-78920-80231-src_ir_types.ts-78819-80232-src_ir_types.ts-78159-81875-src_ir_types.ts-0-89611%3E"
+              $ref: "#/$defs/Record%3Cstring%2Cstructure-src_ir_types.ts-78940-80227-src_ir_types.ts-78920-80231-src_ir_types.ts-78819-80232-src_ir_types.ts-78159-82665-src_ir_types.ts-0-90401%3E"
             },
             warnings: {
               type: "array",
@@ -16695,6 +16695,9 @@ var init_run_schema = __esm({
                     type: "string"
                   },
                   detail: {
+                    type: "string"
+                  },
+                  at: {
                     type: "string"
                   }
                 },
@@ -16960,6 +16963,83 @@ var init_run_schema = __esm({
             },
             evidenceDir: {
               type: "string"
+            },
+            update: {
+              type: "object",
+              properties: {
+                base: {
+                  type: "string"
+                },
+                ops: {
+                  type: "number"
+                },
+                done: {
+                  type: "number"
+                },
+                status: {
+                  type: "string",
+                  enum: [
+                    "done",
+                    "refused",
+                    "failed"
+                  ]
+                },
+                refusals: {
+                  type: "number"
+                },
+                before: {
+                  type: "string"
+                },
+                undone: {
+                  type: "string",
+                  enum: [
+                    "undo",
+                    "reopen",
+                    "none",
+                    "nothing"
+                  ]
+                },
+                failed: {
+                  type: "object",
+                  properties: {
+                    op: {
+                      type: "number"
+                    },
+                    kind: {
+                      type: "string"
+                    },
+                    at: {
+                      type: "string"
+                    },
+                    step: {
+                      type: "string"
+                    },
+                    error: {
+                      type: "string"
+                    },
+                    line: {
+                      type: "number"
+                    }
+                  },
+                  required: [
+                    "op",
+                    "kind",
+                    "at",
+                    "step",
+                    "error",
+                    "line"
+                  ],
+                  additionalProperties: false
+                }
+              },
+              required: [
+                "base",
+                "ops",
+                "done",
+                "status",
+                "refusals"
+              ],
+              additionalProperties: false
             }
           },
           required: [
@@ -16987,7 +17067,7 @@ var init_run_schema = __esm({
             type: "number"
           }
         },
-        "Record<string,structure-src_ir_types.ts-78940-80227-src_ir_types.ts-78920-80231-src_ir_types.ts-78819-80232-src_ir_types.ts-78159-81875-src_ir_types.ts-0-89611>": {
+        "Record<string,structure-src_ir_types.ts-78940-80227-src_ir_types.ts-78920-80231-src_ir_types.ts-78819-80232-src_ir_types.ts-78159-82665-src_ir_types.ts-0-90401>": {
           type: "object",
           additionalProperties: {
             type: "object",
@@ -20458,8 +20538,8 @@ function updateReportMd(r) {
   out2.push(`# Update ${r.name} (${r.buildId})`, "");
   out2.push(`- Updates build \`${r.base}\`: the run refuses a project whose comps name another build (BUILD_ID_MISMATCH), an unsaved one (UPDATE_PROJECT_DIRTY), and one changed where an op writes since the export the merge read (UPDATE_STALE).`);
   out2.push(`- ${r.ops.length} op(s) in ${r.chunks} chunk(s): ${[...counts2].map(([k, n]) => `${n} ${k}`).join(", ")}.`);
-  out2.push(`- Run \`${r.entry}\`. It writes all of these or none: on any failure the project is put back as it was saved.`);
-  out2.push(`- ${UPDATE_RUNTIME_PENDING}`);
+  out2.push(`- Run \`${r.entry}\`. It writes all of these or none: on any failure one Undo puts the project back as it was saved, and where that does not, it closes the project without saving and opens it again.`);
+  out2.push("- Once it has run, one Edit > Undo in After Effects takes the whole update back.");
   out2.push(`- Snapshot: \`${r.snapshotDir}\` (the merged document, and the next pass as the ancestor of the next round).`);
   out2.push("", "## The plan", "", "| # | Layer | Where | What |", "|---|---|---|---|");
   r.ops.forEach((op, i2) => {
@@ -20484,14 +20564,12 @@ function updateReadme(opts) {
     "3. Keep every file in this folder together: the script reads lib/, presets/, assets/ and the data files beside it.",
     "4. Wait for the report palette. Run one script at a time; starting a second script while one runs blocks After Effects.",
     "",
-    UPDATE_RUNTIME_PENDING,
-    "",
     "WHAT IT DOES",
     "It changes what the merge gave the next pass and nothing of yours: REPORT.md lists every change, in order. Before the first",
     "change it saves a copy of the project as EVIDENCE/before-<nn>.aep. It refuses, changing nothing, when the project is unsaved,",
     "when it belongs to another build, or when something it would change was edited after the export the merge read. On any",
     "failure it puts the project back as it was saved. Layers the next pass no longer holds are switched off and labelled Red,",
-    "never deleted.",
+    "never deleted. Once it has run, one Edit > Undo takes the whole update back.",
     "",
     "ROUND TRIP",
     "After editing in After Effects again, run aeb-export.jsx from this folder, which is now the newest handoff folder of this",
@@ -20499,13 +20577,12 @@ function updateReadme(opts) {
     ""
   ].join("\n");
 }
-var cell, UPDATE_RUNTIME_PENDING, shortJson, refText;
+var cell, shortJson, refText;
 var init_report = __esm({
   "src/build/report.ts"() {
     "use strict";
     init_lines();
     cell = mdCell;
-    UPDATE_RUNTIME_PENDING = "NOT RUNNABLE YET: the runtime in this folder refuses an update (UPDATE_MODE_UNSUPPORTED) before its first change, since its update mode is piece 5 of docs/dev-notes/phase3-update-plan.md. Build the update again once that piece lands.";
     shortJson = (v) => {
       const text = jsonText(v);
       return text.length > 80 ? `${text.slice(0, 77)}...` : text;
@@ -236499,6 +236576,7 @@ var RUNTIME_WARNING_LEVELS = {
   IR_INFLUENCE_RANGE: "error",
   LAYER_SKIPPED: "needs-human",
   LAYER_STYLE_SKIPPED: "needs-human",
+  MARKER_MOVED: "warn",
   MATTE_PRECOMP: "warn",
   PREF_UNKNOWN: "info",
   PROJECT_EXISTS: "warn",
@@ -236507,7 +236585,18 @@ var RUNTIME_WARNING_LEVELS = {
   TEXT_ANIMATOR_FAILED: "error",
   TEXT_BASELINE_READBACK: "warn",
   TEXT_REFLOW_RISK: "error",
-  TEXT_RUNS_SKIPPED: "warn"
+  TEXT_RUNS_SKIPPED: "warn",
+  // an update's run (97-update.jsx): its refusals before the first write, a failure and how it was taken back
+  BUILD_ID_MISMATCH: "error",
+  UPDATE_FAILED: "error",
+  UPDATE_LAYER_LOCKED: "error",
+  UPDATE_PROJECT_DIRTY: "error",
+  UPDATE_ROLLBACK_FAILED: "error",
+  UPDATE_SAVE_FAILED: "error",
+  UPDATE_STALE: "error",
+  UPDATE_TARGET_MISSING: "error",
+  UPDATE_UNDO_MISSED: "warn",
+  UPDATE_UNSUPPORTED: "error"
 };
 function item2(level, code, message, extra = {}) {
   const out2 = { level, code, stage: "evidence", message };
@@ -236539,6 +236628,36 @@ function evidenceAepGroups(evidenceDir) {
     const order = g.parts.map((p, i2) => ({ p, n: g.partNo[i2] })).sort((a, b) => a.n - b.n);
     return { kind: g.kind, seq: g.seq, parts: order.map((o) => o.p), mtime: g.mtime };
   }).sort((a, b) => a.seq - b.seq);
+}
+function updateRunAfter(bundleDir, before) {
+  const dir = import_node_path4.default.join(bundleDir, "EVIDENCE");
+  if (!(0, import_node_fs3.existsSync)(dir)) return null;
+  const fresh = (f) => {
+    try {
+      return before.get(f) !== (0, import_node_fs3.statSync)(f).mtimeMs;
+    } catch {
+      return false;
+    }
+  };
+  const parse5 = (text) => {
+    if (text === null) return null;
+    try {
+      const v = JSON.parse(text);
+      return runJsonProblems(v).length === 0 ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  const last = evidenceAepGroups(dir).filter((g) => g.kind === "run" && g.parts.some(fresh)).pop();
+  if (last !== void 0) {
+    try {
+      const run2 = parse5(readChannelParts2(last.parts, "run"));
+      if (run2 !== null) return run2;
+    } catch {
+    }
+  }
+  const file = import_node_path4.default.join(dir, "run.json");
+  return (0, import_node_fs3.existsSync)(file) && fresh(file) ? parse5((0, import_node_fs3.readFileSync)(file, "utf8")) : null;
 }
 function readChannelParts2(parts, name) {
   const numbers3 = parts.map((p) => /\.(\d+)\.aep$/i.exec(p)?.[1]).filter((n) => n !== void 0).map(Number).sort((a, b) => a - b);
@@ -236590,7 +236709,10 @@ function newestExportName(evidenceDir) {
 function stepsAfter(script, shown) {
   const owed = owedEvidence(script);
   if (owed === null) return [];
-  if (owed === "run") return [`aeb evidence ingest ${shellArg(shown)}`];
+  if (owed === "run") {
+    if (readBundleManifest(import_node_path4.default.dirname(script))?.manifest.mode === "update") return [`aeb ae run ${shellArg(`${shown}/aeb-export.jsx`)}`];
+    return [`aeb evidence ingest ${shellArg(shown)}`];
+  }
   const name = newestExportName(import_node_path4.default.join(import_node_path4.default.dirname(script), "EVIDENCE"));
   const file = name === null ? `${shellArg(`${shown}/EVIDENCE`)}/export-<nn>.aep` : shellArg(`${shown}/EVIDENCE/${name}`);
   const stem = readBundleManifest(import_node_path4.default.dirname(script))?.manifest.name ?? import_node_path4.default.basename(import_node_path4.default.dirname(script));
@@ -245355,6 +245477,10 @@ var Planner = class {
       this.error("UPDATE_TARGET_MISSING", `"${here.layer.name}" ${pointer}: the merged document's build holds no property at ${own2.join(" > ")} and none of its group stands at a known default, so there is no value to write`, key);
       return;
     }
+    if (leaf.type === "NoValue" || leaf.type === "Custom") {
+      this.unsupported(key, `${own2.join(" > ")}, a value no script can write (a gradient's colors go on through a preset, which an update does not apply)`);
+      return;
+    }
     const value = at2(here.layer, pointer);
     const aeHolds = change.ae && change.result === "next" && "other" in change ? change.other : change.result === "perKey" ? value : at2(this.before.get(id), pointer);
     const was = this.was(target2, path48);
@@ -245430,7 +245556,9 @@ var Planner = class {
       if (path48 !== void 0) defs[ref3] = path48;
     }
     const refs = {};
-    for (const id of [layer2.parent, layer2.matte?.source, layer2.helperOf]) {
+    const setMattes = (layer2.effects ?? []).flatMap((fx) => fx.kind === "setMatte" ? [fx.source] : []);
+    const cropMatte2 = layer2.kind === "footage" ? layer2.crop?.matteLayer : void 0;
+    for (const id of [layer2.parent, layer2.matte?.source, cropMatte2, ...setMattes, layer2.helperOf]) {
       if (id === void 0 || this.added.has(id)) continue;
       const known = this.ids?.layers[id];
       if (known !== void 0) refs[id] = known;
@@ -246108,6 +246236,7 @@ function buildUpdate(doc, opts) {
     buildId,
     aeTarget,
     mode: "update",
+    base: base2.buildId,
     name,
     chunks: chunks.map((c) => manifestChunk(c.file, c.text)),
     assets: assets.manifest,
@@ -252709,6 +252838,18 @@ function noEvidenceProblems(r, before, stage) {
     })
   ];
 }
+function updateOutcome(script, before, stage) {
+  const held = readBundleManifest(import_node_path31.default.dirname(script))?.manifest;
+  if (held?.mode !== "update" || import_node_path31.default.basename(script) !== held.entry) return null;
+  const run2 = updateRunAfter(import_node_path31.default.dirname(script), before);
+  const u2 = run2?.update;
+  if (run2 === null || u2 === void 0) return null;
+  const items = run2.warnings.filter((w2) => w2.code === "BUILD_ID_MISMATCH" || w2.code.startsWith("UPDATE_")).map((w2) => item3(RUNTIME_WARNING_LEVELS[w2.code] ?? "warn", w2.code, stage, `${w2.layerName !== void 0 ? `"${oneLine(w2.layerName)}": ` : ""}${oneLine(w2.detail)}`, { ...w2.at !== void 0 ? { at: w2.at } : {}, data: { from: "run.json" } }));
+  if (u2.status === "done") return { items, line: `the update wrote ${u2.done} of ${u2.ops} op(s)${u2.before !== void 0 ? `, after saving the project as it stood as ${u2.before}` : ""}; one Edit > Undo in After Effects takes it all back`, done: true };
+  if (u2.status === "refused") return { items, line: `the update refused before its first write, so the project is as it was: ${u2.refusals} problem(s), the first: ${oneLine(run2.fatal?.error ?? "")}`, done: false };
+  const how = u2.undone === "undo" ? "one Undo took it back" : u2.undone === "reopen" ? "closing and opening the project took it back" : u2.undone === "nothing" ? "it had written nothing" : "nothing took it back whole (UPDATE_ROLLBACK_FAILED)";
+  return { items, line: `the update failed at op ${u2.failed?.op ?? "?"} (${u2.failed?.kind ?? "?"} ${oneLine(u2.failed?.at ?? "")}), and ${how}: ${oneLine(u2.failed?.error ?? "")}`, done: false };
+}
 function unpinnedChoice(platform) {
   if (platform !== "darwin") return { text: "a launch finds the newest AfterFX.exe, or the one --ae-path names", installs: [] };
   const installs = macInstalls();
@@ -252797,20 +252938,24 @@ async function runAeRun(ctx) {
   const problems = runProblems(result, ctx.spec.stage);
   const items = problems.length > 0 ? problems : noEvidenceProblems(result, before, ctx.spec.stage);
   const ok = items.length === 0;
+  const update = ok ? updateOutcome(result.script, before, ctx.spec.stage) : null;
+  if (update !== null) items.push(...update.items);
+  const stopped = update !== null && !update.done;
   const spent = ok ? exportRunTiming(result) : null;
   const split3 = spent ? ` (${spent.waitMs} ms until After Effects reached the script, ${spent.runMs} ms running it)` : "";
   const lines = [`ran ${display(result.script, ctx.io.cwd)} via ${result.path}${result.app.name ? ` (${result.app.name}, ${result.app.by})` : ""}: exit ${result.exit} after ${result.ms} ms${split3}`];
   if (spent) lines.push(spent.line);
   if (result.status) lines.push(oneLine(result.status));
   const next = nextStep(result.script, reportDir, ctx.io.cwd);
+  if (update !== null) lines.push(update.line);
   if (!ok) lines.push(`the run did not complete: ${oneLine(items[0]?.message ?? "see the report")}`);
-  else if (next !== null) lines.push(next);
+  else if (!stopped && next !== null) lines.push(next);
   return {
     items,
     payload: { exit: result.exit, ms: result.ms, path: result.path, ...spent ? { waitMs: spent.waitMs, runMs: spent.runMs } : {} },
     text: lines.join("\n"),
     reportDir,
-    ...ok ? {} : { exitCode: 1 }
+    ...ok && !stopped ? {} : { exitCode: 1 }
   };
 }
 function probeReportDir(ctx) {
@@ -252839,7 +252984,6 @@ function runProbeIngest(ctx) {
 var import_node_crypto16 = require("node:crypto");
 var import_node_fs33 = require("node:fs");
 var import_node_path32 = __toESM(require("node:path"), 1);
-init_report();
 init_plan();
 init_compile();
 init_shell();
@@ -252960,7 +253104,8 @@ function runBuildAe(ctx) {
         `entry ${rel(result.entry)}`,
         `snapshot ${rel(result.snapshot)}`,
         `plan: ${counted}; REPORT.md lists every op`,
-        oneLine(UPDATE_RUNTIME_PENDING)
+        `next: with the project export A was taken from open and saved in After Effects, run ${rel(result.entry)} (File > Scripts > Run Script File) or aeb ae run ${shellArg(rel(result.dir))}`,
+        `then export it again: aeb ae run ${shellArg(rel(import_node_path32.default.join(result.dir, "aeb-export.jsx")))}`
       ].join("\n");
       const report4 = namingIr(result.report, shown);
       return { items: report4, payload: { ...result, report: report4 }, text: text2, reportDir: result.dir, document: { file }, settles: import_node_path32.default.dirname(file) };
@@ -254061,6 +254206,14 @@ function mergeMarkdown(doc, items, inputs) {
   return `${lines.join("\n")}
 `;
 }
+function baseHandoff(base2, given) {
+  const dir = import_node_path46.default.dirname(base2.file);
+  const named = base2.snapshot.bundle;
+  for (const place2 of [given, dir, named === void 0 ? void 0 : import_node_path46.default.resolve(dir, "..", "..", "..", named)]) {
+    if (place2 !== void 0 && readBundleManifest(place2)?.manifest.buildId === base2.snapshot.buildId) return place2;
+  }
+  return null;
+}
 function runMerge(ctx) {
   const stage = ctx.spec.stage;
   if (str2(ctx, "keyed") !== void 0) throw new CliError(CLI_CODES.notImplemented, "--keyed add is not built: no playhead can be read unattended and no update op carries one (P3-20). A keyed-versus-static conflict keeps the keys, and its marker carries next's value");
@@ -254136,8 +254289,9 @@ function runMerge(ctx) {
   const md = import_node_path46.default.join(outDir, `${irStem(out2)}.merge.md`);
   const again = ["aeb merge", "--ae", shellArg(shown(aeFile)), ...nextFile !== null ? ["--next", shellArg(shown(nextFile))] : [], ...baseArg !== void 0 ? ["--base", shellArg(baseArg)] : [], "-o", shellArg(shown(out2)), ...prefer !== void 0 ? ["--prefer", prefer] : []].join(" ");
   (0, import_node_fs45.writeFileSync)(md, mergeMarkdown(doc, rows2, { ae: shown(aeFile), next: nextFile === null ? null : shown(nextFile), again }));
-  const name = readBundleManifest(base2.bundle)?.manifest.name ?? bundleName(doc.meta.name);
-  const baseShown = shown(baseArg !== void 0 ? resolvePath(ctx, baseArg) : import_node_path46.default.dirname(base2.file));
+  const handoff = baseHandoff(base2, baseArg !== void 0 ? resolvePath(ctx, baseArg) : void 0);
+  const name = (handoff !== null ? readBundleManifest(handoff)?.manifest.name : void 0) ?? readBundleManifest(base2.bundle)?.manifest.name ?? bundleName(doc.meta.name);
+  const baseShown = handoff !== null ? shellArg(shown(handoff)) : `<the handoff folder of build ${base2.snapshot.buildId}>`;
   const count = (level) => rows2.filter((i2) => i2.level === level).length;
   const said = rows2.filter((i2) => i2.level === "conflict" || i2.level === "needs-human" || i2.level === "warn" || i2.code === "ANIMATOR_NOTE").map((i2) => `${i2.level === "info" ? "note" : i2.level} ${i2.code}${i2.at !== void 0 ? ` ${oneLine(i2.at)}` : ""}: ${oneLine(i2.message)}`);
   const lines = [
@@ -254146,7 +254300,7 @@ function runMerge(ctx) {
     ...copied !== null ? [`copied its images to ${shown(copied)}`] : [],
     `${count("conflict")} conflict(s), ${count("needs-human")} for a human, against build ${base2.snapshot.buildId}: ${Object.keys(doc.merge?.changed ?? {}).length} changed, ${doc.merge?.humanLayers.length ?? 0} human layer(s), ${doc.merge?.deletedLayers.length ?? 0} deleted, ${doc.merge?.removedLayers.length ?? 0} removed`,
     ...said,
-    `next: aeb build ae ${shellArg(shown(out2))} --update ${shellArg(baseShown)} -o ${shellArg(shown(nextHandoffDir(ctx.io.cwd, name)))}`
+    `next: aeb build ae ${shellArg(shown(out2))} --update ${baseShown} -o ${shellArg(shown(nextHandoffDir(ctx.io.cwd, name)))}`
   ];
   return { items: rows2, payload: doc, text: lines.join("\n"), reportDir: outDir, document: { file: out2, rewritten: true } };
 }

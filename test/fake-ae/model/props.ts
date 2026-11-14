@@ -1004,6 +1004,13 @@ export class PropertyApi extends PropertyBaseApi {
     const p = this._p;
     const key = this._key('setValueAtKey', k);
     this._checkWritable('setValueAtKey');
+    if (p.pvt === 'MARKER') {
+      // the marker at that key replaced, the count unchanged; one read with keyValue keeps its protectedRegion, a new MarkerValue clears it (p44 a_marker)
+      if (!(v instanceof MarkerValueApi)) throw paramError('setValueAtKey', 2, 'Value is not a MarkerValue.');
+      key.v = v._clone();
+      this._host._trap('marker-rewrite-in-place', this._path(), `marker ${String(k)} replaced in place`);
+      return;
+    }
     key.v = p.pvt === 'TEXT_DOCUMENT' ? this._host._textIn(p, v, key.v as TextState) : coerce(this._host, p, v, 'setValueAtKey', 2);
     checkShapeKeys(this._host, p);
   }

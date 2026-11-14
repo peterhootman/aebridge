@@ -36,5 +36,5 @@ export type { GateOptions, GateResult, GateProblem, GateWarning, GateInclude } f
 export { probe, ingest as probeIngest, ingestAll as probeIngestAll, resultTargets, resolveProbe, parseMatchnameTables } from './probe.ts';
 export type { ProbeOptions, ProbeRun, ProbeScriptRun, IngestOptions, IngestReport, IngestStatus } from './probe.ts';
 
-export { ingestEvidence, owedEvidence, readBundleManifest, readEvidence, stepsAfter, FRAME_WAIT_MS } from './evidence.ts';
+export { ingestEvidence, owedEvidence, readBundleManifest, readEvidence, RUNTIME_WARNING_LEVELS, stepsAfter, updateRunAfter, FRAME_WAIT_MS } from './evidence.ts';
 export type { EvidenceOptions, EvidenceResult, EvidenceFrame, CompareHookContext, LayerRow } from './evidence.ts';

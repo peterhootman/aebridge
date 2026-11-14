@@ -41,7 +41,9 @@ test('aeb build ae --update finds the export and the next pass the merge read, a
     assert.match(r.stdout, new RegExp(`^update bundle handoff/home-02 \\(build [0-9A-Z]{26}, updating build ${BUILD_ID}\\)$`, 'm'));
     assert.match(r.stdout, /^entry handoff\/home-02\/home-update\.jsx$/m);
     assert.match(r.stdout, /^plan: 1 setKeys, 1 setBuildId; REPORT\.md lists every op$/m);
-    assert.match(r.stdout, /NOT RUNNABLE YET/);
+    assert.match(r.stdout, /^next: with the project export A was taken from open and saved in After Effects, run handoff\/home-02\/home-update\.jsx \(File > Scripts > Run Script File\) or aeb ae run handoff\/home-02$/m);
+    assert.match(r.stdout, /^then export it again: aeb ae run handoff\/home-02\/aeb-export\.jsx$/m);
+    assert.doesNotMatch(r.stdout, /NOT RUNNABLE/);
     const manifest = JSON.parse(readFileSync(path.join(cwd, 'handoff', 'home-02', 'manifest.json'), 'utf8')) as { mode: string; base: { buildId: string } };
     assert.deepEqual([manifest.mode, manifest.base.buildId], ['update', BUILD_ID]);
     assert.match(readFileSync(path.join(cwd, 'handoff', 'home-02', 'REPORT.md'), 'utf8'), /fig:12:50\/transform\/scale/);

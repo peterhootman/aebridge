@@ -1694,8 +1694,8 @@ export interface RunJson {
       rovingTimes?: Record<string, number[]>;
     }
   >;
-  // scottlaren's record shape, hand ES3; every code is a docs/report-codes.md code
-  warnings: { type: 'layer' | 'preset' | 'command' | 'font' | 'text' | 'evidence'; code: string; layerName?: string; token?: string; detail: string }[];
+  // scottlaren's record shape, hand ES3; every code is a docs/report-codes.md code. at: an update op's pointer, on the update's own rows
+  warnings: { type: 'layer' | 'preset' | 'command' | 'font' | 'text' | 'evidence'; code: string; layerName?: string; token?: string; detail: string; at?: string }[];
   // the import summary the report palette prints and evidence ingest compares with the manifest
   summary: {
     layers: number;
@@ -1720,6 +1720,19 @@ export interface RunJson {
   fontsProject?: { missingOrSubstituted: string[]; used: string[] }; // app.project fonts (6.8; usedFonts on 24.5+)
   fatal?: { step: string; error: string; line: number }; // the run stopped early: the step and error that stopped it
   evidenceDir?: string; // set when EVIDENCE/ could not be used and the channel was saved at the bundle root instead
+  // an update's run (97-update.jsx): the build it updated, its ops and how many were written, and how it ended. 'refused': nothing was
+  // written (the rows say why); 'failed': op `failed.op` threw and the update was taken back, `undone` saying how ('undo', 'reopen', or
+  // 'none' where neither took, UPDATE_ROLLBACK_FAILED); before: the copy saved before the first write. layers then holds what the run added.
+  update?: {
+    base: string;
+    ops: number;
+    done: number;
+    status: 'done' | 'refused' | 'failed';
+    refusals: number;
+    before?: string;
+    undone?: 'undo' | 'reopen' | 'none' | 'nothing';
+    failed?: { op: number; kind: string; at: string; step: string; error: string; line: number };
+  };
 }
 
 // the exact contents of compare.json (section 8, recipe in 12.7)

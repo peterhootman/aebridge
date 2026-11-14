@@ -187,6 +187,7 @@ export abstract class LayerApi extends ApiObject implements Owner {
     return this._name;
   }
   set name(v: unknown) {
+    this._refuseLocked('name');
     this._name = String(v);
     this._nameSet = true;
     const source = (this as unknown as { _source?: { _name: string } | null })._source;
@@ -292,6 +293,7 @@ export abstract class LayerApi extends ApiObject implements Owner {
     return this._startTime;
   }
   set startTime(v: unknown) {
+    this._refuseLocked('startTime');
     const s = Number(v);
     const d = s - this._startTime;
     this._startTime = s;
@@ -311,18 +313,21 @@ export abstract class LayerApi extends ApiObject implements Owner {
     return this._inPoint;
   }
   set inPoint(v: unknown) {
+    this._refuseLocked('inPoint');
     this._inPoint = Number(v);
   }
   get outPoint(): number {
     return this._outPoint;
   }
   set outPoint(v: unknown) {
+    this._refuseLocked('outPoint');
     this._outPoint = Number(v);
   }
   get stretch(): number {
     return this._stretch;
   }
   set stretch(v: unknown) {
+    this._refuseLocked('stretch');
     const s = Number(v);
     const old = this._stretch;
     this._stretch = s;
@@ -349,10 +354,21 @@ export abstract class LayerApi extends ApiObject implements Owner {
    * layer jump. The bridge writes positions already in parent space, so it must use setParentWithJump (6.2).
    */
   set parent(v: unknown) {
+    this._refuseLocked('parent');
     this._setParent(v, false);
   }
   setParentWithJump(v: unknown): void {
+    this._refuseLocked('parent');
     this._setParent(v, true);
+  }
+  /**
+   * p46 locked: a locked layer refuses its name, startTime, stretch, inPoint and parent (setParentWithJump included, which names the attribute
+   * `parent`) and a move of itself, and takes every other write (locked-refuses, locked-accepts). outPoint and moveToEnd were not read, and the
+   * fake refuses them too, which is the pessimistic side.
+   */
+  _refuseLocked(member: string, call = false): void {
+    if (!this._locked) return;
+    throw aeError(`Can not ${call ? 'call method' : 'set attribute'} ${LQ}${member}${RQ} on Layer ${LQ}${this.name}${RQ} because the Layer is locked.`, 'locked-refuses');
   }
   _setParent(v: unknown, jump: boolean): void {
     let next: LayerApi | null = null;
@@ -449,16 +465,20 @@ export abstract class LayerApi extends ApiObject implements Owner {
     list.splice(Math.max(0, Math.min(list.length, to)), 0, this);
   }
   moveToBeginning(): void {
+    this._refuseLocked('moveToBeginning', true);
     this._move(0);
   }
   moveToEnd(): void {
+    this._refuseLocked('moveToEnd', true);
     this._move(this._comp._layers.length);
   }
   moveAfter(other: unknown): void {
+    this._refuseLocked('moveAfter', true);
     if (!(other instanceof LayerApi) || other._comp !== this._comp || other === this) throw paramError('moveAfter', 1, 'Value is not another layer of this composition.');
     this._move(this._comp._layers.indexOf(other) + (this._comp._layers.indexOf(this) < this._comp._layers.indexOf(other) ? 0 : 1));
   }
   moveBefore(other: unknown): void {
+    this._refuseLocked('moveBefore', true);
     if (!(other instanceof LayerApi) || other._comp !== this._comp || other === this) throw paramError('moveBefore', 1, 'Value is not another layer of this composition.');
     this._move(this._comp._layers.indexOf(other) - (this._comp._layers.indexOf(this) < this._comp._layers.indexOf(other) ? 1 : 0));
   }

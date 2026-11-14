@@ -259,19 +259,24 @@ AEB.presetPath = function (ctx, ref) {
   return a && a.path ? String(a.path) : null;
 };
 
-// Removes layers of comp that the build did not make (the stray Shape Layer of the nothing-selected signature),
-// at most n of them. Returns the number removed.
-AEB.removeStrayLayers = function (ctx, comp, cIR, layer, n) {
-  var known = {}, map = ctx.layerMap[cIR.id] || {}, k, i, l, removed = 0;
-  for (k in map) {
-    if (AEB.has(map, k) && map[k]) {
-      known[String(AEB.layerIdOf(map[k]))] = true;
-    }
+// The Layer.ids a comp holds, as the keys of an object.
+AEB.layerIdSet = function (comp) {
+  var out = {}, i;
+  for (i = 1; i <= comp.numLayers; i++) {
+    out[String(AEB.layerIdOf(comp.layer(i)))] = true;
   }
-  known[String(AEB.layerIdOf(layer))] = true;
+  return out;
+};
+
+// Removes the layers an apply made (the stray Shape Layer of the nothing-selected signature): those whose Layer.id `before`, the ids
+// the comp held before the apply, does not hold, at most n of them. A layer that stood before the apply is never touched, so an update
+// leaves the animator's layers alone: the rule this replaces walked from the bottom and removed the first layer the run had not made,
+// which in an update is the animator's (P3-14, fake case E). Returns the number removed.
+AEB.removeStrayLayers = function (ctx, comp, before, n) {
+  var i, l, removed = 0;
   for (i = comp.numLayers; i >= 1 && removed < n; i--) {
     l = comp.layer(i);
-    if (!AEB.has(known, String(AEB.layerIdOf(l)))) {
+    if (!AEB.has(before, String(AEB.layerIdOf(l)))) {
       l.remove();
       removed++;
     }
@@ -282,7 +287,7 @@ AEB.removeStrayLayers = function (ctx, comp, cIR, layer, n) {
 // Steps 2 to 5 of the preset protocol for one gradient paint whose Type, Start and End are set. Returns null on
 // success, else the reason (the caller runs the fallback).
 AEB.applyGradientPreset = function (ctx, layer, ipath, item, info) {
-  var comp = info.comp, rel = AEB.presetPath(ctx, item.preset), f, root, n0, g0, n1, g1, t0, why = null, applyErr = null, i;
+  var comp = info.comp, rel = AEB.presetPath(ctx, item.preset), f, root, n0, g0, n1, g1, t0, why = null, applyErr = null, i, before;
   ctx.run.summary.presets++;
   if (!rel) {
     return 'the BuildDoc names no preset file for this paint';
@@ -303,6 +308,7 @@ AEB.applyGradientPreset = function (ctx, layer, ipath, item, info) {
     return AEB.resolve(layer, [AEB.ROOT_VECTORS]).numProperties;
   };
   n0 = comp.numLayers;
+  before = AEB.layerIdSet(comp);
   g0 = root();
   ctx.step = 'shape ' + item.id + ' preset';
   AEB.resolve(layer, ipath).selected = true;
@@ -316,7 +322,7 @@ AEB.applyGradientPreset = function (ctx, layer, ipath, item, info) {
   g1 = root();
   ctx.run.presets.push({ token: info.token, item: String(item.id), n0: n0, n1: n1, g0: g0, g1: g1, ms: AEB.now() - t0 });
   if (n1 > n0) {
-    AEB.removeStrayLayers(ctx, comp, info.cIR, layer, n1 - n0);
+    AEB.removeStrayLayers(ctx, comp, before, n1 - n0);
     why = 'nothing was selected at the apply: a new shape layer received the gradient (numLayers ' + n0 + ' -> ' + n1 + '; removed)';
   } else if (g1 > g0) {
     for (i = g1; i > g0; i--) {

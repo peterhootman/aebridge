@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { evidenceStamps, noEvidenceProblems, owedEvidence, stoppedReason } from './ae.ts';
+import { evidenceStamps, noEvidenceProblems, owedEvidence, stoppedReason, updateOutcome } from './ae.ts';
 import { tempDir } from './test-util.ts';
 
 function bundle(manifest: Record<string, unknown> = { name: 'home', entry: 'home.jsx' }): string {
@@ -98,4 +98,43 @@ test('a loose script and a launch through AfterFX.exe, which may return at the h
 test('stoppedReason reads the words back, and a name of no shape reads as none', () => {
   assert.equal(stoppedReason('stopped-12-at-roots-NO_COMP-select-the-comp-.txt'), 'at roots NO_COMP select the comp');
   assert.equal(stoppedReason('stopped.txt'), '');
+});
+
+/** A run.json as an update's run leaves it through the file channel: the shape runJsonProblems reads, and the update block. */
+function updateRun(dir: string, update: Record<string, unknown>, warnings: Record<string, unknown>[], fatal?: Record<string, unknown>): void {
+  const run = { app: {}, pref: {}, buildId: 'B2', calibration: '26.5-mac', layers: {}, summary: {}, chunks: [], warnings, presets: [], easeArityAdjusted: [], commands: [], frames: [], channel: 'folders', projectPath: '', update, ...(fatal ? { fatal } : {}) };
+  writeFileSync(path.join(dir, 'EVIDENCE', 'run.json'), JSON.stringify(run));
+}
+
+test('aeb ae run reads how an update ended from the run.json its launch left, since After Effects answers 0 to a refusal and a failure too', () => {
+  const update = { name: 'home', entry: 'home-update.jsx', mode: 'update' };
+  const script = (dir: string): string => path.join(dir, 'home-update.jsx');
+  // refused: every refusal a row, at its level, with its pointer, and the run stops there
+  const refused = bundle(update);
+  const before = evidenceStamps(refused);
+  updateRun(refused, { base: 'B1', ops: 3, done: 0, status: 'refused', refusals: 2 }, [
+    { type: 'layer', code: 'UPDATE_STALE', layerName: 'Close', token: 'aeb:fig:1:2', detail: 'op 1 (setStatic fig:1:2/opacity): "Close": reads 70', at: 'fig:1:2/opacity' },
+    { type: 'layer', code: 'UPDATE_TARGET_MISSING', detail: 'op 2 (relabel fig:1:3/ae/label): gone' },
+    { type: 'font', code: 'FONT_SUBSTITUTED', detail: 'not the update\'s own' },
+  ], { step: 'update checks', error: 'UPDATE_STALE: op 1 (setStatic fig:1:2/opacity): "Close": reads 70', line: 0 });
+  const r = updateOutcome(script(refused), before, 'ae');
+  assert.deepEqual(r?.items.map((i) => [i.level, i.code, i.at ?? null]), [['error', 'UPDATE_STALE', 'fig:1:2/opacity'], ['error', 'UPDATE_TARGET_MISSING', null]]);
+  assert.equal(r?.done, false);
+  assert.match(r?.line ?? '', /^the update refused before its first write, so the project is as it was: 2 problem\(s\), the first: UPDATE_STALE: /);
+  // failed: how it was taken back
+  const failed = bundle(update);
+  updateRun(failed, { base: 'B1', ops: 3, done: 1, status: 'failed', refusals: 0, undone: 'undo', failed: { op: 2, kind: 'setStatic', at: 'fig:1:3/opacity', step: 'update op 2 setStatic', error: 'After Effects error: refused', line: 1 } }, [
+    { type: 'layer', code: 'UPDATE_FAILED', detail: 'op 2 failed' },
+  ]);
+  const f = updateOutcome(script(failed), new Map(), 'ae');
+  assert.deepEqual([f?.done, f?.items.map((i) => i.code)], [false, ['UPDATE_FAILED']]);
+  assert.equal(f?.line, 'the update failed at op 2 (setStatic fig:1:3/opacity), and one Undo took it back: After Effects error: refused');
+  // done: one line, and the next step stands
+  const done = bundle(update);
+  updateRun(done, { base: 'B1', ops: 3, done: 3, status: 'done', refusals: 0, before: 'EVIDENCE/before-01.aep' }, []);
+  assert.deepEqual(updateOutcome(script(done), new Map(), 'ae'), { items: [], line: 'the update wrote 3 of 3 op(s), after saving the project as it stood as EVIDENCE/before-01.aep; one Edit > Undo in After Effects takes it all back', done: true });
+  // a run.json from before the launch is not this launch's, and a build's entry or the exporter has no update to read
+  assert.equal(updateOutcome(script(done), evidenceStamps(done), 'ae'), null);
+  assert.equal(updateOutcome(path.join(done, 'aeb-export.jsx'), new Map(), 'ae'), null);
+  assert.equal(updateOutcome(path.join(bundle(), 'home.jsx'), new Map(), 'ae'), null);
 });

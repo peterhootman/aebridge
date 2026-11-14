@@ -61,7 +61,6 @@ const KNOWN: Record<string, [RegExp, string][]> = {
   ],
   p41_identity: [
     [/\.id$|\.source$|\.sourceId$|\.firstLayerSource$/, 'ids differ in value, which no test reads: their order within a comp is compared in its own test below'],
-    [/\.dirty_after_(save|open)$/, 'project.dirty reads true on the fake at all times (dirty-reads-and-writes, pending)'],
     [/\.active_after_open$|\.reopened\.time_new\.layers\.0\.posValue\.[01]$/, 'what a reopen leaves in the viewer and where it puts the playhead are not modeled, and no test reads either'],
   ],
   p19_outer_side: [

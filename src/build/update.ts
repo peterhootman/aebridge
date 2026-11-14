@@ -298,6 +298,10 @@ class Planner {
       this.error('UPDATE_TARGET_MISSING', `"${here.layer.name}" ${pointer}: the merged document's build holds no property at ${own.join(' > ')} and none of its group stands at a known default, so there is no value to write`, key);
       return;
     }
+    if (leaf.type === 'NoValue' || leaf.type === 'Custom') {
+      this.unsupported(key, `${own.join(' > ')}, a value no script can write (a gradient's colors go on through a preset, which an update does not apply)`);
+      return;
+    }
     const value = at(here.layer, pointer);
     const aeHolds = change.ae && change.result === 'next' && 'other' in change ? change.other : change.result === 'perKey' ? value : at(this.before.get(id), pointer);
     const was = this.was(target, path);
@@ -377,7 +381,10 @@ class Planner {
       if (path !== undefined) defs[ref] = path;
     }
     const refs: Record<string, number> = {};
-    for (const id of [layer.parent, layer.matte?.source, layer.helperOf]) {
+    // every layer it names: its parent, its track matte, a crop's matte, a Set Matte's source (the runtime writes it as an index once the layers stand), its owner
+    const setMattes = (layer.effects ?? []).flatMap((fx) => (fx.kind === 'setMatte' ? [fx.source] : []));
+    const cropMatte = layer.kind === 'footage' ? layer.crop?.matteLayer : undefined;
+    for (const id of [layer.parent, layer.matte?.source, cropMatte, ...setMattes, layer.helperOf]) {
       if (id === undefined || this.added.has(id)) continue;
       const known = this.ids?.layers[id];
       if (known !== undefined) refs[id] = known;

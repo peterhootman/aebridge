@@ -102,7 +102,8 @@ test('piece 3: the update bundle holds the plan in chunks, its entry, the export
     assert.match(report, /^# Update home \(01JBUPDATENEXT000000000000\)/);
     assert.match(report, /Updates build `01JBUPDATEBASE000000000000`/);
     assert.match(report, /\| 1 \| Close \| `fig:12:21\/opacity` \| 50 \|/);
-    assert.match(report, /NOT RUNNABLE YET/);
+    assert.match(report, /^- Once it has run, one Edit > Undo in After Effects takes the whole update back\.$/m);
+    assert.doesNotMatch(report, /NOT RUNNABLE/);
     // the snapshot: the merged document as doc, next as the ancestor, the ids export A read; expected.export.json is the ancestor's, build 2's
     const snap = JSON.parse(readFileSync(res.snapshot, 'utf8')) as Snapshot;
     assert.equal(snap.buildId, B2);

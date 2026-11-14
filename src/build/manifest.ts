@@ -61,6 +61,8 @@ export interface ManifestLiteral {
   buildId: string;
   aeTarget: string;
   mode: 'new' | 'update';
+  // an update's: the build every comp's `aeb` marker must hold before the run writes anything (BUILD_ID_MISMATCH), and the one setBuildId replaces
+  base?: string;
   name: string;
   chunks: ManifestChunk[];
   assets: ManifestAsset[];

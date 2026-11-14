@@ -93,6 +93,19 @@ function mergeMarkdown(doc: AeirProject, items: readonly ReportItem[], inputs: {
   return `${lines.join('\n')}\n`;
 }
 
+/**
+ * The handoff folder of the build a merge read, which `aeb build ae --update` takes: --base where it is that bundle, the folder the snapshot was found in where it
+ * is the bundle (the portable copy), or the bundle the snapshot names from the folder that holds .aeb (P3-28). Null where none holds that build's manifest.
+ */
+function baseHandoff(base: { file: string; snapshot: { buildId: string; bundle?: string } }, given: string | undefined): string | null {
+  const dir = path.dirname(base.file);
+  const named = base.snapshot.bundle;
+  for (const place of [given, dir, named === undefined ? undefined : path.resolve(dir, '..', '..', '..', named)]) {
+    if (place !== undefined && readBundleManifest(place)?.manifest.buildId === base.snapshot.buildId) return place;
+  }
+  return null;
+}
+
 export function runMerge(ctx: CommandContext): CommandResult {
   const stage = ctx.spec.stage;
   // P3-20: this flag stays a v1 acceptance row, and it is refused before it can read as done
@@ -176,8 +189,10 @@ export function runMerge(ctx: CommandContext): CommandResult {
   const again = ['aeb merge', '--ae', shellArg(shown(aeFile)), ...(nextFile !== null ? ['--next', shellArg(shown(nextFile))] : []), ...(baseArg !== undefined ? ['--base', shellArg(baseArg)] : []), '-o', shellArg(shown(out)), ...(prefer !== undefined ? ['--prefer', prefer] : [])].join(' ');
   writeFileSync(md, mergeMarkdown(doc, rows, { ae: shown(aeFile), next: nextFile === null ? null : shown(nextFile), again }));
 
-  const name = readBundleManifest(base.bundle)?.manifest.name ?? bundleName(doc.meta.name);
-  const baseShown = shown(baseArg !== undefined ? resolvePath(ctx, baseArg) : path.dirname(base.file));
+  // --update takes the handoff folder of the build the merge read, which holds its manifest (piece 3 of docs/dev-notes/phase3-update-plan.md), never .aeb
+  const handoff = baseHandoff(base, baseArg !== undefined ? resolvePath(ctx, baseArg) : undefined);
+  const name = (handoff !== null ? readBundleManifest(handoff)?.manifest.name : undefined) ?? readBundleManifest(base.bundle)?.manifest.name ?? bundleName(doc.meta.name);
+  const baseShown = handoff !== null ? shellArg(shown(handoff)) : `<the handoff folder of build ${base.snapshot.buildId}>`;
   const count = (level: ReportItem['level']): number => rows.filter((i) => i.level === level).length;
   const said = rows.filter((i) => i.level === 'conflict' || i.level === 'needs-human' || i.level === 'warn' || i.code === 'ANIMATOR_NOTE').map((i) => `${i.level === 'info' ? 'note' : i.level} ${i.code}${i.at !== undefined ? ` ${oneLine(i.at)}` : ''}: ${oneLine(i.message)}`);
   const lines = [
@@ -186,7 +201,7 @@ export function runMerge(ctx: CommandContext): CommandResult {
     ...(copied !== null ? [`copied its images to ${shown(copied)}`] : []),
     `${count('conflict')} conflict(s), ${count('needs-human')} for a human, against build ${base.snapshot.buildId}: ${Object.keys(doc.merge?.changed ?? {}).length} changed, ${doc.merge?.humanLayers.length ?? 0} human layer(s), ${doc.merge?.deletedLayers.length ?? 0} deleted, ${doc.merge?.removedLayers.length ?? 0} removed`,
     ...said,
-    `next: aeb build ae ${shellArg(shown(out))} --update ${shellArg(baseShown)} -o ${shellArg(shown(nextHandoffDir(ctx.io.cwd, name)))}`,
+    `next: aeb build ae ${shellArg(shown(out))} --update ${baseShown} -o ${shellArg(shown(nextHandoffDir(ctx.io.cwd, name)))}`,
   ];
   return { items: rows, payload: doc, text: lines.join('\n'), reportDir: outDir, document: { file: out, rewritten: true } };
 }

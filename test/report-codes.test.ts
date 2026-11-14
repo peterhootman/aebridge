@@ -68,6 +68,8 @@ export function emittedCodes(): Map<string, Set<string>> {
     const text = readFileSync(f, 'latin1');
     for (const m of text.matchAll(new RegExp(`AEB\\.warn\\(\\s*ctx\\s*,\\s*'[a-z]+'\\s*,\\s*${CODE}`, 'g'))) add(m[1] as string, f);
     for (const m of text.matchAll(new RegExp(`AEB\\.error\\(\\s*${CODE}`, 'g'))) add(m[1] as string, f);
+    // an update's refusals before its first write, which reach run.json's warnings through AEB.warn (97-update.jsx)
+    for (const m of text.matchAll(new RegExp(`AEB\\.updRefuse\\(\\s*ctx\\s*,\\s*${CODE}`, 'g'))) add(m[1] as string, f);
   }
   return found;
 }
@@ -144,6 +146,7 @@ test('evidence ingest reports every runtime warning at a level its row lists', a
   const runtimeCodes = new Set<string>();
   for (const f of [...files('runtime/src', /\.jsx$/), ...files('runtime/lib', /\.jsx$/)]) {
     for (const m of readFileSync(f, 'latin1').matchAll(new RegExp(`AEB\\.warn\\(\\s*ctx\\s*,\\s*'[a-z]+'\\s*,\\s*${CODE}`, 'g'))) runtimeCodes.add(m[1] as string);
+    for (const m of readFileSync(f, 'latin1').matchAll(new RegExp(`AEB\\.updRefuse\\(\\s*ctx\\s*,\\s*${CODE}`, 'g'))) runtimeCodes.add(m[1] as string);
   }
   const bad: string[] = [];
   for (const c of runtimeCodes) {

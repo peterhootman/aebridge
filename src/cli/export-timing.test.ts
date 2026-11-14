@@ -103,4 +103,9 @@ test('the step after a launch: a build goes to its evidence, and an exporter to 
   assert.match(nextStep(path.join(bundle, 'aeb-export.jsx'), bundle, home) as string, /aeb ae ingest x-01\/EVIDENCE\/export-10\.json -o /, 'the file channel\'s, when it is newer');
   assert.equal(nextStep(path.join(bundle, 'x.jsx'), bundle, home), 'next: aeb evidence ingest x-01');
   assert.equal(nextStep(path.join(home, 'state.jsx'), home, home), null, 'a loose script has no evidence to ingest');
+  // an update's run goes to its exporter, whose export the update's gate reads: evidence ingest is a fresh build's step
+  const update = path.join(home, 'x-02');
+  mkdirSync(update);
+  writeFileSync(path.join(update, 'manifest.json'), JSON.stringify({ name: 'x', entry: 'x-update.jsx', mode: 'update' }));
+  assert.equal(nextStep(path.join(update, 'x-update.jsx'), update, home), 'next: aeb ae run x-02/aeb-export.jsx');
 });

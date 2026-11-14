@@ -53,6 +53,12 @@ export interface FakeAeOptions {
   editTextMaxChars?: number;
   /** Real folders whose paths the call log prints as <label> (runJsx adds the bundle as <bundle>). */
   displayRoots?: Record<string, string>;
+  /**
+   * Whether the project keeps an undo history (default true): one step per undo group with a write in it and one per run of writes outside
+   * any, which app.executeCommand(16) takes back (p44, p59). false is After Effects with no history to undo, as after a close and an open
+   * (p59 reopen): an Undo changes nothing, which is how a test reaches the update's close-and-reopen fallback (P3-75).
+   */
+  undoHistory?: boolean;
 }
 
 /** One host interaction. Read-only calls are omitted unless logReads is set; every throw is kept. */

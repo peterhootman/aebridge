@@ -113,7 +113,7 @@ test('with no --next the merge is two-way, and source.next says so', async () =>
   assert.equal(doc.meta.source.kind === 'ae' ? doc.meta.source.next : 'x', undefined);
 });
 
-test('the next line is the update build with real values, each one word, and --base is the folder it names', async () => {
+test('the next line is the update build with real values, each one word, and --update the handoff folder of the build the merge read', async () => {
   const cwd = tempDir();
   await ingested(cwd);
   mkdirSync(path.join(cwd, 'my work'));
@@ -121,8 +121,9 @@ test('the next line is the update build with real values, each one word, and --b
   const bundle = await run(['merge', '--ae', 'my work/home.ae.aeir.json', '--base', 'handoff/home-01', '-o', 'my work/home.merged.aeir.json'], cwd);
   assert.equal(bundle.code, 0, bundle.stderr);
   assert.ok(bundle.stdout.includes(`next: aeb build ae ${shellArg('my work/home.merged.aeir.json')} --update handoff/home-01 -o handoff/home-02\n`), bundle.stdout);
+  // found in .aeb, the snapshot names its bundle: --update takes that folder, which holds the manifest, and never .aeb (found live, 2026-11-13)
   const found = await run(['merge', '--ae', 'work/home.ae.aeir.json', '-o', 'work/m.aeir.json'], cwd);
-  assert.ok(found.stdout.includes(`--update .aeb/builds/${BUILD_ID} -o handoff/home-02`), found.stdout);
+  assert.ok(found.stdout.includes(`next: aeb build ae work/m.aeir.json --update handoff/home-01 -o handoff/home-02\n`), found.stdout);
 });
 
 test('--prefer takes ae or next and nothing else, and --ae and -o are required', async () => {

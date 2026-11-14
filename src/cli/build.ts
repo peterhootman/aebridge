@@ -7,7 +7,6 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { BuildError, buildAe, bundleName, type BuildOptions } from '../build/index.ts';
-import { UPDATE_RUNTIME_PENDING } from '../build/report.ts';
 import type { UpdateInputs } from '../build/build.ts';
 import type { AeirProject, ExportDoc, ReportItem } from '../ir/index.ts';
 import { partFiles, readAepChannel } from '../roundtrip/index.ts';
@@ -155,7 +154,8 @@ export function runBuildAe(ctx: CommandContext): CommandResult {
         `entry ${rel(result.entry)}`,
         `snapshot ${rel(result.snapshot)}`,
         `plan: ${counted}; REPORT.md lists every op`,
-        oneLine(UPDATE_RUNTIME_PENDING),
+        `next: with the project export A was taken from open and saved in After Effects, run ${rel(result.entry)} (File > Scripts > Run Script File) or aeb ae run ${shellArg(rel(result.dir))}`,
+        `then export it again: aeb ae run ${shellArg(rel(path.join(result.dir, 'aeb-export.jsx')))}`,
       ].join('\n');
       const report = namingIr(result.report, shown);
       return { items: report, payload: { ...result, report }, text, reportDir: result.dir, document: { file }, settles: path.dirname(file) };

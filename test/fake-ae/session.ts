@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { readChannelParts, walkRifx, type RifxChunk } from '../../src/ae/rifx.ts';
-import { FakeAe } from './host.ts';
+import { FakeAe, type RunOutcome } from './host.ts';
 import { findEntry, FULL_OVERRIDE, FULL_PRELUDE, resolveExporter } from './index.ts';
 import { FakeAeError, type ExportDoc, type FakeAeOptions } from './types.ts';
 import { realToVirtual, virtualBase } from './vfs.ts';
@@ -29,11 +29,20 @@ export class FakeSession {
     return { real, virtual };
   }
 
-  /** The bundle's entry, on the project as it stands. */
-  build(bundleDir: string, opts: { entry?: string } = {}): void {
-    const { real } = this.enter(bundleDir);
+  /**
+   * The bundle's entry, on the project as it stands, and what the script returned. unattended: as `aeb ae run` launches it, EVIDENCE/.unattended
+   * beside it for the length of the run, so no palette opens and a run that saves no evidence leaves its reason in a file's name.
+   */
+  build(bundleDir: string, opts: { entry?: string; unattended?: boolean; label?: string } = {}): RunOutcome {
+    const { real, virtual } = this.enter(bundleDir);
     const entry = opts.entry ? path.resolve(real, opts.entry) : findEntry(real);
-    this.fake.run({ file: realToVirtual(entry), label: 'build' });
+    const sidecar = `${virtual}/EVIDENCE/.unattended`;
+    if (opts.unattended === true) this.fake._vfs.writeFile(sidecar, Buffer.alloc(0));
+    try {
+      return this.fake.run({ file: realToVirtual(entry), label: opts.label ?? 'build' });
+    } finally {
+      if (opts.unattended === true) this.fake._vfs.remove(sidecar);
+    }
   }
 
   /** A script of the caller's, as `aeb ae run` runs a loose .jsx. Returns its value, and throws what the script threw. */

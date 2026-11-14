@@ -1271,6 +1271,90 @@ test('remap-read-clamps: a read clamps to the nested duration, the time stands, 
   assert.equal(v.back, 2.5);
 });
 
+test('locked-refuses: a locked layer refuses its name, timing, parent and moves in AE\'s words, and takes every other write (p46)', () => {
+  const { value } = snippet(`${SETUP}
+    var other = comp.layers.addShape();
+    shape.locked = true;
+    var op = shape.property('ADBE Transform Group').property('ADBE Opacity');
+    ({
+      name: shape.name,
+      refused: [
+        T(function () { shape.name = 'x'; }), T(function () { shape.startTime = 1; }), T(function () { shape.stretch = 50; }),
+        T(function () { shape.inPoint = 0.5; }), T(function () { shape.parent = other; }), T(function () { shape.setParentWithJump(other); }),
+        T(function () { shape.moveAfter(other); }), T(function () { shape.moveBefore(other); }), T(function () { shape.moveToBeginning(); })
+      ],
+      taken: [T(function () { op.setValue(40); return op.value; }), T(function () { shape.label = 5; return shape.label; }), T(function () { shape.enabled = false; return shape.enabled; })],
+      neighbour: T(function () { other.moveAfter(shape); return other.index; }),
+      kept: [shape.name, shape.startTime, shape.stretch, shape.parent === null]
+    })`);
+  const v = value as { name: string; refused: string[]; taken: unknown[]; neighbour: unknown; kept: unknown[] };
+  const attr = (m: string): string => `ERR Error: ${AE}Can not set attribute “${m}” on Layer “${v.name}” because the Layer is locked.`;
+  const call = (m: string): string => `ERR Error: ${AE}Can not call method “${m}” on Layer “${v.name}” because the Layer is locked.`;
+  assert.deepEqual(v.refused, [attr('name'), attr('startTime'), attr('stretch'), attr('inPoint'), attr('parent'), attr('parent'), call('moveAfter'), call('moveBefore'), call('moveToBeginning')]);
+  assert.deepEqual(v.taken, [40, 5, false]);
+  assert.equal(v.neighbour, 2, 'a neighbour moves against it');
+  assert.deepEqual(v.kept, [v.name, 0, 100, true]);
+});
+
+test('marker-rewrite-in-place: setValueAtKey replaces a marker, and one read, changed and written back keeps its protected region (p44)', () => {
+  const { value } = snippet(`${SETUP}
+    var m = comp.markerProperty, mv = new MarkerValue('aeb');
+    mv.setParameters({ buildId: 'B1' });
+    mv.protectedRegion = true;
+    m.setValueAtTime(0, mv);
+    var read = m.keyValue(1), params = read.getParameters();
+    params.buildId = 'B2';
+    read.setParameters(params);
+    m.setValueAtKey(1, read);
+    var kept = [m.numKeys, m.keyValue(1).getParameters().buildId, m.keyValue(1).protectedRegion];
+    m.setValueAtKey(1, new MarkerValue('aeb'));
+    ({ kept: kept, fresh: m.keyValue(1).protectedRegion })`);
+  assert.deepEqual(value, { kept: [1, 'B2', true], fresh: false });
+});
+
+test('undo-command, undo-empty-group, undo-nothing, dirty-reads-and-writes: one Undo takes back one group, an empty group is no step, and the history goes with a close (p44, p59)', () => {
+  const { value } = snippetFiles(`${SETUP}
+    var f = new File('/undo/u.aep');
+    function compC() { var i; for (i = 1; i <= app.project.numItems; i++) { if (app.project.item(i).name === 'C') { return app.project.item(i); } } return null; }
+    function opacity() { return compC().layer(1).property('ADBE Transform Group').property('ADBE Opacity').value; }
+    shape.property('ADBE Transform Group').property('ADBE Opacity').setValue(90);
+    app.project.save(f);
+    var saved = app.project.dirty;
+    app.beginUndoGroup('update');
+    app.project.items.addFolder('sentinel');
+    comp.layer(1).property('ADBE Transform Group').property('ADBE Opacity').setValue(40);
+    app.project.save(new File('/undo/copy.aep'));
+    app.project.save(f);
+    app.beginUndoGroup('inside');
+    comp.layer(1).property('ADBE Transform Group').property('ADBE Opacity').setValue(30);
+    app.endUndoGroup();
+    app.endUndoGroup();
+    var written = [opacity(), app.project.numItems, app.project.dirty];
+    app.executeCommand(16);
+    var undone = [opacity(), app.project.numItems, app.project.dirty, app.project.file.name];
+    var held = T(function () { return comp.name; });
+    compC().layer(1).property('ADBE Transform Group').property('ADBE Opacity').setValue(20);
+    app.beginUndoGroup('empty');
+    app.endUndoGroup();
+    app.executeCommand(16);
+    var afterEmpty = opacity();
+    app.project.save(f);
+    app.project.close(CloseOptions.DO_NOT_SAVE_CHANGES);
+    app.open(f);
+    var reopened = app.project.dirty;
+    app.executeCommand(16);
+    ({ saved: saved, written: written, undone: undone, held: held, afterEmpty: afterEmpty, reopened: reopened, nothing: [opacity(), app.project.dirty] })`, { '/undo/.keep': Buffer.alloc(0) });
+  assert.deepEqual(value, {
+    saved: false,
+    written: [30, 2, true],
+    undone: [90, 1, true, 'u.aep'],
+    held: 'ERR ReferenceError: Object is invalid',
+    afterEmpty: 90,
+    reopened: false,
+    nothing: [90, false],
+  });
+});
+
 test('every trap in traps.json was exercised above, and traps.json lists exactly the ids the fake raises', () => {
   const ids = TRAPS.traps.map((t) => t.id);
   assert.equal(new Set(ids).size, ids.length, 'duplicate trap ids');

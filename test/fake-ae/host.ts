@@ -22,8 +22,8 @@ import { ApplicationApi, ControlApi, DollarApi, newWindow, VERSION_STRINGS } fro
 import { ENUMS, ENUMS_246 } from './model/enums.ts';
 import { encodePath, FileApi, FolderApi, resolveScriptPath } from './model/files.ts';
 import {
-  AVItemApi, CompItemApi, FileSourceApi, FolderItemApi, FootageItemApi, ItemApi, OutputModuleApi, PlaceholderSourceApi,
-  ProjectApi, RenderQueueItemApi, SolidSourceApi,
+  AVItemApi, CompItemApi, FileSourceApi, FolderItemApi, FootageItemApi, ItemApi, ItemCollectionApi, LayerCollectionApi, OutputModuleApi, PlaceholderSourceApi,
+  ProjectApi, RenderQueueApi, RenderQueueItemApi, RenderQueueItemsApi, SolidSourceApi,
 } from './model/items.ts';
 import { AVLayerApi, CameraLayerApi, copyLayerInto, LayerApi, LightLayerApi, ShapeLayerApi, TextLayerApi } from './model/layers.ts';
 import { applyPreset } from './model/presets.ts';
@@ -58,6 +58,31 @@ export function storedKeyTime(t: number, fps: number): number {
 
 export const SCRIPT_GUARD_MS = 1_800_000;
 
+/** Calls and setters on the project's objects that write nothing to it (p44 d_dirty: reads, comp.time, openInViewer and selection leave it clean). */
+const NOT_EDITS: ReadonlySet<string> = new Set(['openInViewer', 'saveFrameToPng', 'itemByID', 'save', 'saveWithDialog', 'close', 'render', 'selected', 'time']);
+
+/** One Undo step: the project as it stood before it, and the name of its group ('' for writes outside any group). */
+interface UndoStep {
+  name: string;
+  snap: ProjectApi;
+}
+
+/** A project's undo history: its steps, the group open on it, whether a run of writes outside any group has its step, and the project as last saved or opened. */
+interface UndoState {
+  saved: ProjectApi | null;
+  steps: UndoStep[];
+  group: { name: string; snap: ProjectApi | null } | null;
+  loose: boolean;
+}
+
+/** What one edit did to the history, so a write that throws takes it back: After Effects counts no step for a write it refused. */
+interface EditMark {
+  project: ProjectApi;
+  wasClean: boolean;
+  grouped: boolean;
+  pushed: boolean;
+}
+
 export interface ResolvedOptions {
   appVersion: string;
   os: 'mac' | 'win';
@@ -77,6 +102,7 @@ export interface ResolvedOptions {
   keyTimeModel: 'measured' | 'exact';
   editTextMaxChars: number;
   displayRoots: Record<string, string>;
+  undoHistory: boolean;
 }
 
 export interface RunOptions {
@@ -141,6 +167,7 @@ function resolveOptions(o: FakeAeOptions): ResolvedOptions {
     keyTimeModel: o.keyTimeModel ?? 'measured',
     editTextMaxChars: o.editTextMaxChars ?? 0,
     displayRoots: o.displayRoots ?? {},
+    undoHistory: o.undoHistory ?? true,
   };
 }
 
@@ -178,6 +205,7 @@ export class FakeAe {
   private readonly expandos = new WeakMap<ApiObject, Map<string, unknown>>();
   private readonly lineMaps = new Map<string, Flattened>();
   readonly savedProjects = new Map<string, ProjectApi>();
+  private readonly history = new WeakMap<ProjectApi, UndoState>();
   private readonly unmodeledSet = new Set<string>();
   private readonly longArrayRuns = new Set<string>();
   private readonly scriptReads = new Set<string>();
@@ -490,9 +518,11 @@ export class FakeAe {
     const target = t._path();
     const d = this.findMember(t, key);
     if (d?.set && t._hasMember(key)) {
+      const mark = this._edit(t, key);
       try {
         d.set.call(t, v);
       } catch (e) {
+        this._unedit(mark);
         throw this.scriptError(e, target, key, [v]);
       }
       this.entry({ kind: 'set', target: this.displayText(target), member: key, value: this.summarize(v) });
@@ -535,9 +565,11 @@ export class FakeAe {
     const args = rawArgs.map((a) => this._fromScript(a));
     const target = t._path();
     let result: unknown;
+    const mark = this._edit(t, key);
     try {
       result = fn.apply(t, args);
     } catch (e) {
+      this._unedit(mark);
       throw this.scriptError(e, target, key, args);
     }
     if (!READ_MEMBERS.has(key) || this._opts.logReads) {
@@ -916,7 +948,11 @@ export class FakeAe {
     if (parent !== null && this._vfs.stat(parent) !== 'dir') throw aeError(`Unable to save the project: the folder ${this._displayPath(parent)} does not exist.`);
     const buf = serializeProject(this, project);
     this._vfs.writeFile(vpath, buf, this._now);
-    this.savedProjects.set(vpath, cloneGraph(project, this));
+    const snap = cloneGraph(project, this);
+    this.savedProjects.set(vpath, snap);
+    // dirty false after a save, to a copy or back (p44 b_save_copy): the project as saved is what the next step stood at
+    project._dirty = false;
+    this._undoState(project).saved = snap;
     const channels = [...new Set(project._items.map((i) => /^AEB:([^:]+):/.exec(i._name)?.[1]).filter((x): x is string => x !== undefined))];
     this._log.saves.push({ run: this._runLabel, file: this._displayPath(vpath), channels });
     this._advance(50);
@@ -938,9 +974,120 @@ export class FakeAe {
     const p = cloneGraph(snap, this);
     p._closed = false;
     p._file = vpath;
+    p._dirty = false;
     this._app._project._closed = true;
     this._app._project = p;
+    // a project opened holds no history (p59 reopen), and stands as saved
+    this._undoState(p).saved = snap;
     return p;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // dirty and the undo history (p44 d_dirty, f_undo; p59)
+
+  _undoState(p: ProjectApi): UndoState {
+    let s = this.history.get(p);
+    if (s === undefined) {
+      s = { saved: null, steps: [], group: null, loose: false };
+      this.history.set(p, s);
+    }
+    return s;
+  }
+
+  /** Whether a call or a setter on t writes the project: one of its objects, and no read. */
+  _isEdit(t: ApiObject, member: string): boolean {
+    if (READ_MEMBERS.has(member) || NOT_EDITS.has(member)) return false;
+    return (
+      t instanceof ProjectApi || t instanceof ItemApi || t instanceof LayerApi || t instanceof PropertyBaseApi || t instanceof ItemCollectionApi ||
+      t instanceof LayerCollectionApi || t instanceof SolidSourceApi || t instanceof FileSourceApi || t instanceof PlaceholderSourceApi ||
+      t instanceof RenderQueueApi || t instanceof RenderQueueItemsApi || t instanceof RenderQueueItemApi || t instanceof OutputModuleApi
+    );
+  }
+
+  _edit(t: ApiObject, member: string): EditMark | null {
+    return this._isEdit(t, member) ? this._edited(this._app._project) : null;
+  }
+
+  /**
+   * An edit of the open project, before it is applied: the project reads dirty from here (p44 d_dirty), and its history takes what it stood
+   * at, once a group at the first write inside it, so a group with no write is no step (p59 empty_group), and once a run of writes outside
+   * any group. Where nothing was written since the last save or open that state is the project as saved, and no copy is made. Writes outside
+   * a group are one step a run here, where After Effects makes each its own: the runtime never undoes anything but its own group.
+   */
+  _edited(p: ProjectApi): EditMark {
+    const mark: EditMark = { project: p, wasClean: !p._dirty, grouped: false, pushed: false };
+    p._dirty = true;
+    if (!this._opts.undoHistory || p._closed) return mark;
+    const st = this._undoState(p);
+    const before = (): ProjectApi => (mark.wasClean && st.saved !== null ? st.saved : cloneGraph(p, this));
+    if (st.group !== null) {
+      if (st.group.snap === null) {
+        st.group.snap = before();
+        mark.grouped = true;
+      }
+    } else if (!st.loose) {
+      st.loose = true;
+      st.steps.push({ name: '', snap: before() });
+      mark.pushed = true;
+    }
+    return mark;
+  }
+
+  /** A write After Effects refused: no step, and dirty as it was. */
+  _unedit(mark: EditMark | null): void {
+    if (mark === null) return;
+    const st = this.history.get(mark.project);
+    if (mark.grouped && st?.group) st.group.snap = null;
+    if (mark.pushed && st) {
+      st.steps.pop();
+      st.loose = false;
+    }
+    if (mark.wasClean) mark.project._dirty = false;
+  }
+
+  _groupBegin(name: string): void {
+    const st = this._undoState(this._app._project);
+    st.group = { name, snap: null };
+    st.loose = false;
+  }
+
+  _groupEnd(): void {
+    const st = this._undoState(this._app._project);
+    const g = st.group;
+    st.group = null;
+    st.loose = false;
+    if (g === null) return;
+    if (g.snap === null) {
+      this._trap('undo-empty-group', 'app', `the undo group "${g.name}" held no write, so it is no undo step`);
+      return;
+    }
+    st.steps.push({ name: g.name, snap: g.snap });
+  }
+
+  /**
+   * app.executeCommand(16): the last step taken back (p44 f_undo, p59), the project left on its file and dirty. The fake stands a copy of the
+   * project as it was in place of the open one, so every reference held before the Undo throws, where After Effects keeps one to what still
+   * stands (p44): pessimistic, so a script finds everything again after an Undo.
+   */
+  _undo(): void {
+    const p = this._app._project;
+    const st = this.history.get(p);
+    const step = st?.steps.pop();
+    if (st === undefined || step === undefined) {
+      this._trap('undo-nothing', 'project', 'an Undo with no history changed nothing (p59 reopen: the history goes with a close)');
+      return;
+    }
+    const back = cloneGraph(step.snap, this);
+    back._closed = false;
+    back._file = p._file;
+    back._dirty = true;
+    p._closed = true;
+    this._app._project = back;
+    this._activeViewer = null;
+    const next = this._undoState(back);
+    next.steps = st.steps;
+    next.saved = st.saved;
+    this._trap('undo-command', 'project', `an Undo took back ${step.name === '' ? 'the writes outside any group' : `the group "${step.name}"`}`);
   }
 
   /** Writes the overlay (saved projects, frames, files) under outDir, bundle-relative where possible. */

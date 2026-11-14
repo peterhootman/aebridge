@@ -249,11 +249,15 @@ export class ApplicationApi extends ApiObject {
   }
   activate(): void {}
   purge(_target: unknown): void {}
-  beginUndoGroup(_name?: unknown): void {
+  /** One undo step for everything written while the outermost group is open, a group opened inside it included (p59 nested); FakeAe._groupBegin. */
+  beginUndoGroup(name?: unknown): void {
+    if (this._undoDepth === 0) this._host._groupBegin(String(name ?? ''));
     this._undoDepth++;
   }
   endUndoGroup(): void {
-    if (this._undoDepth > 0) this._undoDepth--;
+    if (this._undoDepth === 0) return;
+    this._undoDepth--;
+    if (this._undoDepth === 0) this._host._groupEnd();
   }
   beginSuppressDialogs(): void {
     this._suppress++;
@@ -293,6 +297,13 @@ export class ApplicationApi extends ApiObject {
   executeCommand(id: unknown): void {
     const n = Number(id);
     this._host._advance(n === 2004 ? 0.2 : 1);
+    if (n === 16) {
+      // Edit > Undo (p44 f_undo, p59): FakeAe._undo
+      this._host._undo();
+      return;
+    }
+    // a command that writes the project is an edit of it: not the selection (2004, 23) and not a copy (19), which leave it clean (p44 d_dirty)
+    if (n !== 2004 && n !== 23 && n !== 19 && n !== MENU_IDS['Hide Shy Layers'] && !(n >= 9009 && n <= 9012)) this._host._edited(this._project);
     const active = this._project._activeItem;
     const comp = active instanceof CompItemApi ? active : null;
     const needsComp = n === 2004 || n === 23 || STYLE_COMMANDS[n] !== undefined || n === 3764 || n === 3973 || n === 18 || n === 19 || n === 20;

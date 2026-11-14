@@ -1,6 +1,6 @@
 // 40-project: the project, its color settings, folders, comps and comp markers.
 //
-// Mode 'new' ('update' is refused until the update ops of section 11.4 land):
+// Mode 'new' (an update runs on the open project through 97-update, never through setupProject):
 //   - options.anyProject: build into the open project as it is; a folder whose name and parent match one the
 //     project already holds is reused (re-importing a frame reuses its folder, 10.1), and nothing reused is ever
 //     removed by --rollback.
@@ -72,9 +72,6 @@ AEB.freeProjectFile = function (ctx, name) {
 
 AEB.setupProject = function (ctx) {
   var m = ctx.manifest, opts = m.options || {}, proj = app.project, fresh = false, dirty, target = null;
-  if (m.mode === 'update') {
-    throw AEB.error('UPDATE_MODE_UNSUPPORTED', 'this runtime builds new projects only; update builds (section 11.4) are not implemented yet');
-  }
   // decided before anything is touched, so a refusal leaves the open project as it was
   if (opts.anyProject !== true || !AEB.projectFileOf(proj)) {
     target = AEB.freeProjectFile(ctx, String(m.name));

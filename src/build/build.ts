@@ -710,6 +710,7 @@ function buildUpdate(doc: AeirProject, opts: BuildOptions): BuildResult {
     buildId,
     aeTarget,
     mode: 'update',
+    base: base.buildId,
     name,
     chunks: chunks.map((c) => manifestChunk(c.file, c.text)),
     assets: assets.manifest,

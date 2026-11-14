@@ -186,9 +186,6 @@ export function readmeRun(opts: { name: string; buildId: string; aeTarget: strin
 
 // ---------------------------------------------------------------------------- update bundles (11.4, docs/dev-notes/phase3-update-plan.md)
 
-/** Until the runtime's update mode lands (piece 5 of docs/dev-notes/phase3-update-plan.md), the runtime a bundle carries refuses mode 'update' before its first write. Piece 5 removes this. */
-export const UPDATE_RUNTIME_PENDING = 'NOT RUNNABLE YET: the runtime in this folder refuses an update (UPDATE_MODE_UNSUPPORTED) before its first change, since its update mode is piece 5 of docs/dev-notes/phase3-update-plan.md. Build the update again once that piece lands.';
-
 export interface UpdateReportInput {
   name: string;
   buildId: string; // this update's
@@ -244,8 +241,8 @@ export function updateReportMd(r: UpdateReportInput): string {
   out.push(`# Update ${r.name} (${r.buildId})`, '');
   out.push(`- Updates build \`${r.base}\`: the run refuses a project whose comps name another build (BUILD_ID_MISMATCH), an unsaved one (UPDATE_PROJECT_DIRTY), and one changed where an op writes since the export the merge read (UPDATE_STALE).`);
   out.push(`- ${r.ops.length} op(s) in ${r.chunks} chunk(s): ${[...counts].map(([k, n]) => `${n} ${k}`).join(', ')}.`);
-  out.push(`- Run \`${r.entry}\`. It writes all of these or none: on any failure the project is put back as it was saved.`);
-  out.push(`- ${UPDATE_RUNTIME_PENDING}`);
+  out.push(`- Run \`${r.entry}\`. It writes all of these or none: on any failure one Undo puts the project back as it was saved, and where that does not, it closes the project without saving and opens it again.`);
+  out.push('- Once it has run, one Edit > Undo in After Effects takes the whole update back.');
   out.push(`- Snapshot: \`${r.snapshotDir}\` (the merged document, and the next pass as the ancestor of the next round).`);
   out.push('', '## The plan', '', '| # | Layer | Where | What |', '|---|---|---|---|');
   r.ops.forEach((op, i) => {
@@ -272,14 +269,12 @@ export function updateReadme(opts: { name: string; buildId: string; base: string
     '3. Keep every file in this folder together: the script reads lib/, presets/, assets/ and the data files beside it.',
     '4. Wait for the report palette. Run one script at a time; starting a second script while one runs blocks After Effects.',
     '',
-    UPDATE_RUNTIME_PENDING,
-    '',
     'WHAT IT DOES',
     'It changes what the merge gave the next pass and nothing of yours: REPORT.md lists every change, in order. Before the first',
     'change it saves a copy of the project as EVIDENCE/before-<nn>.aep. It refuses, changing nothing, when the project is unsaved,',
     'when it belongs to another build, or when something it would change was edited after the export the merge read. On any',
     'failure it puts the project back as it was saved. Layers the next pass no longer holds are switched off and labelled Red,',
-    'never deleted.',
+    'never deleted. Once it has run, one Edit > Undo takes the whole update back.',
     '',
     'ROUND TRIP',
     'After editing in After Effects again, run aeb-export.jsx from this folder, which is now the newest handoff folder of this',

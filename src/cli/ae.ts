@@ -4,8 +4,8 @@
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import {
-  chooseMacApp, clearLaunchLock, clearPin, defaultPinFile, evidenceFiles, LaunchError, macAppPath, macInstalls, owedEvidence, pinnedApp, probe, probeIngestAll, readPin, run, stepsAfter,
-  stoppedFiles, writePin, type RunResult,
+  chooseMacApp, clearLaunchLock, clearPin, defaultPinFile, evidenceFiles, LaunchError, macAppPath, macInstalls, owedEvidence, pinnedApp, probe, probeIngestAll, readBundleManifest, readPin, run,
+  RUNTIME_WARNING_LEVELS, stepsAfter, stoppedFiles, updateRunAfter, writePin, type RunResult,
 } from '../ae/index.ts';
 import { aebHome } from '../shared/home.ts';
 import type { ReportItem } from '../ir/index.ts';
@@ -99,6 +99,27 @@ export function noEvidenceProblems(r: Pick<RunResult, 'script' | 'path'>, before
       data: { script: r.script, owed, reason },
     }),
   ];
+}
+
+/**
+ * How an update's run ended, from the run.json its launch left (runtime/src/builder/97-update.jsx): After Effects answers 0 to a script that refused or
+ * failed too, so this is the only word of it at the command line until `aeb update verify` (piece 7 of docs/dev-notes/phase3-update-plan.md). For an
+ * update's entry only: the update's own rows (its refusals, a failure and how it was taken back) and one line. Null for any other script, and where the
+ * launch left no run.json, which RUN_NO_EVIDENCE says already.
+ */
+export function updateOutcome(script: string, before: ReadonlyMap<string, number>, stage: string): { items: ReportItem[]; line: string; done: boolean } | null {
+  const held = readBundleManifest(path.dirname(script))?.manifest;
+  if (held?.mode !== 'update' || path.basename(script) !== held.entry) return null;
+  const run = updateRunAfter(path.dirname(script), before);
+  const u = run?.update;
+  if (run === null || u === undefined) return null;
+  const items = run.warnings
+    .filter((w) => w.code === 'BUILD_ID_MISMATCH' || w.code.startsWith('UPDATE_'))
+    .map((w) => item(RUNTIME_WARNING_LEVELS[w.code] ?? 'warn', w.code, stage, `${w.layerName !== undefined ? `"${oneLine(w.layerName)}": ` : ''}${oneLine(w.detail)}`, { ...(w.at !== undefined ? { at: w.at } : {}), data: { from: 'run.json' } }));
+  if (u.status === 'done') return { items, line: `the update wrote ${u.done} of ${u.ops} op(s)${u.before !== undefined ? `, after saving the project as it stood as ${u.before}` : ''}; one Edit > Undo in After Effects takes it all back`, done: true };
+  if (u.status === 'refused') return { items, line: `the update refused before its first write, so the project is as it was: ${u.refusals} problem(s), the first: ${oneLine(run.fatal?.error ?? '')}`, done: false };
+  const how = u.undone === 'undo' ? 'one Undo took it back' : u.undone === 'reopen' ? 'closing and opening the project took it back' : u.undone === 'nothing' ? 'it had written nothing' : 'nothing took it back whole (UPDATE_ROLLBACK_FAILED)';
+  return { items, line: `the update failed at op ${u.failed?.op ?? '?'} (${u.failed?.kind ?? '?'} ${oneLine(u.failed?.at ?? '')}), and ${how}: ${oneLine(u.failed?.error ?? '')}`, done: false };
 }
 
 /** What a launch with no --ae-path and no pin addresses on this machine (6.10 rule 5), in words, and the installs it chose from. */
@@ -211,20 +232,24 @@ export async function runAeRun(ctx: CommandContext): Promise<CommandResult> {
   const problems = runProblems(result, ctx.spec.stage);
   const items = problems.length > 0 ? problems : noEvidenceProblems(result, before, ctx.spec.stage);
   const ok = items.length === 0;
+  const update = ok ? updateOutcome(result.script, before, ctx.spec.stage) : null;
+  if (update !== null) items.push(...update.items);
+  const stopped = update !== null && !update.done;
   const spent = ok ? exportRunTiming(result) : null;
   const split = spent ? ` (${spent.waitMs} ms until After Effects reached the script, ${spent.runMs} ms running it)` : '';
   const lines = [`ran ${display(result.script, ctx.io.cwd)} via ${result.path}${result.app.name ? ` (${result.app.name}, ${result.app.by})` : ''}: exit ${result.exit} after ${result.ms} ms${split}`];
   if (spent) lines.push(spent.line);
   if (result.status) lines.push(oneLine(result.status));
   const next = nextStep(result.script, reportDir, ctx.io.cwd);
+  if (update !== null) lines.push(update.line);
   if (!ok) lines.push(`the run did not complete: ${oneLine(items[0]?.message ?? 'see the report')}`);
-  else if (next !== null) lines.push(next);
+  else if (!stopped && next !== null) lines.push(next);
   return {
     items,
     payload: { exit: result.exit, ms: result.ms, path: result.path, ...(spent ? { waitMs: spent.waitMs, runMs: spent.runMs } : {}) },
     text: lines.join('\n'),
     reportDir,
-    ...(ok ? {} : { exitCode: 1 }),
+    ...(ok && !stopped ? {} : { exitCode: 1 }),
   };
 }
 

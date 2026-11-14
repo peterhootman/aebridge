@@ -55,6 +55,7 @@ export const RUNTIME_WARNING_LEVELS: Readonly<Record<string, ReportItem['level']
   IR_INFLUENCE_RANGE: 'error',
   LAYER_SKIPPED: 'needs-human',
   LAYER_STYLE_SKIPPED: 'needs-human',
+  MARKER_MOVED: 'warn',
   MATTE_PRECOMP: 'warn',
   PREF_UNKNOWN: 'info',
   PROJECT_EXISTS: 'warn',
@@ -64,6 +65,17 @@ export const RUNTIME_WARNING_LEVELS: Readonly<Record<string, ReportItem['level']
   TEXT_BASELINE_READBACK: 'warn',
   TEXT_REFLOW_RISK: 'error',
   TEXT_RUNS_SKIPPED: 'warn',
+  // an update's run (97-update.jsx): its refusals before the first write, a failure and how it was taken back
+  BUILD_ID_MISMATCH: 'error',
+  UPDATE_FAILED: 'error',
+  UPDATE_LAYER_LOCKED: 'error',
+  UPDATE_PROJECT_DIRTY: 'error',
+  UPDATE_ROLLBACK_FAILED: 'error',
+  UPDATE_SAVE_FAILED: 'error',
+  UPDATE_STALE: 'error',
+  UPDATE_TARGET_MISSING: 'error',
+  UPDATE_UNDO_MISSED: 'warn',
+  UPDATE_UNSUPPORTED: 'error',
 };
 
 export interface EvidenceFrame {
@@ -200,6 +212,43 @@ export function evidenceAepGroups(evidenceDir: string): AepGroup[] {
 }
 
 /**
+ * The run.json the launch of an update's entry left (runtime/src/builder/97-update.jsx): the newest run-<nn>.aep this launch saved, else EVIDENCE/run.json
+ * where the file channel wrote it in this launch. `before` holds the mtimes of the bundle's evidence files from before the launch (src/cli/ae.ts
+ * evidenceStamps), so evidence of an earlier run is never read as this one's. Null where the launch left none that reads as run.json.
+ */
+export function updateRunAfter(bundleDir: string, before: ReadonlyMap<string, number>): RunJson | null {
+  const dir = path.join(bundleDir, 'EVIDENCE');
+  if (!existsSync(dir)) return null;
+  const fresh = (f: string): boolean => {
+    try {
+      return before.get(f) !== statSync(f).mtimeMs;
+    } catch {
+      return false;
+    }
+  };
+  const parse = (text: string | null): RunJson | null => {
+    if (text === null) return null;
+    try {
+      const v = JSON.parse(text) as unknown;
+      return runJsonProblems(v).length === 0 ? (v as RunJson) : null;
+    } catch {
+      return null;
+    }
+  };
+  const last = evidenceAepGroups(dir).filter((g) => g.kind === 'run' && g.parts.some(fresh)).pop();
+  if (last !== undefined) {
+    try {
+      const run = parse(readChannelParts(last.parts, 'run'));
+      if (run !== null) return run;
+    } catch {
+      // a channel that does not read falls to the file
+    }
+  }
+  const file = path.join(dir, 'run.json');
+  return existsSync(file) && fresh(file) ? parse(readFileSync(file, 'utf8')) : null;
+}
+
+/**
  * Reassembles one channel name across the parts of a split evidence project (`parts` in part order). Each part is a
  * complete channel of its own, as lib/aeb-evidence.jsx writes it, so each is validated alone and the texts are joined.
  */
@@ -266,13 +315,17 @@ function newestExportName(evidenceDir: string): string | null {
 }
 
 /**
- * The commands after a launch of this script, in the order a reader tries them: a build's run goes to its evidence, and an exporter's to the gate for a
- * bundle nobody touched and to aeb ae ingest for one a human edited, since nothing at that point can tell the two apart. What owes neither has none.
+ * The commands after a launch of this script, in the order a reader tries them: a build's run goes to its evidence, an update's to its exporter, whose
+ * export the update's gate reads (piece 7 of docs/dev-notes/phase3-update-plan.md), and an exporter's to the gate for a bundle nobody touched and to
+ * aeb ae ingest for one a human edited, since nothing at that point can tell the two apart. What owes neither has none.
  */
 export function stepsAfter(script: string, shown: string): string[] {
   const owed = owedEvidence(script);
   if (owed === null) return [];
-  if (owed === 'run') return [`aeb evidence ingest ${shellArg(shown)}`];
+  if (owed === 'run') {
+    if (readBundleManifest(path.dirname(script))?.manifest.mode === 'update') return [`aeb ae run ${shellArg(`${shown}/aeb-export.jsx`)}`];
+    return [`aeb evidence ingest ${shellArg(shown)}`];
+  }
   const name = newestExportName(path.join(path.dirname(script), 'EVIDENCE'));
   const file = name === null ? `${shellArg(`${shown}/EVIDENCE`)}/export-<nn>.aep` : shellArg(`${shown}/EVIDENCE/${name}`);
   const stem = readBundleManifest(path.dirname(script))?.manifest.name ?? path.basename(path.dirname(script));
