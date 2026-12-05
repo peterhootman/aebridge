@@ -83,3 +83,9 @@ export const EXPORT_DEFAULTS = {
     noBreak: false,
   },
 } as const;
+
+/**
+ * What AE reads for a field of the IR's TextDocument that a document leaves out, by the IR's names: the ingest holds an absent field to it
+ * (src/roundtrip/tolerance.ts), and a build writes the paragraph spaces on every new text layer before the IR's own (src/ae/text-defaults.ts).
+ */
+export const TEXT_FIELD_DEFAULTS = { baselineShift: 0, caps: 'NORMAL', spaceAfter: 0, spaceBefore: 0 } as const;

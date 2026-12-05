@@ -9,7 +9,7 @@ import { corpus } from './corpus.ts';
 import { compareExports, flattenProps } from '../fake-ae/compare.ts';
 import type { AeKeyData, ExportDoc } from '../../src/ir/types.ts';
 import { recordsOf, seededDoc } from './mutate.ts';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { paintsByToken } from '../../src/ae/rifx.ts';
@@ -19,6 +19,8 @@ import type { ReadExportResult } from '../../src/roundtrip/index.ts';
 import { FakeSession } from '../fake-ae/session.ts';
 import { kitchenDoc } from '../fixtures/ir/build-kitchen.ts';
 import { CORPUS_DIR, readEntry } from './corpus.ts';
+import { textDefaultRows } from '../../src/ae/text-defaults.ts';
+import { ENUMS } from '../fake-ae/model/enums.ts';
 
 const entries = corpus();
 
@@ -94,12 +96,16 @@ for (const e of entries) {
 // The control on the fake for values no corpus entry holds (group F of the second attack): a build of each through the real builder, the fake and the real exporter, read untouched.
 // The corpus holds caps NORMAL and ALL, justifications 0 to 2, no run whose fill differs past its first channel, no run read on AE 24.3, a handful of blend modes and one fit policy.
 
-/** A build of `ir` on the fake at `appVersion`, its export, and that export read against its own snapshot. */
-function untouched(ir: AeirProject, appVersion = '26.5'): { r: ReadExportResult; layers: ExportLayer[] } {
+/**
+ * A build of `ir` on the fake at `appVersion`, its export, and that export read against its own snapshot. `textPanel` is the Character and Paragraph
+ * panels of the machine that runs it, and `bundle` sees the bundle before it runs.
+ */
+function untouched(ir: AeirProject, appVersion = '26.5', o: { textPanel?: Record<string, unknown>; bundle?: (dir: string) => void } = {}): { r: ReadExportResult; layers: ExportLayer[] } {
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'aeb-control-'));
   try {
     const res = buildAe(ir, { out: path.join(tmp, 'handoff', 'home-01'), stateDir: path.join(tmp, '.aeb'), buildId: '01JBC0NTR0L000000000000000', aeTarget: '26.5', assetRoot: tmp, planner: null, force: true });
-    const s = new FakeSession({ appVersion, failOnViolation: false });
+    o.bundle?.(res.dir);
+    const s = new FakeSession({ appVersion, failOnViolation: false, ...(o.textPanel ? { textPanel: o.textPanel } : {}) });
     s.build(res.dir);
     const read = <T>(file: string): T => JSON.parse(readFileSync(path.join(res.dir, file), 'utf8')) as T;
     const x = s.export(res.dir);
@@ -186,4 +192,44 @@ test('fake control, exempt audit boxAutoFitPolicy: a build of each fit policy re
     const td = ((layers.find((l) => l.identity.token === `aeb:${FIT}`)?.props.children.find((c) => c.mn === 'ADBE Text Properties') as PropertyGroup).children[0] as RawProperty).value as { box: { autoFit: string }; ae: { boxAutoFitPolicy: string } };
     assert.deepEqual([td.box.autoFit, td.ae.boxAutoFitPolicy], [fit, name], fit);
   }
+});
+
+/** Every row of the build's style table off its default, as the Character and Paragraph panels of an animator's machine can hold it, and members the IR writes anyway. */
+function leakedPanel(): Record<string, unknown> {
+  const panel: Record<string, unknown> = { tracking: 40, justification: 'RIGHT_JUSTIFY', applyStroke: true, autoLeading: true, fontSize: 50 };
+  for (const [member, value, enumName] of textDefaultRows()) {
+    if (enumName !== undefined) panel[member] = Object.keys(ENUMS[enumName] as Record<string, number>).find((n) => n !== value);
+    else if (typeof value === 'boolean') panel[member] = !value;
+    else panel[member] = value === 1 ? 0.9 : member === 'tsume' ? 0.5 : (value as number) + 6;
+  }
+  return panel;
+}
+const textIds = (doc: AeirProject): string[] => doc.comps.flatMap((c) => c.layers).filter((l) => l.kind === 'text').map((l) => l.id);
+/** The bundle's runtime with AEB.TEXT_DEFAULTS emptied. */
+function withoutTable(dir: string): void {
+  const file = path.join(dir, 'lib', 'aeb-runtime.jsx');
+  const src = readFileSync(file, 'latin1');
+  const cut = src.replace(/AEB\.TEXT_DEFAULTS = \[[\s\S]*?\n\];/, 'AEB.TEXT_DEFAULTS = [];');
+  assert.notEqual(cut, src, 'the table is in the bundle');
+  writeFileSync(file, cut, 'latin1');
+}
+
+test('fake control, a leaked panel (the contract\'s addition of 2026-11-03): with every style member off its default in the Character and Paragraph panels, a fresh build reads as one built under none', () => {
+  const ir = kitchenDoc();
+  const texts = textIds(ir);
+  assert.ok(texts.length >= 8, `${texts.length} texts`);
+  const leaked = untouched(ir, '26.5', { textPanel: leakedPanel() }).r;
+  clean(leaked, texts, 'panel');
+  // the kitchen built fresh on the fake reads its layer styles' untyped members (fig:90:30) under no panel too, which the compare leaves to their own tests
+  const plain = untouched(kitchenDoc()).r;
+  assert.deepEqual(leaked.changes, plain.changes);
+  assert.deepEqual(leaked.items, plain.items);
+});
+
+test('fake control, a leaked panel without AEB.TEXT_DEFAULTS: the same build reads every member of the table as the human\'s, on every text, so each row is what holds its member', () => {
+  const ir = kitchenDoc();
+  const { r } = untouched(ir, '26.5', { textPanel: leakedPanel(), bundle: withoutTable });
+  const named = new Set(r.changes.flatMap((c) => c.members ?? []));
+  assert.deepEqual(textDefaultRows().map(([member]) => member).filter((m) => !named.has(m)), [], 'a row whose member no read names');
+  assert.deepEqual(textIds(ir).filter((id) => !r.changes.some((c) => c.id === id)), [], 'a text the panel did not reach');
 });

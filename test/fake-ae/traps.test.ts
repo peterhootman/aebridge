@@ -383,6 +383,24 @@ test('text-setvalue-order: setValue(string) resets every run; TextDocument.text 
   assert.deepEqual(value, { kept: true, afterString: false, afterText: false });
 });
 
+test('text-takes-panel: a new point or box text takes the panels for every member a script leaves alone, and a write takes each back', () => {
+  const panel = { fauxItalic: true, horizontalScale: 0.9, fontCapsOption: 'FONT_ALL_CAPS', spaceAfter: 12, digitSet: 'HINDI_DIGITS' };
+  const script = `
+    var comp = app.project.items.addComp('C', 400, 300, 1, 1, 30);
+    function st(l) { return l.property('ADBE Text Properties').property('ADBE Text Document'); }
+    function read(d) { return [d.fauxItalic, d.horizontalScale, d.allCaps, d.spaceAfter, d.digitSet === DigitSet.HINDI_DIGITS]; }
+    var t = comp.layers.addText('Panel'), b = comp.layers.addBoxText([200, 80], 'Box');
+    var taken = [read(st(t).value), read(st(b).value)];
+    var d = st(t).value;
+    d.fauxItalic = false; d.horizontalScale = 1; d.fontCapsOption = FontCapsOption.FONT_NORMAL_CAPS; d.spaceAfter = 0; d.digitSet = DigitSet.DEFAULT_DIGITS;
+    st(t).setValue(d);
+    ({ taken: taken, written: read(st(t).value), box: read(st(b).value) })`;
+  const { value, fake } = snippet(script, { textPanel: panel });
+  assert.deepEqual(value, { taken: [[true, 0.9, true, 12, true], [true, 0.9, true, 12, true]], written: [false, 1, false, 0, false], box: [true, 0.9, true, 12, true] });
+  assert.equal(fake.log.traps['text-takes-panel'], 2);
+  assert.deepEqual(snippet(script).value, { taken: [[false, 1, false, 0, false], [false, 1, false, 0, false]], written: [false, 1, false, 0, false], box: [false, 1, false, 0, false] }, 'with no panel, AE\'s own defaults');
+});
+
 test('deselect-all-clears, command-inactive-comp, new-layer-selected: 2004 acts on the active comp only', () => {
   const { value } = snippet(`${SETUP}
     var g = root.addProperty('ADBE Vector Group');

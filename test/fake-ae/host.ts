@@ -28,7 +28,7 @@ import {
 import { AVLayerApi, CameraLayerApi, copyLayerInto, LayerApi, LightLayerApi, ShapeLayerApi, TextLayerApi } from './model/layers.ts';
 import { applyPreset } from './model/presets.ts';
 import { MaskPropertyGroupApi, PropertyApi, PropertyBaseApi, PropertyGroupApi, rowExists, textValueIn, type Owner, type PropNode } from './model/props.ts';
-import { CharacterRangeApi, DEFAULT_FONTS, FontObjectApi, FontRegistry, layoutText, TextDocumentApi, type TextState } from './model/text.ts';
+import { applyPanel, CharacterRangeApi, DEFAULT_FONTS, FontObjectApi, FontRegistry, layoutText, TextDocumentApi, type TextState } from './model/text.ts';
 import { ImportOptionsApi, KeyframeEaseApi, MarkerValueApi, ShapeApi } from './model/values.ts';
 
 const EPOCH = Date.UTC(2026, 9, 28, 12, 0, 0);
@@ -103,6 +103,7 @@ export interface ResolvedOptions {
   editTextMaxChars: number;
   displayRoots: Record<string, string>;
   undoHistory: boolean;
+  textPanel: Record<string, unknown>;
 }
 
 export interface RunOptions {
@@ -168,6 +169,7 @@ function resolveOptions(o: FakeAeOptions): ResolvedOptions {
     editTextMaxChars: o.editTextMaxChars ?? 0,
     displayRoots: o.displayRoots ?? {},
     undoHistory: o.undoHistory ?? true,
+    textPanel: o.textPanel ?? {},
   };
 }
 
@@ -900,6 +902,16 @@ export class FakeAe {
       }
     }
     return [...out];
+  }
+
+  /** A new text layer's document under FakeAeOptions.textPanel: the panels' state for every member, as p49 read the defaults of its run. */
+  _panelText(s: TextState, target: string): TextState {
+    const members = Object.keys(this._opts.textPanel);
+    if (members.length === 0) return s;
+    const doc = new TextDocumentApi(this, undefined, s);
+    applyPanel(doc, this._opts.textPanel);
+    this._trap('text-takes-panel', target, `a new text layer took the panels' ${members.join(', ')}`);
+    return doc._s;
   }
 
   /** A value written to a Source Text property: the layer keeps its box, fonts register (p03), runs reset on strings. */

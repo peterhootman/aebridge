@@ -4,8 +4,11 @@
 // point text. Application order (measured p03 for the first setValue and the placement; the run pass is
 // verified in scottlaren's source and not yet measured on 26.5):
 //   1. textDoc.text first;
-//   2. the document attributes, with autoLeading = false written next to the explicit leading (setting
-//      leading turns autoLeading off, measured; the runtime writes both);
+//   2. on 24.0+ every style member of AEB.TEXT_DEFAULTS (59-text-defaults.jsx) at AE's default, then the document
+//      attributes, which win where the two meet, with autoLeading = false written next to the explicit leading
+//      (setting leading turns autoLeading off, measured; the runtime writes both). A new text layer takes the
+//      Character and Paragraph panels for every member a script leaves alone (p49), so a build leaves none;
+//      setText on a layer that stands never comes here (97-update.jsx), since it writes only what changed;
 //   3. exactly one complete setValue(textDoc);
 //   4. on 24.3+, each run in a second pass: re-read the document, characterRange(start, end) on the copy,
 //      assign the run's attributes, setValue again; never a second setValue(string).
@@ -174,10 +177,35 @@ AEB.capsValue = function (caps) {
   return name ? AEB.enumValue('FontCapsOption', name) : undefined;
 };
 
-// Writes the document-level attributes of an IR TextDocument onto an AE TextDocument (no setValue here).
+// Every row of AEB.TEXT_DEFAULTS onto an AE TextDocument, each at its default, a member this version lacks left alone. On 24.0 and later, where these
+// members take a write (p49 measured 26.5); below it the document keeps what the panels hold. Each write is its own try, so one member that refuses
+// costs that member alone.
+AEB.textDefaults = function (ctx, td, L) {
+  var rows = AEB.TEXT_DEFAULTS, i, row, v;
+  if (!ctx.caps.fontObject) {
+    return;
+  }
+  for (i = 0; i < rows.length; i++) {
+    row = rows[i];
+    v = row.length > 2 ? AEB.enumValue(row[2], row[1]) : row[1];
+    if (v === undefined) {
+      continue;
+    }
+    try {
+      if (typeof td[row[0]] !== 'undefined') {
+        td[row[0]] = v;
+      }
+    } catch (e) {
+      AEB.warn(ctx, 'text', 'BUILD_FAILED_AT', L || null, row[0] + ': ' + AEB.errText(e));
+    }
+  }
+};
+
+// Writes the document-level attributes of an IR TextDocument onto an AE TextDocument (no setValue here): the style defaults first, then the IR's own.
 AEB.textAttributes = function (ctx, td, d, fontRec, L) {
   var j, v, box = d.box;
   td.text = String(d.text);
+  AEB.textDefaults(ctx, td, L);
   if (fontRec && fontRec.name) {
     td.font = fontRec.name;
   }

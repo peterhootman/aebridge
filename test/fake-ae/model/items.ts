@@ -766,7 +766,7 @@ export class LayerCollectionApi extends ApiObject {
     const doc = l._prop('ADBE Text Properties', 'ADBE Text Document');
     let s: TextState = defaultTextState('');
     if (text instanceof TextDocumentApi) s = { ...text._s, runs: [...text._s.runs] };
-    else if (text !== undefined) s = defaultTextState(String(text));
+    else s = this._host._panelText(text === undefined ? s : defaultTextState(String(text)), l._path());
     if (box) {
       s.boxText = true;
       s.boxTextSize = [box[0], box[1]];

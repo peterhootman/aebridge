@@ -1,7 +1,7 @@
 // What counts as a change (P3-5, amending 11.3): the measured noise of an export, never 11.3's table. Every rule below names what earned it
 // (L-53): the control (test/roundtrip/control.test.ts) reads 0 of these on the bundles of the last exit, and each is moved past and inside in
 // test/roundtrip/mutation.test.ts. The numbers come from src/motion/check.ts and src/motion/played.ts, which hold a build to the same export.
-import { EXPORT_DEFAULTS } from '../ae/export-defaults.ts';
+import { EXPORT_DEFAULTS, TEXT_FIELD_DEFAULTS } from '../ae/export-defaults.ts';
 import { STYLE_DEFAULTS } from '../ae/style-defaults.ts';
 import type { AeEase, AeKeyData, GradientStops, Keyframe } from '../ir/types.ts';
 import { derivedNoise, eqAeNumber, lengthShare } from '../motion/check.ts';
@@ -126,7 +126,7 @@ function sameFill(a: unknown, b: unknown): boolean {
 }
 
 /** What AE reads for an attribute a document does not list (`nativeTextDoc` leaves out what the IR does not hold). Absent from here: no such attribute is the default. */
-const TEXT_DEFAULT: Readonly<Record<string, unknown>> = { baselineShift: 0, caps: 'NORMAL', spaceAfter: 0, spaceBefore: 0 };
+const TEXT_DEFAULT: Readonly<Record<string, unknown>> = TEXT_FIELD_DEFAULTS;
 const BOX_DEFAULT: Readonly<Record<string, unknown>> = { vAlign: 'TOP', autoFit: 'NONE', firstBaselineFromTop: 0 };
 
 const withDefault = (table: Readonly<Record<string, unknown>>, field: string, v: unknown): unknown => v ?? table[field];

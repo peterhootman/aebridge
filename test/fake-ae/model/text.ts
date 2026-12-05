@@ -822,6 +822,23 @@ export class TextDocumentApi extends ApiObject {
   }
 }
 
+/** The enum of each member a panel holds by its value's name (FakeAeOptions.textPanel). */
+const PANEL_ENUMS: Record<string, Record<string, number>> = {
+  justification: ParagraphJustification, fontCapsOption: FontCapsOption, fontBaselineOption: FontBaselineOption, autoKernType: AutoKernType,
+  lineJoinType: LineJoinType, digitSet: DigitSet, direction: ParagraphDirection, leadingType: LeadingType, baselineDirection: BaselineDirection,
+  lineOrientation: LineOrientation, composerEngine: ComposerEngine,
+};
+
+/** The panels' state onto a new layer's document, each member through its own setter, so a value AE refuses throws here too (p49 text_writes). */
+export function applyPanel(doc: TextDocumentApi, panel: Record<string, unknown>): void {
+  for (const [member, value] of Object.entries(panel)) {
+    const table = PANEL_ENUMS[member];
+    const v = table !== undefined && typeof value === 'string' ? table[value] : value;
+    if (v === undefined) throw new Error(`fake AE: textPanel.${member}: ${String(value)} is no value of its enum`);
+    (doc as unknown as Record<string, unknown>)[member] = v;
+  }
+}
+
 function num(v: unknown, what: string): number {
   const n = Number(v);
   if (!Number.isFinite(n)) throw aeError(`${what}: value ${String(v)} is not a finite number`);

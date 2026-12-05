@@ -1561,6 +1561,195 @@
    "run": "build",
    "kind": "set",
    "target": "TextDocument",
+   "member": "fauxBold",
+   "value": false
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "fauxItalic",
+   "value": false
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "horizontalScale",
+   "value": 1
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "verticalScale",
+   "value": 1
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "tsume",
+   "value": 0
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "ligature",
+   "value": false
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "digitSet",
+   "value": 12012
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "fontBaselineOption",
+   "value": 11212
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "autoKernType",
+   "value": 11413
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "lineJoinType",
+   "value": 11812
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "baselineDirection",
+   "value": 11612
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "noBreak",
+   "value": false
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "lineOrientation",
+   "value": 13212
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "firstLineIndent",
+   "value": 0
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "startIndent",
+   "value": 0
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "endIndent",
+   "value": 0
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "direction",
+   "value": 10212
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "leadingType",
+   "value": 10812
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "autoHyphenate",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "everyLineComposer",
+   "value": false
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "hangingRoman",
+   "value": false
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "baselineShift",
+   "value": 0
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "fontCapsOption",
+   "value": 11012
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "strokeWidth",
+   "value": 1
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "strokeOverFill",
+   "value": true
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "spaceBefore",
+   "value": 0
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
+   "member": "spaceAfter",
+   "value": 0
+  },
+  {
+   "run": "build",
+   "kind": "set",
+   "target": "TextDocument",
    "member": "font",
    "value": "Helvetica"
   },
@@ -1984,7 +2173,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge 0.1.0 build 01JBTIMING0FAKEAE000000000\rlayers 3, built 3, failed 0, skipped 0, text 1, substituted fonts 0\rpresets 0, preset failures 0, 75 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference o...(1960 chars)",
+    "aebridge 0.1.0 build 01JBTIMING0FAKEAE000000000\rlayers 3, built 3, failed 0, skipped 0, text 1, substituted fonts 0\rpresets 0, preset failures 0, 78 ms\rAfter Effects 26.5x89 (Macintosh OS 26.5.1/64), calibration 26.5-mac, write preference o...(1961 chars)",
     {
      "multiline": true,
      "readonly": true,
@@ -2218,7 +2407,7 @@
    "args": [
     "edittext",
     null,
-    "aebridge export 0.1.0\rcomps 1, layers 3, properties 79, keys 5, channel folders, 230 ms (read 106, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/phase0.aep\r#aeb-crc32 486890bf 11728",
+    "aebridge export 0.1.0\rcomps 1, layers 3, properties 79, keys 5, channel folders, 230 ms (read 106, serialize 0)\rexport saved: <bundle>/EVIDENCE/export-01.aep\rproject saved back to <bundle>/phase0.aep\r#aeb-crc32 9d47929a 11716",
     {
      "multiline": true,
      "readonly": true,

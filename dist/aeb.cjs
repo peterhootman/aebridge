@@ -240842,6 +240842,7 @@ var EXPORT_DEFAULTS = {
     noBreak: false
   }
 };
+var TEXT_FIELD_DEFAULTS = { baselineShift: 0, caps: "NORMAL", spaceAfter: 0, spaceBefore: 0 };
 
 // src/ae/style-defaults.ts
 var STYLE_DEFAULTS = {
@@ -241883,7 +241884,7 @@ function sameFill(a, b) {
   if (!Array.isArray(a) || !Array.isArray(b)) return a === b;
   return a.length === b.length && b.every((y, i2) => Math.abs(a[i2] - y) <= TEXT_FILL_NOISE);
 }
-var TEXT_DEFAULT = { baselineShift: 0, caps: "NORMAL", spaceAfter: 0, spaceBefore: 0 };
+var TEXT_DEFAULT = TEXT_FIELD_DEFAULTS;
 var BOX_DEFAULT = { vAlign: "TOP", autoFit: "NONE", firstBaselineFromTop: 0 };
 var withDefault = (table, field, v) => v ?? table[field];
 var BOX_AUTOFIT = ["NONE", "HEIGHT", "HEIGHT_PRECISE_BOUNDS", "HEIGHT_BASELINE"];

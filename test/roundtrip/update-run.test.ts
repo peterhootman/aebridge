@@ -13,6 +13,7 @@ import { trackInfoOf } from '../../src/ae/track-info.ts';
 import { unchunkOps } from '../../src/build/chunk.ts';
 import { buildAe, type BuildOptions } from '../../src/build/index.ts';
 import { leafAt } from '../../src/build/update.ts';
+import { textDefaultRows } from '../../src/ae/text-defaults.ts';
 import type { AeirProject, BuildResult, ExportDoc, ExportLayer, Layer, RawProperty, RunJson, Snapshot, UpdateOp } from '../../src/ir/types.ts';
 import { ingestExport, merge } from '../../src/roundtrip/index.ts';
 import { compileAe } from '../../src/shared/compile.ts';
@@ -40,8 +41,8 @@ interface Round {
   update: (more?: Partial<BuildOptions>) => BuildResult;
 }
 
-/** A build of a corpus document on the fake, export A, the ingest, and the merge against a next Claude edited. */
-function round(claude: (d: AeirProject) => void, f: (r: Round) => void, fake: FakeAeOptions = {}, entry = 'motion-example-80.json.gz'): void {
+/** A build of a corpus document on the fake, an animator's saved edit (ES3) where one is given, export A, the ingest, and the merge against a next Claude edited. */
+function round(claude: (d: AeirProject) => void, f: (r: Round) => void, fake: FakeAeOptions = {}, entry = 'motion-example-80.json.gz', human?: string): void {
   const ir = readEntry(path.join(CORPUS_DIR, entry)).snapshot.doc;
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'aeb-update-run-'));
   try {
@@ -49,6 +50,7 @@ function round(claude: (d: AeirProject) => void, f: (r: Round) => void, fake: Fa
     const res = buildAe(ir, { out: path.join(tmp, 'handoff', 'home-01'), stateDir: state, buildId: B1, aeTarget: '26.5', assetRoot: tmp, planner: null, force: true });
     const s = new FakeSession({ appVersion: '26.5', failOnViolation: false, ...fake });
     s.build(res.dir);
+    if (human !== undefined) s.edit(human);
     const records = recordsOf(s.export(res.dir).export);
     const x = s.export(res.dir);
     const snapshot = JSON.parse(readFileSync(path.join(res.dir, 'snapshot.json'), 'utf8')) as Snapshot;
@@ -443,4 +445,37 @@ test('piece 5: what a preset apply removes is what the apply made, never a layer
     ({ removed: removed, names: names })` });
   assert.equal(r.error, null);
   assert.deepEqual(r.value, { removed: 1, names: ['the animator\'s', 'the animator\'s, at the bottom'] });
+});
+
+test('piece 5b: a text the update adds under a leaked panel takes none of it, and setText on a text that stands keeps a style member the human gave it that the table writes on a new one (the contract\'s addition of 2026-11-03)', () => {
+  const NEW_TEXT = 'cl:01JBADDEDTEXT0000000000000';
+  const DOC = ['ADBE Text Properties', 'ADBE Text Document'];
+  const panel = { fauxItalic: true, horizontalScale: 0.9, fontCapsOption: 'FONT_SMALL_CAPS', spaceAfter: 6, digitSet: 'HINDI_DIGITS', firstLineIndent: 20 };
+  // members the IR holds, so they merge apart from next's words (P3-73), and members AEB.TEXT_DEFAULTS writes on a new text
+  const human = `var i, j, c, L; for (i = 1; i <= app.project.numItems; i++) { c = app.project.item(i); if (!(c instanceof CompItem)) { continue; } for (j = 1; j <= c.numLayers; j++) { if (c.layer(j).comment.indexOf('aeb:${TITLE}') === 0) { L = c.layer(j); } } }
+    var st = L.property('ADBE Text Properties').property('ADBE Text Document'), d = st.value; d.spaceAfter = 12; d.fontCapsOption = FontCapsOption.FONT_ALL_CAPS; st.setValue(d); ${SAVE}`;
+  round((d) => {
+    ((layerOf(d, TITLE) as Extract<Layer, { kind: 'text' }>).doc as { k: { text: string } }).k.text = 'Hello again';
+    const copy = structuredClone(layerOf(d, TITLE));
+    copy.id = NEW_TEXT;
+    copy.name = 'Title copy';
+    delete copy.ae.comment;
+    (d.comps[0] as AeirProject['comps'][number]).layers.splice(1, 0, copy);
+  }, (r) => {
+    r.update();
+    const ops = opsOf(r.dir);
+    const set = ops.find((o): o is Extract<UpdateOp, { op: 'setText' }> => o.op === 'setText' && o.target.token === `aeb:${TITLE}`);
+    assert.deepEqual(Object.keys(set?.members ?? {}), ['text'], 'setText writes what next changed, and nothing of the style');
+    assert.ok(ops.some((o) => o.op === 'addLayer'));
+    assert.equal(r.s.build(r.dir, { unattended: true, label: 'update' }).error, null);
+    assert.equal(runJsonOf(r.s, r.dir)?.update?.status, 'done');
+    const b = r.s.export(r.dir).export;
+    const title = leafIn(b, TITLE, DOC)?.value as { text: string; spaceAfter?: number; caps?: string };
+    assert.deepEqual([title.text, title.spaceAfter, title.caps], ['Hello again', 12, 'ALL'], 'the human\'s space and caps stand beside next\'s words');
+    const added = leafIn(b, NEW_TEXT, DOC)?.value as { text: string; spaceAfter?: number; caps?: string; ae: Record<string, unknown> };
+    assert.equal(added.text, 'Hello again');
+    // the export sends a member where it differs from AE's default, fontCapsOption always
+    assert.deepEqual(textDefaultRows().filter(([m, v]) => added.ae[m] !== undefined && added.ae[m] !== v).map(([m]) => `${m} ${String(added.ae[m])}`), [], 'no member of the panel reached the new text');
+    assert.deepEqual([added.spaceAfter ?? 0, added.caps ?? 'NORMAL'], [0, 'NORMAL']);
+  }, { textPanel: panel }, 'motion-example-80.json.gz', human);
 });

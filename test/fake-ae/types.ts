@@ -59,6 +59,12 @@ export interface FakeAeOptions {
    * (p59 reopen): an Undo changes nothing, which is how a test reaches the update's close-and-reopen fallback (P3-75).
    */
   undoHistory?: boolean;
+  /**
+   * The Character and Paragraph panels of the machine, which a new text layer (addText or addBoxText with a string or nothing) takes for every
+   * member a script leaves alone (p49 read the panel's font, size, leading and fill as the defaults of its run). Members by AE's names, an enum's
+   * value by its name: `{ fauxItalic: true, fontCapsOption: 'FONT_ALL_CAPS', horizontalScale: 0.9 }`. Default: none, AE's own defaults.
+   */
+  textPanel?: Record<string, unknown>;
 }
 
 /** One host interaction. Read-only calls are omitted unless logReads is set; every throw is kept. */
