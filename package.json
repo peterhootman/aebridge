@@ -51,9 +51,9 @@
     "@figma/rest-api-spec": "0.46.0",
     "@types/node": "26.6.5",
     "esbuild": "0.28.2",
-    "eslint": "10.13.0",
+    "eslint": "10.17.0",
     "eslint-plugin-es-x": "10.1.0",
-    "ts-json-schema-generator": "2.9.0",
+    "ts-json-schema-generator": "2.10.0",
     "types-for-adobe": "7.2.6",
     "typescript": "7.0.2"
   }
